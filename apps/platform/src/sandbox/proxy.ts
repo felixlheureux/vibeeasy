@@ -32,12 +32,7 @@ const STRIPPED_REQUEST_HEADERS = [
 const STRIPPED_REQUEST_PREFIXES = ["x-vibeeasy-", "x-forwarded-"];
 
 /** Cookie names that Sandbox responses must not set, and must not receive from control plane. */
-export const RESERVED_COOKIE_NAMES = [
-  "__host-ve_preview",
-  "ve_preview",
-  "ve_sandbox_token",
-  "__host-ve_sandbox_token",
-];
+export const RESERVED_COOKIE_NAMES = ["__host-ve_preview", "ve_preview"];
 
 export function isReservedCookieName(name: string): boolean {
   const lower = name.toLowerCase();

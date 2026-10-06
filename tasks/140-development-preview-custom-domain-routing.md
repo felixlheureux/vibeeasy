@@ -1,3 +1,5 @@
+> Historical hostname architecture: Task 270 supersedes this task’s flat preview namespace. The acceptance record below is preserved.
+
 # Task 140 — Development Custom-Domain Ingress and Flat Preview Routing
 
 **Priority:** P0

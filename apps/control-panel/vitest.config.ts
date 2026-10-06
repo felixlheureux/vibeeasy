@@ -9,7 +9,7 @@ export default mergeConfig(
   defineConfig({
     define: {
       __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
-        getEnvironmentConfig("development").sandboxHostname,
+        getEnvironmentConfig("development").previewDomain,
       ),
       __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
         getEnvironmentConfig("development").previewHostPrefix,

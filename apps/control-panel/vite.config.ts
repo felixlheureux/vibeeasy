@@ -37,7 +37,7 @@ export default defineConfig(({ command }) => {
           configSelection === "deploy" || configSelection === "cloud"
             ? "development"
             : "local",
-        ).sandboxHostname,
+        ).previewDomain,
       ),
       __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
         getEnvironmentConfig(

@@ -1,8 +1,12 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
-import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
+import {
+  buildPreviewHost,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPreviewToken } from "../ide/preview-token.js";
-import { createPreviewApp } from "./preview-app.js";
+import preview from "../index.js";
 import {
   createPreviewReadinessObserver,
   PREVIEW_OBSERVATION_HEADER,
@@ -109,16 +113,19 @@ it.each([200, 503])(
       ),
     };
     vi.mocked(getProjectSandbox).mockReturnValue(sandbox as never);
-    const preview = createPreviewApp();
+    const host = buildPreviewHost(projectId, "preview.vibeeasy.dev", "prj-");
     const request = vi.fn<typeof fetch>(async (url, init) =>
       preview.request(String(url), init, {
         SANDBOX_ACCESS_SECRET: "secret",
+        PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+        PREVIEW_HOST_PREFIX: "prj-",
+        VIBEEASY_ENVIRONMENT: "development",
       } as never),
     );
     const result = await createPreviewReadinessObserver(
       DEFAULT_RUNTIME_CONFIG.operations,
       request,
-    ).observe(`https://preview.example/s/${token}`);
+    ).observe(`https://${host}/s/${token}`);
     expect(result).toEqual(
       status === 200
         ? { status: "available", reason: "none" }

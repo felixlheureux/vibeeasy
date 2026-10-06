@@ -5,33 +5,33 @@ import app from "./index.js";
 import { classifyRequestHost, isControlPlaneHost } from "./routing.js";
 
 describe("platform host routing and trust boundary (Task 67)", () => {
-  const sandboxHostname = "sandbox.vibeeasy.dev";
+  const previewDomain = "sandbox.vibeeasy.dev";
   const rawUuid = newUuidV7();
   const projectId = formatProjectId(rawUuid);
   const payload = projectId.slice(4);
-  const validPreviewHost = `project-${payload}.${sandboxHostname}`;
+  const validPreviewHost = `project-${payload}.${previewDomain}`;
 
   const devEnv = {
-    SANDBOX_HOSTNAME: sandboxHostname,
+    PREVIEW_BASE_HOST: previewDomain,
     VIBEEASY_ENVIRONMENT: "local",
     SANDBOX_ACCESS_SECRET: "test-secret-at-least-thirty-two-bytes",
   } as never;
 
   const prodEnv = {
-    SANDBOX_HOSTNAME: "sandbox.vibeeasy.com",
+    PREVIEW_BASE_HOST: "sandbox.vibeeasy.com",
     PLATFORM_URL: "https://api.vibeeasy.com",
     VIBEEASY_ENVIRONMENT: "production",
     SANDBOX_ACCESS_SECRET: "test-secret-at-least-thirty-two-bytes",
   } as never;
 
-  it("classifies only first-level canonical development preview hosts", () => {
+  it("classifies only dedicated canonical development preview hosts", () => {
     const env = {
-      SANDBOX_HOSTNAME: "vibeeasy.dev",
-      PREVIEW_HOST_PREFIX: "p-",
+      PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+      PREVIEW_HOST_PREFIX: "prj-",
       PLATFORM_URL: "https://api-dev.vibeeasy.dev",
       VIBEEASY_ENVIRONMENT: "development",
     } as never;
-    const host = `p-${payload}.vibeeasy.dev`;
+    const host = `prj-${payload}.preview.vibeeasy.dev`;
     expect(classifyRequestHost(new URL(`https://${host}/`), env).kind).toBe(
       "preview_project",
     );
@@ -42,13 +42,13 @@ describe("platform host routing and trust boundary (Task 67)", () => {
       classifyRequestHost(new URL("https://vibeeasy.dev/s/token"), env),
     ).toEqual({ kind: "unknown" });
     for (const bad of [
-      `project-${payload}.vibeeasy.dev`,
-      `p-${payload}.sandbox-dev.vibeeasy.dev`,
+      `project-${payload}.preview.vibeeasy.dev`,
+      `prj-${payload}.sandbox-dev.vibeeasy.dev`,
       "sandbox-dev.vibeeasy.dev",
       "random.vibeeasy.dev",
       "auth-dev.vibeeasy.dev",
       "apps.vibeeasy.dev",
-      `p-${payload}.vibeeasy.dev.`,
+      `prj-${payload}.preview.vibeeasy.dev.`,
     ]) {
       expect(
         classifyRequestHost(new URL(`https://${bad}/`), env).kind,
@@ -74,10 +74,10 @@ describe("platform host routing and trust boundary (Task 67)", () => {
       }
     });
 
-    it("classifies legacy shared sandbox hostname as preview_shared", () => {
-      const url = new URL(`https://${sandboxHostname}/s/token/`);
+    it("rejects the legacy shared sandbox hostname", () => {
+      const url = new URL(`https://${previewDomain}/s/token/`);
       const classification = classifyRequestHost(url, devEnv);
-      expect(classification).toEqual({ kind: "preview_shared" });
+      expect(classification).toEqual({ kind: "unknown" });
     });
 
     it("fails closed on unknown hosts", () => {
@@ -100,22 +100,22 @@ describe("platform host routing and trust boundary (Task 67)", () => {
         // Trailing dot on preview host
         `https://${validPreviewHost}./`,
         // Trailing dot on shared sandbox host
-        `https://${sandboxHostname}./`,
+        `https://${previewDomain}./`,
         // Malformed project payload length
-        `https://project-${payload}extra.${sandboxHostname}/`,
-        `https://project-short.${sandboxHostname}/`,
+        `https://project-${payload}extra.${previewDomain}/`,
+        `https://project-short.${previewDomain}/`,
         // Non-UUIDv7 ID payload
-        `https://project-00000000000000000000000000.${sandboxHostname}/`,
+        `https://project-00000000000000000000000000.${previewDomain}/`,
         // Raw internal UUID in host instead of canonical Crockford payload
-        `https://project-${rawUuid}.${sandboxHostname}/`,
+        `https://project-${rawUuid}.${previewDomain}/`,
         // Display name / slug instead of public ID payload
-        `https://project-my-sample-app.${sandboxHostname}/`,
+        `https://project-my-sample-app.${previewDomain}/`,
         // Wrong base host
         `https://project-${payload}.other.com/`,
-        `https://project-${payload}.vibeeasy.dev/`,
+        `https://project-${payload}.preview.vibeeasy.dev/`,
         // Extra DNS subdomain label
         `https://sub.${validPreviewHost}/`,
-        `https://project-${payload}.sub.${sandboxHostname}/`,
+        `https://project-${payload}.sub.${previewDomain}/`,
       ];
 
       for (const badUrl of badUrls) {
@@ -194,11 +194,11 @@ describe("platform host routing and trust boundary (Task 67)", () => {
       // Request to project A cannot be switched to project B via forwarding headers
       const projectAUuid = newUuidV7();
       const projectAId = formatProjectId(projectAUuid);
-      const projectAHost = `project-${projectAId.slice(4)}.${sandboxHostname}`;
+      const projectAHost = `project-${projectAId.slice(4)}.${previewDomain}`;
 
       const projectBUuid = newUuidV7();
       const projectBId = formatProjectId(projectBUuid);
-      const projectBHost = `project-${projectBId.slice(4)}.${sandboxHostname}`;
+      const projectBHost = `project-${projectBId.slice(4)}.${previewDomain}`;
 
       const classification = classifyRequestHost(
         new URL(`https://${projectAHost}/`),

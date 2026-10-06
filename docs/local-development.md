@@ -267,7 +267,7 @@ Preview authorization/routing state itself is Project-scoped.
 
 `browser.screenshot` requires an already open Browser Run session. It captures a bounded viewport and returns a JPEG without storing an artifact. Real browser-loop acceptance is in `tests/cloud/browser-loop.cloud.test.ts` and runs only through the explicit cloud test command with its normal non-production preflight; ordinary `pnpm check` does not call Browser Run.
 
-The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `p-<Project payload>.vibeeasy.dev`. The `vibeeasy.dev` apex is the Sandbox preview base. The development OpenTofu root owns exact Worker Custom Domains, first-level wildcard DNS and Worker routing, and explicit reserved-host exclusions. Universal SSL covers the preview hosts; development needs no deeper wildcard certificate pack. Provider IDs are loaded from Doppler `platform/dev_ops` during infrastructure and Worker deployment.
+The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `prj-<Project payload>.preview.vibeeasy.dev`. Typed `previewDomain`/`previewHostPrefix` project the public preview namespace independently of Sandbox provider URLs. OpenTofu owns exact Auth/API/dashboard Custom Domains, dedicated wildcard DNS/routing and an ACM advanced wildcard certificate. Provision and verify active TLS before routing cutover; broad first-level preview routing and shared-host fallback paths are absent. Provider IDs come from Doppler `platform/dev_ops`.
 
 `apps/platform/src/browser/` owns the browser service, transport adapters, and
 Cloudflare Browser Run adapter. `apps/platform` has a `BROWSER` binding.
@@ -285,7 +285,7 @@ browser operation; ordinary deterministic tests use the narrow runtime fake.
 
 `apps/dispatch` is the production application router.
 
-Configuration uses the current dispatch namespace/application domain settings. Development application URLs are first-level `prj_<payload>.vibeeasy.dev`, alongside `p-<payload>.vibeeasy.dev` previews. Shared ingress routes canonical application hosts directly to Dispatch. Public production host identity is Project-native (`prj_...`); the serving route selects the immutable deployment-specific User Worker candidate. Provider names remain internal.
+Configuration uses the current dispatch namespace/application domain settings. Development application URLs remain first-level `prj_<payload>.vibeeasy.dev`. The broad development ingress route was retired during the preview cutover; provision application ingress separately before hosted release acceptance. Public production host identity is Project-native (`prj_...`); the serving route selects the immutable deployment-specific User Worker candidate. Provider names remain internal.
 
 Do not duplicate that naming logic in local tooling/tests.
 

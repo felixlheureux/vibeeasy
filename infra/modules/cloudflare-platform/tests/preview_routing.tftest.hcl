@@ -1,4 +1,8 @@
-mock_provider "cloudflare" {}
+mock_provider "cloudflare" {
+  mock_resource "cloudflare_certificate_pack" {
+    defaults = { status = "active" }
+  }
+}
 
 variables {
   account_id            = "00000000000000000000000000000000"
@@ -11,68 +15,49 @@ variables {
   domain                = "vibeeasy.dev"
   auth_hostname         = "auth-dev.vibeeasy.dev"
   platform_hostname     = "api-dev.vibeeasy.dev"
-  preview_base_hostname = "vibeeasy.dev"
-  apps_hostname         = "vibeeasy.dev"
+  preview_base_hostname = "preview.vibeeasy.dev"
 }
 
 run "disabled_by_default" {
   command = plan
-
   assert {
-    condition     = length(cloudflare_dns_record.preview_wildcard) == 0 && length(cloudflare_workers_route.preview_wildcard) == 0
-    error_message = "Preview wildcard resources must be disabled by default"
+    condition     = length(cloudflare_dns_record.preview_wildcard) == 0 && length(cloudflare_workers_route.preview_wildcard) == 0 && length(cloudflare_certificate_pack.preview) == 0
+    error_message = "Preview resources must be disabled by default"
   }
 }
 
-run "first_level_universal_ssl_preview" {
+run "dedicated_preview_namespace" {
   command = plan
-
-  variables {
-    enable_preview_routing = true
-  }
+  variables { enable_preview_routing = true }
 
   assert {
-    condition     = cloudflare_dns_record.preview_wildcard[0].name == "*" && cloudflare_dns_record.preview_wildcard[0].proxied == true
-    error_message = "First-level wildcard DNS must be proxied"
+    condition     = cloudflare_dns_record.preview_wildcard[0].name == "*.preview.vibeeasy.dev" && cloudflare_dns_record.preview_wildcard[0].proxied && cloudflare_dns_record.preview_wildcard[0].type == "AAAA" && cloudflare_dns_record.preview_wildcard[0].content == "100::"
+    error_message = "Only the dedicated preview namespace uses proxied placeholder DNS"
   }
-
   assert {
-    condition     = cloudflare_workers_route.preview_wildcard[0].pattern == "*.vibeeasy.dev/*" && cloudflare_workers_route.preview_wildcard[0].script == "sandbox-dev"
-    error_message = "First-level wildcard must route to the shared development ingress Worker"
+    condition     = cloudflare_workers_route.preview_wildcard[0].pattern == "*.preview.vibeeasy.dev/*" && cloudflare_workers_route.preview_wildcard[0].script == "sandbox-dev"
+    error_message = "Dedicated previews must route to development ingress"
   }
-
   assert {
-    condition     = cloudflare_workers_route.preview_reserved["auth-dev.vibeeasy.dev"].script == null
-    error_message = "Auth Custom Domain must bypass the preview wildcard"
+    condition     = cloudflare_certificate_pack.preview[0].hosts == toset(["vibeeasy.dev", "*.preview.vibeeasy.dev"]) && cloudflare_certificate_pack.preview[0].type == "advanced" && cloudflare_certificate_pack.preview[0].validation_method == "txt"
+    error_message = "One advanced wildcard pack must cover the dedicated namespace and zone apex"
   }
-
   assert {
-    condition     = cloudflare_workers_route.preview_reserved["api-dev.vibeeasy.dev"].script == null
-    error_message = "API Custom Domain must bypass the preview wildcard"
+    condition     = cloudflare_workers_custom_domain.auth[0].hostname == "auth-dev.vibeeasy.dev" && cloudflare_workers_custom_domain.platform[0].hostname == "api-dev.vibeeasy.dev" && cloudflare_workers_custom_domain.dashboard[0].hostname == "dash.vibeeasy.dev"
+    error_message = "Exact Auth/API/dashboard Custom Domains must remain unchanged"
   }
-
   assert {
-    condition     = cloudflare_workers_route.preview_reserved["dash.vibeeasy.dev"].script == null && cloudflare_workers_custom_domain.dashboard[0].service == "dash-dev"
-    error_message = "Dashboard Custom Domain must bypass preview routing and target the dashboard Worker"
+    condition     = output.preview_base_hostname == "preview.vibeeasy.dev" && output.preview_wildcard_hostname == "*.preview.vibeeasy.dev"
+    error_message = "Outputs must describe the dedicated namespace"
   }
+}
 
-  assert {
-    condition     = cloudflare_workers_route.preview_reserved["vibeeasy.dev"].script == null
-    error_message = "The preview base Custom Domain must bypass wildcard routing"
+run "pending_certificate_blocks_cutover" {
+  command = plan
+  variables { enable_preview_routing = true }
+  override_resource {
+    target = cloudflare_certificate_pack.preview[0]
+    values = { status = "pending_validation" }
   }
-
-  assert {
-    condition     = cloudflare_workers_route.preview_reserved["sandbox-dev.vibeeasy.dev"].script == null && cloudflare_workers_route.preview_reserved["www.vibeeasy.dev"].script == null
-    error_message = "Reserved sibling hosts must bypass preview routing"
-  }
-
-  assert {
-    condition     = cloudflare_workers_custom_domain.auth[0].hostname == "auth-dev.vibeeasy.dev" && cloudflare_workers_custom_domain.platform[0].hostname == "api-dev.vibeeasy.dev" && cloudflare_workers_custom_domain.preview_base[0].hostname == "vibeeasy.dev"
-    error_message = "Auth, API, and preview apex must use exact Custom Domains"
-  }
-
-  assert {
-    condition     = output.preview_base_hostname == "vibeeasy.dev" && output.preview_wildcard_hostname == "*.vibeeasy.dev"
-    error_message = "Preview outputs must describe first-level hosts"
-  }
+  expect_failures = [cloudflare_dns_record.preview_wildcard, cloudflare_workers_route.preview_wildcard]
 }

@@ -4,7 +4,6 @@ import type { Env } from "./env.js";
 export type HostClassification =
   | { kind: "control_plane" }
   | { kind: "preview_project"; project: ParsedPreviewHost }
-  | { kind: "preview_shared" }
   | { kind: "unknown" };
 
 /**
@@ -70,7 +69,7 @@ export function classifyRequestHost(url: URL, env?: Env): HostClassification {
   const normalized = hostname.toLowerCase();
 
   // Check for canonical preview project host
-  const previewBase = env?.PREVIEW_BASE_HOST ?? env?.SANDBOX_HOSTNAME;
+  const previewBase = env?.PREVIEW_BASE_HOST;
   if (previewBase) {
     const project = parsePreviewHost(
       normalized,
@@ -80,17 +79,6 @@ export function classifyRequestHost(url: URL, env?: Env): HostClassification {
     if (project) {
       return { kind: "preview_project", project };
     }
-  }
-
-  // The development apex is the Sandbox preview base, not a shared Project
-  // preview origin. Only local and production retain the older /s/ gateway.
-  if (
-    env?.SANDBOX_HOSTNAME &&
-    normalized === env.SANDBOX_HOSTNAME.toLowerCase() &&
-    env.VIBEEASY_ENVIRONMENT !== "development" &&
-    env.VIBEEASY_ENVIRONMENT !== "test"
-  ) {
-    return { kind: "preview_shared" };
   }
 
   // Check for control-plane host

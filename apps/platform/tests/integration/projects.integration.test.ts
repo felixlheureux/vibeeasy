@@ -84,7 +84,7 @@ describe("projects service with PostgreSQL", () => {
     } as unknown as WorkspaceManager;
     const env = {
       SANDBOX_ACCESS_SECRET: "test-preview-secret",
-      SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+      PREVIEW_BASE_HOST: "sandbox.vibeeasy.dev",
       PROJECT_COORDINATOR: {
         idFromName: (name: string) => name,
         get: () => ({
@@ -106,7 +106,7 @@ describe("projects service with PostgreSQL", () => {
       createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
       createPreviewUrlIssuer({
         sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
-        sandboxHostname: env.SANDBOX_HOSTNAME,
+        previewBaseHost: env.PREVIEW_BASE_HOST,
       }),
     );
     expect(

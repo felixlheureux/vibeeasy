@@ -88,7 +88,7 @@
     "MCP_RESOURCE_URL": "http://localhost:8787/mcp",
     "AUTH_ISSUER_URL": "http://localhost:8788",
     "SANDBOX_SLEEP_AFTER": "10m",
-    "SANDBOX_HOSTNAME": "sandbox.vibeeasy.dev"
+    "PREVIEW_BASE_HOST": "sandbox.vibeeasy.dev"
   },
   "services": [
     {

@@ -131,8 +131,7 @@ export function createApiApp() {
           withDatabase,
           getQuotaPolicy(c.env).projects,
         );
-        const previewBaseHost =
-          c.env.PREVIEW_BASE_HOST ?? c.env.SANDBOX_HOSTNAME ?? "";
+        const previewBaseHost = c.env.PREVIEW_BASE_HOST ?? "";
         const ide = createHeadlessIdeService(
           c.env,
           withDatabase,

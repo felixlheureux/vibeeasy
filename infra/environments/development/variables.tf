@@ -30,9 +30,7 @@ variable "preview_base_hostname" {
   type = string
 }
 
-variable "apps_hostname" {
-  type = string
-}
+
 
 variable "enable_preview_routing" {
   type        = bool

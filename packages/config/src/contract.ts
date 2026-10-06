@@ -185,20 +185,20 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description: "Canonical single human control-panel origin",
   },
   {
-    key: "SANDBOX_HOSTNAME",
+    key: "PREVIEW_BASE_HOST",
     kind: "public_config",
     source: "git",
     owner: "platform",
-    destinations: ["platform_var"],
+    destinations: ["platform_var", "preview_var"],
     description:
-      "Canonical Project preview base hostname (Sandbox SDK hostname at its boundary)",
+      "Canonical Project preview domain, independent of Sandbox provider URLs",
   },
   {
     key: "PREVIEW_HOST_PREFIX",
     kind: "public_config",
     source: "git",
     owner: "platform",
-    destinations: ["platform_var"],
+    destinations: ["platform_var", "preview_var"],
     description: "Canonical environment-specific Project preview host prefix",
   },
   {

@@ -4,7 +4,12 @@ import {
   type QuotaPolicy,
   type RuntimeConfig,
 } from "@vibeeasy/config";
-import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
+import {
+  buildPreviewHost,
+  encodeId,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
@@ -264,7 +269,7 @@ async function createTestServices(options?: {
 
   const env = {
     SANDBOX_ACCESS_SECRET: "test-secret",
-    SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+    PREVIEW_BASE_HOST: "sandbox.vibeeasy.dev",
     PROJECT_COORDINATOR: coordinator.binding,
   } as Env;
   const service = new AdmittedIdeOperations(
@@ -274,7 +279,7 @@ async function createTestServices(options?: {
     createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
     createPreviewUrlIssuer({
       sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
-      sandboxHostname: env.SANDBOX_HOSTNAME,
+      previewBaseHost: env.PREVIEW_BASE_HOST,
     }),
     options?.telemetry,
     options?.quotaPolicy,
@@ -626,9 +631,11 @@ describe("sandbox hydration semantics", () => {
     const { service, actor, workspace, projectPublicId } =
       await createTestServices();
     const result = await service.ensure(actor, projectPublicId);
-    expect(result.preview_url).toMatch(
-      /^https:\/\/sandbox\.vibeeasy\.dev\/s\/[^/]+\/$/,
+    const preview = new URL(result.preview_url);
+    expect(preview.hostname).toBe(
+      buildPreviewHost(projectPublicId, "sandbox.vibeeasy.dev"),
     );
+    expect(preview.pathname).toMatch(/^\/s\/v2\.[^/]+$/);
     expect(result).not.toHaveProperty("sandbox_url");
     expect(result.workspace).toEqual({
       status: "ready",

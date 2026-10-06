@@ -390,8 +390,8 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         getCoordinator: () => ({}) as never,
       });
       const previewIssuer = createPreviewUrlIssuer({
-        secret: "test-secret-at-least-32-bytes-long-now",
-        previewOrigin: "https://sandbox.vibeeasy.dev",
+        sandboxAccessSecret: "test-secret-at-least-32-bytes-long-now",
+        previewBaseHost: "sandbox.vibeeasy.dev",
       });
       const runtime = new CloudflareWorkspaceRuntime({
         PROJECT_SANDBOX: { getByName: vi.fn() },

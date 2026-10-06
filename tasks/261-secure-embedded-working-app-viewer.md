@@ -86,7 +86,7 @@ Task 248 warm-only capability issuance
 previewNavigationUrl exact-origin/capability validation
 host-scoped HttpOnly preview cookie
 EnvironmentConfig.dashboardUrl
-EnvironmentConfig.sandboxHostname / previewHostPrefix
+EnvironmentConfig.previewDomain / previewHostPrefix
 dashboard Worker-owned CSP
 Project-scoped preview hostname parsing/validation
 account-scope cancellation and transient capability handling

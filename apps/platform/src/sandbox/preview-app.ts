@@ -17,10 +17,7 @@ export function getPreviewCookieName(isSecure: boolean): string {
 
 export function extractPreviewToken(c: AppContext): string | null {
   return (
-    getCookie(c, "__Host-ve_preview") ??
-    getCookie(c, "ve_preview") ??
-    getCookie(c, "ve_sandbox_token") ??
-    null
+    getCookie(c, "__Host-ve_preview") ?? getCookie(c, "ve_preview") ?? null
   );
 }
 
@@ -63,6 +60,8 @@ export function createPreviewApp() {
     if (c.env.PROJECT_PREVIEW) {
       c.set("projectPreview", c.env.PROJECT_PREVIEW);
     }
+    if (!c.get("projectPreview"))
+      return restError(new VibeEasyError("preview.not_found"));
     await next();
   });
 
@@ -81,6 +80,8 @@ export function createPreviewApp() {
   // Query-parameter bootstrap middleware (e.g. ?ve_token=... on per-project host)
   preview.use("*", async (c, next) => {
     const projectPreview = c.get("projectPreview");
+    if (!projectPreview)
+      return restError(new VibeEasyError("preview.not_found"));
     if (!projectPreview) {
       return next();
     }
@@ -127,9 +128,7 @@ export function createPreviewApp() {
   async function proxyPreview(
     c: AppContext,
     projectId: string,
-    token: string,
     subpath: string,
-    establishCookie: boolean,
   ) {
     const sandbox = getProjectSandbox(c.env, projectId);
     const role = await sandbox.inspectRole("dev");
@@ -141,14 +140,7 @@ export function createPreviewApp() {
       subpath,
     );
 
-    if (!establishCookie || response.status === 101) return response;
-
-    const headers = new Headers(response.headers);
-    headers.append(
-      "Set-Cookie",
-      `ve_sandbox_token=${token}; Path=/; SameSite=Lax; HttpOnly; Secure`,
-    );
-    return new Response(response.body, { status: response.status, headers });
+    return response;
   }
 
   // Path-based bootstrap: /s/:token
@@ -158,9 +150,11 @@ export function createPreviewApp() {
 
     const token = c.req.param("token");
     const projectPreview = c.get("projectPreview");
+    if (!projectPreview)
+      return restError(new VibeEasyError("preview.not_found"));
 
     const claims = await verifyPreviewToken(token, secret, {
-      expectedProjectId: projectPreview?.projectId,
+      expectedProjectId: projectPreview.projectId,
       expectedPurpose: "preview",
     });
 
@@ -168,19 +162,13 @@ export function createPreviewApp() {
       return restError(new VibeEasyError("preview.not_found"));
     }
 
-    if (projectPreview) {
-      const url = new URL(c.req.raw.url);
-      const isSecure =
-        url.protocol === "https:" ||
-        c.env.VIBEEASY_ENVIRONMENT === "production";
-      const ttlSeconds = claims.expiresAt
-        ? Math.max(0, Math.floor((claims.expiresAt - Date.now()) / 1000))
-        : 86400;
-      return createBootstrapRedirectResponse("/", token, isSecure, ttlSeconds);
-    }
-
-    // Legacy preview_shared fallback
-    return c.redirect(`/s/${token}/`, 302);
+    const url = new URL(c.req.raw.url);
+    const isSecure =
+      url.protocol === "https:" || c.env.VIBEEASY_ENVIRONMENT === "production";
+    const ttlSeconds = claims.expiresAt
+      ? Math.max(0, Math.floor((claims.expiresAt - Date.now()) / 1000))
+      : 86400;
+    return createBootstrapRedirectResponse("/", token, isSecure, ttlSeconds);
   });
 
   // Path-based bootstrap with subpath: /s/:token/*
@@ -190,9 +178,11 @@ export function createPreviewApp() {
 
     const token = c.req.param("token");
     const projectPreview = c.get("projectPreview");
+    if (!projectPreview)
+      return restError(new VibeEasyError("preview.not_found"));
 
     const claims = await verifyPreviewToken(token, secret, {
-      expectedProjectId: projectPreview?.projectId,
+      expectedProjectId: projectPreview.projectId,
       expectedPurpose: "preview",
     });
 
@@ -203,23 +193,17 @@ export function createPreviewApp() {
     const url = new URL(c.req.raw.url);
     const subpath = `${url.pathname.slice(`/s/${token}`.length) || "/"}${url.search}`;
 
-    if (projectPreview) {
-      const isSecure =
-        url.protocol === "https:" ||
-        c.env.VIBEEASY_ENVIRONMENT === "production";
-      const ttlSeconds = claims.expiresAt
-        ? Math.max(0, Math.floor((claims.expiresAt - Date.now()) / 1000))
-        : 86400;
-      return createBootstrapRedirectResponse(
-        subpath,
-        token,
-        isSecure,
-        ttlSeconds,
-      );
-    }
-
-    // Legacy preview_shared fallback: proxies directly
-    return proxyPreview(c, claims.projectId, token, subpath, true);
+    const isSecure =
+      url.protocol === "https:" || c.env.VIBEEASY_ENVIRONMENT === "production";
+    const ttlSeconds = claims.expiresAt
+      ? Math.max(0, Math.floor((claims.expiresAt - Date.now()) / 1000))
+      : 86400;
+    return createBootstrapRedirectResponse(
+      subpath,
+      token,
+      isSecure,
+      ttlSeconds,
+    );
   });
 
   // Ordinary browsing requests: requires valid control cookie
@@ -231,8 +215,10 @@ export function createPreviewApp() {
     if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
 
     const projectPreview = c.get("projectPreview");
+    if (!projectPreview)
+      return restError(new VibeEasyError("preview.not_found"));
     const claims = await verifyPreviewToken(token, secret, {
-      expectedProjectId: projectPreview?.projectId,
+      expectedProjectId: projectPreview.projectId,
       expectedPurpose: "preview",
     });
 
@@ -241,10 +227,8 @@ export function createPreviewApp() {
     const url = new URL(c.req.raw.url);
     return proxyPreview(
       c,
-      projectPreview?.projectInternalId ?? claims.projectId,
-      token,
+      projectPreview.projectInternalId,
       `${url.pathname}${url.search}`,
-      false,
     );
   });
 

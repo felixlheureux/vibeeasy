@@ -5,10 +5,7 @@ import {
   parseProjectId,
 } from "@vibeeasy/contracts";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  createPreviewToken,
-  createWorkspaceToken,
-} from "../ide/preview-token.js";
+import { createPreviewToken } from "../ide/preview-token.js";
 import { SandboxProxyHandler } from "./proxy.js";
 import { getProjectSandbox } from "./runtime.js";
 import type { WorkspaceStatusResult } from "./workspace.js";
@@ -56,7 +53,7 @@ describe("preview proxy security", () => {
     const request = new Request("http://sandbox.vibeeasy.dev/s/token/", {
       headers: {
         Cookie:
-          "better-auth.session=abc123; __Host-ve_preview=xyz; ve_sandbox_token=xyz; app_cookie=hello; theme=dark",
+          "better-auth.session=abc123; __Host-ve_preview=xyz; app_cookie=hello; theme=dark",
       },
     });
     await handler.handleProxyRequest(sandbox, readyState, request, "/");
@@ -70,8 +67,7 @@ describe("preview proxy security", () => {
     const sandbox = createMockSandbox();
     const request = new Request("http://sandbox.vibeeasy.dev/s/token/", {
       headers: {
-        Cookie:
-          "better-auth.session=abc123; __Host-ve_preview=xyz; ve_sandbox_token=xyz",
+        Cookie: "better-auth.session=abc123; __Host-ve_preview=xyz",
       },
     });
     await handler.handleProxyRequest(sandbox, readyState, request, "/");
@@ -116,7 +112,7 @@ describe("preview proxy security", () => {
     const response = await handler.handleProxyRequest(
       sandbox,
       readyState,
-      new Request("https://p-project.vibeeasy.dev/save?a=1?b=2", {
+      new Request("https://prj-project.preview.vibeeasy.dev/save?a=1?b=2", {
         method: "POST",
         body: "desired state",
         headers: {
@@ -145,7 +141,7 @@ describe("preview proxy security", () => {
         await handler.handleProxyRequest(
           sandbox,
           readyState,
-          new Request("https://p-project.vibeeasy.dev/save", {
+          new Request("https://prj-project.preview.vibeeasy.dev/save", {
             method: "DELETE",
           }),
           "/save",
@@ -160,10 +156,6 @@ describe("preview proxy security", () => {
     responseHeaders.append(
       "Set-Cookie",
       "__Host-ve_preview=malicious; Path=/; Secure; HttpOnly",
-    );
-    responseHeaders.append(
-      "Set-Cookie",
-      "ve_sandbox_token=malicious; Path=/; HttpOnly",
     );
     responseHeaders.append(
       "Set-Cookie",
@@ -183,9 +175,6 @@ describe("preview proxy security", () => {
     // Reserved cookies should be stripped
     expect(
       cookies.some((c) => c.toLowerCase().startsWith("__host-ve_preview=")),
-    ).toBe(false);
-    expect(
-      cookies.some((c) => c.toLowerCase().startsWith("ve_sandbox_token=")),
     ).toBe(false);
     expect(cookies.some((c) => c.toLowerCase().startsWith("ve_preview="))).toBe(
       false,
@@ -215,21 +204,25 @@ describe("preview proxy security", () => {
 
   it("routes an upgrade once through the native preview method with a sanitized Vite handshake", async () => {
     const sandbox = createMockSandbox();
-    const request = new Request("https://p-project.vibeeasy.dev/?token=app", {
-      headers: {
-        Upgrade: "websocket",
-        Connection: "Upgrade",
-        Origin: "https://p-project.vibeeasy.dev",
-        "Sec-WebSocket-Protocol": "vite-hmr",
-        "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
-        "Sec-WebSocket-Version": "13",
-        Authorization: "Bearer platform-secret",
-        Cookie: "__Host-ve_preview=secret; better-auth.session=secret; app=ok",
-        "x-vibeeasy-internal": "secret",
-        "x-forwarded-host": "attacker.example",
-        "cf-connecting-ip": "1.2.3.4",
+    const request = new Request(
+      "https://prj-project.preview.vibeeasy.dev/?token=app",
+      {
+        headers: {
+          Upgrade: "websocket",
+          Connection: "Upgrade",
+          Origin: "https://prj-project.preview.vibeeasy.dev",
+          "Sec-WebSocket-Protocol": "vite-hmr",
+          "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+          "Sec-WebSocket-Version": "13",
+          Authorization: "Bearer platform-secret",
+          Cookie:
+            "__Host-ve_preview=secret; better-auth.session=secret; app=ok",
+          "x-vibeeasy-internal": "secret",
+          "x-forwarded-host": "attacker.example",
+          "cf-connecting-ip": "1.2.3.4",
+        },
       },
-    });
+    );
     sandbox.fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
     const response = await handler.handleProxyRequest(
       sandbox,
@@ -244,7 +237,7 @@ describe("preview proxy security", () => {
     expect(proxied.headers.get("Upgrade")).toBe("websocket");
     expect(proxied.headers.get("Connection")).toBe("Upgrade");
     expect(proxied.headers.get("Origin")).toBe(
-      "https://p-project.vibeeasy.dev",
+      "https://prj-project.preview.vibeeasy.dev",
     );
     expect(proxied.headers.get("Sec-WebSocket-Protocol")).toBe("vite-hmr");
     expect(proxied.headers.get("Sec-WebSocket-Key")).toBe(
@@ -254,7 +247,7 @@ describe("preview proxy security", () => {
     expect(proxied.headers.get("Cookie")).toBe("app=ok");
     expect(proxied.headers.get("x-vibeeasy-internal")).toBeNull();
     expect(proxied.headers.get("x-forwarded-host")).toBe(
-      "p-project.vibeeasy.dev",
+      "prj-project.preview.vibeeasy.dev",
     );
     expect(proxied.headers.get("cf-connecting-ip")).toBeNull();
   });
@@ -265,7 +258,7 @@ describe("preview proxy security", () => {
     const response = await handler.handleProxyRequest(
       sandbox,
       readyState,
-      new Request("https://p-project.vibeeasy.dev/", {
+      new Request("https://prj-project.preview.vibeeasy.dev/", {
         headers: { Upgrade: "websocket", Connection: "Upgrade" },
       }),
       "/",
@@ -283,7 +276,7 @@ describe("preview proxy security", () => {
     const response = await handler.handleProxyRequest(
       sandbox,
       readyState,
-      new Request("https://p-project.vibeeasy.dev/src/App.tsx"),
+      new Request("https://prj-project.preview.vibeeasy.dev/src/App.tsx"),
       "/src/App.tsx",
     );
     expect(response.status).toBe(503);
@@ -300,8 +293,11 @@ describe("host-based routing", () => {
     app = mod.default;
   });
 
+  const projectId = formatProjectId(newUuidV7());
+  const host = buildPreviewHost(projectId, "preview.vibeeasy.dev", "prj-");
   const env = {
-    SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+    PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+    PREVIEW_HOST_PREFIX: "prj-",
     SANDBOX_ACCESS_SECRET: "preview-secret-at-least-thirty-two-bytes",
   };
 
@@ -310,7 +306,8 @@ describe("host-based routing", () => {
       "http://sandbox.vibeeasy.dev/v1/apps",
       { method: "GET" },
       {
-        SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+        PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+        PREVIEW_HOST_PREFIX: "prj-",
       } as never,
     );
     // Should 404 because /v1/apps doesn't exist on the sandbox app
@@ -322,7 +319,8 @@ describe("host-based routing", () => {
       "http://api.vibeeasy.dev/s/fake-token/",
       { method: "GET" },
       {
-        SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+        PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+        PREVIEW_HOST_PREFIX: "prj-",
       } as never,
     );
     // Should 404 because /s/ routes don't exist on the api app
@@ -334,7 +332,8 @@ describe("host-based routing", () => {
       "http://api.vibeeasy.dev/health",
       { method: "GET" },
       {
-        SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+        PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+        PREVIEW_HOST_PREFIX: "prj-",
       } as never,
     );
     expect(response.status).toBe(200);
@@ -346,25 +345,24 @@ describe("host-based routing", () => {
     vi.mocked(getProjectSandbox).mockReturnValue(sandbox as never);
     const inspect = sandbox.inspectRole;
     try {
-      const token = await createWorkspaceToken(
-        "app-uuid",
+      const token = await createPreviewToken(
+        projectId,
         env.SANDBOX_ACCESS_SECRET,
       );
       const entry = await app.request(
-        `https://sandbox.vibeeasy.dev/s/${token}/`,
+        `https://${host}/s/${token}/`,
         {},
         env as never,
       );
-      expect(entry.status).toBe(200);
+      expect(entry.status).toBe(302);
+      expect(entry.headers.get("location")).toBe("/");
       const cookie = entry.headers
         .getSetCookie()
-        .find((value) => value.startsWith("ve_sandbox_token="));
-      expect(cookie).toContain(`ve_sandbox_token=${token}`);
+        .find((value) => value.startsWith("__Host-ve_preview="));
+      expect(cookie).toContain(`__Host-ve_preview=${token}`);
       expect(cookie).toContain("HttpOnly");
       expect(cookie).toContain("Secure");
-      const entryRequest = sandbox.fetch.mock.calls[0]?.[0];
-      expect(entryRequest).toBeDefined();
-      expect(new URL((entryRequest as Request).url).pathname).toBe("/");
+      expect(sandbox.fetch).not.toHaveBeenCalled();
 
       const paths = [
         "/@vite/client",
@@ -376,10 +374,10 @@ describe("host-based routing", () => {
       ];
       for (const path of paths) {
         const response = await app.request(
-          `https://sandbox.vibeeasy.dev${path}`,
+          `https://${host}${path}`,
           {
             headers: {
-              Cookie: `ve_sandbox_token=${token}; better-auth.session=hidden`,
+              Cookie: `__Host-ve_preview=${token}; better-auth.session=hidden`,
               Authorization: "Bearer hidden",
             },
           },
@@ -395,10 +393,10 @@ describe("host-based routing", () => {
         expect(response.headers.getSetCookie()).toEqual([]);
       }
       await app.request(
-        "https://sandbox.vibeeasy.dev/",
+        `https://${host}/`,
         {
           headers: {
-            Cookie: `ve_sandbox_token=${token}`,
+            Cookie: `__Host-ve_preview=${token}`,
             Upgrade: "websocket",
           },
         },
@@ -409,8 +407,8 @@ describe("host-based routing", () => {
       expect((upgradeRequest as Request).headers.get("Upgrade")).toBe(
         "websocket",
       );
-      expect(sandbox.fetch).toHaveBeenCalledTimes(paths.length + 2);
-      expect(inspect).toHaveBeenCalledTimes(paths.length + 2);
+      expect(sandbox.fetch).toHaveBeenCalledTimes(paths.length + 1);
+      expect(inspect).toHaveBeenCalledTimes(paths.length + 1);
     } finally {
       inspect.mockClear();
       vi.mocked(getProjectSandbox).mockReset();
@@ -419,21 +417,21 @@ describe("host-based routing", () => {
 
   it("does not proxy missing or invalid preview credentials on either origin", async () => {
     vi.mocked(getProjectSandbox).mockClear();
-    const token = await createWorkspaceToken(
-      "app-uuid",
+    const token = await createPreviewToken(
+      projectId,
       env.SANDBOX_ACCESS_SECRET,
     );
     const urls = [
       ["https://sandbox.vibeeasy.dev/@vite/client", {}],
       [
         "https://sandbox.vibeeasy.dev/@vite/client",
-        { headers: { Cookie: "ve_sandbox_token=invalid" } },
+        { headers: { Cookie: "__Host-ve_preview=invalid" } },
       ],
-      [`https://sandbox.vibeeasy.dev/s/${token}tampered/`, {}],
+      [`https://${host}/s/${token}tampered/`, {}],
       ["https://sandbox.vibeeasy.dev/s/invalid", {}],
       [
         "https://api.vibeeasy.dev/@vite/client",
-        { headers: { Cookie: `ve_sandbox_token=${token}` } },
+        { headers: { Cookie: `__Host-ve_preview=${token}` } },
       ],
       [`https://api.vibeeasy.dev/s/${token}/`, {}],
     ] as const;
@@ -455,7 +453,6 @@ describe("per-project preview origin authorization and cookie isolation (Task 68
 
   const env = {
     PREVIEW_BASE_HOST: "sandbox.vibeeasy.dev",
-    SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
     SANDBOX_ACCESS_SECRET: "preview-secret-at-least-thirty-two-bytes",
   };
 

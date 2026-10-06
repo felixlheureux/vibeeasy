@@ -3,7 +3,7 @@
 Deployment observation uses the existing committed `VIBEEASY_APPS_DOMAIN` for
 canonical public production URLs; it is projected to Platform and Dispatch. The
 development shared ingress receives the same domain as `APPS_DOMAIN`, selecting
-first-level `prj_<payload>.vibeeasy.dev` hosts before forwarding previews to Platform.
+canonical `prj_<payload>.vibeeasy.dev` hosts independently of the dedicated preview parser. Development preview routing covers only `*.preview.vibeeasy.dev`.
 It adds no provider coordinates or secrets. The public history
 allocation lives in contracts: default 20, maximum 100 releases, cursor maximum
 512 characters, and exactly six steps per release. SQL bounds the page and step
@@ -102,7 +102,7 @@ Do **not** create an environment variable merely because a value is named. Confi
 
 ## Canonical configuration model
 
-The development Project preview hostname is derived from git-owned environment coordinates: `SANDBOX_HOSTNAME` is the preview base (`vibeeasy.dev`) and `PREVIEW_HOST_PREFIX` is `p-`. Both are projected into the Platform Worker by generated Wrangler configuration and recorded in `CONFIG_CONTRACT`; neither is an ambient deployment override. At the narrow Sandbox boundary the base may still be called a Sandbox hostname. The `vibeeasy.dev` apex is reserved for this preview base.
+The development/test Project preview hostname is derived from committed environment coordinates: `previewDomain = preview.vibeeasy.dev` projects as `PREVIEW_BASE_HOST`, and `previewHostPrefix = prj-` projects as `PREVIEW_HOST_PREFIX`. The projection inventory lists both Platform and preview-ingress destinations for these coordinates. The fixed label prefix is a correctness/security invariant, not an ambient operator override. `packages/contracts` owns the canonical builder/parser. Local/production keep their supported `project-` grammar. Sandbox 1.0 forwards to `getTcpPort` directly; no provider-generated URL or Sandbox hostname coordinate is required. Issuance requires the Project host and has no shared-host fallback. Legacy v1 tokens and cookies do not authorize navigation; the current v2 signature/purpose/expiry/Project binding and host-only cookie bootstrap remain unchanged.
 
 After Task 118, `@vibeeasy/config` owns these categories:
 

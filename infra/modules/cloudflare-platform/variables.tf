@@ -61,19 +61,10 @@ variable "preview_base_hostname" {
   default = null
 }
 
-variable "apps_hostname" {
-  type    = string
-  default = null
-}
+
 
 variable "platform_script_name" {
   type        = string
   default     = null
   description = "Cloudflare Worker script name to bind the preview route to (e.g., vibeeasy-platform or api-dev)"
-}
-
-variable "preview_origin_ip" {
-  type        = string
-  default     = "192.0.2.0"
-  description = "Proxied placeholder IPv4 address for preview DNS records (RFC 5737 TEST-NET-1)"
 }

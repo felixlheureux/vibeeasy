@@ -101,7 +101,7 @@ describe("dashboard canonical Project preview", () => {
       await page.getByRole("button", { name: "Open Preview" }).click();
       const preview = await popup;
       expect((await ensureResponse).status()).toBe(200);
-      const origin = `https://${buildPreviewHost(projectId, getEnvironmentConfig("development").sandboxHostname, "p-")}`;
+      const origin = `https://${buildPreviewHost(projectId, getEnvironmentConfig("development").previewDomain, "prj-")}`;
       await preview.waitForURL(
         (url) => url.origin === origin && url.pathname === "/",
         { timeout: 120_000 },

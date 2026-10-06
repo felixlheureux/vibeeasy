@@ -15,7 +15,7 @@ import { App } from "@/app/app";
 import { previewCoordinates } from "@/lib/env";
 
 const id = newId("project");
-const host = buildPreviewHost(id, previewCoordinates.baseHost, "p-");
+const host = buildPreviewHost(id, previewCoordinates.baseHost, "prj-");
 const url = `https://${host}/s/private-signed-capability`;
 const server = setupServer(
   http.get("/api/identity", () =>
@@ -128,7 +128,7 @@ it.each([
   "https://attacker.invalid/s/private",
   `https://${host}/s/private?copy=1`,
   `https://${host}/s/private#fragment`,
-  `https://${buildPreviewHost(newId("project"), previewCoordinates.baseHost, "p-")}/s/private`,
+  `https://${buildPreviewHost(newId("project"), previewCoordinates.baseHost, "prj-")}/s/private`,
   "not a url",
 ])(
   "rejects malformed/wrong-origin capabilities and closes its tab: %s",

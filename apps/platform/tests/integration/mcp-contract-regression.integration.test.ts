@@ -173,7 +173,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       AUTH_ISSUER_URL: issuer,
       MCP_RESOURCE_URL: resource,
       SANDBOX_ACCESS_SECRET: "test-preview-secret",
-      SANDBOX_HOSTNAME: "sandbox.vibeeasy.dev",
+      PREVIEW_BASE_HOST: "sandbox.vibeeasy.dev",
       PROJECT_COORDINATOR: {
         idFromName: (name: string) => name,
         get: () => ({

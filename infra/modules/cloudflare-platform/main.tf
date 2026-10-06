@@ -67,16 +67,39 @@ locals {
   )
 }
 
-# First-level wildcard DNS; exact DNS records take precedence for service hosts.
+# Public preview TLS is independent of provider-managed Custom Domain certificates.
+# Provision this pack first; inspect active status before applying DNS/routes.
+resource "cloudflare_certificate_pack" "preview" {
+  count                 = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  zone_id               = var.zone_id
+  type                  = "advanced"
+  hosts                 = [var.domain, "*.${var.preview_base_hostname}"]
+  certificate_authority = "google"
+  validation_method     = "txt"
+  validity_days         = 90
+  cloudflare_branding   = false
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "cloudflare_dns_record" "preview_wildcard" {
   count   = var.enable_preview_routing && var.zone_id != null ? 1 : 0
   zone_id = var.zone_id
-  name    = "*"
-  type    = "A"
-  content = var.preview_origin_ip
+  name    = "*.${var.preview_base_hostname}"
+  type    = "AAAA"
+  content = "100::"
   ttl     = 1
   proxied = true
-  comment = "Wildcard DNS placeholder for per-project preview routing"
+  comment = "Dedicated Project preview namespace; no origin traffic"
+
+  lifecycle {
+    precondition {
+      condition     = var.environment != "development" || try(cloudflare_certificate_pack.preview[0].status == "active", false)
+      error_message = "Provision and verify the advanced wildcard certificate is active before preview DNS cutover."
+    }
+  }
 }
 
 resource "cloudflare_workers_custom_domain" "auth" {
@@ -103,39 +126,17 @@ resource "cloudflare_workers_custom_domain" "dashboard" {
   service    = "dash-dev"
 }
 
-# Sandbox exposePort() uses the zone apex as its preview base. This keeps
-# generated Project preview hosts at one label beneath the zone.
-resource "cloudflare_workers_custom_domain" "preview_base" {
-  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
-  account_id = var.account_id
-  zone_id    = var.zone_id
-  hostname   = var.preview_base_hostname
-  service    = local.platform_script_name
-}
-
-# Shared first-level ingress selects canonical production hosts before preview.
+# Only the dedicated namespace routes previews. Unknown labels fail closed.
 resource "cloudflare_workers_route" "preview_wildcard" {
   count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
   zone_id = var.zone_id
-  pattern = "*.${var.domain}/*"
+  pattern = "*.${var.preview_base_hostname}/*"
   script  = var.environment == "development" ? "sandbox-dev" : local.platform_script_name
-}
 
-# A no-script route prevents the wildcard Worker route from intercepting exact
-# Custom Domains and other reserved service hosts.
-resource "cloudflare_workers_route" "preview_reserved" {
-  for_each = var.enable_preview_routing && var.environment == "development" ? toset([
-    var.auth_hostname,
-    var.platform_hostname,
-    "dash.${var.domain}",
-    var.apps_hostname,
-    "auth.${var.domain}",
-    "api.${var.domain}",
-    "www.${var.domain}",
-    "sandbox.${var.domain}",
-    "sandbox-dev.${var.domain}",
-  ]) : toset([])
-  zone_id = var.zone_id
-  pattern = "${each.value}/*"
-  script  = null
+  lifecycle {
+    precondition {
+      condition     = var.environment != "development" || try(cloudflare_certificate_pack.preview[0].status == "active", false)
+      error_message = "The dedicated preview wildcard certificate must be active before routing traffic."
+    }
+  }
 }

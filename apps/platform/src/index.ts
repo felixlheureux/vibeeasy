@@ -61,9 +61,6 @@ app.all("*", async (c) => {
         return await preview.fetch(c.req.raw, envWithProject);
       }
 
-      case "preview_shared":
-        return await preview.fetch(c.req.raw, c.env);
-
       default:
         return new Response("Not Found", {
           status: 404,

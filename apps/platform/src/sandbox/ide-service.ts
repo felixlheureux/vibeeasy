@@ -46,8 +46,7 @@ export function createHeadlessIdeService(
               coordinator,
               createPreviewUrlIssuer({
                 sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET ?? "",
-                previewBaseHost:
-                  env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
+                previewBaseHost: env.PREVIEW_BASE_HOST ?? "",
                 previewHostPrefix: env.PREVIEW_HOST_PREFIX,
                 timing: getRuntimeConfig(env).preview,
               }),

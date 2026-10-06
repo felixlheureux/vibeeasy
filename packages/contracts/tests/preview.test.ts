@@ -9,14 +9,33 @@ import {
 describe("preview host mapping (Task 67)", () => {
   const baseHost = "sandbox.vibeeasy.dev";
 
-  it("maps development Projects to first-level p- hosts and rejects reserved names", () => {
+  it("maps development Projects to dedicated prj- hosts and rejects reserved names", () => {
     const projectId = formatProjectId(newUuidV7());
-    const host = buildPreviewHost(projectId, "vibeeasy.dev", "p-");
-    expect(host).toBe(`p-${projectId.slice(4)}.vibeeasy.dev`);
-    expect(parsePreviewHost(host, "vibeeasy.dev", "p-")?.projectId).toBe(
-      projectId,
-    );
-    expect(parsePreviewHost(host, "vibeeasy.dev")).toBeNull();
+    const host = buildPreviewHost(projectId, "preview.vibeeasy.dev", "prj-");
+    expect(host).toBe(`prj-${projectId.slice(4)}.preview.vibeeasy.dev`);
+    expect(
+      parsePreviewHost(host, "preview.vibeeasy.dev", "prj-")?.projectId,
+    ).toBe(projectId);
+    expect(parsePreviewHost(host, "preview.vibeeasy.dev")).toBeNull();
+    for (const rejected of [
+      `p-${projectId.slice(4)}.vibeeasy.dev`,
+      `p-${projectId.slice(4)}.preview.vibeeasy.dev`,
+      `prj-${projectId.slice(4)}.vibeeasy.dev`,
+      `${projectId}.preview.vibeeasy.dev`,
+      `sub.${host}`,
+      `${host}.`,
+      host.toUpperCase(),
+      "random.preview.vibeeasy.dev",
+      "prj-00000000000000000000000000.preview.vibeeasy.dev",
+      "prj-u1m48rhsm5f8hrgp51d2dtg96a.preview.vibeeasy.dev",
+      "auth-dev.vibeeasy.dev",
+      "api-dev.vibeeasy.dev",
+      "dash.vibeeasy.dev",
+      "apps.vibeeasy.dev",
+    ])
+      expect(
+        parsePreviewHost(rejected, "preview.vibeeasy.dev", "prj-"),
+      ).toBeNull();
     for (const reserved of [
       "auth-dev",
       "api-dev",
@@ -25,7 +44,11 @@ describe("preview host mapping (Task 67)", () => {
       "sandbox-dev",
     ]) {
       expect(
-        parsePreviewHost(`${reserved}.vibeeasy.dev`, "vibeeasy.dev", "p-"),
+        parsePreviewHost(
+          `${reserved}.preview.vibeeasy.dev`,
+          "preview.vibeeasy.dev",
+          "prj-",
+        ),
       ).toBeNull();
     }
   });
@@ -130,7 +153,7 @@ describe("preview host mapping (Task 67)", () => {
     expect(
       parsePreviewHost(canonicalHost, "other-base.vibeeasy.dev"),
     ).toBeNull();
-    expect(parsePreviewHost(canonicalHost, "vibeeasy.dev")).toBeNull();
+    expect(parsePreviewHost(canonicalHost, "preview.vibeeasy.dev")).toBeNull();
     expect(parsePreviewHost(canonicalHost, "evil.com")).toBeNull();
   });
 

@@ -7,7 +7,7 @@ export interface EnvironmentConfig {
   readonly dashboardUrl: string;
   readonly authServiceName: string;
   readonly platformServiceName: string;
-  readonly sandboxHostname: string;
+  readonly previewDomain: string;
   readonly previewHostPrefix: string;
   readonly sandboxSleepAfter: string;
   readonly appsDomain: string;
@@ -27,7 +27,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "http://127.0.0.1:5173",
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
-    sandboxHostname: "sandbox.vibeeasy.dev",
+    previewDomain: "sandbox.vibeeasy.dev",
     previewHostPrefix: "project-",
     sandboxSleepAfter: "10m",
     appsDomain: "apps.localhost",
@@ -40,8 +40,8 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
-    sandboxHostname: "vibeeasy.dev",
-    previewHostPrefix: "p-",
+    previewDomain: "preview.vibeeasy.dev",
+    previewHostPrefix: "prj-",
     sandboxSleepAfter: "10m",
     appsDomain: "vibeeasy.dev",
     destructiveTestsAllowed: true,
@@ -53,7 +53,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
-    sandboxHostname: "sandbox.vibeeasy.com",
+    previewDomain: "sandbox.vibeeasy.com",
     previewHostPrefix: "project-",
     sandboxSleepAfter: "10m",
     appsDomain: "vibeeasy.com",
@@ -66,8 +66,8 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
-    sandboxHostname: "vibeeasy.dev",
-    previewHostPrefix: "p-",
+    previewDomain: "preview.vibeeasy.dev",
+    previewHostPrefix: "prj-",
     sandboxSleepAfter: "10m",
     appsDomain: "vibeeasy.dev",
     destructiveTestsAllowed: true,

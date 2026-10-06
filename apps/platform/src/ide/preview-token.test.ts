@@ -4,33 +4,19 @@ import { describe, expect, it } from "vitest";
 import {
   createPreviewToken,
   createPreviewUrlIssuer,
-  createWorkspaceToken,
-  verifyAndExtractWorkspaceId,
   verifyPreviewToken,
 } from "./preview-token.js";
 
 describe("signed Sandbox preview tokens", () => {
   const secret = "preview-secret-at-least-thirty-two-bytes";
 
-  it("accepts the signed project ID and refuses tampering, another secret, and expiry (v1)", async () => {
-    const token = await createWorkspaceToken("project-uuid", secret, 60);
-    const parts = token.split(".");
-    const signature = parts[4] ?? "";
-    parts[4] = `${signature.startsWith("a") ? "b" : "a"}${signature.slice(1)}`;
-    expect(await verifyAndExtractWorkspaceId(token, secret)).toBe(
-      "project-uuid",
+  it("rejects legacy v1 tokens", async () => {
+    const token = await createPreviewToken(
+      formatProjectId(newUuidV7()),
+      secret,
     );
     expect(
-      await verifyAndExtractWorkspaceId(token, "different-secret"),
-    ).toBeNull();
-    expect(
-      await verifyAndExtractWorkspaceId(parts.join("."), secret),
-    ).toBeNull();
-    expect(
-      await verifyAndExtractWorkspaceId(
-        await createWorkspaceToken("project-uuid", secret, -1),
-        secret,
-      ),
+      await verifyPreviewToken(token.replace("v2.", "v1."), secret),
     ).toBeNull();
   });
 
@@ -93,20 +79,19 @@ describe("signed Sandbox preview tokens", () => {
     expect(await verifyPreviewToken(expiredToken, secret)).toBeNull();
   });
 
-  it("issues per-project preview URL when previewBaseHost is configured", async () => {
+  it("issues only canonical dedicated Project preview URLs", async () => {
     const internalProjectId = newUuidV7();
     const projectId = formatProjectId(internalProjectId);
     const issuer = createPreviewUrlIssuer({
       sandboxAccessSecret: secret,
-      previewBaseHost: "sandbox.vibeeasy.dev",
+      previewBaseHost: "preview.vibeeasy.dev",
+      previewHostPrefix: "prj-",
     });
 
     const urlStr = await issuer.issuePreviewUrl(internalProjectId);
     const url = new URL(urlStr);
 
-    expect(url.hostname).toBe(
-      `project-${projectId.slice(4)}.sandbox.vibeeasy.dev`,
-    );
+    expect(url.hostname).toBe(`prj-${projectId.slice(4)}.preview.vibeeasy.dev`);
     expect(url.pathname.startsWith("/s/v2.")).toBe(true);
 
     const token = url.pathname.slice("/s/".length);
@@ -125,7 +110,8 @@ describe("signed Sandbox preview tokens", () => {
     const issuedAt = Date.now();
     const issuer = createPreviewUrlIssuer({
       sandboxAccessSecret: secret,
-      previewBaseHost: "sandbox.vibeeasy.dev",
+      previewBaseHost: "preview.vibeeasy.dev",
+      previewHostPrefix: "prj-",
       timing,
     });
     const token = new URL(

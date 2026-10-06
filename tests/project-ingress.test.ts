@@ -16,6 +16,8 @@ it("serves canonical first-level production hosts while Platform is unavailable"
   expect(
     await ingress.fetch(request, {
       APPS_DOMAIN: "vibeeasy.dev",
+      PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+      PREVIEW_HOST_PREFIX: "prj-",
       PLATFORM: { fetch: platform },
       DISPATCH: { fetch: dispatch },
     }),
@@ -28,7 +30,7 @@ it.each([
   "p-01m48rhsm5f8hrgp51d2dtg96a.vibeeasy.dev",
   "prj_invalid.vibeeasy.dev",
   "prj_01m48rhsm5f8hrgp51d2dtg96a.apps.vibeeasy.dev",
-])("keeps %s out of production dispatch", async (host) => {
+])("rejects %s before any provider call", async (host) => {
   const request = new Request(`https://${host}/`);
   const preview = new Response("preview boundary");
   const platform = vi.fn(async () => preview);
@@ -36,10 +38,33 @@ it.each([
   expect(
     await ingress.fetch(request, {
       APPS_DOMAIN: "vibeeasy.dev",
+      PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+      PREVIEW_HOST_PREFIX: "prj-",
       PLATFORM: { fetch: platform },
       DISPATCH: { fetch: dispatch },
     }),
-  ).toBe(preview);
+  ).toMatchObject({ status: 404 });
   expect(dispatch).not.toHaveBeenCalled();
+  expect(platform).not.toHaveBeenCalled();
+});
+
+it("forwards only the canonical dedicated preview origin to Platform", async () => {
+  const project = formatProjectId(newUuidV7());
+  const request = new Request(
+    `https://prj-${project.slice(4)}.preview.vibeeasy.dev/`,
+  );
+  const response = new Response("preview boundary");
+  const platform = vi.fn(async () => response);
+  const dispatch = vi.fn(async () => new Response("unexpected"));
+  expect(
+    await ingress.fetch(request, {
+      APPS_DOMAIN: "vibeeasy.dev",
+      PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+      PREVIEW_HOST_PREFIX: "prj-",
+      PLATFORM: { fetch: platform },
+      DISPATCH: { fetch: dispatch },
+    }),
+  ).toBe(response);
   expect(platform).toHaveBeenCalledExactlyOnceWith(request);
+  expect(dispatch).not.toHaveBeenCalled();
 });

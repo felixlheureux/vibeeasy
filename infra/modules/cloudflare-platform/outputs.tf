@@ -16,7 +16,7 @@ output "development_db_snapshot_bucket_name" {
 
 output "preview_wildcard_hostname" {
   description = "Wildcard hostname pattern for per-project preview routing"
-  value       = var.enable_preview_routing && var.domain != null ? "*.${var.domain}" : null
+  value       = var.enable_preview_routing && var.domain != null ? "*.${var.preview_base_hostname}" : null
 }
 
 output "preview_base_hostname" {
@@ -42,4 +42,13 @@ output "preview_dns_record_id" {
 output "oauth_kv_id" {
   description = "Auth Worker OAUTH_KV namespace ID"
   value       = cloudflare_workers_kv_namespace.oauth.id
+}
+
+output "preview_certificate_pack_id" {
+  description = "Advanced wildcard certificate identity; inspect status before cutover"
+  value       = try(cloudflare_certificate_pack.preview[0].id, null)
+}
+
+output "preview_certificate_status" {
+  value = try(cloudflare_certificate_pack.preview[0].status, null)
 }

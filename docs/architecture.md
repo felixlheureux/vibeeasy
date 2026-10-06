@@ -60,7 +60,7 @@ REST + MCP resource server
 
 preview request
         ↓
-apps/preview (shared first-level ingress)
+apps/preview (dedicated preview ingress)
         ↓
 apps/platform (canonical Project preview host)
         ↓
@@ -77,7 +77,7 @@ Workers for Platforms dispatch namespace
 Project production application/User Worker
 ```
 
-`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles Project preview authorization/routing. In development, `apps/preview` is the shared first-level ingress: canonical `prj_<payload>.vibeeasy.dev` hosts go directly through a service binding to `apps/dispatch`; preview hosts go to Platform. Production requests do not contact Platform or Auth. `apps/dispatch` remains the deliberately tiny KV-to-candidate router.
+`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles Project preview authorization/routing. In development, `apps/preview` validates `prj-<payload>.preview.vibeeasy.dev` hosts before forwarding to Platform. The retired broad first-level route no longer serves deployed-application URLs; separate application ingress must be provisioned before hosted release acceptance. Its canonical application-host branch remains independent and calls Dispatch without Platform. Production requests do not contact Platform or Auth. `apps/dispatch` remains the deliberately tiny KV-to-candidate router.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
@@ -396,7 +396,7 @@ Project identity
 → Project Sandbox generated application
 ```
 
-Host identity and signed authorization must agree. Host-based preview tokens bind to the canonical public Project ID in the hostname; the preview runtime resolves that identity to the internal Project ID before accessing Sandbox compute. Unknown hosts fail closed.
+Host identity and signed authorization must agree. Host-based preview tokens bind to the canonical public Project ID in the hostname; the preview runtime resolves that identity to the internal Project ID before accessing Sandbox compute. Unknown hosts fail closed. Development/test hosts use `prj-<payload>.preview.vibeeasy.dev`, a reversible representation of public Project IDs. Shared-host path routing and legacy hostname/token fallbacks are absent.
 
 Preview bootstrap converts a signed, project-scoped, purpose-scoped preview token into a host-only, HttpOnly, SameSite=Lax control cookie (`__Host-ve_preview` on HTTPS) with no `Domain` attribute. Token-bearing bootstrap responses issue a 302 redirect with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, stripping the token from ordinary browser location and history.
 
@@ -411,7 +411,7 @@ internal platform headers
 reserved VibeEasy preview-control cookies
 ```
 
-Generated applications cannot overwrite or delete reserved preview-control cookies (`__Host-ve_preview`, `ve_preview`, `ve_sandbox_token`), but ordinary application cookies remain isolated and intact for that project origin.
+Generated applications cannot overwrite or delete reserved preview-control cookies (`__Host-ve_preview`, `ve_preview`), but ordinary application cookies remain isolated and intact for that project origin.
 
 The preview origin is intentionally separate from Auth/API origins. The preview/application framework owns HMR semantics; VibeEasy forwards HTTP and authenticated WebSocket upgrades through the native ProjectSandbox `fetch` entrypoint to `getTcpPort(5173).fetch`. Requests are forwarded once, including application GETs; a method alone does not prove absence of side effects. An upgraded Response contains a WebSocket and cannot cross a named Workers RPC method. The DO accepts both sides of a bounded bridge, preserving the negotiated subprotocol and closing both sides on closure, error or oversized messages. Only an active authorized socket extends native lifetime; after closure inactivity applies again. Both transports enforce the same Project-bound preview authorization and strip platform credentials before generated application code sees the request.
 

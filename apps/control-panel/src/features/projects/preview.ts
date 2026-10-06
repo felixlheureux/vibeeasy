@@ -35,7 +35,7 @@ export function showPreviewLoading(tab: Window): void {
 export function previewNavigationUrl(raw: string, projectId: string): string {
   try {
     const prefix = previewCoordinates.prefix;
-    if (prefix !== "p-" && prefix !== "project-") throw new ContractFailure();
+    if (prefix !== "prj-" && prefix !== "project-") throw new ContractFailure();
     const url = new URL(raw);
     const host = buildPreviewHost(
       projectId,

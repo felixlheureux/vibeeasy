@@ -1,7 +1,7 @@
 import type { ProjectId, ProjectInternalId } from "./ids.js";
 import { parseProjectId } from "./ids.js";
 
-export type PreviewHostPrefix = "project-" | "p-";
+export type PreviewHostPrefix = "project-" | "prj-";
 const DEFAULT_PREVIEW_PREFIX: PreviewHostPrefix = "project-";
 const PREVIEW_PAYLOAD_LENGTH = 26;
 const MAX_DNS_LABEL_LENGTH = 63;
@@ -84,7 +84,7 @@ export function buildPreviewHost(
   previewBaseHost: string,
   prefix: PreviewHostPrefix = DEFAULT_PREVIEW_PREFIX,
 ): string {
-  if (prefix !== "project-" && prefix !== "p-") {
+  if (prefix !== "project-" && prefix !== "prj-") {
     throw new Error("Invalid preview host prefix");
   }
   const canonicalBase = validatePreviewBaseHost(previewBaseHost);
@@ -119,7 +119,7 @@ export function parsePreviewHost(
   previewBaseHost: string,
   prefix: PreviewHostPrefix = DEFAULT_PREVIEW_PREFIX,
 ): ParsedPreviewHost | null {
-  if (prefix !== "project-" && prefix !== "p-") return null;
+  if (prefix !== "project-" && prefix !== "prj-") return null;
   if (typeof hostname !== "string" || !hostname) {
     return null;
   }

@@ -19,11 +19,13 @@ function stringField(value: Record<string, unknown>, field: string): string {
   return result;
 }
 
-function assertFlatDevelopmentPreview(url: string): URL {
+function assertDedicatedDevelopmentPreview(url: string): URL {
   const parsed = new URL(url);
   expect(parsed.protocol).toBe("https:");
-  expect(parsed.hostname).toMatch(/^p-[0-9a-hjkmnp-tv-z]{26}\.vibeeasy\.dev$/);
-  expect(parsed.hostname.split(".")).toHaveLength(3);
+  expect(parsed.hostname).toMatch(
+    /^prj-[0-9a-hjkmnp-tv-z]{26}\.preview\.vibeeasy\.dev$/,
+  );
+  expect(parsed.hostname.split(".")).toHaveLength(4);
   expect(parsed.hostname).not.toContain("sandbox-dev");
   expect(parsed.hostname).not.toContain("workers.dev");
   expect(parsed.pathname).toMatch(/^\/s\/[^/]+/);
@@ -68,7 +70,8 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
         workspace: { status: "ready" },
       });
       const previewUrlA = stringField(ensuredA, "preview_url");
-      const previewOriginA = assertFlatDevelopmentPreview(previewUrlA).origin;
+      const previewOriginA =
+        assertDedicatedDevelopmentPreview(previewUrlA).origin;
       const bootstrapA = await fetch(previewUrlA, { redirect: "manual" });
       expect(bootstrapA.status).toBe(302);
       expect(bootstrapA.headers.get("location")).toBe("/");
@@ -337,11 +340,70 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
           });
           const previewUrlB = stringField(ensuredB, "preview_url");
           const previewOriginB =
-            assertFlatDevelopmentPreview(previewUrlB).origin;
+            assertDedicatedDevelopmentPreview(previewUrlB).origin;
 
           // Verify Project A and Project B have distinct preview URLs
           expect(previewUrlA).not.toBe(previewUrlB);
           expect(previewOriginA).not.toBe(previewOriginB);
+          const bootstrapB = await fetch(previewUrlB, { redirect: "manual" });
+          expect(bootstrapB.status).toBe(302);
+          expect(bootstrapB.headers.get("location")).toBe("/");
+          expect(bootstrapB.headers.get("set-cookie")).toMatch(
+            /^__Host-ve_preview=/,
+          );
+          expect(bootstrapB.headers.get("set-cookie")).not.toMatch(
+            /;\s*Domain=/i,
+          );
+          const tokenA = new URL(previewUrlA).pathname.slice(3);
+          const crossProject = await fetch(`${previewOriginB}/s/${tokenA}`, {
+            redirect: "manual",
+          });
+          expect(crossProject.status).toBe(404);
+          expect(crossProject.headers.get("set-cookie")).toBeNull();
+          const pageB = await second.browser.open(previewUrlB, initialMarker);
+          expect(new URL(pageB.url()).origin).toBe(previewOriginB);
+          expect(new URL(pageB.url()).pathname).toBe("/");
+          const cookiesB = await pageB.context().cookies(previewOriginB);
+          expect(
+            cookiesB.find((c) => c.name === "__Host-ve_preview"),
+          ).toMatchObject({
+            domain: new URL(previewOriginB).hostname,
+            httpOnly: true,
+            secure: true,
+          });
+          const socketsB: string[] = [];
+          pageB.on("websocket", (socket) =>
+            socketsB.push(new URL(socket.url()).origin),
+          );
+          await pageB.reload({ waitUntil: "networkidle" });
+          await expect
+            .poll(() => socketsB.length, { timeout: 15_000 })
+            .toBeGreaterThan(0);
+          expect(socketsB).toEqual([previewOriginB.replace(/^http/, "ws")]);
+          for (const path of [
+            "/@vite/client",
+            "/src/main.tsx",
+            "/dashboard/settings",
+          ]) {
+            expect(
+              (await pageB.request.get(`${previewOriginB}${path}`)).status(),
+            ).toBe(200);
+          }
+          const readB = await client.callTool("workspace.read", {
+            project_id: projectIdB,
+            path: "src/App.tsx",
+          });
+          const markerB = `VIBEEASY_HMR_B_${crypto.randomUUID()}`;
+          await second.browser.assertHmr(
+            pageB,
+            client,
+            projectIdB,
+            stringField(readB, "content").replace(initialMarker, markerB),
+            markerB,
+          );
+          expect(await pageA.locator("#e2e-marker").textContent()).toBe(
+            hmrMarker,
+          );
         },
         `${runId}-second`,
       );

@@ -129,8 +129,7 @@ describe("configuration projections and allowlisting", () => {
     );
     expect(tofuEnv.TF_VAR_auth_hostname).toBe("auth-dev.vibeeasy.dev");
     expect(tofuEnv.TF_VAR_platform_hostname).toBe("api-dev.vibeeasy.dev");
-    expect(tofuEnv.TF_VAR_preview_base_hostname).toBe("vibeeasy.dev");
-    expect(tofuEnv.TF_VAR_apps_hostname).toBe("vibeeasy.dev");
+    expect(tofuEnv.TF_VAR_preview_base_hostname).toBe("preview.vibeeasy.dev");
     expect(tofuEnv.TF_VAR_enable_preview_routing).toBe("true");
     expect(tofuEnv.TF_VAR_backup_bucket_name).toBeUndefined();
 

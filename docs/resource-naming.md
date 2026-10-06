@@ -118,7 +118,7 @@ Good:
 
 ```text
 api-dev.vibeeasy.dev
-p-<project-payload>.vibeeasy.dev
+prj-<project-payload>.preview.vibeeasy.dev
 control-db-dev
 apps-prd
 ```
@@ -127,7 +127,7 @@ Avoid:
 
 ```text
 vibeeasy-api-dev.vibeeasy.dev
-vibeeasy-p-<project-payload>.vibeeasy.dev
+vibeeasy-prj-<project-payload>.preview.vibeeasy.dev
 vibeeasy-control-db-dev
 vibeeasy-apps-prd
 ```
@@ -164,7 +164,7 @@ Examples:
 
 - API Worker is environment-scoped → `api-dev`, `api-prd`.
 - The dashboard Worker currently targets development upstreams → `dash-dev`; its human URL remains `dash.vibeeasy.dev` at production cutover.
-- The shared development ingress Worker is environment-scoped → `sandbox-dev`; canonical first-level `p-*` preview hosts route to `api-dev`, while canonical first-level `prj_*` production hosts route directly to Dispatch.
+- The development preview ingress Worker is environment-scoped → `sandbox-dev`; canonical `prj-<payload>.preview.vibeeasy.dev` hosts route to `api-dev`. Project identity is the reversible DNS-safe form of `prj_<payload>`.
 - Control-plane Neon project is environment-scoped → `control-db-dev`, `control-db-prd`.
 - A generated application/User Worker nested inside `apps-prd` does not repeat `prd`.
 - A preview hostname nested under an environment-specific preview domain does not repeat environment in its left-hand label.
@@ -189,7 +189,7 @@ The role should describe the externally meaningful service/resource responsibili
 | --- | --- | --- |
 | Public platform/API Worker | `api` | `api-dev`, `api-prd` |
 | Human control-panel Worker | `dash` | `dash-dev` while bound to development upstreams |
-| Legacy Sandbox ingress Worker/service | `sandbox` | `sandbox-dev`; non-canonical `workers.dev` fallback |
+| Project preview ingress Worker/service | `sandbox` | `sandbox-dev`; public traffic uses the dedicated preview namespace |
 | Workers for Platforms dispatch Worker | `dispatch` | `dispatch-prd` when enabled; `dispatch-dev` only if later explicitly needed |
 | Workers for Platforms **application/User-Worker** dispatch namespace | `apps` | `apps-prd`; dev/stg only if later explicitly justified |
 | Control-plane Neon project | `control-db` | `control-db-dev`, `control-db-prd` |
@@ -198,12 +198,7 @@ The role should describe the externally meaningful service/resource responsibili
 
 `apps-prd` is intentionally legitimate application terminology: the namespace contains deployed user applications/User Workers. It is **not** the old VibeEasy Project-domain `apps` table/API vocabulary.
 
-Cloudflare Worker script names remain distinct from public owned-domain hostnames. The old `workers.dev` names below are non-canonical fallback coordinates, not Project preview URLs:
-
-```text
-api-dev.vibeeasy.workers.dev
-sandbox-dev.vibeeasy.workers.dev
-```
+Cloudflare Worker script names remain distinct from public owned-domain hostnames. Provider `workers.dev` URLs are internal coordinates and never Project preview fallbacks.
 
 The Cloudflare account subdomain already carries product ownership; the Worker name carries service + environment.
 

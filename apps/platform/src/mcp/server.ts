@@ -64,7 +64,7 @@ export async function handleAuthorizedMcp(
         request.signal,
         retainAdmissionCleanup,
       ),
-      env.PREVIEW_BASE_HOST ?? env.SANDBOX_HOSTNAME ?? "",
+      env.PREVIEW_BASE_HOST ?? "",
       getQuotaPolicy(env).observation,
       createBrowserQuota(env.BROWSER_QUOTA, getRuntimeConfig(env)),
       getQuotaPolicy(env).browser,

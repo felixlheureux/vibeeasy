@@ -9,11 +9,13 @@ const environment = getEnvironmentConfig(
   process.env.VIBEEASY_ENVIRONMENT ?? "development",
 );
 if (environment.environment !== "development")
-  throw new Error(
-    "Shared first-level ingress is configured only for development",
-  );
+  throw new Error("Preview ingress is configured only for development");
 const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
-config.vars = { APPS_DOMAIN: environment.appsDomain };
+config.vars = {
+  APPS_DOMAIN: environment.appsDomain,
+  PREVIEW_BASE_HOST: environment.previewDomain,
+  PREVIEW_HOST_PREFIX: environment.previewHostPrefix,
+};
 writeFileSync(
   join(root, "wrangler.generated.jsonc"),
   `${JSON.stringify(config, null, 2)}\n`,

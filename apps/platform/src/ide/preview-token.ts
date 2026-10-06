@@ -101,46 +101,6 @@ export async function createPreviewToken(
 }
 
 /**
- * Creates a self-routing, cryptographically signed, expiring workspace access token.
- * Retained for backward compatibility with v1 token structure.
- * Token structure: v1.base64url(workspaceId).expiresAt.nonce.base64url(hmac)
- */
-export async function createWorkspaceToken(
-  workspaceId: string,
-  secret: string,
-  ttlSeconds: number = DEFAULT_RUNTIME_CONFIG.preview.tokenTtlMs / 1000,
-  purpose: string = "preview",
-): Promise<string> {
-  if (purpose !== "preview") {
-    return createPreviewToken(workspaceId, secret, { ttlSeconds, purpose });
-  }
-
-  if (!workspaceId || !secret) {
-    throw new Error("workspaceId and secret are required to sign tokens");
-  }
-
-  const enc = new TextEncoder();
-  const idBytes = enc.encode(workspaceId);
-  const b64Id = base64UrlEncode(idBytes);
-
-  const expiresAt = String(Date.now() + ttlSeconds * 1000);
-
-  // Generate 8-byte random nonce (16 hex chars)
-  const nonceBytes = new Uint8Array(8);
-  crypto.getRandomValues(nonceBytes);
-  const nonce = Array.from(nonceBytes)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
-  const payload = enc.encode(`v1:${workspaceId}:${expiresAt}:${nonce}`);
-  const key = await getHmacKey(secret);
-  const sigBuffer = await crypto.subtle.sign("HMAC", key, payload);
-  const b64Sig = base64UrlEncode(new Uint8Array(sigBuffer));
-
-  return `v1.${b64Id}.${expiresAt}.${nonce}.${b64Sig}`;
-}
-
-/**
  * Verifies a preview token's HMAC signature, expiration, project identity, and purpose.
  * Uses Web Crypto constant-time verification.
  * Returns null if the signature is invalid, expired, tampered with, or mismatched.
@@ -181,19 +141,6 @@ export async function verifyPreviewToken(
     nonce = n;
     b64Sig = sig;
     payloadString = `v2:${projectId}:${purpose}:${expiresAt}:${nonce}`;
-  } else if (version === "v1" && parts.length === 5) {
-    const [, b64Id, exp, n, sig] = parts;
-    if (!b64Id || !exp || !n || !sig) return null;
-
-    const idBytes = base64UrlDecode(b64Id);
-    if (!idBytes) return null;
-    projectId = new TextDecoder().decode(idBytes);
-
-    purpose = "preview";
-    expiresAt = exp;
-    nonce = n;
-    b64Sig = sig;
-    payloadString = `v1:${projectId}:${expiresAt}:${nonce}`;
   } else {
     return null;
   }
@@ -236,68 +183,34 @@ export async function verifyPreviewToken(
   };
 }
 
-/**
- * Verifies a self-routing token's HMAC signature and expiration, recovering the target workspaceId.
- * Returns null if the signature is invalid, expired, or tampered with.
- */
-export async function verifyAndExtractWorkspaceId(
-  token: string,
-  secret: string,
-  expectedProjectId?: string,
-): Promise<string | null> {
-  const claims = await verifyPreviewToken(token, secret, {
-    expectedProjectId,
-    expectedPurpose: "preview",
-  });
-  return claims?.projectId ?? null;
-}
-
 export function createPreviewUrlIssuer(options: {
-  sandboxAccessSecret?: string;
-  secret?: string;
-  sandboxHostname?: string;
-  previewOrigin?: string;
-  previewBaseHost?: string;
+  sandboxAccessSecret: string;
+  previewBaseHost: string;
   previewHostPrefix?: PreviewHostPrefix;
   timing?: RuntimeConfig["preview"];
 }) {
-  const secret = options.sandboxAccessSecret ?? options.secret;
   return {
     async issuePreviewUrl(projectId: string): Promise<string> {
-      if (!secret) {
+      if (!options.sandboxAccessSecret) {
         throw new Error("SANDBOX_ACCESS_SECRET is not configured");
       }
-      const publicProjectId = options.previewBaseHost
-        ? formatProjectId(projectId)
-        : projectId;
-      const token = await createPreviewToken(publicProjectId, secret, {
-        purpose: "preview",
-        ttlSeconds:
-          (options.timing ?? DEFAULT_RUNTIME_CONFIG.preview).tokenTtlMs / 1000,
-      });
-
-      if (options.previewBaseHost) {
-        const host = buildPreviewHost(
-          publicProjectId,
-          options.previewBaseHost,
-          options.previewHostPrefix,
-        );
-        return `https://${host}/s/${token}`;
-      }
-
-      let host = options.sandboxHostname;
-      if (!host && options.previewOrigin) {
-        try {
-          host = new URL(options.previewOrigin).hostname;
-        } catch {
-          host = options.previewOrigin;
-        }
-      }
-
-      if (!host) {
-        throw new Error("SANDBOX_HOSTNAME is not configured");
-      }
-      return `https://${host}/s/${token}/`;
+      const publicProjectId = formatProjectId(projectId);
+      const host = buildPreviewHost(
+        publicProjectId,
+        options.previewBaseHost,
+        options.previewHostPrefix,
+      );
+      const token = await createPreviewToken(
+        publicProjectId,
+        options.sandboxAccessSecret,
+        {
+          purpose: "preview",
+          ttlSeconds:
+            (options.timing ?? DEFAULT_RUNTIME_CONFIG.preview).tokenTtlMs /
+            1000,
+        },
+      );
+      return `https://${host}/s/${token}`;
     },
   };
 }

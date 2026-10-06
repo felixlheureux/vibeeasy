@@ -7,7 +7,21 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 - `modules/neon-postgres`: one control-plane Neon project.
 - `modules/cloudflare-platform`: Hyperdrive, Auth-only OAuth KV, private development-DB snapshot R2 bucket, dispatch namespace, and preview routing infrastructure.
 
-The development ingress uses exact Custom Domains for `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, `dash.vibeeasy.dev`, and the `vibeeasy.dev` Sandbox preview base. A proxied `*.vibeeasy.dev` record and Worker route target `sandbox-dev`: `p-<Project payload>.vibeeasy.dev` requests go to Platform and canonical `prj_<Project payload>.vibeeasy.dev` requests go directly to Dispatch. Exact no-script routes keep reserved service hosts outside this route. Universal SSL covers both first-level host families; no deeper wildcard certificate purchase is required. The apex remains the Sandbox preview base.
+Development previews use `prj-<Project payload>.preview.vibeeasy.dev`. OpenTofu owns one proxied AAAA wildcard (`*.preview.vibeeasy.dev` → `100::`), the matching Worker route to `sandbox-dev`, and one ACM advanced wildcard certificate. Auth/API/dashboard retain their exact Custom Domains. No apex preview Custom Domain, broad first-level preview route or reserved-host exclusions remain. The development broad-route retirement also removes ingress for first-level application URLs; the Dispatch/runtime contract remains independent.
+
+Provision TLS before changing traffic:
+
+```bash
+corepack pnpm infra:plan development -target='module.cloudflare_platform.cloudflare_certificate_pack.preview[0]' -out=/private/tmp/preview-certificate.tfplan
+corepack pnpm infra:apply development /private/tmp/preview-certificate.tfplan
+# Inspect the exact pack with the Cloudflare API until status is active.
+corepack pnpm infra:plan development -out=/private/tmp/preview-routing.tfplan
+corepack pnpm infra:apply development /private/tmp/preview-routing.tfplan
+corepack pnpm infra:plan development
+```
+
+Inspect ACM quota/entitlement and existing packs before creating; after an unknown response inspect provider and state rather than repeat creation. Certificate pending/validation is not readiness. DNS/route preconditions require active status. Never commit plan/state files. For rotation, retain the old pack until the replacement is verified active and TLS succeeds. No Total TLS or per-Project certificate/DNS records are used.
+
 - `environments/{development,production}`: independent roots and state.
 
 ## Before applying

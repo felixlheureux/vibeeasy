@@ -1,6 +1,6 @@
 # Task 270 — Dedicated Preview Namespace, TLS, and Hostname Cutover
 
-**Status:** Ready — immediate P0; complete before Task 261.
+**Status:** In progress — development certificate/DNS/routing cutover applied; matching Worker publication and cloud acceptance pending.
 
 **Priority:** P0
 
@@ -46,7 +46,7 @@ Do not split this into a legacy/new dual-routing compatibility phase unless a re
 
 # Engineering-quality gate — mandatory before coding
 
-## A. Current authoritative path
+## A. Pre-migration authoritative path (superseded by implementation below)
 
 Current development/test preview grammar:
 
@@ -943,3 +943,16 @@ Manual billing/provider action required:
 Follow-ups intentionally not done:
 - Task 261 iframe implementation
 ~~~
+## Implementation evidence — 2026-10-06 (in progress)
+
+- Research: current [Sandbox separate-hostname guidance](https://developers.cloudflare.com/sandbox/previews/serve-previews-on-their-own-hostnames/) recommends proxied wildcard DNS and direct `getTcpPort` forwarding. The pinned Sandbox 1.0.0 ProjectSandbox already uses this mechanism; `exposePort` and a provider base hostname have no runtime role.
+- Pinned provider: cloudflare/cloudflare 5.23.0 schema/source supports advanced packs, apex + wildcard host sets, create/delete/import and computed status. [Pinned resource documentation](https://raw.githubusercontent.com/cloudflare/terraform-provider-cloudflare/v5.23.0/docs/resources/certificate_pack.md) warns that packs cannot update in place. Google/TXT/90 days matches the current [CA constraints](https://developers.cloudflare.com/ssl/reference/certificate-authorities/). Rotation requires explicit active-first two-phase ownership; create-before-destroy is only the creation ordering primitive.
+- ACM entitlement: exact zone quota returned 100 allocated, 4 used before creation. Certificate creation succeeded with the existing dev_ops token; no additional permission was needed. Required zone permission is SSL and Certificates Edit. Subscription inspection returned 403, but subscription access is unnecessary to inspect quota/create the certificate.
+- Certificate `26696690-7312-45a1-8615-73f0dcec3fd2`: created once via certificate-only OpenTofu plan; observed initializing → pending_validation → active through exact read-only API inspection. Hosts are `vibeeasy.dev`, `*.preview.vibeeasy.dev`; Google/TXT/90 days. No blind repeated create, Total TLS or per-Project resources.
+- Reviewed development plan: replaces first-level A wildcard with dedicated proxied AAAA `100::`, updates route to `*.preview.vibeeasy.dev/*`, removes old apex preview Custom Domain and nine old no-script exclusions. Existing Auth/API/dashboard exact domains and other platform resources are unchanged. Apply: one DNS addition, one route change, eleven old resource removals. Second plan reports no changes.
+- Direct human scope correction: remove all legacy preview routing/fallbacks, permit development breakage, and operate only on development infrastructure. The first-level wildcard had also served deployed applications; it is removed as explicitly requested rather than retained. Dispatch/public application-host contracts remain unchanged, but first-level development application ingress now requires separate provisioning before hosted production-path acceptance. No production-environment plan/apply/publication was performed.
+- Canonical development/test host is `prj-<payload>.preview.vibeeasy.dev`; typed `previewDomain` projects as `PREVIEW_BASE_HOST`. No SANDBOX_HOSTNAME coordinate, p-prefix parser, shared-host issuer/router, v1 token or legacy-cookie authorization remains. Current v2 Project/purpose/signature/expiry and host-only bootstrap cookie semantics remain.
+- Real random canonical Project host: DNS resolution, TLS 1.3 with the exact wildcard SAN and fail-closed unissued-host HTTP response passed. Random, legacy-prefix, underscore and invalid-ID namespace labels returned 404. This is ingress/TLS proof, not yet real application/HMR acceptance.
+- Focused contracts 52/52, config 30/30, Platform preview 38/38, readiness/security 32/32, dashboard 112/112, ingress 5/5, hydration/PostgreSQL 21/21 and AX 15/15 passed. Infrastructure mock tests 3/3 and development validate passed with pinned provider.
+- Initial full checks exposed retained shared-host readiness/URL fixtures. Fixtures now use the actual canonical router/builder; no product test or assertion was weakened. The corrected full gate is running.
+- Docs impact: architecture, configuration, infrastructure, resource naming, testing, local setup, infra runbook and Task 261 coordinate assumptions updated; Task 140 evidence remains historical.

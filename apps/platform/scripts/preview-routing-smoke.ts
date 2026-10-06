@@ -1,4 +1,4 @@
-/** Verify flat development preview DNS, TLS, and fail-closed Worker routing. */
+/** Verify dedicated development preview DNS, TLS, and fail-closed Worker routing. */
 import { resolve4 } from "node:dns/promises";
 import tls from "node:tls";
 import { getEnvironmentConfig } from "@vibeeasy/config";
@@ -10,31 +10,38 @@ import {
 } from "@vibeeasy/contracts";
 
 const config = getEnvironmentConfig("development");
-const baseHost = config.sandboxHostname;
-const prefix = config.previewHostPrefix as "p-";
+const baseHost = config.previewDomain;
+const prefix = config.previewHostPrefix as "prj-";
 const projectId = formatProjectId(newUuidV7());
 const payload = projectId.slice(4);
 const host = buildPreviewHost(projectId, baseHost, prefix);
 const cloudEnabled = process.argv.includes("--cloud");
 
 if (
-  host !== `p-${payload}.vibeeasy.dev` ||
+  host !== `prj-${payload}.preview.vibeeasy.dev` ||
   parsePreviewHost(host, baseHost, prefix)?.projectId !== projectId
 ) {
-  throw new Error("Canonical flat development preview host did not round-trip");
+  throw new Error(
+    "Canonical dedicated development preview host did not round-trip",
+  );
 }
 for (const rejected of [
-  `project-${payload}.vibeeasy.dev`,
-  `p-${payload}.sandbox-dev.vibeeasy.dev`,
+  `project-${payload}.preview.vibeeasy.dev`,
+  `prj-${payload}.sandbox-dev.vibeeasy.dev`,
   "sandbox-dev.vibeeasy.dev",
+  `p-${payload}.vibeeasy.dev`,
+  `prj-${payload}.vibeeasy.dev`,
+  `prj_${payload}.preview.vibeeasy.dev`,
+  `sub.${host}`,
+  "random.preview.vibeeasy.dev",
   "random.vibeeasy.dev",
   "apps.vibeeasy.dev",
   "auth-dev.vibeeasy.dev",
   "api-dev.vibeeasy.dev",
   "www.vibeeasy.dev",
-  "p-invalid.vibeeasy.dev",
+  "prj-invalid.vibeeasy.dev",
   `${host}.`,
-  `p-${payload}.other.dev`,
+  `prj-${payload}.other.dev`,
 ]) {
   if (parsePreviewHost(rejected, baseHost, prefix) !== null) {
     throw new Error(
@@ -64,8 +71,22 @@ await new Promise<void>((resolve, reject) => {
           new Error(`TLS certificate rejected: ${socket.authorizationError}`),
         );
       } else {
-        console.log(`TLS PASSED: ${socket.getProtocol()}`);
-        resolve();
+        if (
+          !socket
+            .getPeerCertificate()
+            .subjectaltname?.includes("DNS:*.preview.vibeeasy.dev")
+        ) {
+          reject(
+            new Error(
+              "TLS certificate does not cover the dedicated preview wildcard",
+            ),
+          );
+        } else {
+          console.log(
+            `TLS PASSED: ${socket.getProtocol()}; dedicated wildcard covered`,
+          );
+          resolve();
+        }
       }
       socket.end();
     },
@@ -93,3 +114,24 @@ if (!body.includes("preview.not_found") && body !== "Not Found") {
   );
 }
 console.log("Worker route PASSED: unissued Project host failed closed");
+
+for (const label of [
+  "random",
+  "prj-short",
+  "prj-00000000000000000000000000",
+  `p-${payload}`,
+  `prj_${payload}`,
+]) {
+  const response = await fetch(`https://${label}.${baseHost}/`, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (response.status !== 404)
+    throw new Error(
+      `Noncanonical preview label reached ingress: HTTP ${response.status}`,
+    );
+  await response.body?.cancel();
+}
+console.log(
+  "Negative routing PASSED: arbitrary, legacy, underscore and invalid-ID labels fail closed",
+);
