@@ -100,6 +100,7 @@ export class WorkspaceManager {
       RuntimeConfig,
       "workspace" | "operations"
     > = DEFAULT_RUNTIME_CONFIG,
+    private readonly dashboardOrigin?: string,
   ) {
     this.git = new GitManager(runtimeConfig.workspace);
   }
@@ -464,6 +465,7 @@ export class WorkspaceManager {
         this.runtimeConfig.workspace.devServerReadyTimeoutMs,
       );
       const launch = await startDevServer(sandbox, {
+        dashboardOrigin: this.dashboardOrigin,
         timeoutMs: readyTimeoutMs,
       });
       const running = await findDevServerProcess(sandbox, deadline.deadlineMs);
@@ -654,6 +656,7 @@ export class WorkspaceManager {
   ) {
     if (wasRunning)
       await startDevServer(sandbox, {
+        dashboardOrigin: this.dashboardOrigin,
         timeoutMs:
           deadline?.remainingMs(
             this.runtimeConfig.workspace.devServerReadyTimeoutMs,

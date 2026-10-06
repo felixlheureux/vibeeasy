@@ -25,7 +25,7 @@ import { Telemetry } from "../../src/observability.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
-import { STARTER_VERSION_ID } from "../../src/projects/templates/registry.js";
+import { STARTER_V2_VERSION_ID } from "../../src/projects/templates/registry.js";
 
 describe("Project creation admission (PostgreSQL)", () => {
   let db: Database;
@@ -486,7 +486,7 @@ describe("Project creation admission (PostgreSQL)", () => {
         .select()
         .from(schema.projects)
         .where(eq(schema.projects.workspaceId, workspaceId));
-      expect(selected?.templateVersionId).toBe(STARTER_VERSION_ID);
+      expect(selected?.templateVersionId).toBe(STARTER_V2_VERSION_ID);
       const versionId = newUuidV7();
       await handle.insert(schema.projectTemplateVersions).values({
         id: versionId,
@@ -542,7 +542,7 @@ describe("Project creation admission (PostgreSQL)", () => {
       } finally {
         await handle
           .update(schema.projectTemplates)
-          .set({ activeVersionId: STARTER_VERSION_ID })
+          .set({ activeVersionId: STARTER_V2_VERSION_ID })
           .where(eq(schema.projectTemplates.key, "starter"));
         await handle
           .delete(schema.projectTemplateVersions)

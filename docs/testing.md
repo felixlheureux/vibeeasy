@@ -775,3 +775,24 @@ and exact-source HMR without iframe reload. Run it against the canonical deploye
 dashboard after matching Platform/dashboard publication; localhost hybrid origins
 are deliberately outside deployed preview frame-ancestors. No checkpoint or
 production release is needed for this acceptance.
+
+## Working development HMR bridge proof
+
+Dashboard component tests reject forged windows/origins, old frame messages,
+extra/customer fields and unknown versions, while preserving iframe identity
+and API counts across valid states. The explicit local command
+`DATABASE_URL=postgres://postgres:postgres@localhost:5432/vibeeasy-postgres corepack pnpm test:dashboard:local --working-app-hmr`
+runs with the local dashboard/Auth/Platform launcher and prebuilt
+`vibeeasy-project-sandbox-native:local` image. Its receipt-owned Docker fixture
+serves the actual starter with Vite and the Cloudflare plugin, adapting HTTP routing to the canonical preview origin and advertising the owned
+local socket port with Vite’s documented HMR configuration in Chromium. A dedicated
+disposable browser context grants local-network permission for this loopback-only
+fixture; product iframe capabilities and the normal security smoke stay unchanged.
+Dependencies use a container-owned Linux volume, retained on stop/start and removed
+with the exact receipt-owned container. Real edits,
+compile failure and container stop/start prove content-free state, preserved
+iframe/capability and Vite-owned reconnect/document reload. It also builds the
+actual production output with the origin present and rejects bridge markers.
+This proves local image/browser behavior; it does not claim hosted preview
+bootstrap, provider routing or production publication. The separate existing
+native transport and hosted preview suites retain those obligations.

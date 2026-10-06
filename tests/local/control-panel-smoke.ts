@@ -17,6 +17,7 @@ import { eq, inArray } from "drizzle-orm";
 import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
+import { reviewWorkingAppHmr } from "./working-app-hmr.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl || new URL(databaseUrl).pathname !== "/vibeeasy-postgres")
@@ -1117,6 +1118,18 @@ try {
     }
   }
   await reviewWorkingAppEmbedding(page, formatProjectId(last.id));
+  if (process.argv.includes("--working-app-hmr")) {
+    const hmrContext = await browser.newContext({
+      storageState: await context.storageState(),
+    });
+    const hmrPage = await hmrContext.newPage();
+    try {
+      await hmrPage.goto(page.url());
+      await reviewWorkingAppHmr(hmrPage, formatProjectId(last.id));
+    } finally {
+      await hmrContext.close();
+    }
+  }
   // Frontend fixture evidence for presentation only: actual workspace reads above
   // prove the cold state; these controlled observations exercise other visual states.
   for (const dark of [false, true]) {

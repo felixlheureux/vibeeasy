@@ -42,6 +42,17 @@ or failed next release remains subordinate; it cannot replace the confirmed Live
 app. No current release means “Not published yet”, with no shareable link.
 Clipboard feedback is local and resets when the public URL changes. Detailed
 failures link to Deployments.
+
+Once the Working frame is loaded, its development-only Vite bridge may update
+local presentation to Ready, Updating…, Reconnecting… or Needs attention. The
+receiver requires the exact selected preview origin, current iframe window and
+strict content-free version-1 payload. It discards listeners/state with frame,
+Project or account replacement. Messages are untrusted presentation hints; they
+never establish readiness, authorization, source or deployment truth, enter
+telemetry, trigger API polling or reload/remount a frame. Updates/reconnects keep
+the app visible; errors add only “Your latest changes need attention.” Vite owns
+socket recovery and any document reload. Live has no bridge.
+
 `/projects/:projectId/deployments` owns the production summary and bounded history;
 `/projects/:projectId/deployments/:deploymentId` independently inspects a release
 and renders the canonical six steps in fixed order. Deep links and browser history

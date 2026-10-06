@@ -54,6 +54,7 @@ app/
 ├── migrations/
 ├── drizzle.config.ts
 ├── vite.config.ts
+├── working-app-bridge.ts
 ├── wrangler.jsonc
 ├── tsconfig.json
 ├── package.json
@@ -74,6 +75,15 @@ port = 5173
 ```
 
 The starter's Vite config uses React plus Cloudflare's Vite plugin, binds to `0.0.0.0:5173`, and requires that exact port. Vite owns HMR. VibeEasy edits files and proxies the development server; it does not implement its own HMR protocol.
+
+Starter v2's `working-app-bridge.ts` Vite plugin injects one virtual client module
+only when serving development with the platform-supplied
+`VIBEEASY_DASHBOARD_ORIGIN`. This non-secret origin derives from `DASHBOARD_URL`;
+it is never inferred from browser input. The guarded `import.meta.hot` listeners
+report only fixed connection/update/reconnect/error states through exact-origin
+postMessage, with no customer/error content or extra dependency. The plugin does
+not participate in production builds. Retained starter v1 has no bridge, and
+existing Project source is not automatically modified.
 
 ## Worker and asset contract
 

@@ -112,6 +112,31 @@ function sandbox(prepared?: object) {
 describe("native prepared Project workspace", () => {
   beforeEach(() => vi.restoreAllMocks());
 
+  it("passes the configured dashboard origin to initial and checkpoint-resumed development roles", async () => {
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
+      "a".repeat(40),
+    );
+    const runtime = sandbox(marker());
+    const origin = "https://dash.vibeeasy.dev";
+    const manager = new WorkspaceManager(undefined, origin);
+    await manager.ensure(runtime as never, spec);
+    expect(runtime.startRole).toHaveBeenLastCalledWith(
+      "dev",
+      expect.objectContaining({
+        env: expect.objectContaining({ VIBEEASY_DASHBOARD_ORIGIN: origin }),
+      }),
+    );
+    await runtime.stopRole();
+    await manager.resumeAfterCheckpoint(runtime as never, true);
+    expect(runtime.startRole).toHaveBeenLastCalledWith(
+      "dev",
+      expect.objectContaining({
+        env: expect.objectContaining({ VIBEEASY_DASHBOARD_ORIGIN: origin }),
+      }),
+    );
+  });
+
   it("preserves uncertain physical admission without GitHub policy", async () => {
     const runtime = sandbox();
     const cause = new DOMException("aborted", "AbortError");

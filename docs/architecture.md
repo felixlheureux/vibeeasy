@@ -193,7 +193,7 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 Project creation accepts an optional stable template key and defaults to `starter`. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
 
-Template versions reference immutable platform-owned source descriptors. The explicit registry bundles the retained starter v1 file manifest and deterministic initial Git revision; future versions require new retained artifacts. Editing `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
+Template versions reference immutable platform-owned source descriptors. The explicit registry bundles retained starter v1 and v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
 
 `templates/starter` is the canonical internal starter source; the bundled immutable registry retains exact versions for Project bootstrap. There is no GitHub starter mirror, starter sync/publish command, publication workflow or publication credential owner.
 
@@ -787,3 +787,12 @@ preserving other customer CSP directives. Dashboard documents cannot be framed.
 Capabilities remain transient component navigation state, never product links,
 shared caches, storage or telemetry. This boundary introduces no compute startup,
 readiness polling, production embedding or HMR transport.
+
+The retained starter v2 has a development-only Vite plugin reporting connection,
+update, reconnect and error states to the exact configured dashboard origin.
+The dashboard validates the preview origin, current iframe window and a strict
+content-free versioned message before changing local presentation. These are
+untrusted hints, never authorization/readiness/business truth or telemetry.
+Vite retains update/reconnection authority; dashboard messages never reload the
+iframe. The plugin applies only to development serving and is absent from
+production artifacts. Starter v1 and existing Project source remain immutable.

@@ -78,6 +78,13 @@
       "when": 1791258702925,
       "tag": "0010_outgoing_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791327705482,
+      "tag": "0011_starter_hmr_bridge",
+      "breakpoints": true
     }
   ]
 }

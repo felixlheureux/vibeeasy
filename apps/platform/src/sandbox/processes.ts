@@ -199,7 +199,10 @@ export async function waitForRolePort(
 
 export async function startDevServer(
   sandbox: SandboxIo,
-  options?: { timeoutMs?: number | undefined },
+  options?: {
+    timeoutMs?: number | undefined;
+    dashboardOrigin?: string | undefined;
+  },
 ): Promise<{ processId: string; port: number }> {
   const started = Date.now();
   const deadlineMs =
@@ -213,6 +216,9 @@ export async function startDevServer(
         NODE_ENV: "development",
         PORT: String(DEV_SERVER_PORT),
         VIBEEASY_D1_PERSIST_PATH: LOCAL_D1_PERSIST_PATH,
+        ...(options?.dashboardOrigin
+          ? { VIBEEASY_DASHBOARD_ORIGIN: options.dashboardOrigin }
+          : {}),
       }),
       deadlineMs,
       maxOutputBytes: MAX_OUTPUT_BYTES,

@@ -2,7 +2,11 @@ import { createDb, schema } from "@vibeeasy/db";
 import { is, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { expect, inject, it } from "vitest";
-import { STARTER_SOURCE_REF } from "../../src/projects/templates/registry.js";
+import {
+  STARTER_SOURCE_REF,
+  STARTER_V2_SOURCE_REF,
+  STARTER_VERSION_ID,
+} from "../../src/projects/templates/registry.js";
 
 it("applies the committed baseline and production database/migration, release-intent, build-artifact candidate provenance and activation intent changes to fresh PostgreSQL 18", async () => {
   const db = createDb({
@@ -18,7 +22,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(11);
+    expect(migrations.rows[0]?.count).toBe(12);
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));
@@ -117,9 +121,13 @@ it("applies the committed baseline and production database/migration, release-in
     );
     expect(starter.rows[0]).toMatchObject({
       key: "starter",
-      version: "1",
-      source_ref: STARTER_SOURCE_REF,
+      version: "2",
+      source_ref: STARTER_V2_SOURCE_REF,
     });
+    const retained = await db.execute(
+      sql`SELECT source_ref FROM project_template_versions WHERE id = ${STARTER_VERSION_ID}`,
+    );
+    expect(retained.rows[0]?.source_ref).toBe(STARTER_SOURCE_REF);
     const bootstrapColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'workspace_bootstrap_claimed_at'`,
     );
@@ -129,14 +137,14 @@ it("applies the committed baseline and production database/migration, release-in
       sql`INSERT INTO project_templates (key) VALUES ('alternate'), ('another')`,
     );
     await db.execute(
-      sql`INSERT INTO project_template_versions (id, template_key, version, source_ref) VALUES ('01995b6f-0000-7000-8000-000000000002', 'alternate', '1', 'alternate/1')`,
+      sql`INSERT INTO project_template_versions (id, template_key, version, source_ref) VALUES ('01995b6f-0000-7000-8000-000000000003', 'alternate', '1', 'alternate/1')`,
     );
     await db.execute(
-      sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000002' WHERE key = 'alternate'`,
+      sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000003' WHERE key = 'alternate'`,
     );
     await expect(
       db.execute(
-        sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000002' WHERE key = 'another'`,
+        sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000003' WHERE key = 'another'`,
       ),
     ).rejects.toThrow();
     const [another] = (

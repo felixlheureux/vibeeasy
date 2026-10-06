@@ -26,6 +26,7 @@ export function nativeTestConfig(): ViteUserConfig {
             "pnpm-lock.yaml",
             "pnpm-workspace.yaml",
             "vite.config.ts",
+            "working-app-bridge.ts",
             "wrangler.jsonc",
             "tsconfig.json",
             "index.html",

@@ -1,6 +1,6 @@
 # Task 264 — Working-App HMR Status Bridge
 
-**Status:** Queued — execute after Task 263.
+**Status:** Complete — 2026-10-06. Local/native acceptance passed; no hosted migration or deployment.
 
 **Priority:** P0
 
@@ -426,13 +426,13 @@ Run the relevant starter/native/development-cloud HMR journey because mocked pos
 
 # Acceptance criteria
 
-- [ ] development Working app emits only bounded state-only HMR bridge messages;
-- [ ] dashboard validates exact preview origin, exact iframe window and schema/version;
-- [ ] Ready/Updating/Reconnecting/Needs attention presentation is non-technical and in-context;
-- [ ] HMR updates and reconnects keep the iframe mounted;
-- [ ] raw Vite/customer content never crosses the bridge;
-- [ ] production/live builds contain no bridge behavior;
-- [ ] actual HMR/reconnect browser proof passes.
+- [x] development Working app emits only bounded state-only HMR bridge messages;
+- [x] dashboard validates exact preview origin, exact iframe window and schema/version;
+- [x] Ready/Updating/Reconnecting/Needs attention presentation is non-technical and in-context;
+- [x] HMR updates and reconnects keep the iframe mounted;
+- [x] raw Vite/customer content never crosses the bridge;
+- [x] production/live builds contain no bridge behavior;
+- [x] actual HMR/reconnect browser proof passes.
 
 # Stop condition
 
@@ -467,3 +467,122 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Completion — 2026-10-06
+
+**Implemented:** The starter v2 Vite plugin injects a guarded virtual module only
+for development serving with the platform-provided dashboard origin. The IDE
+passes that non-secret origin for initial dev-server launch and checkpoint resume.
+The existing viewer maps accepted states to Ready / Updating… / Reconnecting… /
+Needs attention and keeps the app visible, without adding API requests or changing
+iframe identity. Task 263 still owns initial readiness and capability issuance.
+
+**Research / pinned Vite:** Checked the [Vite 6 HMR API](https://v6.vite.dev/guide/api-hmr),
+[HTML/plugin hooks](https://v6.vite.dev/guide/api-plugin), pinned Vite 6.4.3 client
+implementation and [MDN postMessage trust guidance](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage).
+The documented hot lifecycle events and development plugin restriction supply the
+bridge. The pinned client starts its socket asynchronously and does not replay
+initial connection events; initial document readiness remains Task 263's baseline.
+Its disconnect/ping recovery can reload the document. The dashboard neither
+replaces that mechanism nor reloads the iframe. Native proof used Sandbox 1.0.0,
+Cloudflare Vite plugin 1.57.1 and the pinned native image. Current Cloudflare and
+Playwright/Chromium local-network documentation were checked for the fixture.
+Documented APIs, pinned implementation behavior and observed local results remain
+separate claims; no hosted/global behavior is inferred.
+
+**Bridge contract:** Exactly `{source: "vibeeasy-working-app", version: 1,
+state: "connected" | "updating" | "reconnecting" | "error"}`. Listeners ignore
+all Vite event bodies. The target is the exact process-configured dashboard origin,
+never `*`, browser input or a referrer. Direct top-level application viewing sends
+nothing. Disposal removes the registered listeners.
+
+**Origin/source validation:** The receiver requires the selected preview origin,
+the current iframe's `contentWindow`, current account scope and a strict finite
+version-1 schema. Extra/oversized fields, other windows/origins, arrays/strings,
+future versions and old frame messages are ignored. Listeners/state are discarded
+on viewer replacement. Accepted messages are untrusted local presentation hints;
+they establish no authorization, readiness, durable state or telemetry.
+
+**HMR update evidence:** Chromium loaded the actual canonical starter running Vite
+and the Cloudflare plugin in the native development image. A source edit changed
+the rendered marker and emitted updating/connected states while preserving both
+iframe and document identity. An actual compiler error produced Needs attention;
+restoring valid source recovered Ready. The existing authenticated native Sandbox
+HTTP/WebSocket HMR case also passed.
+
+**Disconnect/reconnect evidence:** Stopping the receipt-owned development container
+emitted Reconnecting… while preserving the rendered application and iframe.
+Restart restored the actual application and Ready with the same iframe and one
+preview capability. Vite performed its own document reload. This passed both the
+isolated browser journey and the complete local dashboard/Auth/Platform smoke,
+including the explicit rendered-app/document recovery assertions.
+
+**Production exclusion / privacy:** Built actual production assets and Worker with
+the origin present, then recursively verified no bridge identifier, parent
+postMessage, Vite socket listener or dashboard-origin instrumentation remained.
+Every captured bridge message had exactly three fixed fields, including during a
+compiler error; the private compiler marker never entered dashboard text. There
+is no source/error forwarding, telemetry integration or production bridge.
+
+**Immutable source:** Added retained starter v2 manifest and migration 0011 activating
+it for new Project selections. Retained v1 and existing Project source remain
+unchanged. Final descriptor is
+`starter/2/sha256:3aed49d8b8ca05d52ef3de9cec7f442a01632beb6844d27646550fa2f6695c73`;
+initial Git SHA is `26db7e5818b5fffd1b36b30b610d524326c25e96`. Real native
+materialization/rematerialization verified that exact SHA. PostgreSQL migration
+proof verifies the active v2 descriptor, retained v1 and existing immutable
+selection/activation constraints. Only the unused task-created local v2 row and
+its exact migration receipt were reconciled while the manifest was finalized;
+no hosted database was modified.
+
+**Tests:** `corepack pnpm check` passed: 26 tasks, 1,618 tests, including real
+PostgreSQL/workerd and starter live-D1 checks. Dashboard suite: 136 passed;
+focused workspace/registry: 33 passed. Dashboard/Platform/tooling typechecks,
+dashboard build, architecture, docs, lint and `git diff --check` passed. The
+explicit local Chromium smoke with `--working-app-hmr` passed. Final v2 native
+Git rematerialization passed (34.30s fixture; verified zero owned residue). The
+retained v1/v2 native pair passed earlier; the final authenticated native HMR
+case passed in the combined run whose v2 fixture clock failure is recorded below.
+
+**Timeout / fixture diagnosis:** Preserved failures and reran the v2 case unchanged
+in isolation after verified cleanup. The existing 30s outer Vitest clock expired
+while the second materialization's bounded filesystem/Git operations continued
+completing, rather than an inner operation becoming stuck. The combined failure
+reached the second Git sequence; the isolated failure reached second source writes.
+Only the new v2 case's outer clock changed from 30s to 60s to cover two complete
+materializations; each production operation retains its independent 30s deadline
+and v1's test clock is unchanged. The resulting exact-SHA proof measured 34.30s.
+No blanket retry, sleep, worker cap or product timeout increase was introduced.
+
+Browser startup failures were separately preserved and reproduced. Dependencies
+on the Docker Desktop host mount were replaced with a container-owned Linux volume,
+retained across stop/start and removed with the verified container. A tmpfs trial
+first needed executable permission and then discarded dependencies on restart;
+that trial was removed. A separate Docker probe proved dynamically published
+ports change on restart (63685 → 63691), explaining why an otherwise-ready server
+could not answer at the old fixture URL. The fixture now requests a fixed local
+port; a bind race fails admission without retry. The readiness clock stays 30s.
+Chromium local-network blocking was diagnosed independently from dashboard socket
+traffic; a dedicated disposable test context grants loopback permission, with no
+product iframe-capability or browser-security-policy changes.
+
+**Docs impact:** Updated architecture, application standard, configuration,
+control-panel frontend and testing docs; advanced the task queue. Public REST/MCP
+contracts and deployment semantics are unchanged.
+
+**Provider tests / deviations:** Executed real local native Sandbox transport/Git
+and native-image Chromium/Vite acceptance. Browser HTTP routing and readiness DTOs
+adapt the owned local fixture to the canonical preview origin; actual Vite sockets,
+updates, errors and reconnects remain real. This is local image/browser proof,
+not hosted preview bootstrap, Cloudflare provider routing or release publication.
+Hosted suites were not run because this closeout used the task's local/native
+acceptance path and performed no hosted migration/deployment. The exact owned
+browser/container resources and known interrupted local fixture rows were cleaned;
+the task's local launcher was stopped. Unrelated pre-existing Docker resources and
+the user's notes were preserved.
+
+**Follow-ups intentionally not done:** No source retrofit for existing Projects,
+production instrumentation, generic event bus, custom HMR transport, runtime
+exception telemetry, readiness redesign, navigation redesign or deployment.
+Task 265 is next.

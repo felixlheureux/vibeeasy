@@ -2,11 +2,33 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   STARTER_SOURCE_REF,
+  STARTER_V2_SOURCE_REF,
+  STARTER_V2_VERSION_ID,
   STARTER_VERSION_ID,
   templateSource,
 } from "./registry.js";
 
 describe("immutable bundled template source", () => {
+  it("retains v1 while binding v2 to its exact development bridge manifest", () => {
+    const { files } = templateSource(
+      STARTER_V2_VERSION_ID,
+      STARTER_V2_SOURCE_REF,
+    );
+    expect(
+      `starter/2/sha256:${createHash("sha256").update(JSON.stringify(files)).digest("hex")}`,
+    ).toBe(STARTER_V2_SOURCE_REF);
+    expect(files["working-app-bridge.ts"]).toContain('apply: "serve"');
+    expect(files["vite.config.ts"]).toContain("VIBEEASY_DASHBOARD_ORIGIN");
+    expect(
+      templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files,
+    ).not.toHaveProperty("working-app-bridge.ts");
+    expect(() =>
+      templateSource(STARTER_VERSION_ID, STARTER_V2_SOURCE_REF),
+    ).toThrow();
+    expect(() =>
+      templateSource(STARTER_V2_VERSION_ID, STARTER_SOURCE_REF),
+    ).toThrow();
+  });
   it("binds starter v1 to its exact content and complete source manifest", () => {
     const { files } = templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF);
     expect(

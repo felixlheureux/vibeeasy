@@ -107,6 +107,135 @@ async function refresh() {
   );
 }
 
+it("reflects trusted content-free development states without replacing the iframe or polling", async () => {
+  readiness = available;
+  mount();
+  const frame = (await screen.findByTitle("Working app")) as HTMLIFrameElement;
+  fireEvent.load(frame);
+  await screen.findByText("Ready", { exact: true });
+  const beforeReads = reads;
+  const beforeRequests = requests;
+  for (const [state, label] of [
+    ["updating", "Updating…"],
+    ["connected", "Ready"],
+    ["reconnecting", "Reconnecting…"],
+    ["connected", "Ready"],
+    ["error", "Needs attention"],
+  ]) {
+    fireEvent(
+      window,
+      new MessageEvent("message", {
+        origin: new URL(url).origin,
+        source: frame.contentWindow,
+        data: { source: "vibeeasy-working-app", version: 1, state },
+      }),
+    );
+    await screen.findByText(label ?? "", { exact: true });
+    expect(screen.getByTitle("Working app")).toBe(frame);
+    expect(frame.getAttribute("src")).toBe(url);
+    expect(reads).toBe(beforeReads);
+    expect(requests).toBe(beforeRequests);
+  }
+  expect(screen.getByText("Your latest changes need attention.")).toBeTruthy();
+  fireEvent.load(frame);
+  expect(screen.getByText("Needs attention", { exact: true })).toBeTruthy();
+  fireEvent(
+    window,
+    new MessageEvent("message", {
+      origin: new URL(url).origin,
+      source: frame.contentWindow,
+      data: { source: "vibeeasy-working-app", version: 1, state: "connected" },
+    }),
+  );
+  await screen.findByText("Ready", { exact: true });
+  expect(screen.queryByText("Your latest changes need attention.")).toBeNull();
+  fireEvent(
+    window,
+    new MessageEvent("message", {
+      origin: new URL(url).origin,
+      source: frame.contentWindow,
+      data: {
+        source: "vibeeasy-working-app",
+        version: 1,
+        state: "reconnecting",
+      },
+    }),
+  );
+  await screen.findByText("Reconnecting…", { exact: true });
+  fireEvent.load(frame);
+  await screen.findByText("Ready", { exact: true });
+  expect(screen.getByTitle("Working app")).toBe(frame);
+  expect(reads).toBe(beforeReads);
+  expect(requests).toBe(beforeRequests);
+});
+
+it("rejects other windows, origins, stale frames and malformed or content-bearing messages", async () => {
+  readiness = available;
+  mount();
+  const frame = (await screen.findByTitle("Working app")) as HTMLIFrameElement;
+  fireEvent.load(frame);
+  await screen.findByText("Ready", { exact: true });
+  const data = { source: "vibeeasy-working-app", version: 1, state: "error" };
+  for (const invalid of [
+    { origin: "https://attacker.invalid" },
+    { origin: "null" },
+    { origin: `${new URL(url).origin}.attacker.invalid` },
+    { source: window },
+    { source: null },
+    { data: { ...data, version: 2 } },
+    { data: { ...data, state: "unavailable" } },
+    { data: { ...data, detail: "customer secret".repeat(10000) } },
+    { data: { ...data, source: "customer secret".repeat(10000) } },
+    { data: JSON.stringify(data) },
+    { data: null },
+    { data: [data] },
+    { data: { source: data.source, state: data.state } },
+  ]) {
+    fireEvent(
+      window,
+      new MessageEvent("message", {
+        origin: new URL(url).origin,
+        source: frame.contentWindow,
+        data,
+        ...invalid,
+      }),
+    );
+    expect(screen.getByText("Ready", { exact: true })).toBeTruthy();
+    expect(screen.queryByText("Needs attention")).toBeNull();
+    expect(document.body.textContent).not.toContain("customer secret");
+  }
+  const oldWindow = frame.contentWindow;
+  readiness = { workspace: { status: "stopped" } };
+  await refresh();
+  await screen.findByText("Your app is resting");
+  readiness = available;
+  await refresh();
+  const replacement = await screen.findByTitle("Working app");
+  expect(replacement).not.toBe(frame);
+  fireEvent.load(replacement);
+  await screen.findByText("Ready", { exact: true });
+  fireEvent(
+    window,
+    new MessageEvent("message", {
+      origin: new URL(url).origin,
+      source: oldWindow,
+      data,
+    }),
+  );
+  expect(screen.queryByText("Needs attention")).toBeNull();
+  await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+  await screen.findByText("Not published yet", { exact: true });
+  fireEvent(
+    window,
+    new MessageEvent("message", {
+      origin: new URL(url).origin,
+      source: oldWindow,
+      data,
+    }),
+  );
+  expect(screen.queryByText("Needs attention")).toBeNull();
+});
+
 it.each(["cold", "stopped"] as const)(
   "rests for %s without a capability or compute start",
   async (status) => {

@@ -15,6 +15,10 @@ import { requestPreviewUrl } from "../api";
 import { previewNavigationUrl } from "../preview";
 import { workspaceQuery } from "../queries";
 import { workingAppState } from "../readiness";
+import {
+  type WorkingAppConnection,
+  workingAppMessage,
+} from "../working-app-message";
 import { ReadError } from "./read-error";
 
 function settledAccessFailure(error: unknown) {
@@ -53,6 +57,10 @@ function WorkingAppViewer({
   const scope = useAccountScope();
   const [source, setSource] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [connection, setConnection] = useState<WorkingAppConnection | null>(
+    null,
+  );
+  const iframe = useRef<HTMLIFrameElement | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [failedNavigation, setFailedNavigation] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -73,6 +81,25 @@ function WorkingAppViewer({
         ? "unavailable"
         : observed;
   const refetch = result.refetch;
+
+  useEffect(() => {
+    setConnection(null);
+    if (!source) return;
+    const origin = new URL(source).origin;
+    function receive(event: MessageEvent<unknown>) {
+      if (
+        !scope.isCurrent() ||
+        !iframe.current?.contentWindow ||
+        event.origin !== origin ||
+        event.source !== iframe.current.contentWindow
+      )
+        return;
+      const message = workingAppMessage(event.data);
+      if (message) setConnection(message);
+    }
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [source, scope]);
 
   useEffect(
     () => () => {
@@ -163,15 +190,26 @@ function WorkingAppViewer({
     state === "starting" ||
     state === "connecting" ||
     (state === "ready" && !loaded);
+  const connectedView = state === "ready" && loaded;
+  const connectionLabels = {
+    connected: "Ready",
+    updating: "Updating…",
+    reconnecting: "Reconnecting…",
+    error: "Needs attention",
+  } as const;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge
-          label={labels[state]}
+          label={
+            connectedView && connection
+              ? connectionLabels[connection]
+              : labels[state]
+          }
           tone={
-            state === "unavailable"
+            state === "unavailable" || (connectedView && connection === "error")
               ? "danger"
-              : state === "ready" && loaded
+              : connectedView && (!connection || connection === "connected")
                 ? "success"
                 : "neutral"
           }
@@ -194,6 +232,7 @@ function WorkingAppViewer({
       >
         {source && state === "ready" && (
           <iframe
+            ref={iframe}
             title="Working app"
             src={source}
             sandbox="allow-scripts allow-same-origin allow-forms"
@@ -201,7 +240,16 @@ function WorkingAppViewer({
             allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'; payment 'none'; fullscreen 'none'"
             className="h-[32rem] w-full bg-background"
             onLoad={async (event) => {
-              if (loaded || inspectingLoad.current) return;
+              if (loaded) {
+                // Vite may recover by loading a new document in this same
+                // iframe. Old transient hints no longer describe that document.
+                // Preserve a new document's already-reported compile error.
+                setConnection((current) =>
+                  current === "error" ? current : null,
+                );
+                return;
+              }
+              if (inspectingLoad.current) return;
               inspectingLoad.current = true;
               const frame = event.currentTarget;
               try {
@@ -230,6 +278,14 @@ function WorkingAppViewer({
               void refetch();
             }}
           />
+        )}
+        {connectedView && connection === "error" && (
+          <p
+            role="status"
+            className="absolute inset-x-0 top-0 border-b bg-background/95 px-4 py-2 text-sm"
+          >
+            Your latest changes need attention.
+          </p>
         )}
         {!(loaded && state === "ready") && (
           <div

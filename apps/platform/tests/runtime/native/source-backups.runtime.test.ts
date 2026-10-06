@@ -10,6 +10,8 @@ import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   STARTER_SOURCE_REF,
+  STARTER_V2_SOURCE_REF,
+  STARTER_V2_VERSION_ID,
   STARTER_VERSION_ID,
   templateSource,
 } from "../../../src/projects/templates/registry.js";
@@ -1360,58 +1362,74 @@ describe("immutable template bootstrap with real native Git", () => {
       expect(noGitHub).not.toHaveBeenCalled();
     }));
 
-  it("produces deterministic exact template Git across rematerialization", async () =>
-    fresh(async (stub) => {
-      const noGitHub = vi.fn(() => {
-        throw new Error("GitHub unavailable");
-      });
-      const offline = new Proxy(stub, {
-        get(target, property) {
-          if (property === "configureGitAccess") return noGitHub;
-          const value = Reflect.get(target, property);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
-      await bootstrapTemplate(
-        offline,
-        source,
-        DEFAULT_RUNTIME_CONFIG.workspace,
-        new OperationDeadline(30_000),
-      );
-      const first = await command(stub, [
-        "git",
-        "-C",
-        "/workspace/project",
-        "rev-parse",
-        "HEAD",
-      ]);
-      if (first.kind !== "result") throw new Error("HEAD missing");
-      expect(first).toMatchObject({
-        stdout: `${templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).initialSha}\n`,
-      });
-      await command(stub, [
-        "mv",
-        "-T",
-        "/workspace/project",
-        "/workspace/retained",
-      ]);
-      await bootstrapTemplate(
-        offline,
-        source,
-        DEFAULT_RUNTIME_CONFIG.workspace,
-        new OperationDeadline(30_000),
-      );
-      expect(
-        await command(stub, [
-          "git",
-          "-C",
-          "/workspace/project",
-          "rev-parse",
-          "HEAD",
-        ]),
-      ).toMatchObject({ stdout: first.stdout });
-      expect(noGitHub).not.toHaveBeenCalled();
-    }));
+  for (const [versionId, sourceRef, testTimeout] of [
+    [STARTER_VERSION_ID, STARTER_SOURCE_REF, 30_000],
+    [STARTER_V2_VERSION_ID, STARTER_V2_SOURCE_REF, 60_000],
+  ] as const) {
+    it(
+      `produces deterministic exact template Git across rematerialization: ${versionId}`,
+      async () =>
+        fresh(async (stub) => {
+          const selectedSource = {
+            ...source,
+            template: { ...source.template, versionId, sourceRef },
+          };
+          const noGitHub = vi.fn(() => {
+            throw new Error("GitHub unavailable");
+          });
+          const offline = new Proxy(stub, {
+            get(target, property) {
+              if (property === "configureGitAccess") return noGitHub;
+              const value = Reflect.get(target, property);
+              return typeof value === "function" ? value.bind(target) : value;
+            },
+          });
+          await bootstrapTemplate(
+            offline,
+            selectedSource,
+            DEFAULT_RUNTIME_CONFIG.workspace,
+            new OperationDeadline(30_000),
+          );
+          const first = await command(stub, [
+            "git",
+            "-C",
+            "/workspace/project",
+            "rev-parse",
+            "HEAD",
+          ]);
+          if (first.kind !== "result") throw new Error("HEAD missing");
+          expect(first).toMatchObject({
+            stdout: `${templateSource(versionId, sourceRef).initialSha}\n`,
+          });
+          await command(stub, [
+            "mv",
+            "-T",
+            "/workspace/project",
+            "/workspace/retained",
+          ]);
+          await bootstrapTemplate(
+            offline,
+            selectedSource,
+            DEFAULT_RUNTIME_CONFIG.workspace,
+            new OperationDeadline(30_000),
+          );
+          expect(
+            await command(stub, [
+              "git",
+              "-C",
+              "/workspace/project",
+              "rev-parse",
+              "HEAD",
+            ]),
+          ).toMatchObject({ stdout: first.stdout });
+          expect(noGitHub).not.toHaveBeenCalled();
+        }),
+      // Two complete materializations retain independent 30s operation bounds.
+      // v2's measured serial file/Git latency requires a wider outer fixture
+      // clock; see Task 264's evidence. The retained v1 clock is unchanged.
+      testTimeout,
+    );
+  }
 
   it("preserves an existing unprepared workspace and a target appearing at promotion", async () =>
     fresh(async (stub) => {

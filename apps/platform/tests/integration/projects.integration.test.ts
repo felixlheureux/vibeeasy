@@ -9,8 +9,8 @@ import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js"
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
+  STARTER_V2_SOURCE_REF,
+  STARTER_V2_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import type { ProjectSandboxStub } from "../../src/sandbox/runtime.js";
@@ -118,8 +118,8 @@ describe("projects service with PostgreSQL", () => {
       {
         branch: "vibeeasy/dev",
         template: {
-          versionId: STARTER_VERSION_ID,
-          sourceRef: STARTER_SOURCE_REF,
+          versionId: STARTER_V2_VERSION_ID,
+          sourceRef: STARTER_V2_SOURCE_REF,
           bootstrapAllowed: true,
         },
       },

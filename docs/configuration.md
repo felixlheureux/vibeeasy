@@ -19,7 +19,7 @@ The dashboard's developer profile is separate from deployment environment select
 
 `DASHBOARD_URL` is the single human origin (`dash.vibeeasy.dev`) in deployed environments. Dashboard Wrangler generation projects it and the selected Platform URL as server-side Worker variables. The current deployment selects development upstreams; later cutover selects production upstreams without changing `DASHBOARD_URL`.
 
-`DASHBOARD_URL` is projected only to the dashboard Worker; `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
+`DASHBOARD_URL` is projected to the dashboard and Platform Workers (Platform owns preview framing and the development bridge target); `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
 
 The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. Dashboard routing uses same-origin `/api/` and Worker bindings. Vite projects only the public, copy-only assistant connection URL from `getDerivedCoordinates(getEnvironmentConfig(...))` for the selected local/cloud/deploy profile through `lib/env.ts`. This URL is not a browser fetch target or credential; no secret-bearing `VITE_*` input is added. Cloud and deployed dashboard builds use development coordinates, matching the enforced Worker deployment selection. Vite also projects the public preview base host and prefix from that same environment through `lib/env.ts`; these validate on-demand preview navigation and are neither credentials nor browser fetch destinations.
 
@@ -468,3 +468,15 @@ The iframe sandbox/referrer/permission restrictions are fixed security invariant
 not operator toggles. Cloud-backed local dashboard development can inspect remote
 state, but the deployed preview's canonical dashboard-only framing policy does
 not grant localhost embedding permission.
+
+
+## Working development bridge configuration
+
+`DASHBOARD_URL` also supplies the preview frame-ancestor and development bridge
+target. Workspace provider composition passes its exact origin to both initial
+and checkpoint-resumed dev roles as `VIBEEASY_DASHBOARD_ORIGIN`; this is generated
+non-secret application process configuration, not an operator env override or
+control-plane credential. The starter serve-only plugin fails on non-origin
+values and injects nothing when absent. Production builds receive no bridge
+configuration. Version 1, its four finite states and exact-window/origin checks
+are fixed private protocol/security constants, not configurable policy.
