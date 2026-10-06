@@ -1,10 +1,10 @@
 # Task 93 — Clean Exact-Checkpoint Deployment Builder
 
 **Priority:** P0
-**Status:** Implemented; native regression verification pending (2026-10-05).
+**Status:** Complete — 2026-10-05 by explicit operator acceptance; Task-93-specific build/DB/deterministic proof accepted, residual standard native aggregate uncertainty retained below.
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
 **Depends on:** [81 — Deployment Execution Concurrency and Backlog Bounds](81-deployment-concurrency-quota.md)
-**Successor:** [94 — Workers for Platforms Immutable Candidate Publisher](94-workers-for-platforms-staging-publisher.md)
+**Successor:** [254 — Production D1 Workflow Phase Composition](254-production-d1-workflow-phase-composition.md)
 
 ## Task-size gate — must pass before implementation
 
@@ -237,7 +237,7 @@ Update architecture/app-standard to state production builds restore checkpoint D
 - [x] migration manifest comes from same source;
 - [x] control-plane credentials are absent from customer build;
 - [x] superseded deployment can avoid expensive build;
-- [ ] real clean-build fixture and full gate pass.
+- [x] real clean-build fixture and deterministic full gate pass; explicit operator acceptance closes the task with the unrelated rotating standard native aggregate failure preserved as unresolved evidence.
 
 # Stop condition
 
@@ -287,7 +287,7 @@ Failure/recovery evidence retained:
 - Initial real build failures exposed unprivileged-user package-manager/cache ownership: Corepack's binary and pnpm registry-policy cache had been prefetched only for root. The image now provides a fixed read-only pnpm executable and the build user's prefetched cache. Unsupported `--cache-dir` and ineffective cache environment settings were removed after pinned-CLI proof; no install policy or timeout was weakened.
 - Completed-build eviction initially hit the existing 30s bound because runner-owned timeout signals remained live. Explicitly cleared timers fixed eviction at the same bound. Expected negative RPC assertions were moved to actual Durable Object instance calls to avoid the runtime test plugin treating handled remote exceptions as unhandled; the production path remains real.
 - The first existing native foundation run passed 42/46 tests and cleaned 95 owned creations. Two source-backup cases exceeded their outer 30s test clock; two failed in `backupSource` at their existing 20s operation deadlines with native/command completion unknown. That run overlapped deterministic/build verification. After cleanup, all four cases passed unchanged in isolation (81.75s total; ten owned creations removed). This is scheduling-sensitive evidence, not a proved root cause. All original timeouts, assertions and fixture scheduling remain unchanged; the first failure log is `/tmp/vibeeasy-task93-native.log`, and the focused proof is `/tmp/vibeeasy-task93-native-focused.log`.
-- The third standard aggregate passed 45/46 foundation tests and removed 92 owned creations. The four original failing source-backup cases passed; a different case failed in `ensureCompute` before its body because the unchanged `ProjectSandbox.startAndConfigure` readiness probe observed a container that was no longer running. That case then passed unchanged in isolation (43.44s; four owned creations removed). The container stop cause is not proved; neither inactivity nor contention is claimed as its root cause. Records: `/tmp/vibeeasy-task93-native-complete.log` and `/tmp/vibeeasy-task93-native-startup-focused.log`. The standard aggregate remains **failed**, not waived or passed. Task 93 stays open and the queue is not advanced.
+- The third standard aggregate passed 45/46 foundation tests and removed 92 owned creations. The four original failing source-backup cases passed; a different case failed in `ensureCompute` before its body because the unchanged `ProjectSandbox.startAndConfigure` readiness probe observed a container that was no longer running. That case then passed unchanged in isolation (43.44s; four owned creations removed). The container stop cause is not proved; neither inactivity nor contention is claimed as its root cause. Records: `/tmp/vibeeasy-task93-native-complete.log` and `/tmp/vibeeasy-task93-native-startup-focused.log`. The standard aggregate remained **failed**, not waived or passed, at implementation verification time. The failure is preserved as unresolved cross-suite evidence; explicit operator acceptance below closes Task 93 without reclassifying that aggregate as passed.
 - The second aggregate started the DB lane first and passed 5/7 tests, cleaning sixteen owned creations. Both physical recovery cases failed deterministically at the old fixture's replay request: it reused a **manual** checkpoint identity with `reason: automatic`, correctly receiving `checkpoint_reason_mismatch`. The fixture now proves that mismatch remains rejected with cold compute, then replays the original `manual` intent. This preserves the canonical reason-binding invariant and restores the intended lost-response test; no product behavior or timeout changed. The failure record is `/tmp/vibeeasy-task93-native-final.log`. Both corrected physical recovery cases then passed through actual cold replay/source+D1 hydration in 373.67s, with seven owned creations removed and zero residue (`/tmp/vibeeasy-task93-native-db-focused.log`).
 - Full-gate failures identified an obsolete migration-count assertion (6 → 7), a missing test type import, and a container/migration projection expectation that omitted the newly added runner. These were corrected to assert the new behavior, preserving prior migrations. No timeout increase, blanket retry or sleep was introduced.
 
@@ -295,4 +295,34 @@ Docs impact: architecture, app-standard, configuration, resource naming, testing
 
 Deviations: bounded R2 JSON/base64 storage instead of returning artifact bytes through Workflow; native stable Sandbox 1.0 Container APIs instead of obsolete preview wrappers. Production installs may access the public registry; the checked-in starter native proof uses the prefetched store offline. Migration manifest is read before customer execution, and arbitrary caller build commands remain unsupported.
 
-Follow-ups intentionally not done: Task 94 publication, production D1 provisioning/migrations, activation, hosted provider acceptance, live schema migration and deployment. No production resources were mutated.
+Follow-ups intentionally not done: Task 254 production-D1 Workflow phase composition, Task 94 publication, activation, hosted provider acceptance, live schema migration and deployment. No production resources were mutated.
+
+
+## Operator acceptance closure — 2026-10-05
+
+The operator explicitly accepted Task 93 as complete after review of the implementation and retained verification evidence.
+
+This closure means:
+
+~~~text
+accepted as sufficient for Task 93:
+- exact-checkpoint build source and provenance
+- separate clean deployment compute
+- immutable bounded artifact + migration manifest
+- Task-93-specific seven-case native build/recovery proof
+- corrected complete native DB lane
+- PostgreSQL builder/schema proof
+- starter production build
+- 26-task / 1,377-test deterministic repository gate
+- owned cleanup evidence
+
+explicitly NOT reclassified:
+- the standard native aggregate did not achieve a clean final pass
+- its rotating ProjectSandbox source/startup failures remain unresolved
+- no universal root cause is claimed
+- no timeout/retry/assertion was weakened
+~~~
+
+The residual aggregate uncertainty is not evidence of a Task-93 deployment-builder defect: the failing cases moved among existing ProjectSandbox source/startup paths and passed unchanged in focused reproduction, while the separate deployment build runtime and its owned acceptance remained green. Preserve the logs and failure narrative above for later native-reliability work.
+
+Task 93 is therefore closed by human direction. The next executable production-deployment task is Task 254, which wires the already-completed production D1 provisioning/migration capabilities into the real Deployment Workflow before WfP publication.
