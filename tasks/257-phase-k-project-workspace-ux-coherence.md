@@ -236,7 +236,7 @@ If the Phase-K code is already deployed to development, run the existing deploye
 - [ ] Overview / Deployments share one coherent Project workspace shell;
 - [ ] current/live production is immediately distinguishable from desired/in-progress/history;
 - [ ] desktop and 375px layouts are clean with no duplicate mobile implementation or page overflow;
-- [ ] loading/empty/error/reconciling/archived states are visually truthful and consistent;
+- [ ] loading/empty/error/reconciling states are visually truthful and consistent;
 - [ ] keyboard/focus/heading/navigation/dialog behavior is accessible;
 - [ ] no unsupported controls, fake metrics, raw internals or manual Deploy appear;
 - [ ] private visual review plus real-browser/full deterministic gates pass.
