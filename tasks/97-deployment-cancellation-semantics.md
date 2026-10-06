@@ -77,7 +77,6 @@ tasks/92-durable-deployment-workflow-orchestration.md
 tasks/95-production-health-and-activation.md
 tasks/96-production-deployment-public-surface.md
 tasks/255-workers-kv-production-routing-cutover.md
-tasks/109-deployment-outcome-reconciliation.md
 Task-250 Workflow control helper
 deployment schema/service
 ~~~
@@ -220,7 +219,7 @@ Document automatic retry versus user retry, same-deployment restart, and cancell
 
 # Stop condition
 
-Stop when automatic deployment failures have truthful bounded control. Long-term periodic reconciliation remains Task 109.
+Stop when automatic deployment failures have truthful bounded control. The later generic periodic reconciliation plan was cancelled from beta scope; exact inspection remains owned by the deployment phase/service paths already implemented.
 
 # Non-goals
 
@@ -275,7 +274,7 @@ Deviations:
 Follow-ups intentionally not done:
 - No Task-97 live migration or Worker publication; apply migration 0010 before later Platform publication.
 - No provider/cloud suite rerun: phase algorithms are unchanged; owning-task deterministic unknown-effect tests remain in the full gate.
-- Task 98 hosted release/domain/retention/global queue acceptance and Task 109 periodic reconciliation remain open. Stopped before Task 98 as requested.
+- Task 98 hosted release/domain/retention/global queue acceptance remained open at Task-97 completion. The later generic periodic reconciliation task was subsequently cancelled from beta scope.
 
 
 
