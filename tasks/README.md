@@ -562,6 +562,37 @@ Project Overview
 not the primary non-technical Project mental model.
 ```
 
+## Post-dogfood App starter foundation — before late API audit and Sentry
+
+Parent: [`272-app-starter-foundation-plan.md`](272-app-starter-foundation-plan.md) — **parent plan; do not assign directly**.
+
+After the integrated dashboard/dogfood gate, prepare the canonical generated **App** starter before freezing the final machine-surface audit and observability release gates. The starter must be opinionated about engineering conventions, not visual identity; shadcn remains source-owned and freely redesignable. Authentication is intentionally deferred from App v1 rather than shipped half-complete.
+
+Execute after Task 269:
+
+1. [`273-app-starter-visual-ui-foundation.md`](273-app-starter-visual-ui-foundation.md) — create `templates/app` with the proven React/Vite/Hono/D1/Drizzle runtime, Tailwind v4, source-owned shadcn/Base UI primitives, semantic theme tokens, neutral original-design-friendly shell, logo and favicon; no catalog cutover.
+2. [`274-app-starter-full-stack-reference-flow.md`](274-app-starter-full-stack-reference-flow.md) — add the canonical TanStack Router/Query/Form + Zod client/server/shared path and one small Notes form → Hono → Drizzle/D1 → Query reference feature; no generic CRUD framework.
+3. [`275-app-starter-verification-loop.md`](275-app-starter-verification-loop.md) — give generated Apps a standalone `pnpm check`, current Cloudflare Vitest Worker/D1 integration, focused React interaction tests, and retained local D1 restart/migration coherence.
+4. [`276-app-starter-guidance.md`](276-app-starter-guidance.md) — add concise README + lightweight AGENTS.md explaining the actual stack, design freedom, source boundaries, runtime invariants and verification command without platform-internal bloat.
+5. [`277-app-template-catalog-cutover.md`](277-app-template-catalog-cutover.md) — freeze immutable App v1, make public template key `app` the default, retain historical starter-v1 bytes/identity, and prove a fresh real Project through Working and Live.
+
+Deferred separately:
+
+- [`278-app-authentication-recipe.md`](278-app-authentication-recipe.md) — **post-beta; do not execute unless explicitly promoted**. Owns the future maintained application-user auth recipe/activation design; App v1 ships no fake auth toggle or partial Better Auth plumbing.
+
+Required order:
+
+```text
+269
+→ 273
+→ 274
+→ 275
+→ 276
+→ 277
+→ Task 37 late API audit
+→ Sentry
+```
+
 ## Phase M — Sentry observability and beta release proof
 
 Parent: [`16-sentry-and-otel-export.md`](16-sentry-and-otel-export.md) — do not assign directly.
@@ -570,7 +601,7 @@ The previous generic maintenance/reconciliation Phase L (Tasks 34, 104–109) wa
 
 Task 110's Cloudflare→Sentry OTLP export plan is also cancelled for beta. Cloudflare native Workers Logs/traces remain the existing server diagnostic layer.
 
-Execute after Task 269:
+Execute after Task 277 and after Task 37's release-blocking findings are closed:
 
 1. [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth + Platform Sentry defects, separate DSNs/projects, exact release source maps, strict privacy and tooling-only upload credentials.
 2. [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — control-panel React/browser Sentry through the existing reporting seam, exact Vite source maps, public browser DSN and strict auth/form/preview privacy.
@@ -579,7 +610,8 @@ Execute after Task 269:
 Required order:
 
 ```text
-269
+277
+→ Task 37 late API audit
 → 111
 → 112
 → 113
