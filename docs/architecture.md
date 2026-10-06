@@ -51,7 +51,7 @@ Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may 
 ## Production migrations
 
 The canonical Deployment Workflow composes build, database, migrate and publish phases
-through their deployment services. Health and activation remain unconfigured. Database execution uses the persistent Project claim; reconciliation
+through their deployment services, including exact candidate health and recoverable R2 activation. Database execution uses the persistent Project claim; reconciliation
 only lists/gets exact provider truth and may persist that verified observation.
 A missing claim or unresolved create remains unknown, never permission for a
 second create. Migration reconciliation validates the checkpoint, checksum
@@ -467,9 +467,8 @@ Generated application code still refers to its database binding as `env.DB`; tha
 
 The Platform owns a `DEPLOYMENT_WORKFLOW` binding and an explicit
 `DeploymentWorkflow` entrypoint with fixed `build`, `database`, `migrate`,
-`publish`, `health`, and `activate` steps. Build, database, migrate and publish use
-their concrete domain capabilities; health and activation remain unconfigured and
-fail closed until Task 95. Explicit checkpoints create durable intent
+`publish`, `health`, and `activate` steps. All phases use their concrete domain
+capabilities; missing deployment configuration fails closed. Explicit checkpoints create durable intent
 and attempt the deterministic post-commit Workflow start; accepted handoff is not
 publication.
 The small internal Workflow control module derives one instance ID from the
@@ -530,13 +529,11 @@ well as absence of the effect. Unknown inspection blocks both replay and the suf
 including after cancellation or supersession. Completed effects remain recorded;
 stopping future work never claims rollback.
 
-The activation settlement seam rechecks eligibility under the same Project lock and
-atomically records step/deployment success and the active pointer. Its phase capability
-must prepare/inspect a verified candidate, never change provider routing. Concrete
-candidate publication is implemented; health and activation remain unfinished work; no production
-activation capability is composed yet. Each Workflow callback owns a fresh Hyperdrive
-client and closes it after settlement. Workflow errors/termination never overwrite
-terminal PostgreSQL truth.
+Activation healths the exact immutable candidate using internal dispatch and the application-standard read-only `/health` JSON contract, without caller headers or secrets. Candidate provenance is inspected before health and before new activation admission. Admission rechecks desired state, cancellation and archival under the Project/deployment lock and persists the prior route ETag, previous confirmed deployment and next generation. Provider calls run outside transactions.
+
+The private R2 Project route is serving-plane truth. A conditional create/update changes the exact route; activation-specific body bytes ensure ETags change with identity even though dispatch reads metadata only. PostgreSQL intent permanently fences uncertain route mutations. A lost write response inspects the exact route, never blindly repeats PUT. Missing/old/conflicting post-admission route stays unknown; a verified target route permits confirmation. PostgreSQL then atomically records step/deployment success, the confirmed active pointer and activation confirmation. If desired/cancellation changes after route admission, observed serving reality still wins; it cannot be rolled back by pretending B never served. A later release waits for that intent to settle. New admission is forbidden after supersession.
+
+A lost PostgreSQL confirmation response converges through its terminal state without moving either pointer again, republishing or re-healthing. Each Workflow callback owns and closes a fresh Hyperdrive client. Workflow state never overrides business or serving truth.
 
 Deployment is a separate durable domain. It consumes exact durable source; it does not build from dirty/live IDE state.
 
@@ -557,7 +554,7 @@ and artifact upload. A lost upload response inspects the exact object; absence
 while upload outcome is unknown never authorizes a fresh build. Inspection may
 destroy only that deployment's compute to prove settlement. Cleanup failure keeps
 the build fenced. A superseded build can retain its owned artifact but cannot
-start the next phase or activate. Publication/health/activation remain queued.
+start the next phase or admit activation after desired changes. Already-admitted route effects remain inspect-first.
 
 
 Intended flow:
@@ -577,17 +574,23 @@ immutable deployment-specific WfP candidate
   ↓
 health exact candidate
   ↓
-PostgreSQL transaction:
+PostgreSQL activation intent + desired admission
+  ↓
+conditional R2 route mutation + exact inspection
+  ↓
+PostgreSQL confirmation transaction:
   deployment = succeeded
   projects.active_deployment_id = deployment
   ↓
-dispatch resolves the active candidate
+dispatch reads R2 route metadata and invokes its exact candidate
 ```
 
 Important truth hierarchy:
 
 ```text
-projects.active_deployment_id = production cutover/routing truth
+PostgreSQL deployment state   = business truth
+projects.active_deployment_id = control-plane-confirmed active deployment
+R2 Project route pointer      = serving-plane routing truth
 WfP candidate existence        = provider resource truth
 Workflow state/history         = orchestration evidence
 ```
@@ -617,7 +620,7 @@ Verified provider immutable tag/etag are persisted internally. Existing conflict
 candidates are never overwritten or adopted. Publication prepares an inactive
 resource and never changes `projects.active_deployment_id` or production routing.
 
-Workers for Platforms does not provide VibeEasy's product activation state. VibeEasy owns blue/green cutover through the durable active-deployment pointer and dispatch resolution.
+Workers for Platforms does not provide VibeEasy's product activation state. VibeEasy owns cutover through a conditional R2 serving pointer and durable PostgreSQL activation confirmation.
 
 A failed candidate never replaces a healthy active production deployment.
 
@@ -627,18 +630,11 @@ Cancellation is cooperative. `cancel_requested` does not mean rollback or proof 
 
 `apps/dispatch` is deliberately tiny.
 
-It parses the canonical Project public ID from the production hostname and maps it through shared contracts helpers to the production User Worker script name.
+It parses the canonical Project public ID from the production hostname, reads `PRODUCTION_ROUTES.head(projects/<public Project ID>)` on every request and validates version, Project/deployment identity, exact immutable candidate script, artifact fingerprint and routing generation through shared contracts. It invokes only that candidate using `DISPATCHER.get(script)`. No route cache, latest heuristic, KV, extra routing Worker or routing Durable Object participates. Missing route returns 404; malformed route, unavailable R2 or missing candidate returns a safe unavailable response and an integrity diagnostic. Customer exceptions/bodies never enter dispatch logs.
 
-Current helper semantics are Project-native:
+OpenTofu owns the dedicated private `production-routes-dev`/`production-routes-prd` bucket. Platform writes; dispatch only reads. No PostgreSQL/Hyperdrive, Platform/Auth call, GitHub, Better Auth, Sandbox, billing or Project lifecycle logic exists on the production request path. Already-deployed applications continue serving through R2/WfP during a control-plane or Neon outage. R2/WfP availability remains a serving dependency.
 
-```text
-public Project ID: prj_<payload>
-production script: project-<payload>
-```
-
-The generated-application domain/env may still be named with `apps` terminology because it routes executable applications; that is not the old Project resource model.
-
-Dispatch must not acquire PostgreSQL, GitHub, Better Auth, Sandbox, billing, Project lifecycle, or workspace business logic.
+Immutable candidate scripts encode the complete canonical Project and deployment payloads (`p-<project>-d-<deployment>`). Generated-application domain configuration may legitimately use `apps` terminology.
 
 ## Errors, retries, and unknown outcomes
 

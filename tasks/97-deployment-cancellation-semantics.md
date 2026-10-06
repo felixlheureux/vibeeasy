@@ -94,7 +94,7 @@ Old task handles cancellation only. New fixed step model and Workflows restart s
 - failed pure/idempotent build can retry directly
 - D1 migration retry follows Task-89 ledger/provenance only
 - publish retry follows Task-94 exact candidate inspection
-- activation response loss reconciles DB before any retry
+- activation response loss reconciles exact R2 route plus PostgreSQL intent/confirmation before any retry
 - cancel_requested persisted before terminate/control
 - cancel requested != cancelled != rollback
 - active/succeeded truth wins over late cancellation
@@ -145,10 +145,10 @@ build failed safely → retry restarts build step same deployment
 migration failed before apply/known safe → retry through Task-89 semantics
 publish outcome unknown → retry refused until exact reconciliation
 activation commit response lost → retry resolves succeeded/current, does not activate twice
-superseded deployment → cannot retry to activation
+superseded deployment → cannot admit a new route mutation; already-admitted R2 effect must reconcile
 cancel before start → no external phase
 cancel during phase → no later phase after next gate
-cancel racing committed activation → succeeded/current wins
+cancel racing admitted R2 cutover → inspect serving route; observed activation success wins over rollback fiction
 repeated retry/cancel → convergent
 ~~~
 

@@ -1,30 +1,53 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import {
+  formatDeploymentId,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
+import { build } from "esbuild";
 import { expect, inject, it } from "vitest";
 import {
   applyMigrations,
   inspectLedger,
 } from "../../apps/platform/migration-tooling/runner.mjs";
+import {
+  DeploymentActivation,
+  type ProductionRoutes,
+  type RouteObservation,
+} from "../../apps/platform/src/deployments/activation.js";
+import {
+  artifactFingerprint,
+  artifactKey,
+  digest,
+} from "../../apps/platform/src/deployments/build-artifact.js";
 import { CloudflareD1 } from "../../apps/platform/src/deployments/cloudflare-d1.js";
 import { CloudflareProductionPublisher } from "../../apps/platform/src/deployments/cloudflare-publisher.js";
+import { productionHealthPhase } from "../../apps/platform/src/deployments/health.js";
 import { MIGRATION_LIMITS } from "../../apps/platform/src/deployments/migration-bundle.js";
 import {
   publicationBytes,
   userWorkerCandidateName,
 } from "../../apps/platform/src/deployments/publication.js";
 import { DeploymentPublisher } from "../../apps/platform/src/deployments/publisher.js";
+import { DeploymentService } from "../../apps/platform/src/deployments/service.js";
 import { publicationFixture } from "../../apps/platform/tests/integration/support/publication-fixture.js";
 import { d1ProviderTestConfig } from "../cloud/config.js";
 
 // Disposable provider proof uses its own bounded requests; no product-timeout change.
 const requestMs = 10_000;
-it("publishes and reconciles a real inactive module+asset candidate after lost PUT response with exact D1 ownership", async () => {
+it("publishes exact candidates, healths and cuts over real R2 routing after lost responses with no control-plane request dependency", async () => {
   const config = d1ProviderTestConfig();
   const run = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const namespace = `e2e-${run}-candidate`;
+  const bucket = `e2e-${run}-routes`;
+  const dispatcher = `e2e-${run}-router`;
+  const access = crypto.randomUUID();
+  const fixtureTags = ["managed-by-vibeeasy", `fixture-${run}`];
   const directory = await mkdtemp(join(tmpdir(), "vibeeasy-candidate-proof-"));
   const base = `https://api.cloudflare.com/client/v4/accounts/${config.accountId}`;
   const receipts: {
@@ -32,11 +55,22 @@ it("publishes and reconciles a real inactive module+asset candidate after lost P
     database?: { id: string; name: string };
     attempted: string[];
     candidate?: { scriptName: string; tag: string; etag: string };
+    nextCandidate?: { scriptName: string; tag: string; etag: string };
+    bucketCreated?: boolean;
+    dispatcherTag?: string;
+    routeProject?: string;
+    nextCandidateDeleted?: boolean;
   } = { attempted: [] };
   const save = () =>
     writeFile(
       join(directory, "ownership.json"),
-      JSON.stringify({ accountId: config.accountId, namespace, ...receipts }),
+      JSON.stringify({
+        accountId: config.accountId,
+        namespace,
+        bucket,
+        dispatcher,
+        ...receipts,
+      }),
       { mode: 0o600 },
     );
   const request = async (path: string, method = "GET", body?: BodyInit) => {
@@ -100,9 +134,14 @@ it("publishes and reconciles a real inactive module+asset candidate after lost P
   };
   const failures: unknown[] = [];
   let f: Awaited<ReturnType<typeof publicationFixture>> | undefined;
+  let clearRoute: (() => Promise<unknown>) | undefined;
   const d1 = new CloudflareD1(config);
   try {
     await request("/workers/dispatch/namespaces"); // permission preflight before mutation
+    await request("/r2/buckets");
+    const subdomain = (await request("/workers/subdomain")).subdomain;
+    if (typeof subdomain !== "string" || !/^[a-z0-9-]+$/.test(subdomain))
+      throw new Error("PREFLIGHT: workers.dev subdomain required");
     receipts.attempted.push("database");
     await save();
     receipts.database = await d1.create(
@@ -157,7 +196,7 @@ it("publishes and reconciles a real inactive module+asset candidate after lost P
         const response = await fetch(url, init);
         if (init?.method === "PUT") {
           puts++;
-          if (response.ok) {
+          if (response.ok && puts === 1) {
             await response.body?.cancel();
             throw new Error("synthetic_lost_put_response");
           }
@@ -215,6 +254,350 @@ it("publishes and reconciles a real inactive module+asset candidate after lost P
           .where(eq(schema.projects.id, f.projectId))
       )[0]?.activeDeploymentId,
     ).toBeNull();
+    // The fixture bridge runs the actual R2 adapter, health adapter and dispatch Worker.
+    const nextId = newUuidV7(),
+      nextCheckpoint = newUuidV7();
+    const [checkpoint] = await f.db
+      .select()
+      .from(schema.developmentCheckpoints)
+      .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
+    const migration = await f.run();
+    if (!checkpoint || !migration)
+      throw new Error("Missing exact release fixture");
+    await f.db.insert(schema.developmentCheckpoints).values({
+      ...checkpoint,
+      id: nextCheckpoint,
+      sequence: checkpoint.sequence + 1,
+    });
+    await f.db.insert(schema.deployments).values({
+      id: nextId,
+      projectId: f.projectId,
+      sourceCheckpointId: nextCheckpoint,
+    });
+    await f.db.insert(schema.productionMigrationRuns).values({
+      ...migration,
+      deploymentId: nextId,
+      checkpointId: nextCheckpoint,
+    });
+    const nextPayload = {
+      ...f.payload,
+      modules: f.payload.modules.map((module) =>
+        module.path === "chunk.js"
+          ? {
+              ...module,
+              bytes: Buffer.from('export const marker="candidate-B";').toString(
+                "base64",
+              ),
+            }
+          : module,
+      ),
+    };
+    const nextBytes = Buffer.from(JSON.stringify(nextPayload));
+    const nextContent = {
+      version: 1 as const,
+      deploymentId: nextId,
+      checkpointId: nextCheckpoint,
+      sourceBackupId: f.sourceBackupId,
+      backupSha256: f.artifact.backupSha256,
+      gitCommitSha: f.artifact.gitCommitSha,
+      payloadSha256: digest(nextBytes),
+      sizeBytes: nextBytes.length,
+      migrationManifest: f.artifact.migrationManifest,
+      migrationManifestSha256: f.artifact.migrationManifestSha256,
+    };
+    const nextArtifact = {
+      ...nextContent,
+      objectKey: artifactKey(nextId),
+      fingerprint: artifactFingerprint(nextContent),
+    };
+    await f.db.insert(schema.deploymentBuildArtifacts).values({
+      deploymentId: nextId,
+      projectId: f.projectId,
+      checkpointId: nextCheckpoint,
+      sourceBackupId: f.sourceBackupId,
+      fingerprint: nextArtifact.fingerprint,
+      objectKey: nextArtifact.objectKey,
+      sizeBytes: nextArtifact.sizeBytes,
+      descriptor: nextArtifact,
+    });
+    await f.db.insert(schema.deploymentSteps).values(
+      ["build", "database", "migrate"].map((key) => ({
+        deploymentId: nextId,
+        key: key as "build" | "database" | "migrate",
+        status: "succeeded" as const,
+      })),
+    );
+    receipts.attempted.push("bucket");
+    await save();
+    await request("/r2/buckets", "POST", JSON.stringify({ name: bucket }));
+    receipts.bucketCreated = true;
+    await save();
+    const bundle = await build({
+      entryPoints: [
+        new URL("./support/production-routing-worker.ts", import.meta.url)
+          .pathname,
+      ],
+      bundle: true,
+      write: false,
+      format: "esm",
+      platform: "browser",
+      external: ["node:*", "cloudflare:*"],
+    });
+    const code = bundle.outputFiles[0]?.text;
+    if (!code) throw new Error("Missing fixture router bundle");
+    const form = new FormData();
+    form.set(
+      "metadata",
+      new Blob(
+        [
+          JSON.stringify({
+            main_module: "worker.js",
+            compatibility_date: "2026-10-01",
+            compatibility_flags: ["nodejs_compat"],
+            tags: fixtureTags,
+            bindings: [
+              {
+                type: "r2_bucket",
+                name: "PRODUCTION_ROUTES",
+                bucket_name: bucket,
+              },
+              { type: "dispatch_namespace", name: "DISPATCHER", namespace },
+              { type: "plain_text", name: "ACCESS", text: access },
+              {
+                type: "plain_text",
+                name: "FIXTURE_PROJECT",
+                text: formatProjectId(f.projectId),
+              },
+              {
+                type: "plain_text",
+                name: "FIXTURE_CANDIDATES",
+                text: [
+                  candidate.scriptName,
+                  userWorkerCandidateName(f.projectId, nextId),
+                ].join(","),
+              },
+            ],
+            keep_bindings: [],
+          }),
+        ],
+        { type: "application/json" },
+      ),
+    );
+    form.set(
+      "worker.js",
+      new Blob([code], { type: "application/javascript+module" }),
+      "worker.js",
+    );
+    receipts.attempted.push("dispatcher");
+    await save();
+    const uploaded = await request(
+      `/workers/scripts/${dispatcher}`,
+      "PUT",
+      form,
+    );
+    if (typeof uploaded.tag !== "string")
+      throw new Error("Missing dispatcher receipt");
+    receipts.dispatcherTag = uploaded.tag;
+    await save();
+    await request(
+      `/workers/scripts/${dispatcher}/subdomain`,
+      "POST",
+      JSON.stringify({ enabled: true }),
+    );
+    const invoke = async (path: string, body?: unknown) => {
+      const response = await fetch(
+        `https://${dispatcher}.${subdomain}.workers.dev${path}`,
+        {
+          method: body === undefined ? "GET" : "POST",
+          headers: {
+            "x-fixture-access": access,
+            ...(body === undefined
+              ? {}
+              : { "Content-Type": "application/json" }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          signal: AbortSignal.timeout(requestMs),
+          redirect: "error",
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(
+          `Routing fixture ${path.split("/")[1]} HTTP ${response.status}`,
+        );
+      }
+      const bytes =
+        response.status === 204 && response.body === null
+          ? new Uint8Array()
+          : await publicationBytes(
+              response.body,
+              4096,
+              AbortSignal.timeout(requestMs),
+            );
+      return new TextDecoder().decode(bytes);
+    };
+    await expect
+      .poll(
+        async () => {
+          try {
+            return await invoke("/ready");
+          } catch {
+            return "unavailable";
+          }
+        },
+        { timeout: requestMs },
+      )
+      .toBe(access);
+    let routePuts = 0,
+      loseNext = false;
+    const routes: ProductionRoutes = {
+      inspect: async () =>
+        JSON.parse(await invoke("/head")) as RouteObservation | null,
+      replace: async (route, expectedEtag) => {
+        routePuts++;
+        await invoke("/put", { route, expectedEtag });
+        if (loseNext) {
+          loseNext = false;
+          throw new Error("synthetic_lost_route_response");
+        }
+      },
+    };
+    clearRoute = () => invoke("/clear", {});
+    receipts.routeProject = formatProjectId(f.projectId);
+    await save();
+    const originalPayload = f.payload;
+    const publication = new DeploymentPublisher(
+      f.db,
+      new CloudflareProductionPublisher({ ...config, namespace }),
+      {
+        read: async (artifact) =>
+          artifact.deploymentId === nextId ? nextPayload : originalPayload,
+      },
+      30_000,
+    );
+    const health = productionHealthPhase(
+      publication,
+      {
+        verify: async (script) => {
+          await invoke(`/health/${script}`);
+        },
+      },
+      DEFAULT_RUNTIME_CONFIG.deployments,
+    );
+    const activation = new DeploymentActivation(
+      f.db,
+      publication,
+      routes,
+      30_000,
+    );
+    const service = new DeploymentService(f.db, {
+      publish: publication,
+      health,
+      activate: activation,
+    });
+    expect(await service.runPhase(f.deploymentId, "publish")).toBe("succeeded");
+    expect(await service.runPhase(f.deploymentId, "health")).toBe("succeeded");
+    expect(await service.runPhase(f.deploymentId, "activate")).toBe(
+      "succeeded",
+    );
+    expect(await invoke("/serve")).toBe("owned-fixture");
+    const first = await routes.inspect(
+      receipts.routeProject,
+      new AbortController().signal,
+    );
+    if (!first) throw new Error("Missing A route");
+    // Prove fail-closed against a script that has never been published while A exists.
+    // Provider API deletion is not an immediate serving-absence guarantee.
+    await absent(
+      `/workers/dispatch/namespaces/${namespace}/scripts/${userWorkerCandidateName(f.projectId, nextId)}`,
+    );
+    await routes.replace(
+      {
+        ...first.route,
+        deployment: formatDeploymentId(nextId),
+        script: userWorkerCandidateName(f.projectId, nextId),
+        fingerprint: nextArtifact.fingerprint,
+        generation: "2",
+      },
+      first.etag,
+      new AbortController().signal,
+    );
+    await expect(invoke("/serve")).rejects.toThrow("HTTP 502");
+    const missingRoute = await routes.inspect(
+      receipts.routeProject,
+      new AbortController().signal,
+    );
+    if (!missingRoute) throw new Error("Missing fault-injection receipt");
+    await routes.replace(
+      first.route,
+      missingRoute.etag,
+      new AbortController().signal,
+    );
+    expect(
+      await routes.inspect(receipts.routeProject, new AbortController().signal),
+    ).toEqual(first);
+    expect(await invoke("/serve")).toBe("owned-fixture");
+    await f.db
+      .update(schema.projects)
+      .set({ desiredDeploymentId: nextId })
+      .where(eq(schema.projects.id, f.projectId));
+    expect(await service.runPhase(nextId, "publish")).toBe("succeeded");
+    const [nextCandidate] = await f.db
+      .select()
+      .from(schema.deploymentCandidates)
+      .where(eq(schema.deploymentCandidates.deploymentId, nextId));
+    if (!nextCandidate?.providerTag || !nextCandidate.providerEtag)
+      throw new Error("Missing B receipt");
+    receipts.nextCandidate = {
+      scriptName: nextCandidate.scriptName,
+      tag: nextCandidate.providerTag,
+      etag: nextCandidate.providerEtag,
+    };
+    await save();
+    expect(await invoke("/serve")).toBe("owned-fixture");
+    expect(await service.runPhase(nextId, "health")).toBe("succeeded");
+    expect(await invoke("/serve")).toBe("owned-fixture");
+    loseNext = true;
+    expect(await service.runPhase(nextId, "activate")).toBe("reconciling");
+    expect(await invoke("/serve")).toBe("candidate-B");
+    expect(
+      (
+        await f.db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, f.projectId))
+      )[0]?.activeDeploymentId,
+    ).toBe(f.deploymentId);
+    expect(await service.runPhase(nextId, "activate")).toBe("succeeded");
+    expect(
+      (
+        await f.db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, f.projectId))
+      )[0]?.activeDeploymentId,
+    ).toBe(nextId);
+    expect(routePuts).toBe(4);
+    const second = await routes.inspect(
+      receipts.routeProject,
+      new AbortController().signal,
+    );
+    expect(second?.etag).not.toBe(first.etag);
+    await expect(
+      routes.replace(first.route, first.etag, new AbortController().signal),
+    ).rejects.toThrow();
+    expect(await invoke("/serve")).toBe("candidate-B");
+    // Delete only the receipt-owned B; API absence verifies cleanup, not immediate serving absence.
+    const nextPath = `/workers/dispatch/namespaces/${namespace}/scripts/${nextCandidate.scriptName}`;
+    const nextDetail = (await request(nextPath)) as {
+      script?: { tag?: string; etag?: string };
+    };
+    expect(nextDetail.script?.tag).toBe(nextCandidate.providerTag);
+    expect(nextDetail.script?.etag).toBe(nextCandidate.providerEtag);
+    await request(nextPath, "DELETE");
+    await absent(nextPath);
+    receipts.nextCandidateDeleted = true;
+    await save();
   } catch (error) {
     failures.push(error);
   } finally {
@@ -225,19 +608,48 @@ it("publishes and reconciles a real inactive module+asset candidate after lost P
         failures.push(error);
       }
     };
+    if (receipts.routeProject)
+      await clean(async () => {
+        if (!clearRoute) throw new Error("Route cleanup capability missing");
+        await clearRoute();
+      });
+    if (receipts.dispatcherTag)
+      await clean(async () => {
+        const value = await request(`/workers/scripts/${dispatcher}/settings`);
+        const settings = (value.settings ?? value) as { tags?: string[] };
+        expect(settings?.tags).toEqual(expect.arrayContaining(fixtureTags));
+        await request(`/workers/scripts/${dispatcher}`, "DELETE");
+        await absent(`/workers/scripts/${dispatcher}/settings`);
+      });
+    if (receipts.bucketCreated)
+      await clean(async () => {
+        expect((await request(`/r2/buckets/${bucket}`)).name).toBe(bucket);
+        await request(`/r2/buckets/${bucket}`, "DELETE");
+        await absent(`/r2/buckets/${bucket}`);
+      });
     if (receipts.namespaceId)
       await clean(async () => {
         expect(
           (await request(`/workers/dispatch/namespaces/${namespace}`))
             .namespace_id,
         ).toBe(receipts.namespaceId);
-        if (receipts.candidate) {
-          const path = `/workers/dispatch/namespaces/${namespace}/scripts/${receipts.candidate.scriptName}`;
+        for (const candidate of [receipts.candidate, receipts.nextCandidate]) {
+          if (!candidate) continue;
+          if (
+            receipts.nextCandidateDeleted &&
+            candidate === receipts.nextCandidate
+          ) {
+            await absent(
+              `/workers/dispatch/namespaces/${namespace}/scripts/${candidate.scriptName}`,
+            );
+            continue;
+          }
+          const path = `/workers/dispatch/namespaces/${namespace}/scripts/${candidate.scriptName}`;
           const detail = (await request(path)) as {
             script?: { tag?: string; etag?: string };
           };
-          expect(detail.script?.tag).toBe(receipts.candidate.tag);
-          expect(detail.script?.etag).toBe(receipts.candidate.etag);
+          expect(detail.script?.tag).toBe(candidate.tag);
+          expect(detail.script?.etag).toBe(candidate.etag);
           await request(path, "DELETE");
           await absent(path);
         }
@@ -258,7 +670,9 @@ it("publishes and reconciles a real inactive module+asset candidate after lost P
       });
     if (
       (receipts.attempted.includes("database") && !receipts.database) ||
-      (receipts.attempted.includes("namespace") && !receipts.namespaceId)
+      (receipts.attempted.includes("namespace") && !receipts.namespaceId) ||
+      (receipts.attempted.includes("bucket") && !receipts.bucketCreated) ||
+      (receipts.attempted.includes("dispatcher") && !receipts.dispatcherTag)
     )
       failures.push(
         new Error("Unresolved creation; ownership receipt retained"),

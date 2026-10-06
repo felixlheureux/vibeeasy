@@ -1,5 +1,6 @@
 export * from "./admission.js";
 export * from "./auth.js";
+export * from "./deployment-activations.js";
 export * from "./deployment-build-artifacts.js";
 export * from "./deployment-candidates.js";
 export * from "./deployments.js";

@@ -99,3 +99,7 @@ Validation must not provision resources and does not prove remote provider behav
 Wrangler owns the native Containers application, image build and `PROJECT_SANDBOX` binding to the new SQLite `ProjectSandbox` class. Its environment-specific application uses `durable_object` scheduling. Native scheduling cannot be applied in place to an existing application: class, namespace and application are new. Applied v1–v4 migration tags remain unchanged; v5 adds only ProjectSandbox, preserving ProjectCoordinator and BrowserQuotaLedger.
 
 OpenTofu continues to own long-lived shared infrastructure. Task 193 owns isolated account verification, development cutover and disposition of the old namespace/application after an explicit retained-data inventory. A passing local native fixture does not prove account support. The intermediate Tasks 189–192 migration must not be deployed.
+
+## Production serving-plane route storage
+
+OpenTofu owns the dedicated private `production-routes-dev`/`production-routes-prd` R2 bucket with `prevent_destroy`. Platform and dispatch bind the same environment-scoped bucket. Deployment application code creates/reconciles tiny Project route objects dynamically; infrastructure does not select candidates. Dispatch reads metadata through R2 bindings only, independently of PostgreSQL/Hyperdrive and the control plane. No public R2 domain, KV replication, route cache, extra routing Worker or per-request routing Durable Object is introduced. Apply the reviewed additive infrastructure/migration changes before deploying these bindings.

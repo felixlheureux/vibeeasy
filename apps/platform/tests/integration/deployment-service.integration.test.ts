@@ -9,6 +9,7 @@ import {
   DeploymentService,
   deploymentStepKeys,
 } from "../../src/deployments/service.js";
+import { activationReceipt } from "./support/activation-receipt.js";
 import { fixture } from "./support/production-migration-fixture.js";
 
 async function setup() {
@@ -31,7 +32,10 @@ async function setup() {
     migrate: fakePhase(),
     publish: fakePhase(),
     health: fakePhase(),
-    activate: fakePhase(),
+    activate: {
+      ...fakePhase(),
+      execute: vi.fn(async (context) => activationReceipt(f.db, context)),
+    },
   };
   const service = new DeploymentService(f.db, phases);
   const step = async (key: (typeof deploymentStepKeys)[number]) =>

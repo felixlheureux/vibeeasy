@@ -28,7 +28,9 @@ public MCP/REST checkpoint
 → persistent production D1 + migration
 → immutable WfP candidate
 → health
-→ atomic desired-gated activation
+→ desired-gated durable activation intent
+→ conditional R2 route update + exact inspection
+→ atomic PostgreSQL active confirmation
 → production URL
 ~~~
 
@@ -156,7 +158,7 @@ explicit checkpoint A
 ~~~text
 arrange release B queued/not activated
 → explicit checkpoint C becomes desired
-→ B superseded/skips activation
+→ B superseded/skips new route admission; already-admitted route effects reconcile explicitly
 → C broken build/health fails
 → A remains current/serving production data
 ~~~

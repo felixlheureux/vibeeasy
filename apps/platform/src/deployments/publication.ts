@@ -3,11 +3,12 @@ import {
   formatProjectId,
   parseDeploymentId,
   parseProjectId,
+  productionCandidateScriptName,
 } from "@vibeeasy/contracts";
 import type { BuildArtifact, BuildPayload } from "./build-artifact.js";
 import { digest } from "./build-artifact.js";
+import { DeploymentPhaseFailure } from "./phase-failure.js";
 import type { ProductionDatabaseBinding } from "./production-database-binding.js";
-import { DeploymentPhaseFailure } from "./service.js";
 
 export const publicationFailure = (
   reason: string,
@@ -23,7 +24,7 @@ export function userWorkerCandidateName(
   const deployment = formatDeploymentId(deploymentId);
   parseProjectId(project);
   parseDeploymentId(deployment);
-  return `p-${project.slice(4)}-d-${deployment.slice(4)}`;
+  return productionCandidateScriptName(project, deployment);
 }
 export interface PublicationInput {
   projectId: string;

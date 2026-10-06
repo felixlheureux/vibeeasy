@@ -127,7 +127,11 @@ export {
   validatePreviewBaseHost,
 } from "./preview.js";
 export {
-  productionScriptName,
+  type ProductionRoute,
+  parseProductionRoute,
+  productionCandidateScriptName,
+  productionRouteBody,
+  productionRouteKey,
   projectIdFromProductionHost,
 } from "./production.js";
 export {

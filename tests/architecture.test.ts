@@ -35,6 +35,22 @@ describe("architecture and boundary enforcement", () => {
     });
 
     it.each([
+      'import { createDb } from "@vibeeasy/db";',
+      'import { resolve } from "../../platform/src/routing.js";',
+      "env.HYPERDRIVE.connectionString;",
+      "env.PLATFORM.fetch(request);",
+      "env.AUTH.fetch(request);",
+      "env.ROUTING_KV.get(key);",
+    ])("rejects control-plane access from production serving: %s", (source) => {
+      const dir = join(tempDir, "apps/dispatch/src");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "index.ts"), source);
+      expect(checkArchitecture({ rootDir: tempDir }).errors.join("\n")).toMatch(
+        /serving-plane boundary/,
+      );
+    });
+
+    it.each([
       'import { Octokit } from "@octokit/core";',
       'import { client } from "../github/client.js";',
       "db.query.repositories.findFirst();",

@@ -44,7 +44,7 @@ export async function publicationFixture(
           {
             path: "index.js",
             bytes: Buffer.from(
-              'import {marker} from "./chunk.js"; export default {fetch(request,env) {return new Response(marker)}};',
+              'import {marker} from "./chunk.js"; export default {fetch(request,env) {if(new URL(request.url).pathname === "/health") return Response.json({status:"ok"}); return new Response(marker)}};',
             ).toString("base64"),
           },
           {
@@ -148,6 +148,9 @@ export async function publicationFixture(
           .where(eq(schema.deploymentCandidates.deploymentId, f.deploymentId))
       )[0];
     const cleanup = async () => {
+      await f.db
+        .delete(schema.deploymentActivations)
+        .where(eq(schema.deploymentActivations.projectId, f.projectId));
       await f.db
         .delete(schema.deploymentCandidates)
         .where(eq(schema.deploymentCandidates.deploymentId, f.deploymentId));

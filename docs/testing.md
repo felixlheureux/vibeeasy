@@ -102,10 +102,9 @@ Integration tests create their own empty PostgreSQL Testcontainer and apply the 
 Run `corepack pnpm test:provider:wfp` for the explicit inactive candidate fixture.
 It reuses the existing Doppler test credential and PostgreSQL setup, requires D1
 Write plus Workers Scripts Write, and creates only a disposable D1 and dispatch
-namespace. It needs no deployed Platform, workers.dev dispatcher or production
-namespace. It proves asset/module upload, exact migrated DB settings, module byte
+namespace. It needs no deployed Platform or production namespace; its disposable operator dispatcher uses account workers.dev ingress. It proves asset/module upload, exact migrated DB settings, module byte
 inspection, lost PUT response recovery without another PUT, inactive routing truth
-and receipt-owned cleanup. Failed fixtures retain private ownership receipts;
+and receipt-owned cleanup. It additionally proves exact candidate health and recoverable R2 serving cutover in a private disposable bucket/dispatcher. Failed fixtures retain private ownership receipts;
 unknown creation cannot become a skipped pass.
 
 Run `corepack pnpm test:provider:d1` for explicit disposable D1 proof. Docker must be running. The command loads the existing Doppler `test` configuration and requires `VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID` (or `CLOUDFLARE_ACCOUNT_ID`) and `VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN` with account-scoped D1 Write. The WfP binding fixture also requires Account → Workers Scripts → Edit access plus an existing account workers.dev subdomain. Use `corepack pnpm test:provider:d1 production-d1-binding` to select it; it creates disposable D1 databases, a dispatch namespace and a workers.dev dispatcher, then verifies receipt-owned cleanup. No existing production namespace or application is used. It needs no deployed Platform/production Workflow and cleans up its exact receipt-owned database. Deployment-only production database composition uses a dedicated optional `PRODUCTION_D1_API_TOKEN` secret; configure it in the selected deployment config before enabling production releases. Ordinary development does not require or use it.
@@ -573,7 +572,7 @@ and removes the unused deployment SHA column. A retained source-only legacy row 
 migration failure; it is not deleted or guessed into a checkpoint. Apply the ordinary
 committed migrations before running the changed local Worker. The current Workflow
 composes exact-checkpoint build, production database, migration and publication domains; release
-handoff stops at the unimplemented health phase and does not activate an application.
+health and activation consume exact candidate provenance and a dedicated serving-plane R2 route. Missing production configuration fails closed.
 
 `production-workflow.integration.test.ts` runs the actual unmodified Workflow
 composition and PostgreSQL services in workerd, substituting only D1 HTTP and
@@ -622,5 +621,12 @@ inspection without replay. The explicit provider fixture separately proves curre
 WfP wire behavior: absent script details may be `200` with explicit `script: null`,
 and downloaded JavaScript multipart values may be strings with `cf-entrypoint`.
 These shapes are accepted only with exact scoped/byte identity; malformed or
-incomplete evidence fails closed. Candidate publication does not prove serving
-health or active cutover, which remain separate acceptance work.
+incomplete evidence fails closed. Candidate publication alone does not prove serving health or active cutover. Task 95 adds the separate exact health and route proof.
+
+## Production route activation proof
+
+Activation tests use real PostgreSQL for durable intent, row locks, desired/cancel fences, applied receipts and atomic confirmation. Only narrow candidate/route capabilities substitute where network failure injection is required. They prove pre-admission supersession, admitted-effect reconciliation after cancellation/desired changes, route-write response loss, real DB confirmation rejection and actual committed-response loss. The workerd R2 test proves create-if-absent, distinct activation ETags, metadata round-trip and rejection of delayed stale writes. Neither a mock nor a bigger timeout replaces this provider assumption.
+
+`corepack pnpm test:provider:wfp` explicitly requires Workers Scripts Write, D1 Write, R2 write and an account workers.dev subdomain. It uses only disposable receipt-owned D1/namespace/bucket/dispatcher resources, loads the test Doppler config and fails preflight when unavailable. The bridge runs actual dispatch, R2 and candidate health code; production request handling has no Platform/PostgreSQL access. A serves while B is directly health-tested; B route-response loss is inspected and confirmed without another write. Stale conditional writes cannot revert B. Cleanup verifies scope/ownership and route absence before resource deletion; failed ownership receipts remain private. Ordinary `pnpm check` stays independent of SaaS. Full hosted checkpoint-to-release acceptance remains Task 98.
+
+The new additive deployment activation migration and OpenTofu-owned private route bucket must be applied before rolling out the updated Platform/dispatch configuration. This task prepares them; tests never migrate a live database or create long-lived buckets. Never reset retained business data.

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { QuotaPolicy } from "@vibeeasy/config";
 import { z } from "zod";
 import { MIGRATION_LIMITS } from "./migration-bundle.js";
-import { DeploymentPhaseFailure } from "./service.js";
+import { DeploymentPhaseFailure } from "./phase-failure.js";
 
 export const buildFailure = (
   reason: string,

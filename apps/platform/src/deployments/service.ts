@@ -1,6 +1,9 @@
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
+import { DeploymentPhaseFailure } from "./phase-failure.js";
+
+export { DeploymentPhaseFailure } from "./phase-failure.js";
 
 export const deploymentStepKeys = schema.deploymentStepKeys;
 export type DeploymentStepKey = (typeof deploymentStepKeys)[number];
@@ -21,15 +24,6 @@ export type DeploymentPhases = Partial<
   Record<DeploymentStepKey, DeploymentPhase>
 >;
 
-/** Only a phase adapter that has proved settlement may declare a safe failure. */
-export class DeploymentPhaseFailure extends VibeEasyError {
-  constructor(
-    readonly outcome: "safe" | "never" | "unknown",
-    cause: unknown,
-  ) {
-    super("deployment.failed", { cause });
-  }
-}
 export type DeploymentStepResult =
   | "succeeded"
   | "stopped"
@@ -352,6 +346,9 @@ export class DeploymentService {
     retrySafe: boolean,
   ): Promise<DeploymentStepResult> {
     return this.locked(id, async (tx, deployment, project) => {
+      // A commit whose response was lost is already terminal. Never demote it or
+      // move the serving/business pointer back after a later release.
+      if (deployment.status === "succeeded") return "succeeded";
       const [updated] = await tx
         .update(schema.deploymentSteps)
         .set({
@@ -370,8 +367,36 @@ export class DeploymentService {
         )
         .returning();
       if (!updated) return "reconciling";
-      const stopped =
-        deployment.cancelRequestedAt || project.archivedAt
+      const [activation] =
+        key === "activate"
+          ? await tx
+              .select()
+              .from(schema.deploymentActivations)
+              .where(eq(schema.deploymentActivations.deploymentId, id))
+          : [];
+      if (
+        key === "activate" &&
+        status === "succeeded" &&
+        !activation?.appliedAt &&
+        project.desiredDeploymentId === id &&
+        !deployment.cancelRequestedAt &&
+        !project.archivedAt
+      )
+        throw new Error("activation_serving_receipt_missing");
+      if (
+        key === "activate" &&
+        status === "succeeded" &&
+        activation?.appliedAt &&
+        activation?.previousDeploymentId !== project.activeDeploymentId
+      )
+        throw new Error("activation_business_pointer_conflict");
+      // Admitted R2 cutover may be serving even after desired/cancel changes.
+      // Confirm observed reality; supersession cannot fabricate external rollback.
+      const servingConfirmed =
+        key === "activate" && status === "succeeded" && !!activation?.appliedAt;
+      const stopped = servingConfirmed
+        ? undefined
+        : deployment.cancelRequestedAt || project.archivedAt
           ? "cancelled"
           : project.desiredDeploymentId !== id
             ? "superseded"
@@ -402,12 +427,16 @@ export class DeploymentService {
             : null,
         })
         .where(eq(schema.deployments.id, id));
-      // Activation's provider port must only prepare/inspect the candidate. Routing is DB truth.
-      if (productStatus === "succeeded")
+      if (productStatus === "succeeded") {
         await tx
           .update(schema.projects)
           .set({ activeDeploymentId: id })
           .where(eq(schema.projects.id, project.id));
+        await tx
+          .update(schema.deploymentActivations)
+          .set({ confirmedAt: new Date() })
+          .where(eq(schema.deploymentActivations.deploymentId, id));
+      }
       return status === "succeeded" && stopped ? "stopped" : status;
     });
   }

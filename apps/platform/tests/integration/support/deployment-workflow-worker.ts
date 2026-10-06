@@ -7,6 +7,7 @@ import {
 } from "../../../src/deployments/service.js";
 import { DeploymentWorkflow } from "../../../src/deployments/workflow.js";
 import type { Env } from "../../../src/env.js";
+import { activationReceipt } from "./activation-receipt.js";
 
 /** Actual production receiver/runner/service; only phase-provider capabilities are fake. */
 export class DeploymentProof extends DeploymentWorkflow {
@@ -25,7 +26,7 @@ export class DeploymentProof extends DeploymentWorkflow {
     };
   }
   protected override phases(
-    _db: Database,
+    db: Database,
     deploymentId: string,
   ): DeploymentPhases {
     const binding = (this.env as Env & { PHASES: Fetcher }).PHASES;
@@ -33,7 +34,9 @@ export class DeploymentProof extends DeploymentWorkflow {
       deploymentStepKeys.map((key) => [
         key,
         {
-          execute: async () => {
+          execute: async (
+            context: import("../../../src/deployments/service.js").DeploymentPhaseContext,
+          ) => {
             const result = await binding.fetch(
               `https://phase.invalid/${deploymentId}/${key}/execute`,
             );
@@ -43,6 +46,7 @@ export class DeploymentProof extends DeploymentWorkflow {
                 new Error("controlled_settled_failure"),
               );
             if (!result.ok) throw new Error("controlled_unknown_outcome");
+            if (key === "activate") await activationReceipt(db, context);
           },
           reconcile: async () => {
             const result = await binding.fetch(

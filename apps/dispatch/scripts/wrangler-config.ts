@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getEnvironmentConfig } from "@vibeeasy/config";
+import {
+  getEnvironmentConfig,
+  productionRoutesBucketName,
+} from "@vibeeasy/config";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv[2];
@@ -37,6 +40,12 @@ if (
 
 const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 config.dispatch_namespaces = [{ binding: "DISPATCHER", namespace }];
+config.r2_buckets = [
+  {
+    binding: "PRODUCTION_ROUTES",
+    bucket_name: productionRoutesBucketName(envConfig),
+  },
+];
 config.vars = { APPS_DOMAIN: domain };
 writeFileSync(
   join(root, "wrangler.generated.jsonc"),

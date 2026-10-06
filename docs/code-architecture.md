@@ -345,7 +345,7 @@ deployment/Project/checkpoint identity; phase artifacts stay in phase-owned dura
 storage. Workflow results carry only bounded outcome markers. There is no legacy
 SHA-selected creation/inline executor. Provider-specific adapters must prove settlement
 before reporting safe retry; absent or unknown proof retains `reconciling`. The
-activation port cannot mutate routing; guarded PostgreSQL settlement owns cutover.
+activation port owns conditional R2 routing and exact receipt inspection; guarded PostgreSQL settlement confirms business truth atomically.
 
 Deployment and future long-running operations own durable state independent of HTTP/MCP sessions.
 
@@ -383,7 +383,7 @@ The deployment domain must not import/use `HeadlessIdeService` internals, live p
 
 Clean build compute may use Sandbox behind a deployment-owned port, but it is not the interactive Project workspace.
 
-Production activation is represented by `projects.active_deployment_id`, not duplicated provider “active version” assumptions.
+Production serving truth is the dedicated R2 Project route. PostgreSQL retains durable activation intent and `projects.active_deployment_id` as confirmed active business state. Dispatch reads only the canonical route metadata contract and WfP namespace, independently of the control plane. No provider “active version” or latest-candidate heuristic participates.
 
 Production database provisioning lives under `deployments/`, behind a narrow control-plane provider port. Development domains cannot import or construct that capability; the architecture checker enforces this direction. The service returns a provider-neutral internal Project reference, while PostgreSQL retains exact account/resource ownership. Its dedicated credential is constructed only at the lazy deployment composition boundary.
 

@@ -212,6 +212,25 @@ export class DeploymentPublisher implements DeploymentPhase {
       .returning();
     if (!persisted) throw publicationFailure("publication_receipt_conflict");
   }
+  /** Read-only provenance check shared by health and activation preparation. */
+  async verifiedCandidate(
+    context: DeploymentPhaseContext,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const input = await this.input(context, signal);
+    const claim = await this.claim(input, false);
+    if (!claim?.readyAt || !claim.uploadStartedAt)
+      throw publicationFailure("publication_candidate_not_ready", "never");
+    const observed = await this.provider.inspect(input, signal);
+    if (
+      observed.status !== "ready" ||
+      observed.receipt.tag !== claim.providerTag ||
+      observed.receipt.etag !== claim.providerEtag
+    )
+      throw publicationFailure("publication_candidate_integrity", "never");
+    signal.throwIfAborted();
+    return claim.scriptName;
+  }
   async execute(context: DeploymentPhaseContext): Promise<void> {
     const signal = AbortSignal.timeout(this.timeoutMs);
     const [eligible] = await this.db

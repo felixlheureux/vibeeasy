@@ -24,6 +24,12 @@ export async function fixture(
     deploymentId = newUuidV7(),
     providerId = options.providerId ?? newUuidV7();
   const cleanup = async () => {
+    await db
+      .delete(schema.deploymentActivations)
+      .where(eq(schema.deploymentActivations.projectId, projectId));
+    await db
+      .delete(schema.deploymentCandidates)
+      .where(eq(schema.deploymentCandidates.projectId, projectId));
     try {
       await db
         .delete(schema.productionDatabases)

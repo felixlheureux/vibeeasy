@@ -1,9 +1,61 @@
 import { parseId } from "./ids.js";
 
-/** Canonical user Worker script name shared by deployment and dispatch. */
-export function productionScriptName(projectPublicId: string): string {
-  parseId("project", projectPublicId);
-  return `project-${projectPublicId.slice(4)}`;
+/** Immutable candidate identity shared only by production runtime boundaries. */
+export function productionCandidateScriptName(
+  projectId: string,
+  deploymentId: string,
+): string {
+  parseId("project", projectId);
+  parseId("deployment", deploymentId);
+  return `p-${projectId.slice(4)}-d-${deploymentId.slice(4)}`;
+}
+
+export interface ProductionRoute {
+  version: "1";
+  project: string;
+  deployment: string;
+  script: string;
+  fingerprint: string;
+  generation: string;
+}
+
+export function productionRouteKey(projectId: string): string {
+  parseId("project", projectId);
+  return `projects/${projectId}`;
+}
+
+/** Strict tiny internal serving contract; never a public deployment DTO. */
+export function parseProductionRoute(
+  metadata: Record<string, string> | undefined,
+  projectId: string,
+): ProductionRoute {
+  if (
+    !metadata ||
+    Object.keys(metadata).length !== 6 ||
+    metadata.version !== "1" ||
+    metadata.project !== projectId ||
+    !metadata.deployment ||
+    metadata.script !==
+      productionCandidateScriptName(projectId, metadata.deployment) ||
+    !/^[0-9a-f]{64}$/.test(metadata.fingerprint ?? "") ||
+    !/^[1-9][0-9]{0,15}$/.test(metadata.generation ?? "") ||
+    !Number.isSafeInteger(Number(metadata.generation))
+  )
+    throw new Error("production_route_invalid");
+  return {
+    version: "1",
+    project: projectId,
+    deployment: metadata.deployment,
+    script: metadata.script,
+    fingerprint: metadata.fingerprint ?? "",
+    generation: metadata.generation ?? "",
+  };
+}
+
+/** Nonempty activation-specific bytes make each conditional ETag fence distinct. */
+export function productionRouteBody(route: ProductionRoute): string {
+  const value = parseProductionRoute({ ...route }, route.project);
+  return JSON.stringify(value);
 }
 
 export function projectIdFromProductionHost(
@@ -15,7 +67,7 @@ export function projectIdFromProductionHost(
   if (!host.endsWith(suffix)) return null;
   const projectPublicId = host.slice(0, -suffix.length);
   try {
-    productionScriptName(projectPublicId);
+    parseId("project", projectPublicId);
     return projectPublicId;
   } catch {
     return null;

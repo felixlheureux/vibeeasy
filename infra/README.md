@@ -60,3 +60,5 @@ For local syntax/schema checks without a backend, run `tofu init -backend=false`
 CI runs `tofu fmt -check -recursive infra`, then initializes each environment root with `-backend=false -input=false -lockfile=readonly` and runs `tofu validate`. These checks download pinned providers but need no Cloudflare or Neon credentials and never plan or apply resources.
 
 The committed backend configuration does not create the bucket or credentials. The R2 bucket and its bucket-scoped S3 credentials are explicit bootstrap prerequisites because OpenTofu state contains sensitive connection details.
+
+The dedicated private production-routing bucket (`production-routes-dev`/`production-routes-prd`) is OpenTofu-owned with destruction protection. Platform writes durable admitted routes; dispatch reads serving metadata only. It is separate from source/build snapshots, has no public domain or cache, and is exported as `production_route_bucket_name`. Apply the reviewed additive resource before rolling out the new bindings; runtime code never provisions it.

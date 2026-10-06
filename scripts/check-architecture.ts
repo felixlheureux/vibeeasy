@@ -112,6 +112,41 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   const panelDir = join(rootDir, "apps/control-panel");
   const panelSrc = join(panelDir, "src");
 
+  // Serving-plane imports cannot acquire the control-plane database/runtime path.
+  for (const file of findFiles(
+    join(rootDir, "apps/dispatch/src"),
+    (path) => /\.tsx?$/.test(path) && !path.includes(".test."),
+  )) {
+    const content = readFileSync(file, "utf8");
+    details.checkedFilesCount++;
+    for (const imp of staticImports(file, content)) {
+      const allowed =
+        imp === "@vibeeasy/contracts" ||
+        imp === "cloudflare:workers" ||
+        (imp.startsWith(".") &&
+          relative(
+            join(rootDir, "apps/dispatch/src"),
+            resolve(dirname(file), imp),
+          ).split(/[\\/]/)[0] !== "..");
+      if (!allowed)
+        errors.push(
+          `Production dispatch serving-plane boundary ${relative(rootDir, file)} must not import ${imp}`,
+        );
+    }
+    for (const match of content.matchAll(/\benv\.([A-Z][A-Z0-9_]*)/g))
+      if (
+        !["APPS_DOMAIN", "PRODUCTION_ROUTES", "DISPATCHER"].includes(
+          match[1] ?? "",
+        )
+      )
+        errors.push(
+          `Production dispatch serving-plane boundary ${relative(rootDir, file)} has forbidden binding ${match[1]}`,
+        );
+  }
+  details.enforcedRules.push(
+    "Production dispatch uses only route metadata and exact candidate dispatch",
+  );
+
   if (existsSync(panelSrc)) {
     const browserFiles = findFiles(
       panelSrc,

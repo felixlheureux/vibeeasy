@@ -565,3 +565,7 @@ container configuration helper. Immutable build objects use
 `deployment-build/v1/<deployment-internal-uuid>.json` in the snapshots bucket.
 PostgreSQL artifact provenance establishes ownership; the key alone does not. Durable
 runner receipts retain exact orphan/upload identity for interruption recovery.
+
+## Production route objects
+
+Dedicated private routing buckets use `production-routes-dev`/`production-routes-prd` within the account scope. Local simulation uses `production-routes-local`; disposable fixtures use `e2e-<run>-routes`. One Project key is `projects/<canonical public Project ID>`, derived through `@vibeeasy/contracts`. Route metadata records version, Project/deployment public identities, complete immutable candidate script, artifact fingerprint and generation. The nonempty body contains that canonical metadata so ETags vary across activations. Names do not prove ownership: PostgreSQL activation/candidate records and exact R2 receipt establish it.

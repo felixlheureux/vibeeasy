@@ -54,6 +54,9 @@ export const RuntimeConfigSchema = z
     }),
     deployments: z.object({
       deploymentTimeoutMs: positive,
+      healthTimeoutMs: positive,
+      healthRequestTimeoutMs: positive,
+      healthRetryDelayMs: positive,
       admissionRetryDelayMs: positive,
       admissionRetryLimit: positive.max(10_000),
     }),
@@ -90,6 +93,20 @@ export const RuntimeConfigSchema = z
     }),
   })
   .superRefine((config, ctx) => {
+    if (
+      config.deployments.healthTimeoutMs >
+        config.deployments.deploymentTimeoutMs ||
+      config.deployments.healthRequestTimeoutMs >
+        config.deployments.healthTimeoutMs ||
+      config.deployments.healthRetryDelayMs >=
+        config.deployments.healthTimeoutMs
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["deployments", "healthTimeoutMs"],
+        message:
+          "Health request/retry budgets must fit the health and deployment deadlines",
+      });
     if (
       config.browser.sessionIdleTimeoutMs > config.browser.maxSessionDurationMs
     ) {
@@ -220,6 +237,9 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   }),
   deployments: Object.freeze({
     deploymentTimeoutMs: 600_000,
+    healthTimeoutMs: 30_000,
+    healthRequestTimeoutMs: 5_000,
+    healthRetryDelayMs: 1_000,
     admissionRetryDelayMs: 30_000,
     admissionRetryLimit: 10_000,
   }),

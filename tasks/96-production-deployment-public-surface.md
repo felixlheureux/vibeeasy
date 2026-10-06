@@ -24,7 +24,7 @@
 ~~~text
 PostgreSQL deployments + deployment steps
 projects.desired_deployment_id
-projects.active_deployment_id
+projects.active_deployment_id (control-plane-confirmed active deployment)
 → DeploymentService queries/mappers
 → shared REST/MCP contracts
 → agent/dashboard observation

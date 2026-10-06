@@ -85,6 +85,8 @@ src/server/index.ts
 
 The starter exposes `/health` and `/api/*` through Hono. Cloudflare Workers Assets serves the SPA and uses `single-page-application` fallback semantics. Worker-first routing includes `/api/*` and `/health`.
 
+Production health is a read-only `GET /health` returning HTTP 200, JSON content type and exactly `{ "status": "ok" }`, within a fixed 1 KiB protocol bound. It must not redirect or mutate data. Platform calls the exact published candidate through its internal dispatch binding, with no caller headers, cookies, credentials or routing props. Health is readiness evidence, not ownership; the publication receipt proves candidate provenance.
+
 The standard D1 binding name is:
 
 ```text
@@ -193,8 +195,7 @@ Customer Wrangler configuration cannot select a production database, override
 `DB`, or preserve a prior candidate's database binding. Upload metadata explicitly
 replaces bindings and the provider settings must verify the intended identity.
 Development `DB` remains local and its rows are never imported into production.
-Publication/activation integration is still queued work; these are the implemented
-binding foundation's requirements for that publisher.
+Publication and activation reuse this exact binding capability.
 
 ## Database growth path
 

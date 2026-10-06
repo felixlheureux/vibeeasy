@@ -13,6 +13,7 @@ import {
   workflowInstanceId,
 } from "../workflows/control.js";
 import { createDeploymentBuilder } from "./build-composition.js";
+import { productionHealthAndActivation } from "./health-composition.js";
 import { createProductionDatabaseService } from "./production-database-composition.js";
 import { createProductionMigrationService } from "./production-migrations-composition.js";
 import {
@@ -37,6 +38,7 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
         createProductionMigrationService(db, this.env, deploymentId),
       ),
       publish: productionPublishPhase(db, this.env),
+      ...productionHealthAndActivation(db, this.env),
     };
   }
   protected stepConfig(): WorkflowStepConfig {

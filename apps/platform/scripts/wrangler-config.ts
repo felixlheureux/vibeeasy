@@ -8,6 +8,7 @@ import {
   getDerivedCoordinates,
   getEnvironmentConfig,
   productionMigrationContainerConfig,
+  productionRoutesBucketName,
   projectSandboxContainerConfig,
   requiredCoordinate,
   resolvePolicyFromEnv,
@@ -59,7 +60,20 @@ base.containers = [
   deploymentBuildContainerConfig(envConfig),
 ];
 base.hyperdrive = [{ binding: "HYPERDRIVE", id }];
+base.dispatch_namespaces =
+  publicationNamespace || mode !== "deploy"
+    ? [
+        {
+          binding: "DISPATCHER",
+          namespace: publicationNamespace || "vibeeasy-local",
+        },
+      ]
+    : [];
 base.r2_buckets = [
+  {
+    binding: "PRODUCTION_ROUTES",
+    bucket_name: productionRoutesBucketName(envConfig),
+  },
   {
     binding: "DEPLOYMENT_ARTIFACTS",
     bucket_name: `snapshots-${targetEnvironment === "production" ? "prd" : targetEnvironment === "development" ? "dev" : "local"}`,

@@ -420,3 +420,9 @@ upload fence, seven ownership tags, salted 32-hex asset hashes, exact DB/ASSETS
 bindings and supported module MIME mapping are code-owned correctness conventions.
 The beta defaults (8 MiB total, 4 MiB per file, 1,024 entries) fit current WfP asset
 and script limits; custom allocations must still satisfy provider limits.
+
+## Production serving-plane routing and health
+
+`productionRoutesBucketName` in `@vibeeasy/config` owns the dedicated private R2 bucket coordinate shared by Platform and dispatch: `production-routes-local`, `production-routes-dev`, `production-routes-prd`, and test-only `production-routes-test`. OpenTofu owns deployed buckets with destruction protection; no runtime provisioning, public domain or cache is configured. Both generators project `PRODUCTION_ROUTES`; Platform also projects the existing dispatch namespace as `DISPATCHER` when deployment publication is configured. Type/local generation uses local resources and never enables remote access. No new secret or environment-variable override is needed. Dispatch has no Hyperdrive or Platform binding.
+
+`RuntimeConfig.deployments` owns the initial bounded health policy: 30 seconds total including provenance, five seconds per direct request/body, and one-second condition-based retry delay. These new defaults are deliberate bounds, not timeout increases. Validation requires requests/backoff to fit the total and deployment budget. App-standard path/body/1 KiB protocol cap and exact candidate/route metadata are correctness invariants. Route activation uses the existing deployment deadline. Conditional ETags guard activation-specific nonempty body bytes; dispatch uses strongly consistent `head()` metadata without cache.

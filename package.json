@@ -82,6 +82,7 @@
     "@vibeeasy/db": "workspace:*",
     "cf": "1.0.0-beta.12",
     "drizzle-orm": "^0.45.3",
+    "esbuild": "0.28.2",
     "tsx": "^4.20.5",
     "turbo": "2.11.7",
     "typescript": "^5.7.2",
