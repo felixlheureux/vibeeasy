@@ -640,9 +640,18 @@ Then execute the closed-beta product queue:
 21. `267-dashboard-account-and-appearance.md`
 22. `268-dashboard-security-basics.md`
 23. `269-closed-beta-dashboard-ux-acceptance.md`
-24. `37-agent-first-api-ergonomics.md`
-25. `16-sentry-and-otel-export.md`
-26. `35-closed-beta-product-golden-e2e.md`
+24. `272-app-starter-foundation-plan.md` — parent plan; execute children, not this file
+25. `273-app-starter-visual-ui-foundation.md`
+26. `274-app-starter-full-stack-reference-flow.md`
+27. `275-app-starter-verification-loop.md`
+28. `276-app-starter-guidance.md`
+29. `277-app-template-catalog-cutover.md`
+30. `37-agent-first-api-ergonomics.md`
+31. `16-sentry-and-otel-export.md`
+32. `35-closed-beta-product-golden-e2e.md`
+
+Post-beta / non-blocking:
+- `278-app-authentication-recipe.md` — deferred unless explicitly promoted
 
 Tasks 38/40/39 are an early foundation pass, not a broad backend rewrite. They establish canonical public contracts, bounded reads, structural boundary enforcement, precise source editing, and AX evaluation before later tools multiply.
 
