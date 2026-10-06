@@ -495,10 +495,25 @@ A newer desired release can supersede older queued work. A running older release
 
 Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign directly.
 
-Tasks 159–163, 99–101 and 157–158 follow the post-Phase-H development-loop gate above. After Production D1/deployment primitives exist, finish:
+Tasks 159–163, 99–101 and 157–158 are already complete. Task 98 is currently the in-flight Phase-J acceptance owner and must remain undisturbed. After Task 98 completes, execute Phase K in this order:
 
-4. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — automatic release/current/history/step UX; no manual Deploy action.
-5. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md)
+1. [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — Project workspace information architecture plus read-only production overview, bounded deployment history and step detail; no manual Deploy or controls.
+2. [`256-control-panel-deployment-controls-live-release-ux.md`](256-control-panel-deployment-controls-live-release-ux.md) — adaptive live release observation and server-authorized retry/cancel with inspect-first mutation recovery.
+3. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — Router-owned Settings with TanStack Form rename, archive/reopen and closed safe recovery mapping.
+4. [`257-phase-k-project-workspace-ux-coherence.md`](257-phase-k-project-workspace-ux-coherence.md) — final visual, responsive and accessibility coherence across Overview / Deployments / Settings.
+
+Required Phase-K order:
+
+```text
+98 completes
+→ 102
+→ 256
+→ 103
+→ 257
+→ close 33
+```
+
+UX direction is intentionally Project-centered rather than one long detail page: `/projects/:projectId` is Overview, Deployments has its own Router-owned subsection/history/detail, and Settings is added only when Task 103 exists. Preserve the Vega/dashboard-01 design language, Task-249 status semantics, current auth/query/preview boundaries and server-owned product truth. Do not add fake metrics, raw provider consoles, embedded IDE/chat, manual Deploy, or a second mobile UI.
 
 ## Phase L — Maintenance and reconciliation
 
