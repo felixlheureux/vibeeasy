@@ -155,6 +155,8 @@ export function buildPlatformSecretProjection(
 
   return {
     SANDBOX_ACCESS_SECRET: sandboxSecret,
+    // TODO: Replace development Doppler references to CLOUDFLARE_API_TOKEN
+    // for PRODUCTION_WFP_API_TOKEN and PRODUCTION_D1_API_TOKEN with scoped tokens.
     ...(sourceEnv.PRODUCTION_WFP_API_TOKEN?.trim()
       ? { PRODUCTION_WFP_API_TOKEN: sourceEnv.PRODUCTION_WFP_API_TOKEN.trim() }
       : {}),

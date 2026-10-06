@@ -60,11 +60,15 @@ REST + MCP resource server
 
 preview request
         ↓
+apps/preview (shared first-level ingress)
+        ↓
 apps/platform (canonical Project preview host)
         ↓
 Project development application
 
 production request
+        ↓
+apps/preview (canonical Project production host)
         ↓
 apps/dispatch
         ↓
@@ -73,7 +77,7 @@ Workers for Platforms dispatch namespace
 Project production application/User Worker
 ```
 
-`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles canonical Project preview ingress. `apps/preview` remains a non-canonical legacy ingress Worker on `workers.dev`; no development Project URL depends on it. `apps/dispatch` is the deliberately tiny production router.
+`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles Project preview authorization/routing. In development, `apps/preview` is the shared first-level ingress: canonical `prj_<payload>.vibeeasy.dev` hosts go directly through a service binding to `apps/dispatch`; preview hosts go to Platform. Production requests do not contact Platform or Auth. `apps/dispatch` remains the deliberately tiny KV-to-candidate router.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 

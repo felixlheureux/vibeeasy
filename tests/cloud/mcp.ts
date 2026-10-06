@@ -32,7 +32,11 @@ export class CloudMcpClient {
     return new CloudMcpClient(client, transport);
   }
 
-  static async authorize(baseUrl: string, flow: CloudOAuthFlow) {
+  static async authorize(
+    baseUrl: string,
+    flow: CloudOAuthFlow,
+    fetcher?: typeof fetch,
+  ) {
     const url = new URL("/mcp", baseUrl);
     const initialClient = new Client(
       { name: "vibeeasy-cloud-acceptance", version: "1.0.0" },
@@ -62,6 +66,7 @@ export class CloudMcpClient {
     const transport = new StreamableHTTPClientTransport(url, {
       authProvider: flow.provider,
       onInsufficientScope: "throw",
+      ...(fetcher ? { fetch: fetcher } : {}),
     });
     await client.connect(transport);
     return new CloudMcpClient(client, transport);

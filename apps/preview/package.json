@@ -3,6 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "wrangler deploy"
+    "config:deploy": "node --import tsx scripts/wrangler-config.ts deploy",
+    "deploy": "corepack pnpm config:deploy && wrangler deploy --config wrangler.generated.jsonc"
+  },
+  "dependencies": {
+    "@vibeeasy/contracts": "workspace:*",
+    "@vibeeasy/config": "workspace:*"
   }
 }

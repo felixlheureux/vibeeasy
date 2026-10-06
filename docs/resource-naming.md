@@ -164,7 +164,7 @@ Examples:
 
 - API Worker is environment-scoped → `api-dev`, `api-prd`.
 - The dashboard Worker currently targets development upstreams → `dash-dev`; its human URL remains `dash.vibeeasy.dev` at production cutover.
-- The legacy Sandbox ingress Worker is environment-scoped → `sandbox-dev`; canonical development Project previews now route through `api-dev` on first-level `p-*` hosts.
+- The shared development ingress Worker is environment-scoped → `sandbox-dev`; canonical first-level `p-*` preview hosts route to `api-dev`, while canonical first-level `prj_*` production hosts route directly to Dispatch.
 - Control-plane Neon project is environment-scoped → `control-db-dev`, `control-db-prd`.
 - A generated application/User Worker nested inside `apps-prd` does not repeat `prd`.
 - A preview hostname nested under an environment-specific preview domain does not repeat environment in its left-hand label.

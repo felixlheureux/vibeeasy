@@ -638,11 +638,48 @@ incomplete evidence fails closed. Candidate publication alone does not prove ser
 
 ## Production route activation proof
 
+The explicit automatic-release cloud suite runs with:
+
+```bash
+corepack pnpm test:cloud:production-release --silent=false --reporter=verbose
+```
+
+It uses the existing Doppler `test` config and development public origins. Before
+creating fixtures it checks migration 0010, the deployment Workflow, build/migration
+compute bindings, routing KV, WfP namespace and D1 access. The deployed development
+Platform must have `PRODUCTION_D1_API_TOKEN` and `PRODUCTION_WFP_API_TOKEN`; generated
+application build compute receives neither. The current bounded queue scenario
+requires the beta concurrency budget of one. Production environment coordinates
+are excluded.
+
+The fixture creates two Projects through public MCP and a disposable, receipt-owned
+build-control Worker. A Vite build plugin holds real build compute until a control
+condition changes; it does not emulate the Workflow queue with a local semaphore.
+Public explicit checkpoints trigger releases. A private maintenance RPC additionally
+proves an automatic checkpoint remains recovery-only. Production response markers,
+empty initial production data, and a persistent written row distinguish exact source
+and persistent production D1 from development source/data. Queued supersession and
+a rejected compile proves preservation of the active release. A later release's
+read-only health failure proves safe same-deployment retry. The MCP fetch boundary drains but withholds accepted checkpoint
+and retry responses before the SDK receives them, then observes durable state without
+repeating either mutation. This proves client-side response loss; it does not claim
+to inject a lost internal publisher/KV acknowledgement. The focused provider suite
+above owns that distinct boundary.
+
+Cleanup uses exact Project receipts and PostgreSQL resource records, verifies
+terminal execution/settled effects, candidate tag/etag, database UUID/name and route
+ownership, then deletes only fixture resources. KV deletion is observed to converge
+before candidates disappear. Durable restrictive ownership records are removed only
+after provider cleanup succeeds. Unknown creation/deletion retains records and a
+private temporary ownership receipt; it is a failed run, never a skipped pass.
+The general cloud PostgreSQL fixture refuses to remove a Project with deployments
+unless it receives a verified production-cleanup capability.
+
 Activation tests use real PostgreSQL for durable intent, desired/cancel fences, one-unconfirmed admission, applied receipts and atomic confirmation. Narrow owned ports inject write-response loss, stale/null/malformed/unavailable reads and DB settlement failures. Successful puts do not read back; uncertain puts reconcile by reads only, without duplicate writes. The workerd KV proof validates canonical storage and successor generations, without claiming cloud propagation behavior.
 
 `corepack pnpm test:provider:wfp` requires Workers Scripts Write, D1 Write, Workers KV Write and an account workers.dev subdomain. It creates disposable receipt-owned D1/dispatch/KV/bridge resources, healths B while A serves, loses one accepted B response and observes convergence at the tested location without another put. Condition-based provider polling accommodates documented KV propagation; it proves no global convergence SLA. Cleanup verifies exact receipt identities and keys before deleting owned resources. Failed ownership receipts stay private. Ordinary checks remain independent of SaaS. Task 98 owns full hosted checkpoint-to-release acceptance.
 
-Development routing requires migration `0009` after `0008`, the OpenTofu routing KV output, and matching Platform/Dispatch bindings. `deploy:development` publishes Auth → Platform → Dispatch and existing ingress/dashboard; `--platform-only` publishes Platform → Dispatch. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+Development routing requires migration `0009` after `0008`, the OpenTofu routing KV output, and matching Platform/Dispatch bindings. First-level `prj_<payload>.vibeeasy.dev` application URLs share Universal SSL with previews. The OpenTofu wildcard route targets `apps/preview`, which selects Dispatch before any Platform call for production hosts. `deploy:development` publishes Auth → Platform → Dispatch → ingress and dashboard; `--platform-only` publishes Platform → Dispatch → ingress. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
 
 
 Task-97 deployment controls use real PostgreSQL sessions to prove one restart per

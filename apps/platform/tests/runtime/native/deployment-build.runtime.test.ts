@@ -10,7 +10,9 @@ import {
   buildPayload,
   digest,
 } from "../../../src/deployments/build-artifact.js";
+import { deploymentBuildRuntime } from "../../../src/deployments/build-composition.js";
 import { migrationBundle } from "../../../src/deployments/migration-bundle.js";
+import { DeploymentPhaseFailure } from "../../../src/deployments/phase-failure.js";
 import {
   type SourceBackupRecord,
   SourceBackupRecordSchema,
@@ -156,23 +158,26 @@ ${files["vite.config.ts"]}`;
     expect(await runner.build(identity, backup, Date.now() + 10_000)).toEqual(
       artifact,
     );
-    await runInDurableObject(runner, async (instance) => {
-      await expect(
-        instance.build(
-          { ...identity, checkpointId: crypto.randomUUID() },
-          source,
-          Date.now() + 10_000,
-        ),
-      ).rejects.toMatchObject({ outcome: "never" });
+    const runtime = deploymentBuildRuntime(runner);
+    await expect(
+      runtime.build(
+        { ...identity, checkpointId: crypto.randomUUID() },
+        source,
+        Date.now() + 10_000,
+      ),
+    ).rejects.toMatchObject({
+      outcome: "never",
+      constructor: DeploymentPhaseFailure,
     });
     await env.DEPLOYMENT_ARTIFACTS.delete(key);
     expect(await runner.inspect(identity, Date.now() + 10_000)).toEqual({
       status: "unknown",
     });
-    await runInDurableObject(runner, async (instance) => {
-      await expect(
-        instance.build(identity, source, Date.now() + 10_000),
-      ).rejects.toMatchObject({ outcome: "unknown" });
+    await expect(
+      runtime.build(identity, source, Date.now() + 10_000),
+    ).rejects.toMatchObject({
+      outcome: "unknown",
+      constructor: DeploymentPhaseFailure,
     });
     expect(await env.DEPLOYMENT_ARTIFACTS.head(key)).toBeNull();
   } finally {

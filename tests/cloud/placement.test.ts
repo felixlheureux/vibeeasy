@@ -8,7 +8,7 @@ const row = {
   id: "a".repeat(64),
   application_id: "test",
   image: "registry.example/image@sha256:abc",
-  name: "project-123",
+  name: "019939a0-3d00-7000-8000-000000000001",
   status: { state: "running" },
   location: { name: "iad09" },
   started_at: "2026-09-24T10:00:00Z",
@@ -16,7 +16,7 @@ const row = {
 
 const expectedObservation: ContainerInstanceObservation = {
   durableObjectId: row.id,
-  name: "project-123",
+  name: "019939a0-3d00-7000-8000-000000000001",
   state: "running",
   location: "iad09",
   version: null,

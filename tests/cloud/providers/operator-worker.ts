@@ -12,6 +12,10 @@ interface PlatformOperations {
 
 interface Env {
   PLATFORM_OPERATIONS: PlatformOperations;
+  MAINTENANCE?: {
+    checkpoint(projectId: string, intentId: string): Promise<unknown>;
+  };
+  ARTIFACTS?: Env["SNAPSHOTS"];
   SOURCE_BACKUPS: Env["SNAPSHOTS"];
   SNAPSHOTS: {
     delete(keys: string[]): Promise<void>;
@@ -30,6 +34,47 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ status: "ok" });
+    }
+    if (request.method === "POST" && url.pathname === "/safety-checkpoint") {
+      const input = (await request.json()) as {
+        project_id?: unknown;
+        intent_id?: unknown;
+      };
+      if (
+        typeof input.project_id !== "string" ||
+        !canonicalInternalProjectId.test(input.project_id) ||
+        typeof input.intent_id !== "string" ||
+        !canonicalInternalProjectId.test(input.intent_id) ||
+        !env.MAINTENANCE
+      )
+        return new Response(null, { status: 400 });
+      return Response.json(
+        await env.MAINTENANCE.checkpoint(input.project_id, input.intent_id),
+      );
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === "/delete-build-artifacts"
+    ) {
+      const input = (await request.json()) as { keys?: unknown };
+      if (
+        !env.ARTIFACTS ||
+        !Array.isArray(input.keys) ||
+        input.keys.length > 100 ||
+        !input.keys.every(
+          (key) =>
+            typeof key === "string" &&
+            /^deployment-build\/v1\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.json$/.test(
+              key,
+            ),
+        )
+      )
+        return new Response(null, { status: 400 });
+      await env.ARTIFACTS.delete(input.keys);
+      for (const key of input.keys)
+        if (await env.ARTIFACTS.head(key))
+          return new Response(null, { status: 409 });
+      return Response.json({ deleted: input.keys.length });
     }
     if (
       request.method === "POST" &&

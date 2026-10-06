@@ -43,7 +43,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     sandboxHostname: "vibeeasy.dev",
     previewHostPrefix: "p-",
     sandboxSleepAfter: "10m",
-    appsDomain: "apps.vibeeasy.dev",
+    appsDomain: "vibeeasy.dev",
     destructiveTestsAllowed: true,
   },
   production: {
@@ -56,7 +56,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     sandboxHostname: "sandbox.vibeeasy.com",
     previewHostPrefix: "project-",
     sandboxSleepAfter: "10m",
-    appsDomain: "apps.vibeeasy.com",
+    appsDomain: "vibeeasy.com",
     destructiveTestsAllowed: false,
   },
   test: {
@@ -69,7 +69,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     sandboxHostname: "vibeeasy.dev",
     previewHostPrefix: "p-",
     sandboxSleepAfter: "10m",
-    appsDomain: "apps.vibeeasy.dev",
+    appsDomain: "vibeeasy.dev",
     destructiveTestsAllowed: true,
   },
 };

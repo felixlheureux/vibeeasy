@@ -31,6 +31,7 @@ export type ConfigDestination =
   | "platform_var"
   | "dashboard_var"
   | "dispatch_var"
+  | "preview_var"
   | "wrangler_binding"
   | "tofu_env"
   | "tooling_env"
@@ -240,7 +241,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "git",
     owner: "deploy",
-    destinations: ["dispatch_var", "platform_var"],
+    destinations: ["dispatch_var", "platform_var", "preview_var"],
     description: "Base domain for deployed customer applications",
   },
   {

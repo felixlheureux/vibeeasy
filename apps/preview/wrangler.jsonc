@@ -7,6 +7,10 @@
     {
       "binding": "PLATFORM",
       "service": "api-dev"
+    },
+    {
+      "binding": "DISPATCH",
+      "service": "vibeeasy-dispatch"
     }
   ]
 }

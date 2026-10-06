@@ -29,22 +29,26 @@ let owner: string;
 let clientId: string;
 let token: string;
 let refresh: string;
+const responses = new Set<Response>();
 const cookie = (response: { headers: Headers }) =>
   response.headers
     .getSetCookie()
     .map((value) => value.split(";")[0])
     .join("; ");
 async function auth(path: string, init?: RequestInit) {
-  return (await worker.getWorker("auth-oauth-fixture")).fetch(
+  const response = await (await worker.getWorker("auth-oauth-fixture")).fetch(
     `${authBase}${path}`,
     { ...init, redirect: "manual" },
   );
+  responses.add(response);
+  return response;
 }
 async function platform(path: string, init?: RequestInit) {
-  return (await worker.getWorker("platform-oauth-fixture")).fetch(
-    `${platformBase}${path}`,
-    init,
-  );
+  const response = await (
+    await worker.getWorker("platform-oauth-fixture")
+  ).fetch(`${platformBase}${path}`, init);
+  responses.add(response);
+  return response;
 }
 async function mcp(method: string, params: object = {}, bearer = token) {
   return platform("/mcp", {
@@ -174,6 +178,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // Status/header-only assertions still own their unread runtime response bodies.
+  for (const response of responses)
+    if (!response.bodyUsed) await response.body?.cancel();
+  responses.clear();
   await worker?.dispose();
   await db.delete(schema.workspaces).where(eq(schema.workspaces.id, foreignId));
   await db.delete(schema.user).where(eq(schema.user.id, foreignId));

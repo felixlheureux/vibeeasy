@@ -36,7 +36,7 @@ describe("committed environments configuration", () => {
       expect(config.platformUrl).toBe("https://api-dev.vibeeasy.dev");
       expect(config.sandboxHostname).toBe("vibeeasy.dev");
       expect(config.previewHostPrefix).toBe("p-");
-      expect(config.appsDomain).toBe("apps.vibeeasy.dev");
+      expect(config.appsDomain).toBe("vibeeasy.dev");
       expect(getDerivedCoordinates(config)).toEqual({
         mcpResourceUrl: "https://api-dev.vibeeasy.dev/mcp",
         authIssuerUrl: "https://auth-dev.vibeeasy.dev",

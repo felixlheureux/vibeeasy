@@ -12,7 +12,7 @@ variables {
   auth_hostname         = "auth-dev.vibeeasy.dev"
   platform_hostname     = "api-dev.vibeeasy.dev"
   preview_base_hostname = "vibeeasy.dev"
-  apps_hostname         = "apps.vibeeasy.dev"
+  apps_hostname         = "vibeeasy.dev"
 }
 
 run "disabled_by_default" {
@@ -37,8 +37,8 @@ run "first_level_universal_ssl_preview" {
   }
 
   assert {
-    condition     = cloudflare_workers_route.preview_wildcard[0].pattern == "*.vibeeasy.dev/*" && cloudflare_workers_route.preview_wildcard[0].script == "api-dev"
-    error_message = "Preview wildcard must route to the development API Worker"
+    condition     = cloudflare_workers_route.preview_wildcard[0].pattern == "*.vibeeasy.dev/*" && cloudflare_workers_route.preview_wildcard[0].script == "sandbox-dev"
+    error_message = "First-level wildcard must route to the shared development ingress Worker"
   }
 
   assert {
@@ -57,8 +57,8 @@ run "first_level_universal_ssl_preview" {
   }
 
   assert {
-    condition     = cloudflare_workers_route.preview_reserved["apps.vibeeasy.dev"].script == null
-    error_message = "The application domain must bypass preview routing"
+    condition     = cloudflare_workers_route.preview_reserved["vibeeasy.dev"].script == null
+    error_message = "The preview base Custom Domain must bypass wildcard routing"
   }
 
   assert {

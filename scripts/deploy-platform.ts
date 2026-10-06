@@ -209,29 +209,16 @@ deployWorker({
   secretsToPush: {},
 });
 
-// 6. Deploy preview ingress Worker in development
-if (env === "development" && !platformOnly) {
-  console.log("\n=== Deploying Preview Ingress Worker (apps/preview) ===");
-  const previewResult = spawnSync(
-    "corepack",
-    [
-      "pnpm",
-      "exec",
-      "wrangler",
-      "deploy",
-      "--config",
-      "apps/preview/wrangler.jsonc",
-    ],
-    {
-      stdio: "inherit",
-      env: wranglerDeployEnv,
-    },
-  );
-  if (previewResult.status !== 0) {
-    console.error("Failed to deploy preview ingress Worker");
-    process.exit(previewResult.status ?? 1);
-  }
+// Shared ingress must use the same hostname contract as Platform and Dispatch.
+if (env === "development")
+  deployWorker({
+    name: "Project Ingress Worker",
+    appDir: "apps/preview",
+    secretsToPush: {},
+  });
 
+// 6. Deploy the control panel for a full development rollout.
+if (env === "development" && !platformOnly) {
   console.log("\n=== Deploying Control Panel (apps/control-panel) ===");
   for (const [command, args] of [
     [

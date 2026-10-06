@@ -1,6 +1,34 @@
 import type { Database } from "@vibeeasy/db";
 import { type Env, getRuntimeConfig } from "../env.js";
-import { DeploymentBuilder } from "./builder.js";
+import { DeploymentBuilder, type DeploymentBuildRuntime } from "./builder.js";
+import { DeploymentPhaseFailure } from "./phase-failure.js";
+
+/** RPC preserves error data, but not the custom exception prototype. */
+export function deploymentBuildRuntime(
+  runtime: DeploymentBuildRuntime,
+): DeploymentBuildRuntime {
+  return {
+    async build(identity, record, deadlineMs) {
+      try {
+        return await runtime.build(identity, record, deadlineMs);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.name === "VibeEasyError" &&
+          "code" in error &&
+          error.code === "deployment.failed" &&
+          "outcome" in error &&
+          (error.outcome === "safe" ||
+            error.outcome === "never" ||
+            error.outcome === "unknown")
+        )
+          throw new DeploymentPhaseFailure(error.outcome, error);
+        throw error;
+      }
+    },
+    inspect: (identity, deadlineMs) => runtime.inspect(identity, deadlineMs),
+  };
+}
 export function createDeploymentBuilder(
   db: Database,
   env: Env,
@@ -9,11 +37,7 @@ export function createDeploymentBuilder(
   const runtime = env.DEPLOYMENT_BUILD_RUNNER.getByName(deploymentId);
   return new DeploymentBuilder(
     db,
-    {
-      build: (identity, record, deadlineMs) =>
-        runtime.build(identity, record, deadlineMs),
-      inspect: (identity, deadlineMs) => runtime.inspect(identity, deadlineMs),
-    },
+    deploymentBuildRuntime(runtime),
     getRuntimeConfig(env).deployments.deploymentTimeoutMs,
   );
 }

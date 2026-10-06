@@ -22,6 +22,7 @@ export class PostgresFixture {
       projectId: string,
       keys: string[],
     ) => Promise<void>,
+    private readonly cleanupProduction?: (projectId: string) => Promise<void>,
   ) {
     this.db = createDb({
       HYPERDRIVE: { connectionString: config.databaseUrl },
@@ -138,6 +139,17 @@ export class PostgresFixture {
       );
     }
     if (input.projectId) {
+      const releases = await this.db.query.deployments.findMany({
+        where: eq(schema.deployments.projectId, input.projectId),
+        limit: 1,
+      });
+      if (releases.length) {
+        if (!this.cleanupProduction)
+          throw new Error(
+            "CLEANUP: production ownership requires verified provider cleanup",
+          );
+        await this.cleanupProduction(input.projectId);
+      }
       const snapshots = await this.db.query.developmentDbSnapshots.findMany({
         where: eq(schema.developmentDbSnapshots.projectId, input.projectId),
         limit: 1001,

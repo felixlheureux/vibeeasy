@@ -1,7 +1,9 @@
 # Configuration and policy ownership
 
 Deployment observation uses the existing committed `VIBEEASY_APPS_DOMAIN` for
-canonical public production URLs; it is projected to Platform as well as dispatch.
+canonical public production URLs; it is projected to Platform and Dispatch. The
+development shared ingress receives the same domain as `APPS_DOMAIN`, selecting
+first-level `prj_<payload>.vibeeasy.dev` hosts before forwarding previews to Platform.
 It adds no provider coordinates, secrets or polling knobs. The public history
 allocation lives in contracts: default 20, maximum 100 releases, cursor maximum
 512 characters, and exactly six steps per release. SQL bounds the page and step

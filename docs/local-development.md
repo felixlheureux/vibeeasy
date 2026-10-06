@@ -285,7 +285,7 @@ browser operation; ordinary deterministic tests use the narrow runtime fake.
 
 `apps/dispatch` is the production application router.
 
-Configuration uses the current dispatch namespace/application domain settings. Public production host identity is Project-native (`prj_...`) and the shared `productionScriptName(projectId)` helper maps the Project to the corresponding `project-<token>` User Worker script.
+Configuration uses the current dispatch namespace/application domain settings. Development application URLs are first-level `prj_<payload>.vibeeasy.dev`, alongside `p-<payload>.vibeeasy.dev` previews. Shared ingress routes canonical application hosts directly to Dispatch. Public production host identity is Project-native (`prj_...`); the serving route selects the immutable deployment-specific User Worker candidate. Provider names remain internal.
 
 Do not duplicate that naming logic in local tooling/tests.
 

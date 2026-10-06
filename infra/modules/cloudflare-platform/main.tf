@@ -113,12 +113,12 @@ resource "cloudflare_workers_custom_domain" "preview_base" {
   service    = local.platform_script_name
 }
 
-# Broad route accepts only canonical Project preview hosts in the Worker.
+# Shared first-level ingress selects canonical production hosts before preview.
 resource "cloudflare_workers_route" "preview_wildcard" {
   count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
   zone_id = var.zone_id
   pattern = "*.${var.domain}/*"
-  script  = local.platform_script_name
+  script  = var.environment == "development" ? "sandbox-dev" : local.platform_script_name
 }
 
 # A no-script route prevents the wildcard Worker route from intercepting exact

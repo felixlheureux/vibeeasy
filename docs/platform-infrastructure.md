@@ -27,12 +27,12 @@ DirectoryBackup/R2 objects and PostgreSQL checkpoint metadata own durable Projec
 
 ### Development ingress and preview wildcard routing
 
-Stable per-Project preview origins (`p-<payload>.vibeeasy.dev`) require long-lived wildcard routing at Cloudflare's edge:
+Stable Project preview origins (`p-<payload>.vibeeasy.dev`) and deployed-application origins (`prj_<payload>.vibeeasy.dev`) share first-level wildcard routing at Cloudflare's edge:
 
 - **Authoritative owner**: The development OpenTofu root owns four exact Worker Custom Domains (`auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, `dash.vibeeasy.dev`, and the `vibeeasy.dev` preview base), wildcard DNS, the wildcard Worker route, and reserved-host exclusions. Wrangler does not declare routes.
 - **DNS**: Custom Domains own their exact DNS and certificates. The proxied `*.vibeeasy.dev` A record points to `192.0.2.0` as a dummy origin for the wildcard Worker route.
-- **Route scope**: `*.vibeeasy.dev/*` maps to `api-dev`; exact no-script routes keep auth, API, apps, and reserved service names out of preview routing. The Platform Worker accepts only canonical `p-` Project hosts.
-- **TLS**: Universal SSL covers first-level `p-*` hosts. Development previews require no Advanced Certificate Manager deeper-wildcard pack or Total TLS resource. Cloudflare separately generates certificates for exact Worker Custom Domains; these are provider-managed exact-domain resources.
+- **Route scope**: `*.vibeeasy.dev/*` maps to `sandbox-dev` (`apps/preview`). Its canonical production-host branch invokes Dispatch directly; other requests retain Platform's preview authorization/routing. Exact no-script routes keep auth, API, dashboard, the preview apex, and reserved service names outside wildcard routing. Cloudflare route patterns cannot match an infix hostname wildcard such as `prj_*`.
+- **TLS**: Universal SSL covers both first-level host families. No deeper wildcard certificate pack or Total TLS resource is required. Exact Worker Custom Domains have provider-managed certificates.
 
 The apex is dedicated to the Sandbox preview base for this closed-beta development environment. Hosting a separate website there requires a later domain/routing decision.
 
@@ -62,7 +62,7 @@ Current deployable application directories include:
 - `apps/auth` — Better Auth human identity/session connected to PostgreSQL through Hyperdrive, plus Cloudflare MCP OAuth authorization server using Auth-only OAUTH_KV.
 - `apps/platform` — platform resource server/control plane: Projects, REST/MCP, headless IDE, Sandbox/provider adapters, deployments.
 - `apps/control-panel` — human SPA and same-origin session adapter. `dash.vibeeasy.dev` currently binds to development Platform through a service binding; its public origin stays fixed at production cutover.
-- `apps/preview` — non-canonical legacy `workers.dev` ingress application; canonical development preview hosts route to `apps/platform`.
+- `apps/preview` — shared first-level development ingress; canonical production hosts call Dispatch without contacting the control plane, and preview hosts call Platform.
 - `apps/dispatch` — production hostname router to Workers-for-Platforms User Workers.
 
 The monorepo directory name `apps/` is legitimate application terminology: these are executable/deployable software applications, not VibeEasy Project resources.

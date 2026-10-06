@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { formatProjectId } from "@vibeeasy/contracts";
 import { z } from "zod";
 import type { CloudTestConfig } from "../config.js";
 
@@ -212,6 +213,10 @@ export class CloudflareFixture {
         binding.type === "r2_bucket" &&
         binding.name === "DEVELOPMENT_SOURCE_BACKUPS",
     )?.bucket_name;
+    const artifactBucket = settings.result?.bindings?.find(
+      (binding) =>
+        binding.type === "r2_bucket" && binding.name === "DEPLOYMENT_ARTIFACTS",
+    )?.bucket_name;
     if (
       !settingsResponse.ok ||
       settings.success !== true ||
@@ -244,12 +249,27 @@ export class CloudflareFixture {
             bucket_name: sourceBucket,
             remote: true,
           },
+          ...(artifactBucket
+            ? [
+                {
+                  binding: "ARTIFACTS",
+                  bucket_name: artifactBucket,
+                  remote: true,
+                },
+              ]
+            : []),
         ],
         services: [
           {
             binding: "PLATFORM_OPERATIONS",
             service: this.config.platformServiceName,
             entrypoint: "WorkspaceOperations",
+            remote: true,
+          },
+          {
+            binding: "MAINTENANCE",
+            service: this.config.platformServiceName,
+            entrypoint: "WorkspaceMaintenance",
             remote: true,
           },
         ],
@@ -372,6 +392,39 @@ export class CloudflareFixture {
     return response.json();
   }
 
+  async safetyCheckpoint(
+    projectId: string,
+    intentId: string,
+  ): Promise<unknown> {
+    const operator = await this.ensureOperator();
+    const response = await fetch(`${operator.url}/safety-checkpoint`, {
+      method: "POST",
+      body: JSON.stringify({ project_id: projectId, intent_id: intentId }),
+      signal: AbortSignal.timeout(150_000),
+    });
+    if (!response.ok)
+      throw new Error(
+        `PROVIDER_ASSERTION: safety checkpoint HTTP ${response.status}`,
+      );
+    return response.json();
+  }
+
+  async deleteBuildArtifacts(keys: string[]): Promise<void> {
+    this.assertDestructiveAllowed();
+    if (!keys.length) return;
+    const operator = await this.ensureOperator();
+    const response = await fetch(`${operator.url}/delete-build-artifacts`, {
+      method: "POST",
+      body: JSON.stringify({ keys }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (
+      !response.ok ||
+      ((await response.json()) as { deleted?: number }).deleted !== keys.length
+    )
+      throw new Error("CLEANUP: build artifact deletion unverified");
+  }
+
   async deleteSourceObjects(projectId: string, keys: string[]): Promise<void> {
     this.assertDestructiveAllowed();
     try {
@@ -418,7 +471,10 @@ export class CloudflareFixture {
         );
       console.info(
         "CLOUD_SNAPSHOT_CLEANUP",
-        JSON.stringify({ projectId, objects: keys.length }),
+        JSON.stringify({
+          projectId: formatProjectId(projectId),
+          objects: keys.length,
+        }),
       );
     } finally {
       await this.cleanup(undefined);
@@ -482,7 +538,10 @@ export class CloudflareFixture {
         await this.destroy(sandboxName, "cleanup");
         console.info(
           "CLOUD_CLEANUP",
-          JSON.stringify({ sandboxName, cleanedAt: new Date().toISOString() }),
+          JSON.stringify({
+            projectId: formatProjectId(sandboxName),
+            cleanedAt: new Date().toISOString(),
+          }),
         );
       }
     } catch (error) {

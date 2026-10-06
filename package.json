@@ -12,6 +12,7 @@
     "test:root": "vitest run --config vitest.root.config.ts",
     "test:conventions": "node --import tsx scripts/check-test-conventions.ts",
     "test:cloud": "node --import tsx scripts/cloud-test.ts",
+    "test:cloud:production-release": "node --import tsx scripts/cloud-test.ts tests/cloud/production-release.cloud.test.ts",
     "test:provider:wfp": "node --import tsx scripts/d1-provider-test.ts production-candidate",
     "test:provider:d1": "node --import tsx scripts/d1-provider-test.ts",
     "test:cloud:run": "node --import tsx tests/cloud/preflight.ts && vitest run --config vitest.cloud.config.ts",

@@ -480,7 +480,11 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
   private disposed = false;
   readonly config: CloudTestConfig;
 
-  constructor(config: CloudTestConfig, runId?: string) {
+  constructor(
+    config: CloudTestConfig,
+    runId?: string,
+    cleanupProduction?: (projectId: string) => Promise<void>,
+  ) {
     this.config = config;
     this.runId = runId ?? createRunId();
     this.cloudflare = new CloudflareFixture(config.cloudflare);
@@ -489,6 +493,7 @@ export class CloudAcceptanceWorld implements CloudResourceOwnership {
       (projectId, keys) =>
         this.cloudflare.deleteSnapshotObjects(projectId, keys),
       (projectId, keys) => this.cloudflare.deleteSourceObjects(projectId, keys),
+      cleanupProduction,
     );
   }
 

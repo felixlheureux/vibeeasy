@@ -62,10 +62,18 @@ UPPER_SNAKE_CASE
 | `BETTER_AUTH_SECRET` | yes | Auth Worker | High-entropy auth session/token signing secret. |
 | `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | High-entropy secret for signing Sandbox preview tokens. |
 | `PRODUCTION_WFP_API_TOKEN` | yes | Platform Worker | Optional account-scoped Workers Scripts Write token for immutable candidate publication; requires an existing OpenTofu dispatch namespace. |
-| `PRODUCTION_D1_API_TOKEN` | yes | Platform Worker | Optional dedicated account-scoped D1 Write token; required by deployment-only database provisioning, unused by development. |
+| `PRODUCTION_D1_API_TOKEN` | yes | Platform Worker | Optional dedicated account-scoped D1 Write token; required by deployment database provisioning, unused by development workspace operations. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Least-privilege token for Cloudflare deployment & infrastructure. |
 | `NEON_API_KEY` | yes | Infra | Neon management API key for provisioning. |
 | `DATABASE_URL` | yes | Local tooling | Direct PostgreSQL URL for Drizzle migrations / local Hyperdrive proxy. |
+
+Development deployment currently assigns `PRODUCTION_D1_API_TOKEN` and
+`PRODUCTION_WFP_API_TOKEN` in `dev_ops` through same-config Doppler references to
+`CLOUDFLARE_API_TOKEN`. The secret projection retains both canonical runtime names;
+there is no runtime fallback or production-config change.
+
+<!-- TODO: Replace these development references with account-scoped D1 Write and
+Workers Scripts Write credentials before narrowing the general deployment token. -->
 
 ---
 

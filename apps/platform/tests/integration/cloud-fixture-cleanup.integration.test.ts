@@ -3,6 +3,7 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { PostgresFixture } from "../../../../tests/cloud/providers/postgres.js";
+import { fixture as productionFixture } from "./support/production-migration-fixture.js";
 
 describe("cloud fixture snapshot ownership cleanup", () => {
   const databaseUrl = inject("databaseUrl");
@@ -97,5 +98,90 @@ describe("cloud fixture snapshot ownership cleanup", () => {
         where: eq(schema.developmentDbSnapshots.projectId, otherProjectId),
       }),
     ).toHaveLength(1);
+  });
+});
+
+describe("cloud fixture production ownership cleanup", () => {
+  it("retains Project/source/production ownership without verified provider cleanup", async () => {
+    const f = await productionFixture(inject("databaseUrl"));
+    const events: string[] = [];
+    const fixture = new PostgresFixture(
+      { databaseUrl: inject("databaseUrl"), destructiveTestsAllowed: true },
+      async () => {
+        events.push("snapshot");
+      },
+      async () => {
+        events.push("source");
+      },
+    );
+    try {
+      await expect(fixture.cleanup({ projectId: f.projectId })).rejects.toThrow(
+        "production ownership requires verified provider cleanup",
+      );
+      expect(events).toEqual([]);
+      expect(
+        await f.db.query.projects.findFirst({
+          where: eq(schema.projects.id, f.projectId),
+        }),
+      ).toBeDefined();
+      expect(
+        await f.db.query.productionDatabases.findFirst({
+          where: eq(schema.productionDatabases.projectId, f.projectId),
+        }),
+      ).toBeDefined();
+    } finally {
+      await fixture.close();
+      await f.cleanup();
+    }
+  });
+
+  it("keeps records after uncertain production cleanup and removes source only after provider confirmation", async () => {
+    const f = await productionFixture(inject("databaseUrl"));
+    const events: string[] = [];
+    let unknown = true;
+    const fixture = new PostgresFixture(
+      { databaseUrl: inject("databaseUrl"), destructiveTestsAllowed: true },
+      async () => {
+        events.push("snapshot");
+      },
+      async () => {
+        events.push("source");
+      },
+      async (id) => {
+        expect(id).toBe(f.projectId);
+        events.push("production");
+        if (unknown) throw new Error("production deletion unknown");
+        await f.db
+          .delete(schema.productionDatabases)
+          .where(eq(schema.productionDatabases.projectId, id));
+      },
+    );
+    try {
+      await expect(fixture.cleanup({ projectId: f.projectId })).rejects.toThrow(
+        "production deletion unknown",
+      );
+      expect(events).toEqual(["production"]);
+      expect(
+        await f.db.query.deployments.findFirst({
+          where: eq(schema.deployments.id, f.deploymentId),
+        }),
+      ).toBeDefined();
+      unknown = false;
+      await fixture.cleanup({ projectId: f.projectId });
+      expect(events).toEqual([
+        "production",
+        "production",
+        "snapshot",
+        "source",
+      ]);
+      expect(
+        await f.db.query.projects.findFirst({
+          where: eq(schema.projects.id, f.projectId),
+        }),
+      ).toBeUndefined();
+    } finally {
+      await fixture.close();
+      await f.cleanup();
+    }
   });
 });
