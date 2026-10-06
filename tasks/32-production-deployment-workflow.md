@@ -143,16 +143,17 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 
 1. [250 — Cloudflare long-running-operation Workflow foundation](250-cloudflare-long-running-operation-workflow-foundation.md)
 2. [91 — Checkpoint-derived automatic deployment intent and supersession](91-production-source-transition-and-deployment-intent.md)
-3. [x] [253 — Production migration pre-apply recovery](253-production-migration-pre-apply-recovery.md) — complete; exact pre-admission recovery and durable runner replay fencing proven. Tasks 92 and 81 are complete; Task 93 is next.
-4. [x] [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md) — complete; fixed PostgreSQL steps, actual Workflow retry/restart and unknown-effect/supersession gates passed the deterministic gate; the build port is now implemented by Task 93; other production ports remain unconfigured.
+3. [x] [253 — Production migration pre-apply recovery](253-production-migration-pre-apply-recovery.md) — complete; exact pre-admission recovery and durable runner replay fencing proven. Tasks 92, 81 and 93 are complete; Task 254 is next.
+4. [x] [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md) — complete; fixed PostgreSQL steps, actual Workflow retry/restart and unknown-effect/supersession gates passed the deterministic gate; the build port is implemented by Task 93; database/migrate are implemented in their owning domains but remain uncomposed until Task 254; publish/health/activate remain unconfigured.
 5. [x] [81 — Deployment execution concurrency and backlog bounds](81-deployment-concurrency-quota.md) — complete; typed global concurrency, one-running PostgreSQL claims, latest-wins backlog and native contention retry/restart proof passed the deterministic gate. Hosted global queue proof remains Task 98.
-6. [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md) — implemented; deterministic/new native build proof passes, existing native regression verification remains open. This remains the executable task before Task 94.
+6. [x] [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md) — complete by explicit operator acceptance; exact-checkpoint clean build/artifact proof is accepted and the unresolved rotating standard native aggregate evidence remains recorded without a root-cause claim.
 7. Phase I: [88](88-production-d1-resource-provisioning.md) → [89](89-exact-source-d1-migrations.md) → [90](90-production-d1-binding-integration.md)
-8. [94 — Workers for Platforms candidate publisher](94-workers-for-platforms-staging-publisher.md)
-9. [95 — Production candidate health and activation](95-production-health-and-activation.md)
-10. [96 — Production deployment observation surface](96-production-deployment-public-surface.md)
-11. [97 — Deployment retry and cancellation semantics](97-deployment-cancellation-semantics.md)
-12. [98 — Production deployment cloud acceptance](98-production-deployment-cloud-acceptance.md)
+8. [254 — Production D1 Workflow phase composition](254-production-d1-workflow-phase-composition.md) — next executable task; wire the completed Task-88 database and Task-89/253 migration domains into the real Deployment Workflow with inspection-only reconciliation before WfP publication.
+9. [94 — Workers for Platforms candidate publisher](94-workers-for-platforms-staging-publisher.md)
+10. [95 — Production candidate health and activation](95-production-health-and-activation.md)
+11. [96 — Production deployment observation surface](96-production-deployment-public-surface.md)
+12. [97 — Deployment retry and cancellation semantics](97-deployment-cancellation-semantics.md)
+13. [98 — Production deployment cloud acceptance](98-production-deployment-cloud-acceptance.md)
 
 Recommended implementation order:
 
@@ -164,6 +165,7 @@ Phase I: 88 → 89 → 90 → close 31
 → 92
 → 81
 → 93
+→ 254
 → 94
 → 95
 → 96
