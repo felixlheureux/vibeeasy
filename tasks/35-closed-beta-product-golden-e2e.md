@@ -61,12 +61,10 @@ quota/guardrails         78–83
 local D1/checkpoints     84–87
 production D1            88–90
 deployment               91–98
-control panel            99–103
-maintenance              104–109
-observability export     110–113
+control panel            parent 33 final Phase-K state
+Sentry observability     111–113
 Task 114 filesystem/editing production-readiness audit + all release-blocking child findings
 Task 37 late API audit release-blocking findings
-Task 17 observability validation
 ```
 
 Task 54 remains intentionally unused; local automated live-model evaluation is not a prerequisite.
@@ -86,7 +84,6 @@ docs/local-development.md
 current normalized public MCP contract manifest
 Task-53 deterministic AX baseline
 Task-98 real deployment acceptance
-Task-17 observability validation evidence
 current tests/cloud/** and beta acceptance harness
 ```
 
