@@ -369,7 +369,7 @@ it("observes a new Project and keeps getting-started navigation discoverable", a
   expect(
     screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
-  await user.click(screen.getByRole("link", { name: "Getting started" }));
+  await user.click(screen.getByRole("link", { name: "Guide" }));
   await screen.findByRole("heading", { name: "Getting started" });
   await user.click(screen.getByRole("button", { name: "Claude", exact: true }));
   await user.click(screen.getByText("How VibeEasy works"));
@@ -378,7 +378,7 @@ it("observes a new Project and keeps getting-started navigation discoverable", a
   ).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "View Projects" }));
   await screen.findByRole("link", { name: project.name });
-  await user.click(screen.getByRole("link", { name: "Start a Project" }));
+  await user.click(screen.getByRole("link", { name: "Guide" }));
   await screen.findByRole("heading", { name: "Getting started" });
 });
 
@@ -403,7 +403,7 @@ it("does not offer empty-account onboarding before a successful read or after an
   expect(
     screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
-  expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Guide" })).toBeTruthy();
 });
 
 it("distinguishes genuine empty, search-empty and invalid responses without exposing raw bodies", async () => {

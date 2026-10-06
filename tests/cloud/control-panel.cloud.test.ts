@@ -62,7 +62,8 @@ describe("dashboard browser session", () => {
       world.workspaceId = (
         await world.postgres.personalWorkspace(email)
       ).internalId;
-      await page.getByRole("button", { name: "Sign out" }).click();
+      await page.getByRole("button", { name: "Account", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Sign out" }).click();
       await browserExpect(
         page.getByRole("heading", { name: "Welcome back" }),
       ).toBeVisible();
@@ -142,7 +143,8 @@ describe("dashboard browser session", () => {
         },
       );
       expect(rejected.status()).toBe(403);
-      await page.getByRole("button", { name: "Sign out" }).click();
+      await page.getByRole("button", { name: "Account", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Sign out" }).click();
       await browserExpect(
         page.getByRole("heading", { name: "Welcome back" }),
       ).toBeVisible();

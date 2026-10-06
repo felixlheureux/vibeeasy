@@ -17,7 +17,11 @@ import {
   it,
   vi,
 } from "vitest";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { App } from "./app";
 
@@ -186,6 +190,10 @@ describe("control panel shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Projects" }),
     ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Account", exact: true }),
+    );
+    await screen.findByRole("menuitem", { name: "Sign out" });
     focusManager.setFocused(false);
     focusManager.setFocused(true);
     await waitFor(() => expect(requests).toBe(2));
@@ -194,6 +202,7 @@ describe("control panel shell", () => {
       screen.queryByRole("status", { name: "Checking your session" }),
     ).toBeNull();
     release?.();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(
       await screen.findByRole("heading", { name: "Projects" }),
     ).toBeTruthy();
@@ -222,50 +231,51 @@ describe("control panel shell", () => {
   });
 });
 
-it("retains the private shell and collapse preference across navigation and same-account verification", async () => {
+it("keeps global navigation, route focus and private account utilities scoped to the shell", async () => {
   server.use(
     http.get("/api/identity", () =>
-      HttpResponse.json({
-        authenticated: true,
-        accountScope: "a".repeat(64),
-      }),
+      HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
     ),
   );
   render(<App />);
   const user = userEvent.setup();
   await screen.findByRole("heading", { name: "Projects" });
   const main = screen.getByRole("main");
-  const sidebar = document.querySelector('[data-slot="sidebar"][data-state]');
-  await user.click(screen.getByRole("link", { name: "Getting started" }));
-  await screen.findByRole("heading", { name: "Getting started" });
-  await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
-  expect(sidebar?.getAttribute("data-state")).toBe("collapsed");
-  await user.click(screen.getByRole("link", { name: "All Projects" }));
-  await screen.findByRole("heading", { name: "Projects" });
-  expect(screen.getByRole("main")).toBe(main);
-  expect(document.querySelector('[data-slot="sidebar"][data-state]')).toBe(
-    sidebar,
-  );
   expect(
     screen
       .getByRole("link", { name: "Projects", exact: true })
       .getAttribute("aria-current"),
   ).toBe("page");
-  expect(screen.getAllByRole("main")).toHaveLength(1);
+  await user.click(screen.getByRole("link", { name: "Guide" }));
+  await screen.findByRole("heading", { name: "Getting started" });
   expect(
-    screen.getByRole("button", { name: "Sign out" }).closest("form"),
-  ).toBeNull();
+    screen.getByRole("link", { name: "Guide" }).getAttribute("aria-current"),
+  ).toBe("page");
+  expect(document.activeElement).toBe(document.getElementById("main"));
+  await user.click(
+    screen.getByRole("button", { name: "Account", exact: true }),
+  );
+  await screen.findByRole("menuitem", { name: "Sign out" });
+  await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+  expect(
+    screen
+      .getByRole("menuitemradio", { name: "Dark" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Account", exact: true }),
+    ),
+  );
+  await user.click(screen.getByRole("link", { name: "All Projects" }));
+  await screen.findByRole("heading", { name: "Projects" });
+  expect(screen.getByRole("main")).toBe(main);
+  expect(screen.queryByRole("menu")).toBeNull();
   focusManager.setFocused(false);
   focusManager.setFocused(true);
   await screen.findByRole("heading", { name: "Projects" });
-  await waitFor(() =>
-    expect(
-      document
-        .querySelector('[data-slot="sidebar"][data-state]')
-        ?.getAttribute("data-state"),
-    ).toBe("collapsed"),
-  );
-  expect(document.cookie).not.toContain("sidebar_state");
+  expect(screen.queryByRole("menu")).toBeNull();
 });
 
 it("recovers a child search error inside the private shell without losing navigation", async () => {
@@ -283,10 +293,10 @@ it("recovers a child search error inside the private shell without losing naviga
     name: "This page could not load",
   });
   expect(
-    screen.getByRole("navigation", { name: "Projects navigation" }),
+    screen.getByRole("navigation", { name: "Global navigation" }),
   ).toBeTruthy();
   expect(screen.getAllByRole("main")).toHaveLength(1);
-  await userEvent.click(screen.getByRole("link", { name: "Getting started" }));
+  await userEvent.click(screen.getByRole("link", { name: "Guide" }));
   await screen.findByRole("heading", { name: "Getting started" });
 });
 
@@ -449,7 +459,12 @@ it.each([false, true])(
     );
     render(<App />);
     await screen.findByRole("heading", { name: "Projects" });
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Account", exact: true }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Sign out" }),
+    );
     await screen.findByRole("heading", { name: "Welcome back" });
     expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
     expect(requests).toBe(1);
@@ -481,7 +496,7 @@ it("rechecks a peer session signal and removes private rendering after confirmed
   }
 });
 
-it("keeps logout recovery inspection-only when identity is also unavailable", async () => {
+it("keeps logout recovery inspection-only across closing and reopening account utilities", async () => {
   let inspections = 0;
   let mutations = 0;
   server.use(
@@ -498,17 +513,25 @@ it("keeps logout recovery inspection-only when identity is also unavailable", as
   try {
     render(
       <QueryClientProvider client={client}>
-        <SidebarProvider>
-          <SignOutButton />
-        </SidebarProvider>
+        <DropdownMenu>
+          <DropdownMenuTrigger>Account</DropdownMenuTrigger>
+          <DropdownMenuContent keepMounted>
+            <SignOutButton menu />
+          </DropdownMenuContent>
+        </DropdownMenu>
       </QueryClientProvider>,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    await screen.findByRole("button", { name: "Check session" });
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Check session" }),
+      await screen.findByRole("menuitem", { name: "Sign out" }),
     );
-    await screen.findByRole("button", { name: "Check session" });
+    await screen.findByRole("menuitem", { name: "Check session" });
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Check session" }),
+    );
+    await screen.findByRole("menuitem", { name: "Check session" });
     expect(inspections).toBe(2);
     expect(mutations).toBe(1);
   } finally {
@@ -523,39 +546,49 @@ it("offers persisted Light/Dark/System appearance without changing routes or foc
     ),
   );
   render(<App />);
-  const system = await screen.findByRole("button", {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Account", exact: true }),
+  );
+  const system = await screen.findByRole("menuitemradio", {
     name: "System",
     exact: true,
   });
-  expect(system.getAttribute("aria-pressed")).toBe("true");
-  const dark = screen.getByRole("button", { name: "Dark", exact: true });
+  expect(system.getAttribute("aria-checked")).toBe("true");
+  const dark = screen.getByRole("menuitemradio", { name: "Dark", exact: true });
   await userEvent.click(dark);
-  expect(dark.getAttribute("aria-pressed")).toBe("true");
+  expect(dark.getAttribute("aria-checked")).toBe("true");
   expect(document.documentElement.classList.contains("dark")).toBe(true);
   expect(localStorage.getItem("vibeeasy-appearance")).toBe("dark");
   expect(document.activeElement).toBe(dark);
+  await userEvent.keyboard("{Escape}");
   await userEvent.click(
-    screen.getByRole("link", { name: "Getting started", exact: true }),
+    screen.getByRole("link", { name: "Guide", exact: true }),
   );
   await screen.findByRole("heading", { name: "Getting started", exact: true });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Account", exact: true }),
+  );
   expect(
-    screen
-      .getByRole("button", { name: "Dark", exact: true })
-      .getAttribute("aria-pressed"),
+    (
+      await screen.findByRole("menuitemradio", { name: "Dark", exact: true })
+    ).getAttribute("aria-checked"),
   ).toBe("true");
   cleanup();
   render(<App />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Account", exact: true }),
+  );
   expect(
     (
-      await screen.findByRole("button", { name: "Dark", exact: true })
-    ).getAttribute("aria-pressed"),
+      await screen.findByRole("menuitemradio", { name: "Dark", exact: true })
+    ).getAttribute("aria-checked"),
   ).toBe("true");
   await userEvent.click(
-    screen.getByRole("button", { name: "Light", exact: true }),
+    screen.getByRole("menuitemradio", { name: "Light", exact: true }),
   );
   expect(document.documentElement.classList.contains("dark")).toBe(false);
   await userEvent.click(
-    screen.getByRole("button", { name: "System", exact: true }),
+    screen.getByRole("menuitemradio", { name: "System", exact: true }),
   );
   expect(localStorage.getItem("vibeeasy-appearance")).toBe("system");
 });

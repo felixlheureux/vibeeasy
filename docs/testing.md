@@ -74,7 +74,7 @@ Workspace presentation proof additionally covers 320px and zoom-equivalent
 route focus, keyboard table access and all three history columns fitting the viewport.
 The shared local/hosted appearance journey proves Light/Dark/System keyboard
 selection, persistence across reload, cross-tab synchronization, live system
-changes, explicit preference overriding the system and mobile drawer access.
+changes, explicit preference overriding the system and mobile account-menu access.
 Owned PostgreSQL metadata fixtures use actual dashboard BFF, Platform
 DeploymentService and authorization reads; they create no source archives,
 Workflow, build compute or production provider resources. Exact fixture rows and

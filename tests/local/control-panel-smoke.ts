@@ -763,43 +763,63 @@ try {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     "Read PROJECT.md",
   );
-  const sidebar = page.locator('[data-slot="sidebar"][data-state]');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
+  const globalNav = page.getByRole("navigation", { name: "Global navigation" });
+  await expect(
+    globalNav.getByRole("link", { name: "Projects", exact: true }),
+  ).toBeVisible();
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toBeVisible();
+  await expect(
+    globalNav.getByRole("link", { name: "Projects", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.screenshot({
+    path: "/tmp/vibeeasy-265-projects-desktop-light.png",
+    fullPage: true,
+  });
   const mainHandle = await page.getByRole("main").elementHandle();
-  await page.getByRole("link", { name: "Getting started" }).click();
+  await globalNav.getByRole("link", { name: "Projects", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toBeFocused();
+  expect(
+    await globalNav
+      .getByRole("link", { name: "Guide" })
+      .evaluate((element) => getComputedStyle(element).boxShadow),
+  ).not.toBe("none");
+  await page.keyboard.press("Enter");
   await expect(
     page.getByRole("heading", { name: "Getting started" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
-  await expect(page.locator("[data-slot=sidebar-container]")).toHaveAttribute(
-    "inert",
-    "",
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
+  await expect(page.locator("#main")).toBeFocused();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await page.screenshot({
+    path: "/tmp/vibeeasy-265-guide-desktop-dark.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "All Projects" }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   if (!(await mainHandle?.evaluate((element) => element.isConnected)))
     throw new Error("Private shell remounted across navigation");
-  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  await expect(sidebar).toHaveAttribute("data-state", "expanded");
-  const surfaces = await page.evaluate(() => {
-    const main = document.querySelector('[data-slot="sidebar-inset"]');
-    const sidebarSurface = document.querySelector(
-      '[data-slot="sidebar-inner"]',
-    );
-    if (!main || !sidebarSurface) throw new Error("Dashboard surfaces missing");
-    return {
-      main: getComputedStyle(main).backgroundColor,
-      sidebar: getComputedStyle(sidebarSurface).backgroundColor,
-    };
-  });
-  if (
-    surfaces.main === surfaces.sidebar ||
-    !["rgb(255, 255, 255)", "oklch(1 0 0)"].includes(surfaces.main)
-  )
-    throw new Error(
-      "Dashboard must use a white content canvas and distinct grey sidebar",
-    );
+  const canvas = await page.locator("#main").boundingBox();
+  if (!canvas || canvas.width < 1200)
+    throw new Error("Main content did not reclaim sidebar width");
+  await page.getByRole("button", { name: "Account", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Account", exact: true }),
+  ).toBeFocused();
   await page.getByRole("button", { name: "Claude", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Connection URL", { exact: true })).toBeVisible();
@@ -807,19 +827,27 @@ try {
     page.getByText("http://localhost:8787/mcp", { exact: true }),
   ).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await page.screenshot({
+    path: "/tmp/vibeeasy-265-mobile-navigation.png",
+    fullPage: true,
+  });
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Toggle Sidebar" }),
+    page.getByRole("button", { name: "Open navigation" }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  await page.getByRole("link", { name: "Getting started" }).click();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Guide" }).click();
   await expect(
     page.getByRole("heading", { name: "Getting started" }),
   ).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
   await expect(page.locator("#main")).toBeFocused();
   await page.getByRole("button", { name: "Gemini", exact: true }).click();
   await expect(
@@ -876,7 +904,7 @@ try {
   await expect(
     page.getByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toHaveCount(0);
-  await page.getByRole("link", { name: "Getting started" }).click();
+  await page.getByRole("link", { name: "Guide" }).click();
   await expect(
     page.getByRole("heading", { name: "Getting started" }),
   ).toBeVisible();
@@ -1047,16 +1075,14 @@ try {
       throw new Error("Projects overflowed the viewport");
   }
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
-  await page
-    .getByRole("link", { name: "Getting started", exact: true })
-    .click();
-  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await page.getByRole("link", { name: "Guide", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
   await expect(page.locator("#main")).toBeFocused();
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("link", { name: "Projects", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
   await page.getByRole("link", { name: last.name }).click();
   // Cold development never issues a capability; direct POST still fails at Platform.
   await expect(page.getByText("Your app is resting")).toBeVisible();
@@ -1278,9 +1304,9 @@ try {
     page.getByRole("link", { name: assistantRow.name }),
   ).toBeVisible();
   await reviewDeployments(page, first.id);
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   const documentsBeforeLogout = documents;
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(
     page.getByRole("heading", { name: "Welcome back" }),
   ).toBeVisible();
@@ -1346,7 +1372,8 @@ try {
       body: "{}",
     });
   });
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(
     page.getByRole("heading", { name: "Welcome back" }),
   ).toBeVisible();

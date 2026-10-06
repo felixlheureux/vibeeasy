@@ -1,6 +1,6 @@
 # Task 265 — Compact Top Navigation Dashboard Shell
 
-**Status:** Queued — execute after Task 264.
+**Status:** Implemented — full repository gate blocked by existing PostgreSQL fixture interference (2026-10-06); frontend/browser gates passed.
 
 **Priority:** P0 — closed-beta dashboard foundation.
 
@@ -319,13 +319,13 @@ git diff --check
 
 # Acceptance criteria
 
-- [ ] persistent global sidebar is removed;
-- [ ] Projects and Guide are directly visible in desktop top navigation;
-- [ ] mobile exposes the same destinations through a compact accessible menu;
-- [ ] existing appearance/sign-out access remains available;
-- [ ] Project Overview/Deployments remain contextual;
-- [ ] active route, focus and keyboard behavior are clear;
-- [ ] content gains reclaimed horizontal space without layout regression;
+- [x] persistent global sidebar is removed;
+- [x] Projects and Guide are directly visible in desktop top navigation;
+- [x] mobile exposes the same destinations through a compact accessible menu;
+- [x] existing appearance/sign-out access remains available;
+- [x] Project Overview/Deployments remain contextual;
+- [x] active route, focus and keyboard behavior are clear;
+- [x] content gains reclaimed horizontal space without layout regression;
 - [ ] focused/browser/full gates pass.
 
 # Stop condition
@@ -361,3 +361,24 @@ Follow-ups intentionally not done:
 - Task 267 Account/Appearance
 - Task 268 Security
 ~~~
+
+
+## Implementation evidence — 2026-10-06
+
+**Implemented:** Removed global AppSidebar, SidebarProvider/Inset and the unused sidebar/mobile hook. The existing guarded DashboardLayout supplies Projects / Guide once to the desktop bar and mobile Sheet. Contextual Project identity, breadcrumb and Overview/Deployments remain unchanged. The content canvas spans the viewport.
+
+**Desktop navigation:** Brand, Projects and Guide stay directly visible in a 56px top bar; Account is right-aligned. Current links use a visible border/font cue and `aria-current`.
+
+**Mobile navigation:** The existing Sheet exposes the same links/order at 375px. Escape restores trigger focus. Successful pathname changes close both utilities and navigation; after modal teardown, route focus targets content. Pinned Base UI return-focus otherwise selects the first tabbable descendant of a non-tabbable container; navigation suppresses that default and focuses the content itself.
+
+**Account utilities:** Appearance uses menu radio semantics and the existing next-themes owner; Sign out retains the existing mutation/inspection semantics. The account portal remains mounted while hidden to retain pending/unknown sign-out state. A regression proves Escape/reopen followed by Check session performs inspection without a second sign-out. Account replacement discards menus with private rendering. The existing safe identity DTO has no email; no identity schema or Account/Security route was added.
+
+**Research:** Checked official [Base UI Menu](https://base-ui.com/react/components/menu) and [Dialog](https://base-ui.com/react/components/dialog) documentation against installed `@base-ui/react` 1.8.0, including controlled state, radio items and focus. The documented `corepack pnpm dlx shadcn@latest add dropdown-menu --yes` resolved CLI 4.21.3 and added one Base Vega primitive without dependency/lockfile changes. Pinned source and focused real Chromium reproduction established the non-tabbable return-focus behavior.
+
+**Tests:** Control-panel typecheck, build and 136/136 tests passed. Real local Chromium passed Projects/Guide/Project/deployment navigation, 375px/mobile and zoom-equivalent reflow, light/dark, keyboard/focus, appearance persistence/cross-tab/system behavior, live refresh, preview embedding and unknown authentication results with owned DB cleanup. Screenshots in `/private/tmp/vibeeasy-265-*.png` were visually reviewed. Architecture and docs checks passed. The full repository gate has not passed. The first full gate failed on unchanged Workflow `expect.poll` state waits in deployment-workflow and production-workflow integration cases (`running` instead of `complete`/`errored`). Evidence is retained in `/private/tmp/task265-check.log`; no timeout, retry, worker cap or backend behavior changed. Both exact failing cases passed unchanged in focused real-PostgreSQL runs (2 passed; 18 unrelated cases filtered), recorded in `/private/tmp/task265-workflow-focused.log`. The earlier Workflow failure cause remains unestablished. After owned local-service cleanup, the normal-scheduling full rerun passed both Workflow cases but failed two unchanged PostgreSQL concurrency cases: project-admission's same-intent race and projects-naming's create-winning rename race. Both hit Vitest's unchanged 5,000ms test deadline; naming cleanup then reported PostgreSQL `40P01` (transaction/advisory-lock cycle). That exact pair reproduced both timeouts and cleanup deadlock together in `/private/tmp/task265-project-focused.log`. Each passed alone unchanged in about 145–148ms (`/private/tmp/task265-admission-isolated.log`, `/private/tmp/task265-naming-isolated.log`). This demonstrates fixture interaction, without proving the complete lock sequence. Both install trigger DDL on the shared `projects` relation while holding advisory barriers; [PostgreSQL 18's documented table-lock rules](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-TABLES) support table-DDL interference as an inference. Backend fixtures and deadlines remain unchanged. Repair is outside the locked frontend boundary and awaits explicit expanded scope; the task and queue remain open.
+
+**Docs impact:** Updated `docs/control-panel-frontend.md` for top-shell/menu ownership and `docs/testing.md` for account-menu appearance proof.
+
+**Deviations:** None to product scope. Local fixture assertions now reflect the new shell and establish actual keyboard modality before checking visible focus.
+
+**Follow-ups intentionally not done:** Task 266 Guide; Task 267 Account/Appearance; Task 268 Security. No deployment.

@@ -437,7 +437,7 @@ it.each(["route", "live", "project", "account"])(
       await waitFor(() => expect(requests).toBe(1));
       if (replacement === "route") {
         await userEvent.click(
-          screen.getByRole("link", { name: "Getting started" }),
+          screen.getByRole("link", { name: "Guide" }),
         );
         await screen.findByRole("heading", { name: "Getting started" });
       } else if (replacement === "live") {

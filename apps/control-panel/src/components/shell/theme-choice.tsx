@@ -1,5 +1,10 @@
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
+import {
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@/components/ui/dropdown-menu";
 
 const choices = [
   { value: "light", label: "Light" },
@@ -10,24 +15,19 @@ const choices = [
 export function ThemeChoice() {
   const { theme, setTheme } = useTheme();
   return (
-    <fieldset className="space-y-2 px-2 py-2">
-      <legend className="text-xs font-medium text-sidebar-foreground/70">
-        Appearance
-      </legend>
-      <div className="flex flex-wrap gap-1">
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        value={theme ?? "system"}
+        onValueChange={setTheme}
+        aria-label="Appearance"
+      >
         {choices.map(({ value, label }) => (
-          <Button
-            key={value}
-            type="button"
-            variant={theme === value ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={theme === value}
-            onClick={() => setTheme(value)}
-          >
+          <DropdownMenuRadioItem key={value} value={value} closeOnClick={false}>
             {label}
-          </Button>
+          </DropdownMenuRadioItem>
         ))}
-      </div>
-    </fieldset>
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
   );
 }

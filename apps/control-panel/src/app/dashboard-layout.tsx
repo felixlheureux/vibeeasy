@@ -1,115 +1,56 @@
 import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
-import { CirclePlusIcon, FolderIcon, HelpCircleIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
 import { ThemeChoice } from "@/components/shell/theme-choice";
-import {
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar";
+import { buttonVariants } from "@/components/ui/button";
+import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 
 function NavigationEffects() {
-  const pathname = useLocation({
-    select: (location) => location.pathname,
-  });
+  const pathname = useLocation({ select: (location) => location.pathname });
   const previous = useRef(pathname);
-  const { setOpenMobile } = useSidebar();
   useEffect(() => {
     if (previous.current === pathname) return;
     previous.current = pathname;
-    setOpenMobile(false);
     document.getElementById("main")?.focus();
-  }, [pathname, setOpenMobile]);
+  }, [pathname]);
   return null;
 }
 
-export function DashboardLayout(props: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  children: ReactNode;
-}) {
+export function DashboardLayout({ children }: { children: ReactNode }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
   const matchRoute = useMatchRoute();
   const detail = Boolean(
     matchRoute({ to: "/projects/$projectId", fuzzy: true }),
   );
   const help = Boolean(matchRoute({ to: "/getting-started" }));
   const projectsActive = detail || Boolean(matchRoute({ to: "/" }));
-  const primaryNavigation = (
-    <nav aria-label="Projects navigation">
-      <SidebarGroup>
-        <SidebarGroupContent className="flex flex-col gap-2">
-          <SidebarMenu>
-            <SidebarMenuItem className="flex items-center gap-2">
-              {/* Official dashboard-01 Quick Create treatment, authorized by Task 170. */}
-              <SidebarMenuButton
-                className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
-                render={<Link to="/getting-started" />}
-              >
-                <CirclePlusIcon aria-hidden="true" />
-                <span>Start a Project</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={projectsActive}
-                render={
-                  <Link
-                    to="/"
-                    search={{}}
-                    aria-current={projectsActive ? "page" : undefined}
-                  />
-                }
-              >
-                <FolderIcon aria-hidden="true" />
-                <span>Projects</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    </nav>
-  );
-  const secondaryNavigation = (
-    <nav aria-label="Help">
-      <SidebarGroup>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={help}
-                render={
-                  <Link
-                    to="/getting-started"
-                    aria-current={help ? "page" : undefined}
-                  />
-                }
-              >
-                <HelpCircleIcon aria-hidden="true" />
-                <span>Getting started</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    </nav>
+  // One route/label/order definition for both visible desktop and mobile links.
+  const linkClass = `${buttonVariants({ variant: "ghost", size: "sm" })} justify-start border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold`;
+  const navigation = (
+    <>
+      <Link
+        to="/"
+        search={{}}
+        className={linkClass}
+        aria-current={projectsActive ? "page" : undefined}
+      >
+        Projects
+      </Link>
+      <Link
+        to="/getting-started"
+        className={linkClass}
+        aria-current={help ? "page" : undefined}
+      >
+        Guide
+      </Link>
+    </>
   );
   const accountActions = (
     <>
       <ThemeChoice />
-      <nav aria-label="Account">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SignOutButton />
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </nav>
+      <DropdownMenuSeparator />
+      <SignOutButton menu />
     </>
   );
   const header = detail ? (
@@ -117,7 +58,11 @@ export function DashboardLayout(props: {
       aria-label="Breadcrumb"
       className="flex min-w-0 items-center gap-2 text-sm"
     >
-      <Link to="/" search={{}}>
+      <Link
+        to="/"
+        search={{}}
+        className="underline-offset-4 hover:underline focus-visible:outline-2"
+      >
         Projects
       </Link>
       <span aria-hidden="true">/</span>
@@ -130,12 +75,13 @@ export function DashboardLayout(props: {
   );
   return (
     <DashboardShell
-      {...props}
-      primaryNavigation={primaryNavigation}
-      secondaryNavigation={secondaryNavigation}
+      navigation={navigation}
       accountActions={accountActions}
       header={header}
+      pathname={pathname}
       navigationEffects={<NavigationEffects />}
-    />
+    >
+      {children}
+    </DashboardShell>
   );
 }
