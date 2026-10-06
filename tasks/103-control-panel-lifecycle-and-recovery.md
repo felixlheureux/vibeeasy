@@ -1,269 +1,381 @@
-# Task 103 — Control Panel Lifecycle and Recovery UX
+# Task 103 — Control Panel Project Settings and Recovery UX
 
+**Status:** Queued — execute after Task 256.
 **Priority:** P0
+**Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)
+**Depends on:** [63 — Project Rename, Archive, and Reopen Lifecycle](63-project-rename-and-archive-lifecycle.md), [102 — Control Panel Production Overview and Deployment History](102-control-panel-deployments.md), and [256 — Control Panel Deployment Controls and Live Release UX](256-control-panel-deployment-controls-live-release-ux.md).
+**Successor:** [257 — Phase K Project Workspace UX Coherence and Acceptance](257-phase-k-project-workspace-ux-coherence.md).
 
 ## Task-size gate — must pass before implementation
 
-One outcome: add the minimal rename/archive/reopen UI and safe human recovery actions needed to complete the closed-beta control panel, using existing product semantics only.
+~~~text
+[x] one outcome: add a real Project Settings route for rename/archive/reopen plus closed safe recovery actions
+[x] one lifecycle/recovery failure model
+[x] no new backend business semantics
+[x] <=3 milestones
+[x] one reviewable frontend slice
+~~~
 
-```text
-- frontend lifecycle/settings + canonical error/next_action mapping
-- <=3 milestones
-- one human recovery/lifecycle failure model
-- no new backend business semantics
-```
+---
+
+# Engineering-quality gate — mandatory before coding
+
+## A. Current authoritative path
+
+Task 63 already owns lifecycle semantics:
+
+~~~text
+ACTIVE --rename--> ACTIVE
+ACTIVE --archive--> ARCHIVED
+ARCHIVED --reopen--> ACTIVE
+
+stable project_id
+server-owned name/slug normalization
+no synchronous provider rename/delete
+convergent archive/reopen
+~~~
+
+Target control-panel path:
+
+~~~text
+Project workspace shell
+→ Settings route: /projects/:projectId/settings
+
+Settings
+→ General
+   → Rename Project form
+→ Lifecycle
+   → Archive active Project
+   → Reopen archived Project
+→ Recovery guidance
+   → closed mapping from canonical public error/state
+~~~
+
+Mutations flow through the existing feature API/mutation/BFF/REST/ProjectsService path, followed by authoritative invalidate/refetch. The browser never invents slug rules, provider cleanup, or lifecycle transitions.
+
+## B. Known-good repository pattern
+
+Reuse Task-102 Project workspace navigation, the TanStack Form contract in docs/control-panel-frontend.md, canonical Project schemas from @vibeeasy/contracts, current Field/Input/Button/AlertDialog primitives, account-scoped Query/mutation ownership, safe API error normalization, and Task-249 semantic statuses.
+
+Do not create another form or recovery framework.
+
+## C. State / race / mutation model
+
+### Rename
+
+~~~text
+form initial value = current server Project name
+user edits
+→ shared schema validation
+→ one rename request
+→ no optimistic durable rename
+→ known success: invalidate/refetch Project + list queries
+→ unknown outcome: refetch Project before enabling another submit
+~~~
+
+Stable public Project ID remains the route key when name/slug changes. Background Project refresh must not silently overwrite a dirty rename form.
+
+### Archive
+
+~~~text
+active Project
+→ explicit Archive action
+→ AlertDialog explains:
+   Project becomes inactive
+   resources/data are not claimed deleted
+→ one archive request
+→ authoritative refetch
+~~~
+
+No fake confirmation boolean is sent to the backend.
+
+### Reopen
+
+~~~text
+archived Project
+→ explicit Reopen action
+→ one server mutation
+→ authoritative refetch
+→ active UI only after server confirms
+~~~
+
+Task 63 confirms reopen exists.
+
+### Unknown mutation outcome
+
+~~~text
+transport outcome uncertain
+→ no automatic replay
+→ inspect/refetch Project truth
+→ intended final state observed: converge UI
+→ otherwise show safe retry guidance only when canonical semantics allow
+~~~
+
+## D. Recovery model
+
+Recovery UI is a closed mapping from canonical public state/error/next_action to predeclared UI behavior. Use the exact current public NextAction enum names at implementation time.
+
+Conceptually:
+
+~~~text
+authenticate
+→ shell auth flow
+
+correct_request
+→ form/validation guidance
+
+retry / retry_with_backoff
+→ explicit bounded user retry where safe
+
+inspect_workspace_before_retry
+→ refresh Development status first
+
+inspect-first equivalent
+→ inspect authoritative state before another mutation
+
+unknown future action
+→ neutral refresh / try later / support guidance
+→ never execute arbitrary instructions
+~~~
+
+Never evaluate URLs, commands, provider text, or raw error messages.
+
+## E. Trust boundary
+
+Never render raw stacks, SQL, provider payloads, Workflow IDs, WfP scripts, D1 IDs, source bodies, auth secrets, or internal enum dumps.
+
+A public safe error_id may be copyable only if currently exposed by contract and intentionally useful for support.
+
+## F. Frontend ownership
+
+~~~text
+Settings URL → TanStack Router
+rename form → TanStack Form
+Project/lifecycle state → TanStack Query
+dialog open state → React local state
+lifecycle mutation → feature mutations.ts
+recovery mapping → one typed frontend owner
+status → Task-249 StatusBadge
+~~~
+
+Use AlertDialog for archive. Reopen is not destructive and should not use destructive styling.
+
+---
+
+# Prohibited shortcuts
+
+Do not:
+
+~~~text
+put Settings state in Zustand
+hand-roll form state with useState
+duplicate name/slug validation
+optimistically archive/reopen as durable truth
+auto-retry unknown mutations
+parse error.message for action selection
+execute arbitrary next_action content
+claim archive deletes provider resources
+add Delete/Purge
+rename provider/WfP/D1 resources
+change Project route identity after rename
+add unsupported infra/framework/runtime settings
+show raw diagnostics under advanced details
+~~~
+
+---
 
 ## Goal
 
-Let humans perform already-supported project lifecycle actions and recover from common auth/workspace/preview/deployment problems without duplicating business rules, exposing raw internals, or turning machine `next_action` values into arbitrary client-side behavior.
+Give humans a clean Project Settings surface for rename/archive/reopen and safe recovery from common control-panel failures without duplicating backend rules or exposing internals.
 
-## Why now / dependency
+## Why now
 
-Depends on Tasks 63 and 99–102. It closes the Task-33 parent plan.
+Tasks 102 and 256 make Overview and Deployments production-capable. Lifecycle actions should not be mixed into those operational views. A dedicated Settings route keeps identity/destructive actions discoverable but separated from daily development and deployment monitoring.
+
+This task closes the remaining human recovery gap before Task 257's final Phase-K coherence pass.
 
 ## Required context
 
 Read:
 
-```text
-tasks/TEMPLATE.md engineering-quality gate
+~~~text
+AGENTS.md
+docs/control-panel-frontend.md
+docs/testing.md
 tasks/33-control-panel-mvp.md
 tasks/63-project-rename-and-archive-lifecycle.md
-tasks/99-control-panel-authenticated-shell.md
-tasks/101-control-panel-project-overview-and-preview.md
 tasks/102-control-panel-deployments.md
-packages/contracts public error/NextAction schemas
-current control-panel request/cache/error conventions
-```
+tasks/256-control-panel-deployment-controls-live-release-ux.md
+packages/contracts Project lifecycle schemas
+packages/contracts public error / NextAction schemas
+current Project feature api/query/mutation conventions
+~~~
 
-## Current implementation / starting map
+Refresh current code first.
 
-Reuse the same authenticated REST client, query/cache layer, public schemas, and safe error envelope established by Tasks 99–102.
+## Locked decisions
 
-Do not parse error message strings to decide behavior. Recovery actions are driven by stable public state/error codes/`next_action` through a closed UI mapping.
-
-## Locked decisions / invariants
-
-```text
-- UI invokes only lifecycle operations implemented by Task 63/public REST;
-- no business-rule duplication in frontend;
-- rename/archive/reopen are durable server mutations; optimistic visual state cannot be treated as committed truth;
-- stable project_id remains the route identity across rename;
-- archive never implies immediate provider deletion;
-- reopen exists only if backend/public Task-63 semantics actually implemented it;
-- canonical safe errors + bounded `next_action` drive recovery choices;
-- `next_action` is data from a trusted VibeEasy public contract, but the frontend maps only known enum values to predeclared UI actions; it never executes URLs/commands/provider instructions from error text;
-- raw stack traces/provider payloads/internal enums/source/logs are not rendered;
-- retry buttons use canonical retry semantics and never blindly replay inspect-first/unknown-outcome mutations;
-- logout/user switch clears lifecycle/recovery state;
-- no team/org administration/provider management/browser IDE/chat.
-```
+~~~text
+- Settings is /projects/:projectId/settings
+- Task-102 Project shell gains Settings only when this route exists
+- rename uses TanStack Form + shared canonical schema
+- stable project_id remains route identity
+- archive is logical, not deletion
+- reopen is supported and server-authoritative
+- lifecycle mutations are not optimistic durable truth
+- unknown mutation outcome requires authoritative inspection/refetch
+- recovery behavior comes from a closed mapping, never error strings
+- raw provider/internal/stack data remains absent
+- no Delete/Purge/provider controls
+~~~
 
 ## Scope
 
-### Expected to change
+Expected:
 
-```text
-control-panel lifecycle/settings components
-closed safe error/recovery presentation mapping
-focused mutation/recovery UI tests
-deployed beta-like control-panel smoke
-```
+~~~text
+Settings route
+Project workspace navigation extension
+Project lifecycle browser API/mutations if not already present
+rename form
+archive confirmation / reopen action
+typed recovery-action mapping
+focused lifecycle/recovery tests
+real browser lifecycle flow
+~~~
 
-### May change if required
+May add a small reusable Settings section/action-row composition or Project invalidation helper.
 
-```text
-small missing REST adapter only when corresponding Task-63/ApplicationService behavior already exists
-```
-
-### Do not change in this task
-
-```text
-AppsService lifecycle rules
-provider deletion/renaming
-maintenance cleanup
-raw diagnostics/log API
-new auth behavior
-```
+Do not change ProjectsService lifecycle rules, provider cleanup/retention, production deployment semantics, auth implementation, raw diagnostics/log APIs, or maintenance/purge semantics.
 
 # Engineering proof obligations
 
 Prove:
 
-```text
-- rename sends only stable project_id + intended product name and server owns normalization/conflict rules;
-- successful rename changes display/name but not route identity or provider resource identity;
-- mutation timeout/unknown outcome leads to authoritative refetch before another mutation attempt;
-- archive UI does not claim resources/data were physically deleted;
-- reopen UI appears only if supported by current public contract;
-- known next_action values map to an explicit allowlisted UI action table;
-- unknown/new next_action degrades to neutral guidance rather than executing arbitrary behavior;
-- inspect-first recovery first refreshes/observes relevant state before enabling repeated mutation;
-- expected validation/conflict/auth/unavailable states are shown without raw server/provider strings;
-- destructive/lifecycle actions require clear human intent but do not add fake backend confirmation booleans;
-- no user A state/toast/error payload survives logout into user B session.
-```
+~~~text
+rename
+→ shared validation
+→ stable route ID
+→ server-confirmed name/slug
+→ conflict shown safely
+→ same-name convergence
 
-## Prohibited shortcuts for this task
+archive
+→ explicit confirmation
+→ server-confirmed archived state
+→ no copy implying deletion
 
-```text
-- string matching raw error.message to choose recovery;
-- evaluating/dispatching arbitrary next_action text;
-- optimistic archive/rename treated as durable without server confirmation/refetch;
-- automatic retry of inspect-first/unknown-outcome mutation;
-- showing stack/provider response for "advanced details";
-- direct GitHub/D1/WfP controls in UI;
-- adding reopen semantics only in frontend;
-- treating archive as physical delete.
-```
+reopen
+→ archived Project only
+→ server-confirmed active state
 
-# Implementation playbook
+unknown rename/archive/reopen response
+→ no replay
+→ authoritative Project refetch
+→ UI converges only from server truth
 
-## Milestone 1 — lifecycle mutations as server-state projections
+dirty rename form + background refetch
+→ user text not silently reset
 
-### Deliverable
+next_action mapping
+→ every current public value handled deliberately
+→ unknown value safe fallback
+→ no arbitrary execution
 
-Rename/archive and supported reopen operate through canonical REST/ApplicationService paths with stable routing.
+account/logout
+→ dirty form/dialog/errors/recovery state do not cross identity
+~~~
 
-### Implementation direction
+## Implementation playbook
 
-After mutation success, invalidate/refetch authoritative project state rather than reconstructing all consequences client-side. A small optimistic text field may be used only if rollback/unknown outcome is handled explicitly; simplest correct beta implementation may wait for server confirmation.
+### Milestone 1 — Settings route + rename
 
-### Validate before continuing
+Extend the Project workspace with Settings and add General settings with a canonical TanStack Form rename flow.
 
-Tests cover rename conflict, same-name convergence, archive repeat, stable app route, and no provider action.
+### Milestone 2 — lifecycle section
 
-## Milestone 2 — closed canonical recovery-action mapping
+Add archive/reopen using Task-63 semantics. Archive uses a clear confirmation; reopen does not pretend provider recreation is required.
 
-### Deliverable
+### Milestone 3 — closed recovery mapping + browser proof
 
-One small typed UI mapping converts public error/state combinations into human text + predeclared safe action.
+Centralize safe public error/recovery presentation for Phase-K Project surfaces where appropriate, and prove lifecycle plus one uncertain/recoverable path in the real browser/backend fixture.
 
-### Implementation direction
+# Tests / verification
 
-Conceptually:
+Required:
 
-```text
-next_action=authenticate
-  → sign-in flow
-inspect_source_before_retry
-  → not applicable to control-panel lifecycle unless owned UI supports the inspect operation; otherwise explanatory action
-retry_with_backoff
-  → bounded explicit retry/refetch
-inspect_workspace_before_retry
-  → refresh workspace/project state first
-correct_request
-  → focus validation fields
-unknown action
-  → generic safe "refresh / try again / contact operator" message
-```
+~~~text
+rename validation/conflict/success/no-op
+stable route across rename
+dirty form survives background refetch
+archive confirmation/success/repeat
+reopen success/repeat
+unknown mutation outcome + inspection
+known/unknown next_action mapping
+logout/account replacement isolation
+no provider/internal data
+~~~
 
-Do not expose internal diagnostic IDs except an `error_id` copy action if that is intentionally useful to support and safe by contract.
+Run:
 
-### Validate before continuing
-
-Table-driven tests cover every currently public `NextActionSchema` enum and guarantee newly added enum values force a test/update rather than silently becoming executable behavior.
-
-## Milestone 3 — deployed closed-beta oversight smoke
-
-### Deliverable
-
-Real browser flow:
-
-```text
-sign in
-→ projects
-→ create/open
-→ overview + preview open
-→ deploy/status
-→ rename or archive/reopen supported lifecycle action
-→ inject one expected recoverable error/session expiry
-→ safe recovery/logout
-```
-
-### Validate before continuing
-
-Browser DOM/network assertions prove no provider/internal/stack data appears and no stale previous-user data remains after auth transition.
-
-# Failure / recovery cases to implement
-
-```text
-rename validation/slug conflict
-archive/reopen repeat
-mutation response lost/timeout
-workspace unavailable/needs attention
-preview unavailable
-failed/reconciling deployment
-expired/revoked session
-unknown future next_action
-```
-
-# Tests
-
-Required focused coverage:
-
-```text
-lifecycle stable identity
-server confirmation/refetch after mutations
-canonical next_action allowlist mapping
-inspect-first no-blind-retry behavior
-unknown-action safe fallback
-no raw provider/internal/stack data
-logout/user-switch cache isolation
-real beta-like browser smoke
-```
-
-# Verification ladder
-
-```bash
-# control-panel typecheck/unit/component/browser tests
+~~~bash
+corepack pnpm --filter @vibeeasy/control-panel typecheck
+corepack pnpm --filter @vibeeasy/control-panel test
+corepack pnpm --filter @vibeeasy/control-panel build
+corepack pnpm test:dashboard:local
 corepack pnpm check
-# configured deployed control-panel smoke
-```
+git diff --check
+~~~
+
+Task 257 owns final combined visual/AX review.
 
 # Documentation impact
 
-Update control-panel/local-development docs only for user-visible recovery conventions and deployed smoke setup if needed. Do not duplicate protocol error documentation into UI docs.
+Update the frontend guide only for implemented Project Settings/lifecycle/recovery ownership if not already captured. Do not duplicate backend lifecycle protocol documentation.
 
 # Acceptance criteria
 
-- [ ] supported lifecycle actions use existing service semantics and stable app identity;
-- [ ] unknown mutation outcomes refetch/inspect server truth before retry;
-- [ ] recovery actions are a closed mapping from canonical safe public state/next_action;
-- [ ] no raw provider/internal/stack data or arbitrary recovery instructions are rendered/executed;
-- [ ] auth/user changes clear user-scoped state;
-- [ ] deployed beta-like control-panel smoke passes or is reported accurately;
-- [ ] `corepack pnpm check` is green.
+- [ ] Settings is a real Router-owned Project subsection;
+- [ ] rename uses TanStack Form + canonical schema and preserves stable Project route identity;
+- [ ] archive/reopen exactly follow Task-63 server semantics;
+- [ ] archive copy never implies deletion/provider cleanup;
+- [ ] lifecycle mutations are single-send and unknown outcomes inspect/refetch before retry;
+- [ ] recovery actions are closed and canonical, never raw error-string execution;
+- [ ] dirty forms/account transitions remain safe;
+- [ ] no provider/internal/raw diagnostic data appears;
+- [ ] focused/browser/full gates pass.
 
 # Stop condition
 
-Stop when the minimum closed-beta human oversight/recovery surface is complete. Do not add provider-management, diagnostics console, IDE, terminal, or AI chat.
+Stop when Project lifecycle and common safe recovery are usable from Settings. Do not add purge, provider management, raw logs, IDE/chat, billing, or team administration.
 
 # Non-goals
 
-```text
-- No browser IDE/terminal/Monaco.
-- No AI chat.
-- No team/org administration.
-- No provider-management console.
-- No raw diagnostic log viewer.
-```
+~~~text
+No physical delete/purge
+No provider rename/delete
+No raw diagnostics console
+No IDE/terminal/chat
+No billing/team settings
+No custom domains
+~~~
 
 # Completion report
 
-Report exactly:
+Append:
 
-```text
+~~~text
 Implemented:
 Engineering evidence:
-- lifecycle server-authority:
-- next_action/retry mapping:
-- cross-user/error-data isolation:
-Research:
+- rename/Form:
+- archive/reopen:
+- unknown mutation inspection:
+- recovery mapping:
+- account/form isolation:
 Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
+Browser evidence:
 Docs impact:
-Deviations from task:
+Deviations:
 Follow-ups intentionally not done:
-```
+- Task 257 final UX acceptance
+~~~
