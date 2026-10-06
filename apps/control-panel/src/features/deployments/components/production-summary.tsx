@@ -1,0 +1,128 @@
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCwIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { ReadError } from "@/features/projects/components/read-error";
+import { useAccountScope } from "@/lib/query/scope";
+import { productionQuery } from "../queries";
+import { releaseStates } from "../status";
+import { ReleaseLink } from "./release-link";
+
+export function ProductionSummary({ projectId }: { projectId: string }) {
+  const scope = useAccountScope();
+  const result = useQuery(productionQuery(scope.accountScope, projectId));
+  return (
+    <section
+      aria-label="Production"
+      className="space-y-5 rounded-lg border p-4 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Production</h2>
+        <Button
+          variant="ghost"
+          disabled={result.isFetching}
+          onClick={() => void result.refetch()}
+        >
+          <RefreshCwIcon aria-hidden="true" />
+          Refresh production
+        </Button>
+      </div>
+      {result.isPending && (
+        <div role="status">
+          <span className="sr-only">Loading production…</span>
+          <Skeleton aria-hidden="true" className="h-20 w-full" />
+        </div>
+      )}
+      {result.isError && (
+        <ReadError
+          resource="Production"
+          error={result.error}
+          retry={() => void result.refetch()}
+        />
+      )}
+      {result.data && (
+        <div className="space-y-5">
+          <section className="space-y-2" aria-label="Current production">
+            <h3 className="text-sm font-medium">Current production</h3>
+            {result.data.current ? (
+              <>
+                <StatusBadge label="Live" tone="success" />
+                <p className="text-sm">
+                  <ReleaseLink deployment={result.data.current} />
+                </p>
+                {result.data.production_url && (
+                  <a
+                    href={result.data.production_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block break-all text-sm underline underline-offset-4"
+                  >
+                    Open production
+                  </a>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  Confirmed production release. Changes may still be reaching
+                  all locations.
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No production release yet. Ask your assistant to save a
+                checkpoint when your application is ready to publish.
+              </p>
+            )}
+          </section>
+          {(
+            [
+              { label: "Desired release", deployment: result.data.desired },
+              { label: "Latest release", deployment: result.data.latest },
+            ] as const
+          )
+            .filter(
+              ({ deployment, label }) =>
+                deployment &&
+                deployment.id !== result.data.current?.id &&
+                (label !== "Latest release" ||
+                  deployment.id !== result.data.desired?.id),
+            )
+            .map(
+              ({ label, deployment }) =>
+                deployment && (
+                  <section
+                    key={label}
+                    aria-label={label}
+                    className="space-y-2 border-t pt-4"
+                  >
+                    <h3 className="text-sm font-medium">{label}</h3>
+                    <StatusBadge {...releaseStates[deployment.status]} />
+                    <p className="text-sm">
+                      <ReleaseLink deployment={deployment} />
+                    </p>
+                    {deployment.status === "failed" && (
+                      <p className="text-sm text-muted-foreground">
+                        This release failed.
+                        {result.data.current
+                          ? " The current production release is unchanged."
+                          : " Production has not been activated."}
+                      </p>
+                    )}
+                    {deployment.status === "reconciling" && (
+                      <p className="text-sm text-muted-foreground">
+                        The release outcome is being confirmed. Ask your
+                        assistant to inspect it.
+                      </p>
+                    )}
+                  </section>
+                ),
+            )}
+        </div>
+      )}
+      {result.isFetching && !result.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Refreshing production…
+        </p>
+      )}
+    </section>
+  );
+}

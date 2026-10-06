@@ -351,3 +351,77 @@ it("does not expose workspace startup to the dashboard", async () => {
   }
   expect(fetch).not.toHaveBeenCalled();
 });
+
+describe("dashboard deployment observation adapter", () => {
+  it("streams explicit reads with scoped selectors, cursor and only session headers", async () => {
+    const projectId = newId("project"),
+      deploymentId = newId("deployment");
+    const { env, fetch } = environment(() =>
+      Response.json(
+        { safe: true },
+        { headers: { "Set-Cookie": cookie, "X-Provider": "private" } },
+      ),
+    );
+    for (const path of [
+      `/api/projects/${projectId}/production`,
+      `/api/projects/${projectId}/deployments?cursor=opaque`,
+      `/api/projects/${projectId}/deployments/${deploymentId}`,
+    ]) {
+      const result = await handleControlPanel(
+        new Request(`${dashboard}${path}`, {
+          headers: {
+            Cookie: cookie,
+            Authorization: "not-forwarded",
+            "X-Internal": "private",
+          },
+        }),
+        env,
+      );
+      expect(result.status).toBe(200);
+      expect(result.headers.get("Cache-Control")).toBe("no-store");
+      expect(result.headers.has("Set-Cookie")).toBe(false);
+      expect(result.headers.has("X-Provider")).toBe(false);
+      expect(await result.json()).toEqual({ safe: true });
+      const forwarded = fetch.mock.calls.at(-1)?.[0];
+      expect(forwarded?.url).toBe(
+        `https://api-dev.vibeeasy.dev/v1${path.slice(4)}`,
+      );
+      const names: string[] = [];
+      forwarded?.headers.forEach((_, name) => {
+        names.push(name);
+      });
+      expect(names.sort()).toEqual(["accept", "cookie"]);
+    }
+  });
+  it("rejects malformed selectors and exposes no deployment mutations", async () => {
+    const projectId = newId("project"),
+      deploymentId = newId("deployment");
+    const { env, fetch } = environment(() => Response.json({}));
+    for (const path of [
+      `/api/projects/invalid/production`,
+      `/api/projects/${projectId}/deployments/${projectId}`,
+    ]) {
+      expect(
+        (await handleControlPanel(new Request(`${dashboard}${path}`), env))
+          .status,
+      ).toBe(400);
+    }
+    for (const path of [
+      `/api/projects/${projectId}/production`,
+      `/api/projects/${projectId}/deployments`,
+      `/api/projects/${projectId}/deployments/${deploymentId}`,
+      `/api/projects/${projectId}/deployments/${deploymentId}/retry`,
+      `/api/projects/${projectId}/deployments/${deploymentId}/cancel`,
+    ]) {
+      expect(
+        (
+          await handleControlPanel(
+            new Request(`${dashboard}${path}`, { method: "POST" }),
+            env,
+          )
+        ).status,
+      ).toBe(404);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,428 @@
+import { focusManager } from "@tanstack/react-query";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  type DeploymentResource,
+  deploymentStepKeys,
+  newId,
+  type ProductionResource,
+} from "@vibeeasy/contracts";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { App } from "@/app/app";
+
+const projectId = newId("project");
+function release(
+  status: DeploymentResource["status"],
+  flags: Partial<DeploymentResource> = {},
+): DeploymentResource {
+  return {
+    id: newId("deployment"),
+    object: "deployment",
+    project_id: projectId,
+    status,
+    current: false,
+    desired: false,
+    created_at: "2026-10-06T12:00:00Z",
+    started_at: null,
+    finished_at: null,
+    cancel_requested_at: null,
+    error: null,
+    steps: deploymentStepKeys.map((key) => ({
+      key,
+      status: "pending",
+      started_at: null,
+      finished_at: null,
+      error: null,
+    })),
+    ...flags,
+  };
+}
+function production(
+  fields: Partial<ProductionResource> = {},
+): ProductionResource {
+  return {
+    object: "production",
+    project_id: projectId,
+    production_url: null,
+    current: null,
+    desired: null,
+    latest: null,
+    ...fields,
+  };
+}
+const server = setupServer(
+  http.get("/api/identity", () =>
+    HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
+  ),
+  http.get("/api/projects/:id", ({ params }) =>
+    HttpResponse.json({
+      id: params.id,
+      object: "project",
+      name: `Project ${params.id}`,
+      slug: "fixture",
+      created_at: "now",
+      updated_at: "now",
+      last_activity_at: "now",
+    }),
+  ),
+  http.get("/api/projects/:id/workspace", () =>
+    HttpResponse.json({ workspace: { status: "cold" } }),
+  ),
+  http.get(`/api/projects/${projectId}/production`, () =>
+    HttpResponse.json(production()),
+  ),
+  http.get(`/api/projects/${projectId}/deployments`, () =>
+    HttpResponse.json({ deployments: [], next_cursor: null, has_more: false }),
+  ),
+);
+beforeAll(() => {
+  window.scrollTo = () => {};
+  server.listen({ onUnhandledRequest: "error" });
+});
+afterEach(() => {
+  cleanup();
+  focusManager.setFocused(undefined);
+  server.resetHandlers();
+  window.history.replaceState({}, "", "/");
+});
+afterAll(() => server.close());
+function mount(suffix = "") {
+  window.history.replaceState({}, "", `/projects/${projectId}${suffix}`);
+  render(<App />);
+}
+
+it("shows a neutral Overview and useful empty history with URL-owned navigation", async () => {
+  mount();
+  await screen.findByText(/No production release yet/);
+  expect(screen.queryByRole("link", { name: "Open production" })).toBeNull();
+  expect(
+    screen
+      .getByRole("button", { name: "Open Preview" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  await userEvent.click(
+    screen.getByRole("link", { name: "Deployments", exact: true }),
+  );
+  await screen.findByText("No deployments yet");
+  expect(window.location.pathname).toBe(`/projects/${projectId}/deployments`);
+  expect(
+    screen
+      .getByRole("link", { name: "Deployments", exact: true })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  expect(
+    screen.queryByRole("button", { name: /Deploy$|Cancel|Retry release/ }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole("link", { name: "Overview", exact: true }),
+  );
+  await screen.findByRole("heading", { name: "Development" });
+});
+
+it.each(["running", "failed", "superseded", "reconciling"] as const)(
+  "keeps current A distinct from desired B (%s) and latest C",
+  async (status) => {
+    const current = release("succeeded", { current: true });
+    const desired = release(status, { desired: true });
+    const latest = release("queued");
+    server.use(
+      http.get(`/api/projects/${projectId}/production`, () =>
+        HttpResponse.json(
+          production({
+            current,
+            desired,
+            latest,
+            production_url: "https://application.example.invalid/",
+          }),
+        ),
+      ),
+    );
+    mount();
+    const currentRegion = await screen.findByLabelText("Current production");
+    expect(within(currentRegion).getByText("Live")).toBeTruthy();
+    expect(
+      within(currentRegion).getByRole("link", { name: current.id }),
+    ).toBeTruthy();
+    expect(
+      within(currentRegion)
+        .getByRole("link", { name: "Open production" })
+        .getAttribute("rel"),
+    ).toBe("noopener noreferrer");
+    const desiredRegion = screen.getByLabelText("Desired release");
+    expect(
+      within(desiredRegion).getByRole("link", { name: desired.id }),
+    ).toBeTruthy();
+    expect(within(desiredRegion).queryByText("Live")).toBeNull();
+    expect(
+      within(screen.getByLabelText("Latest release")).getByRole("link", {
+        name: latest.id,
+      }),
+    ).toBeTruthy();
+  },
+);
+
+it("retains first-seen server order and loaded rows through a cursor failure with one continuation retry", async () => {
+  const first = release("failed"),
+    second = release("superseded");
+  const cursors: (string | null)[] = [];
+  let fail = true;
+  server.use(
+    http.get(`/api/projects/${projectId}/deployments`, ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      cursors.push(cursor);
+      if (!cursor)
+        return HttpResponse.json({
+          deployments: [first],
+          next_cursor: "opaque-cursor",
+          has_more: true,
+        });
+      if (fail) return HttpResponse.json({}, { status: 404 });
+      return HttpResponse.json({
+        deployments: [first, second],
+        next_cursor: null,
+        has_more: false,
+      });
+    }),
+  );
+  mount("/deployments");
+  await screen.findByText("1 deployment loaded");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Load more deployments" }),
+  );
+  await screen.findByRole("alert");
+  expect(screen.getByRole("link", { name: first.id })).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Load more deployments" }),
+  ).toBeNull();
+  fail = false;
+  await userEvent.click(
+    screen.getByRole("button", { name: "Try loading more deployments again" }),
+  );
+  await screen.findByText("2 deployments loaded");
+  expect(cursors).toEqual([null, "opaque-cursor", "opaque-cursor"]);
+  const rows = within(screen.getByRole("table")).getAllByRole("row");
+  expect(rows[1]?.textContent).toContain(first.id);
+  expect(rows[2]?.textContent).toContain(second.id);
+});
+
+it("deep-links to independently fetched detail and renders all six steps in canonical order", async () => {
+  const detail = release("failed");
+  detail.steps.reverse();
+  detail.steps[0] = {
+    key: "activate",
+    started_at: null,
+    finished_at: null,
+    status: "failed",
+    error: { code: "deployment.failed", retry: "never" },
+  };
+  server.use(
+    http.get(`/api/projects/${projectId}/deployments/${detail.id}`, () =>
+      HttpResponse.json(detail),
+    ),
+  );
+  mount(`/deployments/${detail.id}`);
+  const list = await screen.findByRole("list", { name: "Deployment steps" });
+  expect(
+    within(list)
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent),
+  ).toEqual([
+    "Build application",
+    "Prepare database",
+    "Apply migrations",
+    "Publish application",
+    "Check application health",
+    "Activate production",
+  ]);
+  expect(
+    screen.getByRole("heading", { name: `Project ${projectId}` }),
+  ).toBeTruthy();
+  await userEvent.click(
+    screen.getByRole("link", { name: "Back to deployment history" }),
+  );
+  await screen.findByText("No deployments yet");
+  window.history.back();
+  await screen.findByRole("list", { name: "Deployment steps" });
+  window.history.forward();
+  await screen.findByText("No deployments yet");
+});
+
+it.each([
+  "wrong-project",
+  "wrong-deployment",
+  "duplicate-steps",
+  "internal-fields",
+])("rejects %s detail without exposing data", async (invalid) => {
+  const detail = release("failed");
+  const response = {
+    ...detail,
+    ...(invalid === "wrong-project" ? { project_id: newId("project") } : {}),
+    ...(invalid === "wrong-deployment" ? { id: newId("deployment") } : {}),
+    ...(invalid === "internal-fields" ? { worker_name: "private-secret" } : {}),
+    ...(invalid === "duplicate-steps"
+      ? { steps: detail.steps.map(() => detail.steps[0]) }
+      : {}),
+  };
+  server.use(
+    http.get(`/api/projects/${projectId}/deployments/${detail.id}`, () =>
+      HttpResponse.json(response),
+    ),
+  );
+  mount(`/deployments/${detail.id}`);
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("list", { name: "Deployment steps" })).toBeNull();
+  expect(document.body.textContent).not.toContain("private-secret");
+});
+
+it("keeps Development truthful when production fails", async () => {
+  server.use(
+    http.get(`/api/projects/${projectId}/production`, () =>
+      HttpResponse.json({}, { status: 404 }),
+    ),
+  );
+  mount();
+  await screen.findByRole("alert");
+  expect(screen.getByText("Asleep", { exact: true })).toBeTruthy();
+  expect(screen.queryByText(/No production release yet/)).toBeNull();
+});
+
+it("discards delayed deployment data on account replacement", async () => {
+  const old = release("failed");
+  let releaseOld = () => {};
+  let calls = 0;
+  const pending = new Promise<void>((resolve) => {
+    releaseOld = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${projectId}/deployments`, async () => {
+      calls++;
+      if (calls === 1) {
+        await pending;
+        return HttpResponse.json({
+          deployments: [old],
+          next_cursor: null,
+          has_more: false,
+        });
+      }
+      return HttpResponse.json({
+        deployments: [],
+        next_cursor: null,
+        has_more: false,
+      });
+    }),
+  );
+  mount("/deployments");
+  try {
+    await waitFor(() => expect(calls).toBe(1));
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({
+          authenticated: true,
+          accountScope: "b".repeat(64),
+        }),
+      ),
+    );
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await screen.findByText("No deployments yet");
+    releaseOld();
+    expect(screen.queryByRole("link", { name: old.id })).toBeNull();
+  } finally {
+    releaseOld();
+  }
+});
+
+it("cannot paint delayed Project A history after navigating to Project B", async () => {
+  const otherId = newId("project");
+  const old = release("failed");
+  let settle = () => {};
+  let requested = false;
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${projectId}/deployments`, async () => {
+      requested = true;
+      await pending;
+      return HttpResponse.json({
+        deployments: [old],
+        next_cursor: null,
+        has_more: false,
+      });
+    }),
+    http.get("/api/projects", () =>
+      HttpResponse.json({
+        object: "list",
+        data: [
+          {
+            id: otherId,
+            object: "project",
+            name: "Project B",
+            slug: "project-b",
+            created_at: "2026-10-06T12:00:00Z",
+            updated_at: "2026-10-06T12:00:00Z",
+            last_activity_at: "2026-10-06T12:00:00Z",
+          },
+        ],
+        has_more: false,
+        next_cursor: null,
+        url: "/v1/projects",
+      }),
+    ),
+    http.get(`/api/projects/${otherId}/production`, () =>
+      HttpResponse.json(production({ project_id: otherId })),
+    ),
+    http.get(`/api/projects/${otherId}/deployments`, () =>
+      HttpResponse.json({
+        deployments: [],
+        next_cursor: null,
+        has_more: false,
+      }),
+    ),
+  );
+  mount("/deployments");
+  try {
+    await waitFor(() => expect(requested).toBe(true));
+    await userEvent.click(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+        "link",
+        { name: "Projects", exact: true },
+      ),
+    );
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Project B" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Deployments", exact: true }),
+    );
+    await screen.findByText("No deployments yet");
+    settle();
+    expect(window.location.pathname).toBe(`/projects/${otherId}/deployments`);
+    expect(screen.queryByRole("link", { name: old.id })).toBeNull();
+  } finally {
+    settle();
+  }
+});
+
+it.each(["javascript:alert(1)", "https://credential@example.invalid/"])(
+  "rejects unsafe production navigation: %s",
+  async (production_url) => {
+    const current = release("succeeded", { current: true });
+    server.use(
+      http.get(`/api/projects/${projectId}/production`, () =>
+        HttpResponse.json(production({ current, production_url })),
+      ),
+    );
+    mount();
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("link", { name: "Open production" })).toBeNull();
+  },
+);

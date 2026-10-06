@@ -17,6 +17,32 @@ The user requested a white main content canvas and grey sidebar. The shared Side
 
 Projects use a feature-local read-only Table with Project name/slug, Active or Archived lifecycle, last activity and a secondary Created column. The controlled toolbar navigates validated Router search/archive state; `projectsQuery` and the common client retain scoped cancellable server reads. The footer reports only loaded unique Projects and continues the server cursor. Duplicate IDs retain first-seen order with later authoritative metadata; failed continuation retains rows and offers one cursor retry. The generated Table container owns labelled, keyboard-focusable horizontal scrolling on narrow screens. No local sorting, totals, row actions or per-row workspace/preview requests are implied.
 
+## Project workspace and deployment observation
+
+The selected Project route owns one wider workspace shell with identity/lifecycle
+and URL-owned Overview / Deployments navigation. `/projects/:projectId` remains
+Overview, preserving warm-only Development/Preview beside compact Production.
+`/projects/:projectId/deployments` owns the production summary and bounded history;
+`/projects/:projectId/deployments/:deploymentId` independently inspects a release
+and renders the canonical six steps in fixed order. Deep links and browser history
+retain Project context. The existing shell breadcrumb returns to Projects; there
+is no redundant feature-level All Projects link or placeholder Settings tab.
+
+Deployment API modules validate shared public schemas plus requested resource
+identity and complete step keys. Query options use account/Project/deployment
+keys and propagate cancellation through the same-origin transport. Infinite
+history uses server cursor page parameters, preserves first-seen order with later
+metadata for duplicates, and never fetches all pages or invents totals. A failed
+continuation preserves rows and offers one cursor retry. Manual refresh and the
+existing focus/reconnect policy observe assistant changes; there is no polling,
+Deploy action, retry/cancel control, raw log or provider identifier presentation.
+Status labels/tones remain owned by the deployment feature and shared StatusBadge.
+
+The dashboard Worker explicitly maps only production/history/detail GETs to
+Platform REST. It forwards session cookies and cancellation, streams bounded
+public results with no-store, and exposes no deployment mutation through this
+read-only surface. PostgreSQL and DeploymentService retain business authority.
+
 ## Getting started and assistant guides
 
 The authenticated shell keeps Getting started discoverable on every Project page. Existing Projects remain primary; Start a Project links to the AI-first guide, without a dashboard-side creation request. `/getting-started` reuses the same presentation and typed guide content as the empty Projects state. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
@@ -239,9 +265,9 @@ Project content is primary once Projects exist. A successfully empty account sho
 
 Projects uses the shell title with concise feature context, a dominant search filter and secondary archive/refresh controls. Initial loading preserves table geometry with decorative skeletons and one status announcement; background refresh retains real rows and does not move focus. Search-empty and active-only-empty offer filter recovery; failed reads never render account onboarding. The loaded count describes retrieved rows, not an account total. The semantic table retains server order, real Project links and a keyboard-scrollable region on narrow screens.
 
-Selected Project identity shows name, slug and Active/Archived lifecycle together. Development is the primary actionable section: Ready, Asleep, Stopped and Unavailable labels come only from the workspace observation; pending reads imply no status. Open Preview is primary, status refresh is secondary, and Project metadata refresh stays a separate quiet action. Production remains informational until its authoritative public surface exists. Inline preview notices/errors and inspection after failed preview requests stay beside the action.
+Selected Project identity shows name, slug and Active/Archived lifecycle together. Development is the primary actionable section: Ready, Asleep, Stopped and Unavailable labels come only from the workspace observation; pending reads imply no status. Open Preview is primary, status refresh is secondary, and Project metadata refresh stays a separate quiet action. Production uses the canonical read-only current/desired/latest deployment resources. Inline preview notices/errors and inspection after failed preview requests stay beside the action.
 
-The selected Project overview observes the canonical workspace resource without waking compute. Shared response schemas retain only development status and the on-demand preview capability; selection comes from the route's Project context. Parsing accepts and strips older servers' extra ownership fields. Roll out this compatible dashboard build before Platform removes those fields, and reload existing tabs still running the older required-field parser. Development status and manual/focus/reconnect refresh use account/Project-scoped cancellable Query options. Production remains explicitly unavailable in the overview until Task 102 integrates the read-only current/desired/latest resources implemented by Task 96; the overview makes no not-deployed or prior-production claims.
+The selected Project overview observes the canonical workspace resource without waking compute. Shared response schemas retain only development status and the on-demand preview capability; selection comes from the route's Project context. Parsing accepts and strips older servers' extra ownership fields. Roll out this compatible dashboard build before Platform removes those fields, and reload existing tabs still running the older required-field parser. Development status and manual/focus/reconnect refresh use account/Project-scoped cancellable Query options. Production observes its own canonical public resource with independent loading/error/refresh state. Current production comes only from `current`, never history order or desired/latest success. A failed or superseded next release leaves the confirmed current release visible; a production link is offered only when current and a safe HTTPS public URL exist.
 
 Open Preview is enabled only when the current workspace observation is ready; pending, failed, asleep or stopped observations leave it disabled and direct the user to their assistant. Explicit action requests `POST /workspace/preview-url`. Platform authorizes the active Project, inspects current runtime readiness without starting compute, and issues a fresh URL only if ready. The dashboard adapter exposes this same-origin POST and does not expose workspace ensure. Agent `workspace.ensure` still starts/prepares development and returns a preview URL. A stale-ready request fails safely and refreshes status; there is no ensure fallback or extra polling.
 

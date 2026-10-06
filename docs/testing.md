@@ -43,6 +43,23 @@ PROJECT_COORDINATOR
 
 Do not reintroduce `/workspace/project`, `PROJECT_DIR`, `ProjectCoordinator`, or `APP_COORDINATOR` for Project-owned development state.
 
+## Control-panel deployment read proof
+
+Focused jsdom/MSW tests prove current/desired/latest separation, empty/error
+states, fixed step order, malformed/cross-Project response rejection, safe
+production links, cursor continuation and retained rows after later-page failure.
+Delayed account/Project replacement proofs exercise scoped Query cancellation and
+navigation. These are presentation/failure fixtures, not backend integration.
+
+`corepack pnpm test:dashboard:local` also exercises Overview → Deployments →
+detail, refresh/deep-link/back/forward, server cursor pagination and current
+production preserved through running/failed next releases at desktop/mobile
+widths. Owned PostgreSQL metadata fixtures use actual dashboard BFF, Platform
+DeploymentService and authorization reads; they create no source archives,
+Workflow, build compute or production provider resources. Exact fixture rows and
+Project pointers are removed before account cleanup. This is read-surface proof,
+not evidence of a hosted production release or physical mobile compatibility.
+
 ## Prerequisites
 
 Install:

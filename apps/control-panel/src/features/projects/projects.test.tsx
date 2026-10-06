@@ -41,6 +41,16 @@ const page = (data: unknown[], cursor: string | null = null) => ({
   url: "/v1/projects",
 });
 const server = setupServer(
+  http.get("/api/projects/:id/production", ({ params }) =>
+    HttpResponse.json({
+      object: "production",
+      project_id: params.id,
+      production_url: null,
+      current: null,
+      desired: null,
+      latest: null,
+    }),
+  ),
   http.get("/api/projects/:id/workspace", () =>
     HttpResponse.json({
       workspace: { status: "cold" },
@@ -126,7 +136,12 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
   await user.click(screen.getByRole("link", { name: "Updated Project" }));
   await screen.findByRole("heading", { name: "Renamed Project" });
   expect(window.location.pathname).toBe(`/projects/${project.id}`);
-  await user.click(screen.getByRole("link", { name: "All Projects" }));
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+      "link",
+      { name: "Projects", exact: true },
+    ),
+  );
   await screen.findByRole("link", { name: "Updated Project" });
 });
 

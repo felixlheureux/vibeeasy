@@ -4,7 +4,12 @@ import {
   dashboardDevelopmentProfile,
   getEnvironmentConfig,
 } from "@vibeeasy/config";
-import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
+import {
+  deploymentStepKeys,
+  formatDeploymentId,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/contracts";
 import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
@@ -103,6 +108,229 @@ async function reviewOnboarding(page: Page) {
     }
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+// PostgreSQL metadata fixtures prove real authenticated deployment reads and routing.
+// They create no backups, build compute, Workflow or production provider resources.
+async function reviewDeployments(page: Page, projectId: string) {
+  const publicId = formatProjectId(projectId);
+  const returnUrl = page.url();
+  const returnViewport = page.viewportSize();
+  const sourceId = newUuidV7(),
+    snapshotId = newUuidV7();
+  const ids = Array.from({ length: 21 }, () => newUuidV7());
+  const checkpointIds = ids.map(() => newUuidV7());
+  const currentId = ids[0],
+    desiredId = ids.at(-1);
+  if (!currentId || !desiredId) throw new Error("Missing release fixture");
+  const now = Date.now();
+  try {
+    await db.insert(schema.developmentSourceBackups).values({
+      id: sourceId,
+      projectId,
+      providerBackupId: newUuidV7(),
+      dir: "/workspace/project",
+      sizeBytes: 1,
+      sha256: "a".repeat(64),
+      format: "tar+zstd/1",
+      gitCommitSha: "b".repeat(40),
+    });
+    await db.insert(schema.developmentDbSnapshots).values({
+      id: snapshotId,
+      projectId,
+      objectKey: `read-fixture/${snapshotId}`,
+      sha256: "c".repeat(64),
+      sizeBytes: 1,
+      formatVersion: 1,
+      status: "ready",
+      readyAt: new Date(),
+    });
+    const checkpoints = ids.map((_, index) => ({
+      id: checkpointIds[index] ?? "",
+      projectId,
+      sourceBackupId: sourceId,
+      snapshotId,
+      sequence: index + 2,
+      reason: "manual" as const,
+      status: "ready" as const,
+      readyAt: new Date(),
+    }));
+    await db.insert(schema.developmentCheckpoints).values(checkpoints);
+    await db.insert(schema.deployments).values(
+      ids.map((id, index) => ({
+        id,
+        projectId,
+        sourceCheckpointId: checkpoints[index]?.id ?? "",
+        status:
+          index === 0
+            ? ("succeeded" as const)
+            : index === 20
+              ? ("failed" as const)
+              : ("superseded" as const),
+        createdAt: new Date(now + index * 1000),
+        workerName: "private-read-fixture",
+        errorCode: "private-provider-diagnostic",
+      })),
+    );
+    await db.insert(schema.deploymentSteps).values(
+      ids.flatMap((deploymentId) =>
+        deploymentStepKeys.map((key) => ({
+          deploymentId,
+          key,
+          status:
+            deploymentId === currentId
+              ? ("succeeded" as const)
+              : key === "build"
+                ? ("failed" as const)
+                : ("pending" as const),
+        })),
+      ),
+    );
+    await db
+      .update(schema.projects)
+      .set({ activeDeploymentId: currentId, desiredDeploymentId: desiredId })
+      .where(eq(schema.projects.id, projectId));
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(new URL(`/projects/${publicId}`, dashboardUrl).href);
+      const current = page.getByRole("region", {
+        name: "Current production",
+        exact: true,
+      });
+      await expect(current.getByText("Live", { exact: true })).toBeVisible();
+      await expect(
+        current.getByRole("link", { name: formatDeploymentId(currentId) }),
+      ).toBeVisible();
+      await expect(
+        current.getByRole("link", { name: "Open production" }),
+      ).toHaveAttribute("rel", "noopener noreferrer");
+      const desired = page.getByRole("region", {
+        name: "Desired release",
+        exact: true,
+      });
+      await expect(desired.getByText("Failed", { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Refresh production", exact: true }),
+      ).toBeEnabled();
+      await page.screenshot({
+        path: `/tmp/vibeeasy-102-overview-${viewport.width}.png`,
+        fullPage: true,
+      });
+      await db
+        .update(schema.deployments)
+        .set({ status: "building" })
+        .where(eq(schema.deployments.id, desiredId));
+      await page
+        .getByRole("button", { name: "Refresh production", exact: true })
+        .click();
+      await expect(
+        desired.getByText("Releasing", { exact: true }),
+      ).toBeVisible();
+      await expect(current.getByText("Live", { exact: true })).toBeVisible();
+      await db
+        .update(schema.deployments)
+        .set({ status: "failed" })
+        .where(eq(schema.deployments.id, desiredId));
+      await page
+        .getByRole("button", { name: "Refresh production", exact: true })
+        .click();
+      await expect(desired.getByText("Failed", { exact: true })).toBeVisible();
+      await page
+        .getByRole("link", { name: "Deployments", exact: true })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(
+        new URL(`/projects/${publicId}/deployments`, dashboardUrl).href,
+      );
+      const table = page.getByRole("table", {
+        name: "Deployments ordered newest first",
+      });
+      await expect(table.getByRole("row")).toHaveCount(21);
+      await page
+        .getByRole("button", { name: "Load more deployments", exact: true })
+        .click();
+      await expect(table.getByRole("row")).toHaveCount(22);
+      await expect(
+        page.getByText("21 deployments loaded", { exact: true }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: `/tmp/vibeeasy-102-history-${viewport.width}.png`,
+        fullPage: true,
+      });
+      await table
+        .getByRole("link", { name: formatDeploymentId(desiredId) })
+        .click();
+      const steps = page.getByRole("list", { name: "Deployment steps" });
+      await expect(steps.getByRole("heading")).toHaveText([
+        "Build application",
+        "Prepare database",
+        "Apply migrations",
+        "Publish application",
+        "Check application health",
+        "Activate production",
+      ]);
+      await page.reload();
+      await expect(steps).toBeVisible();
+      await page.screenshot({
+        path: `/tmp/vibeeasy-102-detail-${viewport.width}.png`,
+        fullPage: true,
+      });
+      expect(await page.locator("body").innerText()).not.toContain(
+        "private-provider-diagnostic",
+      );
+      expect(await page.locator("body").innerText()).not.toContain(
+        "private-read-fixture",
+      );
+      await expect(
+        page.getByRole("button", {
+          name: /^(Deploy|Retry release|Cancel release)$/,
+        }),
+      ).toHaveCount(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page
+        .getByRole("link", { name: "Back to deployment history" })
+        .click();
+      await expect(table).toBeVisible();
+      await page.goBack();
+      await expect(steps).toBeVisible();
+      await page.goForward();
+      await expect(table).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+  } finally {
+    await db
+      .update(schema.projects)
+      .set({ activeDeploymentId: null, desiredDeploymentId: null })
+      .where(eq(schema.projects.id, projectId));
+    await db
+      .delete(schema.deployments)
+      .where(inArray(schema.deployments.id, ids));
+    await db
+      .delete(schema.developmentCheckpoints)
+      .where(inArray(schema.developmentCheckpoints.id, checkpointIds));
+    await db
+      .delete(schema.developmentSourceBackups)
+      .where(eq(schema.developmentSourceBackups.id, sourceId));
+    await db
+      .delete(schema.developmentDbSnapshots)
+      .where(eq(schema.developmentDbSnapshots.id, snapshotId));
+  }
+  if (returnViewport) await page.setViewportSize(returnViewport);
+  await page.goto(returnUrl);
+  await expect(
+    page.getByRole("button", { name: "Refresh Projects" }),
+  ).toBeVisible();
 }
 
 // Measure actual compiled CSS in Chromium, including every reserved semantic tone.
@@ -469,9 +697,7 @@ try {
   await expect(
     page.getByRole("heading", { name: "Development", exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByText(/Production status is unavailable/),
-  ).toBeVisible();
+  await expect(page.getByText(/No production release yet/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Open Preview" }),
   ).toBeVisible();
@@ -573,10 +799,10 @@ try {
     for (const name of [
       "Open Preview",
       "Refresh development status",
-      "All Projects",
+      "Overview",
     ]) {
       const action =
-        name === "All Projects"
+        name === "Overview"
           ? page.getByRole("link", { name })
           : page.getByRole("button", { name, exact: true });
       const box = await action.boundingBox();
@@ -589,7 +815,10 @@ try {
       )
     )
       throw new Error("Project overview overflowed the viewport");
-    await page.getByRole("link", { name: "All Projects" }).click();
+    await page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Projects", exact: true })
+      .click();
     await expect(page.getByRole("link", { name: last.name })).toBeVisible();
     await expect(page.locator("#main")).toBeFocused();
     if (
@@ -736,7 +965,10 @@ try {
     }
   }
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
-  await page.getByRole("link", { name: "All Projects" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Projects", exact: true })
+    .click();
   // Change only owned read fixtures; the list's archived filter remains server-owned.
   await db
     .update(schema.projects)
@@ -793,7 +1025,10 @@ try {
   await expect(page.getByRole("alert")).toContainText(
     "Development status could not be loaded. Try again.",
   );
-  await page.getByRole("link", { name: "All Projects" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Projects", exact: true })
+    .click();
   await db
     .update(schema.projects)
     .set({ archivedAt: null })
@@ -815,6 +1050,7 @@ try {
   await expect(
     page.getByRole("link", { name: assistantRow.name }),
   ).toBeVisible();
+  await reviewDeployments(page, first.id);
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   const documentsBeforeLogout = documents;
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -935,7 +1171,7 @@ try {
   await deniedContext.close();
   await context.close();
   console.log(
-    "Local dashboard auth/Projects/onboarding/status browser smoke passed (Chromium, light/dark, 1280x720, 375x812 and 640x360 zoom-equivalent reflow; all five status tokens text contrast >=4.5:1, border/fill >=3:1, exact rendered token colors and long-label wrapping; owned DB read fixtures, no provider provisioning).",
+    "Local dashboard auth/Projects/deployments/onboarding/status browser smoke passed (Chromium, light/dark, 1280x720, 375x812 and 640x360 zoom-equivalent reflow; all five status tokens text contrast >=4.5:1, border/fill >=3:1, exact rendered token colors and long-label wrapping; owned DB read fixtures, no provider provisioning).",
   );
 } finally {
   await browser.close();

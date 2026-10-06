@@ -14,6 +14,9 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as DashboardIndexRouteImport } from './routes/_dashboard.index'
 import { Route as DashboardGettingStartedRouteImport } from './routes/_dashboard.getting-started'
 import { Route as DashboardProjectsProjectIdRouteImport } from './routes/_dashboard.projects.$projectId'
+import { Route as DashboardProjectsProjectIdIndexRouteImport } from './routes/_dashboard.projects.$projectId.index'
+import { Route as DashboardProjectsProjectIdDeploymentsRouteImport } from './routes/_dashboard.projects.$projectId.deployments'
+import { Route as DashboardProjectsProjectIdDeploymentsDeploymentIdRouteImport } from './routes/_dashboard.projects.$projectId.deployments_.$deploymentId'
 
 const DashboardRoute = DashboardRouteImport.update({
   id: '/_dashboard',
@@ -40,18 +43,41 @@ const DashboardProjectsProjectIdRoute =
     path: '/projects/$projectId',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardProjectsProjectIdIndexRoute =
+  DashboardProjectsProjectIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardProjectsProjectIdRoute,
+  } as any)
+const DashboardProjectsProjectIdDeploymentsRoute =
+  DashboardProjectsProjectIdDeploymentsRouteImport.update({
+    id: '/deployments',
+    path: '/deployments',
+    getParentRoute: () => DashboardProjectsProjectIdRoute,
+  } as any)
+const DashboardProjectsProjectIdDeploymentsDeploymentIdRoute =
+  DashboardProjectsProjectIdDeploymentsDeploymentIdRouteImport.update({
+    id: '/deployments_/$deploymentId',
+    path: '/deployments/$deploymentId',
+    getParentRoute: () => DashboardProjectsProjectIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof DashboardIndexRoute
   '/signup': typeof SignupRoute
   '/getting-started': typeof DashboardGettingStartedRoute
-  '/projects/$projectId': typeof DashboardProjectsProjectIdRoute
+  '/projects/$projectId': typeof DashboardProjectsProjectIdRouteWithChildren
+  '/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
+  '/projects/$projectId/': typeof DashboardProjectsProjectIdIndexRoute
+  '/projects/$projectId/deployments/$deploymentId': typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
 }
 export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/getting-started': typeof DashboardGettingStartedRoute
   '/': typeof DashboardIndexRoute
-  '/projects/$projectId': typeof DashboardProjectsProjectIdRoute
+  '/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
+  '/projects/$projectId': typeof DashboardProjectsProjectIdIndexRoute
+  '/projects/$projectId/deployments/$deploymentId': typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,13 +85,29 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/_dashboard/getting-started': typeof DashboardGettingStartedRoute
   '/_dashboard/': typeof DashboardIndexRoute
-  '/_dashboard/projects/$projectId': typeof DashboardProjectsProjectIdRoute
+  '/_dashboard/projects/$projectId': typeof DashboardProjectsProjectIdRouteWithChildren
+  '/_dashboard/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
+  '/_dashboard/projects/$projectId/': typeof DashboardProjectsProjectIdIndexRoute
+  '/_dashboard/projects/$projectId/deployments_/$deploymentId': typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/signup' | '/getting-started' | '/projects/$projectId'
+  fullPaths:
+    | '/'
+    | '/signup'
+    | '/getting-started'
+    | '/projects/$projectId'
+    | '/projects/$projectId/deployments'
+    | '/projects/$projectId/'
+    | '/projects/$projectId/deployments/$deploymentId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/signup' | '/getting-started' | '/' | '/projects/$projectId'
+  to:
+    | '/signup'
+    | '/getting-started'
+    | '/'
+    | '/projects/$projectId/deployments'
+    | '/projects/$projectId'
+    | '/projects/$projectId/deployments/$deploymentId'
   id:
     | '__root__'
     | '/_dashboard'
@@ -73,6 +115,9 @@ export interface FileRouteTypes {
     | '/_dashboard/getting-started'
     | '/_dashboard/'
     | '/_dashboard/projects/$projectId'
+    | '/_dashboard/projects/$projectId/deployments'
+    | '/_dashboard/projects/$projectId/'
+    | '/_dashboard/projects/$projectId/deployments_/$deploymentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,19 +162,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardProjectsProjectIdRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/_dashboard/projects/$projectId/': {
+      id: '/_dashboard/projects/$projectId/'
+      path: '/'
+      fullPath: '/projects/$projectId/'
+      preLoaderRoute: typeof DashboardProjectsProjectIdIndexRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdRoute
+    }
+    '/_dashboard/projects/$projectId/deployments': {
+      id: '/_dashboard/projects/$projectId/deployments'
+      path: '/deployments'
+      fullPath: '/projects/$projectId/deployments'
+      preLoaderRoute: typeof DashboardProjectsProjectIdDeploymentsRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdRoute
+    }
+    '/_dashboard/projects/$projectId/deployments_/$deploymentId': {
+      id: '/_dashboard/projects/$projectId/deployments_/$deploymentId'
+      path: '/deployments/$deploymentId'
+      fullPath: '/projects/$projectId/deployments/$deploymentId'
+      preLoaderRoute: typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdRoute
+    }
   }
 }
+
+interface DashboardProjectsProjectIdRouteChildren {
+  DashboardProjectsProjectIdDeploymentsRoute: typeof DashboardProjectsProjectIdDeploymentsRoute
+  DashboardProjectsProjectIdIndexRoute: typeof DashboardProjectsProjectIdIndexRoute
+  DashboardProjectsProjectIdDeploymentsDeploymentIdRoute: typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
+}
+
+const DashboardProjectsProjectIdRouteChildren: DashboardProjectsProjectIdRouteChildren =
+  {
+    DashboardProjectsProjectIdDeploymentsRoute:
+      DashboardProjectsProjectIdDeploymentsRoute,
+    DashboardProjectsProjectIdIndexRoute: DashboardProjectsProjectIdIndexRoute,
+    DashboardProjectsProjectIdDeploymentsDeploymentIdRoute:
+      DashboardProjectsProjectIdDeploymentsDeploymentIdRoute,
+  }
+
+const DashboardProjectsProjectIdRouteWithChildren =
+  DashboardProjectsProjectIdRoute._addFileChildren(
+    DashboardProjectsProjectIdRouteChildren,
+  )
 
 interface DashboardRouteChildren {
   DashboardGettingStartedRoute: typeof DashboardGettingStartedRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
-  DashboardProjectsProjectIdRoute: typeof DashboardProjectsProjectIdRoute
+  DashboardProjectsProjectIdRoute: typeof DashboardProjectsProjectIdRouteWithChildren
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardGettingStartedRoute: DashboardGettingStartedRoute,
   DashboardIndexRoute: DashboardIndexRoute,
-  DashboardProjectsProjectIdRoute: DashboardProjectsProjectIdRoute,
+  DashboardProjectsProjectIdRoute: DashboardProjectsProjectIdRouteWithChildren,
 }
 
 const DashboardRouteWithChildren = DashboardRoute._addFileChildren(

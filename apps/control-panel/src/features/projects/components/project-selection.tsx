@@ -1,83 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftIcon, RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAccountScope } from "@/lib/query/scope";
-import { projectQuery, workspaceQuery } from "../queries";
-import { developmentStates, projectLifecycleStates } from "../status";
-import { PreviewOpen } from "./preview-open";
+import { projectQuery } from "../queries";
+import { projectLifecycleStates } from "../status";
 import { ReadError } from "./read-error";
 
-function Development({ projectId }: { projectId: string }) {
-  const scope = useAccountScope();
-  const result = useQuery(workspaceQuery(scope.accountScope, projectId));
-  const status =
-    developmentStates[
-      result.isError ? "unknown" : (result.data?.workspace.status ?? "unknown")
-    ];
-  return (
-    <section
-      className="space-y-5 rounded-lg border p-4 sm:p-6"
-      aria-label="Development"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Development</h2>
-        {!result.isPending && (
-          <StatusBadge tone={status.tone} label={status.label} />
-        )}
-      </div>
-      {result.isPending ? (
-        <div role="status" className="space-y-2">
-          <span className="sr-only">Loading development status…</span>
-          <div aria-hidden="true" className="space-y-2">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{status.copy}</p>
-      )}
-      {result.isError && (
-        <ReadError
-          resource="Development status"
-          error={result.error}
-          retry={() => void result.refetch()}
-        />
-      )}
-      <PreviewOpen
-        projectId={projectId}
-        ready={!result.isError && result.data?.workspace.status === "ready"}
-      >
-        <Button
-          variant="outline"
-          type="button"
-          disabled={result.isFetching}
-          onClick={() => void result.refetch()}
-        >
-          <RefreshCwIcon aria-hidden="true" />
-          Refresh development status
-        </Button>
-      </PreviewOpen>
-      {result.isFetching && !result.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Refreshing development status…
-        </p>
-      )}
-    </section>
-  );
-}
-
-export function ProjectSelection({ projectId }: { projectId: string }) {
+export function ProjectSelection({
+  projectId,
+  children,
+}: {
+  projectId: string;
+  children: ReactNode;
+}) {
   const scope = useAccountScope();
   const result = useQuery(projectQuery(scope.accountScope, projectId));
   return (
     <div className="space-y-6">
-      <Button variant="ghost" render={<Link to="/" search={{}} />}>
-        <ArrowLeftIcon aria-hidden="true" />
-        All Projects
-      </Button>
       {result.isPending ? (
         <div role="status" className="space-y-6">
           <span className="sr-only">Loading Project…</span>
@@ -128,17 +71,43 @@ export function ProjectSelection({ projectId }: { projectId: string }) {
               </p>
             )}
           </header>
-          <Development
-            key={`${scope.accountScope}:${projectId}`}
-            projectId={projectId}
-          />
-          <section className="space-y-2 border-t pt-5" aria-label="Production">
-            <h2 className="text-base font-semibold">Production</h2>
-            <p className="text-sm text-muted-foreground">
-              Production status is unavailable. Publishing is not available yet.
-              A live preview does not confirm publication.
-            </p>
-          </section>
+          <nav
+            aria-label="Project sections"
+            className="flex gap-2 border-b pb-3"
+          >
+            <Button
+              variant="ghost"
+              render={
+                <Link
+                  to="/projects/$projectId"
+                  params={{ projectId }}
+                  activeOptions={{ exact: true }}
+                  activeProps={{
+                    "aria-current": "page",
+                    className: "bg-muted",
+                  }}
+                />
+              }
+            >
+              Overview
+            </Button>
+            <Button
+              variant="ghost"
+              render={
+                <Link
+                  to="/projects/$projectId/deployments"
+                  params={{ projectId }}
+                  activeProps={{
+                    "aria-current": "page",
+                    className: "bg-muted",
+                  }}
+                />
+              }
+            >
+              Deployments
+            </Button>
+          </nav>
+          {children}
         </>
       )}
     </div>

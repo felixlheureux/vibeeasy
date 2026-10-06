@@ -2,6 +2,7 @@ import {
   ControlPanelIdentitySchema,
   ControlPanelSignInSchema,
   ControlPanelSignUpSchema,
+  DeploymentIdSchema,
   errors,
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
@@ -220,7 +221,7 @@ export async function handleControlPanel(
     }
   }
   const projectMatch =
-    /^\/api\/projects\/([^/]+)(\/workspace(?:\/preview-url)?)?$/.exec(
+    /^\/api\/projects\/([^/]+)(\/workspace(?:\/preview-url)?|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
       incoming.pathname,
     );
   const preview = projectMatch?.[2] === "/workspace/preview-url";
@@ -239,7 +240,10 @@ export async function handleControlPanel(
       try {
         if (preview)
           WorkspacePreviewInputSchema.parse({ project_id: projectMatch[1] });
-        else parseProjectId(projectMatch[1] ?? "");
+        else {
+          parseProjectId(projectMatch[1] ?? "");
+          if (projectMatch[3]) DeploymentIdSchema.parse(projectMatch[3]);
+        }
       } catch {
         return problem("request.validation_failed");
       }

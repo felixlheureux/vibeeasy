@@ -13,7 +13,13 @@ export function ReadError({
 }: {
   error: unknown;
   retry?: (() => void) | undefined;
-  resource?: "Projects" | "Development status" | "Preview";
+  resource?:
+    | "Projects"
+    | "Development status"
+    | "Preview"
+    | "Production"
+    | "Deployment history"
+    | "Deployment";
   retryLabel?: string;
 }) {
   const client = useQueryClient();

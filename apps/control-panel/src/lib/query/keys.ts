@@ -6,6 +6,27 @@ export const queryKeys = {
     ["private", scope, "projects", "detail", projectId] as const,
   workspace: (scope: string, projectId: string) =>
     ["private", scope, "projects", "workspace", projectId] as const,
+  production: (scope: string, projectId: string) =>
+    ["private", scope, "projects", "production", projectId] as const,
+  deploymentsInfinite: (scope: string, projectId: string) =>
+    [
+      "private",
+      scope,
+      "projects",
+      "deployments",
+      "infinite",
+      projectId,
+    ] as const,
+  deployment: (scope: string, projectId: string, deploymentId: string) =>
+    [
+      "private",
+      scope,
+      "projects",
+      "deployments",
+      "detail",
+      projectId,
+      deploymentId,
+    ] as const,
   identity: () => ["identity"] as const,
   privateRoot: () => ["private"] as const,
   private: (accountScope: string) => ["private", accountScope] as const,

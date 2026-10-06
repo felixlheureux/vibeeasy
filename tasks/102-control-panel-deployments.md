@@ -1,6 +1,6 @@
 # Task 102 — Control Panel Production Overview and Deployment History
 
-**Status:** Queued — execute after Task 98 completes.
+**Status:** Complete — 2026-10-06.
 
 **Priority:** P0
 
@@ -220,7 +220,7 @@ Give a human a clean Project workspace where Overview explains current developme
 
 ## Why now
 
-Task 101 intentionally left production unavailable until public deployment resources existed. Task 98 is currently proving the complete production path. Phase K can now replace that placeholder with real production truth.
+Task 101 intentionally left production unavailable until public deployment resources existed. Task 98 has proven the complete production path. Phase K can now replace that placeholder with real production truth.
 
 The current `max-w-3xl` single-column Project page is appropriate for Development only, but it is not a good long-term container for current production, history, six deployment steps, lifecycle controls and recovery. This task establishes the stable Project information architecture before controls and Settings are added.
 
@@ -245,7 +245,7 @@ apps/control-panel/src/features/projects/**
 apps/control-panel/src/lib/query/keys.ts
 ~~~
 
-Refresh all paths from current main. Task 98 is in flight; consume its landed public behavior, do not edit/redefine it from this task.
+Refresh all paths from current main. Task 98 is complete; consume its landed public behavior, do not edit/redefine it from this task.
 
 ## Locked decisions / invariants
 
@@ -399,15 +399,15 @@ No deployment mutation or provider cloud suite in this task. Task 257 owns final
 
 # Acceptance criteria
 
-- [ ] Project detail has Router-owned Overview and Deployments subsections with stable deep links/back-forward behavior;
-- [ ] Overview preserves Development/Preview and adds a compact truthful production summary;
-- [ ] current production is visually and semantically distinct from desired/latest release state;
-- [ ] Deployments shows bounded server history without fake totals/local sorting;
-- [ ] deployment detail renders fixed steps with shared semantic statuses and no internals;
-- [ ] failed/superseded next releases never obscure current production;
-- [ ] loading/empty/error/continuation/account-switch states are truthful;
-- [ ] no Deploy/retry/cancel action exists in this task;
-- [ ] focused/browser/full gates pass.
+- [x] Project detail has Router-owned Overview and Deployments subsections with stable deep links/back-forward behavior;
+- [x] Overview preserves Development/Preview and adds a compact truthful production summary;
+- [x] current production is visually and semantically distinct from desired/latest release state;
+- [x] Deployments shows bounded server history without fake totals/local sorting;
+- [x] deployment detail renders fixed steps with shared semantic statuses and no internals;
+- [x] failed/superseded next releases never obscure current production;
+- [x] loading/empty/error/continuation/account-switch states are truthful;
+- [x] no Deploy/retry/cancel action exists in this task;
+- [x] focused/browser/full gates pass.
 
 # Stop condition
 
@@ -447,3 +447,92 @@ Follow-ups intentionally not done:
 - Task 103 Settings
 - Task 257 final UX acceptance
 ~~~
+
+
+## Verified completion — 2026-10-06
+
+Implemented:
+- Project workspace shell retains identity/lifecycle and adds Router-owned Overview
+  and Deployments links, with the existing global breadcrumb replacing redundant
+  All Projects navigation. Settings remains absent.
+- Overview preserves warm-only Development/Preview and adds compact production
+  current/desired/latest observations. Failed, superseded or uncertain next
+  releases never replace the confirmed current presentation. Safe public HTTPS
+  production navigation requires an actual current resource.
+- Deployments owns cursor history with first-seen order, duplicate metadata
+  convergence, loaded-row counts and one continuation retry after later-page
+  failure. Detail has an independent authorized query and canonical six-step list.
+- Explicit dashboard GET mappings stream Platform REST resources with no-store,
+  session-only headers and cancellation. No deployment mutation is exposed.
+
+Engineering evidence:
+- Canonical contract parsing verifies requested Project/deployment identities,
+  complete unique step keys and safe production navigation. Private/provider
+  fields and malformed observations fail safely without entering presentation.
+- Account/Project/deployment query keys and AbortSignal propagation prevent
+  delayed history/detail from crossing scope. Direct cached-Project navigation
+  preserves the existing Development account/Project key: pending preview tabs
+  close and late capabilities are discarded.
+- Tests distinguish neutral no-production from read failure, current A from
+  desired B and latest C, running/failed/superseded/reconciling release states,
+  fixed step ordering, page failure/retry, deep links and browser history.
+
+Research:
+- Inspected pinned TanStack Query 5.104.0 / Router 1.170.41 and existing types/options,
+  Cloudflare Worker types 5.20260921.1 and current dashboard configuration.
+- Rechecked current official [infinite-query guidance](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries),
+  [query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation),
+  [routing concepts](https://tanstack.com/router/latest/docs/framework/react/routing/routing-concepts),
+  TanStack release notes and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/).
+- Reviewed [Vercel deployment information architecture](https://vercel.com/docs/deployments),
+  [Render changes](https://render.com/changelog) and [shadcn dashboard blocks](https://ui.shadcn.com/blocks?category=dashboard)
+  as information-architecture references only. No dependency or design-system upgrade.
+
+Browser evidence:
+- Real local Chromium/Auth/Platform/PostgreSQL journey passed at desktop and mobile
+  widths, including current A with running then failed B, 21-release real server
+  cursor continuation, six fixed steps, independent detail reload, back/forward,
+  Project context, safe production link attributes and absence of provider fields
+  and release controls. Existing light/dark status/contrast/reflow/auth/onboarding
+  proof also passed. Viewport emulation is not physical-mobile compatibility.
+- PostgreSQL metadata fixtures create no source archives, Workflow, build runtime
+  or provider resources. Exact fixture IDs/pointers are cleaned up before the
+  existing owned Project/account teardown. Screenshots were reviewed locally at
+  `/tmp/vibeeasy-102-{overview,history,detail}-{1280,375}.png`.
+- Initial browser failure was the new helper disturbing the existing history
+  stack before the old Projects-back assertion. Moved the helper after that proof;
+  the full unchanged assertion then passed. No timeout, sleep or retry policy changed.
+- Local PostgreSQL initially had only the baseline. Bulk committed migration
+  application failed on PostgreSQL's same-transaction new-enum-value restriction.
+  Applied the unchanged additive migrations one per committed transaction through
+  the same Drizzle migrator; all eleven journal entries are current. No reset,
+  schema/code change, hosted database operation or deployment occurred.
+
+Tests:
+- Control-panel typecheck, 104 focused tests, build, tooling typecheck,
+  architecture/docs/lint and whitespace checks passed.
+- The first repository gate passed 26/26 tasks and 1,544 tests. The final preview
+  key/regression was added afterward; final repository validation is recorded below.
+- Full browser evidence: `/tmp/vibeeasy-102-browser-final.log`.
+- No provider/cloud suite: this is the read-only frontend task, with actual local
+  service/database proof. No deployment.
+
+Docs impact: updated `docs/control-panel-frontend.md` for route/read/pagination and
+trust ownership, and `docs/testing.md` for focused vs real local fixture proof.
+
+Deviations: deployment detail is a sibling child of the Project shell through
+TanStack's non-nested file suffix, so a deep link does not fetch history first;
+this is an explicitly open implementation decision. Local migration preparation
+preserved data and used only committed migrations.
+
+Follow-ups intentionally not done:
+- Task 256 controls/adaptive live release observation.
+- Task 103 Settings/lifecycle actions.
+- Task 257 combined final UX acceptance.
+
+Final deterministic gate: `corepack pnpm check` passed 26/26 tasks and 1,545 tests,
+including all 104 dashboard tests and the preview key regression. Production builds,
+TypeScript, real PostgreSQL/workerd, live-D1 and architecture/lint/docs/config/Sandbox
+checks passed. Evidence: `/tmp/vibeeasy-102-check-final.log`.
+`git diff --check` passed. Owned local dashboard/Auth/Platform services stopped;
+local PostgreSQL remains running under the normal developer lifecycle.

@@ -1,5 +1,11 @@
 import { focusManager } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildPreviewHost, newId } from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
@@ -24,6 +30,16 @@ const server = setupServer(
       created_at: "now",
       updated_at: "now",
       last_activity_at: "now",
+    }),
+  ),
+  http.get(`/api/projects/${id}/production`, () =>
+    HttpResponse.json({
+      object: "production",
+      project_id: id,
+      production_url: null,
+      current: null,
+      desired: null,
+      latest: null,
     }),
   ),
   http.get(`/api/projects/${id}/workspace`, () =>
@@ -91,7 +107,7 @@ it.each(["minimal", "extra-fields"])(
     mount();
     await screen.findByText(/workspace is ready/);
     expect(requests).toBe(0);
-    expect(screen.getByText(/Production status is unavailable/)).toBeTruthy();
+    expect(screen.getByText(/No production release yet/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
     await waitFor(() =>
@@ -341,7 +357,9 @@ it("shows archived lifecycle beside Project identity with no unsupported actions
   expect(heading.parentElement?.textContent).toContain("Archived");
   expect(screen.getByText("archived-project")).toBeTruthy();
   expect(
-    screen.getByRole("link", { name: "All Projects" }).getAttribute("href"),
+    within(screen.getByRole("navigation", { name: "Breadcrumb" }))
+      .getByRole("link", { name: "Projects", exact: true })
+      .getAttribute("href"),
   ).toBe("/");
   expect(
     screen.queryByRole("button", { name: /Publish|Delete|Duplicate/ }),
@@ -380,7 +398,12 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
   try {
     await screen.findByText("Loading Project…");
     expect(screen.queryByText("Active")).toBeNull();
-    expect(screen.getByRole("link", { name: "All Projects" })).toBeTruthy();
+    expect(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+        "link",
+        { name: "Projects", exact: true },
+      ),
+    ).toBeTruthy();
     releaseProject();
     await screen.findByText("Loading development status…");
     expect(screen.queryByText("Ready")).toBeNull();
@@ -488,4 +511,64 @@ it("discards a pending preview capability on account scope replacement", async (
   await waitFor(() => expect(target.close).toHaveBeenCalled());
   release?.();
   expect(target.location.replace).not.toHaveBeenCalled();
+});
+
+it("closes a pending preview when navigating directly to a cached Project", async () => {
+  const other = newId("project");
+  const target = tab();
+  let settle = () => {};
+  let requested = false;
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${other}`, () =>
+      HttpResponse.json({
+        id: other,
+        object: "project",
+        name: "Cached Project",
+        slug: "cached",
+        created_at: "now",
+        updated_at: "now",
+        last_activity_at: "now",
+      }),
+    ),
+    http.get(`/api/projects/${other}/workspace`, () =>
+      HttpResponse.json({ workspace: { status: "ready" } }),
+    ),
+    http.get(`/api/projects/${other}/production`, () =>
+      HttpResponse.json({
+        object: "production",
+        project_id: other,
+        production_url: null,
+        current: null,
+        desired: null,
+        latest: null,
+      }),
+    ),
+    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
+      requested = true;
+      await pending;
+      return HttpResponse.json({ preview_url: url });
+    }),
+  );
+  mount();
+  try {
+    await screen.findByText("Ready", { exact: true });
+    window.history.pushState({}, "", `/projects/${other}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await screen.findByRole("heading", { name: "Cached Project" });
+    await screen.findByText("Ready", { exact: true });
+    window.history.back();
+    await screen.findByRole("heading", { name: "Overview Project" });
+    await userEvent.click(screen.getByRole("button", { name: "Open Preview" }));
+    await waitFor(() => expect(requested).toBe(true));
+    window.history.forward();
+    await screen.findByRole("heading", { name: "Cached Project" });
+    await waitFor(() => expect(target.close).toHaveBeenCalled());
+    settle();
+    expect(target.location.replace).not.toHaveBeenCalled();
+  } finally {
+    settle();
+  }
 });
