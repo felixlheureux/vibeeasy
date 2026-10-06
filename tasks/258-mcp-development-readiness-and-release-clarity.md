@@ -6,7 +6,7 @@
 
 **Depends on:** completed MCP usability Task 178, preview Tasks 247–248, production observation Tasks 96/98, and current deployed development topology.
 
-**Successor:** [259 — Atomic Multi-Edit `workspace.edit`](259-workspace-edit-atomic-multi-edit.md).
+**Successor:** [270 — Dedicated Preview Namespace, TLS, and Hostname Cutover](270-dedicated-preview-namespace-tls-cutover.md).
 
 ## Task-size gate — must pass before implementation
 
@@ -490,7 +490,7 @@ No retry framework
 No preview routing redesign
 No deployment redesign
 No Python
-No multi-edit behavior (Task 259)
+No multi-edit behavior
 ~~~
 
 # Completion report
@@ -515,4 +515,4 @@ No multi-edit behavior (Task 259)
 
 **Deviations:** The observation is implemented at `AdmittedIdeOperations`, the authoritative observation application boundary, rather than duplicating logic in service/transports. A native warm-only RPC was necessary to avoid the normal request path's activity marking. Both status and ensure use the same readiness presenter. Public-root cookie authentication keeps the existing preview trust model while permitting exactly one observational request.
 
-**Follow-ups intentionally not done:** Task 259 atomic multi-edit, Tasks 261–269 dashboard redesign, Sentry Phase M, production-release changes, and unrelated routing/provider redesign.
+**Follow-ups intentionally not done:** Tasks 261–269 dashboard redesign, Sentry Phase M, production-release changes, and unrelated routing/provider redesign.
