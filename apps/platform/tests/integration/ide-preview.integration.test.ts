@@ -1,7 +1,9 @@
 import {
   formatProjectId,
   newUuidV7,
+  type PreviewReadiness,
   WorkspacePreviewResultSchema,
+  WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -47,7 +49,10 @@ afterAll(async () => {
 
 function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
   const runtime = {
-    inspect: vi.fn(async () => ({ status })),
+    inspect: vi.fn(async () => ({
+      status,
+      dev_process_id: status === "ready" ? "private-process" : null,
+    })),
     ensure: vi.fn(),
   };
   const coordinator = { withProjectLease: vi.fn() };
@@ -55,6 +60,14 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
   const issuer = {
     issuePreviewUrl: vi.fn(
       async () => `https://preview.example.invalid/s/fresh-${++issued}`,
+    ),
+  };
+  const observer = {
+    observe: vi.fn(
+      async (): Promise<PreviewReadiness> => ({
+        status: "available",
+        reason: "none",
+      }),
     ),
   };
   const projects = new ProjectsService(db);
@@ -69,6 +82,16 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
             runtime as never,
             lease,
             issuer,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            observer,
           ),
       }),
     coordinator,
@@ -88,7 +111,7 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
     "/",
     createIdeHttp(async (_c, action) => action(service, { userId: actor })),
   );
-  return { app, runtime, coordinator, issuer, service };
+  return { app, runtime, coordinator, issuer, service, observer };
 }
 
 it("issues fresh ready-only capabilities through REST without ensure or mutation admission", async () => {
@@ -168,4 +191,70 @@ it("rejects archived Projects before runtime access", async () => {
       .set({ archivedAt: null })
       .where(eq(schema.projects.id, projectId));
   }
+});
+
+it.each(["cold", "stopped"] as const)(
+  "observes %s through REST without compute, admission, capability or network",
+  async (status) => {
+    const f = fixture(status);
+    const response = await f.app.request(`/${publicId}/workspace`);
+    expect(response.status).toBe(200);
+    expect(WorkspaceStateSchema.parse(await response.json())).toEqual({
+      workspace: { status },
+      development_process: { status: "not_running" },
+      preview: { status: "unavailable", reason: "workspace_not_ready" },
+    });
+    expect(f.observer.observe).not.toHaveBeenCalled();
+    expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+    expect(f.runtime.ensure).not.toHaveBeenCalled();
+    expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  { status: "available", reason: "none" },
+  { status: "unavailable", reason: "preview_route_unavailable" },
+  { status: "unavailable", reason: "application_unavailable" },
+  { status: "unknown", reason: "observation_failed" },
+] as const)(
+  "preserves runtime truth with one preview observation: $reason",
+  async (preview) => {
+    const f = fixture("ready");
+    f.observer.observe.mockResolvedValue(preview);
+    const before = await db
+      .select({ activity: schema.projects.lastActivityAt })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId));
+    expect(await f.service.state({ userId }, publicId)).toEqual({
+      workspace: { status: "ready" },
+      development_process: { status: "running" },
+      preview,
+    });
+    expect(f.observer.observe).toHaveBeenCalledOnce();
+    expect(f.runtime.inspect).toHaveBeenCalledOnce();
+    expect(f.runtime.ensure).not.toHaveBeenCalled();
+    expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+    expect(
+      await db
+        .select({ activity: schema.projects.lastActivityAt })
+        .from(schema.projects)
+        .where(eq(schema.projects.id, projectId)),
+    ).toEqual(before);
+  },
+);
+
+it("does not expose issuer or observer failures or probe unauthorized Projects", async () => {
+  const f = fixture("ready");
+  f.issuer.issuePreviewUrl.mockRejectedValue(
+    new Error("private token or provider"),
+  );
+  expect(await f.service.state({ userId }, publicId)).toMatchObject({
+    workspace: { status: "ready" },
+    preview: { status: "unknown", reason: "observation_failed" },
+  });
+  expect(f.observer.observe).not.toHaveBeenCalled();
+  await expect(
+    f.service.state({ userId: "non-member" }, publicId),
+  ).rejects.toMatchObject({ code: "workspace.not_found" });
+  expect(f.runtime.inspect).toHaveBeenCalledOnce();
 });

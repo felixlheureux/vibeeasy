@@ -538,6 +538,13 @@ export class ProjectSandbox extends DurableObject<Env> {
     }
   }
 
+  /** Authenticated preview HEAD observation: no startup or durable activity mark. */
+  async fetchPreviewObservation(request: Request): Promise<Response> {
+    if (request.method !== "HEAD" || new URL(request.url).pathname !== "/")
+      throw new TypeError("Invalid preview observation");
+    return this.forwardPort(request, DEV_SERVER_PORT);
+  }
+
   /** Passive conservative observation includes unmanaged/background writers and sockets. */
   mutableRuntimeActive(): boolean {
     return this.container.running && !this.destroying;

@@ -267,8 +267,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   },
   {
     name: "workspace.status",
-    description:
-      "Inspect the development workspace without waking compute. Safe to retry.",
+    description: "Observe workspace/process/preview; no wake, one probe.",
     scope: "workspace:read",
     consequence: "READ",
     retry: "safe",
@@ -280,7 +279,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: false,
     },
     inputSchemaKeys: ["project_id"],
-    outputSchemaKeys: ["workspace"],
+    outputSchemaKeys: ["workspace", "development_process", "preview"],
   },
   {
     name: "workspace.ensure",
@@ -297,7 +296,12 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: true,
     },
     inputSchemaKeys: ["project_id"],
-    outputSchemaKeys: ["workspace", "preview_url"],
+    outputSchemaKeys: [
+      "workspace",
+      "development_process",
+      "preview",
+      "preview_url",
+    ],
   },
   {
     name: "workspace.read",
@@ -441,7 +445,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.checkpoint",
     description:
-      "Save source/local D1 and queue production. Queued is unpublished. checkpoint_runtime_unavailable means saved. Inspect unknown durability.",
+      "Save source/D1; queue, not live. Use deployments.inspect with deployment_id. Inspect unknown durability.",
     scope: "workspace:write",
     consequence: "PRODUCTION_WRITE",
     retry: "durable_intent",
@@ -635,7 +639,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "deployments.inspect",
     description:
-      "Inspect a Project release and fixed steps. Unknown effects require inspection before retry.",
+      "Checkpoint release progress/failure and fixed steps; inspect unknown effects before retry.",
     scope: "projects:read",
     consequence: "READ",
     retry: "safe",

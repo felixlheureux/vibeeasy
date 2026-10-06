@@ -21,6 +21,7 @@ import {
   WorkspaceProcessesInputSchema,
   WorkspaceProcessesResultSchema,
   WorkspaceReadInputSchema,
+  type WorkspaceState,
   WorkspaceStateSchema,
   WorkspaceStatusInputSchema,
   WorkspaceTextSliceSchema,
@@ -39,6 +40,15 @@ function modelRange(range: {
   end: { line: number; character: number };
 }) {
   return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} (one-based line:character)`;
+}
+
+function readinessText(result: WorkspaceState): string {
+  const state = `Workspace status: ${result.workspace.status}; development_process: ${result.development_process?.status ?? "unknown"}; preview: ${result.preview?.status ?? "unknown"}; reason: ${result.preview?.reason ?? "observation_failed"}.`;
+  if (result.workspace.status !== "ready")
+    return `${state} Development is not running. Use workspace.ensure only when the user's intent requires starting development.`;
+  if (result.preview?.status === "available")
+    return `${state} Development is ready; preview is reachable. Use browser.open to verify the app.`;
+  return `${state} Preview reachability is ${result.preview?.status ?? "unknown"}; this alone does not establish a customer-code failure. Do not repeatedly call browser.open. Inspect workspace.logs/processes if application health is uncertain.`;
 }
 
 export function registerIdeMcpTools(
@@ -139,8 +149,7 @@ export function registerIdeMcpTools(
     run,
     {
       name: "workspace.status",
-      description:
-        "Inspect the development workspace without waking compute. Safe to retry.",
+      description: "Observe workspace/process/preview; no wake, one probe.",
       scope: "workspace:read",
       inputSchema: WorkspaceStatusInputSchema,
       outputSchema: WorkspaceStateSchema,
@@ -150,7 +159,7 @@ export function registerIdeMcpTools(
     },
     ({ project_id }) => ide.state(actor, project_id),
     {
-      summary: (result) => `Workspace status: ${result.workspace.status}`,
+      summary: readinessText,
     },
   );
 
@@ -172,7 +181,7 @@ export function registerIdeMcpTools(
     {
       summary: (result) =>
         modelRows(
-          `Workspace status: ${result.workspace.status}. Preview URL: ${result.preview_url}`,
+          `${readinessText(result)} Preview URL: ${result.preview_url}`,
           [],
           "Call workspace.ensure for a fresh preview URL.",
         ),
@@ -414,7 +423,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.checkpoint",
       description:
-        "Save source/local D1 and queue production. Queued is unpublished. checkpoint_runtime_unavailable means saved. Inspect unknown durability.",
+        "Save source/D1; queue, not live. Use deployments.inspect with deployment_id. Inspect unknown durability.",
       scope: "workspace:write",
       inputSchema: WorkspaceCheckpointInputSchema,
       outputSchema: WorkspaceCheckpointResultSchema,
@@ -431,7 +440,7 @@ export function registerIdeMcpTools(
     },
     {
       summary: (result) =>
-        `Saved development checkpoint; production release ${result.deployment.deployment_id}: ${result.deployment.status}; handoff: ${result.deployment.handoff}. Queued is not published.`,
+        `Saved development checkpoint; production release ${result.deployment.deployment_id}: ${result.deployment.status}; handoff: ${result.deployment.handoff}. Saved/queued is not live production. Use deployments.inspect with this project_id and deployment_id: ${result.deployment.deployment_id} for progress/failure; production.inspect confirms current/live production.`,
     },
   );
 

@@ -1,8 +1,13 @@
 import { restError, VibeEasyError } from "../errors.js";
 import { DEV_SERVER_PORT } from "./native-io.js";
+import {
+  isPreviewObservation,
+  PREVIEW_RESULT_HEADER,
+} from "./preview-readiness.js";
 
 export interface FetchableSandbox {
   fetch: (request: Request) => Promise<Response>;
+  fetchPreviewObservation?: (request: Request) => Promise<Response>;
 }
 
 /**
@@ -107,6 +112,7 @@ function sanitizeRequestHeaders(
 export function sanitizeResponseHeaders(original: Headers): Headers {
   const headers = new Headers();
   for (const [key, value] of original) {
+    if (key.toLowerCase() === PREVIEW_RESULT_HEADER) continue;
     if (key.toLowerCase() === "set-cookie") {
       continue;
     }
@@ -141,12 +147,23 @@ export class SandboxProxyHandler {
     request: Request,
     subpath: string,
   ): Promise<Response> {
+    const observation = isPreviewObservation(request);
+    const annotate = (response: Response, result: string) => {
+      if (!observation) return response;
+      const headers = new Headers(response.headers);
+      headers.set(PREVIEW_RESULT_HEADER, result);
+      headers.set("Cache-Control", "no-store");
+      return new Response(response.body, { status: response.status, headers });
+    };
     const targetPort = DEV_SERVER_PORT;
     if (state.status !== "ready") {
-      return restError(
-        new VibeEasyError("preview.unavailable", {
-          cause: new Error("workspace_not_ready"),
-        }),
+      return annotate(
+        restError(
+          new VibeEasyError("preview.unavailable", {
+            cause: new Error("workspace_not_ready"),
+          }),
+        ),
+        "development_process_not_running",
       );
     }
 
@@ -214,21 +231,37 @@ export class SandboxProxyHandler {
     }
 
     try {
-      const res = await sandbox.fetch(new Request(upstreamUrl, upstreamInit));
-      return new Response(res.body, {
-        status: res.status,
-        statusText: res.statusText,
-        headers: sanitizeResponseHeaders(res.headers),
-      });
-    } catch (error) {
-      return restError(
-        new VibeEasyError("preview.unavailable", {
-          cause: new Error(
-            error instanceof TypeError
-              ? "proxy_type_error"
-              : "proxy_provider_error",
-          ),
+      const upstream = new Request(upstreamUrl, upstreamInit);
+      const res = observation
+        ? await sandbox.fetchPreviewObservation?.(upstream)
+        : await sandbox.fetch(upstream);
+      if (!res)
+        return annotate(
+          new Response(null, { status: 503 }),
+          "observation_failed",
+        );
+      return annotate(
+        new Response(res.body, {
+          status: res.status,
+          statusText: res.statusText,
+          headers: sanitizeResponseHeaders(res.headers),
         }),
+        res.status >= 200 && res.status < 400
+          ? "available"
+          : "application_unavailable",
+      );
+    } catch (error) {
+      return annotate(
+        restError(
+          new VibeEasyError("preview.unavailable", {
+            cause: new Error(
+              error instanceof TypeError
+                ? "proxy_type_error"
+                : "proxy_provider_error",
+            ),
+          }),
+        ),
+        "observation_failed",
       );
     }
   }

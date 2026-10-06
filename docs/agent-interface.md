@@ -134,7 +134,11 @@ browser.inspect      → bounded browser evidence
 production.inspect   → confirmed current/desired/latest releases
 ```
 
-`workspace.status` returns `{ "workspace": { "status": "cold" } }` (or `ready`/`stopped`); `workspace.ensure` returns the same state nesting plus a fresh `preview_url`. Both select the development workspace through explicit `project_id`. Ownership Workspace IDs, compute handles and repository/process metadata stay internal. Compatible clients accept and strip extra observation fields from older servers; this differs from strict mutation inputs such as Project creation. Deploy compatible consumers before removing the server field, then reconnect hosts to refresh cached MCP output schemas. Old consumers requiring `workspace_id` cannot parse the simplified response.
+`workspace.status` and `workspace.ensure` separate `workspace.status` (`ready`, `cold`, `stopped`), `development_process.status` (`running`, `not_running`, `unknown`) and `preview.status` (`available`, `unavailable`, `unknown`) with a bounded semantic reason. Ready workspace/process observation alone does not establish preview reachability. Availability means one lightweight authenticated HEAD request reached the generated application through the canonical preview boundary; it does not verify assets, interactions or features. Use `browser.open` for actual browser verification.
+
+Status authorizes the Project before non-waking runtime inspection. Cold/stopped compute returns `not_running` and `unavailable/workspace_not_ready` without issuing a capability or probing. Ready processes receive at most one bounded external observation, without preparation, Browser Run, redirect following or retry. Route failure is `preview_route_unavailable`, upstream rejection is `application_unavailable`, and uncertain transport is `unknown/observation_failed`. A process that stops between observations may produce `development_process_not_running`; the earlier workspace/process snapshot remains truthful. Preview failure alone does not establish customer-code failure. Inspect logs/processes if application health is uncertain; do not repeatedly open a browser. `browser.open` consumes ensure readiness and rejects a known unavailable preview before acquiring a session or quota slot.
+
+Both operations select the Project through explicit `project_id`. Status exposes no signed URL, tokens or internal process/provider identifiers. Ensure retains its fresh `preview_url`. The new observation fields are optional in the shared consumer schema for older servers; absence establishes no preview availability. Current producers always return both fields. Compatible consumers strip unknown legacy metadata. Refresh cached MCP discovery schemas after rollout.
 
 Cold `workspace.ensure` may return `workspace.unavailable` when compute has not admitted work after bounded backoff or when the generated application's dev server definitely exits or fails readiness while its process state is observable. An interrupted or disconnected preparation, including dev-server readiness with unknown process state, returns `workspace.outcome_unknown`; inspect workspace state before another ensure request. Startup output remains private and never appears in public error details.
 
@@ -247,7 +251,7 @@ that exact checkpoint as the latest desired production release. It returns
 `checkpointed: true` and `deployment` with public `deployment_id`, product `status`
 and `handoff` (`pending` or `accepted`). The deployment field is required; coordinate
 server/client rollout and refresh cached discovery schemas. Pending Workflow delivery does not undo the
-save; accepted handoff and queued state do not establish publication. The current
+save; accepted handoff and queued state do not establish publication. Model content explicitly directs the returned deployment_id to `deployments.inspect(project_id, deployment_id)` for release progress/failure; `production.inspect(project_id)` confirms current/live production. The current
 Workflow has durable fixed steps; unconfigured phase providers fail closed.
 `reconciling` denotes an unresolved effect and requires inspection before retry. New explicit
 checkpoints supersede older queued intents. Unknown durability still requires

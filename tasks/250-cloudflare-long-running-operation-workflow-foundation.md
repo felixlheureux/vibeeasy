@@ -3,7 +3,7 @@
 **Priority:** P0
 **Status:** Complete — 2026-10-05; local runtime and deterministic validation, no deployment.
 **Parent:** [32 — Production Deployment Workflow](32-production-deployment-workflow.md)
-**Successors:** [91 — Checkpoint-Derived Deployment Intent](91-production-source-transition-and-deployment-intent.md), [92 — Durable Deployment Workflow Orchestration](92-durable-deployment-workflow-orchestration.md), later [107 — Persistent Resource Purge](107-persistent-resource-purge.md)
+**Successors:** [91 — Checkpoint-Derived Deployment Intent](91-production-source-transition-and-deployment-intent.md), [92 — Durable Deployment Workflow Orchestration](92-durable-deployment-workflow-orchestration.md), later persistent resource purge (future owning task)
 
 ## Task-size gate — must pass before implementation
 
@@ -147,7 +147,7 @@ docs/testing.md
 docs/external-dependency-research.md
 tasks/32-production-deployment-workflow.md
 tasks/92-durable-deployment-workflow-orchestration.md
-tasks/107-persistent-resource-purge.md
+future persistent resource purge task
 apps/platform/wrangler.jsonc
 apps/platform/scripts/wrangler-config.ts
 apps/platform/src/env.ts

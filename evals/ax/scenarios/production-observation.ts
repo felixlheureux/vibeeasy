@@ -11,6 +11,17 @@ export const productionObservationScenario: AxScenario = {
       const saved = await agent.callTool("workspace.checkpoint", {
         project_id: projectId,
       });
+      const saveText = saved.content
+        .filter((item) => item.type === "text")
+        .map((item) => item.text)
+        .join("\n");
+      const savedDeploymentId = saveText.match(/dep_[a-z0-9]{26}/)?.[0];
+      if (
+        !saveText.includes("deployments.inspect") ||
+        !saveText.includes("not live production") ||
+        !savedDeploymentId
+      )
+        throw new Error("Checkpoint follow-up missing");
       const production = await agent.callTool("production.inspect", {
         project_id: projectId,
       });
@@ -23,6 +34,7 @@ export const productionObservationScenario: AxScenario = {
         saved.isError ||
         production.isError ||
         !deploymentId ||
+        deploymentId !== savedDeploymentId ||
         !text.includes("current: none") ||
         !text.includes("status: queued")
       )

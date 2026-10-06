@@ -10,6 +10,7 @@ import {
   MAX_CODE_DIAGNOSTICS,
   MAX_FILE_BYTES,
   newUuidV7,
+  type WorkspaceState as PublicWorkspaceState,
   type WorkspaceEditResult,
   type WorkspaceLogsResult,
   type WorkspaceProcessInfo,
@@ -34,6 +35,10 @@ import {
 import { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import { planExactEdit } from "./exact-edit.js";
 import type { IOperationDeadline } from "./operation-deadline.js";
+import {
+  observeDevelopmentReadiness,
+  type PreviewReadinessObserver,
+} from "./preview-readiness.js";
 import type {
   WorkspaceRuntime,
   WorkspaceSource,
@@ -95,6 +100,7 @@ export class AdmittedIdeOperations {
       DeploymentIntentService,
       "handoff"
     >,
+    private readonly previewReadiness?: PreviewReadinessObserver,
   ) {}
 
   async outline(principal: Principal, projectPublicId: string, path: string) {
@@ -260,14 +266,16 @@ export class AdmittedIdeOperations {
   }
 
   /** Observe without acquiring a lease or hydrating compute. */
-  async state(principal: Principal, projectPublicId: string) {
+  async state(
+    principal: Principal,
+    projectPublicId: string,
+  ): Promise<PublicWorkspaceState> {
     const project = await this.authorizedProject(principal, projectPublicId);
     const state = await this.runtime.inspect(project.id);
-    return {
-      workspace: {
-        status: state.status,
-      },
-    };
+    return observeDevelopmentReadiness(state, async () => {
+      const url = await this.previewIssuer.issuePreviewUrl(project.id);
+      return this.previewReadiness?.observe(url);
+    });
   }
 
   /** Navigation only: never hydrate source, acquire a mutation lease, or start compute. */
@@ -338,9 +346,9 @@ export class AdmittedIdeOperations {
     });
     await this.projects.touchActivity(projectId, new Date());
     return {
-      workspace: {
-        status: state.status,
-      },
+      ...(await observeDevelopmentReadiness(state, () =>
+        this.previewReadiness?.observe(previewUrl),
+      )),
       preview_url: previewUrl,
     };
   }

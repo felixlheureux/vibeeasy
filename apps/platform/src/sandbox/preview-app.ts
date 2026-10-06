@@ -4,6 +4,10 @@ import { restError, VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
 import { verifyPreviewToken } from "../ide/preview-token.js";
 import { requestTelemetry } from "../observability.js";
+import {
+  isPreviewObservation,
+  PREVIEW_RESULT_HEADER,
+} from "./preview-readiness.js";
 import { SandboxProxyHandler } from "./proxy.js";
 import { getProjectSandbox } from "./runtime.js";
 
@@ -64,7 +68,12 @@ export function createPreviewApp() {
 
   preview.onError((error, c) => {
     const errorId = c.get("telemetry").capture(error);
-    return restError(error, errorId);
+    const response = restError(error, errorId);
+    if (isPreviewObservation(c.req.raw)) {
+      response.headers.set(PREVIEW_RESULT_HEADER, "observation_failed");
+      response.headers.set("Cache-Control", "no-store");
+    }
+    return response;
   });
 
   preview.notFound(() => restError(new VibeEasyError("preview.not_found")));

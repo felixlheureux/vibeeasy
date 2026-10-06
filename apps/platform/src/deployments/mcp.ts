@@ -92,7 +92,7 @@ export function registerDeploymentsMcpTools(
       ...read,
       name: "deployments.inspect",
       description:
-        "Inspect a Project release and fixed steps. Unknown effects require inspection before retry.",
+        "Checkpoint release progress/failure and fixed steps; inspect unknown effects before retry.",
       inputSchema: InspectDeploymentInputSchema,
       outputSchema: DeploymentResourceSchema,
     },
@@ -102,8 +102,10 @@ export function registerDeploymentsMcpTools(
       summary: (result) =>
         modelRows(
           `project_id: ${result.project_id}; ${releaseText(result)}`,
-          [],
-          "Inspect production for confirmed current and desired releases.",
+          [
+            "Use production.inspect to confirm current/live production; saved/queued is not live.",
+          ],
+          "Use production.inspect to confirm current/live production.",
         ),
     },
   );

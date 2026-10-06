@@ -25,6 +25,7 @@ describe("development Platform observability deployment", () => {
     expect(config.compatibility_date).toBe("2026-09-21");
     expect(config.compatibility_flags).toEqual([
       "nodejs_compat",
+      "global_fetch_strictly_public",
       "enable_request_signal",
       "durable_object_io_tasks_prevent_eviction",
     ]);

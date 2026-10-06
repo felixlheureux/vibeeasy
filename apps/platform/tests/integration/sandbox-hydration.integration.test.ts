@@ -310,7 +310,11 @@ describe("sandbox hydration semantics", () => {
         await createTestServices();
       const result = await service[operation](actor, projectPublicId);
       if (operation === "state")
-        expect(result).toEqual({ workspace: { status: "cold" } });
+        expect(result).toEqual({
+          workspace: { status: "cold" },
+          development_process: { status: "not_running" },
+          preview: { status: "unavailable", reason: "workspace_not_ready" },
+        });
       expect(workspace.ensure).not.toHaveBeenCalled();
       expect(workspace.prepare).not.toHaveBeenCalled();
     },

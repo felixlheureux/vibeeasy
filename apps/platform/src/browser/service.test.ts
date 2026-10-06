@@ -475,3 +475,19 @@ describe("Project browser session lifecycle", () => {
     expect(runtime.acquire).not.toHaveBeenCalled();
   });
 });
+
+it("rejects known unavailable preview before acquiring a browser slot or session, without retries", async () => {
+  const f = setup();
+  vi.mocked(f.ide.ensure).mockResolvedValueOnce({
+    workspace: { status: "ready" },
+    development_process: { status: "running" },
+    preview: { status: "unavailable", reason: "preview_route_unavailable" },
+    preview_url: "https://preview.example/s/token",
+  });
+  await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+    code: "preview.unavailable",
+  });
+  expect(f.ide.ensure).toHaveBeenCalledOnce();
+  expect(f.runtime.acquire).not.toHaveBeenCalled();
+  expect(f.quota.claim).not.toHaveBeenCalled();
+});

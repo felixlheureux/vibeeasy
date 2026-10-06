@@ -237,6 +237,10 @@ export class AxHarness {
                 }),
                 currentCheckpoint: async () => null,
               },
+              undefined,
+              {
+                observe: async () => ({ status: "available", reason: "none" }),
+              },
             ),
         }),
       coordinator,

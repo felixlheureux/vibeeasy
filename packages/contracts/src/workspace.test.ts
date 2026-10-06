@@ -48,3 +48,20 @@ describe("Project development workspace observations", () => {
     ).toBe(false);
   });
 });
+
+it("keeps readiness layers separate and rejects contradictory preview classifications", () => {
+  const result = {
+    workspace: { status: "ready" },
+    development_process: { status: "running" },
+    preview: { status: "unavailable", reason: "preview_route_unavailable" },
+  };
+  expect(WorkspaceStateSchema.parse(result)).toEqual(result);
+  for (const preview of [
+    { status: "available", reason: "application_unavailable" },
+    { status: "unknown", reason: "none" },
+    { status: "unavailable", reason: "provider_error" },
+  ])
+    expect(WorkspaceStateSchema.safeParse({ ...result, preview }).success).toBe(
+      false,
+    );
+});

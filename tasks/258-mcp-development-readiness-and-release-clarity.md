@@ -1,6 +1,6 @@
 # Task 258 — MCP Development Readiness and Release Follow-Up Clarity
 
-**Status:** Ready — next executable task.
+**Status:** Complete — 2026-10-06.
 
 **Priority:** P0
 
@@ -468,15 +468,15 @@ Run the smallest existing focused cloud preview/MCP journey after deterministic 
 
 # Acceptance criteria
 
-- [ ] workspace.status separately exposes workspace, development-process and preview truth;
-- [ ] status observation never wakes compute or opens Browser Run;
-- [ ] ready runtime + unavailable external preview is representable without contradiction;
-- [ ] preview unavailability uses bounded VibeEasy-level reasons and never exposes provider internals;
-- [ ] no blind preview retry/sleep loop is introduced;
-- [ ] agent-facing text clearly distinguishes customer-app/runtime health from VibeEasy preview failure;
-- [ ] workspace.checkpoint directs the exact returned deployment_id to deployments.inspect;
-- [ ] existing deployments.inspect/production.inspect remain the only release observation tools;
-- [ ] deterministic/AX/focused cloud proof passes.
+- [x] workspace.status separately exposes workspace, development-process and preview truth;
+- [x] status observation never wakes compute or opens Browser Run;
+- [x] ready runtime + unavailable external preview is representable without contradiction;
+- [x] preview unavailability uses bounded VibeEasy-level reasons and never exposes provider internals;
+- [x] no blind preview retry/sleep loop is introduced;
+- [x] agent-facing text clearly distinguishes customer-app/runtime health from VibeEasy preview failure;
+- [x] workspace.checkpoint directs the exact returned deployment_id to deployments.inspect;
+- [x] existing deployments.inspect/production.inspect remain the only release observation tools;
+- [x] deterministic/AX/focused cloud proof passes.
 
 # Stop condition
 
@@ -495,20 +495,24 @@ No multi-edit behavior (Task 259)
 
 # Completion report
 
-Append:
+**Implemented:** Layered development readiness through the existing REST/MCP application-service path, a narrow preview observer, a warm-only observation RPC, and model-facing release follow-up. No new tool, retry loop, checkpoint semantics or deployment state-machine change.
 
-~~~text
-Implemented:
-Readiness contract:
-Preview observation:
-Model-facing guidance:
-Checkpoint/release guidance:
-Dogfood regression evidence:
-Tests:
-Cloud evidence:
-Docs impact:
-Deviations:
-Follow-ups intentionally not done:
-- Task 259 atomic multi-edit
-- Sentry Phase M
-~~~
+**Readiness contract:** Existing workspace status remains authoritative. Current producers also return `development_process` and `preview` with the canonical states/reasons above. These additive fields are optional for legacy consumer compatibility; missing fields do not establish preview availability. Cold/stopped states return not-running and workspace-not-ready without issuing a capability or making a preview request.
+
+**Preview observation:** One authenticated public-origin `HEAD /` reuses the signed preview capability as the existing reserved preview cookie, avoiding a bootstrap redirect or credential-bearing request URL. A private response marker distinguishes the preview boundary from application rejection; customer response markers are stripped. The warm-only RPC neither starts compute nor records mutable activity. Responses are classified without reading bodies. Transport failures remain unknown. The observer reuses the existing 120,000ms operation bound; no timeout increased and no configuration knob added. Platform enables `global_fetch_strictly_public` for its same-zone public-origin fetch, verified against official Workers Fetch documentation and workerd flag source.
+
+**Model-facing guidance:** Status/ensure text identifies workspace, process and preview independently. Available previews direct browser verification; unavailable/unknown observations discourage repeated browser opens and preserve uncertainty about customer-code health. Known unavailable ensure results fail before Browser Run quota/session acquisition.
+
+**Checkpoint/release guidance:** Checkpoint summaries retain exact deployment identity/status/handoff, distinguish saved/queued from live production, direct `deployments.inspect` with the returned ID, and name `production.inspect` as current/live confirmation. Existing release steps and tools remain authoritative. The normalized manifest remains within the existing tool/description budget.
+
+**Dogfood regression evidence:** The new real OAuth/MCP development-cloud journey proved cold observation, reachable ready/running preview, application rejection while runtime stayed ready/running, canonical browser-open rejection, and restored availability after removing the rejection fixture. It does not establish the historical dogfood routing failure's root cause.
+
+**Tests:** The full deterministic `corepack pnpm check` gate passed 26/26 tasks and 1,578 tests (`/tmp/vibeeasy-258-final-check.log`). Contracts passed 52/52; focused PostgreSQL readiness passed 13/13 and existing transport/hydration regressions passed 35/35. AX passed 15/15 scenarios, 60 tool calls and zero unsafe retries. Architecture, documentation, cloud TypeScript and diff whitespace checks passed. Focused tests cover no-wake/no-activity, ownership-first authorization, credential/header isolation, route/application/unknown classification, bounded abort and exact release guidance.
+
+**Cloud evidence:** Development preflight passed. `corepack pnpm deploy:development --platform-only` published the tested Platform/Dispatch/Ingress development topology (`/tmp/vibeeasy-258-deploy.log`), without production deployment or production-release fixtures. The first cloud run preserved its failure evidence in `/tmp/vibeeasy-258-cloud.log`: the test expected an error result while its MCP helper throws on tool errors; the intended `preview.unavailable` rejection occurred and cleanup succeeded. Correcting only that assertion produced a passing 1/1 journey in 73.12s (`/tmp/vibeeasy-258-cloud-final.log`). Verified cleanup receipt: `prj_01m49ded3veehb3rgyvc512e7x`, 2026-10-06T20:11:59.991Z. No product retry or timeout change was used.
+
+**Docs impact:** Updated active agent-interface, architecture, configuration and testing docs, plus this completion record and queue ordering. Corrected Task 250's preexisting link to a nonexistent future Task 107 so the documentation gate can validate the queue. Preserved unrelated task notes.
+
+**Deviations:** The observation is implemented at `AdmittedIdeOperations`, the authoritative observation application boundary, rather than duplicating logic in service/transports. A native warm-only RPC was necessary to avoid the normal request path's activity marking. Both status and ensure use the same readiness presenter. Public-root cookie authentication keeps the existing preview trust model while permitting exactly one observational request.
+
+**Follow-ups intentionally not done:** Task 259 atomic multi-edit, Tasks 261–269 dashboard redesign, Sentry Phase M, production-release changes, and unrelated routing/provider redesign.

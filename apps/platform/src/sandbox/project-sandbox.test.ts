@@ -696,3 +696,26 @@ it("physical fallback clears a pre-destroy receipt-storage fence before replacem
   expect(f.container.running).toBe(true);
   expect(await sandbox.idleComputeAvailable()).toBe(true);
 });
+
+it.each([false, true])(
+  "preview observation never starts compute or marks durable activity (running=%s)",
+  async (running) => {
+    const f = fixture(running);
+    const markMutableActivity = vi.fn(async () => {});
+    f.env.PROJECT_MAINTENANCE.getByName = () => ({
+      retirementAllowed: f.retirementAllowed,
+      markMutableActivity,
+    });
+    const sandbox = f.create();
+    await f.reconstruction();
+    const response = await sandbox.fetchPreviewObservation(
+      new Request("http://localhost:5173/", { method: "HEAD" }),
+    );
+    expect(response.status).toBe(running ? 200 : 503);
+    await response.body?.cancel();
+    expect(f.container.start).not.toHaveBeenCalled();
+    expect(f.container.exec).not.toHaveBeenCalled();
+    expect(markMutableActivity).not.toHaveBeenCalled();
+    expect(f.container.getTcpPort).toHaveBeenCalledTimes(running ? 1 : 0);
+  },
+);

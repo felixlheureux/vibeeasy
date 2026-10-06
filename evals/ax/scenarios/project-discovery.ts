@@ -75,8 +75,15 @@ export const projectDiscoveryScenario: AxScenario = {
           )?.some((f) => f.path === "src/index.ts"),
       );
 
+      const readinessText = statusResult.content
+        .filter((item) => item.type === "text")
+        .map((item) => item.text)
+        .join("\n");
       const success =
         hasRequiredFiles &&
+        readinessText.includes("development_process: running") &&
+        readinessText.includes("preview: available") &&
+        readinessText.includes("browser.open") &&
         statusStructured?.workspace?.status === "ready" &&
         Object.keys(statusStructured.workspace).length === 1;
 

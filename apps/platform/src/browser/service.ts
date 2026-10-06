@@ -93,10 +93,12 @@ export class BrowserService {
   ): Promise<{ status: "open" }> {
     const project = await this.projectIdentity(principal, projectPublicId);
     // Ensure the generated application is actually ready before spending a browser session.
-    const { preview_url: bootstrapUrl } = await this.ide.ensure(
-      principal,
-      projectPublicId,
-    );
+    const ensured = await this.ide.ensure(principal, projectPublicId);
+    if (ensured.preview?.status === "unavailable")
+      throw new VibeEasyError("preview.unavailable", {
+        cause: new Error(ensured.preview.reason),
+      });
+    const bootstrapUrl = ensured.preview_url;
     let preview: URL;
     try {
       preview = new URL(bootstrapUrl);

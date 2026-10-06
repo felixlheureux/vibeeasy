@@ -223,6 +223,8 @@ const presentation = {
     fields: ["checkpointed", "deployment"],
     values: [
       "Saved development checkpoint",
+      "deployments.inspect",
+      "not live production",
       "dep_01m39z16jyecrtbqaa3803s7gj",
       "queued",
       "pending",
@@ -2146,3 +2148,58 @@ describe("registerVibeEasyTool and registry metadata", () => {
     });
   });
 });
+
+it.each([
+  {
+    workspace: { status: "cold" },
+    development_process: { status: "not_running" },
+    preview: { status: "unavailable", reason: "workspace_not_ready" },
+    guidance: "Use workspace.ensure only",
+  },
+  {
+    workspace: { status: "ready" },
+    development_process: { status: "running" },
+    preview: { status: "available", reason: "none" },
+    guidance: "Use browser.open to verify",
+  },
+  {
+    workspace: { status: "ready" },
+    development_process: { status: "running" },
+    preview: { status: "unavailable", reason: "preview_route_unavailable" },
+    guidance: "Do not repeatedly call browser.open",
+  },
+  {
+    workspace: { status: "ready" },
+    development_process: { status: "running" },
+    preview: { status: "unknown", reason: "observation_failed" },
+    guidance: "does not establish a customer-code failure",
+  },
+])(
+  "presents actionable layered readiness in model content ($preview.reason)",
+  async ({ guidance, ...state }) => {
+    const { server, tools } = fakeServer();
+    const ide = { state: vi.fn(async () => state) };
+    registerIdeMcpTools(
+      server,
+      ide as never,
+      { userId: "user" },
+      passthroughRunner([]),
+    );
+    const result = (await tools
+      .get("workspace.status")
+      ?.handler({ project_id: observationProjectId } as never)) as {
+      content: Array<{ text: string }>;
+      structuredContent: unknown;
+    };
+    expect(result.structuredContent).toEqual(state);
+    const text = result.content[0]?.text;
+    expect(text).toContain(
+      `development_process: ${state.development_process.status}`,
+    );
+    expect(text).toContain(`preview: ${state.preview.status}`);
+    expect(text).toContain(state.preview.reason);
+    expect(text).toContain(guidance);
+    expect(text).not.toContain("https://");
+    expect(ide.state).toHaveBeenCalledOnce();
+  },
+);

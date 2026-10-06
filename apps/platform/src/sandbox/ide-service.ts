@@ -15,6 +15,7 @@ import {
 } from "./development-db-snapshot-service.js";
 import { createCheckpointSourceCapability } from "./development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
+import { createPreviewReadinessObserver } from "./preview-readiness.js";
 import { markProjectMutableActivity } from "./project-maintenance.js";
 
 /** All DB-backed runtime/checkpoint capabilities are owned by the admitted DB scope. */
@@ -69,6 +70,7 @@ export function createHeadlessIdeService(
                 db,
                 new WorkflowControl(env.DEPLOYMENT_WORKFLOW, "deployment"),
               ),
+              createPreviewReadinessObserver(getRuntimeConfig(env).operations),
             ),
         });
       }),

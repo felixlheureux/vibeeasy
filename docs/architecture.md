@@ -417,6 +417,8 @@ The preview origin is intentionally separate from Auth/API origins. The preview/
 
 Query bootstrap uses only `ve_token`. Application query parameters, including Vite's `token` WebSocket handshake parameter, pass through after the Project preview cookie is authorized.
 
+Workspace readiness observations separate runtime/process truth from external preview reachability. Status never prepares compute or acquires Browser Run; only a currently running dev process permits one bounded public HEAD request, using the same signed capability as a host-only preview cookie. The preview proxy strips upstream readiness headers and sets its own semantic classification. A dedicated fixed-port, HEAD-root native observation checks running compute without starting it or marking durable mutable activity; its transient request fence still prevents overlapping retirement. Responses are never consumed and redirects are never followed. Route failure, application rejection and transport uncertainty remain separate safe states, without retries or provider details. This is a point-in-time reachability check, not browser/application feature verification.
+
 ## Browser and code-intelligence ownership
 
 Browser sessions, semantic runtimes, cursors, and observation state are scoped to the owning **Project**, not to a generic “app” identity.

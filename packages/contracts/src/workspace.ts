@@ -19,7 +19,36 @@ export const WorkspaceStatusInputSchema = z.object({
 });
 export type WorkspaceStatusInput = z.infer<typeof WorkspaceStatusInputSchema>;
 
+export const DevelopmentProcessSchema = z.object({
+  status: z.enum(["running", "not_running", "unknown"]),
+});
+export const PreviewReadinessSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("available"), reason: z.literal("none") }),
+  z.object({
+    status: z.literal("unavailable"),
+    reason: z.enum([
+      "workspace_not_ready",
+      "development_process_not_running",
+      "preview_route_unavailable",
+      "application_unavailable",
+    ]),
+  }),
+  z.object({
+    status: z.literal("unknown"),
+    reason: z.literal("observation_failed"),
+  }),
+]);
+export type PreviewReadiness = z.infer<typeof PreviewReadinessSchema>;
+
+// Optional for consumers connecting to older servers. Current producers always
+// return both layers; absence never establishes preview availability.
+const readinessFields = {
+  development_process: DevelopmentProcessSchema.optional(),
+  preview: PreviewReadinessSchema.optional(),
+};
+
 export const WorkspaceStateSchema = z.object({
+  ...readinessFields,
   workspace: z.object({
     status: WorkspaceStatusSchema,
   }),
@@ -32,6 +61,7 @@ export const WorkspaceEnsureInputSchema = z.object({
 export type WorkspaceEnsureInput = z.infer<typeof WorkspaceEnsureInputSchema>;
 
 export const WorkspaceEnsureResultSchema = z.object({
+  ...readinessFields,
   workspace: z.object({
     status: WorkspaceStatusSchema,
   }),

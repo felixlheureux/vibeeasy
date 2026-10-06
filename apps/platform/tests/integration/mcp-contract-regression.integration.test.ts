@@ -265,6 +265,20 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     async (mode) => {
       const secondId = newUuidV7();
       const foreignId = newUuidV7();
+      const probe = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (input, init) => {
+          const url = new URL(String(input));
+          if (
+            !url.hostname.endsWith(".sandbox.vibeeasy.dev") ||
+            init?.method !== "HEAD" ||
+            init.redirect !== "manual"
+          )
+            throw new Error("Unexpected network in readiness fixture");
+          return new Response(null, {
+            headers: { "x-vibeeasy-preview-result": "available" },
+          });
+        });
       const runtimeState = {
         status: "cold" as const,
         branch: "vibeeasy/dev",
@@ -317,6 +331,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           expect(status.isError).toBeFalsy();
           expect(status.structuredContent).toEqual({
             workspace: { status: "cold" },
+            development_process: { status: "not_running" },
+            preview: { status: "unavailable", reason: "workspace_not_ready" },
           });
           expect(ensure).not.toHaveBeenCalled();
           expect(inspect).toHaveBeenLastCalledWith(internalId);
@@ -344,6 +360,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           );
           expect(result.structuredContent).toEqual({
             workspace: { status: "ready" },
+            development_process: { status: "running" },
+            preview: { status: "available", reason: "none" },
             preview_url: parsed.preview_url,
           });
           expect(JSON.stringify(result)).not.toMatch(
@@ -367,6 +385,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           previews.push(parsed.preview_url);
         }
         expect(new Set(previews).size).toBe(3);
+        expect(probe).toHaveBeenCalledTimes(3);
         const restEnsure = await app.request(
           `${platformBase}/v1/projects/${projectPublicId}/workspace/ensure`,
           {
@@ -404,6 +423,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         expect(ensure).toHaveBeenCalledTimes(ensureCount);
       } finally {
         await client.close().catch(() => {});
+        probe.mockRestore();
         inspect.mockRestore();
         ensure.mockRestore();
         for (const id of [secondId, foreignId])

@@ -737,3 +737,10 @@ requires retained duplicate IDs to throw. The assertion, provider helper, retry
 policy, timeouts and worker scheduling remain unchanged; hosted duplicate identity
 proof remains an acceptance obligation. First-failure evidence is retained in
 `/private/tmp/vibeeasy-task97-check.log` for this development session.
+
+
+## Layered workspace readiness proof
+
+Contracts preserve legacy consumers and reject contradictory preview status/reason pairs. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Browser service proof rejects known unavailable preview before quota/session acquisition. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
+
+After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, browser-open rejection, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
