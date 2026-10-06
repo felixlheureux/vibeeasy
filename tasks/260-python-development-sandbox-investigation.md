@@ -219,7 +219,6 @@ apps/platform/Builds.Dockerfile
 apps/platform/Migrations.Dockerfile
 apps/platform/src/ide/admitted-operations.ts
 packages/config workspace/runtime policy
-Task 259 completion evidence
 recent MCP dogfood / AX evidence
 ~~~
 
