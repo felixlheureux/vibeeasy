@@ -1,6 +1,6 @@
 # Task 262 — Project Overview Working/Live Product Model
 
-**Status:** Queued — next executable after completed Task 261.
+**Status:** Complete — 2026-10-06; deterministic and local Chromium acceptance passed without deployment.
 
 **Priority:** P0
 
@@ -379,15 +379,15 @@ Use real local/development browser proof for embedded Working + Live URL behavio
 
 # Acceptance criteria
 
-- [ ] Project Overview is centered on "Your app", not Development/Production cards;
-- [ ] Working/Private and Live/Public are clearly distinguished and Router-owned;
-- [ ] Working app is embedded and has no visible/copyable/shareable preview URL;
-- [ ] Open full size stays on an authenticated dashboard route;
-- [ ] Live view alone exposes the stable public URL and copy/open actions;
-- [ ] current Live remains authoritative while a new release updates or fails;
-- [ ] Deployments remains the detailed technical history surface;
-- [ ] desktop/mobile/accessibility/deep-link behavior passes;
-- [ ] no backend/deployment semantics are changed.
+- [x] Project Overview is centered on "Your app", not Development/Production cards;
+- [x] Working/Private and Live/Public are clearly distinguished and Router-owned;
+- [x] Working app is embedded and has no visible/copyable/shareable preview URL;
+- [x] Open full size stays on an authenticated dashboard route;
+- [x] Live view alone exposes the stable public URL and copy/open actions;
+- [x] current Live remains authoritative while a new release updates or fails;
+- [x] Deployments remains the detailed technical history surface;
+- [x] desktop/mobile/accessibility/deep-link behavior passes;
+- [x] no backend/deployment semantics are changed.
 
 # Stop condition
 
@@ -423,3 +423,108 @@ Deviations:
 Follow-ups intentionally not done:
 - Task 263 startup/recovery
 ~~~
+
+
+## Implementation and acceptance — 2026-10-06
+
+Implemented: Project Overview now presents one Your app surface with Working ·
+Private and Live · Public version links. The former Development presentation is
+replaced by WorkingApp; the technical ProductionSummary remains on Deployments.
+No backend, deployment contract, readiness semantics or preview security changed.
+
+Information architecture: typed route-local search validation owns `app=working`
+and `app=live`, with Working as the missing/invalid-value fallback. Semantic
+navigation links have visible selected underlines and aria-current. Server reads
+never change selection. Overview navigation ignores app search when matching its
+selected state; Deployments retains its existing route/history/detail behavior.
+
+Working view: the Task-261 viewer supplies the private canvas and explicit
+open/close action. Its sandbox/referrer/permission policy, exact-host validation,
+transient capability state, inspect-first error recovery and teardown stay intact.
+Working exposes no URL, copy or share control and cannot wake compute. All primary
+surface wording now uses Working/app language, including safe status/error text.
+
+Live view: the existing productionQuery and validated public API remain the owners
+of current/desired/latest truth. Only confirmed current plus its safe public URL
+renders Open live app and Copy live link. No current means Not published yet,
+even when latest succeeded or a URL is supplied. A different desired/latest
+release can explain Updating or Update failed and link to advanced details;
+it never establishes Live. Failed updates explicitly preserve the live app.
+Copy feedback is local, announced, handles denial and resets with URL replacement.
+
+Full-size route: `/projects/:projectId/app` inherits the existing authenticated
+Project shell, identity and navigation, displays Working/Private, and mounts the
+same viewer. Back to your app returns to `?app=working`; no preview capability is
+promoted to the browser address bar or a user-facing link.
+
+Shareability rules: public Live links alone are rendered/copyable; Working's signed
+capability remains solely in the existing transient request/frame state.
+
+Router/deep-link evidence: jsdom and real local Chromium prove default/explicit
+Working, Live reload/back/forward, full-size reload/return, selected subsection
+state, and pending capability disposal when selecting Live. Existing account,
+Project, expired-session and unknown-response regressions still pass.
+
+Responsive/accessibility evidence: the actual local dashboard/Auth/Platform/
+PostgreSQL journey passed with owned fixture cleanup. Live reads preserve the exact
+confirmed URL through running, failed and reconciling updates; clipboard copying
+returns that exact URL. Desktop, 375px, 320px, dark mode and 640px reflow pass with
+long Unicode Project identity, wrapped Live URLs, keyboard navigation, meaningful
+headings/landmarks and no horizontal page overflow. Local HTTP embedding fixtures
+prove private full-size content, sandbox isolation, forms and framing restrictions
+at desktop/mobile sizes. Screenshots were reviewed at
+`/tmp/vibeeasy-262-live-{1280,375,320,640}-light.png`,
+`/tmp/vibeeasy-262-live-375-dark.png` and
+`/tmp/vibeeasy-262-working-full-{1280,375}.png`.
+These HTTP/DB fixtures do not claim real provider bootstrap or production traffic.
+
+Tests: control-panel 120/120 tests, typecheck, build, architecture/docs checks and
+local Chromium acceptance passed. Final gate result is recorded below. Evidence:
+`/tmp/vibeeasy-262-panel-tests-second.log`,
+`/tmp/vibeeasy-262-local-browser-final.log`, and
+`/tmp/vibeeasy-262-starter-isolated.log`.
+
+First-failure evidence: the first browser run expected Project-list Back navigation
+without the newly added app-view history entries; the assertion now proves each
+entry. The second used region for the semantic App update aside; it now uses
+complementary. The third found the actual Overview search-match defect, corrected
+with includeSearch=false and a regression assertion. The first repository gate
+passed 25/26 tasks but starter-live-D1 contacted the owned dashboard on its fixed
+5173 port and received 404 from its seed endpoint. After stopping owned services,
+the unchanged isolated starter check passed. The next gate reached all tests and
+builds but its root semantic-elements lint required the named canvas to use a
+native section rather than div/region; that markup is corrected without changing
+its accessible role or viewer behavior. All initial logs remain under
+`/tmp/vibeeasy-262-*`; no deadline, retry, scheduling cap or meaningful assertion
+was weakened.
+
+Research: checked pinned TanStack Router 1.170.41/React 19.3.0 and existing route,
+Query and clipboard patterns. Current [Router search documentation](https://tanstack.com/router/latest/docs/framework/react/guide/search-params)
+confirms validated URL state for refresh/history, and pinned Link source confirms
+search participates in active matching by default. [Clipboard writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText)
+requires permission/secure-context handling, covered by inline failure and real
+local Chromium copy proof. Rechecked the task's official v0 quickstart, sandbox
+and Vercel publishing references; the Working/Live invariant remains appropriate.
+The Router tagged-release page was unavailable; no dependency was upgraded and
+existing pinned APIs/types plus browser behavior were used.
+
+Docs impact: updated docs/control-panel-frontend.md and docs/testing.md for
+Working/Live ownership, shareability, full-size routing and browser proof.
+
+Deviations: hosted new-UI acceptance was not executed because this frontend build
+has not been published; Task 261's deployed provider bootstrap/HMR proof remains
+its recorded evidence. The existing hosted fixture now uses the new presentation
+for a future matching dashboard publication. No deployment was performed.
+
+Follow-ups intentionally not done:
+- Task 263 startup/recovery UX and automatic readiness observation;
+- production embedding, manual publishing, custom domains or deployment controls.
+
+
+Final deterministic result: `corepack pnpm check` passed all 26/26 tasks and
+1,600 tests, including PostgreSQL/workerd, control-panel build/types, starter
+live-D1 and root static checks. Evidence:
+`/tmp/vibeeasy-262-full-check-corrected.log`. Existing bundle-size/lint warnings
+remain. Owned local application listeners were stopped and verified absent;
+the browser fixture removed its owned users/Project/release metadata. Task 262
+is complete. Task 263 is the next executable task; no deployment or CI run.

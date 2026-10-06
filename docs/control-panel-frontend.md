@@ -29,7 +29,19 @@ Projects use a feature-local read-only Table with Project name/slug, Active or A
 
 The selected Project route owns one wider workspace shell with identity/lifecycle
 and URL-owned Overview / Deployments navigation. `/projects/:projectId` remains
-Overview, preserving warm-only Development/Preview beside compact Production.
+Overview, centered on one “Your app” surface. Its validated Router search state
+selects Working · Private (`?app=working`, the default) or Live · Public
+(`?app=live`); refresh and browser history retain selection, and server changes
+never switch the view. Working uses the existing warm-only embedded viewer and
+exposes no preview URL or copy/share action. Open full size stays inside the
+same authenticated Project shell at `/projects/:projectId/app`, with Project
+identity, Private status and the same viewer. Capability state is discarded on
+view/route/account/Project replacement. Live uses only the production query’s
+confirmed `current` release for the public URL and open/copy actions. A pending
+or failed next release remains subordinate; it cannot replace the confirmed Live
+app. No current release means “Not published yet”, with no shareable link.
+Clipboard feedback is local and resets when the public URL changes. Detailed
+failures link to Deployments.
 `/projects/:projectId/deployments` owns the production summary and bounded history;
 `/projects/:projectId/deployments/:deploymentId` independently inspects a release
 and renders the canonical six steps in fixed order. Deep links and browser history
@@ -52,8 +64,8 @@ owns the interval. There is no Deploy action, retry/cancel control, raw log or
 provider identifier presentation; controls are deferred pending public
 server-owned eligibility.
 Status labels/tones remain owned by the deployment feature and shared StatusBadge.
-Current production has the strongest summary heading and a visible Live label;
-desired/latest sections remain subordinate. Active subsection links have a visible
+On Deployments, current production has the strongest summary heading and a
+visible Live label; desired/latest sections remain subordinate. Active subsection links have a visible
 underline and `aria-current`, with the same identity/header across all three routes.
 History uses one responsive three-column table: release identity and role together,
 status, and creation date. Full IDs and dates wrap so essential fields remain
@@ -289,9 +301,16 @@ Project content is primary once Projects exist. A successfully empty account sho
 
 Projects uses the shell title with concise feature context, a dominant search filter and secondary archive/refresh controls. Initial loading preserves table geometry with decorative skeletons and one status announcement; background refresh retains real rows and does not move focus. Search-empty and active-only-empty offer filter recovery; failed reads never render account onboarding. The loaded count describes retrieved rows, not an account total. The semantic table retains server order, real Project links and a keyboard-scrollable region on narrow screens.
 
-Selected Project identity shows name, slug and Active/Archived lifecycle together. Development is the primary actionable section: Ready, Asleep, Stopped and Unavailable labels come only from the workspace observation; pending reads imply no status. Open working app is primary, status refresh is secondary, and Project metadata refresh stays a separate quiet action. Production uses the canonical read-only current/desired/latest deployment resources. Inline preview notices/errors and inspection after failed preview requests stay beside the action.
+Selected Project identity shows name, slug and Active/Archived lifecycle together.
+Overview presents Your app with Working/Private and Live/Public version links.
+Working’s Ready, Asleep, Stopped and Unavailable labels come only from the
+workspace observation; pending reads imply no status. Open working app is primary,
+status refresh is secondary, and Project metadata refresh stays a separate quiet
+action. Live uses canonical read-only current/desired/latest resources, while
+technical release history remains on Deployments. Inline working-app notices,
+errors and inspection after failed access requests stay beside the viewer.
 
-The selected Project overview observes the canonical workspace resource without waking compute. Shared response schemas retain only development status and the on-demand preview capability; selection comes from the route's Project context. Parsing accepts and strips older servers' extra ownership fields. Roll out this compatible dashboard build before Platform removes those fields, and reload existing tabs still running the older required-field parser. Development status and manual/focus/reconnect refresh use account/Project-scoped cancellable Query options. Production observes its own canonical public resource with independent loading/error/refresh state. Current production comes only from `current`, never history order or desired/latest success. A failed or superseded next release leaves the confirmed current release visible; a production link is offered only when current and a safe HTTPS public URL exist.
+The selected Project’s Working view observes the canonical workspace resource without waking compute. Shared response schemas retain only development status and the on-demand preview capability; selection comes from the route's Project context. Parsing accepts and strips older servers' extra ownership fields. Roll out this compatible dashboard build before Platform removes those fields, and reload existing tabs still running the older required-field parser. Development status and manual/focus/reconnect refresh use account/Project-scoped cancellable Query options. Production observes its own canonical public resource with independent loading/error/refresh state. Current production comes only from `current`, never history order or desired/latest success. A failed or superseded next release leaves the confirmed current release visible; a production link is offered only when current and a safe HTTPS public URL exist.
 
 Open working app is enabled only when the current workspace observation is ready; pending, failed, asleep or stopped observations leave it disabled and direct the user to their assistant. Explicit action requests `POST /workspace/preview-url`. Platform authorizes the active Project, inspects current runtime readiness without starting compute, and issues a fresh URL only if ready. The dashboard adapter exposes this same-origin POST and does not expose workspace ensure. Agent `workspace.ensure` still starts/prepares development and returns a preview URL. A stale-ready request fails safely and refreshes status; there is no ensure fallback or extra polling.
 

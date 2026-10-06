@@ -101,7 +101,13 @@ function mount(suffix = "") {
 
 it("shows a neutral Overview and useful empty history with URL-owned navigation", async () => {
   mount();
-  await screen.findByText(/No production release yet/);
+  await screen.findByRole("heading", { name: "Your app" });
+  await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+  await screen.findByText("Not published yet");
+  expect(screen.queryByRole("button", { name: "Copy live link" })).toBeNull();
+  await userEvent.click(
+    screen.getByRole("link", { name: "Working · Private" }),
+  );
   expect(screen.queryByRole("link", { name: "Open production" })).toBeNull();
   expect(
     screen
@@ -124,7 +130,7 @@ it("shows a neutral Overview and useful empty history with URL-owned navigation"
   await userEvent.click(
     screen.getByRole("link", { name: "Overview", exact: true }),
   );
-  await screen.findByRole("heading", { name: "Development" });
+  await screen.findByRole("heading", { name: "Working" });
 });
 
 it.each(["running", "failed", "superseded", "reconciling"] as const)(
@@ -145,7 +151,7 @@ it.each(["running", "failed", "superseded", "reconciling"] as const)(
         ),
       ),
     );
-    mount();
+    mount("/deployments");
     const currentRegion = await screen.findByLabelText("Current production");
     expect(within(currentRegion).getByText("Live")).toBeTruthy();
     expect(
@@ -282,16 +288,19 @@ it.each([
   expect(document.body.textContent).not.toContain("private-secret");
 });
 
-it("keeps Development truthful when production fails", async () => {
+it("keeps a failed Live read distinct from unpublished and preserves Working navigation", async () => {
   server.use(
     http.get(`/api/projects/${projectId}/production`, () =>
       HttpResponse.json({}, { status: 404 }),
     ),
   );
-  mount();
+  mount("?app=live");
   await screen.findByRole("alert");
-  expect(screen.getByText("Asleep", { exact: true })).toBeTruthy();
-  expect(screen.queryByText(/No production release yet/)).toBeNull();
+  expect(screen.queryByText("Not published yet")).toBeNull();
+  await userEvent.click(
+    screen.getByRole("link", { name: "Working · Private" }),
+  );
+  await screen.findByText("Asleep", { exact: true });
 });
 
 it("discards delayed deployment data on account replacement", async () => {
@@ -421,8 +430,114 @@ it.each(["javascript:alert(1)", "https://credential@example.invalid/"])(
         HttpResponse.json(production({ current, production_url })),
       ),
     );
-    mount();
+    mount("?app=live");
     await screen.findByRole("alert");
-    expect(screen.queryByRole("link", { name: "Open production" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open live app" })).toBeNull();
   },
 );
+
+it.each(["running", "failed", "reconciling"] as const)(
+  "keeps the exact confirmed Live URL while the next release is %s",
+  async (status) => {
+    const current = release("succeeded", { current: true });
+    const desired = release(status, { desired: true });
+    const latest = release("succeeded");
+    const liveUrl = "https://application.example.invalid/";
+    server.use(
+      http.get(`/api/projects/${projectId}/production`, () =>
+        HttpResponse.json(
+          production({ current, desired, latest, production_url: liveUrl }),
+        ),
+      ),
+    );
+    mount("?app=live");
+    const live = await screen.findByRole("region", {
+      name: "Live",
+      exact: true,
+    });
+    await within(live).findByText(liveUrl);
+    expect(
+      within(live)
+        .getByRole("link", { name: "Open live app" })
+        .getAttribute("href"),
+    ).toBe(liveUrl);
+    expect(
+      within(live)
+        .getByRole("link", { name: "Open live app" })
+        .getAttribute("rel"),
+    ).toBe("noopener noreferrer");
+    expect(within(live).getByText("Public", { exact: true })).toBeTruthy();
+    expect(
+      within(live).getByText(
+        status === "failed" ? "Update failed" : "Updating",
+        { exact: true },
+      ),
+    ).toBeTruthy();
+    expect(
+      within(live)
+        .getByRole("link", { name: "View details in Deployments" })
+        .getAttribute("href"),
+    ).toBe(`/projects/${projectId}/deployments/${desired.id}`);
+    expect(live.textContent).not.toContain(current.id);
+    expect(live.textContent).not.toContain(latest.id);
+    expect(live.textContent).not.toMatch(
+      /Preview|Development|Production|Checkpoint|HMR/,
+    );
+    if (status === "failed")
+      expect(within(live).getByText(/Your live app is unchanged/)).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(
+      within(live).getByRole("button", { name: "Copy live link" }),
+    );
+    await within(live).findByText("Live link copied. Ready to share.");
+    expect(await navigator.clipboard.readText()).toBe(liveUrl);
+    expect(window.location.search).toBe("?app=live");
+  },
+);
+
+it("never infers Live from a successful latest release or an unconfirmed URL", async () => {
+  server.use(
+    http.get(`/api/projects/${projectId}/production`, () =>
+      HttpResponse.json(
+        production({
+          latest: release("succeeded"),
+          production_url: "https://unconfirmed.example.invalid/",
+        }),
+      ),
+    ),
+  );
+  mount("?app=live");
+  await screen.findByText("Not published yet");
+  expect(screen.queryByRole("link", { name: "Open live app" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Copy live link" })).toBeNull();
+  expect(document.body.textContent).not.toContain(
+    "unconfirmed.example.invalid",
+  );
+});
+
+it("reports clipboard denial inline and resets feedback when the live URL changes", async () => {
+  const current = release("succeeded", { current: true });
+  let liveUrl = "https://first.example.invalid/";
+  server.use(
+    http.get(`/api/projects/${projectId}/production`, () =>
+      HttpResponse.json(production({ current, production_url: liveUrl })),
+    ),
+  );
+  const user = userEvent.setup();
+  const clipboard = navigator.clipboard.writeText;
+  navigator.clipboard.writeText = async () => {
+    throw new Error("denied");
+  };
+  try {
+    mount("?app=live");
+    await screen.findByText(liveUrl);
+    await user.click(screen.getByRole("button", { name: "Copy live link" }));
+    await screen.findByText(/Could not copy. Select the live link/);
+    liveUrl = "https://second.example.invalid/";
+    await user.click(screen.getByRole("button", { name: "Refresh live app" }));
+    await screen.findByText(liveUrl);
+    expect(screen.queryByText(/Could not copy/)).toBeNull();
+  } finally {
+    navigator.clipboard.writeText = clipboard;
+  }
+});

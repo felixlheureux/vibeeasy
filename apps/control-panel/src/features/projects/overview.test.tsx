@@ -91,9 +91,19 @@ it.each(["minimal", "extra-fields"])(
       }),
     );
     mount();
-    await screen.findByText(/workspace is ready/);
+    await screen.findByText(/working app is ready/);
     expect(requests).toBe(0);
-    expect(screen.getByText(/No production release yet/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Your app" })).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Working · Private" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(screen.getByText("Private", { exact: true })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Copy|Share/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(
+      /Preview|Development|Production|Checkpoint|HMR/,
+    );
     expect(screen.getByRole("link", { name: "Getting started" })).toBeTruthy();
     await userEvent.click(
       screen.getByRole("button", { name: "Open working app" }),
@@ -198,7 +208,7 @@ it.each([
   expect(badge.getAttribute("data-tone")).toBe(tone);
   if (tone === "danger") {
     await screen.findByRole("alert");
-    expect(screen.getByText(/Development status is unavailable/)).toBeTruthy();
+    expect(screen.getByText(/Working app status is unavailable/)).toBeTruthy();
     expect(document.body.textContent).not.toContain(status);
   }
 });
@@ -248,7 +258,7 @@ it("does not replay a lost capability response and offers authoritative inspecti
   expect(screen.queryByTitle("Working app")).toBeNull();
   await userEvent.click(
     screen.getByRole("button", {
-      name: "Refresh development status before retrying",
+      name: "Refresh working app status before retrying",
     }),
   );
   expect(calls).toBe(1);
@@ -343,7 +353,7 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
       ),
     ).toBeTruthy();
     releaseProject();
-    await screen.findByText("Loading development status…");
+    await screen.findByText("Loading working app status…");
     expect(screen.queryByText("Ready")).toBeNull();
     expect(screen.queryByText("Unavailable")).toBeNull();
     releaseWorkspace();
@@ -388,7 +398,9 @@ it.each(["cold", "stopped", "unavailable"])(
     expect(screen.queryByTitle("Working app")).toBeNull();
     expect(requests).toBe(0);
     expect(
-      screen.getByText(/working app is available when development is ready/),
+      screen.getByText(
+        /working app is available while your assistant is working/,
+      ),
     ).toBeTruthy();
   },
 );
@@ -510,6 +522,109 @@ it("closes a pending preview when navigating directly to a cached Project", asyn
       ).toBeNull(),
     );
     settle();
+  } finally {
+    settle();
+  }
+});
+
+it.each(["", "?app=working", "?app=unexpected"])(
+  "defaults safely to Working from %s and preserves URL-owned navigation",
+  async (search) => {
+    window.history.replaceState({}, "", `/projects/${id}${search}`);
+    render(<App />);
+    await screen.findByText("Ready", { exact: true });
+    const working = screen.getByRole("link", { name: "Working · Private" });
+    expect(working.getAttribute("aria-current")).toBe("page");
+    expect(
+      screen.getByRole("region", { name: "Working app canvas" }),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+    await screen.findByText("Not published yet");
+    expect(window.location.search).toBe("?app=live");
+    expect(
+      screen
+        .getByRole("link", { name: "Overview", exact: true })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(
+      screen.queryByRole("button", { name: "Open working app" }),
+    ).toBeNull();
+    window.history.back();
+    await screen.findByText("Ready", { exact: true });
+    expect(working.getAttribute("aria-current")).toBe("page");
+    window.history.forward();
+    await screen.findByText("Not published yet");
+    expect(
+      screen
+        .getByRole("link", { name: "Live · Public" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  },
+);
+
+it("opens full size inside the private dashboard with the same secure viewer", async () => {
+  let calls = 0;
+  server.use(
+    http.post(`/api/projects/${id}/workspace/preview-url`, () => {
+      calls++;
+      return HttpResponse.json({ preview_url: url });
+    }),
+  );
+  mount();
+  await screen.findByText("Ready", { exact: true });
+  const fullSize = screen.getByRole("link", { name: "Open full size" });
+  expect(fullSize.getAttribute("href")).toBe(`/projects/${id}/app`);
+  await userEvent.click(fullSize);
+  expect(window.location.pathname).toBe(`/projects/${id}/app`);
+  await screen.findByText("Private", { exact: true });
+  expect(
+    screen.getByRole("heading", { name: "Overview Project" }),
+  ).toBeTruthy();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open working app" }),
+  );
+  const frame = await screen.findByTitle("Working app");
+  expect(frame.getAttribute("src")).toBe(url);
+  expect(frame.getAttribute("sandbox")).toBe(
+    "allow-scripts allow-same-origin allow-forms",
+  );
+  expect(document.body.textContent).not.toContain("private-signed-capability");
+  expect(screen.queryByRole("button", { name: /Copy|Share/ })).toBeNull();
+  await userEvent.click(screen.getByRole("link", { name: "Back to your app" }));
+  await screen.findByRole("link", { name: "Working · Private" });
+  expect(screen.queryByTitle("Working app")).toBeNull();
+  expect(calls).toBe(1);
+});
+
+it("discards a pending Working capability when selecting Live", async () => {
+  let settle = () => {};
+  let requested = false;
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.post(`/api/projects/${id}/workspace/preview-url`, async () => {
+      requested = true;
+      await pending;
+      return HttpResponse.json({ preview_url: url });
+    }),
+  );
+  mount();
+  try {
+    await screen.findByText("Ready", { exact: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open working app" }),
+    );
+    await waitFor(() => expect(requested).toBe(true));
+    await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+    await screen.findByText("Not published yet");
+    settle();
+    expect(screen.queryByTitle("Working app")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("link", { name: "Working · Private" }),
+    );
+    await screen.findByText("Ready", { exact: true });
+    expect(screen.queryByTitle("Working app")).toBeNull();
   } finally {
     settle();
   }

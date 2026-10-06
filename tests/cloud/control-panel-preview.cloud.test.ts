@@ -84,11 +84,16 @@ describe("dashboard canonical Project preview", () => {
       ).toBeVisible();
       await page.getByRole("link", { name: `Overview ${world.runId}` }).click();
       await browserExpect(
-        page.getByRole("heading", { name: "Development", exact: true }),
+        page.getByRole("heading", { name: "Working", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: "Live · Public" }).click();
+      await browserExpect(
+        page.getByText("Not published yet", { exact: true }),
       ).toBeVisible();
       await browserExpect(
-        page.getByText(/No production release yet/),
-      ).toBeVisible();
+        page.getByRole("button", { name: "Copy live link" }),
+      ).toHaveCount(0);
+      await page.getByRole("link", { name: "Working · Private" }).click();
       const openPreview = page.getByRole("button", {
         name: "Open working app",
       });
@@ -107,7 +112,7 @@ describe("dashboard canonical Project preview", () => {
       expect(ensured).toMatchObject({ workspace: { status: "ready" } });
       await page
         .getByRole("button", {
-          name: "Refresh development status",
+          name: "Refresh working app status",
           exact: true,
         })
         .click();

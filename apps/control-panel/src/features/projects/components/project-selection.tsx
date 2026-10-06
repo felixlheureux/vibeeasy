@@ -62,8 +62,7 @@ export function ProjectSelection({
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Continue working with your connected AI assistant. Ask it to save
-              a checkpoint for durable progress.
+              Continue building your app with your connected AI assistant.
             </p>
             {result.isFetching && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -79,7 +78,7 @@ export function ProjectSelection({
                 <Link
                   to="/projects/$projectId"
                   params={{ projectId }}
-                  activeOptions={{ exact: true }}
+                  activeOptions={{ exact: true, includeSearch: false }}
                   activeProps={{
                     "aria-current": "page",
                   }}

@@ -54,7 +54,13 @@ navigation. These are presentation/failure fixtures, not backend integration.
 `corepack pnpm test:dashboard:local` also exercises Overview → Deployments →
 detail, refresh/deep-link/back/forward, server cursor pagination and current
 production preserved through running/failed next releases at desktop/mobile
-widths. Workspace presentation proof additionally covers 320px and zoom-equivalent
+widths. Overview additionally proves URL-owned Working/Live selection through
+reload/back/forward, unpublished state without a share link, exact confirmed Live
+URL copying, and current Live preserved through running/failed updates. The
+Working embedding fixture exercises the authenticated full-size dashboard route,
+Private labeling, hidden capability and desktop/mobile canvas layout with owned
+HTTP content; actual provider bootstrap/HMR remains the explicit cloud journey.
+Workspace presentation proof additionally covers 320px and zoom-equivalent
 640px reflow, long Unicode Project identity, active-section cues, headings/landmarks,
 route focus, keyboard table access and all three history columns fitting the viewport.
 The shared local/hosted appearance journey proves Light/Dark/System keyboard

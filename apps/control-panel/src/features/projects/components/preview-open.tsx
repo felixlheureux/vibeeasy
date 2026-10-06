@@ -87,7 +87,7 @@ function WorkingAppViewer({
         );
         if (failure instanceof MutationOutcomeUnknown)
           setNotice(
-            "Working app access could not be confirmed. Refresh development status before trying again.",
+            "Working app access could not be confirmed. Refresh working app status before trying again.",
           );
       }
     } finally {
@@ -121,8 +121,8 @@ function WorkingAppViewer({
       </div>
       <p className="text-sm text-muted-foreground">
         {ready
-          ? "Your working app opens privately here. If it cannot load, refresh development status."
-          : "Your working app is available when development is ready. Ask your assistant to start development."}
+          ? "Your working app opens privately here. If it cannot load, refresh working app status."
+          : "Your working app is available while your assistant is working. Ask your assistant to start it."}
       </p>
       {ready && source && (
         <iframe
@@ -134,6 +134,18 @@ function WorkingAppViewer({
           className="h-[32rem] w-full rounded-md border bg-background"
         />
       )}
+      {!source && (
+        <section
+          className="flex min-h-80 items-center justify-center rounded-md border bg-muted/30 p-6 text-center"
+          aria-label="Working app canvas"
+        >
+          <p className="text-sm text-muted-foreground">
+            {busy
+              ? "Opening your working app…"
+              : "Your private working app appears here when opened."}
+          </p>
+        </section>
+      )}
       {notice && (
         <p role="status" className="text-sm">
           {notice}
@@ -143,7 +155,7 @@ function WorkingAppViewer({
         <ReadError
           error={error}
           resource="Working app"
-          retryLabel="Refresh development status before retrying"
+          retryLabel="Refresh working app status before retrying"
           retry={() => {
             void client
               .fetchQuery({

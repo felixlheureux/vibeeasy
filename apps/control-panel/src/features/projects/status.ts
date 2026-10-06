@@ -14,22 +14,22 @@ export const developmentStates = {
   ready: {
     label: "Ready",
     tone: "success",
-    copy: "Development workspace is ready. Open working app to see your latest changes.",
+    copy: "Your working app is ready. Open it to see your latest changes.",
   },
   cold: {
     label: "Asleep",
     tone: "neutral",
-    copy: "Development workspace is asleep. Ask your assistant to start development before opening a preview.",
+    copy: "Your working app is asleep. Ask your assistant to start it.",
   },
   stopped: {
     label: "Stopped",
     tone: "neutral",
-    copy: "Development workspace is stopped. Ask your assistant to start development before opening a preview.",
+    copy: "Your working app is stopped. Ask your assistant to start it.",
   },
   unknown: {
     label: "Unavailable",
     tone: "danger",
-    copy: "Development status is unavailable. Refresh or ask your assistant to inspect it.",
+    copy: "Working app status is unavailable. Refresh or ask your assistant to inspect it.",
   },
 } as const satisfies Readonly<
   Record<

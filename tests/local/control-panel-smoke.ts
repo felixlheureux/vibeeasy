@@ -262,28 +262,65 @@ async function reviewDeployments(page: Page, projectId: string) {
         (dark) => document.documentElement.classList.toggle("dark", dark),
         viewport.dark,
       );
+      await expect(
+        page.getByRole("link", { name: "Working · Private" }),
+      ).toHaveAttribute("aria-current", "page");
+      await page.getByRole("link", { name: "Live · Public" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(
+        new URL(`/projects/${publicId}?app=live`, dashboardUrl).href,
+      );
+      await page.reload();
+      await expect(
+        page.getByRole("link", { name: "Live · Public" }),
+      ).toHaveAttribute("aria-current", "page");
       const current = page.getByRole("region", {
-        name: "Current production",
+        name: "Live",
         exact: true,
       });
-      await expect(current.getByText("Live", { exact: true })).toBeVisible();
+      await expect(current.getByText("Public", { exact: true })).toBeVisible();
+      const liveLink = current.getByRole("link", { name: "Open live app" });
+      const liveUrl = await liveLink.getAttribute("href");
+      if (!liveUrl) throw new Error("Missing confirmed Live URL");
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      await current.getByRole("button", { name: "Copy live link" }).click();
       await expect(
-        current.getByRole("link", { name: formatDeploymentId(currentId) }),
+        current.getByText("Live link copied. Ready to share."),
+      ).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        liveUrl,
+      );
+      await expect(
+        current.getByRole("link", { name: "Open live app" }),
+      ).toHaveAttribute("rel", "noopener noreferrer");
+      const desired = page.getByRole("complementary", {
+        name: "App update",
+        exact: true,
+      });
+      await expect(
+        desired.getByText("Update failed", { exact: true }),
       ).toBeVisible();
       await expect(
-        current.getByRole("link", { name: "Open production" }),
-      ).toHaveAttribute("rel", "noopener noreferrer");
-      const desired = page.getByRole("region", {
-        name: "Desired release",
-        exact: true,
-      });
-      await expect(desired.getByText("Failed", { exact: true })).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Refresh production", exact: true }),
+        page.getByRole("button", { name: "Refresh live app", exact: true }),
       ).toBeEnabled();
+      expect(
+        await page
+          .getByRole("region", { name: "Your app", exact: true })
+          .innerText(),
+      ).not.toMatch(/Preview|Development|Production|Checkpoint|HMR/);
+      await page.goBack();
+      await expect(
+        page.getByRole("link", { name: "Working · Private" }),
+      ).toHaveAttribute("aria-current", "page");
+      await page.goForward();
+      await expect(
+        page.getByRole("link", { name: "Live · Public" }),
+      ).toHaveAttribute("aria-current", "page");
       await reviewWorkspaceLayout(page, "Overview", viewport.dark);
       await page.screenshot({
-        path: `/tmp/vibeeasy-257-overview-${viewport.width}-${viewport.dark ? "dark" : "light"}.png`,
+        path: `/tmp/vibeeasy-262-live-${viewport.width}-${viewport.dark ? "dark" : "light"}.png`,
         fullPage: true,
       });
       await db
@@ -291,31 +328,33 @@ async function reviewDeployments(page: Page, projectId: string) {
         .set({ status: "building" })
         .where(eq(schema.deployments.id, desiredId));
       await page
-        .getByRole("button", { name: "Refresh production", exact: true })
+        .getByRole("button", { name: "Refresh live app", exact: true })
         .click();
       await expect(
-        desired.getByText("Releasing", { exact: true }),
+        desired.getByText("Updating", { exact: true }),
       ).toBeVisible();
-      await expect(current.getByText("Live", { exact: true })).toBeVisible();
+      await expect(current.getByText("Public", { exact: true })).toBeVisible();
       await db
         .update(schema.deployments)
         .set({ status: "failed" })
         .where(eq(schema.deployments.id, desiredId));
       await page
-        .getByRole("button", { name: "Refresh production", exact: true })
+        .getByRole("button", { name: "Refresh live app", exact: true })
         .click();
-      await expect(desired.getByText("Failed", { exact: true })).toBeVisible();
+      await expect(
+        desired.getByText("Update failed", { exact: true }),
+      ).toBeVisible();
       await db
         .update(schema.deployments)
         .set({ status: "reconciling" })
         .where(eq(schema.deployments.id, desiredId));
       await page
-        .getByRole("button", { name: "Refresh production", exact: true })
+        .getByRole("button", { name: "Refresh live app", exact: true })
         .click();
       await expect(
-        desired.getByText("Confirming outcome", { exact: true }),
+        desired.getByText("Updating", { exact: true }),
       ).toBeVisible();
-      await expect(current.getByText("Live", { exact: true })).toBeVisible();
+      await expect(current.getByText("Public", { exact: true })).toBeVisible();
       await db
         .update(schema.deployments)
         .set({ status: "failed" })
@@ -862,9 +901,16 @@ try {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Development", exact: true }),
+    page.getByRole("heading", { name: "Working", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/No production release yet/)).toBeVisible();
+  await page.getByRole("link", { name: "Live · Public" }).click();
+  await expect(
+    page.getByText("Not published yet", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Copy live link" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Working · Private" }).click();
   await expect(
     page.getByRole("button", { name: "Open working app" }),
   ).toBeVisible();
@@ -899,6 +945,14 @@ try {
     throw new Error("Project selection lost public identity");
   await page.reload();
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole("link", { name: "Live · Public" }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(
+    page.getByRole("link", { name: "Working · Private" }),
+  ).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(page.getByLabel("Search Projects")).toHaveValue(
     "Read fixture 00",
@@ -958,7 +1012,7 @@ try {
     });
     await expect(previewAction).toBeDisabled();
     const refreshAction = page.getByRole("button", {
-      name: "Refresh development status",
+      name: "Refresh working app status",
       exact: true,
     });
     await refreshAction.focus();
@@ -970,7 +1024,7 @@ try {
     ).not.toBe("none");
     for (const name of [
       "Open working app",
-      "Refresh development status",
+      "Refresh working app status",
       "Overview",
     ]) {
       const action =
@@ -1026,7 +1080,7 @@ try {
   expect(coldPreview.status()).toBe(503);
   expect((await coldPreview.json()).code).toBe("workspace.unavailable");
   await page
-    .getByRole("button", { name: "Refresh development status", exact: true })
+    .getByRole("button", { name: "Refresh working app status", exact: true })
     .click();
   await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
   // Controlled stale browser observation only; capability rejection remains the real BFF/Platform path.
@@ -1101,7 +1155,7 @@ try {
         try {
           await page
             .getByRole("button", {
-              name: "Refresh development status",
+              name: "Refresh working app status",
               exact: true,
             })
             .click();
@@ -1190,11 +1244,11 @@ try {
   }
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page
-    .getByRole("button", { name: "Refresh development status", exact: true })
+    .getByRole("button", { name: "Refresh working app status", exact: true })
     .click();
   await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText(
-    "Development status could not be loaded. Try again.",
+    "Working app status could not be loaded. Try again.",
   );
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
