@@ -3,13 +3,13 @@
 **Status:** Queued — final Phase-K control-panel slice.
 **Priority:** P0
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)
-**Depends on:** [103 — Control Panel Project Settings and Recovery UX](103-control-panel-lifecycle-and-recovery.md).
+**Depends on:** [256 — Control Panel Deployment Controls and Live Release UX](256-control-panel-deployment-controls-live-release-ux.md).
 
 ## Task-size gate — must pass before implementation
 
 ~~~text
 [x] one outcome:
-    make the completed Overview / Deployments / Settings workspace
+    make the completed Overview / Deployments workspace
     visually coherent, responsive, accessible, and beta-ready
 [x] presentation/accessibility only unless a concrete defect requires a narrow fix
 [x] no new backend/product semantics
@@ -31,7 +31,7 @@ Expected Project workspace:
 Project header / stable route identity
 → Overview
 → Deployments
-→ Settings
+→ Project detail
 
 Overview
 → Project lifecycle summary
@@ -43,10 +43,6 @@ Deployments
 → deployment detail + fixed steps
 → Task-256 controls only when server-authorized
 
-Settings
-→ rename
-→ archive/reopen
-→ safe recovery guidance
 ~~~
 
 This task reviews the landed implementation; it does not invent missing product features.
@@ -84,8 +80,7 @@ References:
 - breadcrumb and subsection navigation do not duplicate the same back affordance
 - Overview answers: what is running, can I preview, what needs attention?
 - Deployments answers: what is releasing, what happened, can I safely intervene?
-- Settings answers: how do I rename/archive/reopen this Project?
-- current production is visually stronger than latest history
+- - current production is visually stronger than latest history
 - loading skeletons never imply success/state
 - empty/search-empty/error/unknown states remain distinct
 - semantic status always has visible text
@@ -114,7 +109,7 @@ Use existing shadcn primitives/variants first. No design-system replacement.
 
 # Goal
 
-Ship one polished, coherent Project workspace across Overview, Deployments and Settings that feels intentional on desktop and mobile while preserving all server-truth and safety semantics from the Phase-K feature tasks.
+Ship one polished, coherent Project workspace across Overview and Deployments that feels intentional on desktop and mobile while preserving all server-truth and safety semantics from the Phase-K feature tasks.
 
 ## Why now
 
@@ -131,18 +126,17 @@ docs/testing.md
 tasks/33-control-panel-mvp.md
 tasks/102-control-panel-deployments.md
 tasks/256-control-panel-deployment-controls-live-release-ux.md
-tasks/103-control-panel-lifecycle-and-recovery.md
 tasks/170-dashboard-01-authenticated-shell.md
 tasks/186-dashboard-ux-coherence-polish.md
 tasks/249-semantic-status-system.md
-current Project routes/components after 102/103/256
+current Project routes/components after Tasks 102/256
 ~~~
 
 ## Locked decisions
 
 ~~~text
 - no backend/public contract changes for visual polish
-- Project subsections are Overview / Deployments / Settings only
+- Project subsections are Overview / Deployments only
 - no manual Deploy
 - no raw logs/provider console
 - no new design system
@@ -159,7 +153,7 @@ Expected:
 
 ~~~text
 Project detail shell/layout
-Overview/Deployments/Settings hierarchy and spacing
+Overview/Deployments hierarchy and spacing
 responsive visibility/column decisions
 representative loading/empty/error/action compositions
 focused accessibility/visual-behavior corrections
@@ -179,14 +173,13 @@ DESKTOP 1280–1440
 - Project header/subnav read as one workspace
 - Overview has clear Development + Production hierarchy
 - Deployments avoids nested-card clutter
-- Settings lifecycle actions are clear but restrained
-
+- 
 MOBILE 375px
 - no page-level horizontal overflow
 - subsection navigation remains reachable
 - primary actions fit/wrap
 - tables keep essential identity/status/date
-- dialogs/forms fit viewport
+- existing controls fit viewport
 - long Unicode Project names remain readable
 
 KEYBOARD / ACCESSIBILITY
@@ -194,7 +187,7 @@ KEYBOARD / ACCESSIBILITY
 - named navigation regions
 - active subsection indicated beyond color
 - visible focus
-- dialogs restore focus
+- interactive controls preserve logical focus
 - mutation errors announced without focus theft
 - status meaning survives without color
 
@@ -204,9 +197,8 @@ STATE QUALITY
 - failed next release with prior current live
 - reconciling/unknown
 - no deployment yet
-- archived Project
-- settings validation/conflict
-- expired session
+- representative Project state
+- - expired session
 ~~~
 
 ## Implementation playbook
@@ -241,7 +233,7 @@ If the Phase-K code is already deployed to development, run the existing deploye
 
 # Acceptance criteria
 
-- [ ] Overview / Deployments / Settings share one coherent Project workspace shell;
+- [ ] Overview / Deployments share one coherent Project workspace shell;
 - [ ] current/live production is immediately distinguishable from desired/in-progress/history;
 - [ ] desktop and 375px layouts are clean with no duplicate mobile implementation or page overflow;
 - [ ] loading/empty/error/reconciling/archived states are visually truthful and consistent;
@@ -259,7 +251,7 @@ Stop when Phase K looks and behaves like one intentional product surface. Do not
 No analytics dashboard
 No provider logs console
 No embedded IDE/chat
-No billing/team administration
+No lifecycle/settings expansion
 No custom domains
 No design-system replacement
 ~~~
@@ -277,7 +269,7 @@ Visual audit:
 Accessibility:
 - keyboard/focus:
 - headings/nav:
-- dialogs/forms/status:
+- existing controls/status:
 Browser evidence:
 - desktop:
 - mobile:
