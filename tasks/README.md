@@ -498,9 +498,9 @@ Parent: [`33-control-panel-mvp.md`](33-control-panel-mvp.md) — do not assign d
 Tasks 159–163, 99–101 and 157–158 are already complete. Task 98 and parent 32 are complete. Task 102 is complete: Project Overview/Deployments routes, read-only production/history/detail, scoped cancellation and local Chromium/PostgreSQL proof passed without deployment. Next execute Task 256. Phase K order:
 
 1. [x] [`102-control-panel-deployments.md`](102-control-panel-deployments.md) — complete; Project workspace information architecture, truthful production overview, bounded history and six-step detail with focused and real local Chromium/PostgreSQL proof; no deployment or controls.
-2. [`256-control-panel-deployment-controls-live-release-ux.md`](256-control-panel-deployment-controls-live-release-ux.md) — adaptive live release observation and server-authorized retry/cancel with inspect-first mutation recovery.
-3. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — Router-owned Settings with TanStack Form rename, archive/reopen and closed safe recovery mapping.
-4. [`257-phase-k-project-workspace-ux-coherence.md`](257-phase-k-project-workspace-ux-coherence.md) — final visual, responsive and accessibility coherence across Overview / Deployments / Settings.
+2. [`256-control-panel-deployment-controls-live-release-ux.md`](256-control-panel-deployment-controls-live-release-ux.md) — in flight; keep only the explicitly accepted live-release UX scope and do not add unrequested controls or retry behavior.
+3. [`103-control-panel-lifecycle-and-recovery.md`](103-control-panel-lifecycle-and-recovery.md) — **superseded**; lifecycle/settings UI is out of scope for Phase K.
+4. [`257-phase-k-project-workspace-ux-coherence.md`](257-phase-k-project-workspace-ux-coherence.md) — final visual, responsive and accessibility coherence across the existing Overview / Deployments surfaces only.
 
 Required Phase-K order:
 
@@ -508,12 +508,11 @@ Required Phase-K order:
 98 completes
 → 102
 → 256
-→ 103
 → 257
 → close 33
 ```
 
-UX direction is intentionally Project-centered rather than one long detail page: `/projects/:projectId` is Overview, Deployments has its own Router-owned subsection/history/detail, and Settings is added only when Task 103 exists. Preserve the Vega/dashboard-01 design language, Task-249 status semantics, current auth/query/preview boundaries and server-owned product truth. Do not add fake metrics, raw provider consoles, embedded IDE/chat, manual Deploy, or a second mobile UI.
+UX direction is intentionally Project-centered rather than one long detail page: `/projects/:projectId` is Overview, Deployments has its own Router-owned subsection/history/detail, Task 103 is superseded; do not add a Settings/lifecycle surface in Phase K. Preserve the Vega/dashboard-01 design language, Task-249 status semantics, current auth/query/preview boundaries and server-owned product truth. Do not add fake metrics, raw provider consoles, embedded IDE/chat, manual Deploy, or a second mobile UI.
 
 ## Phase L — Maintenance and reconciliation
 
