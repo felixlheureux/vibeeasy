@@ -6,7 +6,7 @@
 
 **Parent:** [16 — Sentry Closed-Beta Observability](16-sentry-and-otel-export.md)
 
-**Depends on:** [259 — Atomic Multi-Edit workspace.edit](259-workspace-edit-atomic-multi-edit.md), completed private-observability simplification Tasks 147–149, and the final deployed Auth/Platform topology.
+**Depends on:** [264 — Working-App HMR Status Bridge](264-working-app-hmr-status-bridge.md), completed private-observability simplification Tasks 147–149, and the final deployed Auth/Platform topology.
 
 **Successor:** [112 — Control Panel Sentry and Privacy](112-control-panel-observability-and-privacy.md).
 
