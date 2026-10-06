@@ -1,6 +1,6 @@
 # Task 257 — Phase K Project Workspace UX Coherence and Acceptance
 
-**Status:** Presentation acceptance complete — 2026-10-06; human-requested appearance selector follow-up in progress.
+**Status:** Complete — 2026-10-06, including the human-requested appearance selector and dashboard deployment.
 **Priority:** P0
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)
 **Depends on:** [256 — Control Panel Deployment Controls and Live Release UX](256-control-panel-deployment-controls-live-release-ux.md).
@@ -365,3 +365,34 @@ requested dashboard deployment; its exact rollout evidence is appended below.
 Follow-ups intentionally not done: deployment controls, lifecycle/settings, analytics,
 logs, teams, billing, domains, provider changes or observability. Phase K and parent
 33 are complete for the approved observation scope; Task 104 in Phase L follows.
+
+
+## Appearance follow-up and dashboard deployment — 2026-10-06
+
+The human requested visible Light, Dark and System choices after the presentation
+work. The sidebar account footer now exposes an Appearance fieldset on desktop
+and mobile. System is the default; the existing pinned next-themes 0.4.6 provider
+owns local persistence, system changes and cross-tab synchronization. Selection
+uses the existing Button primitive, preserves keyboard focus and exposes pressed
+state. This is browser appearance preference, not Project lifecycle/settings or
+new backend state.
+
+Reviewed the official next-themes README and pinned source. Its CSR effects own
+application of the theme; its SSR bootstrap script is inert for this CSR dashboard
+under the existing self-only CSP. CSS owns color-scheme. No CSP relaxation or
+parallel theme store was added.
+
+Focused validation passed: 112 dashboard tests, dashboard typecheck/build,
+architecture/docs checks and the real local dashboard journey. The shared local
+and hosted browser proof covers all three choices, reload persistence, live OS
+changes, explicit preference override, cross-tab updates, keyboard focus and
+375px mobile drawer behavior. The hosted cloud dashboard smoke passed (1 test),
+including existing authentication/session trust checks. The earlier full gate
+passed 26 tasks and 1,552 tests before this follow-up; at the human's explicit
+request it was not repeated for the selector change.
+
+Only dash-dev was deployed at https://dash.vibeeasy.dev. The final dashboard
+version is `75300349-da8b-40cd-83f7-128f4d55c001`, superseding the initial
+presentation rollout `ba1dba37-d8ce-435e-8046-1887e154c525`. Platform code was
+unchanged and needed no deployment. Hosted entry/assets were checked against the
+built dashboard; focused hosted browser acceptance passed after the final rollout.

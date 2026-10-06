@@ -38,6 +38,7 @@ for (const asset of output) {
 for (const name of [
   "vibeeasy-logo.webp",
   "vibe-easy-logo-text.webp",
+  "vibe-easy-logo-text-dark.webp",
   "favicon.svg",
 ]) {
   const canonical = await readFile(

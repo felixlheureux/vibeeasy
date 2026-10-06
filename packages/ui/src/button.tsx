@@ -8,7 +8,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary bg-[image:var(--button-brand-gradient)] text-primary-foreground hover:bg-[image:var(--button-brand-gradient-hover)]",
+          "bg-primary bg-[image:var(--button-brand-gradient)] text-white hover:bg-[image:var(--button-brand-gradient-hover)]",
         outline:
           "border-border bg-background shadow-xs hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
