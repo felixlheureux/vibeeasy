@@ -7,6 +7,7 @@ import {
 import { ControlPanelIdentitySchema } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
+import { reviewDashboardAppearance } from "./dashboard-appearance.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 
 const config = cloudTestConfig();
@@ -94,6 +95,8 @@ describe("dashboard browser session", () => {
         page.getByRole("heading", { name: "Projects", exact: true }),
       ).toBeVisible();
       expect(documents).toBe(0);
+      await reviewDashboardAppearance(page);
+      const appearanceDocuments = documents;
       expect(new URL(page.url()).origin).toBe(new URL(dashboardUrl).origin);
 
       const identity = await page.request.get(
@@ -150,7 +153,7 @@ describe("dashboard browser session", () => {
           )
         ).status(),
       ).toBe(401);
-      expect(documents).toBe(0);
+      expect(documents).toBe(appearanceDocuments);
       await page.close();
     });
   });

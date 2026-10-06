@@ -54,7 +54,13 @@ navigation. These are presentation/failure fixtures, not backend integration.
 `corepack pnpm test:dashboard:local` also exercises Overview → Deployments →
 detail, refresh/deep-link/back/forward, server cursor pagination and current
 production preserved through running/failed next releases at desktop/mobile
-widths. Owned PostgreSQL metadata fixtures use actual dashboard BFF, Platform
+widths. Workspace presentation proof additionally covers 320px and zoom-equivalent
+640px reflow, long Unicode Project identity, active-section cues, headings/landmarks,
+route focus, keyboard table access and all three history columns fitting the viewport.
+The shared local/hosted appearance journey proves Light/Dark/System keyboard
+selection, persistence across reload, cross-tab synchronization, live system
+changes, explicit preference overriding the system and mobile drawer access.
+Owned PostgreSQL metadata fixtures use actual dashboard BFF, Platform
 DeploymentService and authorization reads; they create no source archives,
 Workflow, build compute or production provider resources. Exact fixture rows and
 Project pointers are removed before account cleanup. This is read-surface proof,

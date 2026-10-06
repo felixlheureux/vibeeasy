@@ -2,6 +2,7 @@ import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
 import { CirclePlusIcon, FolderIcon, HelpCircleIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
+import { ThemeChoice } from "@/components/shell/theme-choice";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -100,13 +101,16 @@ export function DashboardLayout(props: {
     </nav>
   );
   const accountActions = (
-    <nav aria-label="Account">
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SignOutButton />
-        </SidebarMenuItem>
-      </SidebarMenu>
-    </nav>
+    <>
+      <ThemeChoice />
+      <nav aria-label="Account">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SignOutButton />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </nav>
+    </>
   );
   const header = detail ? (
     <nav

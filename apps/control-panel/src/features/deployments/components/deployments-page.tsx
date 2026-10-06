@@ -62,6 +62,7 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
         {deployments.length > 0 && (
           <div className="overflow-hidden rounded-lg border">
             <Table
+              className="table-fixed"
               containerProps={{
                 role: "region",
                 "aria-label": "Deployment history table",
@@ -75,23 +76,22 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
               </TableCaption>
               <TableHeader className="bg-muted">
                 <TableRow>
-                  <TableHead scope="col">Deployment</TableHead>
+                  <TableHead scope="col" className="w-2/5 sm:w-1/2">
+                    Deployment
+                  </TableHead>
                   <TableHead scope="col">Status</TableHead>
-                  <TableHead scope="col">Release role</TableHead>
                   <TableHead scope="col">Created</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {deployments.map((deployment) => (
-                  <TableRow key={deployment.id}>
-                    <TableCell>
+                  <TableRow
+                    key={deployment.id}
+                    className="focus-within:bg-muted/50"
+                  >
+                    <TableCell className="whitespace-normal align-top py-3">
                       <ReleaseLink deployment={deployment} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge {...releaseStates[deployment.status]} />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="mt-2 flex flex-wrap gap-2">
                         {deployment.current && (
                           <StatusBadge tone="success" label="Current" />
                         )}
@@ -105,7 +105,10 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="whitespace-normal align-top py-3">
+                      <StatusBadge {...releaseStates[deployment.status]} />
+                    </TableCell>
+                    <TableCell className="whitespace-normal align-top py-3 text-muted-foreground">
                       <DeploymentDate value={deployment.created_at} />
                     </TableCell>
                   </TableRow>

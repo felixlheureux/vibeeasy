@@ -12,6 +12,14 @@ The pathless `_dashboard` route mounts the private layout across `/`, `/getting-
 
 `app/dashboard-layout.tsx` supplies route-aware navigation, header/breadcrumb and native POST sign-out to the slot-based presenters in `components/shell/`. Presenters own the official Base Vega dashboard-01 sidebar/inset/header composition and import no feature implementation. The content region supplies one main landmark and skip target. Successful pathname changes close mobile navigation and focus content; data refresh does not steal focus. Child route failures recover inside the content region without resetting every query or removing navigation. Public/session/root fallbacks continue using the independent public frame. See [Task 169](../tasks/169-dashboard-01-adaptation-plan.md) for the adaptation rationale.
 
+The sidebar footer provides Light / Dark / System appearance choices, defaulting
+to System. `next-themes` owns persistence and system/cross-tab changes; localStorage
+contains only the non-sensitive `vibeeasy-appearance` preference, never private
+product/auth state. The app provider applies the class theme across routes and
+session changes. This client-rendered SPA makes the library's SSR bootstrap script
+inert through its supported script props; its effects apply the theme without
+loosening the dashboard's self-only CSP. Dashboard CSS owns browser color-scheme.
+
 The user requested a white main content canvas and grey sidebar. The shared Sidebar uses the existing card surface for the inset and background surface for the sidebar, surrounding canvas and mobile drawer. Keep this design direction and dashboard-01's sidebar/inset/header arrangement; contextual composition and responsive improvements follow the customization guideline below.
 
 
@@ -44,6 +52,15 @@ owns the interval. There is no Deploy action, retry/cancel control, raw log or
 provider identifier presentation; controls are deferred pending public
 server-owned eligibility.
 Status labels/tones remain owned by the deployment feature and shared StatusBadge.
+Current production has the strongest summary heading and a visible Live label;
+desired/latest sections remain subordinate. Active subsection links have a visible
+underline and `aria-current`, with the same identity/header across all three routes.
+History uses one responsive three-column table: release identity and role together,
+status, and creation date. Full IDs and dates wrap so essential fields remain
+readable on narrow screens; the labelled keyboard-scrollable container remains a
+fallback. Detail separates release metadata from the six-step list without another
+nested card. Long Project names/slugs wrap within the workspace. Presentation does
+not infer state, introduce controls, or change refresh/focus semantics.
 
 The dashboard Worker explicitly maps only production/history/detail GETs to
 Platform REST. It forwards session cookies and cancellation, streams bounded
@@ -303,7 +320,8 @@ Root commands must actually include the new deterministic tests/checks and produ
 → 161 (developer startup + preset/Form corrections) → 160 (data/errors/cache isolation)
 → 100 → 158 → 157 → 101
 → Task-35 development-only cross-assistant/mobile acceptance
-→ production D1/deployment → 102 → 103
+→ production D1/deployment → 102 → 256 (live refresh) → 257
+Task 103 is superseded; Phase K has no Settings/lifecycle UI.
 ```
 
 Before changes, identify the state/contract owner, reuse the existing library, and review the relevant consumers. Routine UI adaptations follow the customization guideline; changing the chosen preset, brand direction or requested layout needs user direction. Do not reopen D1/process/auth topology to implement frontend conventions. [local-development.md](local-development.md) owns verified startup instructions.

@@ -1,6 +1,6 @@
 # Task 257 — Phase K Project Workspace UX Coherence and Acceptance
 
-**Status:** Queued — final Phase-K control-panel slice.
+**Status:** Presentation acceptance complete — 2026-10-06; human-requested appearance selector follow-up in progress.
 **Priority:** P0
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)
 **Depends on:** [256 — Control Panel Deployment Controls and Live Release UX](256-control-panel-deployment-controls-live-release-ux.md).
@@ -23,7 +23,7 @@
 
 ## A. Current authoritative path
 
-This task starts only after Tasks 102, 256 (live refresh scope) and 103 are implemented. Task-256 retry/cancel controls were deferred by the user on 2026-10-06 and are not required or authorized here.
+This task starts after completed Tasks 102 and 256 (live refresh scope). Task 103 is superseded; lifecycle/settings UI is excluded. Task-256 retry/cancel controls were deferred by the user on 2026-10-06 and are not required or authorized here.
 
 Expected Project workspace:
 
@@ -31,7 +31,7 @@ Expected Project workspace:
 Project header / stable route identity
 → Overview
 → Deployments
-→ Project detail
+→ Deployment detail
 
 Overview
 → Project lifecycle summary
@@ -62,7 +62,7 @@ dense data only where useful
 good whitespace around decisions/actions
 consistent loading/empty/error states
 responsive layout without a second mobile UI
-lifecycle actions easy to find but not over-prominent
+existing actions easy to find but not over-prominent
 ~~~
 
 Do not copy another product visually. Use external products only as information-architecture references. Vercel separates Project Overview from Deployments, and Render's current Deploys view separates live deploy/history/rollout state.
@@ -79,8 +79,8 @@ References:
 - Project identity/header is stable across sub-routes
 - breadcrumb and subsection navigation do not duplicate the same back affordance
 - Overview answers: what is running, can I preview, what needs attention?
-- Deployments answers: what is releasing, what happened, can I safely intervene?
-- - current production is visually stronger than latest history
+- Deployments answers: what is releasing, what happened, what needs attention?
+- current production is visually stronger than latest history
 - loading skeletons never imply success/state
 - empty/search-empty/error/unknown states remain distinct
 - semantic status always has visible text
@@ -97,8 +97,7 @@ Follow docs/control-panel-frontend.md:
 ~~~text
 Router owns subsection URLs
 Query owns server state
-TanStack Form owns rename input
-React local state owns dialogs only
+No new forms or dialogs are required
 shared UI owns repeated visual treatment
 features own product meaning
 ~~~
@@ -173,7 +172,7 @@ DESKTOP 1280–1440
 - Project header/subnav read as one workspace
 - Overview has clear Development + Production hierarchy
 - Deployments avoids nested-card clutter
-- 
+
 MOBILE 375px
 - no page-level horizontal overflow
 - subsection navigation remains reachable
@@ -198,7 +197,7 @@ STATE QUALITY
 - reconciling/unknown
 - no deployment yet
 - representative Project state
-- - expired session
+- expired session
 ~~~
 
 ## Implementation playbook
@@ -233,13 +232,13 @@ If the Phase-K code is already deployed to development, run the existing deploye
 
 # Acceptance criteria
 
-- [ ] Overview / Deployments share one coherent Project workspace shell;
-- [ ] current/live production is immediately distinguishable from desired/in-progress/history;
-- [ ] desktop and 375px layouts are clean with no duplicate mobile implementation or page overflow;
-- [ ] loading/empty/error/reconciling states are visually truthful and consistent;
-- [ ] keyboard/focus/heading/navigation/dialog behavior is accessible;
-- [ ] no unsupported controls, fake metrics, raw internals or manual Deploy appear;
-- [ ] private visual review plus real-browser/full deterministic gates pass.
+- [x] Overview / Deployments share one coherent Project workspace shell;
+- [x] current/live production is immediately distinguishable from desired/in-progress/history;
+- [x] desktop and 375px layouts are clean with no duplicate mobile implementation or page overflow;
+- [x] loading/empty/error/reconciling states are visually truthful and consistent;
+- [x] keyboard/focus/heading/navigation/dialog behavior is accessible;
+- [x] no unsupported controls, fake metrics, raw internals or manual Deploy appear;
+- [x] private visual review plus real-browser/full deterministic gates pass.
 
 # Stop condition
 
@@ -279,3 +278,90 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Implementation and acceptance — 2026-10-06
+
+Implemented:
+- Preserved the shared Project identity/header, Overview/Deployments routes and
+  Vega dashboard-01 shell. Active section links now have a visible underline,
+  stronger text and `aria-current`; long names/slugs wrap within their container.
+- Current production has the strongest summary heading and Live badge, with a
+  proper isolated Open production link/button. Desired/latest remain subordinate.
+- One three-column history table groups identity and release role, then status
+  and date. Full IDs/dates wrap so all essential columns fit narrow viewports.
+  The labelled keyboard-scrollable container remains available as a fallback.
+- Detail separates release metadata from the fixed six-step list with quiet
+  dividers rather than another bordered card.
+
+Visual audit:
+- Hierarchy: reviewed Overview, history and detail together; current production
+  remains distinct through running, failed and reconciling next releases.
+- Responsive: actual Chromium at 1280×720, 375×812, 320×812 and 640×360
+  zoom-equivalent reflow; long Unicode/emoji Project names retain readable full
+  text and all three history columns fit without page-level overflow.
+- Repeated ownership: existing feature components, Button, Table and StatusBadge;
+  no new primitive, token, mobile renderer, theme or product-state abstraction.
+
+Accessibility:
+- Existing pathname-driven main focus and keyboard navigation are preserved;
+  subsection navigation, history links, deep links/reload/back/forward, and
+  labelled table-region keyboard focus passed. Refresh keeps existing semantics.
+- One main landmark and one Project h1 across the routes; ordered h2/h3 sections
+  and visible status labels. Active subsection has a non-colour underline cue.
+- Light/dark 375px workspace proof includes actual dark setup after document
+  reloads; existing semantic-token measurements meet text contrast 4.5:1 and
+  border/fill 3:1. No comprehensive WCAG/native-mobile claim is made.
+
+Browser evidence:
+- Extended the existing real dashboard/BFF/Platform/Auth/PostgreSQL journey with
+  owned metadata fixtures, long Project identity, headings/navigation/focus,
+  table fit and reconciling/current preservation. Existing auth/session expiry,
+  account isolation, loading/error/empty, preview and status proofs remain intact.
+- Release fixtures create no provider resources or effects; original Project
+  name/pointers and exact fixture rows are cleaned in finally before account
+  cleanup. Local services were stopped before the repository gate.
+- Private screenshots in `/tmp/vibeeasy-257-{overview,history,detail}-*.png`
+  were inspected; assertions use DOM/state/real network evidence, not snapshots.
+- First browser run caught the CSS selector not matching `aria-current="page"`;
+  corrected it. Visual review then removed inherited side/top tab borders and
+  corrected dark-theme setup after reloads. Final unchanged-deadline smoke passed;
+  no retry, timeout, provider or test-scheduling policy was weakened.
+
+Tests:
+- Dashboard typecheck, 111 tests and production build: passed (existing bundle
+  size warning remains).
+- Architecture and docs checks: passed.
+- `DATABASE_URL=<canonical local database> corepack pnpm test:dashboard:local`:
+  final run passed, with owned fixture cleanup.
+- `corepack pnpm check`: 26/26 tasks, 1,552 tests, production builds/typechecks,
+  PostgreSQL/workerd, live-D1 and static gates passed.
+- `git diff --check`: passed.
+
+Research:
+- Reviewed current [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html),
+  [focus order](https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html) and
+  [shadcn dashboard blocks](https://ui.shadcn.com/blocks?category=dashboard),
+  plus installed Button/Table source. No dependency/provider API changed.
+- Deployment uses the dashboard-local pinned Wrangler 4.136.2 (root validation uses 4.147.0) and the existing generated-config/build
+  sequence. Checked current [Workers commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/)
+  and [Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/) docs;
+  no framework migration or new deployment infrastructure is introduced.
+
+Engineering ownership: validated scoped Query/Router → existing feature presenters;
+PostgreSQL/public schemas retain state authority. No mutation, concurrency/retry,
+unknown-outcome, auth, preview, polling or provider semantics changed. IDs/names are
+untrusted text; no new output allocations or credentials enter the UI.
+
+Docs impact: updated frontend presentation/ownership and browser-proof descriptions
+in `docs/control-panel-frontend.md` and `docs/testing.md`. Reconciled committed merge
+markers and stale Task-103 next-task/Settings claims in active queue/parent/successor
+context; preserved completed feature evidence and the explicit controls deferral.
+
+Deviations: Task 103 is superseded, despite stale task prerequisites. No forms,
+dialogs or lifecycle actions were needed or authorized. The human subsequently
+requested dashboard deployment; its exact rollout evidence is appended below.
+
+Follow-ups intentionally not done: deployment controls, lifecycle/settings, analytics,
+logs, teams, billing, domains, provider changes or observability. Phase K and parent
+33 are complete for the approved observation scope; Task 104 in Phase L follows.

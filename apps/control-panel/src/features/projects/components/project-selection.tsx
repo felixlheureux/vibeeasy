@@ -38,7 +38,7 @@ export function ProjectSelection({
             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
               <div className="min-w-0 w-full flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="min-w-0 break-words text-2xl font-semibold">
+                  <h1 className="min-w-0 [overflow-wrap:anywhere] text-2xl font-semibold">
                     {result.data.name}
                   </h1>
                   <StatusBadge
@@ -47,7 +47,7 @@ export function ProjectSelection({
                     ]}
                   />
                 </div>
-                <p className="break-words text-sm text-muted-foreground">
+                <p className="[overflow-wrap:anywhere] text-sm text-muted-foreground">
                   {result.data.slug}
                 </p>
               </div>
@@ -71,12 +71,10 @@ export function ProjectSelection({
               </p>
             )}
           </header>
-          <nav
-            aria-label="Project sections"
-            className="flex gap-2 border-b pb-3"
-          >
+          <nav aria-label="Project sections" className="flex gap-2 border-b">
             <Button
               variant="ghost"
+              className="h-11 rounded-none border-0 border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold"
               render={
                 <Link
                   to="/projects/$projectId"
@@ -84,7 +82,6 @@ export function ProjectSelection({
                   activeOptions={{ exact: true }}
                   activeProps={{
                     "aria-current": "page",
-                    className: "bg-muted",
                   }}
                 />
               }
@@ -93,13 +90,13 @@ export function ProjectSelection({
             </Button>
             <Button
               variant="ghost"
+              className="h-11 rounded-none border-0 border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold"
               render={
                 <Link
                   to="/projects/$projectId/deployments"
                   params={{ projectId }}
                   activeProps={{
                     "aria-current": "page",
-                    className: "bg-muted",
                   }}
                 />
               }

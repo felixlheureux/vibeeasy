@@ -13,6 +13,7 @@ import {
 } from "@vibeeasy/contracts";
 import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
+import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -111,12 +112,63 @@ async function reviewOnboarding(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
+// Objective workspace presentation proof over actual BFF/Platform/PostgreSQL reads.
+async function reviewWorkspaceLayout(
+  page: Page,
+  section: "Overview" | "Deployments",
+  dark = false,
+) {
+  await page.evaluate(
+    (enabled) => document.documentElement.classList.toggle("dark", enabled),
+    dark,
+  );
+  const navigation = page.getByRole("navigation", { name: "Project sections" });
+  const selected = navigation.getByRole("link", { name: section, exact: true });
+  await expect(selected).toHaveAttribute("aria-current", "page");
+  expect(
+    await selected.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return (
+        style.borderBottomWidth !== "0px" &&
+        style.borderBottomColor !== "rgba(0, 0, 0, 0)"
+      );
+    }),
+  ).toBe(true);
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  const identity = page.getByRole("heading", { level: 1 });
+  expect(
+    await identity.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.classList.contains("dark"),
+    ),
+  ).toBe(dark);
+  if (dark) await reviewStatusTheme(page);
+  await expect(navigation.getByRole("link")).toHaveCount(2);
+  await expect(
+    page.getByRole("link", { name: "Settings", exact: true }),
+  ).toHaveCount(0);
+}
+
 // PostgreSQL metadata fixtures prove real authenticated deployment reads and routing.
 // They create no backups, build compute, Workflow or production provider resources.
 async function reviewDeployments(page: Page, projectId: string) {
   const publicId = formatProjectId(projectId);
   const returnUrl = page.url();
   const returnViewport = page.viewportSize();
+  const originalProject = await db.query.projects.findFirst({
+    where: eq(schema.projects.id, projectId),
+  });
+  if (!originalProject) throw new Error("Missing owned Project");
   const sourceId = newUuidV7(),
     snapshotId = newUuidV7();
   const ids = Array.from({ length: 21 }, () => newUuidV7());
@@ -189,14 +241,25 @@ async function reviewDeployments(page: Page, projectId: string) {
     );
     await db
       .update(schema.projects)
-      .set({ activeDeploymentId: currentId, desiredDeploymentId: desiredId })
+      .set({
+        activeDeploymentId: currentId,
+        desiredDeploymentId: desiredId,
+        name: "長い名前🚀".repeat(15),
+      })
       .where(eq(schema.projects.id, projectId));
     for (const viewport of [
-      { width: 1280, height: 720 },
-      { width: 375, height: 812 },
+      { width: 1280, height: 720, dark: false },
+      { width: 375, height: 812, dark: false },
+      { width: 640, height: 360, dark: false },
+      { width: 320, height: 812, dark: false },
+      { width: 375, height: 812, dark: true },
     ]) {
       await page.setViewportSize(viewport);
       await page.goto(new URL(`/projects/${publicId}`, dashboardUrl).href);
+      await page.evaluate(
+        (dark) => document.documentElement.classList.toggle("dark", dark),
+        viewport.dark,
+      );
       const current = page.getByRole("region", {
         name: "Current production",
         exact: true,
@@ -216,8 +279,9 @@ async function reviewDeployments(page: Page, projectId: string) {
       await expect(
         page.getByRole("button", { name: "Refresh production", exact: true }),
       ).toBeEnabled();
+      await reviewWorkspaceLayout(page, "Overview", viewport.dark);
       await page.screenshot({
-        path: `/tmp/vibeeasy-102-overview-${viewport.width}.png`,
+        path: `/tmp/vibeeasy-257-overview-${viewport.width}-${viewport.dark ? "dark" : "light"}.png`,
         fullPage: true,
       });
       await db
@@ -239,6 +303,21 @@ async function reviewDeployments(page: Page, projectId: string) {
         .getByRole("button", { name: "Refresh production", exact: true })
         .click();
       await expect(desired.getByText("Failed", { exact: true })).toBeVisible();
+      await db
+        .update(schema.deployments)
+        .set({ status: "reconciling" })
+        .where(eq(schema.deployments.id, desiredId));
+      await page
+        .getByRole("button", { name: "Refresh production", exact: true })
+        .click();
+      await expect(
+        desired.getByText("Confirming outcome", { exact: true }),
+      ).toBeVisible();
+      await expect(current.getByText("Live", { exact: true })).toBeVisible();
+      await db
+        .update(schema.deployments)
+        .set({ status: "failed" })
+        .where(eq(schema.deployments.id, desiredId));
       await page
         .getByRole("link", { name: "Deployments", exact: true })
         .focus();
@@ -250,6 +329,25 @@ async function reviewDeployments(page: Page, projectId: string) {
         name: "Deployments ordered newest first",
       });
       await expect(table.getByRole("row")).toHaveCount(21);
+      await reviewWorkspaceLayout(page, "Deployments", viewport.dark);
+      await expect(page.locator("#main")).toBeFocused();
+      await expect(table.getByRole("columnheader")).toHaveText([
+        "Deployment",
+        "Status",
+        "Created",
+      ]);
+      const tableRegion = page.getByRole("region", {
+        name: "Deployment history table",
+        exact: true,
+      });
+      await tableRegion.focus();
+      await expect(tableRegion).toBeFocused();
+      // Identity, status and date fit together; the table retains its scroll fallback.
+      expect(
+        await table.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true);
       await page
         .getByRole("button", { name: "Load more deployments", exact: true })
         .click();
@@ -258,7 +356,7 @@ async function reviewDeployments(page: Page, projectId: string) {
         page.getByText("21 deployments loaded", { exact: true }),
       ).toBeVisible();
       await page.screenshot({
-        path: `/tmp/vibeeasy-102-history-${viewport.width}.png`,
+        path: `/tmp/vibeeasy-257-history-${viewport.width}-${viewport.dark ? "dark" : "light"}.png`,
         fullPage: true,
       });
       await table
@@ -273,10 +371,13 @@ async function reviewDeployments(page: Page, projectId: string) {
         "Check application health",
         "Activate production",
       ]);
+      await reviewWorkspaceLayout(page, "Deployments", viewport.dark);
+      await expect(page.locator("#main")).toBeFocused();
       await page.reload();
       await expect(steps).toBeVisible();
+      await reviewWorkspaceLayout(page, "Deployments", viewport.dark);
       await page.screenshot({
-        path: `/tmp/vibeeasy-102-detail-${viewport.width}.png`,
+        path: `/tmp/vibeeasy-257-detail-${viewport.width}-${viewport.dark ? "dark" : "light"}.png`,
         fullPage: true,
       });
       expect(await page.locator("body").innerText()).not.toContain(
@@ -370,7 +471,11 @@ async function reviewDeployments(page: Page, projectId: string) {
   } finally {
     await db
       .update(schema.projects)
-      .set({ activeDeploymentId: null, desiredDeploymentId: null })
+      .set({
+        activeDeploymentId: null,
+        desiredDeploymentId: null,
+        name: originalProject.name,
+      })
       .where(eq(schema.projects.id, projectId));
     await db
       .delete(schema.deployments)
@@ -593,6 +698,7 @@ try {
   await expect(page.getByText("Connection URL", { exact: true })).toHaveCount(
     0,
   );
+  await reviewDashboardAppearance(page);
   await reviewOnboarding(page);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {
     origin: dashboardUrl,

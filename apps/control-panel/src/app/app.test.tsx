@@ -37,6 +37,8 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.removeItem("vibeeasy-appearance");
+  document.documentElement.classList.remove("dark", "light");
   vi.clearAllMocks();
   focusManager.setFocused(undefined);
   server.resetHandlers();
@@ -512,4 +514,48 @@ it("keeps logout recovery inspection-only when identity is also unavailable", as
   } finally {
     client.clear();
   }
+});
+
+it("offers persisted Light/Dark/System appearance without changing routes or focus", async () => {
+  server.use(
+    http.get("/api/identity", () =>
+      HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
+    ),
+  );
+  render(<App />);
+  const system = await screen.findByRole("button", {
+    name: "System",
+    exact: true,
+  });
+  expect(system.getAttribute("aria-pressed")).toBe("true");
+  const dark = screen.getByRole("button", { name: "Dark", exact: true });
+  await userEvent.click(dark);
+  expect(dark.getAttribute("aria-pressed")).toBe("true");
+  expect(document.documentElement.classList.contains("dark")).toBe(true);
+  expect(localStorage.getItem("vibeeasy-appearance")).toBe("dark");
+  expect(document.activeElement).toBe(dark);
+  await userEvent.click(
+    screen.getByRole("link", { name: "Getting started", exact: true }),
+  );
+  await screen.findByRole("heading", { name: "Getting started", exact: true });
+  expect(
+    screen
+      .getByRole("button", { name: "Dark", exact: true })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  cleanup();
+  render(<App />);
+  expect(
+    (
+      await screen.findByRole("button", { name: "Dark", exact: true })
+    ).getAttribute("aria-pressed"),
+  ).toBe("true");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Light", exact: true }),
+  );
+  expect(document.documentElement.classList.contains("dark")).toBe(false);
+  await userEvent.click(
+    screen.getByRole("button", { name: "System", exact: true }),
+  );
+  expect(localStorage.getItem("vibeeasy-appearance")).toBe("system");
 });

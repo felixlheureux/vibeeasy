@@ -2,6 +2,10 @@
 
 **Status:** Complete — 2026-10-06.
 
+> Subsequent scope decision: Task 103 is superseded. Phase K continues through
+> Task 256 live refresh and Task 257 presentation acceptance, with Overview and
+> Deployments only. Historical Settings/control proposals below are not authorized.
+
 **Priority:** P0
 
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)

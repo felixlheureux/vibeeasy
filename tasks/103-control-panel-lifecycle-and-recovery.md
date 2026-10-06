@@ -2,10 +2,6 @@
 
 **Status:** Superseded before implementation — removed from Phase K by human direction on 2026-10-06.
 
-<<<<<<< HEAD
-**Status:** Queued — next after Task 256’s completed live-refresh scope. Retry/cancel controls were explicitly deferred by the user on 2026-10-06 and do not block Settings.
-=======
->>>>>>> ed1300a5c7516189655c7a70af7794de7609684a
 **Priority:** P0
 
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)

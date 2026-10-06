@@ -7,11 +7,11 @@
 > server-owned cancel/retry eligibility field. Do not infer eligibility in the
 > browser or expand public schemas as part of this task. The control/mutation
 > requirements below are preserved as deferred follow-up, not passed acceptance.
-> Task 103 follows the completed refresh scope.
+> Task 103 is superseded; Task 257 follows the completed refresh scope.
 **Priority:** P0
 **Parent:** [33 — Closed-Beta Human Control Panel](33-control-panel-mvp.md)
 **Depends on:** [102 — Control Panel Production Overview and Deployment History](102-control-panel-deployments.md), [97 — Deployment Retry and Cancellation Semantics](97-deployment-cancellation-semantics.md), and [98 — Automatic Production Release Cloud Acceptance](98-production-deployment-cloud-acceptance.md).
-**Successor:** [103 — Control Panel Project Settings and Recovery UX](103-control-panel-lifecycle-and-recovery.md).
+**Successor:** [257 — Phase K Project Workspace UX Coherence](257-phase-k-project-workspace-ux-coherence.md).
 
 ## Task-size gate — must pass before implementation
 
@@ -323,7 +323,7 @@ control eligibility inference, new public schemas or deployment mutations.
 
 Follow-ups intentionally not done: retry/cancel UI and associated mutation/race
 proof, pending a separately authorized server-owned eligibility contract;
-Task 103 Settings and Task 257 combined visual/accessibility acceptance.
+Task 257 combined visual/accessibility acceptance. Task 103 Settings is superseded.
 
 
 Verification:
@@ -344,4 +344,4 @@ Verification:
   run; this is dashboard read freshness with no agent-facing contract change.
 
 Live-refresh scope is complete. Controls remain deferred, not accepted as passed.
-The next executable task is Task 103.
+The successor is Task 257; Task 103 is superseded.

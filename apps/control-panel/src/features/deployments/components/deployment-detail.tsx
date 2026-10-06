@@ -55,23 +55,22 @@ export function DeploymentDetail({
       )}
       {result.data && (
         <>
-          <p className="break-all text-sm font-medium">{result.data.id}</p>
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge {...releaseStates[result.data.status]} />
-            {result.data.current && (
-              <StatusBadge tone="success" label="Current production" />
-            )}
-            {result.data.desired && (
-              <StatusBadge tone="information" label="Desired release" />
-            )}
+          <div className="space-y-3 border-b pb-5">
+            <p className="break-all text-sm font-medium">{result.data.id}</p>
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge {...releaseStates[result.data.status]} />
+              {result.data.current && (
+                <StatusBadge tone="success" label="Current production" />
+              )}
+              {result.data.desired && (
+                <StatusBadge tone="information" label="Desired release" />
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Created <DeploymentDate value={result.data.created_at} />
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Created <DeploymentDate value={result.data.created_at} />
-          </p>
-          <ol
-            aria-label="Deployment steps"
-            className="divide-y rounded-lg border px-4 sm:px-6"
-          >
+          <ol aria-label="Deployment steps" className="divide-y">
             {deploymentStepKeys.map((key) => {
               const step = result.data.steps.find(
                 (candidate) => candidate.key === key,

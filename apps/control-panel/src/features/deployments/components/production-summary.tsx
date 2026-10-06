@@ -44,22 +44,30 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
       {result.data && (
         <div className="space-y-5">
           <section className="space-y-2" aria-label="Current production">
-            <h3 className="text-sm font-medium">Current production</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Current production</h3>
+              {result.data.current && (
+                <StatusBadge label="Live" tone="success" />
+              )}
+            </div>
             {result.data.current ? (
               <>
-                <StatusBadge label="Live" tone="success" />
                 <p className="text-sm">
                   <ReleaseLink deployment={result.data.current} />
                 </p>
                 {result.data.production_url && (
-                  <a
-                    href={result.data.production_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block break-all text-sm underline underline-offset-4"
+                  <Button
+                    variant="outline"
+                    render={
+                      <a
+                        href={result.data.production_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      />
+                    }
                   >
                     Open production
-                  </a>
+                  </Button>
                 )}
                 <p className="text-sm text-muted-foreground">
                   Confirmed production release. Changes may still be reaching
@@ -94,8 +102,10 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
                     aria-label={label}
                     className="space-y-2 border-t pt-4"
                   >
-                    <h3 className="text-sm font-medium">{label}</h3>
-                    <StatusBadge {...releaseStates[deployment.status]} />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-medium">{label}</h3>
+                      <StatusBadge {...releaseStates[deployment.status]} />
+                    </div>
                     <p className="text-sm">
                       <ReleaseLink deployment={deployment} />
                     </p>
