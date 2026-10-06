@@ -6,7 +6,7 @@
 
 **Depends on:** [263 — Working-App Startup and Automatic Recovery UX](263-working-app-startup-and-recovery-ux.md).
 
-**Successor:** [111 — Auth + Platform Sentry Defect Capture and Source Maps](111-sentry-defect-capture-and-source-maps.md).
+**Successor:** [265 — Compact Top Navigation Dashboard Shell](265-compact-top-navigation-dashboard-shell.md).
 
 ## Task-size gate — must pass before implementation
 
