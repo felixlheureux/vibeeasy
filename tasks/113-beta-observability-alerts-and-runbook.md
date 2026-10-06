@@ -8,6 +8,8 @@
 
 **Depends on:** Tasks 111 and 112 complete with real development Sentry events and source maps.
 
+**Successor:** [260 — Investigate Python in the Development Sandbox](260-python-development-sandbox-investigation.md).
+
 ## Task-size gate — must pass before implementation
 
 ~~~text
