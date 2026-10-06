@@ -66,6 +66,8 @@ export const EXPECTED_BOUNDED_TOOLS = [
   "code.outline",
   "code.references",
   "production.inspect",
+  "deployments.cancel",
+  "deployments.retry",
   "deployments.inspect",
   "deployments.list",
   "projects.list",
@@ -80,9 +82,9 @@ export const EXPECTED_BOUNDED_TOOLS = [
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-export const MAX_MANIFEST_CHARACTERS = 5900;
-export const MAX_MANIFEST_TOKENS = 1475;
-export const EXPECTED_TOOL_COUNT = 29;
+export const MAX_MANIFEST_CHARACTERS = 6550;
+export const MAX_MANIFEST_TOKENS = 1640;
+export const EXPECTED_TOOL_COUNT = 31;
 
 export interface RemoteToolSummary {
   readonly name: string;

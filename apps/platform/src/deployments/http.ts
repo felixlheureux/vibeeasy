@@ -7,17 +7,39 @@ import { Hono } from "hono";
 import { createDatabaseScope } from "../database-scope.js";
 import { VibeEasyError } from "../errors.js";
 import { type AppBindings, withActorIdentity } from "../http/context.js";
-import { createScopedDeploymentObservation } from "./scoped-service.js";
+import { createScopedDeploymentService } from "./scoped-service.js";
 
 export function createDeploymentsHttp() {
   const app = new Hono<AppBindings>();
+  for (const action of ["retry", "cancel"] as const) {
+    app.post(`/:projectId/deployments/:deploymentId/${action}`, async (c) => {
+      // Bodyless controls accept only resource selectors, never step/rollback plumbing.
+      if (c.req.raw.body) {
+        await c.req.raw.body.cancel();
+        throw new VibeEasyError("request.validation_failed");
+      }
+      const parsed = InspectDeploymentInputSchema.safeParse({
+        project_id: c.req.param("projectId"),
+        deployment_id: c.req.param("deploymentId"),
+      });
+      if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+      const result = await withActorIdentity(c, (actor) =>
+        createScopedDeploymentService(
+          createDatabaseScope(c.env),
+          c.env.VIBEEASY_APPS_DOMAIN,
+          c.env,
+        )[action](actor, parsed.data.project_id, parsed.data.deployment_id),
+      );
+      return c.json(result);
+    });
+  }
   app.get("/:projectId/production", async (c) => {
     const parsed = InspectProductionInputSchema.safeParse({
       project_id: c.req.param("projectId"),
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const result = await withActorIdentity(c, (actor) =>
-      createScopedDeploymentObservation(
+      createScopedDeploymentService(
         createDatabaseScope(c.env),
         c.env.VIBEEASY_APPS_DOMAIN,
       ).production(actor, parsed.data.project_id),
@@ -35,7 +57,7 @@ export function createDeploymentsHttp() {
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const result = await withActorIdentity(c, (actor) =>
-      createScopedDeploymentObservation(createDatabaseScope(c.env)).history(
+      createScopedDeploymentService(createDatabaseScope(c.env)).history(
         actor,
         parsed.data,
       ),
@@ -49,7 +71,7 @@ export function createDeploymentsHttp() {
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const result = await withActorIdentity(c, (actor) =>
-      createScopedDeploymentObservation(createDatabaseScope(c.env)).inspect(
+      createScopedDeploymentService(createDatabaseScope(c.env)).inspect(
         actor,
         parsed.data.project_id,
         parsed.data.deployment_id,

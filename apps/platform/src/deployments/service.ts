@@ -1,8 +1,13 @@
-import type { ListDeploymentsInput } from "@vibeeasy/contracts";
+import {
+  InspectDeploymentInputSchema,
+  type ListDeploymentsInput,
+  parseDeploymentId,
+} from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
+import { ProjectsService } from "../projects/service.js";
 import { readDeploymentObservation } from "./observation.js";
 import { DeploymentPhaseFailure } from "./phase-failure.js";
 
@@ -33,12 +38,23 @@ export type DeploymentStepResult =
   | "failed"
   | "reconciling";
 
+/** Narrow execution evidence/control port; durable eligibility remains in this service. */
+export interface DeploymentExecutionControl {
+  status(operationId: string): Promise<string>;
+  restartFrom(
+    operationId: string,
+    step: { name: DeploymentStepKey | "admission"; type: "do" },
+  ): Promise<void>;
+  terminate(operationId: string): Promise<string>;
+}
+
 /** PostgreSQL owns admission/settlement; the Workflow only schedules these methods. */
 export class DeploymentService {
   constructor(
     private readonly db: Database,
     private readonly phases: DeploymentPhases = {},
     private readonly appsDomain?: string,
+    private readonly control?: DeploymentExecutionControl,
   ) {}
 
   production(actor: Principal, projectId: string) {
@@ -66,6 +82,436 @@ export class DeploymentService {
     );
   }
 
+  private controlIdentity(
+    actor: Principal,
+    projectId: string,
+    deploymentId: string,
+  ) {
+    if (
+      !InspectDeploymentInputSchema.safeParse({
+        project_id: projectId,
+        deployment_id: deploymentId,
+      }).success
+    )
+      throw new VibeEasyError("request.validation_failed");
+    return {
+      id: parseDeploymentId(deploymentId),
+      authorization: { actor, projectId },
+    };
+  }
+
+  private controlState(
+    identity: ReturnType<DeploymentService["controlIdentity"]>,
+    cancelIntent = false,
+  ) {
+    return this.locked(
+      identity.id,
+      async (tx, deployment, project) => {
+        if (
+          cancelIntent &&
+          !["succeeded", "cancelled", "superseded"].includes(
+            deployment.status,
+          ) &&
+          project.activeDeploymentId !== deployment.id
+        ) {
+          const cancelRequestedAt = deployment.cancelRequestedAt ?? new Date();
+          await tx
+            .update(schema.deployments)
+            .set({ cancelRequestedAt })
+            .where(eq(schema.deployments.id, deployment.id));
+          deployment = { ...deployment, cancelRequestedAt };
+        }
+        const steps = await tx
+          .select()
+          .from(schema.deploymentSteps)
+          .where(eq(schema.deploymentSteps.deploymentId, deployment.id))
+          .limit(deploymentStepKeys.length);
+        const [activation] = await tx
+          .select()
+          .from(schema.deploymentActivations)
+          .where(eq(schema.deploymentActivations.deploymentId, deployment.id));
+        return { deployment, project, steps, activation };
+      },
+      identity.authorization,
+    );
+  }
+
+  private executionControl() {
+    if (!this.control)
+      throw new VibeEasyError("deployment.execution_unavailable", {
+        cause: new Error("deployment_control_unconfigured"),
+      });
+    return this.control;
+  }
+
+  private async executionStatus(id: string): Promise<string> {
+    try {
+      return await this.executionControl().status(id);
+    } catch (cause) {
+      throw new VibeEasyError("deployment.execution_unavailable", { cause });
+    }
+  }
+
+  /** A step-attempt owns one restart request. Its uncertain response never permits another restart. */
+  async retry(actor: Principal, projectId: string, deploymentId: string) {
+    const identity = this.controlIdentity(actor, projectId, deploymentId);
+    const observe = () => this.inspect(actor, projectId, deploymentId);
+    let state = await this.controlState(identity);
+    if (
+      state.deployment.status === "succeeded" ||
+      state.project.activeDeploymentId === identity.id
+    )
+      return observe();
+    const uncertain = deploymentStepKeys
+      .map((key) => state.steps.find((step) => step.key === key))
+      .find(
+        (step) => step?.status === "running" || step?.status === "reconciling",
+      );
+    // Already-admitted effects can reconcile even after cancellation/supersession.
+    if (
+      !uncertain &&
+      (state.project.desiredDeploymentId !== identity.id ||
+        state.project.archivedAt ||
+        state.deployment.cancelRequestedAt ||
+        ["cancelled", "superseded"].includes(state.deployment.status))
+    )
+      throw new VibeEasyError("deployment.retry_not_allowed");
+    const status = await this.executionStatus(identity.id);
+    const terminal = ["errored", "terminated", "complete"].includes(status);
+    let anchor: typeof schema.deploymentSteps.$inferSelect | undefined;
+    if (uncertain) {
+      // Do not inspect/settle controlled compute while the Workflow still owns a live callback.
+      if (!terminal) throw new VibeEasyError("deployment.outcome_unknown");
+      await this.controlState(identity); // fresh authorization before provider inspection
+      await this.runPhase(identity.id, uncertain.key, true);
+      state = await this.controlState(identity);
+      if (
+        ["succeeded", "cancelled", "superseded"].includes(
+          state.deployment.status,
+        )
+      )
+        return observe();
+      anchor = state.steps.find((step) => step.key === uncertain.key);
+      if (
+        !anchor ||
+        (anchor.status !== "succeeded" &&
+          !(anchor.status === "failed" && anchor.retrySafe))
+      )
+        throw new VibeEasyError("deployment.outcome_unknown");
+    }
+    const first = deploymentStepKeys
+      .map((key) => state.steps.find((step) => step.key === key))
+      .find((step) => step?.status !== "succeeded");
+    const queuedAdmission =
+      state.deployment.status === "queued" &&
+      state.steps.every((step) => step.status === "pending");
+    const target = anchor ?? first;
+    const key = target?.key ?? (queuedAdmission ? "build" : undefined);
+    if (!key) throw new VibeEasyError("deployment.retry_not_allowed");
+    const attempt = target?.attempt ?? 0;
+    if (target?.restartRequestedAt) {
+      if (target.restartConfirmedAt) return observe();
+      if (
+        ["queued", "running", "waiting", "paused", "waitingForPause"].includes(
+          status,
+        )
+      ) {
+        await this.confirmRestart(identity, key, attempt);
+        return observe();
+      }
+      throw new VibeEasyError("deployment.outcome_unknown");
+    }
+    if (!terminal) throw new VibeEasyError("deployment.outcome_unknown");
+    if (
+      !queuedAdmission &&
+      !anchor &&
+      !(target?.status === "failed" && target.retrySafe)
+    )
+      throw new VibeEasyError("deployment.retry_not_allowed");
+    const admitted = await this.locked(
+      identity.id,
+      async (tx, deployment, project) => {
+        if (
+          deployment.status === "succeeded" ||
+          project.activeDeploymentId === identity.id
+        )
+          return false;
+        if (
+          project.desiredDeploymentId !== identity.id ||
+          project.archivedAt ||
+          deployment.cancelRequestedAt ||
+          ["cancelled", "superseded"].includes(deployment.status)
+        )
+          throw new VibeEasyError("deployment.retry_not_allowed");
+        await tx
+          .insert(schema.deploymentSteps)
+          .values(
+            deploymentStepKeys.map((key) => ({
+              deploymentId: identity.id,
+              key,
+            })),
+          )
+          .onConflictDoNothing();
+        const steps = await tx
+          .select()
+          .from(schema.deploymentSteps)
+          .where(eq(schema.deploymentSteps.deploymentId, identity.id))
+          .limit(deploymentStepKeys.length);
+        const current = steps.find((step) => step.key === key);
+        if (!current || current.attempt !== attempt) return false;
+        if (current.restartRequestedAt) return false;
+        const [activation] = await tx
+          .select()
+          .from(schema.deploymentActivations)
+          .where(eq(schema.deploymentActivations.deploymentId, identity.id));
+        if (
+          steps.some(
+            (step) =>
+              step.status === "running" || step.status === "reconciling",
+          ) ||
+          (activation && !activation.confirmedAt)
+        )
+          throw new VibeEasyError("deployment.outcome_unknown");
+        if (
+          queuedAdmission
+            ? steps.some((step) => step.status !== "pending")
+            : !(current.status === "failed" && current.retrySafe) &&
+              !(anchor && current.status === "succeeded")
+        )
+          throw new VibeEasyError("deployment.retry_not_allowed");
+        if (
+          deploymentStepKeys
+            .slice(0, deploymentStepKeys.indexOf(key))
+            .some(
+              (prior) =>
+                steps.find((step) => step.key === prior)?.status !==
+                "succeeded",
+            )
+        )
+          throw new VibeEasyError("deployment.retry_not_allowed");
+        const [checkpoint] = await tx
+          .select()
+          .from(schema.developmentCheckpoints)
+          .where(
+            and(
+              eq(
+                schema.developmentCheckpoints.id,
+                deployment.sourceCheckpointId,
+              ),
+              eq(schema.developmentCheckpoints.projectId, project.id),
+            ),
+          );
+        if (checkpoint?.status !== "ready" || checkpoint.reason !== "manual")
+          throw new VibeEasyError("deployment.retry_not_allowed");
+        const [owner] = await tx
+          .select({ id: schema.deployments.id })
+          .from(schema.deployments)
+          .where(
+            and(
+              eq(schema.deployments.projectId, project.id),
+              ne(schema.deployments.id, identity.id),
+              inArray(schema.deployments.status, [
+                "building",
+                "deploying",
+                "reconciling",
+              ]),
+            ),
+          )
+          .limit(1);
+        if (owner) throw new VibeEasyError("deployment.outcome_unknown");
+        await tx
+          .update(schema.deploymentSteps)
+          .set({ restartRequestedAt: new Date(), restartConfirmedAt: null })
+          .where(
+            and(
+              eq(schema.deploymentSteps.deploymentId, identity.id),
+              eq(schema.deploymentSteps.key, key),
+              eq(schema.deploymentSteps.attempt, attempt),
+            ),
+          );
+        // Claim execution before releasing the lock, even when Workflow admission is cached.
+        await tx
+          .update(schema.deployments)
+          .set({
+            status: key === "build" ? "building" : "deploying",
+            finishedAt: null,
+          })
+          .where(eq(schema.deployments.id, identity.id));
+        return true;
+      },
+      identity.authorization,
+    );
+    if (!admitted) return observe();
+    try {
+      await this.executionControl().restartFrom(identity.id, {
+        name: queuedAdmission ? "admission" : key,
+        type: "do",
+      });
+      await this.confirmRestart(identity, key, attempt);
+    } catch (cause) {
+      // Exact durable phase progress or a transition away from the prior terminal execution proves acceptance.
+      const fresh = await this.controlState(identity);
+      const step = fresh.steps.find((step) => step.key === key);
+      if (
+        fresh.deployment.status === "succeeded" ||
+        (step &&
+          (step.attempt > attempt ||
+            step.status === "running" ||
+            (step.status === "succeeded" && !anchor)))
+      )
+        return observe();
+      let observed: string = "unknown";
+      try {
+        observed = await this.executionStatus(identity.id);
+      } catch {
+        /* retain the request */
+      }
+      if (
+        ["queued", "running", "waiting", "paused", "waitingForPause"].includes(
+          observed,
+        )
+      ) {
+        await this.confirmRestart(identity, key, attempt);
+        return observe();
+      }
+      throw new VibeEasyError("deployment.outcome_unknown", { cause });
+    }
+    return observe();
+  }
+
+  private confirmRestart(
+    identity: ReturnType<DeploymentService["controlIdentity"]>,
+    key: DeploymentStepKey,
+    attempt: number,
+  ) {
+    return this.locked(
+      identity.id,
+      async (tx) => {
+        const [step] = await tx
+          .select()
+          .from(schema.deploymentSteps)
+          .where(
+            and(
+              eq(schema.deploymentSteps.deploymentId, identity.id),
+              eq(schema.deploymentSteps.key, key),
+            ),
+          );
+        if (step?.attempt === attempt && step.restartRequestedAt)
+          await tx
+            .update(schema.deploymentSteps)
+            .set({ restartConfirmedAt: new Date() })
+            .where(
+              and(
+                eq(schema.deploymentSteps.deploymentId, identity.id),
+                eq(schema.deploymentSteps.key, key),
+                eq(schema.deploymentSteps.attempt, attempt),
+              ),
+            );
+      },
+      identity.authorization,
+    );
+  }
+
+  /** Intent stops future admission; termination never establishes rollback or settles provider I/O. */
+  async cancel(actor: Principal, projectId: string, deploymentId: string) {
+    const identity = this.controlIdentity(actor, projectId, deploymentId);
+    const observe = () => this.inspect(actor, projectId, deploymentId);
+    let state = await this.controlState(identity, true);
+    if (
+      ["succeeded", "cancelled", "superseded"].includes(
+        state.deployment.status,
+      ) ||
+      state.project.activeDeploymentId === identity.id
+    )
+      return observe();
+    const uncertain = state.steps.find(
+      (step) => step.status === "running" || step.status === "reconciling",
+    );
+    if (uncertain) {
+      const status = await this.executionStatus(identity.id);
+      if (!["errored", "terminated", "complete"].includes(status))
+        return observe();
+      await this.controlState(identity);
+      await this.runPhase(identity.id, uncertain.key, true);
+      state = await this.controlState(identity);
+      if (
+        ["succeeded", "cancelled", "superseded"].includes(
+          state.deployment.status,
+        )
+      )
+        return observe();
+      if (
+        state.steps.some(
+          (step) => step.status === "running" || step.status === "reconciling",
+        )
+      )
+        return observe();
+    }
+    // Persisted cancellation prevents new effects even if a delayed restart races termination.
+    if (state.activation && !state.activation.confirmedAt) return observe();
+    try {
+      const stopped = await this.executionControl().terminate(identity.id);
+      if (!["complete", "errored", "terminated"].includes(stopped))
+        throw new VibeEasyError("deployment.outcome_unknown");
+    } catch (cause) {
+      throw new VibeEasyError("deployment.outcome_unknown", { cause });
+    }
+    await this.locked(
+      identity.id,
+      async (tx, deployment, project) => {
+        if (
+          ["succeeded", "cancelled", "superseded"].includes(
+            deployment.status,
+          ) ||
+          project.activeDeploymentId === identity.id
+        )
+          return;
+        const steps = await tx
+          .select()
+          .from(schema.deploymentSteps)
+          .where(eq(schema.deploymentSteps.deploymentId, identity.id))
+          .limit(deploymentStepKeys.length);
+        const [activation] = await tx
+          .select()
+          .from(schema.deploymentActivations)
+          .where(eq(schema.deploymentActivations.deploymentId, identity.id));
+        if (
+          !deployment.cancelRequestedAt ||
+          steps.some(
+            (step) =>
+              step.status === "running" || step.status === "reconciling",
+          ) ||
+          (activation && !activation.confirmedAt)
+        )
+          return;
+        await tx
+          .update(schema.deployments)
+          .set({ status: "cancelled", finishedAt: new Date() })
+          .where(eq(schema.deployments.id, identity.id));
+        await tx
+          .insert(schema.deploymentSteps)
+          .values(
+            deploymentStepKeys.map((key) => ({
+              deploymentId: identity.id,
+              key,
+            })),
+          )
+          .onConflictDoNothing();
+        await tx
+          .update(schema.deploymentSteps)
+          .set({ status: "skipped", retrySafe: false, finishedAt: new Date() })
+          .where(
+            and(
+              eq(schema.deploymentSteps.deploymentId, identity.id),
+              inArray(schema.deploymentSteps.status, ["pending", "failed"]),
+            ),
+          );
+      },
+      identity.authorization,
+    );
+    return observe();
+  }
+
   private async locked<T>(
     id: string,
     action: (
@@ -73,12 +519,21 @@ export class DeploymentService {
       deployment: typeof schema.deployments.$inferSelect,
       project: typeof schema.projects.$inferSelect,
     ) => Promise<T>,
+    authorization?: { actor: Principal; projectId: string },
   ): Promise<T> {
     return this.db.transaction(async (tx) => {
+      const authorized = authorization
+        ? await new ProjectsService(tx).getAuthorizedProject(
+            authorization.actor,
+            authorization.projectId,
+          )
+        : undefined;
       const [identity] = await tx
         .select({ projectId: schema.deployments.projectId })
         .from(schema.deployments)
         .where(eq(schema.deployments.id, id));
+      if (authorization && (!identity || identity.projectId !== authorized?.id))
+        throw new VibeEasyError("deployment.not_found");
       if (!identity)
         throw new VibeEasyError("deployment.failed", {
           cause: new Error("deployment_missing"),
@@ -162,6 +617,7 @@ export class DeploymentService {
   async runPhase(
     id: string,
     key: DeploymentStepKey,
+    inspectionOnly = false,
   ): Promise<DeploymentStepResult> {
     const admitted = await this.locked(id, async (tx, deployment, project) => {
       await tx
@@ -199,6 +655,7 @@ export class DeploymentService {
       }
       if (current.status === "succeeded")
         return { result: "succeeded" as const };
+      if (inspectionOnly) return { result: "failed" as const };
       if (["succeeded", "cancelled", "superseded"].includes(deployment.status))
         return { result: "stopped" as const };
       if (
@@ -284,6 +741,8 @@ export class DeploymentService {
           status: "running",
           attempt: current.attempt + 1,
           retrySafe: false,
+          restartRequestedAt: null,
+          restartConfirmedAt: null,
           errorCode: null,
           startedAt: new Date(),
           finishedAt: null,

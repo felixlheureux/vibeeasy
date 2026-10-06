@@ -1,6 +1,6 @@
 # Task 255 — Workers KV Production Routing Cutover
 
-**Status:** In progress — implementation, deterministic/provider gates, development KV provisioning and migration complete; Platform/Dispatch rollout awaits an explicit decision on the missing development dispatch namespace.
+**Status:** Complete — development namespace, matching Platform/Dispatch publication, deployed routing smoke and owned cleanup verified on 2026-10-05.
 
 **Priority:** P0
 
@@ -734,8 +734,8 @@ Do not rewrite Task 95 historical completion evidence. Task 255 supersedes only 
 - [x] PostgreSQL one-unconfirmed activation is the single-writer invariant; one admitted activation issues at most one automatic KV put.
 - [x] Successful KV put finalizes without read-after-write; unknown put reconciles by reads only and stale/null reads remain unknown.
 - [x] R2-specific activation ETag fields/checks are removed by a new migration after 0008 while generation/lineage/applied/confirmed invariants remain.
-- [ ] OpenTofu owns one dedicated routing KV namespace and both Workers receive its exact ID; routing R2 infrastructure is removed.
-- [ ] Development routing R2 resource is retired, KV exists, snapshot R2 is untouched, migration is applied, and Platform + Dispatch are deployed with KV.
+- [x] OpenTofu owns one dedicated routing KV namespace and both Workers receive its exact ID; routing R2 infrastructure is removed.
+- [x] Development routing R2 resource is retired, KV exists, snapshot R2 is untouched, migration is applied, and Platform + Dispatch are deployed with KV.
 - [x] Focused/full deterministic and real KV/WfP proof pass without claiming simultaneous global convergence.
 
 # Stop condition
@@ -832,3 +832,76 @@ Failure evidence: initial local runtime/DB attempts were blocked by sandbox sock
 Docs impact: updated AGENTS.md, architecture, code architecture, configuration, infrastructure, resource naming, testing, local development, agent-interface serving-state wording, infra README and production task queue/parent/successor context. Application starter conventions are unchanged; app-standard reviewed and needs no edit.
 
 Task 255 remains unfinished until the matching development Worker rollout and final verification complete. Task 97, Task 98 and production rollout have not begun.
+
+## Rollout preparation — 2026-10-05
+
+Resumed as the next unfinished task. A refreshed development plan first showed
+no infrastructure drift; read-only provider inventory confirmed that no dispatch
+namespace exists. Prepared the development root to enable the existing shared
+module's `vibeeasy-development` namespace, matching the production root's pattern.
+The saved plan adds exactly that namespace: one add, zero changes and zero
+deletions. It is private temporary output, not committed state or a plan artifact
+in the repository. No apply or publication has occurred in this preparation.
+
+Passed: OpenTofu development validation, recursive infrastructure formatting,
+Platform and Dispatch Wrangler deployment dry runs with the same existing
+OpenTofu routing KV and planned namespace. Dry runs built the three pinned
+container images and Wrangler removed its temporary image tags afterward.
+Presence-only credential checks confirmed `SANDBOX_ACCESS_SECRET` is configured,
+while dedicated `PRODUCTION_WFP_API_TOKEN` and `PRODUCTION_D1_API_TOKEN` remain
+absent. No operator token was projected into runtime secrets. Corrected remaining
+active architecture prose that still described R2 activation.
+
+Requested the explicit namespace/rollout decision recorded above, with the exact
+reviewed plan available. Task 255 remains in progress; Tasks 97 and 98 remain
+unstarted. Docs impact: architecture and infrastructure ownership clarification,
+plus this preparation evidence. Current official dynamic-dispatch and Wrangler
+deployment documentation was rechecked against pinned Wrangler 4.147.0.
+
+
+## Development rollout completion — 2026-10-05
+
+The operator approved the reviewed namespace plan and matching development rollout.
+OpenTofu created only `vibeeasy-development` (one add, zero changes/deletions).
+The post-apply refreshed plan reports no drift. The routing KV, snapshot bucket,
+Hyperdrive and OAuth KV identities are unchanged; the dedicated routing R2 bucket
+remains absent. Previously applied migrations 0001–0009 were not reapplied.
+
+Canonical `deploy:development --platform-only` published Platform version
+`138dbb35-c5d2-4527-bde1-92ed4fb5641c` and Dispatch version
+`8e19a448-36d5-43b7-b9f7-d7079b293665`. Both deployed settings bind the exact
+OpenTofu routing KV and dispatch namespace. Dispatch has only APPS_DOMAIN,
+PRODUCTION_ROUTES and DISPATCHER. Existing Project Sandbox image identity was
+preserved; deployment published the pinned migration/build images and Workflow
+composition required by the checked-in Platform implementation.
+
+A private temporary authenticated service-binding bridge invoked the deployed
+Workers, rather than bundling another dispatcher implementation. Its receipt-owned
+canonical Project key and immutable candidate proved Platform `/ready`, denied
+fixture authorization, invalid and missing Project route 404s, and the exact
+KV → deployed Dispatch → WfP candidate marker with the original application path.
+The bridge, exact KV key and candidate were deleted only after ownership inspection,
+and absence was verified. Shared namespace/KV and unrelated durability resources
+were retained. No customer Project or durable deployment row was changed. Receipt:
+`/private/tmp/vibeeasy-task255-smoke-FAaY0W/ownership.json` (private local evidence).
+This is a deployed service-binding routing smoke, not public application-domain
+DNS/TLS or full checkpoint-to-release acceptance; those remain Task 98.
+
+Failure evidence: the initial temporary bridge readiness error page exceeded the
+bounded reader. Owned cleanup passed. The corrected fixture classifies non-200
+readiness responses before reading their bodies; the unchanged 10-second request,
+30-second readiness, 90-second route-observation and response byte bounds remain.
+The second fresh owned smoke passed. Container image publication completed without
+a second deploy attempt or a timeout change (Platform upload took 529.55 seconds).
+
+Current validation: development infrastructure validation/recursive format,
+matching Worker dry runs, eight Dispatch tests, architecture/docs checks and diff
+whitespace passed. The earlier 26-task/1,484-test deterministic and real KV/WfP
+gates remain the implementation proof; this continuation changed infrastructure
+admission and documentation only. Dedicated production WfP/D1 runtime secrets are
+still absent; no operator token was copied into Worker secrets. Hosted full release
+provisioning and public-domain acceptance remain Task 98.
+
+Docs impact: corrected remaining R2 activation prose and documented explicit
+namespace ownership; queue, parent and successor prerequisites now record this
+cutover as complete. Task 97 is now executable. Production rollout remains excluded.

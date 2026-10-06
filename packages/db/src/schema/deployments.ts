@@ -85,6 +85,12 @@ export const deploymentSteps = pgTable(
     status: deploymentStepStatus("status").notNull().default("pending"),
     attempt: integer("attempt").notNull().default(0),
     retrySafe: boolean("retry_safe").notNull().default(false),
+    restartRequestedAt: timestamp("restart_requested_at", {
+      withTimezone: true,
+    }),
+    restartConfirmedAt: timestamp("restart_confirmed_at", {
+      withTimezone: true,
+    }),
     errorCode: text("error_code"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -95,6 +101,10 @@ export const deploymentSteps = pgTable(
     check(
       "deployment_steps_retry_safe_failed",
       sql`NOT ${table.retrySafe} OR ${table.status} = 'failed'`,
+    ),
+    check(
+      "deployment_steps_restart_confirmed_requested",
+      sql`${table.restartConfirmedAt} IS NULL OR ${table.restartRequestedAt} IS NOT NULL`,
     ),
   ],
 );

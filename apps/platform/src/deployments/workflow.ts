@@ -12,15 +12,7 @@ import {
   WorkflowOperationSchema,
   workflowInstanceId,
 } from "../workflows/control.js";
-import { createDeploymentBuilder } from "./build-composition.js";
-import { productionHealthAndActivation } from "./health-composition.js";
-import { createProductionDatabaseService } from "./production-database-composition.js";
-import { createProductionMigrationService } from "./production-migrations-composition.js";
-import {
-  productionDatabasePhase,
-  productionMigrationPhase,
-} from "./production-phases.js";
-import { productionPublishPhase } from "./publish-composition.js";
+import { createDeploymentPhases } from "./phase-composition.js";
 import { type DeploymentPhases, DeploymentService } from "./service.js";
 import { runDeploymentWorkflow } from "./workflow-runner.js";
 
@@ -29,17 +21,7 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
   WorkflowOperation
 > {
   protected phases(db: Database, deploymentId: string): DeploymentPhases {
-    return {
-      build: createDeploymentBuilder(db, this.env, deploymentId),
-      database: productionDatabasePhase(db, () =>
-        createProductionDatabaseService(db, this.env),
-      ),
-      migrate: productionMigrationPhase(db, deploymentId, () =>
-        createProductionMigrationService(db, this.env, deploymentId),
-      ),
-      publish: productionPublishPhase(db, this.env),
-      ...productionHealthAndActivation(db, this.env),
-    };
+    return createDeploymentPhases(db, this.env, deploymentId);
   }
   protected stepConfig(): WorkflowStepConfig {
     return {

@@ -643,3 +643,29 @@ Activation tests use real PostgreSQL for durable intent, desired/cancel fences, 
 `corepack pnpm test:provider:wfp` requires Workers Scripts Write, D1 Write, Workers KV Write and an account workers.dev subdomain. It creates disposable receipt-owned D1/dispatch/KV/bridge resources, healths B while A serves, loses one accepted B response and observes convergence at the tested location without another put. Condition-based provider polling accommodates documented KV propagation; it proves no global convergence SLA. Cleanup verifies exact receipt identities and keys before deleting owned resources. Failed ownership receipts stay private. Ordinary checks remain independent of SaaS. Task 98 owns full hosted checkpoint-to-release acceptance.
 
 Development routing requires migration `0009` after `0008`, the OpenTofu routing KV output, and matching Platform/Dispatch bindings. `deploy:development` publishes Auth → Platform → Dispatch and existing ingress/dashboard; `--platform-only` publishes Platform → Dispatch. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+
+
+Task-97 deployment controls use real PostgreSQL sessions to prove one restart per
+attempt, fresh authorization/desired/cancel admission, exact unknown-effect
+inspection, lost restart/terminate responses and activation success after
+cancellation. Actual Miniflare Workflow tests invoke the public application service
+for named suffix restart, cached prior-phase reuse, admission-wait termination and
+cooperative live-callback cancellation. REST and modern/legacy MCP share durable
+state, enforce write scopes, reject step/rollback plumbing and preserve release IDs
+and cancellation meaning in model text. Local proofs do not claim hosted retention
+or global queue enforcement; Task 98 owns hosted acceptance. Apply migration 0010
+before publishing the changed Platform Worker; these tests do not migrate or deploy
+a hosted environment.
+
+
+Task-97 broad validation observed one existing Task-250 concurrent-create proof
+return two `created` dispositions instead of `created`/`existing`. Its cleanup ran,
+and the unchanged isolated eight-test Workflow-control file passed. Pinned
+Miniflare 5.20261001.0-alpha `WorkflowBinding.create` awaits an existence check,
+then schedules initialization with `waitUntil`, leaving a concurrent-check gap.
+This is a pinned-source explanation of the observed simulator race, not hosted
+behavior. [Cloudflare's API contract](https://developers.cloudflare.com/workflows/build/workers-api/)
+requires retained duplicate IDs to throw. The assertion, provider helper, retry
+policy, timeouts and worker scheduling remain unchanged; hosted duplicate identity
+proof remains an acceptance obligation. First-failure evidence is retained in
+`/private/tmp/vibeeasy-task97-check.log` for this development session.

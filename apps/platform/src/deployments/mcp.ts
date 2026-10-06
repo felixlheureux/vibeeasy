@@ -12,17 +12,48 @@ import { modelRows } from "../mcp/model-text.js";
 import { registerVibeEasyTool } from "../mcp/registry.js";
 import type { McpToolRunner } from "../mcp/runner.js";
 import type { Principal } from "../principal.js";
-import type { DeploymentObservationService } from "./scoped-service.js";
+import type { DeploymentApplicationService } from "./scoped-service.js";
 
 function releaseText(deployment: DeploymentResource): string {
   return `deployment_id: ${deployment.id}; status: ${deployment.status}; current: ${deployment.current}; desired: ${deployment.desired}; created_at: ${deployment.created_at}; error: ${deployment.error?.code ?? "none"}; retry: ${deployment.error?.retry ?? "none"}; steps: ${deployment.steps.map((step) => `${step.key}=${step.status}${step.error ? `(${step.error.code},retry=${step.error.retry})` : ""}`).join(", ")}`;
 }
 export function registerDeploymentsMcpTools(
   server: McpServer,
-  service: DeploymentObservationService,
+  service: DeploymentApplicationService,
   actor: Principal,
   run: McpToolRunner,
 ) {
+  for (const action of ["retry", "cancel"] as const) {
+    registerVibeEasyTool(
+      server,
+      run,
+      {
+        name: `deployments.${action}`,
+        description:
+          action === "retry"
+            ? "Retry this release from its server-selected safe step. Unknown effects require exact inspection; superseded releases cannot retry."
+            : "Request stopping future release work. In-flight effects require inspection; cancellation does not roll back production or migrations.",
+        scope: "projects:write",
+        consequence: "PRODUCTION_WRITE",
+        retry: "durable_intent",
+        bounded: true,
+        inputSchema: InspectDeploymentInputSchema,
+        outputSchema: DeploymentResourceSchema,
+      },
+      ({ project_id, deployment_id }) =>
+        service[action](actor, project_id, deployment_id),
+      {
+        summary: (result) =>
+          modelRows(
+            `project_id: ${result.project_id}; ${releaseText(result)}`,
+            [
+              "Inspect this deployment for subsequent progress; cancellation never means rollback.",
+            ],
+            "Inspect this deployment for subsequent progress; cancellation never means rollback.",
+          ),
+      },
+    );
+  }
   const read = {
     scope: "projects:read",
     consequence: "READ",

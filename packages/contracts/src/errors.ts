@@ -353,6 +353,33 @@ export const errors = {
     retry: "inspect_first",
     reporting: "reportable",
   },
+  "deployment.retry_not_allowed": {
+    cause: "forbidden",
+    title: "Deployment retry unavailable",
+    detail:
+      "This release cannot safely retry. Inspect its state; superseded or cancelled releases require a new checkpoint.",
+    status: 409,
+    retry: "never",
+    reporting: "expected",
+  },
+  "deployment.outcome_unknown": {
+    cause: "optional",
+    title: "Deployment outcome unknown",
+    detail:
+      "Inspect this release before retrying. Unresolved effects cannot be repeated.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
+  },
+  "deployment.execution_unavailable": {
+    cause: "required",
+    title: "Deployment execution unavailable",
+    detail:
+      "The retained execution could not be inspected. Retry requires its history; an expired execution requires a new checkpoint.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
+  },
   "provider.rate_limited": {
     cause: "required",
     title: "Temporarily limited",

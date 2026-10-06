@@ -1,9 +1,13 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { McpServer } from "@modelcontextprotocol/server";
-import { deploymentStepKeys } from "@vibeeasy/contracts";
+import {
+  type DeploymentResource,
+  deploymentStepKeys,
+} from "@vibeeasy/contracts";
 import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
 import { registerDeploymentsMcpTools } from "../../apps/platform/src/deployments/mcp.js";
 import type { DevelopmentSourceBackupService } from "../../apps/platform/src/development-source-backups/service.js";
+import { VibeEasyError } from "../../apps/platform/src/errors.js";
 import { AdmittedIdeOperations } from "../../apps/platform/src/ide/admitted-operations.js";
 import type { SourceGenerationLease } from "../../apps/platform/src/ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
@@ -42,6 +46,7 @@ export class AxHarness {
     agent: ScriptedAxAgent,
     server: McpServer,
     client: Client,
+    private readonly resetRelease: () => void,
   ) {
     this.runtime = runtime;
     this.metrics = metrics;
@@ -263,7 +268,7 @@ export class AxHarness {
     );
 
     registerProjectsMcpTools(server, mockProjects as never, actor, runner);
-    const release = {
+    let release: DeploymentResource = {
       id: "dep_01m39z16jyecrtbqaa3803s7gj",
       object: "deployment" as const,
       project_id: FIXTURE_PROJECT_ID,
@@ -295,6 +300,19 @@ export class AxHarness {
           latest: release,
         }),
         inspect: async () => release,
+        retry: async () => {
+          if (release.status === "cancelled")
+            throw new VibeEasyError("deployment.retry_not_allowed");
+          return release;
+        },
+        cancel: async () => {
+          release = {
+            ...release,
+            status: "cancelled",
+            cancel_requested_at: new Date(0).toISOString(),
+          };
+          return release;
+        },
         history: async () => ({
           deployments: [release],
           next_cursor: null,
@@ -339,10 +357,13 @@ export class AxHarness {
 
     const agent = new ScriptedAxAgent(client, metrics);
 
-    return new AxHarness(runtime, metrics, agent, server, client);
+    return new AxHarness(runtime, metrics, agent, server, client, () => {
+      release = { ...release, status: "queued", cancel_requested_at: null };
+    });
   }
 
   reset(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES): void {
+    this.resetRelease();
     this.runtime.reset(initialFiles);
     this.metrics.reset();
   }

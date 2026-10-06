@@ -25,6 +25,8 @@ import type { AxToolCallRecord } from "./types.js";
 const TOOL_INPUT_SCHEMAS: Record<string, z.ZodType> = {
   "production.inspect": InspectProductionInputSchema,
   "deployments.inspect": InspectDeploymentInputSchema,
+  "deployments.retry": InspectDeploymentInputSchema,
+  "deployments.cancel": InspectDeploymentInputSchema,
   "deployments.list": ListDeploymentsInputSchema,
   "projects.list": ListProjectsInputSchema,
   "projects.search": SearchProjectsInputSchema,

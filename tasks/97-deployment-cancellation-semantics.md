@@ -1,6 +1,7 @@
 # Task 97 — Deployment Retry and Cancellation Semantics
 
 **Priority:** P0
+**Status:** Complete (2026-10-06)
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
 **Depends on:** [255 — Workers KV Production Routing Cutover](255-workers-kv-production-routing-cutover.md)
 **Successor:** [98 — Production Deployment Cloud Acceptance](98-production-deployment-cloud-acceptance.md)
@@ -103,13 +104,14 @@ Old task handles cancellation only. New fixed step model and Workflows restart s
 - no arbitrary step-name/rollback input
 ~~~
 
-## Implementation decisions still open
+## Implemented decisions
 
 ~~~text
-- exact public control names and compact result
-- exact retryable classification field exposed by Task 96
-- whether superseded deployments reject retry unconditionally (expected yes)
-- exact Workflow restart behavior when instance is terminal/expired; create a fresh deterministic execution attempt only if current Workflows contract requires it without creating a new deployment
+- deployments.retry/cancel and bodyless Project/deployment POST routes return the canonical bounded deployment resource
+- top-level retry availability follows first unfinished step, desired/cancel/archive state and outstanding restart intent
+- superseded deployment cannot admit new effects; already-admitted effects can inspect/settle
+- restart retained named steps of the same deterministic execution; missing/expired history fails closed without recreating an execution
+- each step attempt persists one restart request plus confirmation; lost responses retain intent and never repeat restart
 ~~~
 
 ## Scope
@@ -208,13 +210,13 @@ Document automatic retry versus user retry, same-deployment restart, and cancell
 
 # Acceptance criteria
 
-- [ ] safe failed step can retry same deployment from server-selected step;
-- [ ] unresolved effects block retry until reconciled;
-- [ ] superseded deployment cannot be resurrected;
-- [ ] cancellation stops future phases where safe without rollback claims;
-- [ ] activation/cancel race preserves active truth;
-- [ ] public controls expose no Workflow/provider/step-name plumbing;
-- [ ] full gates pass.
+- [x] safe failed step can retry same deployment from server-selected step;
+- [x] unresolved effects block retry until reconciled;
+- [x] superseded deployment cannot be resurrected;
+- [x] cancellation stops future phases where safe without rollback claims;
+- [x] activation/cancel race preserves active truth;
+- [x] public controls expose no Workflow/provider/step-name plumbing;
+- [x] full gates pass.
 
 # Stop condition
 
@@ -230,19 +232,51 @@ Stop when automatic deployment failures have truthful bounded control. Long-term
 
 # Completion report
 
-~~~text
 Implemented:
+- DeploymentService owns authorized server-selected same-deployment retry and cooperative cancellation.
+- REST bodyless retry/cancel POST routes and deployments.retry/cancel MCP tools share the application path and bounded observation resource.
+- Shared phase composition reuses exact inspection ports; no provider phase algorithm changed.
+- Migration 0010_outgoing_switch adds per-step-attempt restart request/confirmation timestamps and a PostgreSQL confirmation constraint.
+
 Engineering evidence:
-- retry classification/restart:
-- cancellation state machine:
-- activation/supersession race:
+- Safe build/migrate/publish/health failures restart their fixed step, preserving prior success and immutable source/provider identities.
+- One committed restart intent admits one control call; concurrent sessions and lost responses cannot authorize duplicate restart. New attempts clear old markers.
+- Unknown publish/migrate/activation effects inspect exact existing identities only. Live callbacks keep ownership; unknown/stale activation outcomes cannot repeat a KV put.
+- Desired-pointer, archive, ownership and cancellation admission are freshly checked after execution-status inspection. Obsolete releases cannot restart.
+- Cancellation intent precedes control; live callbacks settle cooperatively. Nonterminal termination responses retain cancel_requested. Lost responses converge by retained intent/status.
+- Exact admitted activation confirmation wins late cancellation; current/succeeded cannot downgrade.
+
 Research:
+- Current official Workflows Workers API, trigger/retention documentation and changelog were checked against pinned Wrangler 4.147.0 and Miniflare 5.20261001.0-alpha.
+- Named restart reuses cached prior steps; missing history/name fails closed without execution recreation. Terminate is execution evidence, never rollback.
+- https://developers.cloudflare.com/workflows/build/workers-api/
+- https://developers.cloudflare.com/workflows/build/trigger-workflows/
+- https://developers.cloudflare.com/workflows/reference/changelog/
+
 Tests:
+- Focused real PostgreSQL deployment controls: 23/23, including independent sessions, restart confirmation constraint, unknown effects, races and REST/modern/legacy MCP parity/scopes/input bounds.
+- Actual PostgreSQL/Workflow execution proof: 9/9, including public named retry, exact reconciliation, admission termination and live callback cancellation.
+- Full final corepack pnpm check: 26/26 tasks; 1,511 tests across 164 files; Platform integration 411/411; contracts 51/51; all typechecks and static checks passed.
+- corepack pnpm test:worker: 7/7 tasks; unchanged isolated Workflow control proof 8/8; content-only AX suite 16/16 tests with 15 scenarios.
+
 Failure/recovery evidence:
+- Initial integration run caught stale tool/migration inventory assertions (29/10); updated explicitly for 31 tools/11 committed migrations.
+- Initial tooling typecheck caught provider Worker globals imported through a domain type; replaced with a narrow domain-owned execution control port.
+- Public-interface proof caught cancellation guidance hidden in the truncation-only footer; guidance now appears in ordinary model text.
+- One broad run exposed existing Task-250 concurrent-create simulator dispositions created/created. Pinned create checks existence separately from waitUntil initialization, supporting a race explanation. Unchanged isolated proof, normal Worker lane and final full gate passed. Assertion, helper, retries, clocks and scheduling were not weakened. This observation remains in docs/testing.md and /private/tmp/vibeeasy-task97-check.log; hosted duplicate-identity proof remains acceptance work.
+
 Docs impact:
-Deviations from task:
+- Architecture, code ownership, agent interface and testing docs describe current control semantics, retention, migration and failure evidence.
+- Catalog now measures 6,542 characters / 1,636 estimated tokens, with explicit 6,550 / 1,640 ceilings for the two added control decisions.
+
+Deviations:
+- Retained missing/expired execution fails closed rather than creating another attempt. Current supported named restart does not require execution recreation.
+
 Follow-ups intentionally not done:
-~~~
+- No Task-97 live migration or Worker publication; apply migration 0010 before later Platform publication.
+- No provider/cloud suite rerun: phase algorithms are unchanged; owning-task deterministic unknown-effect tests remain in the full gate.
+- Task 98 hosted release/domain/retention/global queue acceptance and Task 109 periodic reconciliation remain open. Stopped before Task 98 as requested.
 
 
-Task-255 rollout note (2026-10-05): KV implementation and deterministic/provider proof passed; development routing KV and committed migration 0009 are applied. The dedicated routing R2 bucket was already absent. Matching Platform/Dispatch rollout remains pending a decision on the missing development dispatch namespace. Do not start the successor task until Task 255 closes.
+
+Task-255 rollout completed (2026-10-05): development routing KV, migration 0009 and OpenTofu dispatch namespace are applied; matching Platform/Dispatch versions, deployed service-binding routing smoke and owned cleanup passed. The routing R2 bucket was already absent. Task 97 is complete; full hosted checkpoint-to-release and public-domain acceptance remain Task 98.

@@ -460,11 +460,16 @@ it.each(["modern", "legacy"] as const)(
       );
       const tools = (await client.listTools()).tools;
       expect(tools.map((tool) => tool.name).sort()).toEqual([
+        "deployments.cancel",
         "deployments.inspect",
         "deployments.list",
+        "deployments.retry",
         "production.inspect",
       ]);
-      for (const tool of tools)
+      for (const tool of tools.filter(
+        (tool) =>
+          !["deployments.retry", "deployments.cancel"].includes(tool.name),
+      ))
         expect(tool.annotations).toMatchObject({
           readOnlyHint: true,
           idempotentHint: true,

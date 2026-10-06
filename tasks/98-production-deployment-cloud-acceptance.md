@@ -286,4 +286,4 @@ Follow-ups intentionally not done:
 ~~~
 
 
-Task-255 rollout note (2026-10-05): KV implementation and deterministic/provider proof passed; development routing KV and committed migration 0009 are applied. The dedicated routing R2 bucket was already absent. Matching Platform/Dispatch rollout remains pending a decision on the missing development dispatch namespace. Do not start the successor task until Task 255 closes.
+Task-255 rollout completed (2026-10-05): development routing KV, migration 0009 and OpenTofu dispatch namespace are applied; matching Platform/Dispatch versions, deployed service-binding routing smoke and owned cleanup passed. The routing R2 bucket was already absent. Task 97 is next; full hosted checkpoint-to-release and public-domain acceptance remain Task 98.

@@ -18,8 +18,17 @@ of newest/desired release status; a failed or superseded new release preserves
 the prior current resource. Reconciling remains uncertainty, including a possible
 admitted serving cutover awaiting business confirmation. These reads do not query
 R2, Workflow, candidate health or mutable workspace state. The production URL
-does not guarantee provider reachability. Retry/cancel controls and dashboard UI
-remain separate work.
+does not guarantee provider reachability. Retry/cancel controls reuse DeploymentService; dashboard UI remains separate work.
+
+Bodyless Project-owned retry/cancel POST routes and MCP `deployments.retry/cancel`
+persist PostgreSQL intent before calling the narrow execution-control port. Retry
+selects a fixed safe step of the same deployment, retaining completed work. Each
+step attempt records one restart request/confirmation; uncertain responses cannot
+repeat restart. Missing retained Workflow history fails closed. Cancellation stops
+future admission; live callbacks settle cooperatively, and unknown effects require
+exact inspection. Confirmed activation wins late cancellation. The shared phase
+composition serves both Workflow execution and control reconciliation without
+replaying provider effects or reading the mutable IDE.
 
 This document describes the **current product/runtime architecture**. For naming, [`project-vocabulary.md`](project-vocabulary.md) is authoritative.
 
@@ -72,7 +81,7 @@ Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may 
 ## Production migrations
 
 The canonical Deployment Workflow composes build, database, migrate and publish phases
-through their deployment services, including exact candidate health and recoverable R2 activation. Database execution uses the persistent Project claim; reconciliation
+through their deployment services, including exact candidate health and recoverable KV activation. Database execution uses the persistent Project claim; reconciliation
 only lists/gets exact provider truth and may persist that verified observation.
 A missing claim or unresolved create remains unknown, never permission for a
 second create. Migration reconciliation validates the checkpoint, checksum

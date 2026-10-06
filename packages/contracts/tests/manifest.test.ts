@@ -22,9 +22,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 29 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 31 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(29);
+    expect(manifest.length).toBe(31);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -37,8 +37,10 @@ describe("Public contract manifest and schemas", () => {
       "code.diagnostics",
       "code.outline",
       "code.references",
+      "deployments.cancel",
       "deployments.inspect",
       "deployments.list",
+      "deployments.retry",
       "production.inspect",
       "projects.archive",
       "projects.create",
@@ -84,11 +86,11 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(29);
+    expect(cost.toolCount).toBe(31);
     expect(cost.totalCharacters).toBeGreaterThan(500);
-    expect(cost.totalCharacters).toBeLessThan(5900);
+    expect(cost.totalCharacters).toBeLessThan(6550);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
-    expect(cost.totalEstimatedTokens).toBeLessThan(1475);
+    expect(cost.totalEstimatedTokens).toBeLessThan(1640);
   });
 
   it.each(["wsp_12345", "foreign", "", null, undefined])(
@@ -420,8 +422,10 @@ describe("Public contract manifest and schemas", () => {
       "code.diagnostics",
       "code.outline",
       "code.references",
+      "deployments.cancel",
       "deployments.inspect",
       "deployments.list",
+      "deployments.retry",
       "production.inspect",
       "projects.list",
       "projects.search",

@@ -1,5 +1,9 @@
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
-import { newUuidV7 } from "@vibeeasy/contracts";
+import {
+  formatDeploymentId,
+  formatProjectId,
+  newUuidV7,
+} from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { build } from "esbuild";
@@ -18,12 +22,33 @@ async function setup(
     superseded?: boolean;
     automatic?: boolean;
     blocked?: boolean;
+    hold?: boolean;
   } = {},
 ) {
   const f = await fixture(inject("databaseUrl"));
+  const actor = { userId: newUuidV7() };
+  const release = Promise.withResolvers<void>(),
+    entered = Promise.withResolvers<void>();
+  const cleanupDomain = async () => {
+    try {
+      await f.db.delete(schema.user).where(eq(schema.user.id, actor.userId));
+    } finally {
+      await f.cleanup();
+    }
+  };
   let worker: Miniflare | undefined;
   let instance: WorkflowInstance | undefined;
   try {
+    await f.db.insert(schema.user).values({
+      id: actor.userId,
+      name: "Workflow owner",
+      email: `${actor.userId}@example.invalid`,
+    });
+    await f.db.insert(schema.workspaceMembers).values({
+      workspaceId: f.workspaceId,
+      userId: actor.userId,
+      role: "owner",
+    });
     await f.db
       .update(schema.developmentCheckpoints)
       .set({ reason: "manual" })
@@ -124,6 +149,10 @@ async function setup(
                       status: effects.has(key) ? 200 : 503,
                     });
                   calls.push(key);
+                  if (options.hold && key === "build") {
+                    entered.resolve();
+                    await release.promise;
+                  }
                   if (key === "database" && fail) {
                     const failure = fail;
                     fail = undefined;
@@ -160,30 +189,53 @@ async function setup(
     return {
       ...f,
       control,
+      selectors: [
+        actor,
+        formatProjectId(f.projectId),
+        formatDeploymentId(f.deploymentId),
+      ] as const,
+      controls: new DeploymentService(
+        f.db,
+        {
+          database: {
+            execute: async () => {
+              throw new Error("control_cannot_execute_phase");
+            },
+            reconcile: async () =>
+              effects.has("database") ? "succeeded" : "unknown",
+          },
+        },
+        undefined,
+        control,
+      ),
+      entered: entered.promise,
+      release: () => release.resolve(),
       blockerId,
       instance,
       calls,
       product,
       cleanup: async () => {
+        release.resolve();
         try {
           await instance?.delete();
         } finally {
           try {
             await worker?.dispose();
           } finally {
-            await f.cleanup();
+            await cleanupDomain();
           }
         }
       },
     };
   } catch (error) {
+    release.resolve();
     try {
       await instance?.delete();
     } finally {
       try {
         await worker?.dispose();
       } finally {
-        await f.cleanup();
+        await cleanupDomain();
       }
     }
     throw error;
@@ -320,6 +372,81 @@ it("actual Workflow exhausts only contention retries with queued truth and resta
       "activate",
     ]);
   } finally {
+    await f.cleanup();
+  }
+});
+
+it("public safe retry selects the failed database step in an actual retained Workflow", async () => {
+  const f = await setup({ failure: "safe" });
+  try {
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    await f.controls.retry(...f.selectors);
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect((await f.controls.inspect(...f.selectors)).status).toBe("succeeded");
+    expect(f.calls).toEqual([
+      "build",
+      "database",
+      "database",
+      "migrate",
+      "publish",
+      "health",
+      "activate",
+    ]);
+    await f.controls.retry(...f.selectors);
+    await f.controls.cancel(...f.selectors);
+    expect(f.calls).toHaveLength(7);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("public retry reconciles a known exact database effect before restarting the actual Workflow suffix", async () => {
+  const f = await setup({ failure: "unknown" });
+  try {
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    await f.controls.retry(...f.selectors);
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect((await f.product())?.status).toBe("succeeded");
+    expect(f.calls).toEqual([
+      "build",
+      "database",
+      "migrate",
+      "publish",
+      "health",
+      "activate",
+    ]);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("public cancellation terminates an actual admission-waiting Workflow without provider phases", async () => {
+  const f = await setup({ blocked: true });
+  try {
+    expect((await f.controls.cancel(...f.selectors)).status).toBe("cancelled");
+    await expect
+      .poll(() => f.control.status(f.deploymentId))
+      .toBe("terminated");
+    expect(f.calls).toEqual([]);
+    expect((await f.controls.cancel(...f.selectors)).status).toBe("cancelled");
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("actual live Workflow callback settles cancellation cooperatively before the next provider phase", async () => {
+  const f = await setup({ hold: true });
+  try {
+    await f.entered;
+    expect((await f.controls.cancel(...f.selectors)).status).toBe(
+      "cancel_requested",
+    );
+    f.release();
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect((await f.product())?.status).toBe("cancelled");
+    expect(f.calls).toEqual(["build"]);
+  } finally {
+    f.release();
     await f.cleanup();
   }
 });

@@ -105,6 +105,16 @@ const presentation = {
       "build=pending",
     ],
   },
+  "deployments.retry": {
+    category: "status",
+    fields: ["status", "steps", "error"],
+    values: [observationDeploymentId, "queued", "build=pending"],
+  },
+  "deployments.cancel": {
+    category: "status",
+    fields: ["status", "steps", "error"],
+    values: [observationDeploymentId, "queued", "build=pending"],
+  },
   "deployments.inspect": {
     category: "status",
     fields: ["status", "steps", "error"],
@@ -574,6 +584,8 @@ describe("MCP domain adapters", () => {
                 latest: observationDeployment,
               }),
               inspect: async () => observationDeployment,
+              retry: async () => observationDeployment,
+              cancel: async () => observationDeployment,
               history: async () => ({
                 deployments: [observationDeployment],
                 next_cursor: null,
@@ -659,8 +671,10 @@ describe("MCP domain adapters", () => {
           "code.diagnostics",
           "code.outline",
           "code.references",
+          "deployments.cancel",
           "deployments.inspect",
           "deployments.list",
+          "deployments.retry",
           "production.inspect",
           "projects.archive",
           "projects.create",
@@ -924,6 +938,14 @@ describe("MCP domain adapters", () => {
         // Adapter fixtures replace domain boundaries; SDK input/default parsing and output validation are real.
         const minimal: Record<string, Record<string, unknown>> = {
           "production.inspect": { project_id: observationProjectId },
+          "deployments.retry": {
+            project_id: observationProjectId,
+            deployment_id: observationDeploymentId,
+          },
+          "deployments.cancel": {
+            project_id: observationProjectId,
+            deployment_id: observationDeploymentId,
+          },
           "deployments.inspect": {
             project_id: observationProjectId,
             deployment_id: observationDeploymentId,

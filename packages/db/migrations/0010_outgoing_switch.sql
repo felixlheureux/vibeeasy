@@ -1,0 +1,3 @@
+ALTER TABLE "deployment_steps" ADD COLUMN "restart_requested_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "deployment_steps" ADD COLUMN "restart_confirmed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "deployment_steps" ADD CONSTRAINT "deployment_steps_restart_confirmed_requested" CHECK ("deployment_steps"."restart_confirmed_at" IS NULL OR "deployment_steps"."restart_requested_at" IS NOT NULL);

@@ -28,7 +28,7 @@ describe("Deterministic AX Evaluation Harness", () => {
 
   it("covers core agent workflows and Project brief continuity", () => {
     expect(BASELINE_SCENARIOS.length).toBeGreaterThanOrEqual(8);
-    expect(BASELINE_SCENARIOS.length).toBe(14);
+    expect(BASELINE_SCENARIOS.length).toBe(15);
     expect(BASELINE_SCENARIOS.map((scenario) => scenario.name)).toContain(
       "production-observation",
     );

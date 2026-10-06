@@ -18,6 +18,11 @@ development preview wildcard DNS and Worker route (*.vibeeasy.dev)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
 
+The development root enables the shared module's dispatch namespace explicitly,
+matching the production root. Both roots export its exact name for Platform and
+Dispatch configuration; application deployment requires that infrastructure to
+exist before either Worker is published.
+
 DirectoryBackup/R2 objects and PostgreSQL checkpoint metadata own durable Project source. OpenTofu provisions the private `snapshots-dev`/`snapshots-prd` bucket, bound to the Platform Worker as `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS`. The latter stores immutable Project source backups under `development-source/v1/`. DirectoryBackupGateway grants the container access only to the active backup object, without R2 credentials. Incomplete multipart uploads use the bucket's enabled seven-day abort lifecycle; infrastructure owns changes to this policy. Completed-backup retention is not yet implemented. The R2 bucket used for OpenTofu state is separate and remains a required bootstrap dependency.
 
 ### Development ingress and preview wildcard routing

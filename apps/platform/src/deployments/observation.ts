@@ -43,6 +43,7 @@ const stepColumns = {
   key: schema.deploymentSteps.key,
   status: schema.deploymentSteps.status,
   retrySafe: schema.deploymentSteps.retrySafe,
+  restartRequestedAt: schema.deploymentSteps.restartRequestedAt,
   startedAt: schema.deploymentSteps.startedAt,
   finishedAt: schema.deploymentSteps.finishedAt,
 };
@@ -76,7 +77,7 @@ function publicDeployment(
           ? {
               code: "deployment.failed" as const,
               retry:
-                stepStatus === "reconciling"
+                stepStatus === "reconciling" || step?.restartRequestedAt
                   ? ("inspect_first" as const)
                   : step?.retrySafe
                     ? ("safe" as const)
@@ -90,6 +91,15 @@ function publicDeployment(
     mapped.some(
       (step) => step.status === "running" || step.status === "reconciling",
     );
+  const firstIncomplete = mapped.find((step) => step.status !== "succeeded");
+  const retryAvailable =
+    status === "failed" &&
+    row.id === project.desiredDeploymentId &&
+    !row.cancelRequestedAt &&
+    !project.archivedAt &&
+    firstIncomplete?.status === "failed" &&
+    firstIncomplete.error?.retry === "safe" &&
+    !steps.find((step) => step.key === firstIncomplete.key)?.restartRequestedAt;
   return {
     id: formatDeploymentId(row.id),
     object: "deployment",
@@ -107,7 +117,7 @@ function publicDeployment(
             code: "deployment.failed",
             retry: uncertain
               ? "inspect_first"
-              : mapped.some((step) => step.error?.retry === "safe")
+              : retryAvailable
                 ? "safe"
                 : "never",
           }

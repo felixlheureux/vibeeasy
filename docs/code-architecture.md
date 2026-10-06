@@ -357,6 +357,18 @@ Protocol task/progress/cancellation features adapt onto domain state.
 
 Cancellation means “stop future work where safely possible,” not rollback.
 
+DeploymentService owns public retry/cancel authorization, eligibility, intent and
+settlement. Its narrow execution port supplies status, named restart and terminate;
+provider composition adapts WorkflowControl. Project/deployment locks are released
+before every execution/provider call. Shared phase composition permits exact
+inspection without execute. One restart intent belongs to each step attempt;
+starting a new attempt clears that marker. Migration `0010_outgoing_switch` adds
+request/confirmation timestamps and a confirmed-implies-requested constraint.
+Lost restart responses retain intent and require inspection; no blind replay,
+execution recreation or arbitrary caller-selected step is admitted. Fresh desired,
+cancel, archive and active-pointer gates prevent obsolete retry and preserve an
+already-admitted activation's exact confirmation.
+
 Unknown external outcomes may require `reconciling` rather than fabricated failure/cancellation.
 
 Do not force one generic long-running operation state machine across unrelated domains.
