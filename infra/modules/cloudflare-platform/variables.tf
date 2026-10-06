@@ -68,3 +68,15 @@ variable "platform_script_name" {
   default     = null
   description = "Cloudflare Worker script name to bind the preview route to (e.g., vibeeasy-platform or api-dev)"
 }
+
+variable "apps_domain" {
+  type        = string
+  default     = null
+  description = "Canonical Live application namespace from EnvironmentConfig"
+}
+
+variable "enable_apps_routing" {
+  type        = bool
+  default     = false
+  description = "Enable development Live wildcard DNS and direct Dispatch route"
+}

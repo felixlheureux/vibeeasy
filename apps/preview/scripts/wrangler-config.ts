@@ -12,7 +12,6 @@ if (environment.environment !== "development")
   throw new Error("Preview ingress is configured only for development");
 const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 config.vars = {
-  APPS_DOMAIN: environment.appsDomain,
   PREVIEW_BASE_HOST: environment.previewDomain,
   PREVIEW_HOST_PREFIX: environment.previewHostPrefix,
 };

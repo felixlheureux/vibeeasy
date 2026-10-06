@@ -44,11 +44,19 @@ output "oauth_kv_id" {
   value       = cloudflare_workers_kv_namespace.oauth.id
 }
 
-output "preview_certificate_pack_id" {
+output "application_certificate_pack_id" {
   description = "Advanced wildcard certificate identity; inspect status before cutover"
-  value       = try(cloudflare_certificate_pack.preview[0].id, null)
+  value       = try(cloudflare_certificate_pack.application_namespaces[0].id, null)
 }
 
-output "preview_certificate_status" {
-  value = try(cloudflare_certificate_pack.preview[0].status, null)
+output "application_certificate_status" {
+  value = try(cloudflare_certificate_pack.application_namespaces[0].status, null)
+}
+
+output "apps_dns_record_id" {
+  value = try(cloudflare_dns_record.apps_wildcard[0].id, null)
+}
+
+output "apps_route_pattern" {
+  value = try(cloudflare_workers_route.apps_wildcard[0].pattern, null)
 }

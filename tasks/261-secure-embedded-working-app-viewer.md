@@ -1,6 +1,6 @@
 # Task 261 — Secure Embedded Working-App Viewer
 
-**Status:** Queued — blocked on Tasks 270–271 preview/Live namespace cutovers.
+**Status:** Queued — next executable after completed Tasks 270–271 preview/Live namespace cutovers.
 
 **Priority:** P0
 

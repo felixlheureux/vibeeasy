@@ -9,13 +9,13 @@ export function productionApplicationUrl(
   const domain = appsDomain.toLowerCase();
   if (
     !domain ||
-    `${projectId}.${domain}`.length > 253 ||
+    `prj-${projectId.slice(4)}.${domain}`.length > 253 ||
     domain
       .split(".")
       .some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
   )
     throw new Error("production_domain_invalid");
-  return `https://${projectId}.${domain}`;
+  return `https://prj-${projectId.slice(4)}.${domain}`;
 }
 
 /** Immutable candidate identity shared only by production runtime boundaries. */
@@ -92,12 +92,16 @@ export function projectIdFromProductionHost(
   appsDomain: string,
 ): string | null {
   const suffix = `.${appsDomain.toLowerCase()}`;
-  const host = hostname.toLowerCase();
-  if (!host.endsWith(suffix)) return null;
-  const projectPublicId = host.slice(0, -suffix.length);
+  if (!hostname.endsWith(suffix)) return null;
+  const label = hostname.slice(0, -suffix.length);
+  if (!/^prj-[0-9a-hjkmnp-tv-z]{26}$/.test(label)) return null;
+  const projectPublicId = `prj_${label.slice(4)}`;
   try {
     parseId("project", projectPublicId);
-    return projectPublicId;
+    return new URL(productionApplicationUrl(projectPublicId, appsDomain))
+      .hostname === hostname
+      ? projectPublicId
+      : null;
   } catch {
     return null;
   }

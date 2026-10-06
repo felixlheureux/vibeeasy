@@ -169,7 +169,7 @@ it("follows the active pointer through failed/superseded latest and distinct des
       });
       expect(result.latest?.id).toBe(formatDeploymentId(latest));
       expect(result.production_url).toBe(
-        `https://${f.publicId}.apps.example.invalid`,
+        `https://prj-${f.publicId.slice(4)}.apps.example.invalid`,
       );
       const wire = JSON.stringify(result);
       for (const privateValue of [

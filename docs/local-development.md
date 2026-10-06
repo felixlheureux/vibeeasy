@@ -285,7 +285,8 @@ browser operation; ordinary deterministic tests use the narrow runtime fake.
 
 `apps/dispatch` is the production application router.
 
-Configuration uses the current dispatch namespace/application domain settings. Development application URLs remain first-level `prj_<payload>.vibeeasy.dev`. The broad development ingress route was retired during the preview cutover; provision application ingress separately before hosted release acceptance. Public production host identity is Project-native (`prj_...`); the serving route selects the immutable deployment-specific User Worker candidate. Provider names remain internal.
+Configuration uses the existing dispatch namespace and canonical `appsDomain`. Development/test Live URLs use `prj-<payload>.apps.vibeeasy.dev` and route directly to Dispatch, independently of preview ingress or Platform. Public Project IDs remain `prj_<payload>`; the serving route selects the exact immutable deployment-specific candidate. Local uses `apps.localhost`; production configuration uses `apps.vibeeasy.com`, whose provider rollout is separate. Legacy first-level application URLs are rejected.
+
 
 Do not duplicate that naming logic in local tooling/tests.
 
@@ -605,4 +606,4 @@ Activation tests use real PostgreSQL for durable intent, desired/cancel fences, 
 
 `corepack pnpm test:provider:wfp` requires Workers Scripts Write, D1 Write, Workers KV Write and an account workers.dev subdomain. It creates disposable receipt-owned D1/dispatch/KV/bridge resources, healths B while A serves, loses one accepted B response and observes convergence at the tested location without another put. Condition-based provider polling accommodates documented KV propagation; it proves no global convergence SLA. Cleanup verifies exact receipt identities and keys before deleting owned resources. Failed ownership receipts stay private. Ordinary checks remain independent of SaaS. Task 98 owns full hosted checkpoint-to-release acceptance.
 
-Development routing requires migration `0009` after `0008`, the OpenTofu routing KV output, and matching Platform/Dispatch bindings. `deploy:development` publishes Auth → Platform → Dispatch and existing ingress/dashboard; `--platform-only` publishes Platform → Dispatch. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; active ACM coverage includes both apps and preview wildcards. `deploy:development` publishes Auth → Platform → Dispatch → preview ingress and dashboard; `--platform-only` publishes Platform → Dispatch → preview ingress. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.

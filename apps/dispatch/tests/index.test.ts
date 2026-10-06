@@ -1,5 +1,6 @@
 import {
   newId,
+  productionApplicationUrl,
   productionCandidateScriptName,
   productionRouteKey,
 } from "@vibeeasy/contracts";
@@ -16,7 +17,7 @@ const metadata = {
   fingerprint: "a".repeat(64),
   generation: "1",
 };
-const url = `https://${project}.apps.vibeeasy.dev/a?b=1`;
+const url = `${productionApplicationUrl(project, "apps.vibeeasy.dev")}/a?b=1`;
 const setup = () => {
   const fetch = vi.fn(
     async (request: Request) =>
@@ -64,11 +65,16 @@ it("reads KV with the canonical cache policy on every request and forwards to it
   );
   expect(f.read).toHaveBeenCalledTimes(2);
 });
-it("rejects unrelated hosts without reading storage", async () => {
+it.each([
+  "api.apps.vibeeasy.dev",
+  `${project}.vibeeasy.dev`,
+  `${project}.apps.vibeeasy.dev`,
+  `prj-${project.slice(4)}.preview.vibeeasy.dev`,
+  `sub.prj-${project.slice(4)}.apps.vibeeasy.dev`,
+])("rejects %s without reading storage", async (host) => {
   const f = setup();
   expect(
-    (await dispatch.fetch(new Request("https://api.apps.vibeeasy.dev/"), f.env))
-      .status,
+    (await dispatch.fetch(new Request(`https://${host}/`), f.env)).status,
   ).toBe(404);
   expect(f.read).not.toHaveBeenCalled();
 });

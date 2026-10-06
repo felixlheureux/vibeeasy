@@ -120,7 +120,7 @@ function deployWorker({
         ...baseChildEnv,
         VIBEEASY_HYPERDRIVE_ID: hyperdriveId,
         ...(appDir === "apps/auth" ? { VIBEEASY_OAUTH_KV_ID: oauthKvId } : {}),
-        ...(appDir !== "apps/auth"
+        ...(["apps/platform", "apps/dispatch"].includes(appDir)
           ? {
               VIBEEASY_DISPATCH_NAMESPACE: publicationNamespace,
               VIBEEASY_PRODUCTION_ROUTE_KV_ID: routeKvId,
@@ -209,7 +209,7 @@ deployWorker({
   secretsToPush: {},
 });
 
-// Shared ingress must use the same hostname contract as Platform and Dispatch.
+// Preview ingress receives only the Working hostname contract.
 if (env === "development")
   deployWorker({
     name: "Project Ingress Worker",

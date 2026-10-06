@@ -77,7 +77,7 @@ Workers for Platforms dispatch namespace
 Project production application/User Worker
 ```
 
-`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles Project preview authorization/routing. In development, `apps/preview` validates `prj-<payload>.preview.vibeeasy.dev` hosts before forwarding to Platform. The retired broad first-level route no longer serves deployed-application URLs; separate application ingress must be provisioned before hosted release acceptance. Its canonical application-host branch remains independent and calls Dispatch without Platform. Production requests do not contact Platform or Auth. `apps/dispatch` remains the deliberately tiny KV-to-candidate router.
+`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles Project preview authorization/routing. In development, `apps/preview` validates `prj-<payload>.preview.vibeeasy.dev` hosts before forwarding to Platform. Live `prj-<payload>.apps.vibeeasy.dev` hosts route directly to Dispatch; preview ingress has no production branch or Dispatch binding. Production requests do not contact Platform or Auth. `apps/dispatch` remains the deliberately tiny KV-to-candidate router.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
@@ -665,6 +665,8 @@ Cancellation is cooperative. `cancel_requested` does not mean rollback or proof 
 ## Production dispatch
 
 `apps/dispatch` is deliberately tiny.
+
+Live URLs use `prj-<payload>.apps.vibeeasy.dev` in development/test, `prj-<payload>.apps.localhost` locally, and `prj-<payload>.apps.vibeeasy.com` in production configuration. The strict contracts parser reverses only the fixed separator to recover `prj_<payload>` and rejects legacy, nested and cross-namespace hosts. No alias or redirect exists. Production-zone TLS/routing must be provisioned separately before rollout.
 
 Dispatch parses the canonical Project public ID from the hostname, performs one `PRODUCTION_ROUTES.get(projects/<public Project ID>, { type: "text", cacheTtl: 30 })` and validates bounded JSON version, Project/deployment identity, exact script, fingerprint and generation through shared contracts. It invokes only that immutable candidate. The TTL has one code owner in `@vibeeasy/config`; no additional route cache, list, latest heuristic, routing Worker or routing Durable Object exists. Missing route returns 404; malformed/unavailable route or missing exact candidate returns safe 502. A stale valid generation can legitimately serve during propagation. Customer exceptions/bodies never enter dispatch logs.
 

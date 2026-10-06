@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { encodeId, newUuidV7 } from "../src/ids.js";
+import { parsePreviewHost } from "../src/preview.js";
 import {
   parseProductionRoute,
   productionApplicationUrl,
@@ -12,6 +13,7 @@ describe("production routing", () => {
   it("derives public URLs that round-trip through canonical dispatch hosts and rejects URL framing", () => {
     const projectId = `prj_${encodeId(newUuidV7())}`;
     const url = productionApplicationUrl(projectId, "apps.vibeeasy.dev");
+    expect(url).toBe(`https://prj-${projectId.slice(4)}.apps.vibeeasy.dev`);
     expect(
       projectIdFromProductionHost(new URL(url).hostname, "apps.vibeeasy.dev"),
     ).toBe(projectId);
@@ -33,41 +35,38 @@ describe("production routing", () => {
     );
     expect(
       projectIdFromProductionHost(
-        `${projectId}.apps.vibeeasy.dev`,
+        `prj-${projectId.slice(4)}.apps.vibeeasy.dev`,
         "apps.vibeeasy.dev",
       ),
     ).toBe(projectId);
   });
 
-  it("refuses other hosts, extra labels, and non-project IDs", () => {
+  it("rejects legacy, malformed, noncanonical and cross-namespace hosts", () => {
     const projectId = `prj_${encodeId(newUuidV7())}`;
-    const deploymentId = `dep_${encodeId(newUuidV7())}`;
-    expect(
-      projectIdFromProductionHost(
-        `${projectId}.evil.example`,
-        "apps.vibeeasy.dev",
-      ),
-    ).toBeNull();
-    expect(
-      projectIdFromProductionHost(
-        `x.${projectId}.apps.vibeeasy.dev`,
-        "apps.vibeeasy.dev",
-      ),
-    ).toBeNull();
-    expect(
-      projectIdFromProductionHost(
-        `wsp_${projectId.slice(4)}.apps.vibeeasy.dev`,
-        "apps.vibeeasy.dev",
-      ),
-    ).toBeNull();
-    expect(
-      projectIdFromProductionHost(
-        `app_${projectId.slice(4)}.apps.vibeeasy.dev`,
-        "apps.vibeeasy.dev",
-      ),
-    ).toBeNull();
+    const payload = projectId.slice(4);
+    const host = `prj-${payload}.apps.vibeeasy.dev`;
+    expect(parsePreviewHost(host, "preview.vibeeasy.dev", "prj-")).toBeNull();
+    for (const invalid of [
+      `${projectId}.vibeeasy.dev`,
+      `prj-${payload}.vibeeasy.dev`,
+      `${projectId}.apps.vibeeasy.dev`,
+      `p-${payload}.apps.vibeeasy.dev`,
+      `project-${payload}.apps.vibeeasy.dev`,
+      `sub.${host}`,
+      `prj-${payload}.preview.vibeeasy.dev`,
+      "random.apps.vibeeasy.dev",
+      host.toUpperCase(),
+      `prj-${payload.toUpperCase()}.apps.vibeeasy.dev`,
+      `${host}.`,
+      `prj-${payload}.apps.vibeeasy.com`,
+      `dep-${payload}.apps.vibeeasy.dev`,
+      `prj-${"0".repeat(26)}.apps.vibeeasy.dev`,
+    ])
+      expect(
+        projectIdFromProductionHost(invalid, "apps.vibeeasy.dev"),
+      ).toBeNull();
     expect(() =>
-      productionCandidateScriptName(projectId.toUpperCase(), deploymentId),
+      productionCandidateScriptName(projectId.toUpperCase(), `dep_${payload}`),
     ).toThrow();
   });
 });

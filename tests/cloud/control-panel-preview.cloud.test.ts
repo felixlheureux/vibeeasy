@@ -89,18 +89,39 @@ describe("dashboard canonical Project preview", () => {
         page.getByRole("heading", { name: "Development", exact: true }),
       ).toBeVisible();
       await browserExpect(
-        page.getByText(/Production status is unavailable/),
+        page.getByText(/No production release yet/),
       ).toBeVisible();
-      const ensureResponse = page.waitForResponse(
+      const openPreview = page.getByRole("button", { name: "Open Preview" });
+      await browserExpect(openPreview).toBeDisabled();
+      let dashboardEnsureRequests = 0;
+      page.on("request", (request) => {
+        if (
+          new URL(request.url()).pathname ===
+          `/api/projects/${projectId}/workspace/ensure`
+        )
+          dashboardEnsureRequests++;
+      });
+      const ensured = await world.client.callTool("workspace.ensure", {
+        project_id: projectId,
+      });
+      expect(ensured).toMatchObject({ workspace: { status: "ready" } });
+      await page
+        .getByRole("button", {
+          name: "Refresh development status",
+          exact: true,
+        })
+        .click();
+      await browserExpect(openPreview).toBeEnabled();
+      const previewResponse = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname ===
-          `/api/projects/${projectId}/workspace/ensure`,
-        { timeout: 240_000 },
+          `/api/projects/${projectId}/workspace/preview-url`,
       );
       const popup = page.waitForEvent("popup");
       await page.getByRole("button", { name: "Open Preview" }).click();
       const preview = await popup;
-      expect((await ensureResponse).status()).toBe(200);
+      expect((await previewResponse).status()).toBe(200);
+      expect(dashboardEnsureRequests).toBe(0);
       const origin = `https://${buildPreviewHost(projectId, getEnvironmentConfig("development").previewDomain, "prj-")}`;
       await preview.waitForURL(
         (url) => url.origin === origin && url.pathname === "/",

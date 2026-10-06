@@ -37,3 +37,15 @@ variable "enable_preview_routing" {
   default     = false
   description = "Enable wildcard DNS and Workers route for per-project preview origins"
 }
+
+variable "apps_domain" {
+  type        = string
+  default     = null
+  description = "Canonical Live application namespace from EnvironmentConfig"
+}
+
+variable "enable_apps_routing" {
+  type        = bool
+  default     = false
+  description = "Enable development Live wildcard DNS and direct Dispatch route"
+}

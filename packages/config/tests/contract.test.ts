@@ -38,6 +38,14 @@ describe("configuration contract", () => {
     }
   });
 
+  it("projects the Live namespace only to Platform, Dispatch and infrastructure", () => {
+    expect(CONFIG_BY_KEY.get("VIBEEASY_APPS_DOMAIN")?.destinations).toEqual([
+      "dispatch_var",
+      "platform_var",
+      "tofu_env",
+    ]);
+  });
+
   it("enforces strict destination isolation for sensitive secrets", () => {
     const authSecret = CONFIG_BY_KEY.get("BETTER_AUTH_SECRET");
     expect(authSecret).toBeDefined();

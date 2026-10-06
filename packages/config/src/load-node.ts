@@ -215,6 +215,8 @@ export function buildTofuChildEnv(
     out.TF_VAR_auth_hostname = new URL(envConfig.authUrl).hostname;
     out.TF_VAR_platform_hostname = new URL(envConfig.platformUrl).hostname;
     out.TF_VAR_preview_base_hostname = envConfig.previewDomain;
+    out.TF_VAR_apps_domain = envConfig.appsDomain;
+    out.TF_VAR_enable_apps_routing = "true";
   }
 
   if (sourceEnv.AWS_ACCESS_KEY_ID) {

@@ -14,7 +14,7 @@ Cloudflare Hyperdrive connection
 Auth-only OAuth KV namespace (`oauth-dev` / `oauth-prd`)
 Workers for Platforms dispatch namespace
 development Auth, API, and dashboard Worker Custom Domains
-development preview wildcard DNS, Worker route and advanced certificate (*.preview.vibeeasy.dev)
+development Working/Live wildcard DNS, Worker routes and advanced certificate (*.preview.vibeeasy.dev / *.apps.vibeeasy.dev)
 long-lived environment DNS/R2/platform resources when explicitly added
 ```
 
@@ -29,12 +29,12 @@ DirectoryBackup/R2 objects and PostgreSQL checkpoint metadata own durable Projec
 
 Development Project preview origins use `prj-<canonical payload>.preview.vibeeasy.dev`. The DNS label reversibly maps to the public Project ID `prj_<payload>`; only the canonical contracts parser can select a Project.
 
-- **Authoritative owner**: The development OpenTofu root owns exact Auth/API/dashboard Custom Domains, one dedicated preview wildcard DNS record, one Worker route and one advanced wildcard certificate. Wrangler owns Worker publication only.
+- **Authoritative owner**: The development OpenTofu root owns exact Auth/API/dashboard Custom Domains, separate Working/Live wildcard DNS records and Worker routes, and one shared advanced wildcard certificate. Wrangler owns Worker publication only.
 - **DNS**: The proxied `*.preview.vibeeasy.dev` AAAA record points to the documented `100::` discard placeholder; the Worker handles traffic without an origin connection.
 - **Route scope**: `*.preview.vibeeasy.dev/*` targets `sandbox-dev` (`apps/preview`), which validates the canonical Project host before contacting Platform. Arbitrary labels fail closed without compute access. The broad first-level route, its exclusions and apex preview Custom Domain are retired; there is no legacy preview fallback.
-- **TLS**: Advanced Certificate Manager covers `vibeeasy.dev` and `*.preview.vibeeasy.dev` in one Google certificate pack, with TXT validation and a 90-day validity. Universal SSL and unrelated packs stay provider-owned. Apply the certificate alone, inspect its active status, then apply DNS/routes; OpenTofu preconditions reject pending certificates. Replacements require the new pack to be active before the old pack is removed; `create_before_destroy` alone does not prove readiness.
+- **TLS**: Advanced Certificate Manager covers `vibeeasy.dev`, `*.preview.vibeeasy.dev` and `*.apps.vibeeasy.dev` in one Google certificate pack, with TXT validation and a 90-day validity. Universal SSL and unrelated packs stay provider-owned. Apply the certificate alone, inspect its active status, then apply DNS/routes; OpenTofu preconditions reject pending certificates. Replacements require the new pack to be active before the old pack is removed; `create_before_destroy` alone does not prove readiness.
 
-The explicitly authorized development routing cutover retires the broad route that also served first-level deployed-application URLs. Their public hostname contract and Dispatch runtime remain unchanged, but development ingress for that family must be provisioned separately before hosted release acceptance. No production environment is changed by this cutover.
+Development Live URLs are `prj-<payload>.apps.vibeeasy.dev`. The proxied wildcard AAAA record uses the same `100::` placeholder, and `*.apps.vibeeasy.dev/*` routes directly to the existing `vibeeasy-dispatch` Worker. Live traffic never transits preview ingress or Platform. Legacy first-level production hosts, broad DNS/routes and protection exclusions are absent. Public IDs, KV keys and immutable candidate identity remain unchanged. Production configuration reserves `apps.vibeeasy.com`; production-zone certificate/DNS/routing requires its own authorized rollout.
 
 Worker code and Workflow implementations deploy through pnpm/Wrangler/CI. OpenTofu provisions their long-lived dependencies; runtime product code must never invoke `tofu apply` to create a Project.
 
@@ -62,7 +62,7 @@ Current deployable application directories include:
 - `apps/auth` — Better Auth human identity/session connected to PostgreSQL through Hyperdrive, plus Cloudflare MCP OAuth authorization server using Auth-only OAUTH_KV.
 - `apps/platform` — platform resource server/control plane: Projects, REST/MCP, headless IDE, Sandbox/provider adapters, deployments.
 - `apps/control-panel` — human SPA and same-origin session adapter. `dash.vibeeasy.dev` currently binds to development Platform through a service binding; its public origin stays fixed at production cutover.
-- `apps/preview` — dedicated development preview ingress; canonical preview hosts call Platform. Its independent production-host branch can call Dispatch when application ingress is separately provisioned.
+- `apps/preview` — dedicated development preview ingress; canonical preview hosts call Platform. It has no production-host classifier or Dispatch binding.
 - `apps/dispatch` — production hostname router to Workers-for-Platforms User Workers.
 
 The monorepo directory name `apps/` is legitimate application terminology: these are executable/deployable software applications, not VibeEasy Project resources.

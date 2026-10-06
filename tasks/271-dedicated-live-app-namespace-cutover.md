@@ -1,6 +1,6 @@
 # Task 271 — Dedicated Live App Namespace and Legacy Production URL Cutover
 
-**Status:** Queued — next executable task after completed Task 270 and before Task 261.
+**Status:** Complete — dedicated development Live namespace deployed; deterministic, Working/dashboard and real release acceptance passed with verified cleanup.
 
 **Priority:** P0
 
@@ -51,7 +51,7 @@ Do not split this into old/new compatibility phases. The explicit product decisi
 
 ## A. Current authoritative path
 
-Refresh this section from current main after Task 270 completes. Task 270 is in flight while this task is authored and must not be modified by Task 271 preparation.
+Post-270 inspection confirms the broad first-level DNS/route and nine protection exclusions are already removed. The independent preview ingress production branch remains until Task 271 publication. The pre-271 builder/config below are historical starting-state context, not the supported final hostname contract.
 
 Current pre-271 production application URL path is:
 
@@ -299,7 +299,7 @@ Historical completed-task evidence may retain the old hostname when it is clearl
 
 ## E. TLS design — Advanced Certificate Manager
 
-Task 270 is currently responsible for establishing Advanced Certificate Manager for the dedicated preview namespace. Task 271 must inspect the exact post-270 certificate pack and provider state before planning changes.
+Task 270 established Advanced Certificate Manager for the dedicated preview namespace. Task 271 inspected the exact pack and provider state before planning its replacement.
 
 For the vibeeasy.dev zone, the desired active advanced-certificate host set after Task 271 includes:
 
@@ -665,7 +665,7 @@ post-270 preview infrastructure tests when broad-route ownership changes
 ## Do not change
 
 ~~~text
-Task 270 implementation/completion record while it is in flight
+Task 270 historical implementation/completion record
 preview hostname grammar established by Task 270
 Task 261 iframe implementation
 Project/deployment public ID formats
@@ -979,20 +979,20 @@ Do not rewrite historical completed-task evidence merely to erase the old hostna
 
 # Acceptance criteria
 
-- [ ] canonical Live hostname is prj-<payload>.apps.vibeeasy.dev in development/test and maps reversibly to public Project ID prj_<payload>;
-- [ ] production environment configuration uses apps.vibeeasy.com with the same DNS-safe Project-label grammar, without applying production infrastructure;
-- [ ] the literal underscore-containing Project ID is never emitted as a DNS hostname label;
-- [ ] old first-level production hostname grammar is rejected with no redirect, alias, parser fallback or compatibility flag;
-- [ ] *.apps.vibeeasy.dev has active deep-wildcard TLS coverage while *.preview.vibeeasy.dev coverage remains intact;
-- [ ] *.apps.vibeeasy.dev uses proxied wildcard DNS and routes directly to the current development Dispatch Worker;
-- [ ] apps/preview no longer owns production-host classification/Dispatch forwarding once direct routing is live;
-- [ ] broad first-level wildcard routing/DNS and its protection exclusions are removed when post-270/provider inspection proves they have no remaining legitimate owner;
-- [ ] existing KV routing, activation, WfP candidate and production D1 semantics remain unchanged;
-- [ ] a real active development deployment serves through the new Live URL, retains production data, and preserves the stable URL across a later successful release;
-- [ ] Working preview HTTP/assets/HMR still pass on *.preview.vibeeasy.dev;
-- [ ] malformed/random/cross-namespace hosts fail closed;
-- [ ] post-apply development OpenTofu plan is clean;
-- [ ] full deterministic repository gate passes.
+- [x] canonical Live hostname is prj-<payload>.apps.vibeeasy.dev in development/test and maps reversibly to public Project ID prj_<payload>;
+- [x] production environment configuration uses apps.vibeeasy.com with the same DNS-safe Project-label grammar, without applying production infrastructure;
+- [x] the literal underscore-containing Project ID is never emitted as a DNS hostname label;
+- [x] old first-level production hostname grammar is rejected with no redirect, alias, parser fallback or compatibility flag;
+- [x] *.apps.vibeeasy.dev has active deep-wildcard TLS coverage while *.preview.vibeeasy.dev coverage remains intact;
+- [x] *.apps.vibeeasy.dev uses proxied wildcard DNS and routes directly to the current development Dispatch Worker;
+- [x] apps/preview no longer owns production-host classification/Dispatch forwarding once direct routing is live;
+- [x] broad first-level wildcard routing/DNS and its protection exclusions are removed when post-270/provider inspection proves they have no remaining legitimate owner;
+- [x] existing KV routing, activation, WfP candidate and production D1 semantics remain unchanged;
+- [x] a real active development deployment serves through the new Live URL, retains production data, and preserves the stable URL across a later successful release;
+- [x] Working preview HTTP/assets/HMR still pass on *.preview.vibeeasy.dev;
+- [x] malformed/random/cross-namespace hosts fail closed;
+- [x] post-apply development OpenTofu plan is clean;
+- [x] full deterministic repository gate passes.
 
 # Stop condition
 
@@ -1071,3 +1071,50 @@ Follow-ups intentionally not done:
 - Task 261 secure embedded Working-app viewer
 - production vibeeasy.com provider rollout
 ~~~
+
+## Implementation evidence — 2026-10-06
+
+- Authoritative path reused: shared production builder/parser → EnvironmentConfig → existing Platform deployment observation and tiny Dispatch KV/candidate path. No database migration, route-key/schema/activation changes, provider rename or compatibility path.
+- Research: current [ACM rotation guidance](https://developers.cloudflare.com/ssl/reference/certificate-rotation/) requires replacement/create/Active/delete; the [pinned 5.23.0 schema](https://raw.githubusercontent.com/cloudflare/terraform-provider-cloudflare/v5.23.0/internal/services/certificate_pack/schema.go) lacks the newer documented wait_for_active_status field. Separate resource addresses and explicit Active/TLS gates are used. [WfP subdomain routing](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/hostname-routing/) supports proxied wildcard DNS pointing directly to Dispatch. Task-270 AAAA 100:: convention is reused.
+- Starting provider state: pack 26696690-7312-45a1-8615-73f0dcec3fd2 active with apex + preview wildcard; preview DNS 8b2e80b4f77d51412d4798d593a8820d and route f902542ca776410486b44ae95254dcfc unchanged. Broad wildcard and exclusions absent. Unrelated exact-domain packs/Universal SSL remain provider-owned.
+- Reviewed initial plan: three additions (replacement pack, apps DNS, apps route), zero changes/deletions. Certificate-only reviewed plan applied once: new pack 6fd5b869-699c-4674-b000-79e65b585d85; initial status initializing, subsequent exact GET pending_validation. Old pack retained until replacement Active and both real TLS paths pass.
+- Focused contracts 52/52, config 31/31 (before additional ownership assertion), Dispatch 12/12 and typecheck, preview ingress 6/6, infrastructure mock tests 5/5 and development validate passed. Cloud tooling typecheck passed. Initial sandbox check was unable to start workerd on 127.0.0.1 (EPERM); unrestricted deterministic gate is running. No timeout, retry or scheduling change.
+- Task-270 dashboard failure remains historical. Fixture now asserts cold preview disabled, real agent-started compute, explicit status refresh and warm preview-url issuance with zero browser ensure calls; production empty-state assertion matches the current deployed read surface.
+
+## Development cutover evidence — 2026-10-06
+
+- Certificate exact GET observed pending_validation → Active. Real TLS 1.3 for canonical Working and Live hosts presented SANs vibeeasy.dev, *.preview.vibeeasy.dev and *.apps.vibeeasy.dev with trusted hostname verification. Only afterward the separately reviewed retirement plan deleted pack 26696690-7312-45a1-8615-73f0dcec3fd2 (zero additions/changes, one deletion). Final exact inventory contains the replacement and unchanged Auth/API/dashboard/Universal SSL packs; no duplicate owned pack remains. Post-retirement Working and Live TLS passed again.
+- Routing apply added exactly two resources: proxied AAAA 100:: apps DNS d4305838f658e6cfa766d0b8e033f617 and route fd212fb785184714859627d2ee01d5f6, *.apps.vibeeasy.dev/* → vibeeasy-dispatch. Existing preview DNS/route identities and other resources remain unchanged. Final development plan reports no changes.
+- Matching development publication succeeded once through deploy:development --platform-only: Platform 6397955c-4100-49c2-ae5d-9b7ad7dd505a; Dispatch 6833a3fa-48be-456f-9ba4-ec57af210592; preview ingress 09170f3e-e387-4b3f-9b73-24aecda1adcc. Exact settings confirm Platform/Dispatch apps.vibeeasy.dev and matching retained KV/namespace; Dispatch has only APPS_DOMAIN, PRODUCTION_ROUTES and DISPATCHER. Preview has only its Working coordinates and PLATFORM service, with no Dispatch binding or apps-domain variable.
+- Legacy prj_<payload>.vibeeasy.dev and prj-<payload>.vibeeasy.dev return DNS ENOTFOUND. Random/underscore/old-prefix apps labels return HTTP 404 without redirect. Contracts and ingress tests additionally reject nested/cross-namespace/noncanonical hosts before provider calls. Historical Tasks 98/255/270 evidence remains unchanged.
+- Full deterministic repository gate passed: 26/26 tasks, 1,585 tests. Final additional config ownership assertion passed in the 32-test config suite; final contracts 52/52, PostgreSQL observation 8/8, AX 15/15, cloud/tooling typechecks, architecture/config/docs, format and diff checks passed. Final infrastructure mock tests 5/5 and development validate passed. Sandbox-only failures were local socket/provider startup restrictions; no product timeout/retry/scheduling policy changed.
+- Corrected hosted dashboard preview acceptance passed in 68.85 seconds with owned cleanup receipt for prj_01m49k9z13fckv5d0dsmxyrw6h: cold preview disabled; real MCP ensure; explicit status refresh; warm-only preview capability; detached opener and isolated cookies. The old Task-270 failed fixture is preserved as historical evidence.
+- Remaining in progress: real release stable-URL/data/HTML/assets/API and two-Project Working/HMR acceptance. No production-zone plan, apply, publication, database reset or schema migration was performed. No manual billing/permission action was needed.
+
+## First cloud release failure — 2026-10-06
+
+Combined acceptance run cloud-a8e9b4b1 failed at the existing private automatic safety-checkpoint RPC with HTTP 500, before any production release or Live request. Project prj_01m49kckp0ev4vfq5vkb8q8znj had completed hydration, source setup and development D1 insertion. Its receipt-owned Project/provider/account cleanup passed (CLOUD_RELEASE_CLEANUP verified=true, failures=0). The error body was not exposed; the cause remains unclassified. Preserve /private/tmp/task271-cloud.log. Dashboard passed; Working/HMR continues. No timeout/retry/scheduling change or weakened assertion is made; focused unchanged release reproduction after owned cleanup is required.
+
+Combined cloud acceptance completed naturally: dashboard and two-Project Working HTTP/assets/SPA/HMR/isolation passed, release failed before deployment (2 passed, 1 failed). Working execution took 265.27 seconds; exact cleanup receipts were emitted for prj_01m49keyqyedfsnm633ht06yxt and prj_01m49kmetdfz7bwbpx9qzhv1ra. The unchanged release case is now running alone with fresh receipt-owned fixtures after cleanup.
+
+
+## Completion report — 2026-10-06
+
+Implemented: dedicated development Live namespace, strict reversible DNS-safe hostname contract, direct Dispatch ingress, certificate-first rotation, and complete removal of preview ingress production forwarding.
+
+Engineering evidence:
+- Authoritative path: packages/contracts production builder/parser → packages/config EnvironmentConfig → existing Platform observation and Dispatch. Public Project IDs remain prj_<payload>; DNS labels are prj-<payload>. Legacy, noncanonical and cross-namespace hosts fail closed.
+- Configuration: development/test apps.vibeeasy.dev; local apps.localhost; production apps.vibeeasy.com. Only Platform/Dispatch receive production-domain coordinates. No production provider rollout.
+- Dispatch retains one canonical KV get and immutable candidate invocation. KV namespace/key/schema, activation, candidate naming and production D1 identity are unchanged. No aliases, redirects, fallback, generic routing abstraction, migration, reset or timeout/retry policy change.
+
+Post-270 state and provider cutover: existing Working namespace prj-<payload>.preview.vibeeasy.dev and its DNS/route identities were retained. The old pack 26696690-7312-45a1-8615-73f0dcec3fd2 covered apex + preview; replacement 6fd5b869-699c-4674-b000-79e65b585d85 covers apex + preview + apps. ACM/current official routing research and pinned provider behavior are linked above. Replacement Active and trusted real TLS on both namespaces were proven before deleting the old pack. Apps DNS d4305838f658e6cfa766d0b8e033f617 and route fd212fb785184714859627d2ee01d5f6 send *.apps.vibeeasy.dev/* directly to vibeeasy-dispatch. Previously retired broad first-level resources/exclusions remain absent. Preview publication has neither production classification nor Dispatch binding. Initial plan: three additions, no changes/deletions; final development plan: no changes.
+
+Real release proof: unchanged isolated run cloud-1f5a11b0 passed in 624.16 seconds after receipt-owned cleanup of the first failed run. Project prj_01m49kr0hxec2v665vwtqdbrqa served canonical Live HTML/assets/API through the new namespace; a later successful exact-checkpoint release retained the same URL and production D1 row/database. Hosted queue/supersession, failure preservation, lost-response observation and same-deployment retry passed. Both owned Projects, including blocker prj_01m49kxnq4f0m8jb05q88rpyvr, emitted cleanup receipts; CLOUD_RELEASE_CLEANUP verified=true, failures=0. Evidence: /private/tmp/task271-release-isolated.log. The initial HTTP 500 remains unclassified; an isolated pass does not establish or fix its cause. No automatic retry, timeout increase, scheduling change or weakened assertion was introduced.
+
+Cloud regression: dashboard warm-only preview acceptance passed (68.85 seconds); two-Project Working HTTP/assets/SPA/HMR/cross-Project isolation passed (265.27 seconds). All fixture cleanup verified. The initial combined command reported two passes and one pre-release checkpoint failure, preserved above; the unchanged focused release subsequently passed.
+
+Deterministic validation: full repository gate 26/26 tasks and 1,585 tests passed. Final additional config ownership assertion passed in the 32-test config suite. Contracts 52, Dispatch 12, ingress 6, PostgreSQL observation 8, AX 15 and infrastructure mock tests 5 passed; development validate, tooling typechecks, architecture/config/docs, format and diff checks passed. Restricted-sandbox startup failures and first cloud failure remain recorded above.
+
+Docs impact: updated active README, architecture, configuration, local development, platform infrastructure, resource naming, testing and infrastructure setup docs; task queue now advances to 261. Historical completed-task legacy URL/provider evidence is intentionally retained.
+
+Deviations: first cloud release attempt failed before deployment; unchanged isolated reproduction after cleanup passed. No manual billing/permission action was required. Follow-ups deliberately excluded: Task 261 embedded Working viewer, production vibeeasy.com certificate/DNS/routing/publication, custom domains and deployment redesign.

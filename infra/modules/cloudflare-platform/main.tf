@@ -67,13 +67,13 @@ locals {
   )
 }
 
-# Public preview TLS is independent of provider-managed Custom Domain certificates.
+# Working/Live TLS is independent of provider-managed Custom Domain certificates.
 # Provision this pack first; inspect active status before applying DNS/routes.
-resource "cloudflare_certificate_pack" "preview" {
+resource "cloudflare_certificate_pack" "application_namespaces" {
   count                 = var.enable_preview_routing && var.environment == "development" ? 1 : 0
   zone_id               = var.zone_id
   type                  = "advanced"
-  hosts                 = [var.domain, "*.${var.preview_base_hostname}"]
+  hosts                 = [var.domain, "*.${var.preview_base_hostname}", "*.${var.apps_domain}"]
   certificate_authority = "google"
   validation_method     = "txt"
   validity_days         = 90
@@ -96,7 +96,7 @@ resource "cloudflare_dns_record" "preview_wildcard" {
 
   lifecycle {
     precondition {
-      condition     = var.environment != "development" || try(cloudflare_certificate_pack.preview[0].status == "active", false)
+      condition     = var.environment != "development" || try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
       error_message = "Provision and verify the advanced wildcard certificate is active before preview DNS cutover."
     }
   }
@@ -135,8 +135,41 @@ resource "cloudflare_workers_route" "preview_wildcard" {
 
   lifecycle {
     precondition {
-      condition     = var.environment != "development" || try(cloudflare_certificate_pack.preview[0].status == "active", false)
+      condition     = var.environment != "development" || try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
       error_message = "The dedicated preview wildcard certificate must be active before routing traffic."
+    }
+  }
+}
+
+# Live application traffic enters Dispatch directly, independently of the control plane.
+resource "cloudflare_dns_record" "apps_wildcard" {
+  count   = var.enable_apps_routing && var.environment == "development" ? 1 : 0
+  zone_id = var.zone_id
+  name    = "*.${var.apps_domain}"
+  type    = "AAAA"
+  content = "100::"
+  ttl     = 1
+  proxied = true
+  comment = "Dedicated Live application namespace; no origin traffic"
+
+  lifecycle {
+    precondition {
+      condition     = try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
+      error_message = "Verify the Working/Live wildcard certificate is active before Live DNS cutover."
+    }
+  }
+}
+
+resource "cloudflare_workers_route" "apps_wildcard" {
+  count   = var.enable_apps_routing && var.environment == "development" ? 1 : 0
+  zone_id = var.zone_id
+  pattern = "*.${var.apps_domain}/*"
+  script  = "vibeeasy-dispatch"
+
+  lifecycle {
+    precondition {
+      condition     = try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
+      error_message = "The Working/Live wildcard certificate must be active before Live routing."
     }
   }
 }

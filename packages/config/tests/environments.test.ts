@@ -29,14 +29,14 @@ describe("committed environments configuration", () => {
     expect(getEnvironmentConfig("preview")).toBe(getEnvironmentConfig("test"));
   });
 
-  it("uses owned development and test origins while preserving application domain", () => {
+  it("uses owned development and test origins with separate Working and Live namespaces", () => {
     for (const name of ["development", "test"]) {
       const config = getEnvironmentConfig(name);
       expect(config.authUrl).toBe("https://auth-dev.vibeeasy.dev");
       expect(config.platformUrl).toBe("https://api-dev.vibeeasy.dev");
       expect(config.previewDomain).toBe("preview.vibeeasy.dev");
       expect(config.previewHostPrefix).toBe("prj-");
-      expect(config.appsDomain).toBe("vibeeasy.dev");
+      expect(config.appsDomain).toBe("apps.vibeeasy.dev");
       expect(getDerivedCoordinates(config)).toEqual({
         mcpResourceUrl: "https://api-dev.vibeeasy.dev/mcp",
         authIssuerUrl: "https://auth-dev.vibeeasy.dev",
@@ -44,6 +44,13 @@ describe("committed environments configuration", () => {
     }
     expect(getEnvironmentConfig("production").authUrl).toBe(
       "https://auth.vibeeasy.com",
+    );
+  });
+
+  it("reserves the canonical local and production Live namespaces", () => {
+    expect(getEnvironmentConfig("local").appsDomain).toBe("apps.localhost");
+    expect(getEnvironmentConfig("production").appsDomain).toBe(
+      "apps.vibeeasy.com",
     );
   });
 

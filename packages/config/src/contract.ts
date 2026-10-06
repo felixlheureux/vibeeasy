@@ -241,7 +241,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "public_config",
     source: "git",
     owner: "deploy",
-    destinations: ["dispatch_var", "platform_var", "preview_var"],
+    destinations: ["dispatch_var", "platform_var", "tofu_env"],
     description: "Base domain for deployed customer applications",
   },
   {

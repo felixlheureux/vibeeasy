@@ -1,9 +1,7 @@
 # Configuration and policy ownership
 
 Deployment observation uses the existing committed `VIBEEASY_APPS_DOMAIN` for
-canonical public production URLs; it is projected to Platform and Dispatch. The
-development shared ingress receives the same domain as `APPS_DOMAIN`, selecting
-canonical `prj_<payload>.vibeeasy.dev` hosts independently of the dedicated preview parser. Development preview routing covers only `*.preview.vibeeasy.dev`.
+canonical public production URLs; it is projected to Platform and Dispatch. Development/test Live hosts are `prj-<payload>.apps.vibeeasy.dev`; production configuration reserves `apps.vibeeasy.com`, and local uses `apps.localhost`. Public Project IDs remain `prj_<payload>`. The fixed DNS separator mapping belongs to contracts; `appsDomain` belongs to EnvironmentConfig and projects to Platform, Dispatch and development OpenTofu. Preview ingress receives no application-domain variable or Dispatch binding.
 It adds no provider coordinates or secrets. The public history
 allocation lives in contracts: default 20, maximum 100 releases, cursor maximum
 512 characters, and exactly six steps per release. SQL bounds the page and step

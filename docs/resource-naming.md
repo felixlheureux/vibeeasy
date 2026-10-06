@@ -294,13 +294,17 @@ Task 36 uses local D1 simulation and creates no real development D1.
 
 The deployment adapter implements `providerProjectToken` once from the canonical public Project ID. PostgreSQL claims this name with the designated account before creation, then records Cloudflare's returned UUID. Exact-name reconciliation applies only while that durable creation claim lacks a UUID; later operations use the UUID exclusively. No mutable Project label, raw UUID, fallback suffix or retry timestamp enters the name.
 
-## Preview hostname label
+## Working and Live hostname labels
 
-Use:
+Development/test uses one reversible DNS-safe Project label for separate namespaces:
 
 ```text
-project-<full_project_token>.<preview-domain>
+public ID: prj_<26-character canonical payload>
+Working:   prj-<same payload>.preview.vibeeasy.dev
+Live:      prj-<same payload>.apps.vibeeasy.dev
 ```
+
+Only the fixed separator changes; payloads are never hashed, encoded again or truncated. Live uses `apps.localhost` locally and `apps.vibeeasy.com` in production configuration. Legacy underscore labels and first-level production URLs are unsupported. Production-zone routing/TLS is a separate rollout. The existing development Dispatch script/namespace are retained; this hostname migration does not rename provider resources.
 
 Do not derive identity from display name/slug.
 

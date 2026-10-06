@@ -53,10 +53,18 @@ output "production_route_kv_id" {
   value = module.cloudflare_platform.production_route_kv_id
 }
 
-output "preview_certificate_pack_id" {
-  value = module.cloudflare_platform.preview_certificate_pack_id
+output "application_certificate_pack_id" {
+  value = module.cloudflare_platform.application_certificate_pack_id
 }
 
-output "preview_certificate_status" {
-  value = module.cloudflare_platform.preview_certificate_status
+output "application_certificate_status" {
+  value = module.cloudflare_platform.application_certificate_status
+}
+
+output "apps_dns_record_id" {
+  value = module.cloudflare_platform.apps_dns_record_id
+}
+
+output "apps_route_pattern" {
+  value = module.cloudflare_platform.apps_route_pattern
 }

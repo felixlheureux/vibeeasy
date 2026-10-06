@@ -329,7 +329,8 @@ browser operation; ordinary deterministic tests use the narrow runtime fake.
 
 `apps/dispatch` is the production application router.
 
-Configuration uses the current dispatch namespace/application domain settings. Public production host identity is Project-native (`prj_...`) and the shared `productionScriptName(projectId)` helper maps the Project to the corresponding `project-<token>` User Worker script.
+Configuration uses the existing dispatch namespace and canonical `appsDomain`. Development/test Live URLs use `prj-<payload>.apps.vibeeasy.dev` and route directly to Dispatch, independently of preview ingress or Platform. Public Project IDs remain `prj_<payload>`; the serving route selects the exact immutable deployment-specific candidate. Local uses `apps.localhost`; production configuration uses `apps.vibeeasy.com`, whose provider rollout is separate. Legacy first-level application URLs are rejected.
+
 
 Do not duplicate that naming logic in local tooling/tests.
 
@@ -710,7 +711,8 @@ Activation tests use real PostgreSQL for durable intent, desired/cancel fences, 
 
 `corepack pnpm test:provider:wfp` requires Workers Scripts Write, D1 Write, Workers KV Write and an account workers.dev subdomain. It creates disposable receipt-owned D1/dispatch/KV/bridge resources, healths B while A serves, loses one accepted B response and observes convergence at the tested location without another put. Condition-based provider polling accommodates documented KV propagation; it proves no global convergence SLA. Cleanup verifies exact receipt identities and keys before deleting owned resources. Failed ownership receipts stay private. Ordinary checks remain independent of SaaS. Task 98 owns full hosted checkpoint-to-release acceptance.
 
-Development routing requires migration `0009` after `0008`, the OpenTofu routing KV output, and matching Platform/Dispatch bindings. First-level `prj_<payload>.vibeeasy.dev` application URLs share Universal SSL with previews. The OpenTofu wildcard route targets `apps/preview`, which selects Dispatch before any Platform call for production hosts. `deploy:development` publishes Auth → Platform → Dispatch → ingress and dashboard; `--platform-only` publishes Platform → Dispatch → ingress. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; active ACM coverage includes both apps and preview wildcards. `deploy:development` publishes Auth → Platform → Dispatch → preview ingress and dashboard; `--platform-only` publishes Platform → Dispatch → preview ingress. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+
 
 
 Task-97 deployment controls use real PostgreSQL sessions to prove one restart per
@@ -744,3 +746,5 @@ proof remains an acceptance obligation. First-failure evidence is retained in
 Contracts preserve legacy consumers and reject contradictory preview status/reason pairs. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Browser service proof rejects known unavailable preview before quota/session acquisition. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
 
 After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, browser-open rejection, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
+
+The dashboard preview cloud fixture first proves cold preview is disabled, then starts development through the real MCP workspace.ensure operation and refreshes status. Open Preview must use only the warm preview-url endpoint; browser-origin ensure requests are forbidden. The release cloud fixture checks the canonical Live URL, HTML/assets/API and stable URL across successive releases with persistent production D1 data. These suites retain receipt-owned cleanup and run only through explicit cloud commands.

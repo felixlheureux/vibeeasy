@@ -5,22 +5,22 @@ OpenTofu provisions the long-lived platform foundation only. Customer and app re
 ## Layout
 
 - `modules/neon-postgres`: one control-plane Neon project.
-- `modules/cloudflare-platform`: Hyperdrive, Auth-only OAuth KV, private development-DB snapshot R2 bucket, dispatch namespace, and preview routing infrastructure.
+- `modules/cloudflare-platform`: Hyperdrive, Auth-only OAuth KV, private development-DB snapshot R2 bucket, dispatch namespace, and dedicated Working/Live routing infrastructure.
 
-Development previews use `prj-<Project payload>.preview.vibeeasy.dev`. OpenTofu owns one proxied AAAA wildcard (`*.preview.vibeeasy.dev` → `100::`), the matching Worker route to `sandbox-dev`, and one ACM advanced wildcard certificate. Auth/API/dashboard retain their exact Custom Domains. No apex preview Custom Domain, broad first-level preview route or reserved-host exclusions remain. The development broad-route retirement also removes ingress for first-level application URLs; the Dispatch/runtime contract remains independent.
+Development Working previews use `prj-<payload>.preview.vibeeasy.dev`; Live applications use `prj-<payload>.apps.vibeeasy.dev`. OpenTofu owns separate proxied AAAA wildcards pointing to `100::`: preview routes to `sandbox-dev`, apps routes directly to `vibeeasy-dispatch`. One ACM pack covers the apex and both deep wildcards. Exact Auth/API/dashboard Custom Domains remain separate. No broad first-level wildcard, reserved exclusions, legacy production alias or preview-to-Dispatch forwarding remains.
 
 Provision TLS before changing traffic:
 
 ```bash
-corepack pnpm infra:plan development -target='module.cloudflare_platform.cloudflare_certificate_pack.preview[0]' -out=/private/tmp/preview-certificate.tfplan
-corepack pnpm infra:apply development /private/tmp/preview-certificate.tfplan
+corepack pnpm infra:plan development -target='module.cloudflare_platform.cloudflare_certificate_pack.application_namespaces[0]' -out=/private/tmp/application-certificate.tfplan
+corepack pnpm infra:apply development /private/tmp/application-certificate.tfplan
 # Inspect the exact pack with the Cloudflare API until status is active.
 corepack pnpm infra:plan development -out=/private/tmp/preview-routing.tfplan
 corepack pnpm infra:apply development /private/tmp/preview-routing.tfplan
 corepack pnpm infra:plan development
 ```
 
-Inspect ACM quota/entitlement and existing packs before creating; after an unknown response inspect provider and state rather than repeat creation. Certificate pending/validation is not readiness. DNS/route preconditions require active status. Never commit plan/state files. For rotation, retain the old pack until the replacement is verified active and TLS succeeds. No Total TLS or per-Project certificate/DNS records are used.
+Inspect ACM quota/entitlement and existing packs before creating; after an unknown response inspect provider and state rather than repeat creation. Certificate pending/validation is not readiness. DNS/route preconditions require active status. Never commit plan/state files. For rotation with pinned provider 5.23.0 (which has no wait_for_active_status), add a separately addressed replacement pack, apply only its reviewed create plan, then inspect exact status until Active. Apply DNS/routes and prove both namespaces with real TLS before removing the superseded resource and applying its reviewed deletion plan. Never mutate hosts on the existing pack and assume create_before_destroy waits for issuance. No Total TLS or per-Project certificate/DNS records are used.
 
 - `environments/{development,production}`: independent roots and state.
 

@@ -3,6 +3,7 @@ import {
   newUuidV7,
   ProductionResourceSchema,
   parseId,
+  productionApplicationUrl,
 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
@@ -291,12 +292,31 @@ export default app;`,
       if (!activeA.production_url)
         throw new Error("PRODUCT: production URL missing");
       const url = activeA.production_url;
+      expect(url).toBe(
+        productionApplicationUrl(project.publicId, "apps.vibeeasy.dev"),
+      );
       await expect
         .poll(async () => (await response(url))?.marker, {
           timeout: convergenceMs,
           interval: 1000,
         })
         .toBe(`A_${runId}`);
+      const live = await fetch(url, {
+        signal: AbortSignal.timeout(15_000),
+        redirect: "manual",
+      });
+      expect(live.status).toBe(200);
+      const html = await live.text();
+      expect(html).toContain("<html");
+      const asset = html.match(/src="([^" ]+\.js)"/)?.[1];
+      if (!asset)
+        throw new Error("PRODUCT: Live HTML has no application script");
+      const assetResponse = await fetch(new URL(asset, url), {
+        signal: AbortSignal.timeout(15_000),
+      });
+      expect(assetResponse.status).toBe(200);
+      await assetResponse.body?.cancel();
+
       expect((await response(url))?.rows?.length).toBe(0);
       expect((await response(url, "POST"))?.written).toBe(true);
       expect((await response(url))?.rows?.[0]).toBe(`PRODUCTION_${runId}`);
@@ -401,6 +421,7 @@ export default app;`,
       expect(responseLoss.requests).toBe(1);
       await waitStatus(d.id, "succeeded");
       expect((await production()).current?.id).toBe(d.id);
+      expect((await production()).production_url).toBe(url);
       await expect
         .poll(async () => (await response(url))?.marker, {
           timeout: convergenceMs,

@@ -66,6 +66,7 @@ The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth auth behavior. The Pla
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to the local PostgreSQL URL, then run the documented Auth/Platform local commands. Deployment config requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu.
 
-Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEASY_APPS_DOMAIN`. The hostname label is the canonical `prj_...` Project ID; `productionScriptName(projectId)` maps it to the corresponding `project-<token>` Workers-for-Platforms script.
+Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEASY_APPS_DOMAIN`. Live hosts use the reversible DNS-safe label `prj-<Project payload>` under `apps.vibeeasy.dev` in development/test, `apps.localhost` locally, and `apps.vibeeasy.com` in production configuration. Development traffic routes directly to Dispatch; strict KV route JSON selects the exact immutable deployment candidate. Public Project IDs remain `prj_<payload>`. Production-zone rollout is separate.
+
 
 [Local development](docs/local-development.md) has the `pnpm dev`, local PostgreSQL, and log-viewing setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status.
