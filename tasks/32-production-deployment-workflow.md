@@ -133,8 +133,8 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 - every WfP candidate has deterministic deployment-specific identity;
 - publish never activates;
 - only a still-desired deployment may admit a route mutation;
-- exact candidate health precedes durable route admission and conditional R2 cutover;
-- R2 Project route is serving truth; projects.active_deployment_id is confirmed business state;
+- exact candidate health precedes durable route admission and single-writer KV route update;
+- Workers KV Project route is the eventually-consistent serving projection; projects.active_deployment_id is confirmed business state;
 - failed/superseded pre-activation release preserves previous active pointer;
 - cancellation/retry never fabricate rollback/non-execution;
 - public interfaces expose deployment + step state, not provider/Workflow IDs;
@@ -146,7 +146,7 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 1. [250 — Cloudflare long-running-operation Workflow foundation](250-cloudflare-long-running-operation-workflow-foundation.md)
 2. [91 — Checkpoint-derived automatic deployment intent and supersession](91-production-source-transition-and-deployment-intent.md)
 3. [x] [253 — Production migration pre-apply recovery](253-production-migration-pre-apply-recovery.md) — complete; exact pre-admission recovery and durable runner replay fencing proven. Tasks 92, 81, 93, 254 and 94 are complete; Task 95 is complete; Task 96 is complete; Task 97 is next.
-4. [x] [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md) — complete; fixed PostgreSQL steps, actual Workflow retry/restart and unknown-effect/supersession gates passed the deterministic gate; the build port is implemented by Task 93; Tasks 254 and 94 now compose database/migrate/publish through their owning domains; Task 95 now composes health/activation with durable R2 serving intent.
+4. [x] [92 — Durable deployment Workflow and step orchestration](92-durable-deployment-workflow-orchestration.md) — complete; fixed PostgreSQL steps, actual Workflow retry/restart and unknown-effect/supersession gates passed the deterministic gate; the build port is implemented by Task 93; Tasks 254 and 94 now compose database/migrate/publish through their owning domains; Task 95 now composes health/activation with durable KV serving intent.
 5. [x] [81 — Deployment execution concurrency and backlog bounds](81-deployment-concurrency-quota.md) — complete; typed global concurrency, one-running PostgreSQL claims, latest-wins backlog and native contention retry/restart proof passed the deterministic gate. Hosted global queue proof remains Task 98.
 6. [x] [93 — Clean exact-checkpoint deployment builder](93-clean-exact-sha-deployment-builder.md) — complete by explicit operator acceptance; exact-checkpoint clean build/artifact proof is accepted and the unresolved rotating standard native aggregate evidence remains recorded without a root-cause claim.
 7. Phase I: [88](88-production-d1-resource-provisioning.md) → [89](89-exact-source-d1-migrations.md) → [90](90-production-d1-binding-integration.md)
@@ -154,8 +154,9 @@ Workflow step history is execution evidence; PostgreSQL deployment/step state is
 9. [x] [94 — Workers for Platforms candidate publisher](94-workers-for-platforms-staging-publisher.md) — complete; immutable exact module/asset/D1 publication, durable admission fencing, actual Workflow and disposable provider recovery/cleanup proof; 26-task/1,430-test gate passed without control-plane deployment or live migration.
 10. [x] [95 — Production candidate health and activation](95-production-health-and-activation.md) — complete; exact direct health, durable conditional R2 serving intent, unknown-outcome reconciliation and atomic PostgreSQL confirmation. Real provider cutover/cleanup and the 26-task/1,461-test gate passed without hosted rollout or persistent migration.
 11. [x] [96 — Production deployment observation surface](96-production-deployment-public-surface.md) — complete; authorized snapshot reads, REST/MCP resources, bounded keyset history and fixed steps; 26-task/1,473-test deterministic gate and 14 AX scenarios passed without deployment.
-12. [97 — Deployment retry and cancellation semantics](97-deployment-cancellation-semantics.md) — next executable task.
-13. [98 — Production deployment cloud acceptance](98-production-deployment-cloud-acceptance.md)
+12. [255 — Workers KV production routing cutover](255-workers-kv-production-routing-cutover.md) — **next executable P0**; replace deployed R2 serving routes with Workers KV, remove ETag-specific activation state, decommission the development routing R2 resource, and roll Platform + Dispatch to KV before retry/cancel work.
+13. [97 — Deployment retry and cancellation semantics](97-deployment-cancellation-semantics.md)
+14. [98 — Production deployment cloud acceptance](98-production-deployment-cloud-acceptance.md)
 
 Recommended implementation order:
 
@@ -171,6 +172,7 @@ Phase I: 88 → 89 → 90 → close 31
 → 94
 → 95
 → 96
+→ 255
 → 97
 → 98
 → close 32
@@ -190,7 +192,7 @@ Task 109 later reconciles unresolved provider/Workflow outcomes; stable operatio
 - [ ] exact checkpoint/DirectoryBackup source builds cleanly;
 - [ ] one persistent production D1 is provisioned/migrated/bound;
 - [x] immutable candidate publishes without cutover;
-- [ ] direct health + desired admission gate precedes conditional R2 cutover and atomic PostgreSQL confirmation;
+- [ ] direct health + desired admission gate precedes single-writer KV route update and atomic PostgreSQL confirmation;
 - [ ] previous production remains routed after failed/superseded next release;
 - [ ] bounded history/current/step status is observable by agents/humans;
 - [ ] failed safe steps can be retried without creating duplicate provider effects;
