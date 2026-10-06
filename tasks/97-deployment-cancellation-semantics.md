@@ -2,7 +2,7 @@
 
 **Priority:** P0
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
-**Depends on:** [96 — Production Deployment Observation Surface](96-production-deployment-public-surface.md)
+**Depends on:** [255 — Workers KV Production Routing Cutover](255-workers-kv-production-routing-cutover.md)
 **Successor:** [98 — Production Deployment Cloud Acceptance](98-production-deployment-cloud-acceptance.md)
 
 ## Task-size gate — must pass before implementation
@@ -75,6 +75,7 @@ docs/agent-interface.md
 tasks/92-durable-deployment-workflow-orchestration.md
 tasks/95-production-health-and-activation.md
 tasks/96-production-deployment-public-surface.md
+tasks/255-workers-kv-production-routing-cutover.md
 tasks/109-deployment-outcome-reconciliation.md
 Task-250 Workflow control helper
 deployment schema/service
@@ -94,7 +95,7 @@ Old task handles cancellation only. New fixed step model and Workflows restart s
 - failed pure/idempotent build can retry directly
 - D1 migration retry follows Task-89 ledger/provenance only
 - publish retry follows Task-94 exact candidate inspection
-- activation response loss reconciles exact R2 route plus PostgreSQL intent/confirmation before any retry
+- activation response loss reconciles the exact KV route generation plus PostgreSQL intent/confirmation before any retry; stale/null KV reads remain inspect-first and never authorize a duplicate route write
 - cancel_requested persisted before terminate/control
 - cancel requested != cancelled != rollback
 - active/succeeded truth wins over late cancellation
@@ -145,10 +146,10 @@ build failed safely → retry restarts build step same deployment
 migration failed before apply/known safe → retry through Task-89 semantics
 publish outcome unknown → retry refused until exact reconciliation
 activation commit response lost → retry resolves succeeded/current, does not activate twice
-superseded deployment → cannot admit a new route mutation; already-admitted R2 effect must reconcile
+superseded deployment → cannot admit a new route mutation; already-admitted KV effect must reconcile
 cancel before start → no external phase
 cancel during phase → no later phase after next gate
-cancel racing admitted R2 cutover → inspect serving route; observed activation success wins over rollback fiction
+cancel racing admitted KV cutover → inspect exact route generation; observed activation success wins over rollback fiction
 repeated retry/cancel → convergent
 ~~~
 
