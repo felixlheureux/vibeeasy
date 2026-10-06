@@ -72,6 +72,17 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
 
   // 2. Operator Credentials (Doppler)
   {
+    key: "PRODUCTION_WFP_API_TOKEN",
+    optional: true,
+    kind: "secret",
+    source: "doppler",
+    owner: "platform",
+    destinations: ["platform_secret"],
+    forbiddenDestinations: ["auth", "dispatch", "cloud_test", "infra"],
+    description:
+      "Account-scoped Workers Scripts Write credential for deployment-only immutable candidate publication",
+  },
+  {
     key: "PRODUCTION_D1_API_TOKEN",
     optional: true,
     kind: "secret",
@@ -403,10 +414,11 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
   },
   {
     key: "VIBEEASY_DISPATCH_NAMESPACE",
+    optional: true,
     kind: "derived",
     source: "opentofu",
     owner: "deploy",
-    destinations: ["wrangler_binding"],
+    destinations: ["wrangler_binding", "platform_var"],
     description:
       "Workers for Platforms dispatch namespace resolved from OpenTofu output",
   },

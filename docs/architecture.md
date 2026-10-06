@@ -50,9 +50,8 @@ Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may 
 
 ## Production migrations
 
-The canonical Deployment Workflow composes build, database and migrate phases
-through their deployment services. Publication, health and activation remain
-unconfigured. Database execution uses the persistent Project claim; reconciliation
+The canonical Deployment Workflow composes build, database, migrate and publish phases
+through their deployment services. Health and activation remain unconfigured. Database execution uses the persistent Project claim; reconciliation
 only lists/gets exact provider truth and may persist that verified observation.
 A missing claim or unresolved create remains unknown, never permission for a
 second create. Migration reconciliation validates the checkpoint, checksum
@@ -87,7 +86,7 @@ and retained checksums. Neither receipt presence nor CLI exit zero proves
 readiness: both must be followed by a complete ledger inspection.
 Complete inspection can reconcile response loss to ready; missing/partial/unknown
 results remain blocked, preserving partial ledger truth and the prior active
-deployment. This task adds no publishing or activation path. See the
+deployment. The migration service does not publish or activate candidates. See the
 [application standard](app-standard.md#production-migration-contract) for the
 enforced beta-compatible SQL subset.
 
@@ -450,7 +449,7 @@ Passive receipt inspection works after DO restart or physical compute destructio
 
 Production D1 is Project-owned provider state and is separate from development preview data.
 
-A real production D1 is provisioned only when the production deployment path requires it. `ProductionDatabaseService` is a deployment-only capability; Project creation, preview and development checkpoints cannot construct it. Workflow integration remains queued work.
+A real production D1 is provisioned only when the production deployment path requires it. `ProductionDatabaseService` is a deployment-only capability; Project creation, preview and development checkpoints cannot construct it. The canonical deployment Workflow composes provisioning and exact-source migrations.
 
 PostgreSQL `production_databases` owns one persistent resource claim per Project. Before any provider call, it commits the deterministic name, controlled account and fixed configuration (unrestricted jurisdiction, no location hint, disabled read replication). Provider calls run outside transactions. Name-filtered inventory is searched to exhaustion within bounded pages, and only exact-name equality can reconcile an already-durable creation claim. One compatible candidate is verified with GET; multiple candidates or incompatible identity/configuration fail closed. Cloudflare rejects a duplicate name within the account; concurrent create calls and lost responses converge through that same claimed name. An exhausted operation budget retains unresolved intent for later inspection.
 
@@ -468,8 +467,9 @@ Generated application code still refers to its database binding as `env.DB`; tha
 
 The Platform owns a `DEPLOYMENT_WORKFLOW` binding and an explicit
 `DeploymentWorkflow` entrypoint with fixed `build`, `database`, `migrate`,
-`publish`, `health`, and `activate` steps. Production phase capabilities remain
-unconfigured and fail closed until their provider tasks land. Explicit checkpoints create durable intent
+`publish`, `health`, and `activate` steps. Build, database, migrate and publish use
+their concrete domain capabilities; health and activation remain unconfigured and
+fail closed until Task 95. Explicit checkpoints create durable intent
 and attempt the deterministic post-commit Workflow start; accepted handoff is not
 publication.
 The small internal Workflow control module derives one instance ID from the
@@ -533,7 +533,7 @@ stopping future work never claims rollback.
 The activation settlement seam rechecks eligibility under the same Project lock and
 atomically records step/deployment success and the active pointer. Its phase capability
 must prepare/inspect a verified candidate, never change provider routing. Concrete
-candidate provenance and health policy remain unfinished provider work; no production
+candidate publication is implemented; health and activation remain unfinished work; no production
 activation capability is composed yet. Each Workflow callback owns a fresh Hyperdrive
 client and closes it after settlement. Workflow errors/termination never overwrite
 terminal PostgreSQL truth.
@@ -591,6 +591,31 @@ projects.active_deployment_id = production cutover/routing truth
 WfP candidate existence        = provider resource truth
 Workflow state/history         = orchestration evidence
 ```
+
+The publish service reads and verifies only the deployment's immutable R2 build
+artifact and freshly resolves its exact migration-ready production DB capability.
+PostgreSQL `deployment_candidates` retains the controlled account/namespace,
+deterministic Project/deployment script identity, artifact fingerprint and DB UUID
+before provider access. Restrictive foreign keys retain ownership through normal
+archive/failure and prevent relational deletion from erasing cleanup evidence.
+
+Asset preparation uses candidate/path-salted content hashes, bounded base64 uploads
+and private short-lived asset JWTs. Lost/partial preparation may resume only after
+inspection proves there is no script admission. Immediately before script upload,
+Project/deployment locks recheck desired release, archive and cancellation and
+atomically set a permanent upload fence. Only its winner may PUT the script. A lost
+PUT response, missing candidate after admission, mismatch or failed local commit
+remains inspect-first; absence alone never authorizes another PUT.
+
+The adapter injects seven ownership/provenance tags in the same script PUT as the
+exact modules, completion token, explicit DB replacement and ASSETS binding.
+Inspection checks the exact namespace/name, tags, compatibility, bindings,
+`cf-entrypoint` and every downloaded module byte. Asset provenance is established
+by the controlled manifest/session/token upload and its atomically injected digest
+tag; the API does not expose downloadable asset-manifest integrity proof here.
+Verified provider immutable tag/etag are persisted internally. Existing conflicting
+candidates are never overwritten or adopted. Publication prepares an inactive
+resource and never changes `projects.active_deployment_id` or production routing.
 
 Workers for Platforms does not provide VibeEasy's product activation state. VibeEasy owns blue/green cutover through the durable active-deployment pointer and dispatch resolution.
 

@@ -19,6 +19,7 @@ import {
   productionDatabasePhase,
   productionMigrationPhase,
 } from "./production-phases.js";
+import { productionPublishPhase } from "./publish-composition.js";
 import { type DeploymentPhases, DeploymentService } from "./service.js";
 import { runDeploymentWorkflow } from "./workflow-runner.js";
 
@@ -35,6 +36,7 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
       migrate: productionMigrationPhase(db, deploymentId, () =>
         createProductionMigrationService(db, this.env, deploymentId),
       ),
+      publish: productionPublishPhase(db, this.env),
     };
   }
   protected stepConfig(): WorkflowStepConfig {

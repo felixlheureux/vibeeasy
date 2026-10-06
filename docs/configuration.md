@@ -396,3 +396,27 @@ adapters must bound provider I/O and cleanup inside that ceiling; elapsed time c
 prove settlement. Safe failed steps support same-deployment restart, while running or
 unknown effects require exact inspection. Fixed step order, attempt guards and
 supersession/cancellation checks are correctness invariants, not environment knobs.
+
+## Immutable candidate publication configuration
+
+`PRODUCTION_WFP_API_TOKEN` is an optional Platform-only Doppler secret with
+account-scoped Workers Scripts Write permission. The existing deployment loader
+projects it only into Platform, independently of D1 credentials and the operator
+`CLOUDFLARE_API_TOKEN`. Development IDE operations require neither publication
+credential nor namespace. Publication fails closed when these are absent.
+When the token is configured, deployment tooling resolves `dispatch_namespace`
+from the selected OpenTofu environment and projects the existing derived
+`VIBEEASY_DISPATCH_NAMESPACE` as a Platform variable. It creates no new namespace;
+local/type generation uses an empty value unless local configuration explicitly
+selects an existing namespace. Account changes cannot adopt retained candidates.
+
+Publication reuses the deployment phase timeout for one absolute operation budget,
+the existing build allocations for decoded bytes/files, and bounded encoded R2
+artifact size. The adapter's 256 KiB control-response bound and per-module multipart
+framing allowance are local wire-safety limits, not product quotas. Downloaded
+module bodies are bounded before multipart decoding; R2 acquisition and body reads
+observe cancellation and cancel late/stalled bodies. Script identity, permanent
+upload fence, seven ownership tags, salted 32-hex asset hashes, exact DB/ASSETS
+bindings and supported module MIME mapping are code-owned correctness conventions.
+The beta defaults (8 MiB total, 4 MiB per file, 1,024 entries) fit current WfP asset
+and script limits; custom allocations must still satisfy provider limits.

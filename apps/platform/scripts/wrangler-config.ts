@@ -39,6 +39,15 @@ const targetEnvironment =
     : (process.env.VIBEEASY_ENVIRONMENT ?? "development");
 const envConfig = getEnvironmentConfig(targetEnvironment);
 const derived = getDerivedCoordinates(envConfig);
+const publicationNamespace =
+  mode === "types" ? "" : (process.env.VIBEEASY_DISPATCH_NAMESPACE ?? "");
+if (
+  publicationNamespace &&
+  !/^[a-z0-9][a-z0-9-]{1,62}$/.test(publicationNamespace)
+)
+  throw new Error(
+    "VIBEEASY_DISPATCH_NAMESPACE must identify the existing OpenTofu namespace",
+  );
 
 const base = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
 const policyEnv = mode === "types" ? {} : process.env;
@@ -130,6 +139,7 @@ base.vars = {
           "CLOUDFLARE_ACCOUNT_ID",
           /^[0-9a-f]{32}$/i,
         ),
+  VIBEEASY_DISPATCH_NAMESPACE: publicationNamespace,
   VIBEEASY_ENVIRONMENT: targetEnvironment,
   VIBEEASY_RELEASE: release,
 };

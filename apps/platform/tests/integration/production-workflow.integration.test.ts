@@ -23,7 +23,7 @@ type Fault =
   | "cancel"
   | "supersede-migration"
   | "cancel-migration";
-async function setup(fault?: Fault) {
+async function setup(fault?: Fault, publication?: "success" | "lost") {
   const f = await fixture(inject("databaseUrl"));
   let worker: Miniflare | undefined;
   let instance: WorkflowInstance | undefined;
@@ -67,6 +67,9 @@ async function setup(fault?: Fault) {
         }
       | undefined;
     let ledger: string[] = [];
+    let uploaded:
+      | { metadata: { tags: string[]; bindings: unknown[] }; source: string }
+      | undefined;
     let unknownDatabase = false;
     let denyAdmission = fault === "unadmitted";
     let ledgerUnavailable = false;
@@ -95,6 +98,22 @@ async function setup(fault?: Fault) {
               VIBEEASY_ENVIRONMENT: { type: "text", value: "test" },
               CLOUDFLARE_ACCOUNT_ID: { type: "text", value: "1".repeat(32) },
               PRODUCTION_D1_API_TOKEN: { type: "text", value: "fixture-only" },
+              ...(publication
+                ? {
+                    PRODUCTION_WFP_API_TOKEN: {
+                      type: "text" as const,
+                      value: "fixture-only-wfp",
+                    },
+                    VIBEEASY_DISPATCH_NAMESPACE: {
+                      type: "text" as const,
+                      value: "e2e-workflow-publication",
+                    },
+                  }
+                : {}),
+              DEPLOYMENT_ARTIFACTS: {
+                type: "r2",
+                name: "owned-workflow-artifacts",
+              },
               HYPERDRIVE: {
                 type: "hyperdrive",
                 id: "1".repeat(32),
@@ -169,6 +188,72 @@ async function setup(fault?: Fault) {
               handler: async (request) => {
                 const url = new URL(request.url);
                 expect(url.hostname).toBe("api.cloudflare.com");
+                if (
+                  publication &&
+                  url.pathname.includes("/workers/dispatch/")
+                ) {
+                  const name = url.pathname
+                    .split("/scripts/")[1]
+                    ?.split("/")[0];
+                  if (url.pathname.endsWith("/assets-upload-session")) {
+                    calls.push("asset-session");
+                    expect(request.method).toBe("POST");
+                    return envelope({ jwt: "fixture-completion", buckets: [] });
+                  }
+                  if (request.method === "PUT") {
+                    calls.push("upload");
+                    const form = await request.formData();
+                    const metadataPart = form.get("metadata"),
+                      module = form.get("index.js");
+                    if (
+                      !metadataPart ||
+                      typeof metadataPart === "string" ||
+                      !module ||
+                      typeof module === "string"
+                    )
+                      throw new Error("Missing publication parts");
+                    const metadata = JSON.parse(await metadataPart.text()) as {
+                      tags: string[];
+                      bindings: unknown[];
+                    };
+                    expect(metadata.bindings).toEqual([
+                      { name: "DB", type: "d1", database_id: database?.uuid },
+                      { name: "ASSETS", type: "assets" },
+                    ]);
+                    uploaded = { metadata, source: await module.text() };
+                    return publication === "lost"
+                      ? new MiniflareResponse(null, { status: 503 })
+                      : envelope({});
+                  }
+                  if (url.pathname.endsWith("/settings"))
+                    return envelope({
+                      compatibility_date: "2026-10-01",
+                      compatibility_flags: [],
+                      bindings: uploaded?.metadata.bindings,
+                    });
+                  if (url.pathname.endsWith("/content")) {
+                    const form = new FormData();
+                    form.set("index.js", uploaded?.source ?? "");
+                    const encoded = new Response(form);
+                    encoded.headers.set("cf-entrypoint", "index.js");
+                    return new MiniflareResponse(await encoded.arrayBuffer(), {
+                      headers: Object.fromEntries(encoded.headers.entries()),
+                    });
+                  }
+                  return envelope({
+                    dispatch_namespace: "e2e-workflow-publication",
+                    script: uploaded
+                      ? {
+                          id: name,
+                          tag: "fixture-script-tag",
+                          etag: "fixture-script-etag",
+                          has_assets: true,
+                          has_modules: true,
+                          tags: uploaded.metadata.tags,
+                        }
+                      : null,
+                  });
+                }
                 expect(url.pathname).toContain(
                   `/accounts/${"1".repeat(32)}/d1/database`,
                 );
@@ -252,6 +337,11 @@ async function setup(fault?: Fault) {
           try {
             await worker?.dispose();
           } finally {
+            await f.db
+              .delete(schema.deploymentCandidates)
+              .where(
+                eq(schema.deploymentCandidates.deploymentId, f.deploymentId),
+              );
             await f.cleanup();
           }
         }
@@ -271,7 +361,7 @@ async function setup(fault?: Fault) {
   }
 }
 
-it("canonical Workflow composes real build/database/migrate domains and stops at unpublished boundary", async () => {
+it("canonical Workflow composes build/database/migrate and fails closed without publication configuration", async () => {
   const f = await setup();
   try {
     await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
@@ -406,6 +496,48 @@ it.each(["supersede-migration", "cancel-migration"] as const)(
       expect(
         (await f.steps()).find((row) => row.key === "publish")?.status,
       ).toBe("pending");
+    } finally {
+      await f.cleanup();
+    }
+  },
+);
+
+it.each(["success", "lost"] as const)(
+  "canonical Workflow publication %s verifies R2/artifact/DB, never activates and never repeats PUT",
+  async (publication) => {
+    const f = await setup(undefined, publication);
+    try {
+      await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+      expect(f.calls).toEqual([
+        "build",
+        "create",
+        "apply",
+        "asset-session",
+        "upload",
+      ]);
+      expect(
+        (await f.steps()).find((step) => step.key === "publish")?.status,
+      ).toBe(publication === "lost" ? "reconciling" : "succeeded");
+      await f.instance.restart();
+      await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+      expect(
+        (await f.steps()).find((step) => step.key === "publish")?.status,
+      ).toBe("succeeded");
+      expect(f.calls.filter((call) => call === "upload")).toHaveLength(1);
+      const [candidate] = await f.db
+        .select()
+        .from(schema.deploymentCandidates)
+        .where(eq(schema.deploymentCandidates.deploymentId, f.deploymentId));
+      expect(candidate?.readyAt).not.toBeNull();
+      expect(candidate?.databaseId).toBe((await f.run())?.providerId);
+      expect(
+        (
+          await f.db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, f.projectId))
+        )[0]?.activeDeploymentId,
+      ).toBeNull();
     } finally {
       await f.cleanup();
     }

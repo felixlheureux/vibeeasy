@@ -9,7 +9,10 @@ export default mergeConfig(
   sharedConfig,
   defineConfig({
     test: {
-      include: ["tests/provider/production-d1*.provider.test.ts"],
+      include: [
+        "tests/provider/production-d1*.provider.test.ts",
+        "tests/provider/production-candidate.provider.test.ts",
+      ],
       globalSetup: [
         "./apps/platform/tests/integration/support/integration-setup.ts",
       ],

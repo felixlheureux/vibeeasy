@@ -11,6 +11,7 @@ export { DeploymentWorkflow } from "../../../src/deployments/workflow.js";
 
 interface BoundaryEnv {
   EFFECTS: Fetcher;
+  DEPLOYMENT_ARTIFACTS: R2Bucket;
 }
 /** Only the deployment-owned compute/provider ports are substituted. */
 export class BuildRunner extends DurableObject<BoundaryEnv> {
@@ -19,11 +20,36 @@ export class BuildRunner extends DurableObject<BoundaryEnv> {
       "https://effects.invalid/build",
     );
     const bundle = migrationBundle(await response.json());
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({
+        version: 1,
+        compatibilityDate: "2026-10-01",
+        compatibilityFlags: [],
+        modules: [
+          {
+            path: "index.js",
+            bytes: Buffer.from(
+              'export default {fetch(){return new Response("fixture")}}',
+            ).toString("base64"),
+          },
+        ],
+        assets: [
+          {
+            path: "index.html",
+            bytes: Buffer.from("<html>fixture</html>").toString("base64"),
+          },
+        ],
+      }),
+    );
+    await this.env.DEPLOYMENT_ARTIFACTS.put(
+      artifactKey(identity.deploymentId),
+      bytes,
+    );
     const value = {
       version: 1 as const,
       ...identity,
-      payloadSha256: digest("fixture"),
-      sizeBytes: 7,
+      payloadSha256: digest(bytes),
+      sizeBytes: bytes.length,
       migrationManifest: bundle.manifest,
       migrationManifestSha256: bundle.sha256,
     };

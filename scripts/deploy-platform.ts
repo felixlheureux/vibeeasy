@@ -77,6 +77,30 @@ if (!platformOnly) {
 
 const wranglerDeployEnv = buildWranglerDeployEnv(process.env);
 const baseChildEnv = getSanitizedBaseEnv(process.env);
+// Publication reuses the existing OpenTofu namespace; it creates no dev namespace.
+let publicationNamespace = "";
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: Explicit deployment tooling is outside Turbo and never cached.
+if (process.env.PRODUCTION_WFP_API_TOKEN?.trim()) {
+  const namespaceOut = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "scripts/infra.ts",
+      "output",
+      env,
+      "dispatch_namespace",
+    ],
+    { encoding: "utf8" },
+  );
+  if (namespaceOut.status !== 0)
+    throw new Error("Cannot resolve publication namespace from OpenTofu");
+  publicationNamespace = namespaceOut.stdout.trim().replace(/^"|"$/g, "");
+  if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(publicationNamespace))
+    throw new Error(
+      "Publication requires an existing OpenTofu dispatch namespace",
+    );
+}
 
 // 3. Deploy helper with exact secret projection
 function deployWorker({
@@ -100,6 +124,9 @@ function deployWorker({
         ...baseChildEnv,
         VIBEEASY_HYPERDRIVE_ID: hyperdriveId,
         ...(appDir === "apps/auth" ? { VIBEEASY_OAUTH_KV_ID: oauthKvId } : {}),
+        ...(appDir === "apps/platform"
+          ? { VIBEEASY_DISPATCH_NAMESPACE: publicationNamespace }
+          : {}),
         VIBEEASY_ENVIRONMENT: env,
         CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
       },

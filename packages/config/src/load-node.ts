@@ -155,6 +155,9 @@ export function buildPlatformSecretProjection(
 
   return {
     SANDBOX_ACCESS_SECRET: sandboxSecret,
+    ...(sourceEnv.PRODUCTION_WFP_API_TOKEN?.trim()
+      ? { PRODUCTION_WFP_API_TOKEN: sourceEnv.PRODUCTION_WFP_API_TOKEN.trim() }
+      : {}),
     ...(sourceEnv.PRODUCTION_D1_API_TOKEN?.trim()
       ? { PRODUCTION_D1_API_TOKEN: sourceEnv.PRODUCTION_D1_API_TOKEN.trim() }
       : {}),

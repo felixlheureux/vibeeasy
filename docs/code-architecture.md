@@ -163,6 +163,14 @@ Browser interaction uses the same authorized Project lease, so open, close, and 
 
 Production database binding capabilities stay in the deployment domain. They use internal Project/deployment/checkpoint identity and provider-neutral resource references, never Cloudflare binding payloads or public DTOs. Issuance is read-only against exact PostgreSQL migration provenance. Only the WfP adapter encodes and verifies `type: d1`, `name: DB`, `database_id` and explicit binding replacement. Development-domain imports of provisioning and binding capabilities are rejected by the architecture checker.
 
+Candidate publication uses the deployment-owned `ProductionPublisher` and
+`DeploymentArtifactReader` capabilities. The domain owns PostgreSQL intent and
+single-upload admission; the WfP adapter alone handles script/asset multipart,
+short-lived upload JWTs, Cloudflare tags/settings and module-download normalization.
+The R2 adapter enforces exact size/digest and build quota before parsing the payload.
+No customer code chooses bindings, provider identity or provenance tags. Candidate
+receipt/provider references remain internal, outside REST/MCP/control-panel DTOs.
+
 Do not create one-method interfaces around every local helper for purity. Boundaries are for real external/volatile/trust concerns.
 
 ## 6. Application services are the provider-leak firewall

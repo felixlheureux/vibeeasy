@@ -89,6 +89,23 @@ describe("configuration projections and allowlisting", () => {
     );
   });
 
+  it("projects the candidate publication credential only to Platform", () => {
+    const input = {
+      ...dummySecrets,
+      PRODUCTION_WFP_API_TOKEN: "wfp-only-token",
+    };
+    expect(buildPlatformSecretProjection(input)).toHaveProperty(
+      "PRODUCTION_WFP_API_TOKEN",
+      "wfp-only-token",
+    );
+    for (const projection of [
+      buildAuthSecretProjection(input),
+      buildWranglerDeployEnv(input),
+      buildTofuChildEnv(input),
+    ])
+      expect(projection).not.toHaveProperty("PRODUCTION_WFP_API_TOKEN");
+  });
+
   it("throws when platform secrets are missing", () => {
     expect(() => buildPlatformSecretProjection({})).toThrow(
       /Missing required platform secrets/,

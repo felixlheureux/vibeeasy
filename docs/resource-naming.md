@@ -275,6 +275,10 @@ The durable VibeEasy/provider record remains authoritative; matching a generated
 
 The parent dispatch namespace identifies environment. Each immutable deployment candidate is owned by one Project/deployment and uses the canonical Project/deployment naming helper defined by the deployment adapter. It must not derive identity from mutable Project display names.
 
+Candidate scripts use `p-<26-character canonical Project payload>-d-<26-character canonical deployment payload>` (57 characters). `userWorkerCandidateName` in the deployment domain validates both complete UUIDv7 identities through the shared formatters/parsers. The namespace identifies environment; mutable labels, truncated identities and retry suffixes cannot choose a script. Dispatch integration remains a separate activation task.
+
+Seven platform-owned upload tags identify managed-by, resource role/version, canonical public Project/deployment, exact checkpoint, artifact fingerprint and salted asset-manifest digest. Persisted account/namespace/script plus provider immutable tag/etag and PostgreSQL ownership are required evidence; tags/names alone cannot authorize cleanup.
+
 The currently active candidate is selected by `projects.active_deployment_id`; provider names are not routing truth.
 
 ## Production D1

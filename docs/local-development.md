@@ -99,6 +99,15 @@ Docker Desktop or Colima must run on a local Unix-socket context. The first `db:
 
 Integration tests create their own empty PostgreSQL Testcontainer and apply the committed Drizzle baseline plus subsequent migrations. They do not require a manually managed test database URL. The production-D1 claim table is an additive migration; it neither resets existing data nor creates Cloudflare resources.
 
+Run `corepack pnpm test:provider:wfp` for the explicit inactive candidate fixture.
+It reuses the existing Doppler test credential and PostgreSQL setup, requires D1
+Write plus Workers Scripts Write, and creates only a disposable D1 and dispatch
+namespace. It needs no deployed Platform, workers.dev dispatcher or production
+namespace. It proves asset/module upload, exact migrated DB settings, module byte
+inspection, lost PUT response recovery without another PUT, inactive routing truth
+and receipt-owned cleanup. Failed fixtures retain private ownership receipts;
+unknown creation cannot become a skipped pass.
+
 Run `corepack pnpm test:provider:d1` for explicit disposable D1 proof. Docker must be running. The command loads the existing Doppler `test` configuration and requires `VIBEEASY_CLOUD_TEST_CLOUDFLARE_ACCOUNT_ID` (or `CLOUDFLARE_ACCOUNT_ID`) and `VIBEEASY_CLOUD_TEST_CLOUDFLARE_API_TOKEN` with account-scoped D1 Write. The WfP binding fixture also requires Account → Workers Scripts → Edit access plus an existing account workers.dev subdomain. Use `corepack pnpm test:provider:d1 production-d1-binding` to select it; it creates disposable D1 databases, a dispatch namespace and a workers.dev dispatcher, then verifies receipt-owned cleanup. No existing production namespace or application is used. It needs no deployed Platform/production Workflow and cleans up its exact receipt-owned database. Deployment-only production database composition uses a dedicated optional `PRODUCTION_D1_API_TOKEN` secret; configure it in the selected deployment config before enabling production releases. Ordinary development does not require or use it.
 
 Task 226 replaces all pre-release migration history. Any persistent local PostgreSQL database carrying the old Drizzle journal must be reset/recreated once before applying this baseline and resuming local development. All prior local data is disposable; there is no upgrade path from the deleted history. `db:up`, `db:migrate` and ordinary development startup do not perform this destructive reset. Task 220 owns the explicit persistent local and Neon development reset; production is excluded.
