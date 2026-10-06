@@ -2,7 +2,7 @@
 
 **Priority:** P0
 **Parent:** [32 — Automatic Production Release Workflow](32-production-deployment-workflow.md)
-**Depends on:** [90 — Production D1 Binding Integration](90-production-d1-binding-integration.md), [93 — Clean Exact-Checkpoint Deployment Builder](93-clean-exact-sha-deployment-builder.md)
+**Depends on:** [90 — Production D1 Binding Integration](90-production-d1-binding-integration.md), [93 — Clean Exact-Checkpoint Deployment Builder](93-clean-exact-sha-deployment-builder.md), [254 — Production D1 Workflow Phase Composition](254-production-d1-workflow-phase-composition.md)
 **Successor:** [95 — Production Candidate Health and Desired-Gated Activation](95-production-health-and-activation.md)
 
 ## Task-size gate — must pass before implementation
@@ -64,7 +64,7 @@ Publish one exact immutable candidate for a deployment without affecting current
 
 ## Why now / dependency
 
-Build and production D1 are ready. This step materializes the candidate that Task 95 can health and activate.
+Build, production D1, and the canonical Workflow database/migrate phase composition are ready. This step materializes the candidate that Task 95 can health and activate.
 
 ## Required context
 
