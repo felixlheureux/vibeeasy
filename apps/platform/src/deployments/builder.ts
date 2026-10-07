@@ -16,6 +16,7 @@ export interface DeploymentBuildRuntime {
     identity: BuildProvenance,
     record: SourceBackupRecord,
     deadlineMs: number,
+    databaseRequired?: boolean,
   ): Promise<BuildArtifact>;
   inspect(
     identity: BuildProvenance,
@@ -82,6 +83,7 @@ export class DeploymentBuilder implements DeploymentPhase {
     )
       throw buildFailure("build_source_invalid");
     return {
+      databaseRequired: value.checkpoint.snapshotId !== null,
       identity: {
         deploymentId: context.deploymentId,
         checkpointId: context.checkpointId,
@@ -106,8 +108,11 @@ export class DeploymentBuilder implements DeploymentPhase {
     context: DeploymentPhaseContext,
     identity: BuildProvenance,
     input: BuildArtifact,
+    databaseRequired: boolean,
   ) {
     const artifact = verifyArtifact(input, identity);
+    if (!databaseRequired && artifact.migrationManifest.length !== 0)
+      throw buildFailure("build_no_database_manifest");
     await this.db
       .insert(schema.deploymentBuildArtifacts)
       .values({
@@ -143,8 +148,14 @@ export class DeploymentBuilder implements DeploymentPhase {
       source.identity,
       source.record,
       deadlineMs,
+      source.databaseRequired,
     );
-    await this.persist(context, source.identity, artifact);
+    await this.persist(
+      context,
+      source.identity,
+      artifact,
+      source.databaseRequired,
+    );
     // Final eligibility is checked by DeploymentService.settle under the Project lock.
     // Superseded builds retain exact artifact ownership but cannot reach later phases.
   }
@@ -157,7 +168,12 @@ export class DeploymentBuilder implements DeploymentPhase {
       Date.now() + this.timeoutMs,
     );
     if (observation.status !== "ready") return observation.status;
-    await this.persist(context, source.identity, observation.artifact);
+    await this.persist(
+      context,
+      source.identity,
+      observation.artifact,
+      source.databaseRequired,
+    );
     return "succeeded";
   }
 }

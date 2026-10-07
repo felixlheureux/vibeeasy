@@ -1,5 +1,9 @@
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { expect, it } from "vitest";
+import {
+  cloudflareProductionUploadMetadata,
+  verifyCloudflareProductionDatabaseBinding,
+} from "./cloudflare-production-bindings.js";
 import { publicationBytes, userWorkerCandidateName } from "./publication.js";
 
 it("candidate identity is stable, bounded and distinguishes full Project/deployment identities", () => {
@@ -34,4 +38,33 @@ it("bounds bytes before collection and cancels overflow and stalled streams", as
   const pending = publicationBytes(new ReadableStream(), 9, abort.signal);
   abort.abort();
   await expect(pending).rejects.toThrow();
+});
+
+it("DB-less metadata replaces bindings and inspection rejects any DB or D1 binding", () => {
+  const metadata = {
+    main_module: "index.js",
+    compatibility_date: "2026-10-01",
+  };
+  expect(
+    cloudflareProductionUploadMetadata(undefined, "1".repeat(32), metadata),
+  ).toEqual({ ...metadata, bindings: [], keep_bindings: [] });
+  expect(() =>
+    cloudflareProductionUploadMetadata(undefined, "1".repeat(32), {
+      ...metadata,
+      keep_bindings: ["d1"],
+    }),
+  ).toThrow();
+  verifyCloudflareProductionDatabaseBinding(undefined, "1".repeat(32), {
+    bindings: [{ type: "assets", name: "ASSETS" }],
+  });
+  for (const binding of [
+    { type: "d1", name: "OTHER", database_id: newUuidV7() },
+    { type: "plain_text", name: "DB" },
+  ]) {
+    expect(() =>
+      verifyCloudflareProductionDatabaseBinding(undefined, "1".repeat(32), {
+        bindings: [binding],
+      }),
+    ).toThrow();
+  }
 });

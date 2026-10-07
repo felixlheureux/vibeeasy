@@ -1,0 +1,1 @@
+ALTER TABLE "deployment_candidates" ALTER COLUMN "database_id" DROP NOT NULL;

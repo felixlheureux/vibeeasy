@@ -28,7 +28,10 @@ import {
 import { CloudflareD1 } from "../../apps/platform/src/deployments/cloudflare-d1.js";
 import { CloudflareProductionPublisher } from "../../apps/platform/src/deployments/cloudflare-publisher.js";
 import { productionHealthPhase } from "../../apps/platform/src/deployments/health.js";
-import { MIGRATION_LIMITS } from "../../apps/platform/src/deployments/migration-bundle.js";
+import {
+  MIGRATION_LIMITS,
+  migrationBundle,
+} from "../../apps/platform/src/deployments/migration-bundle.js";
 import {
   publicationBytes,
   userWorkerCandidateName,
@@ -63,7 +66,8 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
     dispatcherTag?: string;
     routeProject?: string;
     nextCandidateDeleted?: boolean;
-  } = { attempted: [] };
+    optionalCandidates: { scriptName: string; tag: string; etag: string }[];
+  } = { attempted: [], optionalCandidates: [] };
   const save = () =>
     writeFile(
       join(directory, "ownership.json"),
@@ -137,6 +141,7 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
   };
   const failures: unknown[] = [];
   let f: Awaited<ReturnType<typeof publicationFixture>> | undefined;
+  let noDb: Awaited<ReturnType<typeof publicationFixture>> | undefined;
   let clearRoute: (() => Promise<unknown>) | undefined;
   const d1 = new CloudflareD1(config);
   try {
@@ -192,6 +197,42 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
       throw new Error("Namespace receipt missing");
     receipts.namespaceId = ns.namespace_id;
     await save();
+    noDb = await publicationFixture(
+      inject("databaseUrl"),
+      config.accountId,
+      false,
+    );
+    const noDbPayload = noDb.payload;
+    const noDbPublisher = new DeploymentPublisher(
+      noDb.db,
+      new CloudflareProductionPublisher({ ...config, namespace }),
+      { read: async () => noDbPayload },
+      30_000,
+    );
+    await noDbPublisher.execute(noDb.context);
+    const noDbCandidate = await noDb.candidate();
+    if (!noDbCandidate?.providerTag || !noDbCandidate.providerEtag)
+      throw new Error("Missing DB-less receipt");
+    receipts.optionalCandidates.push({
+      scriptName: noDbCandidate.scriptName,
+      tag: noDbCandidate.providerTag,
+      etag: noDbCandidate.providerEtag,
+    });
+    await save();
+    expect(noDbCandidate.databaseId).toBeNull();
+    expect(
+      await noDb.db
+        .select()
+        .from(schema.productionDatabases)
+        .where(eq(schema.productionDatabases.projectId, noDb.projectId)),
+    ).toEqual([]);
+    expect(
+      (
+        await request(
+          `/workers/dispatch/namespaces/${namespace}/scripts/${noDbCandidate.scriptName}/settings`,
+        )
+      ).bindings,
+    ).toEqual([{ type: "assets", name: "ASSETS" }]);
     let puts = 0;
     const provider = new CloudflareProductionPublisher(
       { ...config, namespace },
@@ -270,17 +311,13 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
     await f.db.insert(schema.developmentCheckpoints).values({
       ...checkpoint,
       id: nextCheckpoint,
+      snapshotId: null,
       sequence: checkpoint.sequence + 1,
     });
     await f.db.insert(schema.deployments).values({
       id: nextId,
       projectId: f.projectId,
       sourceCheckpointId: nextCheckpoint,
-    });
-    await f.db.insert(schema.productionMigrationRuns).values({
-      ...migration,
-      deploymentId: nextId,
-      checkpointId: nextCheckpoint,
     });
     const nextPayload = {
       ...f.payload,
@@ -305,8 +342,8 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
       gitCommitSha: f.artifact.gitCommitSha,
       payloadSha256: digest(nextBytes),
       sizeBytes: nextBytes.length,
-      migrationManifest: f.artifact.migrationManifest,
-      migrationManifestSha256: f.artifact.migrationManifestSha256,
+      migrationManifest: [],
+      migrationManifestSha256: migrationBundle([]).sha256,
     };
     const nextArtifact = {
       ...nextContent,
@@ -326,6 +363,55 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
     await f.db.insert(schema.deploymentSteps).values(
       ["build", "database", "migrate"].map((key) => ({
         deploymentId: nextId,
+        key: key as "build" | "database" | "migrate",
+        status: key === "build" ? ("succeeded" as const) : ("skipped" as const),
+      })),
+    );
+    const reuseId = newUuidV7(),
+      reuseCheckpoint = newUuidV7();
+    await f.db.insert(schema.developmentCheckpoints).values({
+      ...checkpoint,
+      id: reuseCheckpoint,
+      sequence: checkpoint.sequence + 2,
+    });
+    await f.db.insert(schema.deployments).values({
+      id: reuseId,
+      projectId: f.projectId,
+      sourceCheckpointId: reuseCheckpoint,
+    });
+    await f.db.insert(schema.productionMigrationRuns).values({
+      ...migration,
+      deploymentId: reuseId,
+      checkpointId: reuseCheckpoint,
+    });
+    const {
+      fingerprint: _fingerprint,
+      objectKey: _objectKey,
+      ...originalContent
+    } = f.artifact;
+    const reuseContent = {
+      ...originalContent,
+      deploymentId: reuseId,
+      checkpointId: reuseCheckpoint,
+    };
+    const reuseArtifact = {
+      ...reuseContent,
+      fingerprint: artifactFingerprint(reuseContent),
+      objectKey: artifactKey(reuseId),
+    };
+    await f.db.insert(schema.deploymentBuildArtifacts).values({
+      deploymentId: reuseId,
+      projectId: f.projectId,
+      checkpointId: reuseCheckpoint,
+      sourceBackupId: f.sourceBackupId,
+      fingerprint: reuseArtifact.fingerprint,
+      objectKey: reuseArtifact.objectKey,
+      sizeBytes: reuseArtifact.sizeBytes,
+      descriptor: reuseArtifact,
+    });
+    await f.db.insert(schema.deploymentSteps).values(
+      ["build", "database", "migrate"].map((key) => ({
+        deploymentId: reuseId,
         key: key as "build" | "database" | "migrate",
         status: "succeeded" as const,
       })),
@@ -383,6 +469,8 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
                 name: "FIXTURE_CANDIDATES",
                 text: [
                   candidate.scriptName,
+                  noDbCandidate.scriptName,
+                  userWorkerCandidateName(f.projectId, reuseId),
                   userWorkerCandidateName(f.projectId, nextId),
                 ].join(","),
               },
@@ -431,7 +519,20 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
         },
       );
       if (!response.ok) {
-        await response.body?.cancel();
+        const reader = response.body?.getReader();
+        const prefix = (await reader?.read())?.value?.subarray(0, 2048);
+        await reader?.cancel();
+        reader?.releaseLock();
+        await writeFile(
+          join(directory, "routing-failure.json"),
+          JSON.stringify({
+            phase: path.split("/")[1],
+            status: response.status,
+            contentType: response.headers.get("content-type"),
+            body: new TextDecoder().decode(prefix),
+          }),
+          { mode: 0o600 },
+        );
         throw new Error(
           `Routing fixture ${path.split("/")[1]} HTTP ${response.status}`,
         );
@@ -458,6 +559,25 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
         { timeout: requestMs },
       )
       .toBe(access);
+    // workers.dev initialization can return Cloudflare's Page not found HTML
+    // independently for later requests after /ready. Observe each actual read path.
+    const directCandidate = async (script: string) => {
+      await expect
+        .poll(() => invoke(`/candidate/${script}`).catch(() => "unavailable"), {
+          timeout: requestMs,
+        })
+        .toBe("owned-fixture");
+      await expect
+        .poll(
+          () =>
+            invoke(`/health/${script}`)
+              .then(() => true)
+              .catch(() => false),
+          { timeout: requestMs },
+        )
+        .toBe(true);
+    };
+    await directCandidate(noDbCandidate.scriptName);
     let routePuts = 0,
       loseNext = false;
     const routes: ProductionRoutes = {
@@ -572,6 +692,38 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
     );
     expect(second?.route.generation).toBe("2");
     expect(await invoke("/serve")).toBe("candidate-B");
+    expect(nextCandidate.databaseId).toBeNull();
+    expect(
+      (await d1.get(receipts.database.id, AbortSignal.timeout(requestMs)))?.id,
+    ).toBe(receipts.database.id);
+    const [retained] = await f.db
+      .select()
+      .from(schema.productionDatabases)
+      .where(eq(schema.productionDatabases.projectId, f.projectId));
+    expect(retained?.providerId).toBe(receipts.database.id);
+    await f.db
+      .update(schema.projects)
+      .set({ desiredDeploymentId: reuseId })
+      .where(eq(schema.projects.id, f.projectId));
+    await publication.execute({
+      projectId: f.projectId,
+      deploymentId: reuseId,
+      checkpointId: reuseCheckpoint,
+    });
+    const [reused] = await f.db
+      .select()
+      .from(schema.deploymentCandidates)
+      .where(eq(schema.deploymentCandidates.deploymentId, reuseId));
+    if (!reused?.providerTag || !reused.providerEtag)
+      throw new Error("Missing reuse receipt");
+    receipts.optionalCandidates.push({
+      scriptName: reused.scriptName,
+      tag: reused.providerTag,
+      etag: reused.providerEtag,
+    });
+    await save();
+    expect(reused.databaseId).toBe(receipts.database.id);
+    await directCandidate(reused.scriptName);
     // Delete only the receipt-owned B; API absence verifies cleanup, not immediate serving absence.
     const nextPath = `/workers/dispatch/namespaces/${namespace}/scripts/${nextCandidate.scriptName}`;
     const nextDetail = (await request(nextPath)) as {
@@ -644,7 +796,11 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
           (await request(`/workers/dispatch/namespaces/${namespace}`))
             .namespace_id,
         ).toBe(receipts.namespaceId);
-        for (const candidate of [receipts.candidate, receipts.nextCandidate]) {
+        for (const candidate of [
+          receipts.candidate,
+          receipts.nextCandidate,
+          ...receipts.optionalCandidates,
+        ]) {
           if (!candidate) continue;
           if (
             receipts.nextCandidateDeleted &&
@@ -689,6 +845,7 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
         new Error("Unresolved creation; ownership receipt retained"),
       );
     await clean(async () => {
+      await noDb?.cleanup();
       await f?.cleanup();
     });
     if (!failures.length) await rm(directory, { recursive: true });

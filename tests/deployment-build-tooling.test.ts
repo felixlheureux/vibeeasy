@@ -14,7 +14,10 @@ import {
   collect,
   command,
   materialize,
+  readBuildMigrations,
 } from "../apps/platform/build-tooling/runner.mjs";
+
+import { MIGRATION_LIMITS } from "../apps/platform/src/deployments/migration-bundle.js";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -127,4 +130,19 @@ it("collects modules/assets but rejects links, missing output and artifact bound
   ).toThrow();
   symlinkSync("/etc/passwd", join(assets, "leak"));
   expect(() => collect(f.root, limits)).toThrow();
+});
+
+it("source-only build accepts absent migrations while DB-backed input remains strict", () => {
+  const f = fixture();
+  const input = {
+    sha: f.sha,
+    migrationLimits: MIGRATION_LIMITS,
+    deadlineMs: Date.now() + 5000,
+  };
+  expect(
+    readBuildMigrations(f.root, { ...input, databaseRequired: false }),
+  ).toEqual([]);
+  expect(() =>
+    readBuildMigrations(f.root, { ...input, databaseRequired: true }),
+  ).toThrow();
 });

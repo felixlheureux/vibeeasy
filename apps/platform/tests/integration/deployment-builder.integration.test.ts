@@ -18,8 +18,8 @@ const fixtures: Awaited<ReturnType<typeof createFixture>>[] = [];
 afterEach(async () => {
   for (const f of fixtures.splice(0)) await f.cleanup();
 });
-async function fixture() {
-  const f = await createFixture(inject("databaseUrl"));
+async function fixture(databaseRequired = true) {
+  const f = await createFixture(inject("databaseUrl"), { databaseRequired });
   fixtures.push(f);
   await f.db
     .update(schema.developmentCheckpoints)
@@ -31,9 +31,11 @@ async function fixture() {
     .where(eq(schema.projects.id, f.projectId));
   let artifact: BuildArtifact | undefined;
   const build = vi.fn(async (identity: BuildProvenance) => {
-    const bundle = migrationBundle([
-      { name: "0001_notes.sql", sql: "CREATE TABLE notes(id);" },
-    ]);
+    const bundle = migrationBundle(
+      databaseRequired
+        ? [{ name: "0001_notes.sql", sql: "CREATE TABLE notes(id);" }]
+        : [],
+    );
     const content = {
       version: 1 as const,
       ...identity,
@@ -172,4 +174,30 @@ it("later current checkpoints cannot change an earlier deployment's build source
     sourceBackupId: f.sourceBackupId,
     backupSha256: "b".repeat(64),
   });
+});
+
+it("source-only build receives exact checkpoint applicability with canonical empty provenance", async () => {
+  const f = await fixture(false);
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("succeeded");
+  expect(f.build).toHaveBeenCalledWith(
+    expect.objectContaining({ checkpointId: f.checkpointId }),
+    expect.any(Object),
+    expect.any(Number),
+    false,
+  );
+  const [row] = await f.db
+    .select()
+    .from(schema.deploymentBuildArtifacts)
+    .where(eq(schema.deploymentBuildArtifacts.deploymentId, f.deploymentId));
+  expect(row?.descriptor).toMatchObject({
+    migrationManifest: [],
+    migrationManifestSha256: migrationBundle([]).sha256,
+  });
+  expect(
+    await f.builder.reconcile({
+      deploymentId: f.deploymentId,
+      projectId: f.projectId,
+      checkpointId: f.checkpointId,
+    }),
+  ).toBe("succeeded");
 });

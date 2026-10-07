@@ -409,7 +409,7 @@ Production database provisioning lives under `deployments/`, behind a narrow con
 
 The Deployment Workflow composes database/migration phases through small adapters
 over those domain services. Adapters validate deployment/Project/checkpoint
-identity; DeploymentService owns admission and settlement. Reconcile methods
+identity; DeploymentService owns admission and settlement. It records database/migrate as skipped before provider admission for source-only exact checkpoints. These skips satisfy ordering/retry while stopped releases remain ineligible. Build and publication consume the same checkpoint applicability; publication never resolves a DB capability for a source-only release. Reconcile methods
 may record exact observed completion, but cannot call ensure/create or
 migrate/apply. Runner receipt inspection is storage-only; independent observer
 compute can read exact source/ledger after execution uncertainty. No provider

@@ -30,8 +30,8 @@ import type { WorkflowExecutionStatus } from "../../src/workflows/control.js";
 import { activationReceipt } from "./support/activation-receipt.js";
 import { fixture } from "./support/production-migration-fixture.js";
 
-async function setup() {
-  const f = await fixture(inject("databaseUrl"));
+async function setup(databaseRequired = true) {
+  const f = await fixture(inject("databaseUrl"), { databaseRequired });
   const actor = { userId: newUuidV7() };
   const cleanup = async () => {
     try {
@@ -672,6 +672,30 @@ it("PostgreSQL rejects restart confirmation without a persisted request", async 
         constraint: "deployment_steps_restart_confirmed_requested",
       },
     });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("source-only retry selects publish after skipped prerequisites and observation advertises safe retry", async () => {
+  const f = await setup(false);
+  try {
+    expect(await f.fail("publish")).toBe("failed");
+    const observed = await f.service.inspect(...f.selectors);
+    expect(observed.error?.retry).toBe("safe");
+    expect(
+      observed.steps.filter((s) => s.status === "skipped").map((s) => s.key),
+    ).toEqual(["database", "migrate"]);
+    await f.service.retry(...f.selectors);
+    expect(f.control.restartFrom).toHaveBeenCalledWith(f.deploymentId, {
+      name: "publish",
+      type: "do",
+    });
+    expect(await f.service.runPhase(f.deploymentId, "publish")).toBe(
+      "succeeded",
+    );
+    expect(f.phases.database.execute).not.toHaveBeenCalled();
+    expect(f.phases.migrate.execute).not.toHaveBeenCalled();
   } finally {
     await f.cleanup();
   }

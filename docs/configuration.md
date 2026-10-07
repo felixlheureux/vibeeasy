@@ -383,7 +383,7 @@ Local D1 CLI acceptance harnesses own `WRANGLER_SEND_METRICS=false` in their chi
 
 ## Production database configuration
 
-`PRODUCTION_D1_API_TOKEN` is an optional Platform-only secret in `CONFIG_CONTRACT`, projected by the existing allowlisted deployment secret loader when present. The deployment-only composition requires it before provisioning; development Project/IDE operations need no D1 credential. It must have account-scoped D1 Write permission, which also permits list/get. The broader operator `CLOUDFLARE_API_TOKEN` is never projected into Platform. `CLOUDFLARE_ACCOUNT_ID` reuses the existing validated Platform variable and is retained in each durable resource claim; an account/environment change cannot adopt another database.
+`PRODUCTION_D1_API_TOKEN` is an optional Platform-only secret in `CONFIG_CONTRACT`, projected by the existing allowlisted deployment secret loader when present. The lazy deployment-only composition requires it for DB-applicable checkpoint provisioning/migration; source-only releases never construct the D1 provider and require no D1 secret; development Project/IDE operations need no D1 credential. It must have account-scoped D1 Write permission, which also permits list/get. The broader operator `CLOUDFLARE_API_TOKEN` is never projected into Platform. `CLOUDFLARE_ACCOUNT_ID` reuses the existing validated Platform variable and is retained in each durable resource claim; an account/environment change cannot adopt another database.
 
 Unrestricted jurisdiction, omitted location hint and disabled read replication are fixed beta provisioning policy owned by the production-database domain/schema, not caller inputs or new environment knobs. `RuntimeConfig.operations.defaultOperationTimeoutMs` supplies the whole ensure provider deadline. The adapter owns fixed wire-validation bounds (64 KiB per response, ten items per page and ten search pages); incomplete inventory fails closed. The service has no automatic POST retry. Later Workflow retry must start with reconciliation of the durable claim.
 
@@ -442,7 +442,7 @@ artifact size. The adapter's 256 KiB control-response bound and per-module multi
 framing allowance are local wire-safety limits, not product quotas. Downloaded
 module bodies are bounded before multipart decoding; R2 acquisition and body reads
 observe cancellation and cancel late/stalled bodies. Script identity, permanent
-upload fence, seven ownership tags, salted 32-hex asset hashes, exact DB/ASSETS
+upload fence, seven ownership tags, salted 32-hex asset hashes, exact ASSETS plus checkpoint-applicable DB
 bindings and supported module MIME mapping are code-owned correctness conventions.
 The beta defaults (8 MiB total, 4 MiB per file, 1,024 entries) fit current WfP asset
 and script limits; custom allocations must still satisfy provider limits.

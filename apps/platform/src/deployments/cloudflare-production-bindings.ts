@@ -29,7 +29,7 @@ function binding(capability: ProductionDatabaseBinding, accountId: string) {
 
 /** Artifact metadata only: customer bindings/keep_bindings/config are rejected, never merged. */
 export function cloudflareProductionUploadMetadata(
-  capability: ProductionDatabaseBinding,
+  capability: ProductionDatabaseBinding | undefined,
   accountId: string,
   input: unknown,
 ) {
@@ -38,18 +38,18 @@ export function cloudflareProductionUploadMetadata(
     throw productionDatabaseFailure("binding_metadata_invalid");
   return {
     ...parsed.data,
-    bindings: [binding(capability, accountId)],
+    bindings: capability ? [binding(capability, accountId)] : [],
     keep_bindings: [] as string[],
   };
 }
 
 /** Fail closed after upload/inspection. A successful PUT alone does not prove env.DB. */
 export function verifyCloudflareProductionDatabaseBinding(
-  capability: ProductionDatabaseBinding,
+  capability: ProductionDatabaseBinding | undefined,
   accountId: string,
   settings: unknown,
 ): void {
-  const expected = binding(capability, accountId);
+  const expected = capability ? binding(capability, accountId) : undefined;
   const parsed = z
     .object({
       bindings: z.array(
@@ -64,13 +64,16 @@ export function verifyCloudflareProductionDatabaseBinding(
   if (!parsed.success)
     throw productionDatabaseFailure("binding_settings_invalid");
   const databases = parsed.data.bindings.filter(
-    (item) => item.name === expected.name || item.type === "d1",
+    (item) =>
+      item.name === PRODUCTION_DATABASE_BINDING_NAME || item.type === "d1",
   );
   if (
-    databases.length !== 1 ||
-    databases[0]?.name !== expected.name ||
-    databases[0]?.type !== expected.type ||
-    databases[0]?.database_id !== expected.database_id
+    expected
+      ? databases.length !== 1 ||
+        databases[0]?.name !== expected.name ||
+        databases[0]?.type !== expected.type ||
+        databases[0]?.database_id !== expected.database_id
+      : databases.length !== 0
   )
     throw productionDatabaseFailure("binding_settings_mismatch");
 }

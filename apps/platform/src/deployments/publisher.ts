@@ -89,19 +89,23 @@ export class DeploymentPublisher implements DeploymentPhase {
       artifact.sizeBytes !== value.artifact.sizeBytes
     )
       throw publicationFailure("publication_artifact_invalid", "never");
-    const database = await new ProductionDatabaseBindingResolver(
-      this.db,
-      this.provider.accountId,
-    ).resolve(
-      parseProjectId(formatProjectId(context.projectId)),
-      context.deploymentId,
-      artifact.migrationManifestSha256,
-    );
+    const database = value.checkpoint.snapshotId
+      ? await new ProductionDatabaseBindingResolver(
+          this.db,
+          this.provider.accountId,
+        ).resolve(
+          parseProjectId(formatProjectId(context.projectId)),
+          context.deploymentId,
+          artifact.migrationManifestSha256,
+        )
+      : undefined;
+    if (!database && artifact.migrationManifest.length !== 0)
+      throw publicationFailure("publication_no_database_manifest", "never");
     return {
       projectId: context.projectId,
       artifact,
       payload: await this.artifacts.read(artifact, signal),
-      database,
+      ...(database ? { database } : {}),
     };
   }
   private expected(input: PublicationInput) {
@@ -115,7 +119,7 @@ export class DeploymentPublisher implements DeploymentPhase {
         input.artifact.deploymentId,
       ),
       artifactFingerprint: input.artifact.fingerprint,
-      databaseId: input.database.resourceId,
+      databaseId: input.database?.resourceId ?? null,
     };
   }
   private async claim(input: PublicationInput, create: boolean) {

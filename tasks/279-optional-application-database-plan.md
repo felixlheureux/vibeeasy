@@ -54,7 +54,7 @@ Per docs/task-authoring.md, execute as small children:
 
 1. [280 — Project database capability state and template defaults](280-project-database-capability-state.md) — **complete**; durable capability/default foundation only.
 2. [281 — Source-only checkpoints and optional development D1](281-optional-development-database.md) — **complete**; nullable snapshot/source-only protocol, native retirement/recovery and the deterministic gate passed without deployment.
-3. [282 — Optional production D1 phases and publication binding](282-optional-production-database.md)
+3. [282 — Optional production D1 phases and publication binding](282-optional-production-database.md) — **complete**; source-only phase/build/publication and retained D1 reuse passed deterministic, native and real-provider proof without shared deployment.
 4. [283 — Public database enablement through REST and MCP](283-project-database-enable-api.md)
 5. [284 — Project Settings database control](284-project-settings-database.md)
 6. [285 — Optional database end-to-end acceptance](285-optional-database-acceptance.md)

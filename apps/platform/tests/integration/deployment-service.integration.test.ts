@@ -3,17 +3,19 @@ import { createDb, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, inject, it, vi } from "vitest";
 import { declareCheckpointDeployment } from "../../src/deployments/intent.js";
+import { createDeploymentPhases } from "../../src/deployments/phase-composition.js";
 import {
   type DeploymentPhase,
   DeploymentPhaseFailure,
   DeploymentService,
   deploymentStepKeys,
 } from "../../src/deployments/service.js";
+import type { Env } from "../../src/env.js";
 import { activationReceipt } from "./support/activation-receipt.js";
 import { fixture } from "./support/production-migration-fixture.js";
 
-async function setup() {
-  const f = await fixture(inject("databaseUrl"));
+async function setup(databaseRequired = true) {
+  const f = await fixture(inject("databaseUrl"), { databaseRequired });
   await f.db
     .update(schema.developmentCheckpoints)
     .set({ reason: "manual" })
@@ -626,6 +628,71 @@ it("retains an uncertain claim across fresh services until exact old-effect sett
     expect(await fresh.admit(latest)).toBe("ready");
     expect(await fresh.runPhase(latest, "build")).toBe("succeeded");
     expect(f.phases.build.execute).toHaveBeenCalledTimes(2);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it.each([true, false])(
+  "source-only release skips D1 before attempts regardless of Project permission %s",
+  async (enabled) => {
+    const f = await setup(false);
+    try {
+      await f.db
+        .update(schema.projects)
+        .set({ databaseEnabled: enabled })
+        .where(eq(schema.projects.id, f.projectId));
+      for (const key of deploymentStepKeys) {
+        expect(await f.service.runPhase(f.deploymentId, key)).toBe("succeeded");
+        if (key === "database" || key === "migrate") {
+          expect(await f.step(key)).toMatchObject({
+            status: "skipped",
+            attempt: 0,
+            startedAt: null,
+            errorCode: null,
+            retrySafe: false,
+          });
+          expect(f.phases[key].execute).not.toHaveBeenCalled();
+          expect(f.phases[key].reconcile).not.toHaveBeenCalled();
+        }
+      }
+      expect((await f.deployment())?.status).toBe("succeeded");
+      expect(
+        await f.db
+          .select()
+          .from(schema.productionDatabases)
+          .where(eq(schema.productionDatabases.projectId, f.projectId)),
+      ).toEqual([]);
+      expect(
+        await f.db
+          .select()
+          .from(schema.productionMigrationRuns)
+          .where(eq(schema.productionMigrationRuns.projectId, f.projectId)),
+      ).toEqual([]);
+    } finally {
+      await f.cleanup();
+    }
+  },
+);
+
+it("canonical lazy composition skips D1 with no provider credentials", async () => {
+  const f = await setup(false);
+  try {
+    expect(await f.service.runPhase(f.deploymentId, "build")).toBe("succeeded");
+    const service = new DeploymentService(
+      f.db,
+      createDeploymentPhases(f.db, {} as Env, f.deploymentId),
+    );
+    for (const key of ["database", "migrate"] as const) {
+      expect(await service.runPhase(f.deploymentId, key)).toBe("succeeded");
+      expect(
+        await new DeploymentService(f.db).runPhase(f.deploymentId, key),
+      ).toBe("succeeded");
+      expect(await f.step(key)).toMatchObject({
+        status: "skipped",
+        attempt: 0,
+      });
+    }
   } finally {
     await f.cleanup();
   }

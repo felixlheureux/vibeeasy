@@ -91,7 +91,9 @@ function publicDeployment(
     mapped.some(
       (step) => step.status === "running" || step.status === "reconciling",
     );
-  const firstIncomplete = mapped.find((step) => step.status !== "succeeded");
+  const firstIncomplete = mapped.find(
+    (step) => step.status !== "succeeded" && step.status !== "skipped",
+  );
   const retryAvailable =
     status === "failed" &&
     row.id === project.desiredDeploymentId &&

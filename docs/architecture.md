@@ -202,8 +202,7 @@ Projects; null on historical enabled Projects means the enablement time is unkno
 Disabled new Projects have no enablement timestamp. Public resources/summaries and
 model-visible Project results expose only `database_enabled`, while authorized
 internal Project context carries `databaseEnabled`. Development preparation and
-checkpointing enforce this capability against the validated source binding. Public enablement and optional production phases are
-not yet implemented.
+checkpointing enforce this capability against the validated source binding. Public enablement is not yet implemented.
 
 Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app` or `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
 
@@ -519,7 +518,7 @@ Passive receipt inspection works after DO restart or physical compute destructio
 
 Production D1 is Project-owned provider state and is separate from development preview data.
 
-A real production D1 is provisioned only when the production deployment path requires it. `ProductionDatabaseService` is a deployment-only capability; Project creation, preview and development checkpoints cannot construct it. The canonical deployment Workflow composes provisioning and exact-source migrations.
+Production DB applicability comes only from the exact ready deployment checkpoint: a non-null snapshot reference requires D1; a null reference is source-only. Project capability permission and current mutable source do not select deployment behavior. The six steps remain build/database/migrate/publish/health/activate. Source-only database/migrate steps commit skipped terminal truth under the Project/deployment locks, with no provider attempt or D1 credential construction; skipped satisfies ordering and retry selection. A real production D1 is provisioned only for DB-backed checkpoints. `ProductionDatabaseService` is a deployment-only capability; Project creation, preview and development checkpoints cannot construct it. The canonical deployment Workflow composes provisioning and exact-source migrations.
 
 PostgreSQL `production_databases` owns one persistent resource claim per Project. Before any provider call, it commits the deterministic name, controlled account and fixed configuration (unrestricted jurisdiction, no location hint, disabled read replication). Provider calls run outside transactions. Name-filtered inventory is searched to exhaustion within bounded pages, and only exact-name equality can reconcile an already-durable creation claim. One compatible candidate is verified with GET; multiple candidates or incompatible identity/configuration fail closed. Cloudflare rejects a duplicate name within the account; concurrent create calls and lost responses converge through that same claimed name. An exhausted operation budget retains unresolved intent for later inspection.
 
@@ -529,7 +528,9 @@ Production migrations execute from the exact ready checkpoint and verified sourc
 
 The internal production binding resolver reads one coherent PostgreSQL snapshot of the authorized Project's deployment, ready checkpoint, source backup, production resource and completed migration run. Issuance requires the exact checkpoint, source SHA, backup digest, resource scope/identity, expected migration manifest digest and complete observed ledger. It creates no resource and never touches development compute. The capability is an immutable internal snapshot, consumed freshly for each publication attempt; it is not a public DTO or a substitute for release authorization.
 
-The WfP metadata builder owns exactly one `DB` binding using `type: d1` and `database_id`. It accepts only checked artifact metadata, rejects customer binding/config and retention overrides, and emits an explicit empty `keep_bindings` list. The settings verifier rejects missing, duplicate, wrong-type or wrong-identity DB bindings after publication/inspection. This foundation does not upload, health or activate candidates; the publisher must reuse it and treat upload/query failure as an inactive candidate failure.
+For DB-backed checkpoints, the WfP metadata builder owns exactly one `DB` binding using `type: d1` and `database_id`. It accepts only checked artifact metadata, rejects customer binding/config and retention overrides, and emits an explicit empty `keep_bindings` list. The settings verifier rejects missing, duplicate, wrong-type or wrong-identity DB bindings after publication/inspection. This foundation does not upload, health or activate candidates; the publisher must reuse it and treat upload/query failure as an inactive candidate failure.
+
+Source-only candidates omit DB entirely; settings inspection rejects any DB-named or D1 binding. An existing production D1 and its ownership row remain retained across DB-less releases; subsequent DB-backed releases reuse that persistent resource.
 
 Generated application code still refers to its database binding as `env.DB`; that is legitimate application terminology and independent from the Project control-plane vocabulary.
 
@@ -613,8 +614,7 @@ fresh deployment-owned compute. It materializes only verified committed regular
 files into a separate build directory, then runs the fixed frozen pnpm install
 and Vite production build as an unprivileged user. No interactive Project compute,
 Git provider, production database credential or publishing token participates.
-Migration provenance is read with the same immutable checkpoint reader before
-customer code executes.
+For DB-backed checkpoints, migration provenance is read with the same immutable checkpoint reader before customer code executes; missing migration structure fails closed. Source-only builds need no migrations directory and use the canonical empty manifest and digest.
 
 Build modules/assets are bounded and stored as one immutable, checksummed R2
 payload. PostgreSQL records deployment/checkpoint/backup ownership, source SHA,
@@ -666,9 +666,9 @@ Workflow state/history         = orchestration evidence
 ```
 
 The publish service reads and verifies only the deployment's immutable R2 build
-artifact and freshly resolves its exact migration-ready production DB capability.
+artifact and resolves its exact migration-ready production DB capability only for DB-backed checkpoints. Source-only publication does not invoke the binding resolver.
 PostgreSQL `deployment_candidates` retains the controlled account/namespace,
-deterministic Project/deployment script identity, artifact fingerprint and DB UUID
+deterministic Project/deployment script identity, artifact fingerprint and nullable DB UUID
 before provider access. Restrictive foreign keys retain ownership through normal
 archive/failure and prevent relational deletion from erasing cleanup evidence.
 
@@ -681,7 +681,7 @@ PUT response, missing candidate after admission, mismatch or failed local commit
 remains inspect-first; absence alone never authorizes another PUT.
 
 The adapter injects seven ownership/provenance tags in the same script PUT as the
-exact modules, completion token, explicit DB replacement and ASSETS binding.
+exact modules, completion token, explicit binding replacement (ASSETS and optional DB), with no binding retention.
 Inspection checks the exact namespace/name, tags, compatibility, bindings,
 `cf-entrypoint` and every downloaded module byte. Asset provenance is established
 by the controlled manifest/session/token upload and its atomically injected digest

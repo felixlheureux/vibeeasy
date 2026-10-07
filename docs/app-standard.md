@@ -232,6 +232,8 @@ build, collection/storage and owned cleanup.
 
 ## Production migration contract
 
+Source-only release checkpoints require no `migrations/` directory and carry an empty migration manifest. Database and migrate remain visible as skipped steps. DB-backed checkpoints require the canonical migration directory even for an empty manifest.
+
 Production schema migrations use only the release's exact ready checkpoint and
 verified DirectoryBackup source. The platform reads top-level regular files named
 `NNNN_lowercase_name.sql` in `migrations/`, in numeric order. Sequence numbers must
@@ -260,14 +262,14 @@ reconciliation rather than automatic replay. Development rows are never imported
 
 ## Production binding contract
 
-Production publication uses the Project's persistent production database through
+DB-backed production publication uses the Project's persistent production database through
 exactly one platform-owned `DB` binding. The internal capability requires completed
 migration readiness for the deployment's exact checkpoint and expected manifest.
 Customer Wrangler configuration cannot select a production database, override
 `DB`, or preserve a prior candidate's database binding. Upload metadata explicitly
 replaces bindings and the provider settings must verify the intended identity.
 Development `DB` remains local and its rows are never imported into production.
-Publication and activation reuse this exact binding capability.
+Publication and activation reuse this exact binding capability. Source-only candidates include only ASSETS and must verify DB absence; retained production D1 data/ownership is preserved for later DB-backed releases.
 
 ## Database growth path
 

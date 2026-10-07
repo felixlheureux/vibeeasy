@@ -897,3 +897,20 @@ mobile light/dark reflow and D1 restart persistence. Controlled response fixture
 prove UI failures; successful writes use the actual Hono/Drizzle/D1 path.
 All owned source/runtime/DB/browser resources are cleaned up. This proof does
 not select the App in the Project catalog or claim hosted release acceptance.
+
+## Optional production database proof
+
+Deployment PostgreSQL tests prove exact source-only checkpoint applicability,
+zero-attempt durable database/migrate skips, skipped predecessors in ordering and
+public retry selection, lazy composition with absent D1 credentials, nullable
+candidate ownership and retained persistent D1. The actual workerd Workflow runs
+source-only build/publication with no D1 token, including lost PUT inspection and
+restart without provider replay. Node tooling and the explicit native build lane
+prove absent migrations are accepted only for source-only builds; DB-backed
+migration directory validation remains strict.
+
+The explicit WfP candidate fixture additionally publishes a never-DB candidate,
+a DB-less successor of a DB-backed Project and a later DB-backed candidate using
+the retained D1 UUID. Provider settings, direct candidate responses, health and
+receipt-owned cleanup establish binding absence/persistence separately from local
+proof. These fixtures do not deploy Platform or migrate shared development state.

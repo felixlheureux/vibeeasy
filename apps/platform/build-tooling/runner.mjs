@@ -265,15 +265,15 @@ export function collect(root, limits) {
   };
 }
 let buildStage = "source";
+export function readBuildMigrations(root, input) {
+  return input.databaseRequired === false
+    ? []
+    : readBundle(root, input.sha, input.migrationLimits, input.deadlineMs);
+}
 export async function build(input) {
   buildStage = "source";
   // Read immutable migration provenance before executing any customer code.
-  const migrations = readBundle(
-    "/workspace/project",
-    input.sha,
-    input.migrationLimits,
-    input.deadlineMs,
-  );
+  const migrations = readBuildMigrations("/workspace/project", input);
   buildStage = "materialize";
   materialize(
     "/workspace/project",

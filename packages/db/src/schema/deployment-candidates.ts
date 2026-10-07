@@ -23,7 +23,7 @@ export const deploymentCandidates = pgTable(
     namespace: text("namespace").notNull(),
     scriptName: text("script_name").notNull(),
     artifactFingerprint: text("artifact_fingerprint").notNull(),
-    databaseId: uuid("database_id").notNull(),
+    databaseId: uuid("database_id"),
     uploadStartedAt: timestamp("upload_started_at", { withTimezone: true }),
     providerTag: text("provider_tag"),
     providerEtag: text("provider_etag"),

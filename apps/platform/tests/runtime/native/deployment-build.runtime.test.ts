@@ -24,175 +24,199 @@ import {
 } from "../../../src/projects/templates/registry.js";
 import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
 
-it("restores an exact real backup into clean compute, builds offline, persists bytes and recovers after eviction", async () => {
-  const id = crypto.randomUUID();
-  const runner = env.DEPLOYMENT_BUILD_RUNNER.getByName(id);
-  let backup: SourceBackupRecord | undefined;
-  const key = `deployment-build/v1/${id}.json`;
-  try {
-    const files = {
-      ...templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files,
-    };
-    files["vite.config.ts"] =
-      `import { accessSync, existsSync, constants as fsConstants } from "node:fs";
+it.each([true, false])(
+  "restores an exact real backup, builds offline with DB applicability %s and recovers after eviction",
+  async (databaseRequired) => {
+    const id = crypto.randomUUID();
+    const runner = env.DEPLOYMENT_BUILD_RUNNER.getByName(id);
+    let backup: SourceBackupRecord | undefined;
+    const key = `deployment-build/v1/${id}.json`;
+    try {
+      const files = {
+        ...templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files,
+      };
+      if (!databaseRequired) {
+        for (const name of Object.keys(files))
+          if (name.startsWith("migrations/")) delete files[name];
+        const config = JSON.parse(files["wrangler.jsonc"] ?? "{}");
+        delete config.d1_databases;
+        files["wrangler.jsonc"] = JSON.stringify(config);
+      }
+      files["vite.config.ts"] =
+        `import { accessSync, existsSync, constants as fsConstants } from "node:fs";
 if (process.getuid?.() !== 1000) throw new Error("fixture_build_user");
 if (existsSync("/workspace/project") || existsSync("/workspace/build/.git")) throw new Error("fixture_source_metadata");
 for (const key of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "PRODUCTION_D1_API_TOKEN", "SANDBOX_ACCESS_SECRET", "BETTER_AUTH_SECRET"]) if (process.env[key]) throw new Error("fixture_build_credentials");
 let toolingWritable = true; try { accessSync("/opt/build-tooling/runner.mjs", fsConstants.W_OK); } catch { toolingWritable = false; }
 if (toolingWritable) throw new Error("fixture_tooling_mutable");
 ${files["vite.config.ts"]}`;
-    const capture = await runInDurableObject(
-      runner,
-      async (_instance, state) => {
-        const container = state.container;
-        if (!container) throw new Error("Missing fixture compute");
-        container.start({
-          image: container.images.build,
-          instance: "standard-1",
-          enableInternet: false,
-          env: { ...PROJECT_SANDBOX_POLICY.startupEnv },
-        });
-        const signal = AbortSignal.timeout(20_000);
-        const setup = await container.exec(
-          [
-            "node",
-            "-e",
-            `const fs=require('fs'),p=require('path'),cp=require('child_process'); const files=JSON.parse(fs.readFileSync(0,'utf8')); for(const [name,content] of Object.entries(files)){const path=p.join('/workspace/project',name);fs.mkdirSync(p.dirname(path),{recursive:true});fs.writeFileSync(path,content);} const run=(...args)=>cp.execFileSync('git',['-C','/workspace/project',...args],{encoding:'utf8'}); run('init','-b','vibeeasy/dev');run('add','.');run('-c','user.name=Fixture','-c','user.email=f@example.invalid','commit','-m','checkpoint');process.stdout.write(run('rev-parse','HEAD'));`,
-          ],
-          { signal, stdin: "pipe", stderr: "ignore" },
-        );
-        if (!setup.stdin) throw new Error("Missing fixture stdin");
-        const writer = setup.stdin.getWriter();
-        await writer.write(new TextEncoder().encode(JSON.stringify(files)));
-        await writer.close();
-        const output = await setup.output();
-        expect(await setup.exitCode).toBe(0);
-        const sha = new TextDecoder()
-          .decode(output.stdout)
-          .trim()
-          .split("\n")
-          .at(-1);
-        if (!sha) throw new Error("Missing fixture SHA");
-        const record = await new DirectoryBackup(
-          container,
-          state.exports.DirectoryBackupGateway,
-          SOURCE_BACKUP_STORAGE,
-        ).backup({ dir: "/workspace/project", signal });
-        // This physical runtime contains dirty later source. The builder must destroy it.
-        const dirty = await container.exec(
-          [
-            "sh",
-            "-c",
-            "printf 'uncheckpointed-source' > /workspace/project/src/App.tsx; printf 'FAKE_SECRET=must-not-survive' > /workspace/project/.dev.vars",
-          ],
-          { signal, stdout: "ignore", stderr: "ignore" },
-        );
-        expect(await dirty.exitCode).toBe(0);
-        return { record, sha };
-      },
-    );
-    backup = SourceBackupRecordSchema.parse(capture.record);
-    const identity = {
-      deploymentId: id,
-      checkpointId: crypto.randomUUID(),
-      sourceBackupId: crypto.randomUUID(),
-      backupSha256: backup.sha256,
-      gitCommitSha: capture.sha,
-    };
-    const source = backup;
-    await runInDurableObject(runner, async (instance) => {
-      const seams = instance as unknown as {
-        storeArtifact(
-          artifact: BuildArtifact,
-          payload: Uint8Array,
-          deadlineMs: number,
-        ): Promise<void>;
+      const capture = await runInDurableObject(
+        runner,
+        async (_instance, state) => {
+          const container = state.container;
+          if (!container) throw new Error("Missing fixture compute");
+          container.start({
+            image: container.images.build,
+            instance: "standard-1",
+            enableInternet: false,
+            env: { ...PROJECT_SANDBOX_POLICY.startupEnv },
+          });
+          const signal = AbortSignal.timeout(20_000);
+          const setup = await container.exec(
+            [
+              "node",
+              "-e",
+              `const fs=require('fs'),p=require('path'),cp=require('child_process'); const files=JSON.parse(fs.readFileSync(0,'utf8')); for(const [name,content] of Object.entries(files)){const path=p.join('/workspace/project',name);fs.mkdirSync(p.dirname(path),{recursive:true});fs.writeFileSync(path,content);} const run=(...args)=>cp.execFileSync('git',['-C','/workspace/project',...args],{encoding:'utf8'}); run('init','-b','vibeeasy/dev');run('add','.');run('-c','user.name=Fixture','-c','user.email=f@example.invalid','commit','-m','checkpoint');process.stdout.write(run('rev-parse','HEAD'));`,
+            ],
+            { signal, stdin: "pipe", stderr: "ignore" },
+          );
+          if (!setup.stdin) throw new Error("Missing fixture stdin");
+          const writer = setup.stdin.getWriter();
+          await writer.write(new TextEncoder().encode(JSON.stringify(files)));
+          await writer.close();
+          const output = await setup.output();
+          expect(await setup.exitCode).toBe(0);
+          const sha = new TextDecoder()
+            .decode(output.stdout)
+            .trim()
+            .split("\n")
+            .at(-1);
+          if (!sha) throw new Error("Missing fixture SHA");
+          const record = await new DirectoryBackup(
+            container,
+            state.exports.DirectoryBackupGateway,
+            SOURCE_BACKUP_STORAGE,
+          ).backup({ dir: "/workspace/project", signal });
+          // This physical runtime contains dirty later source. The builder must destroy it.
+          const dirty = await container.exec(
+            [
+              "sh",
+              "-c",
+              "printf 'uncheckpointed-source' > /workspace/project/src/App.tsx; printf 'FAKE_SECRET=must-not-survive' > /workspace/project/.dev.vars",
+            ],
+            { signal, stdout: "ignore", stderr: "ignore" },
+          );
+          expect(await dirty.exitCode).toBe(0);
+          return { record, sha };
+        },
+      );
+      backup = SourceBackupRecordSchema.parse(capture.record);
+      const identity = {
+        deploymentId: id,
+        checkpointId: crypto.randomUUID(),
+        sourceBackupId: crypto.randomUUID(),
+        backupSha256: backup.sha256,
+        gitCommitSha: capture.sha,
       };
-      const original = seams.storeArtifact.bind(seams);
-      const store = vi
-        .spyOn(seams, "storeArtifact")
-        .mockImplementation(async (...args) => {
-          await original(...args);
-          throw new Error("owned lost R2 acknowledgement");
-        });
-      try {
-        await expect(
-          instance.build(identity, source, Date.now() + 90_000),
-        ).rejects.toThrow();
-        expect(store).toHaveBeenCalledTimes(1);
-      } finally {
-        store.mockRestore();
+      const source = backup;
+      await runInDurableObject(runner, async (instance) => {
+        const seams = instance as unknown as {
+          storeArtifact(
+            artifact: BuildArtifact,
+            payload: Uint8Array,
+            deadlineMs: number,
+          ): Promise<void>;
+        };
+        const original = seams.storeArtifact.bind(seams);
+        const store = vi
+          .spyOn(seams, "storeArtifact")
+          .mockImplementation(async (...args) => {
+            await original(...args);
+            throw new Error("owned lost R2 acknowledgement");
+          });
+        try {
+          await expect(
+            instance.build(
+              identity,
+              source,
+              Date.now() + 90_000,
+              databaseRequired,
+            ),
+          ).rejects.toThrow();
+          expect(store).toHaveBeenCalledTimes(1);
+        } finally {
+          store.mockRestore();
+        }
+      });
+      const observation = await runner.inspect(identity, Date.now() + 10_000);
+      if (observation.status !== "ready")
+        throw new Error("Completed upload did not reconcile");
+      const artifact = observation.artifact;
+      const object = await env.DEPLOYMENT_ARTIFACTS.get(artifact.objectKey);
+      expect(object).not.toBeNull();
+      if (!object) throw new Error("Missing fixture artifact");
+      const bytes = new Uint8Array(await object.arrayBuffer());
+      expect(digest(bytes)).toBe(artifact.payloadSha256);
+      const payload = buildPayload(
+        JSON.parse(new TextDecoder().decode(bytes)),
+        DEFAULT_QUOTA_POLICY.deployments,
+      );
+      expect(payload.modules.some((file) => file.path === "index.js")).toBe(
+        true,
+      );
+      expect(payload.assets.some((file) => file.path === "index.html")).toBe(
+        true,
+      );
+      for (const entry of [...payload.modules, ...payload.assets]) {
+        const text = atob(entry.bytes);
+        expect(text).not.toContain("must-not-survive");
+        expect(text).not.toContain("uncheckpointed-source");
       }
-    });
-    const observation = await runner.inspect(identity, Date.now() + 10_000);
-    if (observation.status !== "ready")
-      throw new Error("Completed upload did not reconcile");
-    const artifact = observation.artifact;
-    const object = await env.DEPLOYMENT_ARTIFACTS.get(artifact.objectKey);
-    expect(object).not.toBeNull();
-    if (!object) throw new Error("Missing fixture artifact");
-    const bytes = new Uint8Array(await object.arrayBuffer());
-    expect(digest(bytes)).toBe(artifact.payloadSha256);
-    const payload = buildPayload(
-      JSON.parse(new TextDecoder().decode(bytes)),
-      DEFAULT_QUOTA_POLICY.deployments,
-    );
-    expect(payload.modules.some((file) => file.path === "index.js")).toBe(true);
-    expect(payload.assets.some((file) => file.path === "index.html")).toBe(
-      true,
-    );
-    for (const entry of [...payload.modules, ...payload.assets]) {
-      const text = atob(entry.bytes);
-      expect(text).not.toContain("must-not-survive");
-      expect(text).not.toContain("uncheckpointed-source");
+      if (databaseRequired)
+        expect(artifact.migrationManifest.length).toBeGreaterThan(0);
+      else expect(artifact.migrationManifest).toEqual([]);
+      await runInDurableObject(runner, async (_instance, state) =>
+        expect(state.container?.running).toBe(false),
+      );
+      await evictDurableObject(runner);
+      expect(await runner.inspect(identity, Date.now() + 10_000)).toEqual({
+        status: "ready",
+        artifact,
+      });
+      expect(
+        await runner.build(
+          identity,
+          backup,
+          Date.now() + 10_000,
+          databaseRequired,
+        ),
+      ).toEqual(artifact);
+      const runtime = deploymentBuildRuntime(runner);
+      await expect(
+        runtime.build(
+          { ...identity, checkpointId: crypto.randomUUID() },
+          source,
+          Date.now() + 10_000,
+        ),
+      ).rejects.toMatchObject({
+        outcome: "never",
+        constructor: DeploymentPhaseFailure,
+      });
+      await env.DEPLOYMENT_ARTIFACTS.delete(key);
+      expect(await runner.inspect(identity, Date.now() + 10_000)).toEqual({
+        status: "unknown",
+      });
+      await expect(
+        runtime.build(identity, source, Date.now() + 10_000, databaseRequired),
+      ).rejects.toMatchObject({
+        outcome: "unknown",
+        constructor: DeploymentPhaseFailure,
+      });
+      expect(await env.DEPLOYMENT_ARTIFACTS.head(key)).toBeNull();
+    } finally {
+      await runInDurableObject(runner, async (_instance, state) => {
+        await state.container?.destroy();
+      });
+      await env.DEPLOYMENT_ARTIFACTS.delete(key);
+      expect(await env.DEPLOYMENT_ARTIFACTS.head(key)).toBeNull();
+      if (backup) {
+        const sourceKey = `${SOURCE_BACKUP_STORAGE.prefix}${backup.id}.tar.zst`;
+        await env.DEVELOPMENT_SOURCE_BACKUPS.delete(sourceKey);
+        expect(await env.DEVELOPMENT_SOURCE_BACKUPS.head(sourceKey)).toBeNull();
+      }
     }
-    expect(artifact.migrationManifest.length).toBeGreaterThan(0);
-    await runInDurableObject(runner, async (_instance, state) =>
-      expect(state.container?.running).toBe(false),
-    );
-    await evictDurableObject(runner);
-    expect(await runner.inspect(identity, Date.now() + 10_000)).toEqual({
-      status: "ready",
-      artifact,
-    });
-    expect(await runner.build(identity, backup, Date.now() + 10_000)).toEqual(
-      artifact,
-    );
-    const runtime = deploymentBuildRuntime(runner);
-    await expect(
-      runtime.build(
-        { ...identity, checkpointId: crypto.randomUUID() },
-        source,
-        Date.now() + 10_000,
-      ),
-    ).rejects.toMatchObject({
-      outcome: "never",
-      constructor: DeploymentPhaseFailure,
-    });
-    await env.DEPLOYMENT_ARTIFACTS.delete(key);
-    expect(await runner.inspect(identity, Date.now() + 10_000)).toEqual({
-      status: "unknown",
-    });
-    await expect(
-      runtime.build(identity, source, Date.now() + 10_000),
-    ).rejects.toMatchObject({
-      outcome: "unknown",
-      constructor: DeploymentPhaseFailure,
-    });
-    expect(await env.DEPLOYMENT_ARTIFACTS.head(key)).toBeNull();
-  } finally {
-    await runInDurableObject(runner, async (_instance, state) => {
-      await state.container?.destroy();
-    });
-    await env.DEPLOYMENT_ARTIFACTS.delete(key);
-    expect(await env.DEPLOYMENT_ARTIFACTS.head(key)).toBeNull();
-    if (backup) {
-      const sourceKey = `${SOURCE_BACKUP_STORAGE.prefix}${backup.id}.tar.zst`;
-      await env.DEVELOPMENT_SOURCE_BACKUPS.delete(sourceKey);
-      expect(await env.DEVELOPMENT_SOURCE_BACKUPS.head(sourceKey)).toBeNull();
-    }
-  }
-});
+  },
+);
 
 it.each([
   "before-upload",

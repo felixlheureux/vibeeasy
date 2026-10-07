@@ -54,7 +54,20 @@ export const productionObservationScenario: AxScenario = {
         .filter((item) => item.type === "text")
         .map((item) => item.text)
         .join("\n");
+      harness.observeSourceOnlyRelease();
+      const sourceOnly = await agent.callTool("deployments.inspect", {
+        project_id: projectId,
+        deployment_id: deploymentId,
+      });
+      const sourceOnlyText = sourceOnly.content
+        .filter((item) => item.type === "text")
+        .map((item) => item.text)
+        .join("\n");
       const success =
+        !sourceOnly.isError &&
+        sourceOnlyText.includes("database=skipped") &&
+        sourceOnlyText.includes("migrate=skipped") &&
+        sourceOnlyText.includes("publish=pending") &&
         !release.isError &&
         !history.isError &&
         releaseText.includes("build=pending") &&

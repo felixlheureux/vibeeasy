@@ -8,6 +8,7 @@ import {
   buildPayload,
   digest,
 } from "../../../src/deployments/build-artifact.js";
+import { migrationBundle } from "../../../src/deployments/migration-bundle.js";
 import type { PublicationInput } from "../../../src/deployments/publication.js";
 import {
   type DeploymentArtifactBucket,
@@ -21,20 +22,24 @@ import { fixture as migrationFixture } from "./production-migration-fixture.js";
 export async function publicationFixture(
   databaseUrl: string,
   accountId = "1".repeat(32),
+  databaseRequired = true,
 ) {
-  const f = await migrationFixture(databaseUrl, { accountId });
+  const f = await migrationFixture(databaseUrl, {
+    accountId,
+    databaseRequired,
+  });
   try {
     await f.db
       .update(schema.developmentCheckpoints)
       .set({ reason: "manual" })
       .where(eq(schema.developmentCheckpoints.id, f.checkpointId));
-    await f.service().migrate(f.deploymentId);
+    if (databaseRequired) await f.service().migrate(f.deploymentId);
     await f.db
       .update(schema.projects)
       .set({ desiredDeploymentId: f.deploymentId })
       .where(eq(schema.projects.id, f.projectId));
     const run = await f.run();
-    if (!run) throw new Error("Missing migration run");
+    if (databaseRequired && !run) throw new Error("Missing migration run");
     const payload = buildPayload(
       {
         version: 1,
@@ -77,8 +82,9 @@ export async function publicationFixture(
       gitCommitSha: "a".repeat(40),
       payloadSha256: digest(bytes),
       sizeBytes: bytes.length,
-      migrationManifest: run.manifest,
-      migrationManifestSha256: run.manifestSha256,
+      migrationManifest: run?.manifest ?? [],
+      migrationManifestSha256:
+        run?.manifestSha256 ?? migrationBundle([]).sha256,
     };
     const artifact = {
       ...content,
@@ -99,7 +105,10 @@ export async function publicationFixture(
       ["build", "database", "migrate"].map((key) => ({
         deploymentId: f.deploymentId,
         key: key as "build" | "database" | "migrate",
-        status: "succeeded" as const,
+        status:
+          !databaseRequired && key !== "build"
+            ? ("skipped" as const)
+            : ("succeeded" as const),
       })),
     );
     const read = vi.fn(async () => payload);

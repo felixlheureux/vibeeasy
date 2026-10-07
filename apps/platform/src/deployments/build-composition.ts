@@ -8,9 +8,14 @@ export function deploymentBuildRuntime(
   runtime: DeploymentBuildRuntime,
 ): DeploymentBuildRuntime {
   return {
-    async build(identity, record, deadlineMs) {
+    async build(identity, record, deadlineMs, databaseRequired) {
       try {
-        return await runtime.build(identity, record, deadlineMs);
+        return await runtime.build(
+          identity,
+          record,
+          deadlineMs,
+          databaseRequired,
+        );
       } catch (error) {
         if (
           error instanceof Error &&

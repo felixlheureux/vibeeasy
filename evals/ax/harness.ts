@@ -47,6 +47,7 @@ export class AxHarness {
     server: McpServer,
     client: Client,
     private readonly resetRelease: () => void,
+    public readonly observeSourceOnlyRelease: () => void,
   ) {
     this.runtime = runtime;
     this.metrics = metrics;
@@ -368,9 +369,32 @@ export class AxHarness {
 
     const agent = new ScriptedAxAgent(client, metrics);
 
-    return new AxHarness(runtime, metrics, agent, server, client, () => {
-      release = { ...release, status: "queued", cancel_requested_at: null };
-    });
+    const pendingRelease = release;
+    return new AxHarness(
+      runtime,
+      metrics,
+      agent,
+      server,
+      client,
+      () => {
+        release = pendingRelease;
+      },
+      () => {
+        release = {
+          ...pendingRelease,
+          status: "running",
+          steps: pendingRelease.steps.map((step) => ({
+            ...step,
+            status:
+              step.key === "build"
+                ? "succeeded"
+                : step.key === "database" || step.key === "migrate"
+                  ? "skipped"
+                  : "pending",
+          })),
+        };
+      },
+    );
   }
 
   reset(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES): void {

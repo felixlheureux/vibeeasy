@@ -30,7 +30,7 @@ export interface PublicationInput {
   projectId: string;
   artifact: BuildArtifact;
   payload: BuildPayload;
-  database: ProductionDatabaseBinding;
+  database?: ProductionDatabaseBinding;
 }
 export interface CandidateReceipt {
   tag: string;

@@ -1,5 +1,9 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
-import { parseProductionRoute, productionRouteKey } from "@vibeeasy/contracts";
+import {
+  parseProductionRoute,
+  productionApplicationUrl,
+  productionRouteKey,
+} from "@vibeeasy/contracts";
 import dispatch from "../../../apps/dispatch/src/index.js";
 import {
   type CandidateDispatcher,
@@ -39,6 +43,14 @@ export default {
       }
       if (path === "/head")
         return Response.json(await routes.inspect(env.FIXTURE_PROJECT, signal));
+      if (path.startsWith("/candidate/")) {
+        const candidate = path.slice("/candidate/".length);
+        if (!env.FIXTURE_CANDIDATES.split(",").includes(candidate))
+          return new Response(null, { status: 400 });
+        return env.DISPATCHER.get(candidate).fetch(
+          new Request("https://candidate.fixture.test/api/marker"),
+        );
+      }
       if (path.startsWith("/health/")) {
         const candidate = path.slice("/health/".length);
         if (!env.FIXTURE_CANDIDATES.split(",").includes(candidate))
@@ -67,7 +79,7 @@ export default {
       if (path === "/serve") {
         return dispatch.fetch(
           new Request(
-            `https://${env.FIXTURE_PROJECT}.apps.fixture.test/api/marker`,
+            `${productionApplicationUrl(env.FIXTURE_PROJECT, "apps.fixture.test")}/api/marker`,
           ),
           { ...env, APPS_DOMAIN: "apps.fixture.test" },
         );

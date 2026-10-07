@@ -23,8 +23,12 @@ type Fault =
   | "cancel"
   | "supersede-migration"
   | "cancel-migration";
-async function setup(fault?: Fault, publication?: "success" | "lost") {
-  const f = await fixture(inject("databaseUrl"));
+async function setup(
+  fault?: Fault,
+  publication?: "success" | "lost",
+  databaseRequired = true,
+) {
+  const f = await fixture(inject("databaseUrl"), { databaseRequired });
   let worker: Miniflare | undefined;
   let instance: WorkflowInstance | undefined;
   try {
@@ -97,7 +101,14 @@ async function setup(fault?: Fault, publication?: "success" | "lost") {
             env: {
               VIBEEASY_ENVIRONMENT: { type: "text", value: "test" },
               CLOUDFLARE_ACCOUNT_ID: { type: "text", value: "1".repeat(32) },
-              PRODUCTION_D1_API_TOKEN: { type: "text", value: "fixture-only" },
+              ...(databaseRequired
+                ? {
+                    PRODUCTION_D1_API_TOKEN: {
+                      type: "text" as const,
+                      value: "fixture-only",
+                    },
+                  }
+                : {}),
               ...(publication
                 ? {
                     PRODUCTION_WFP_API_TOKEN: {
@@ -141,7 +152,9 @@ async function setup(fault?: Fault, publication?: "success" | "lost") {
                   const path = new URL(request.url).pathname;
                   if (path === "/build") {
                     calls.push("build");
-                    return MiniflareResponse.json(files);
+                    return MiniflareResponse.json(
+                      databaseRequired ? files : [],
+                    );
                   }
                   if (path === "/read") return MiniflareResponse.json(files);
                   if (path === "/before-admission") {
@@ -217,7 +230,15 @@ async function setup(fault?: Fault, publication?: "success" | "lost") {
                       bindings: unknown[];
                     };
                     expect(metadata.bindings).toEqual([
-                      { name: "DB", type: "d1", database_id: database?.uuid },
+                      ...(databaseRequired
+                        ? [
+                            {
+                              name: "DB",
+                              type: "d1",
+                              database_id: database?.uuid,
+                            },
+                          ]
+                        : []),
                       { name: "ASSETS", type: "assets" },
                     ]);
                     uploaded = { metadata, source: await module.text() };
@@ -538,6 +559,50 @@ it.each(["success", "lost"] as const)(
             .where(eq(schema.projects.id, f.projectId))
         )[0]?.activeDeploymentId,
       ).toBeNull();
+    } finally {
+      await f.cleanup();
+    }
+  },
+);
+
+it.each(["success", "lost"] as const)(
+  "source-only Workflow publication %s runs with no D1 token or migration admission",
+  async (publication) => {
+    const f = await setup(undefined, publication, false);
+    try {
+      await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+      expect(f.calls).toEqual(["build", "asset-session", "upload"]);
+      for (const key of ["database", "migrate"])
+        expect((await f.steps()).find((s) => s.key === key)).toMatchObject({
+          status: "skipped",
+          attempt: 0,
+          errorCode: null,
+          startedAt: null,
+        });
+      await f.instance.restart();
+      await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+      await expect
+        .poll(
+          async () =>
+            (await f.steps()).find((s) => s.key === "publish")?.status,
+        )
+        .toBe("succeeded");
+      expect(f.calls).toEqual(["build", "asset-session", "upload"]);
+      expect(
+        await f.db
+          .select()
+          .from(schema.productionDatabases)
+          .where(eq(schema.productionDatabases.projectId, f.projectId)),
+      ).toEqual([]);
+      expect(await f.run()).toBeUndefined();
+      const [candidate] = await f.db
+        .select()
+        .from(schema.deploymentCandidates)
+        .where(eq(schema.deploymentCandidates.deploymentId, f.deploymentId));
+      expect(candidate).toMatchObject({
+        databaseId: null,
+        readyAt: expect.any(Date),
+      });
     } finally {
       await f.cleanup();
     }

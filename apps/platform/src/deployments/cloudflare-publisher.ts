@@ -91,14 +91,15 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
     this.base = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}`;
   }
   private path(input: PublicationInput) {
-    assertProductionDatabaseBinding(input.database);
+    if (input.database) assertProductionDatabaseBinding(input.database);
     if (
-      input.database.projectId !== input.projectId ||
-      input.database.deploymentId !== input.artifact.deploymentId ||
-      input.database.checkpointId !== input.artifact.checkpointId ||
-      input.database.manifestSha256 !==
-        input.artifact.migrationManifestSha256 ||
-      input.database.resourceScope !== this.accountId
+      input.database &&
+      (input.database.projectId !== input.projectId ||
+        input.database.deploymentId !== input.artifact.deploymentId ||
+        input.database.checkpointId !== input.artifact.checkpointId ||
+        input.database.manifestSha256 !==
+          input.artifact.migrationManifestSha256 ||
+        input.database.resourceScope !== this.accountId)
     )
       throw publicationFailure("publication_binding_provenance", "never");
     return `/workers/dispatch/namespaces/${this.namespace}/scripts/${userWorkerCandidateName(input.projectId, input.artifact.deploymentId)}`;
@@ -198,7 +199,7 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       settings.data.compatibility_date !== input.payload.compatibilityDate ||
       JSON.stringify([...settings.data.compatibility_flags].sort()) !==
         JSON.stringify([...input.payload.compatibilityFlags].sort()) ||
-      settings.data.bindings.length !== 2 ||
+      settings.data.bindings.length !== (input.database ? 2 : 1) ||
       !settings.data.bindings.some(
         (b) => b.name === "ASSETS" && b.type === "assets",
       )

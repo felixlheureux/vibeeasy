@@ -1,7 +1,12 @@
-import { newUuidV7 } from "@vibeeasy/contracts";
+import {
+  formatProjectId,
+  newUuidV7,
+  parseProjectId,
+} from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { expect, inject, it } from "vitest";
+import { productionD1Name } from "../../src/deployments/production-database.js";
 import { userWorkerCandidateName } from "../../src/deployments/publication.js";
 import { DeploymentPublisher } from "../../src/deployments/publisher.js";
 import { publicationFixture } from "./support/publication-fixture.js";
@@ -257,3 +262,45 @@ it("verified provider identity cannot drift on later inspection", async () => {
     await f.cleanup();
   }
 });
+
+it.each([false, true])(
+  "publishes source-only candidates with retained D1 %s and no database capability",
+  async (retain) => {
+    const f = await publicationFixture(
+      inject("databaseUrl"),
+      "1".repeat(32),
+      false,
+    );
+    try {
+      if (retain)
+        await f.db.insert(schema.productionDatabases).values({
+          projectId: f.projectId,
+          accountId: f.provider.accountId,
+          name: await productionD1Name(
+            parseProjectId(formatProjectId(f.projectId)),
+            "test",
+          ),
+          jurisdiction: "none",
+          readReplication: "disabled",
+          providerId: f.providerId,
+          readyAt: new Date(),
+        });
+      expect(
+        await f.deploymentService.runPhase(f.deploymentId, "publish"),
+      ).toBe("succeeded");
+      const input = f.provider.upload.mock.calls[0]?.[0];
+      expect(input).not.toHaveProperty("database");
+      expect(input?.artifact.migrationManifest).toEqual([]);
+      expect((await f.candidate())?.databaseId).toBeNull();
+      expect(await f.publisher.reconcile(f.context)).toBe("succeeded");
+      const databases = await f.db
+        .select()
+        .from(schema.productionDatabases)
+        .where(eq(schema.productionDatabases.projectId, f.projectId));
+      expect(databases).toHaveLength(retain ? 1 : 0);
+      if (retain) expect(databases[0]?.providerId).toBe(f.providerId);
+    } finally {
+      await f.cleanup();
+    }
+  },
+);

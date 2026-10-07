@@ -13,7 +13,11 @@ import { ProductionMigrationService } from "../../../src/deployments/production-
 
 export async function fixture(
   databaseUrl: string,
-  options: { accountId?: string; providerId?: string } = {},
+  options: {
+    accountId?: string;
+    providerId?: string;
+    databaseRequired?: boolean;
+  } = {},
 ) {
   const db = createDb(databaseUrl);
   const workspaceId = newUuidV7(),
@@ -76,7 +80,7 @@ export async function fixture(
       id: checkpointId,
       projectId,
       sourceBackupId,
-      snapshotId,
+      snapshotId: options.databaseRequired === false ? null : snapshotId,
       sequence: 1,
       status: "ready",
       readyAt: new Date(),
@@ -88,18 +92,19 @@ export async function fixture(
       sourceCheckpointId: checkpointId,
     });
     const accountId = options.accountId ?? "1".repeat(32);
-    await db.insert(schema.productionDatabases).values({
-      projectId,
-      accountId,
-      name: await productionD1Name(
-        parseProjectId(formatProjectId(projectId)),
-        "test",
-      ),
-      jurisdiction: "none",
-      readReplication: "disabled",
-      providerId,
-      readyAt: new Date(),
-    });
+    if (options.databaseRequired !== false)
+      await db.insert(schema.productionDatabases).values({
+        projectId,
+        accountId,
+        name: await productionD1Name(
+          parseProjectId(formatProjectId(projectId)),
+          "test",
+        ),
+        jurisdiction: "none",
+        readReplication: "disabled",
+        providerId,
+        readyAt: new Date(),
+      });
     let ledger: string[] = [];
     let files = [
       {

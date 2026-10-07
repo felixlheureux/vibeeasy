@@ -28,6 +28,7 @@ import { SOURCE_BACKUP_STORAGE } from "./source-backups.js";
 
 type Receipt = {
   identity: BuildProvenance;
+  databaseRequired?: boolean;
   status: "running" | "settled";
   artifact?: BuildArtifact;
 };
@@ -140,10 +141,11 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
     identity: BuildProvenance,
     input: SourceBackupRecord,
     deadlineMs: number,
+    databaseRequired = true,
   ): Promise<BuildArtifact> {
     if (this.busy) throw buildFailure("build_busy", "unknown");
     this.busy = true;
-    let receipt: Receipt = { identity, status: "running" };
+    let receipt: Receipt = { identity, databaseRequired, status: "running" };
     let artifact: BuildArtifact | undefined;
     let failure: unknown;
     let admitted = false;
@@ -151,7 +153,10 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
     try {
       const prior = await this.ctx.storage.get<Receipt>("build");
       if (prior) {
-        if (JSON.stringify(prior.identity) !== JSON.stringify(identity))
+        if (
+          JSON.stringify(prior.identity) !== JSON.stringify(identity) ||
+          (prior.databaseRequired ?? true) !== databaseRequired
+        )
           throw buildFailure("build_identity_drift");
         if (
           prior.artifact &&
@@ -219,6 +224,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
             deadlineMs: workDeadlineMs,
             limits: quota.deployments,
             migrationLimits: MIGRATION_LIMITS,
+            databaseRequired,
             maxOutputBytes: quota.workspace.maxOutputBytes,
             offline: this.offline,
           }),

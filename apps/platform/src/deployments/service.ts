@@ -32,6 +32,10 @@ export type DeploymentPhases = Partial<
   Record<DeploymentStepKey, DeploymentPhase>
 >;
 
+// Skipped phases satisfy ordering; terminal cancellation is checked separately.
+const satisfied = (status: string | undefined) =>
+  status === "succeeded" || status === "skipped";
+
 export type DeploymentStepResult =
   | "succeeded"
   | "stopped"
@@ -201,7 +205,7 @@ export class DeploymentService {
     }
     const first = deploymentStepKeys
       .map((key) => state.steps.find((step) => step.key === key))
-      .find((step) => step?.status !== "succeeded");
+      .find((step) => !satisfied(step?.status));
     const queuedAdmission =
       state.deployment.status === "queued" &&
       state.steps.every((step) => step.status === "pending");
@@ -284,8 +288,7 @@ export class DeploymentService {
             .slice(0, deploymentStepKeys.indexOf(key))
             .some(
               (prior) =>
-                steps.find((step) => step.key === prior)?.status !==
-                "succeeded",
+                !satisfied(steps.find((step) => step.key === prior)?.status),
             )
         )
           throw new VibeEasyError("deployment.retry_not_allowed");
@@ -653,7 +656,11 @@ export class DeploymentService {
           deployment,
         };
       }
-      if (current.status === "succeeded")
+      if (
+        current.status === "succeeded" ||
+        (current.status === "skipped" &&
+          !["cancelled", "superseded"].includes(deployment.status))
+      )
         return { result: "succeeded" as const };
       if (inspectionOnly) return { result: "failed" as const };
       if (["succeeded", "cancelled", "superseded"].includes(deployment.status))
@@ -691,14 +698,12 @@ export class DeploymentService {
           .slice(0, deploymentStepKeys.indexOf(key))
           .some(
             (prior) =>
-              steps.find((step) => step.key === prior)?.status !== "succeeded",
+              !satisfied(steps.find((step) => step.key === prior)?.status),
           )
       )
         return { result: "failed" as const };
-      if (
-        current.status === "skipped" ||
-        (current.status === "failed" && !current.retrySafe)
-      )
+      if (current.status === "skipped") return { result: "succeeded" as const };
+      if (current.status === "failed" && !current.retrySafe)
         return { result: "failed" as const };
       if (!deployment.sourceCheckpointId)
         throw new VibeEasyError("deployment.failed", {
@@ -717,6 +722,24 @@ export class DeploymentService {
         throw new VibeEasyError("deployment.failed", {
           cause: new Error("deployment_source_invalid"),
         });
+      // Exact immutable checkpoint applicability, before provider admission/attempts.
+      if ((key === "database" || key === "migrate") && !checkpoint.snapshotId) {
+        await tx
+          .update(schema.deploymentSteps)
+          .set({
+            status: "skipped",
+            retrySafe: false,
+            errorCode: null,
+            finishedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(schema.deploymentSteps.deploymentId, id),
+              eq(schema.deploymentSteps.key, key),
+            ),
+          );
+        return { result: "succeeded" as const };
+      }
       // Recheck even when Workflow admission is cached after a named restart.
       // The Project lock serializes this query + claim; the unique index is the backstop.
       const [owner] = await tx
