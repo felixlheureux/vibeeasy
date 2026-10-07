@@ -107,6 +107,38 @@ async function refresh() {
   );
 }
 
+it("announces an in-flight Working inspection without implying readiness", async () => {
+  mount();
+  await screen.findByText("Your app is resting");
+  let settle = () => {};
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${id}/workspace`, async () => {
+      await pending;
+      return HttpResponse.json(readiness);
+    }),
+  );
+  try {
+    await refresh();
+    const button = screen.getByRole("button", {
+      name: "Refresh working app status",
+    }) as HTMLButtonElement;
+    await screen.findByText("Refreshing working app status…");
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain("Refreshing…");
+    expect(screen.getByText("Your app is resting")).toBeTruthy();
+    expect(screen.queryByText("Ready", { exact: true })).toBeNull();
+    expect(requests).toBe(0);
+    settle();
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(screen.queryByText("Refreshing working app status…")).toBeNull();
+  } finally {
+    settle();
+  }
+});
+
 it("reflects trusted content-free development states without replacing the iframe or polling", async () => {
   readiness = available;
   mount();

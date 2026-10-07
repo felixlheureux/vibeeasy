@@ -50,8 +50,8 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">
-          Releases from saved checkpoints, newest first. Select a release to
-          inspect its progress.
+          Releases from saved work, newest first. Select a release to inspect
+          its progress.
         </p>
         {result.isPending && (
           <div role="status">
@@ -137,8 +137,8 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
           <div className="space-y-2 rounded-lg border border-dashed p-6">
             <h3 className="font-medium">No deployments yet</h3>
             <p className="text-sm text-muted-foreground">
-              Ask your assistant to save a checkpoint when you are ready to
-              publish.
+              Ask your assistant to save and release your work when you are
+              ready to publish.
             </p>
           </div>
         )}

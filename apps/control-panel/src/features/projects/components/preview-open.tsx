@@ -217,14 +217,20 @@ function WorkingAppViewer({
         <Button
           type="button"
           variant="outline"
+          aria-label="Refresh working app status"
           disabled={result.isFetching}
           onClick={() => void refresh()}
         >
           <RefreshCwIcon aria-hidden="true" />
-          Refresh working app status
+          {result.isFetching ? "Refreshing…" : "Refresh working app status"}
         </Button>
         {children}
       </div>
+      {result.isFetching && !result.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Refreshing working app status…
+        </p>
+      )}
       <section
         className="relative min-h-80 overflow-hidden rounded-md border bg-muted/30"
         aria-label="Working app canvas"

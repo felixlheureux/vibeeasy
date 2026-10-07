@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_dashboard/projects/$projectId")({
   component: function SelectedProject() {
     const { projectId } = Route.useParams();
     return (
-      <div className="max-w-6xl px-4 lg:px-6">
+      <div className="px-4 lg:px-6">
         <ProjectSelection projectId={projectId}>
           <Outlet />
         </ProjectSelection>

@@ -76,8 +76,8 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No production release yet. Ask your assistant to save a
-                checkpoint when your application is ready to publish.
+                No release yet. Ask your assistant to save and release your work
+                when your app is ready to share.
               </p>
             )}
           </section>

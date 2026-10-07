@@ -97,6 +97,76 @@ describe("dashboard browser session", () => {
       ).toBeVisible();
       expect(documents).toBe(0);
       await reviewDashboardAppearance(page);
+      // Verify the published beta routes and centered canvas on a wide screen.
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.getByRole("link", { name: "Guide", exact: true }).click();
+      await browserExpect(
+        page.getByRole("heading", { name: "Guide", exact: true }),
+      ).toBeVisible();
+      const guide = page.getByRole("navigation", { name: "Guide sections" });
+      const guideBox = await guide.boundingBox();
+      expect(
+        guideBox && Math.abs(guideBox.x + guideBox.width / 2 - 960) <= 1,
+      ).toBe(true);
+      await page.screenshot({
+        path: "/tmp/task269-hosted-guide-1920.png",
+        fullPage: true,
+      });
+      await page.getByRole("button", { name: "Account", exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: "Account", exact: true })
+        .click();
+      await browserExpect(page.getByText(email, { exact: true })).toBeVisible();
+      const accountResponse = await page.request.get(
+        new URL("/api/account", dashboardUrl).href,
+      );
+      expect(accountResponse.status()).toBe(200);
+      expect(accountResponse.headers()["cache-control"]).toBe("no-store");
+      expect(await accountResponse.json()).toEqual({ email });
+      const settings = page.getByRole("navigation", {
+        name: "Account settings",
+      });
+      const settingsBox = await settings.boundingBox();
+      expect(
+        settingsBox &&
+          Math.abs(settingsBox.x + settingsBox.width / 2 - 960) <= 1,
+      ).toBe(true);
+      await settings
+        .getByRole("link", { name: "Security", exact: true })
+        .click();
+      await browserExpect(
+        page.getByRole("heading", { name: "Security", exact: true }),
+      ).toBeVisible();
+      for (const label of [
+        "Current password",
+        "New password",
+        "Confirm new password",
+      ])
+        await browserExpect(
+          page.getByLabel(label, { exact: true }),
+        ).toHaveValue("");
+      await browserExpect(
+        page.getByRole("button", {
+          name: "Sign out other sessions",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await browserExpect(
+        settings.getByRole("link", { name: "Security", exact: true }),
+      ).toHaveCSS("text-decoration-line", "underline");
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        path: "/tmp/task269-hosted-security-1920.png",
+        fullPage: true,
+      });
+      await page.getByRole("link", { name: "Projects", exact: true }).click();
+      await browserExpect(
+        page.getByRole("heading", { name: "Projects", exact: true }),
+      ).toBeVisible();
       const appearanceDocuments = documents;
       expect(new URL(page.url()).origin).toBe(new URL(dashboardUrl).origin);
 

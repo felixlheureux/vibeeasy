@@ -67,7 +67,10 @@ export function SetupDetails({
 
 export function GettingStarted({ welcome = false }: { welcome?: boolean }) {
   return (
-    <section aria-label="Getting started" className="max-w-3xl space-y-8 pb-8">
+    <section
+      aria-label="Getting started"
+      className="mx-auto w-full max-w-3xl space-y-8 pb-8"
+    >
       <header className="space-y-3">
         <p className="text-sm font-medium text-muted-foreground">
           {welcome ? "Your first Project starts here" : "Start a Project"}

@@ -23,10 +23,14 @@ export function DashboardShell(props: {
         accountActions={props.accountActions}
         pathname={props.pathname}
       />
-      <div className="border-b px-4 py-2 lg:px-6">{props.header}</div>
+      <div className="border-b">
+        <div className="mx-auto w-full max-w-7xl px-4 py-2 lg:px-6">
+          {props.header}
+        </div>
+      </div>
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
         <div className="@container/main flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex min-w-0 flex-col gap-4 py-4 md:gap-6 md:py-6">
+          <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 py-4 md:gap-6 md:py-6">
             {props.children}
           </div>
         </div>

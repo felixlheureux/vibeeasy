@@ -25,7 +25,7 @@ function Recipes({ category }: { category: GuideCategory }) {
 
 export function Guide() {
   return (
-    <div className="max-w-3xl space-y-8 pb-8">
+    <div className="mx-auto max-w-3xl space-y-8 pb-8">
       <p className="text-sm text-muted-foreground">
         Connect your assistant, build something useful and come back whenever
         you need a next step.

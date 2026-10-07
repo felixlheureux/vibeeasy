@@ -18,6 +18,7 @@ import { promptRecipes } from "../../apps/control-panel/src/features/getting-sta
 import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 import { reviewAccountSecurity } from "./account-security.js";
+import { reviewDashboardUx } from "./dashboard-ux-acceptance.js";
 import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
 import { reviewWorkingAppHmr } from "./working-app-hmr.js";
 
@@ -488,6 +489,8 @@ async function reviewDeployments(page: Page, projectId: string) {
       })
       .where(eq(schema.projects.id, projectId));
     for (const viewport of [
+      { width: 1440, height: 900, dark: false },
+      { width: 1280, height: 720, dark: true },
       { width: 1280, height: 720, dark: false },
       { width: 375, height: 812, dark: false },
       { width: 640, height: 360, dark: false },
@@ -1119,6 +1122,12 @@ try {
   const last = rows.at(-1);
   if (!first || !last) throw new Error("Project fixture rows missing");
   await db.insert(schema.projects).values(rows);
+  await reviewDashboardUx(
+    page,
+    formatProjectId(first.id),
+    email,
+    chooseAppearance,
+  );
   await page.getByRole("button", { name: "Refresh Projects" }).click();
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
   const projectsTable = page.getByRole("table", {

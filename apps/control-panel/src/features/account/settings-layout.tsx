@@ -17,10 +17,10 @@ export function AccountSettings() {
             key={to}
             to={to}
             activeOptions={{ exact: true }}
-            className={buttonVariants({
+            className={`${buttonVariants({
               variant: pathname === to ? "secondary" : "ghost",
               size: "sm",
-            })}
+            })} aria-[current=page]:underline underline-offset-4`}
             aria-current={pathname === to ? "page" : undefined}
           >
             {label}

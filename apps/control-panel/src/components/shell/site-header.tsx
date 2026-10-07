@@ -22,6 +22,21 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
+// Route focus runs before a popup finishes closing. Its later completion must
+// respect a user who has already moved into another control on the new page.
+function finishRouteFocus(
+  popup: HTMLElement | null,
+  trigger: HTMLElement | null,
+) {
+  const focused = document.activeElement;
+  if (
+    focused === document.body ||
+    focused === trigger ||
+    (focused && popup?.contains(focused))
+  )
+    document.getElementById("main")?.focus();
+}
+
 export function SiteHeader({
   navigation,
   accountActions,
@@ -33,6 +48,10 @@ export function SiteHeader({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const accountTrigger = useRef<HTMLButtonElement | null>(null);
+  const accountPopup = useRef<HTMLDivElement | null>(null);
+  const mobileTrigger = useRef<HTMLButtonElement | null>(null);
+  const mobilePopup = useRef<HTMLDivElement | null>(null);
   // Popup returnFocus selects the first tabbable descendant of a non-tabbable
   // target. Route changes instead focus the content itself after modal teardown.
   const currentPath = useRef(pathname);
@@ -48,85 +67,97 @@ export function SiteHeader({
     setAccountOpen(false);
   }, [pathname]);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4 lg:px-6">
-      <Link
-        to="/"
-        search={{}}
-        aria-label="VibeEasy Projects"
-        className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <Brand />
-      </Link>
-      <nav
-        aria-label="Global navigation"
-        className="hidden items-center gap-1 md:flex"
-      >
-        {navigation}
-      </nav>
-      <div className="ml-auto flex items-center gap-1">
-        <Sheet
-          open={mobileOpen}
-          onOpenChangeComplete={(open) => {
-            if (!open && mobileRoute.current !== currentPath.current)
-              document.getElementById("main")?.focus();
-          }}
-          onOpenChange={(open) => {
-            if (open) mobileRoute.current = pathname;
-            setMobileOpen(open);
-          }}
+    <header className="shrink-0 border-b bg-background">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 lg:px-6">
+        <Link
+          to="/"
+          search={{}}
+          aria-label="VibeEasy Projects"
+          className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <SheetTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="md:hidden"
-                aria-label="Open navigation"
-              />
-            }
+          <Brand />
+        </Link>
+        <nav
+          aria-label="Global navigation"
+          className="hidden items-center gap-1 md:flex"
+        >
+          {navigation}
+        </nav>
+        <div className="ml-auto flex items-center gap-1">
+          <Sheet
+            open={mobileOpen}
+            onOpenChangeComplete={(open) => {
+              if (!open && mobileRoute.current !== currentPath.current)
+                finishRouteFocus(mobilePopup.current, mobileTrigger.current);
+            }}
+            onOpenChange={(open) => {
+              if (open) mobileRoute.current = pathname;
+              setMobileOpen(open);
+            }}
           >
-            <MenuIcon aria-hidden="true" />
-          </SheetTrigger>
-          <SheetContent
-            side="top"
-            finalFocus={() => mobileRoute.current === currentPath.current}
-          >
-            <SheetHeader>
-              <SheetTitle>Navigation</SheetTitle>
-            </SheetHeader>
-            <nav
-              aria-label="Global navigation"
-              className="flex flex-col gap-1 px-4 pb-4"
+            <SheetTrigger
+              ref={mobileTrigger}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="md:hidden"
+                  aria-label="Open navigation"
+                />
+              }
             >
-              {navigation}
-            </nav>
-          </SheetContent>
-        </Sheet>
-        <DropdownMenu
-          open={accountOpen}
-          onOpenChangeComplete={(open) => {
-            if (!open && accountRoute.current !== currentPath.current)
-              document.getElementById("main")?.focus();
-          }}
-          onOpenChange={(open) => {
-            if (open) accountRoute.current = pathname;
-            setAccountOpen(open);
-          }}
-        >
-          <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
-            <UserRoundIcon aria-hidden="true" />
-            Account
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            // Preserve pending/unknown sign-out state when utilities close.
-            keepMounted
-            align="end"
-            className="w-48"
-            finalFocus={() => accountRoute.current === currentPath.current}
+              <MenuIcon aria-hidden="true" />
+            </SheetTrigger>
+            <SheetContent
+              ref={mobilePopup}
+              side="top"
+              finalFocus={() => mobileRoute.current === currentPath.current}
+            >
+              <SheetHeader>
+                <SheetTitle>Navigation</SheetTitle>
+              </SheetHeader>
+              <nav
+                aria-label="Global navigation"
+                className="flex flex-col gap-1 px-4 pb-4"
+              >
+                {navigation}
+              </nav>
+            </SheetContent>
+          </Sheet>
+          <DropdownMenu
+            open={accountOpen}
+            onOpenChangeComplete={(open) => {
+              if (!open && accountRoute.current !== currentPath.current)
+                finishRouteFocus(accountPopup.current, accountTrigger.current);
+            }}
+            onOpenChange={(open) => {
+              if (open) accountRoute.current = pathname;
+              setAccountOpen(open);
+            }}
           >
-            {accountActions}
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <DropdownMenuTrigger
+              ref={accountTrigger}
+              render={<Button variant="ghost" size="sm" />}
+            >
+              <UserRoundIcon aria-hidden="true" />
+              Account
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              ref={accountPopup}
+              // Preserve pending/unknown sign-out state when utilities close.
+              keepMounted
+              align="end"
+              className="w-48"
+              finalFocus={() =>
+                accountRoute.current === currentPath.current
+                  ? accountTrigger.current
+                  : false
+              }
+            >
+              {accountActions}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
     </header>
   );
