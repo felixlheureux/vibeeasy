@@ -21,10 +21,24 @@ Prove catalog explanation, name validation, idea exclusion from request, databas
 
 Minimum matrix:
 ```text
-App      → DB required/on
-Basic    → DB off
-Website  → DB on (proves optional initial selection)
-Game     → DB off + Multiplayer Coming later
+App
+→ DB required/on
+→ Accounts required/included
+→ public signup default shown as closed
+→ no Accounts form toggle
+
+Basic
+→ DB off
+→ Accounts unavailable
+
+Website
+→ DB on (proves optional initial DB selection)
+→ Accounts unavailable
+
+Game
+→ DB off
+→ Accounts unavailable
+→ Multiplayer Coming later
 ```
 
 ## Scenario C — response loss
@@ -60,7 +74,8 @@ On pass, Task 37 becomes next executable audit against the final machine surface
 - [ ] empty-state creation UX works;
 - [ ] four starters have correct explanations/policies;
 - [ ] initial DB selection is atomic;
-- [ ] coming-later items are presentation-only;
+- [ ] App Accounts is shown as included/required with signup closed by default and cannot be toggled off;
+- [ ] Game Multiplayer coming-later item is presentation-only;
 - [ ] creation itself causes no compute/provider effects;
 - [ ] lost response does not duplicate or lose selection;
 - [ ] MCP/general bearer creation unavailable;
