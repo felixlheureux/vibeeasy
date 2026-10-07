@@ -203,7 +203,7 @@ The unchanged full suite passed both tests on the published development code.
 Optional lifecycle `e2e-b0241db2959a`, Project `prj_01m4brn3wtfvnrrdvn71av97jx`,
 passed in 427.306s. App regression `e2e-4b5609001899`, Project
 `prj_01m4bs1z2bfzara2anv01dj5dj`, deployment `dep_01m4bs84q4e8eak77hqqdc5h8k`, passed.
-Aggregate: `745.31s (transform 230ms, setup 0ms, import 747ms, tests 744.48s, environment 0ms)`. Both exact owned cleanups verified with zero failures.
+Both tests passed in 745.31s; both exact owned cleanups verified with zero failures.
 Evidence: `/private/tmp/vibeeasy-285-cloud-final-3.log`.
 
 Final deterministic gate: 27 tasks / 1,731 tests passed. The immutable source-only
@@ -229,7 +229,7 @@ D1 reuse: code-only release kept exact database identity and row B.
 Later DB-less release: snapshot null, database/migrate skipped, candidate DB omitted.
 Retained D1 evidence: owned D1 identity retained, capability remained true.
 Settings browser proof: actual dashboard Off/On reflected ProjectResource.
-App regression: immediate checkpoint, paired restore truth, Live Notes persistence.
+App regression: immediate checkpoint, exact ready source/SQL pair, Live Notes persistence.
 Cleanup: both final runs verified; provider/R2/PostgreSQL/catalog/account ownership.
 Failures retained: historical App retirement defect and later connection interruptions.
 ```

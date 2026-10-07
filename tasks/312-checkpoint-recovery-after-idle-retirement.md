@@ -135,7 +135,7 @@ passed, the optional lifecycle was unselected. Evidence:
 
 Final full Task 285 aggregate passed both unchanged hosted tests; exact owned
 cleanup verified for both. Evidence: `/private/tmp/vibeeasy-285-cloud-final-3.log`
-(745.31s (transform 230ms, setup 0ms, import 747ms, tests 744.48s, environment 0ms)). The optional lifecycle exercised both physical replacements and
+(745.31s). The optional lifecycle exercised both physical replacements and
 five releases; the App regression again passed immediate manual checkpoint, Live
 Notes and reload persistence. Earlier connection interruptions remain in Task 285
 and did not change assertions, clocks or product retry semantics. Task 312 and
