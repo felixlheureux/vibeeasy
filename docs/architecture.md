@@ -231,7 +231,12 @@ secret values; disabled candidates reject either auth binding. Normal candidate
 replacement retains the same Project/root Live key. Lost upload responses retain
 the existing single-admission inspection path. App authoring source now implements
 Better Auth login/session and server-owned Notes through its own D1, with closed
-public signup and a reserved setup route. This generated-application identity is
+public signup and a signed internal first-user create/status primitive. The App
+receives only Ed25519 verification material; its session secret never authenticates
+Platform callers. D1 owns admission/replay and durable first-user identity;
+restricted foreign keys fence replaced empty claims. Better Auth's separate
+user/credential writes retain partial-write uncertainty. `/setup` is absent;
+Platform signing/runtime projection and dashboard integration remain pending. This generated-application identity is
 separate from VibeEasy human login. The immutable catalog cutover, human-dashboard-managed first-user account creation/reset and hosted Working/Live acceptance remain follow-up work under Tasks 313–318, 309 and 310. The historic setup-code/MCP flow (307/308) was intentionally discarded; none of its implementation remains on main.
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`

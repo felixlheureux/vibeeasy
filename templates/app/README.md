@@ -128,8 +128,11 @@ plugin is available only through trusted server API calls.
 Public signup is closed by `PUBLIC_SIGNUP_ENABLED=false` in
 `src/shared/auth-policy.ts`. Change and release that source constant to enable signup;
 there is no environment override. `/signup` shows the closed state by default and
-direct signup requests are rejected by Better Auth. `/setup` is reserved: first-user
-setup is not implemented yet. No password reset or verification-email flow is provided.
+direct signup requests are rejected by Better Auth. There is no `/setup` page.
+A signed internal first-user create/status primitive is documented in
+[docs/internal-accounts.md](docs/internal-accounts.md). It requires a verifier-only
+runtime projection; Platform/dashboard integration is separate. No password reset
+or verification-email flow is provided.
 
 VibeEasy supplies `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` only to
 the managed development runtime and independently to Live publication. Standalone

@@ -416,6 +416,19 @@ explicitly, including local development. App auth ingress uses a fixed 4 KiB
 body cap; browser credential validation follows the provider's 128-character
 password ceiling. These generated-application policies are independent of
 Platform RuntimeConfig and VibeEasy human authentication.
+App authoring's internal account API optionally consumes
+`VIBEEASY_INTERNAL_ACCOUNTS`: one versioned JSON projection containing public
+Ed25519 verification material, canonical Project public ID, Working/Live target
+and exact App origin. It contains no private key and is separate from the App
+session secret. Missing projection disables internal provisioning. Platform key
+ownership/runtime projection is deferred to Task 316; this task introduces no
+Doppler key, broad environment import or deployed binding. App-owned protocol
+security constants are fixed: 4 KiB envelope bytes, 512-byte stored credential-hash verification inputs,
+60-second signature and empty
+claim admission lifetimes, canonical signature/digest encodings and zero future
+clock allowance. Claim expiry alone never releases a committed user. The
+[internal protocol](../templates/app/docs/internal-accounts.md) owns signer bytes
+and D1 recovery semantics; these are independent of Platform RuntimeConfig.
 Platform never writes `.env`/`.dev.vars` files or enables
 `CLOUDFLARE_INCLUDE_PROCESS_ENV`. Ordinary commands keep the existing explicit
 environment. Auth-disabled dev roles omit both auth values.

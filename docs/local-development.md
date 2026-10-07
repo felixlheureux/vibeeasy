@@ -97,10 +97,14 @@ serve process environment (at least 32 characters); its strict port
 is shared with local dashboard development, so run these separately. The App
 retains `VIBEEASY_D1_PERSIST_PATH`, local `DB`, and the existing migration workflow.
 The authoring source includes Better Auth application login and user-owned Notes,
-closed signup and reserved first-user setup; the retained App artifact remains
+closed signup and a signed internal first-user primitive; the retained App artifact remains
 unchanged until catalog cutover. Build/check need no auth input. Platform-managed
 Working dev roles receive the narrow derived bindings automatically; standalone
 serve requires developer-supplied inputs and initialized application accounts.
+Internal account calls additionally require the verifier-only runtime projection
+specified by the [App internal protocol](../templates/app/docs/internal-accounts.md).
+It is not yet projected by managed Working/Live runtime composition. There is no
+`/setup` page or setup code; dashboard integration is a later task.
 Its standalone lockfile supports frozen installs outside the monorepo; update it
 with `corepack pnpm install --ignore-workspace --lockfile-only` from `templates/app`
 when dependencies change, then update the root workspace lockfile separately.

@@ -8,7 +8,7 @@ import type { AppBindings } from "./env";
 
 const MIN_AUTH_SECRET_BYTES = 32;
 
-export function createAuth(env: AppBindings) {
+export function createAuth(env: AppBindings, bootstrapToken?: string) {
   // Fail closed rather than letting Better Auth infer runtime inputs from a host
   // or a broader process environment when the narrow binding contract is absent.
   const origin = new URL(env.VIBEEASY_APP_ORIGIN);
@@ -29,6 +29,42 @@ export function createAuth(env: AppBindings) {
       provider: "sqlite",
       schema,
     }),
+    user: {
+      additionalFields: {
+        bootstrapClaim: {
+          type: "string",
+          required: false,
+          input: false,
+          returned: false,
+        },
+      },
+    },
+    databaseHooks: bootstrapToken
+      ? {
+          user: {
+            create: {
+              before: async (user) => {
+                if (PUBLIC_SIGNUP_ENABLED)
+                  throw new Error("First user unavailable.");
+                return {
+                  data: {
+                    ...user,
+                    id: bootstrapToken,
+                    bootstrapClaim: bootstrapToken,
+                  },
+                };
+              },
+              after: async () => {
+                await env.DB.prepare(
+                  "UPDATE first_user_claim SET completed = 1 WHERE token = ?",
+                )
+                  .bind(bootstrapToken)
+                  .run();
+              },
+            },
+          },
+        }
+      : undefined,
     emailAndPassword: {
       enabled: true,
       disableSignUp: !PUBLIC_SIGNUP_ENABLED,

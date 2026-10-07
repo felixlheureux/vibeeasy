@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1c97c755-6c88-4565-a2b8-2d98d8b2803f",
+  "id": "4a88e4fc-da73-4bf0-b359-c6f12b863c3a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account": {
@@ -106,6 +106,14 @@
             "user_id"
           ],
           "isUnique": false
+        },
+        "account_provider_user_unique": {
+          "name": "account_provider_user_unique",
+          "columns": [
+            "provider_id",
+            "user_id"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -123,6 +131,100 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "first_user_claim": {
+      "name": "first_user_claim",
+      "columns": {
+        "slot": {
+          "name": "slot",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "completed": {
+          "name": "completed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "first_user_claim_token_unique": {
+          "name": "first_user_claim_token_unique",
+          "columns": [
+            "token"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "first_user_singleton": {
+          "name": "first_user_singleton",
+          "value": "\"first_user_claim\".\"slot\" = 1"
+        },
+        "first_user_completed": {
+          "name": "first_user_completed",
+          "value": "\"first_user_claim\".\"completed\" IN (0, 1)"
+        }
+      }
+    },
+    "internal_account_nonce": {
+      "name": "internal_account_nonce",
+      "columns": {
+        "nonce": {
+          "name": "nonce",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -353,6 +455,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "bootstrap_claim": {
+          "name": "bootstrap_claim",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "email_verified": {
           "name": "email_verified",
           "type": "integer",
@@ -419,9 +528,30 @@
             "email"
           ],
           "isUnique": true
+        },
+        "user_bootstrap_claim_unique": {
+          "name": "user_bootstrap_claim_unique",
+          "columns": [
+            "bootstrap_claim"
+          ],
+          "isUnique": true
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "user_bootstrap_claim_first_user_claim_token_fk": {
+          "name": "user_bootstrap_claim_first_user_claim_token_fk",
+          "tableFrom": "user",
+          "tableTo": "first_user_claim",
+          "columnsFrom": [
+            "bootstrap_claim"
+          ],
+          "columnsTo": [
+            "token"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}

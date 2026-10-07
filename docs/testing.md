@@ -1027,3 +1027,17 @@ endpoint exists in the App. `tests/app-live-d1.ts` uses the same trusted creatio
 primitive before proving authenticated D1 coherence. Both own and remove their
 source/runtime/database fixtures. Hosted catalog/Working/Live auth acceptance
 remains separate from these local source proofs.
+
+
+## App internal first-user proof
+
+App Worker tests exercise actual local D1 admission, foreign-key stale-owner
+fencing, same/different concurrent submissions, nonce replay and database-clock
+expiry. Better Auth creates/hashes credentials on the real path; partial account
+insertion remains unknown and identical submission reconciliation verifies its
+existing hash. Source-policy substitution proves open signup prevents admission,
+without replacing database behavior. Fresh factories/status prove durable marker
+inspection; corruption and bounded output failures stay closed. Independent
+Ed25519 signer projection exercises workerd verification and target/body binding.
+Standalone/browser gates retain login/Notes and restart proof; they do not prove
+hosted ingress, managed key projection, or dashboard account creation.

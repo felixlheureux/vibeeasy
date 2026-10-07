@@ -1,6 +1,6 @@
 # Task 314 — Generated App Trusted First-User Provisioning
 
-**Status:** Queued — next executable P0.
+**Status:** Complete.
 **Priority:** P0
 **Parent:** [313 — Dashboard-Managed App Accounts](313-dashboard-managed-app-accounts-plan.md)
 **Depends on:** completed Task 306.
@@ -56,13 +56,13 @@ Run focused App workerd/D1 tests, standalone App frozen install/check and root c
 
 ## Acceptance criteria
 
-- [ ] pinned Better Auth server API creates/hashes one first user;
-- [ ] App enforces closed signup and verified control request, without public admin API;
-- [ ] real concurrent/recovery tests prove at most one first-user account;
-- [ ] first-user identity/status survives restart/lost acknowledgement;
-- [ ] cross-target, replay, malformed and unauthenticated calls cannot mutate;
-- [ ] no /setup UI/code or password/log/metadata leakage;
-- [ ] existing auth/Notes, focused, standalone and root gates pass.
+- [x] pinned Better Auth server API creates/hashes one first user;
+- [x] App enforces closed signup and verified control request, without public admin API;
+- [x] real concurrent/recovery tests prove at most one first-user account;
+- [x] first-user identity/status survives restart/lost acknowledgement;
+- [x] cross-target, replay, malformed and unauthenticated calls cannot mutate;
+- [x] no /setup UI/code or password/log/metadata leakage;
+- [x] existing auth/Notes, focused, standalone and root gates pass.
 
 ## Stop condition and non-goals
 
@@ -86,3 +86,39 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ~~~
+
+
+## Execution evidence — 2026-10-07
+
+Implemented:
+- Reused App Hono composition → strict internal accounts route → App-owned first-user service → existing `createAuth(env).api.createUser` and Drizzle/D1 schema. Public admin and signup routes remain closed; `/setup` is removed and Vite regenerated the route tree.
+- Ed25519 v1 signed create/status envelopes bind canonical Project/Working-or-Live/origin, fixed POST/path/operation, exact pre-normalization identity/password projection digest, timestamps and UUID nonce. Only raw public verification material enters App runtime; no private key/session-secret caller authentication. Missing projection fails closed. Platform signer/runtime projection remains Task 316.
+- D1 transactional singleton admission checks zero users, and a unique restricted user→claim-token FK invalidates delayed owners after expired empty-claim replacement. A user insertion blocks replacement indefinitely. Better Auth's post-user hook preserves completed admission; credentials use its own hash/write API and a unique provider/user index. No credential SQL, generic lock or in-memory guard.
+- Signed primary-snapshot status returns bounded available/created/unavailable/unknown. Create reconciliation additionally matches normalized email/name and verifies the submitted password with Better Auth, without password-derived operation metadata. Partial user-before-credential insertion stays unknown. Empty failed claims recover after expiry; uncertain nonce writes admit no work.
+- App-owned fixed protocol bounds: 4 KiB envelope, 60-second signature and empty-claim lifetimes, canonical base64url encodings, no future-clock allowance and 512-byte stored-hash verification input. D1 rechecks expiry at nonce admission. SQL bounds identity projection before collecting corrupt rows. No cookies, sign-in, raw provider errors or logs.
+- Unpublished authoring initial migration and Drizzle metadata regenerated in place, following Task 306's initial-schema precedent. A second generation reports no changes. This avoids an unsupported production ALTER migration; no retained artifact, existing Project, control-plane migration/reset or hosted resource changed.
+- The two obsolete untracked Platform setup-code files present at session start were removed with explicit human approval. Existing concurrent task-index edits were preserved.
+
+Research:
+- Inspected pinned Better Auth 1.7.7 admin `createUser`: no HTTP/headers are supplied to the trusted server call, default role is user, and the provider inserts the user, then hashes and links credentials. The Drizzle adapter 1.7.6 does not enable transactions by default. D1 cannot make that entire sequence atomic; the implementation fences admission and preserves partial-write uncertainty instead.
+- Checked official [Better Auth admin API](https://better-auth.com/docs/plugins/admin) and [1.7.7 release](https://github.com/better-auth/better-auth/releases/tag/v1.7.7), [D1 database/batch/session API](https://developers.cloudflare.com/d1/worker-api/d1-database/), [D1 SQLite statements](https://developers.cloudflare.com/d1/sql-api/sql-statements/), [D1 release notes](https://developers.cloudflare.com/d1/platform/release-notes/), [Workers Web Crypto](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/) and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/).
+- Authoring pins retain compatibility date 2026-09-18, Workers types 5.20260921.1, Vite plugin 1.57.0, Vitest plugin 1.3.6 and Wrangler 4.136.0. Root test runtime uses its pinned Wrangler 4.147.0. Actual workerd proves raw Ed25519 verification, D1 transactions/FKs/uniqueness/primary sessions and database-clock admission; no new compatibility flags or provider assumptions were inferred from mocks.
+
+Failure/recovery evidence:
+- Actual concurrent same/different identities and concurrent nonce replay; exactly one first-user account, no session/cookie.
+- Old creator resumes both before and after replacement's user insert; FK rejects the old token. No expired ownership can insert another user.
+- Empty expired claim recovers; committed user without credential cannot be released despite expiry and remains unknown.
+- Fresh factory/status recovers lost acknowledgement. Identical credentials reconcile; changed email, name or password never declare created.
+- Existing user, open-signup source, corrupt/oversized/empty marker, oversized credential hash, missing verifier and D1 nonce-table failure fail closed. Signature/body forgery, expiry/future, wrong Project/target/origin, query strings, malformed/privileged bodies and oversize ingress cannot mutate.
+- Initial restricted local run could not bind localhost or write Wrangler logs; approved local execution resolved the prerequisite. During baseline regeneration Drizzle required its empty journal to exist; restored it and regenerated successfully. Typecheck caught nullable email narrowing, which was fixed. No timeout, retries or worker caps changed; tests were not weakened.
+
+Validation:
+- Initial focused actual workerd/D1: 8/8; strengthened intermediate focused: 11/11. Final standalone frozen install/App check and real Chromium login/session/Notes/closed signup/logout plus D1 restart passed with verified owned cleanup (`/tmp/task314-standalone-final.log`). Final authoring suite contains 39 tests (23 Worker/D1 and 16 client), including 14 first-user tests.
+- Initial full root gate: all 27 tasks passed (`/tmp/task314-root-check.log`). Final root gate passed all **27 tasks / 1,766 tests** (`/tmp/task314-root-check-final.log`); no hosted acceptance claimed.
+- Docs check, narrow App typecheck, stable Drizzle generation and diff whitespace checks passed.
+
+Docs impact: updated architecture/code boundaries, App standard, configuration ownership, testing/local-development guidance, App README/AGENTS and the narrow [internal signer/protocol contract](../templates/app/docs/internal-accounts.md). No public MCP/REST change; no AX tool change.
+
+Deviations: verification-only key projection is specified but not deployed here because Platform transport belongs to Task 316. The task’s atomic guarantee applies to first-user admission, fencing and account cardinality; pinned Better Auth’s separate writes are explicitly reconciled rather than falsely described as one transaction.
+
+Follow-ups intentionally not done: password reset (315), Platform signer/facade (316), BFF (317), dashboard UI (318), retained artifact/catalog cutover (309), hosted Working/Live/physical recovery acceptance (310). No deployment or provider-cloud proof claimed.

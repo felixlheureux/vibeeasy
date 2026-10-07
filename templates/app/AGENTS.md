@@ -43,4 +43,6 @@ Use the existing stack instead of adding competing frameworks without a concrete
   assign Notes ownership. Never accept user IDs from browser writes.
 - Required secret and exact runtime origin use the narrow Wrangler/Vite contract;
   builds receive neither. Never log credentials or raw provider errors.
-- `/setup` is reserved for first-user setup; do not advertise it as implemented.
+- Internal first-user trust/fencing belongs to `src/server/accounts/`; see
+  [docs/internal-accounts.md](docs/internal-accounts.md). Preserve verifier-only
+  keys, D1 fences and unknown outcomes; never expose a public setup/admin flow.

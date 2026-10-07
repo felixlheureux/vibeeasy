@@ -554,3 +554,12 @@ of fallback logs; one Hono error handler supplies fixed safe responses. The
 session provider gates private routes, and user-keyed Queries plus cancellation
 and cache clearing prevent previous accounts' data from being reused. Generated
 source imports no private Platform/auth/database package or control-plane secret.
+
+App internal first-user HTTP framing/signature validation calls one App-owned
+accounts service, then the existing Better Auth factory. Its server-only protocol
+has no private monorepo imports. D1 owns singleton claim/nonce records and
+restricted user-to-claim fencing; internal tokens never enter auth/session DTOs.
+The verifier projection contains only public key, Project/target/origin identity;
+private signing authority never enters customer code. Do not replace this with a
+session-secret HMAC, public setup flow, PostgreSQL account marker or independent
+password writer. Partial credential writes require inspection, never claim release.

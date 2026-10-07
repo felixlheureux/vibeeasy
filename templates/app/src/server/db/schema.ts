@@ -1,5 +1,12 @@
-import { relations } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { relations, sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 const timestamps = () => ({
   createdAt: integer("created_at", { mode: "timestamp_ms" })
@@ -10,10 +17,36 @@ const timestamps = () => ({
     .$defaultFn(() => new Date())
     .$onUpdate(() => new Date()),
 });
+// App-owned durable admission; a user FK prevents replacement after insertion.
+export const firstUserClaim = sqliteTable(
+  "first_user_claim",
+  {
+    slot: integer("slot").primaryKey(),
+    token: text("token").notNull().unique(),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    completed: integer("completed").notNull().default(0),
+  },
+  (t) => [
+    check("first_user_singleton", sql`${t.slot} = 1`),
+    check("first_user_completed", sql`${t.completed} IN (0, 1)`),
+  ],
+);
+export const internalAccountNonce = sqliteTable("internal_account_nonce", {
+  nonce: text("nonce").primaryKey(),
+  expiresAt: integer("expires_at").notNull(),
+});
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  bootstrapClaim: text("bootstrap_claim")
+    .unique()
+    .references(() => firstUserClaim.token, {
+      onDelete: "restrict",
+      onUpdate: "restrict",
+    }),
   emailVerified: integer("email_verified", { mode: "boolean" })
     .notNull()
     .default(false),
@@ -62,7 +95,10 @@ export const account = sqliteTable(
     password: text("password"),
     ...timestamps(),
   },
-  (t) => [index("account_user_idx").on(t.userId)],
+  (t) => [
+    index("account_user_idx").on(t.userId),
+    uniqueIndex("account_provider_user_unique").on(t.providerId, t.userId),
+  ],
 );
 export const verification = sqliteTable(
   "verification",
