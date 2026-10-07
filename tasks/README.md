@@ -646,6 +646,29 @@ Required order:
 → 287 → 288
 → 289 → 290 → 291 → 292
 → 293 → 294
+→ dashboard-only Project creation Tasks 297–302
+→ Task 37 late API audit
+→ Sentry
+```
+
+## Dashboard-only Project creation — after starter expansion, before late API audit
+
+Parent: [`296-dashboard-project-creation-plan.md`](296-dashboard-project-creation-plan.md) — **parent plan; do not assign directly**.
+
+Once App/Basic/Website/Game and optional capabilities exist, move top-level Project creation entirely to the authenticated dashboard. Humans choose the starter and initial real capabilities; agents develop existing Projects and may enable supported capabilities later.
+
+1. [`297-project-creation-catalog-policy.md`](297-project-creation-catalog-policy.md) — server-owned selectable-template catalog, create-enabled policy and database required/default metadata; historical `starter` remains resolvable but is not selectable.
+2. [`298-dashboard-project-creation-api.md`](298-dashboard-project-creation-api.md) — control-panel session-only atomic Project creation path; starter + initial DB selection commit together with no runtime/provider side effects.
+3. [`299-dashboard-new-project-flow.md`](299-dashboard-new-project-flow.md) — compact `/projects/new` flow: starter → name/optional idea → capabilities/summary; App Accounts and Game Multiplayer may appear only as disabled Coming later roadmap hints.
+4. [`300-project-creation-handoff.md`](300-project-creation-handoff.md) — success-state assistant handoff prompt, New Project entry points and Guide rewrite to dashboard-first creation.
+5. [`301-remove-agent-project-creation.md`](301-remove-agent-project-creation.md) — remove `projects.create` from MCP/manifest/general bearer REST, rewrite MCP instructions/docs and remeasure tool context; agents continue to manage existing Projects and capabilities.
+6. [`302-dashboard-project-creation-acceptance.md`](302-dashboard-project-creation-acceptance.md) — integrated browser/MCP/AX proof across all four starters, atomic capabilities, response-loss recovery, dashboard-only creation and agent continuation.
+
+Required order:
+
+```text
+294
+→ 297 → 298 → 299 → 300 → 301 → 302
 → Task 37 late API audit
 → Sentry
 ```
@@ -658,7 +681,7 @@ The previous generic maintenance/reconciliation Phase L (Tasks 34, 104–109) wa
 
 Task 110's Cloudflare→Sentry OTLP export plan is also cancelled for beta. Cloudflare native Workers Logs/traces remain the existing server diagnostic layer.
 
-Execute after Task 294 and after Task 37's release-blocking findings are closed:
+Execute after Task 302 and after Task 37's release-blocking findings are closed:
 
 1. [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth + Platform Sentry defects, separate DSNs/projects, exact release source maps, strict privacy and tooling-only upload credentials.
 2. [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — control-panel React/browser Sentry through the existing reporting seam, exact Vite source maps, public browser DSN and strict auth/form/preview privacy.
@@ -667,7 +690,7 @@ Execute after Task 294 and after Task 37's release-blocking findings are closed:
 Required order:
 
 ```text
-294
+302
 → Task 37 late API audit
 → 111
 → 112
