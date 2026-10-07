@@ -202,6 +202,14 @@ apps/platform/.dev.vars
 
 The Platform Worker owns its Sandbox preview signing secret. It does **not** own `BETTER_AUTH_SECRET`.
 
+Generated App auth has a separate Platform-only `VIBEEASY_APP_AUTH_ROOT_SECRET`
+in the selected Doppler deployment config or ignored Platform `.dev.vars` for
+local use. Omit it in environments without App auth support; when configured,
+use at least 32 UTF-8 bytes of securely generated high-entropy material. Never
+copy it to Auth, dashboard, browser configuration or the cloud acceptance harness.
+Keep its exact value stable: changing it changes Working and Live App secrets.
+The current foundation derives secrets only; runtime injection is separate work.
+
 Non-sensitive configuration belongs in the canonical environment/Wrangler configuration, not duplicated across ad-hoc env files.
 
 Typical local setup uses:

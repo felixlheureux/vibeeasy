@@ -381,6 +381,26 @@ Local D1 CLI acceptance harnesses own `WRANGLER_SEND_METRICS=false` in their chi
 
 `EnvironmentConfig.authUrl` is the canonical Cloudflare authorization-server issuer. `getDerivedCoordinates` projects it to Platform's `AUTH_ISSUER_URL` and derives the exact `MCP_RESOURCE_URL` from `platformUrl`. `AUTH_JWKS_URL` and the derived JWKS coordinate are retired. The existing `AUTH` Service Binding supplies both Better Auth human-session HTTP and private Cloudflare token-validation RPC. No introspection URL, secret or token-verification timing knob is added. Auth's `OAUTH_KV` remains Auth-only; Platform never reads OAuth storage directly.
 
+## Generated App auth secret configuration
+
+`VIBEEASY_APP_AUTH_ROOT_SECRET` is a Doppler-owned, Platform-only secret in
+`CONFIG_CONTRACT`. The existing Platform secret loader projects it when present;
+an absent root does not block environments without generated App auth support.
+An App auth runtime must require it before use. A configured value must contain
+at least 32 UTF-8 bytes of securely generated high-entropy material. Validation
+preserves exact bytes and rejects empty/whitespace-only values; length validation
+cannot establish entropy. Auth, dashboard/browser, MCP, Dispatch, OpenTofu and
+cloud-test projections receive no root.
+
+The Projects-owned internal derivation primitive uses Web Crypto HKDF-SHA-256,
+UTF-8 root IKM, salt `vibeeasy-app-auth-v1`, and info
+`working\0<canonical internal Project UUIDv7>` or
+`live\0<canonical internal Project UUIDv7>`. It returns 32 bytes encoded as
+unpadded base64url. These algorithm/version/length rules are security invariants,
+not runtime knobs. No derived secret is persisted, logged or publicly exposed.
+Changing the root changes every derived secret and invalidates App sessions;
+beta has no rotation protocol. This foundation does not inject runtime bindings.
+
 ## Production database configuration
 
 `PRODUCTION_D1_API_TOKEN` is an optional Platform-only secret in `CONFIG_CONTRACT`, projected by the existing allowlisted deployment secret loader when present. The lazy deployment-only composition requires it for DB-applicable checkpoint provisioning/migration; source-only releases never construct the D1 provider and require no D1 secret; development Project/IDE operations need no D1 credential. It must have account-scoped D1 Write permission, which also permits list/get. The broader operator `CLOUDFLARE_API_TOKEN` is never projected into Platform. `CLOUDFLARE_ACCOUNT_ID` reuses the existing validated Platform variable and is retained in each durable resource claim; an account/environment change cannot adopt another database.

@@ -3,8 +3,10 @@ import {
   buildPlatformSecretProjection,
   buildTofuChildEnv,
   buildWranglerDeployEnv,
+  CONFIG_BY_KEY,
   getEnvironmentConfig,
   resolveDopplerConfig,
+  validateAppAuthRootSecret,
 } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 
@@ -104,6 +106,54 @@ describe("configuration projections and allowlisting", () => {
       buildTofuChildEnv(input),
     ])
       expect(projection).not.toHaveProperty("PRODUCTION_WFP_API_TOKEN");
+  });
+
+  it("projects App auth root only to Platform and preserves exact UTF-8 IKM", () => {
+    const root = " 0123456789abcdef0123456789abcdef ";
+    const input = { ...dummySecrets, VIBEEASY_APP_AUTH_ROOT_SECRET: root };
+    expect(
+      buildPlatformSecretProjection(input).VIBEEASY_APP_AUTH_ROOT_SECRET,
+    ).toBe(root);
+    for (const projection of [
+      buildAuthSecretProjection(input),
+      buildWranglerDeployEnv(input),
+      buildTofuChildEnv(input),
+    ]) {
+      expect(projection).not.toHaveProperty("VIBEEASY_APP_AUTH_ROOT_SECRET");
+      expect(JSON.stringify(projection)).not.toContain(root);
+    }
+    const contract = CONFIG_BY_KEY.get("VIBEEASY_APP_AUTH_ROOT_SECRET");
+    expect(contract).toMatchObject({
+      owner: "platform",
+      kind: "secret",
+      optional: true,
+      destinations: ["platform_secret"],
+    });
+    expect(contract?.forbiddenDestinations).toEqual(
+      expect.arrayContaining([
+        "auth",
+        "dashboard",
+        "browser",
+        "mcp",
+        "dispatch",
+        "infra",
+        "cloud_test",
+      ]),
+    );
+    expect(validateAppAuthRootSecret("é".repeat(16))).toBe("é".repeat(16));
+    for (const invalid of [undefined, "", " ".repeat(32), "x".repeat(31)]) {
+      expect(() => validateAppAuthRootSecret(invalid)).toThrow(
+        "CONFIGURATION:",
+      );
+    }
+    for (const invalid of ["", "x".repeat(31)]) {
+      expect(() =>
+        buildPlatformSecretProjection({
+          ...dummySecrets,
+          VIBEEASY_APP_AUTH_ROOT_SECRET: invalid,
+        }),
+      ).toThrow("CONFIGURATION:");
+    }
   });
 
   it("throws when platform secrets are missing", () => {

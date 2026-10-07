@@ -16,6 +16,7 @@ export type Env = Omit<Cloudflare.Env, "AUTH"> & {
   QUOTA_POLICY?: QuotaPolicy;
   RUNTIME_CONFIG?: RuntimeConfig;
   PRODUCTION_D1_API_TOKEN?: string;
+  VIBEEASY_APP_AUTH_ROOT_SECRET?: string;
   PRODUCTION_WFP_API_TOKEN?: string;
   VIBEEASY_DISPATCH_NAMESPACE?: string;
 } & Partial<

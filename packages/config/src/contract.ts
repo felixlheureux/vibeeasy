@@ -73,6 +73,25 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
 
   // 2. Operator Credentials (Doppler)
   {
+    key: "VIBEEASY_APP_AUTH_ROOT_SECRET",
+    optional: true,
+    kind: "secret",
+    source: "doppler",
+    owner: "platform",
+    destinations: ["platform_secret"],
+    forbiddenDestinations: [
+      "auth",
+      "dashboard",
+      "browser",
+      "mcp",
+      "dispatch",
+      "cloud_test",
+      "infra",
+    ],
+    description:
+      "High-entropy root for deterministic generated App Working/Live auth secrets; required when App auth is supported",
+  },
+  {
     key: "PRODUCTION_WFP_API_TOKEN",
     optional: true,
     kind: "secret",

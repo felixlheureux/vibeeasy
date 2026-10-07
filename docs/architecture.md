@@ -193,6 +193,18 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 Project creation accepts an optional stable template key and defaults to `app`. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
 
+PostgreSQL also owns `accounts_enabled` on immutable template versions and
+Projects. App v1 declares true; historical starter v1/v2 and other template
+families default false. New Project admission copies the selected version's
+capability once in the same transaction. Existing Projects backfill false,
+including any existing App selection, without source inference. Template
+activation changes and creation replay never recopy capability. Accounts has
+no beta enable API/tool and is currently internal metadata. The shared internal
+auth-secret primitive derives stable, distinct Working/Live secrets from one
+Platform-only root and canonical internal Project identity, without persistence
+or public projection. Runtime injection and App authentication source remain
+separate follow-up work.
+
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
 is copied from the selected immutable `project_template_versions.database_enabled`
 in the creation admission transaction. Template activation changes and creation

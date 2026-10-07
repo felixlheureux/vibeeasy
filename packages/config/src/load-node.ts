@@ -4,6 +4,7 @@ import {
   type EnvironmentName,
   getEnvironmentConfig,
 } from "./environments.ts";
+import { validateAppAuthRootSecret } from "./generated-app-auth.ts";
 
 export const DOPPLER_PROJECT = "platform";
 
@@ -155,6 +156,13 @@ export function buildPlatformSecretProjection(
 
   return {
     SANDBOX_ACCESS_SECRET: sandboxSecret,
+    ...(sourceEnv.VIBEEASY_APP_AUTH_ROOT_SECRET !== undefined
+      ? {
+          VIBEEASY_APP_AUTH_ROOT_SECRET: validateAppAuthRootSecret(
+            sourceEnv.VIBEEASY_APP_AUTH_ROOT_SECRET,
+          ),
+        }
+      : {}),
     // TODO: Replace development Doppler references to CLOUDFLARE_API_TOKEN
     // for PRODUCTION_WFP_API_TOKEN and PRODUCTION_D1_API_TOKEN with scoped tokens.
     ...(sourceEnv.PRODUCTION_WFP_API_TOKEN?.trim()

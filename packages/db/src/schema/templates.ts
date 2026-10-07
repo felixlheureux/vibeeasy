@@ -27,6 +27,7 @@ export const projectTemplateVersions = pgTable(
       .references(() => projectTemplates.key),
     version: text("version").notNull(),
     databaseEnabled: boolean("database_enabled").notNull(),
+    accountsEnabled: boolean("accounts_enabled").notNull().default(false),
     sourceRef: text("source_ref").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

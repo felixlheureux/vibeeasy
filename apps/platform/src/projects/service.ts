@@ -284,6 +284,8 @@ export class ProjectsService {
                   sourceRef: schema.projectTemplateVersions.sourceRef,
                   databaseEnabled:
                     schema.projectTemplateVersions.databaseEnabled,
+                  accountsEnabled:
+                    schema.projectTemplateVersions.accountsEnabled,
                 })
                 .from(schema.projectTemplates)
                 .innerJoin(
@@ -329,6 +331,7 @@ export class ProjectsService {
                   slug,
                   templateVersionId: selectedVersion.id,
                   databaseEnabled: selectedVersion.databaseEnabled,
+                  accountsEnabled: selectedVersion.accountsEnabled,
                   databaseEnabledAt: selectedVersion.databaseEnabled
                     ? new Date()
                     : null,

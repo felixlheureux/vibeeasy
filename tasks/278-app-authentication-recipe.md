@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Status:** Queued for beta — promoted by human direction on 2026-10-07.
+**Status:** In progress — Task 303 complete on 2026-10-07; Task 304 next. Remaining children and acceptance are open.
 
 **Priority:** P0
 
@@ -46,7 +46,7 @@ Do not rewrite already-applied platform migration 0012; add a new migration for 
 
 ## Children
 
-1. [303 — App Accounts capability and auth-secret derivation](303-app-accounts-capability-secret-derivation.md)
+1. [x] [303 — App Accounts capability and auth-secret derivation](303-app-accounts-capability-secret-derivation.md)
 2. [304 — Working App auth runtime bindings](304-working-app-auth-runtime.md)
 3. [305 — Live App auth runtime bindings](305-live-app-auth-runtime.md)
 4. [306 — App v1 Better Auth login/session and user-owned Notes](306-app-v1-better-auth-source.md)

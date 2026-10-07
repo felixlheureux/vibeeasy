@@ -25,6 +25,7 @@ export const projects = pgTable(
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     databaseEnabled: boolean("database_enabled").notNull(),
+    accountsEnabled: boolean("accounts_enabled").notNull().default(false),
     databaseEnabledAt: timestamp("database_enabled_at", { withTimezone: true }),
     templateVersionId: uuid("template_version_id")
       .notNull()
