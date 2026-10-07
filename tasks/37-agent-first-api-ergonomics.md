@@ -19,6 +19,8 @@ The post-dogfood application surface must also be complete before this late audi
 ```text
 Task 279 optional application database parent closed through Tasks 280–285
 Task 286 starter-family expansion parent closed through Tasks 287–294
+Task 296 dashboard-only Project creation parent closed through Tasks 297–302
+projects.create absent from MCP/general bearer creation surface
 projects.database.enable present in the normalized REST/MCP surface
 Basic / Website / Game template selectors present alongside App
 ```
