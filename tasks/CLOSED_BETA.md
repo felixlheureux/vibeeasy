@@ -407,7 +407,7 @@ The beta surface is intentionally compact:
 
 ```text
 Projects
-  projects.list / projects.search / projects.inspect / projects.create / lifecycle
+  projects.list / projects.search / projects.inspect / lifecycle / supported capability enablement
 
 Workspace/runtime
   ensure / bounded files / edit / whole-file write / exec / logs / processes / checkpoint
@@ -662,9 +662,16 @@ Then execute the closed-beta product queue:
 43. `292-website-template-catalog-acceptance.md`
 44. `293-game-starter-source.md`
 45. `294-game-template-catalog-acceptance.md`
-46. `37-agent-first-api-ergonomics.md`
-47. `16-sentry-and-otel-export.md`
-48. `35-closed-beta-product-golden-e2e.md`
+46. `296-dashboard-project-creation-plan.md` — parent plan; execute children, not this file
+47. `297-project-creation-catalog-policy.md`
+48. `298-dashboard-project-creation-api.md`
+49. `299-dashboard-new-project-flow.md`
+50. `300-project-creation-handoff.md`
+51. `301-remove-agent-project-creation.md`
+52. `302-dashboard-project-creation-acceptance.md`
+53. `37-agent-first-api-ergonomics.md`
+54. `16-sentry-and-otel-export.md`
+55. `35-closed-beta-product-golden-e2e.md`
 
 Post-beta / non-blocking:
 - `278-app-authentication-recipe.md` — deferred unless explicitly promoted
@@ -674,7 +681,7 @@ Tasks 38/40/39 are an early foundation pass, not a broad backend rewrite. They e
 
 Task 36 intentionally precedes Task 31 so the development-vs-production DB boundary is proven before production resource provisioning is implemented.
 
-Task 37 intentionally runs after the feature tasks, optional database capability (279/280–285), and starter expansion (286/287–294) so it audits the **actual complete beta machine surface**, including `projects.database.enable` and the final template selectors, reusing/extending Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
+Task 37 intentionally runs after the feature tasks, optional database capability (279/280–285), starter expansion (286/287–294), and dashboard-only Project creation (296/297–302) so it audits the **actual complete beta machine surface**: `projects.create` is absent, `projects.database.enable` remains, and final template selectors exist. Reuse/extend Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
 
 Task 16 is the remaining Sentry observability release gate and stays late so final product flows exist before defect instrumentation. The former Task 17 validation gate was cancelled because Tasks 111–113 now require their own real development ingestion/source-map/alert proof.
 
@@ -687,8 +694,11 @@ fresh invited user
 → authenticate to VibeEasy
 → authorize a standards-compliant remote MCP client through OAuth
 → discover compact typed MCP tools according to the negotiated profile
-→ list projects with no workspace/user/provider context supplied
-→ create a project by expressing user intent, without caller-generated opaque idempotency ceremony
+→ create a Project in the authenticated dashboard by choosing starter + initial supported capabilities
+→ copy/use the dashboard handoff prompt in a standards-compliant remote MCP client
+→ discover compact typed MCP tools according to the negotiated profile
+→ list/search the already-created Project with no workspace/user/provider context supplied
+→ verify project creation is unavailable through MCP/general bearer REST
 → ensure development workspace using the selected project_id
 → read bounded source slices
 → make a focused source change through workspace.edit
