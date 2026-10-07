@@ -1,20 +1,10 @@
-import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
+import type { AppEnv } from "./env";
+import { notesRoutes } from "./routes/notes";
 
-type Bindings = { DB: D1Database };
-const app = new Hono<{ Bindings: Bindings }>();
-
+const app = new Hono<AppEnv>();
 app.get("/health", (c) => c.json({ status: "ok" }));
-app.get("/api/hello", (c) =>
-  c.json({ message: "Hello from your application" }),
-);
-app.get("/api/database", async (c) => {
-  const db = drizzle(c.env.DB);
-  const rows = await db.all<{ count: number }>(
-    sql`select count(*) as count from notes`,
-  );
-  return c.json({ status: "ok", count: rows[0]?.count ?? 0 });
-});
-
+app.route("/api/notes", notesRoutes);
+app.notFound((c) => c.json({ error: { code: "not_found" } }, 404));
+app.onError((_error, c) => c.json({ error: { code: "server_error" } }, 500));
 export default app;

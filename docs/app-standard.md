@@ -43,7 +43,7 @@ The starter does **not currently standardize** TanStack Router, Tailwind CSS, sh
 strict development port, local D1 persistence, migrations, health, asset routing
 and development-only Working bridge. Its browser entry is `src/client/main.tsx`,
 with composition in `src/client/app/app.tsx`, reusable components under
-`src/client/components/`, and the unchanged server boundary under `src/server/`.
+`src/client/components/`, and Hono composition/feature routes under `src/server/`.
 There is no historical test-only `src/App.tsx` indirection in this source.
 
 Tailwind v4 is integrated through `@tailwindcss/vite`. Source-owned shadcn
@@ -59,10 +59,34 @@ editor. The replaceable geometric mark lives in `components/app-logo.tsx` and
 These primitives are owned source, not a required visual identity: applications
 can replace tokens, variants and composition without retaining dashboard chrome.
 
-The initial draft surface is local React state, explicitly cleared on reload;
-it does not save to D1 or imply authenticated ownership. The typed full-stack
-reference feature, standalone verification loop, author guidance and immutable
-catalog promotion remain separate tasks under [the App foundation plan](../tasks/272-app-starter-foundation-plan.md).
+The App authoring source has one removable Notes reference feature. File-based
+TanStack Router routes own URL composition under `src/client/routes/`; the Vite
+plugin generates `src/client/routeTree.gen.ts`, which must never be hand-edited.
+The app provider owns one QueryClient and Router. TanStack Query owns server
+state, retaining default three read retries, zero staleTime, five-minute inactive
+gcTime and stale-read refetch on focus/reconnect. Mutations never automatically
+retry. Feature query options/keys have one owner; same-origin reads consume the
+Query AbortSignal.
+
+TanStack Form owns note input and uses the shared app-owned Zod contract. The
+server independently parses JSON and validates that contract before a parameterized
+Drizzle D1 insert. Shared response schemas validate both server output and client
+JSON. Successful writes invalidate/refetch the Notes query; the rendered list
+comes from that authoritative read, without optimistic updates or another cache.
+The existing notes table/migration remains unchanged. The example has no user
+authentication or per-user ownership.
+
+Note text is trimmed and limited to 500 characters. List reads select the newest
+100 rows at the database boundary; the UI names this limit without pagination.
+Request bodies are limited to 4 KiB. The common browser API transport drains
+success bodies under 256 KiB and error bodies under 4 KiB, then parses schemas.
+Errors carry only fixed app-local codes; the browser maps validated codes to
+owned wording, never provider bodies, SQL or exception details. An uncertain
+write acknowledgement retains the input and asks the user to inspect refreshed
+notes before another submission.
+
+The standalone verification loop, author guidance and immutable catalog promotion
+remain separate tasks under [the App foundation plan](../tasks/272-app-starter-foundation-plan.md).
 The App package declares its own dependencies and standalone frozen lockfile;
 it never imports private monorepo UI or platform packages.
 

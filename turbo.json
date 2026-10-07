@@ -55,7 +55,8 @@
         "@vibeeasy/platform#test:lanes",
         "@vibeeasy/config#test:lanes",
         "@vibeeasy/contracts#test:lanes",
-        "@vibeeasy/db#test:lanes"
+        "@vibeeasy/db#test:lanes",
+        "//#test:worker:app"
       ]
     },
     "//#check:repo": {
@@ -134,6 +135,10 @@
       ]
     },
     "//#test:starter:live-d1": {
+      "cache": false,
+      "dependsOn": []
+    },
+    "//#test:worker:app": {
       "cache": false,
       "dependsOn": []
     }

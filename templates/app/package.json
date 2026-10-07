@@ -14,27 +14,32 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "drizzle-orm": "0.44.7",
-    "hono": "4.13.8",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
     "@base-ui/react": "1.8.0",
+    "@tanstack/react-form": "1.33.5",
+    "@tanstack/react-query": "5.104.1",
+    "@tanstack/react-router": "1.170.41",
     "class-variance-authority": "0.7.1",
     "cn": "0.4.0",
-    "lucide-react": "1.49.0"
+    "drizzle-orm": "0.44.7",
+    "hono": "4.13.8",
+    "lucide-react": "1.49.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "4.6.5"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.57.0",
     "@cloudflare/workers-types": "5.20260921.1",
+    "@tailwindcss/vite": "4.3.3",
+    "@tanstack/router-plugin": "1.168.42",
+    "@types/node": "24.13.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "4.3.4",
     "drizzle-kit": "0.31.11",
+    "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
     "vite": "6.4.3",
-    "wrangler": "4.136.0",
-    "tailwindcss": "4.3.3",
-    "@tailwindcss/vite": "4.3.3",
-    "@types/node": "24.13.6"
+    "wrangler": "4.136.0"
   }
 }

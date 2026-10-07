@@ -62,14 +62,15 @@
     "tasks": "node --import tsx scripts/repository-tasks.ts",
     "test:unit": "node --import tsx scripts/repository-tasks.ts test:unit",
     "test:integration": "node --import tsx scripts/repository-tasks.ts test:integration",
-    "test:worker": "node --import tsx scripts/repository-tasks.ts test:worker test:worker:cli test:starter",
+    "test:worker": "node --import tsx scripts/repository-tasks.ts test:worker test:worker:cli test:starter test:worker:app",
     "test:packages": "node --import tsx scripts/repository-tasks.ts test:packages:run",
     "test:packages:run": "corepack pnpm test:root",
     "test:native": "node --import tsx scripts/repository-tasks.ts test:runtime:sandbox:foundation test:runtime:sandbox:db --filter=@vibeeasy/platform --concurrency=1",
     "test:egress": "node --import tsx scripts/repository-tasks.ts test:runtime:sandbox:egress --filter=@vibeeasy/platform",
     "check:static": "corepack pnpm test:conventions && corepack pnpm check:architecture && corepack pnpm lint && corepack pnpm docs:check && corepack pnpm config:scan && corepack pnpm sandbox:check",
     "test:native:foundation": "node --import tsx scripts/repository-tasks.ts test:runtime:sandbox:foundation --filter=@vibeeasy/platform --concurrency=1",
-    "test:native:db": "node --import tsx scripts/repository-tasks.ts test:runtime:sandbox:db --filter=@vibeeasy/platform --concurrency=1"
+    "test:native:db": "node --import tsx scripts/repository-tasks.ts test:runtime:sandbox:db --filter=@vibeeasy/platform --concurrency=1",
+    "test:worker:app": "vitest run --config vitest.app.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.4",

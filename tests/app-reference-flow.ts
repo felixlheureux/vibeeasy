@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { chromium, expect } from "@playwright/test";
+
+const exec = promisify(execFile);
+const fixture = await mkdtemp(join(tmpdir(), "vibeeasy-app-reference-"));
+const checkout = join(fixture, "source");
+const persist = join(fixture, "d1");
+let server: ReturnType<typeof spawn> | undefined;
+let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+let output = "";
+
+async function command(args: string[]) {
+  await exec("corepack", ["pnpm", ...args], {
+    cwd: checkout,
+    env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+    timeout: 60_000,
+  });
+}
+async function start() {
+  server = spawn(join(checkout, "node_modules/.bin/vite"), [], {
+    cwd: checkout,
+    env: {
+      ...process.env,
+      VIBEEASY_D1_PERSIST_PATH: persist,
+      WRANGLER_SEND_METRICS: "false",
+    },
+    stdio: "pipe",
+  });
+  for (const stream of [server.stdout, server.stderr]) {
+    stream?.on("data", (chunk: Buffer) => {
+      output = (output + chunk.toString()).slice(-8000);
+    });
+  }
+  await expect
+    .poll(
+      async () => {
+        if (server?.exitCode !== null)
+          throw new Error(`Vite exited: ${output}`);
+        try {
+          return (await fetch("http://127.0.0.1:5173/health")).status;
+        } catch {
+          return 0;
+        }
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(200);
+}
+async function stop() {
+  const child = server;
+  server = undefined;
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise<void>((done, reject) => {
+    const deadline = setTimeout(
+      () => reject(new Error("Owned Vite did not exit")),
+      10_000,
+    );
+    child.once("exit", () => {
+      clearTimeout(deadline);
+      done();
+    });
+    child.kill("SIGTERM");
+  });
+}
+
+try {
+  await cp(resolve("templates/app"), checkout, {
+    recursive: true,
+    filter: (path) =>
+      !path
+        .split("/")
+        .some((part) =>
+          ["node_modules", "dist", ".wrangler", ".vite"].includes(part),
+        ),
+  });
+  await command(["install", "--frozen-lockfile"]);
+  await command(["typecheck"]);
+  await command(["build"]);
+  await command([
+    "exec",
+    "wrangler",
+    "d1",
+    "migrations",
+    "apply",
+    "DB",
+    "--local",
+    `--persist-to=${persist}`,
+  ]);
+  await start();
+  browser = await chromium.launch();
+  const page = await browser.newPage();
+  const failures: string[] = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  let posts = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/notes"))
+      posts++;
+  });
+  let releaseRead: (() => void) | undefined;
+  const readBarrier = new Promise<void>((done) => {
+    releaseRead = done;
+  });
+  await page.route("**/api/notes", async (route) => {
+    await readBarrier;
+    await route.continue();
+  });
+  await page.goto("http://127.0.0.1:5173");
+  await expect(page.getByRole("status")).toHaveText("Loading notes…");
+  releaseRead?.();
+  await expect(page.getByText("No notes yet.", { exact: false })).toBeVisible();
+  await page.unroute("**/api/notes");
+  const input = page.getByRole("textbox", { name: "What’s on your mind?" });
+  await page.getByRole("button", { name: "Add note", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Write a note first.");
+  assert.equal(posts, 0);
+  await input.fill("   ");
+  await input.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Write a note first.");
+  assert.equal(posts, 0);
+
+  let releaseWrite: (() => void) | undefined;
+  const writeBarrier = new Promise<void>((done) => {
+    releaseWrite = done;
+  });
+  await page.route("**/api/notes", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch(); // actual Hono/Drizzle/D1 write precedes the held acknowledgement
+    await writeBarrier;
+    await route.fulfill({ response });
+  });
+  await input.fill("  A saved idea 🌱  ");
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
+  await expect(input).toBeDisabled();
+  // A second form submission while the real write awaits acknowledgement must be ignored.
+  await page
+    .locator("form")
+    .evaluate((form) =>
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      ),
+    );
+  assert.equal(posts, 1);
+  releaseWrite?.();
+  await expect(page.getByRole("listitem")).toHaveText("A saved idea 🌱");
+  await expect(input).toHaveValue("");
+  assert.equal(posts, 1);
+  await page.unroute("**/api/notes");
+  await page.reload();
+  await expect(page.getByRole("listitem")).toHaveText("A saved idea 🌱");
+
+  // Independent server validation is reachable through the real browser API.
+  const rejected = await page.request.post("http://127.0.0.1:5173/api/notes", {
+    data: { text: "" },
+  });
+  assert.equal(rejected.status(), 400);
+  assert.deepEqual(await rejected.json(), { error: { code: "invalid_input" } });
+
+  // Controlled response fixtures prove UI failures; successful requests above use the real server.
+  await page.route("**/api/notes", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { code: "invalid_input" } }),
+    }),
+  );
+  await input.fill("rejected note");
+  await input.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Check your note and try again.",
+  );
+  await expect(input).toHaveValue("rejected note");
+  await page.unroute("**/api/notes");
+
+  // A lost acknowledgement after a real accepted write is unknown, never a replay.
+  const beforeLost = posts;
+  await page.route("**/api/notes", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    assert.equal((await route.fetch()).status(), 201);
+    await route.abort("failed");
+  });
+  await input.fill("accepted despite lost response");
+  await input.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not confirm the save. Refresh notes before adding it again.",
+  );
+  assert.equal(posts, beforeLost + 1);
+  await expect(input).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Add note", exact: true }),
+  ).toBeEnabled();
+  await page.unroute("**/api/notes");
+  await page.getByRole("button", { name: "Refresh notes" }).click();
+  await expect(page.getByRole("listitem").first()).toHaveText(
+    "accepted despite lost response",
+  );
+  assert.equal(posts, beforeLost + 1);
+
+  // Schema-invalid responses cannot replace cached authoritative rows.
+  await page.route("**/api/notes", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ notes: [{ id: "wrong", text: "SQL private" }] }),
+    }),
+  );
+  await page.getByRole("button", { name: "Refresh notes" }).click();
+  await expect(
+    page.getByText("Could not load notes. Try refreshing."),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("listitem").first()).toHaveText(
+    "accepted despite lost response",
+  );
+  await expect(page.getByText("SQL private")).toHaveCount(0);
+  await page.unroute("**/api/notes");
+  await page.getByRole("button", { name: "Refresh notes" }).click();
+  await expect(
+    page.getByText("Could not load notes. Try refreshing."),
+  ).toHaveCount(0);
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 375, height: 812 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+  await page.screenshot({
+    path: "/tmp/task274-notes-mobile.png",
+    fullPage: true,
+  });
+  await stop();
+  await start();
+  await page.reload();
+  await expect(page.getByRole("listitem").first()).toHaveText(
+    "accepted despite lost response",
+  );
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+  assert.deepEqual(failures, []);
+  console.log(
+    "Standalone frozen install/typecheck/build; real browser form/API/D1/Query, pending/duplicate/validation/error/unknown outcomes, mobile themes and D1 restart passed.",
+  );
+} finally {
+  await browser?.close();
+  await stop();
+  await writeFile("/tmp/task274-vite.log", output);
+  await rm(fixture, { recursive: true, force: true });
+  console.log("Owned browser, Vite and temporary source/D1 cleaned up.");
+}

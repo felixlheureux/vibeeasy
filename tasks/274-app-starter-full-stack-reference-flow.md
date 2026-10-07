@@ -1,6 +1,6 @@
 # Task 274 — App Starter Typed Full-Stack Reference Flow
 
-**Status:** Queued — execute after Task 273.
+**Status:** Complete — typed Notes reference flow verified; ready for Task 275.
 
 **Priority:** P0
 
@@ -339,19 +339,19 @@ Do not postpone a correctness defect to Task 275 merely because Task 275 expands
 
 # Acceptance criteria
 
-- [ ] TanStack Router is the single client router using current supported typed routing;
-- [ ] TanStack Query is the single server-state cache;
-- [ ] TanStack Form owns the reference input form;
-- [ ] Zod schemas are app-owned and shared between client/server;
-- [ ] server independently validates untrusted request input;
-- [ ] client validates server JSON;
-- [ ] common same-origin API transport has one owner and cancellation support;
-- [ ] Hono composition stays small and understandable;
-- [ ] D1 remains native Drizzle with committed migration ownership;
-- [ ] one Notes feature proves browser → form → API → DB → Query UI;
-- [ ] pending/empty/validation/read-error states are truthful;
-- [ ] no auth, generic CRUD/repository framework or catalog cutover is introduced;
-- [ ] focused type/build/runtime proof passes.
+- [x] TanStack Router is the single client router using current supported typed routing;
+- [x] TanStack Query is the single server-state cache;
+- [x] TanStack Form owns the reference input form;
+- [x] Zod schemas are app-owned and shared between client/server;
+- [x] server independently validates untrusted request input;
+- [x] client validates server JSON;
+- [x] common same-origin API transport has one owner and cancellation support;
+- [x] Hono composition stays small and understandable;
+- [x] D1 remains native Drizzle with committed migration ownership;
+- [x] one Notes feature proves browser → form → API → DB → Query UI;
+- [x] pending/empty/validation/read-error states are truthful;
+- [x] no auth, generic CRUD/repository framework or catalog cutover is introduced;
+- [x] focused type/build/runtime proof passes.
 
 # Stop condition
 
@@ -394,3 +394,43 @@ Follow-ups intentionally not done:
 - Task 275 verification loop
 - Task 278 auth recipe
 ~~~
+
+
+## Execution evidence — 2026-10-06
+
+Implemented:
+- `templates/app` now has one Notes route/feature, app-owned shared Zod contracts, one same-origin API transport, one QueryClient and a small Hono composition with a Notes route module. The initial local draft and skeletal hello/database demo endpoints were replaced; retained starter source and immutable catalog artifacts were not changed.
+- TanStack versions: React Router 1.170.41, router-plugin 1.168.42, React Query 5.104.1 and React Form 1.33.5. Zod is pinned at 4.6.5. Both standalone and workspace lockfiles reflect those exact App dependencies.
+- Router uses the supported Vite file-based plugin before React, with `src/client/routes/{__root,index}.tsx` and tooling-generated `src/client/routeTree.gen.ts`. The generated tree is committed for fresh typecheck and excluded from formatting. There is one URL-owned reference page.
+- Query policy preserves read retries (three), focus/reconnect stale-read refetch, staleTime (zero), gcTime (five minutes) and mutation retry (zero, explicitly false). Feature query keys/options are owned once; the Query signal reaches fetch. No polling, optimistic updates, secondary cache or arbitrary freshness tuning was added.
+- TanStack Form owns all input values. Shared Zod validation blocks empty/whitespace input without a request. Explicit submit guards and disabled pending controls block duplicate submission. Validated write acknowledgement triggers Query invalidation/refetch; only the authoritative read supplies rendered rows.
+- Contracts infer all semantic DTO types. Independent server parsing rejects malformed/non-JSON/oversized/invalid input. Drizzle inserts and newest-first reads reuse the native notes table and unchanged committed migration. Notes allow 500 trimmed characters; reads limit to 100 newest rows at D1 and name that bound in the UI.
+- The common transport owns JSON framing, AbortSignal, same-origin credentials, non-2xx classification, streamed byte limits (256 KiB success/4 KiB error) and response-schema validation. Input bodies have a 4 KiB Hono limit. Fixed safe error codes distinguish invalid input from server failure; raw errors, SQL and provider bodies are never rendered. Interrupted acknowledgements retain input and direct inspection before another submission.
+- Root workerd/D1 and transport proof runs in the existing deterministic graph. The explicit `tests/app-reference-flow.ts` browser journey owns a standalone install/source checkout, Vite, Chromium and local D1 outside watched source. Generated-app standalone test/check tooling remains Task 275.
+
+Research:
+- Checked current official [Router Vite integration](https://tanstack.com/router/latest/docs/installation/with-vite), [Query defaults/source](https://github.com/TanStack/query/blob/main/docs/framework/react/guides/important-defaults.md), [Form validation](https://tanstack.com/form/latest/docs/framework/react/guides/validation), [Form submission handling](https://tanstack.com/form/latest/docs/framework/react/guides/submission-handling), [Zod](https://zod.dev/) and [Zod v4 migration notes](https://zod.dev/v4/changelog), plus official TanStack release pages and current registry versions. The Query overview/defaults endpoint timed out; the official raw documentation and installed query-core source supplied the defaults instead.
+- Verified pinned Form Standard Schema behavior, including the need to parse transforms at submission. Verified Query defaults in installed query-core and matched current Router/plugin releases.
+- Checked official [Drizzle D1 guidance](https://orm.drizzle.team/docs/get-started/d1-new), [Hono body-limit documentation](https://hono.dev/docs/middleware/builtin/body-limit), installed Hono middleware and [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/). The existing Cloudflare Vite/Worker/D1 runtime and dependency pins were retained. No provider API or infrastructure changes were required.
+
+Tests/build/typecheck:
+- Focused actual workerd/migrated local D1: 4/4 passed. Proved normalization, parameterized SQL with apostrophe/SQL-like/Unicode input, authoritative newest-first read, independent input rejection without writes, the database-side list limit, health and safe real D1 failure responses.
+- Focused transport: 9/9 passed. Proved malformed/schema-invalid response rejection, safe code-only error classification, chunked byte bounds/cancellation, forwarded AbortSignal, uncertain-write no-retry and sanitization of a body stream failing after headers.
+- Fresh standalone frozen install, typecheck and production Vite build passed. The real Chromium form/API/D1/Query journey passed, then passed again against final transport code with explicit loading and post-error enabled-control assertions. Proved empty/loading/validation/pending/read-error states, no invalid request, one held write despite duplicate submit, actual D1 persistence, query refresh, independent server validation, accepted-write/lost-response inspection without replay, retained rows after malformed reads, mobile light/dark reflow and physical dev-process restart persistence. No page errors; both owned fixture cleanup barriers passed. Final log: `/tmp/task274-browser-final.log`.
+- Initial browser proof failed at the unchanged 5-second validation expectation because the fixture placed D1 inside watched source; Vite logged a page reload for the SQLite shared-memory file. The corrected fixture stores source and D1 in sibling directories, matching the runtime contract. No deadline/retry/product runtime changes. First evidence: `/tmp/task274-browser-first-failure.log` and `/tmp/task274-vite-first-failure.log`.
+- App typecheck, root tooling typecheck, Biome, architecture/docs/convention checks, config scan, Sandbox parity and whitespace validation passed.
+- The first full gate stopped on seven unchanged 5-second timeouts across three existing Platform deployment Workflow integration files (413/420 Platform integration tests passed; 24/26 admitted tasks succeeded). Log: `/tmp/task274-check.log`. The unchanged focused reproduction passed all 43 tests in those three files under normal Vitest worker policy, after prior fixture teardown. Log: `/tmp/task274-workflow-reproduction.log`. This is not a timeout root-cause claim.
+- A fresh normal full-schedule comparison also failed: two unmodified Workflow polling assertions observed `running` while awaiting `errored`, in `deployment-workflow.integration.test.ts` (public safe retry) and `production-workflow.integration.test.ts` (incomplete-ledger restart). Platform integration passed 418/420; 24/26 admitted tasks succeeded, 2m2.473s. Log: `/tmp/task274-check-final.log`. No test deadline, retry, worker cap, serialization or production-path assertion was changed. The broader repository gate remains failed; the exact cause is not established by these runs. Root/static/tooling checks skipped by dependency failure are run directly. Task 274's required focused type/build/runtime/browser acceptance is satisfied; broader Workflow reliability is not claimed.
+- A direct root-suite attempt under the filesystem/network sandbox hit four existing loopback-listener `EPERM` failures in the LLM harness (308/312 passed). Log: `/tmp/task274-root-tests.log`. The same root suite passed 312/312 tests in 29 files with the normal local-listener permission. Log: `/tmp/task274-root-tests-final.log`. No fixture/test was weakened.
+
+Docs impact: updated `docs/app-standard.md` for the actual App source/contract/query/error conventions and `docs/testing.md` for the root/local reference proof. Queue and task completion records are updated.
+
+Deviations: none in the requested feature/stack. Focused tests live in existing repository tooling for this task; Task 275 owns self-contained generated-application tests and `pnpm check`.
+
+Provider tests: actual local workerd/D1 and Chromium executed; hosted provider/catalog/release acceptance not executed because it belongs to Task 277. No deployment, authentication, new migration or immutable catalog cutover.
+
+Follow-ups intentionally not done:
+- Task 275 verification loop
+- Task 276 author guidance
+- Task 277 catalog promotion and fresh Project/release acceptance
+- Task 278 deferred application auth recipe

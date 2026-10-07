@@ -11,6 +11,7 @@
     "tests/cloud/**/*.ts",
     "tests/provider/**/*.ts",
     "vitest.cloud.config.ts",
-    "vitest.d1-provider.config.ts"
+    "vitest.d1-provider.config.ts",
+    "tests/app-reference-flow.ts"
   ]
 }

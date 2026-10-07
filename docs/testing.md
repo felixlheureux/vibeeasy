@@ -832,3 +832,24 @@ the monorepo followed by typecheck/build proves that private workspace packages
 are not required. These local checks do not prove Project catalog or hosted
 release acceptance; the existing retained starter suites keep their current
 fixture/source ownership until the explicit catalog cutover.
+
+
+## App reference-flow proof
+
+`corepack pnpm test:worker:app` exercises the App authoring source in actual workerd
+with migrated local D1: independent input validation, parameterized insert/read,
+newest-first bounded queries and safe provider-failure responses. It participates
+in the root deterministic graph; retained starter runtime tests keep their own
+source. Root transport tests prove response validation, byte bounds, cancellation
+and safe errors without provider network.
+
+`node --import tsx tests/app-reference-flow.ts` is explicit local Chromium
+acceptance. It owns a standalone frozen installation, source checkout, Vite
+process and disposable local D1 outside the watched source directory. It proves
+form validation without requests, pending/duplicate handling, actual API writes
+and Query refresh, safe read/write errors, lost write acknowledgement inspection,
+mobile light/dark reflow and D1 restart persistence. Controlled response fixtures
+prove UI failures; successful writes use the actual Hono/Drizzle/D1 path.
+All owned source/runtime/DB/browser resources are cleaned up. This proof does
+not select the App in the Project catalog or claim hosted release acceptance.
+Task 275 owns the generated application's standalone test/check commands.
