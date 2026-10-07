@@ -17,6 +17,7 @@ const spec: WorkspaceSpec = {
     sourceRef: "fixture-source",
     bootstrapAllowed: true,
   },
+  databaseEnabled: true,
   branch: "vibeeasy/dev",
 };
 const checkpointSpec: WorkspaceSpec = {
@@ -111,6 +112,56 @@ function sandbox(prepared?: object) {
 
 describe("native prepared Project workspace", () => {
   beforeEach(() => vi.restoreAllMocks());
+
+  it.each([
+    { enabled: false, used: false },
+    { enabled: true, used: false },
+    { enabled: true, used: true },
+    { enabled: false, used: true },
+  ])(
+    "applies the capability/source matrix ($enabled / $used) before D1 effects",
+    async ({ enabled, used }) => {
+      const runtime = sandbox();
+      vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+      runtime.runCommand.mockImplementation(async ({ argv }) => ({
+        kind: "result",
+        exit_code:
+          argv[0] === "test" && !argv[2]?.endsWith("wrangler.jsonc") ? 1 : 0,
+        stdout: argv[0] === "node" ? (used ? "a".repeat(64) : "none") : "",
+        stderr: "",
+        timed_out: false,
+        truncated: false,
+        execution_outcome: "completed",
+      }));
+      const restore = vi.fn(async () => {});
+      const preparation = new WorkspaceManager().prepare(
+        runtime as never,
+        { ...checkpointSpec, databaseEnabled: enabled },
+        {
+          dependencies: true,
+          restoreDevelopmentDb: restore,
+        },
+      );
+      if (used && !enabled) {
+        await expect(preparation).rejects.toMatchObject({
+          code: "project.database_not_enabled",
+          definition: { retry: "after_user_action" },
+        });
+        expect(restore).not.toHaveBeenCalled();
+        expect(runtime.writeFile).not.toHaveBeenCalled();
+      } else {
+        await expect(preparation).resolves.toMatchObject({
+          databaseUsed: used,
+        });
+      }
+      expect(
+        runtime.runCommand.mock.calls.filter(([input]) =>
+          input.argv.includes("migrations"),
+        ),
+      ).toHaveLength(used && enabled ? 1 : 0);
+      expect(runtime.startRole).not.toHaveBeenCalled();
+    },
+  );
 
   it("passes the configured dashboard origin to initial and checkpoint-resumed development roles", async () => {
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();

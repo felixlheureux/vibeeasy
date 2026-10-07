@@ -62,6 +62,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     prepareLocalCheckpoint: vi.fn(async () => ({
       commitSha: sha,
       wasRunning: true,
+      databaseUsed: true,
     })),
     resumeAfterCheckpoint: vi.fn(async () => {}),
     captureSource: vi.fn(async (_project: string, _operation: string) => ({
@@ -223,6 +224,161 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       undefined,
       handoff,
     );
+
+  it.each([
+    { enabled: false, reason: "manual" as const },
+    { enabled: true, reason: "manual" as const },
+    { enabled: false, reason: "automatic" as const },
+    { enabled: true, reason: "automatic" as const },
+  ])(
+    "finalizes source-only $reason with no snapshot (capability=$enabled)",
+    async ({ enabled, reason }) => {
+      await db
+        .update(schema.projects)
+        .set({ databaseEnabled: enabled })
+        .where(eq(schema.projects.id, projectId));
+      await db
+        .delete(schema.developmentDbSnapshots)
+        .where(eq(schema.developmentDbSnapshots.projectId, projectId));
+      runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
+        commitSha: sha,
+        wasRunning: true,
+        databaseUsed: false,
+      });
+      const intentId = newUuidV7();
+      const retire = vi.fn(async () => {
+        expect((await rows())[0]).toMatchObject({
+          status: "ready",
+          snapshotId: null,
+        });
+        expect(await current()).toBe((await rows())[0]?.id);
+        return true;
+      });
+      // Source-only capture does not even need a snapshot capability.
+      const sourceOnly = new DevelopmentCheckpointService(
+        runtime,
+        coordinator,
+        ledger,
+        new WorkspaceSourceService(db),
+        undefined,
+        { runtime, backups },
+      );
+      const result = await sourceOnly.checkpoint({
+        projectId,
+        intentId,
+        reason,
+        retireAfterVerified: reason === "automatic" ? retire : undefined,
+      });
+      expect(result.commit_sha).toBe(sha);
+      const [saved] = await rows();
+      expect(saved).toMatchObject({
+        snapshotId: null,
+        sourceBackupId: intentId,
+        status: "ready",
+      });
+      expect(
+        await db
+          .select()
+          .from(schema.developmentDbSnapshots)
+          .where(eq(schema.developmentDbSnapshots.projectId, projectId)),
+      ).toEqual([]);
+      expect(snapshots.create).not.toHaveBeenCalled();
+      expect(snapshots.verify).not.toHaveBeenCalled();
+      expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledTimes(
+        reason === "manual" ? 1 : 0,
+      );
+      expect(retire).toHaveBeenCalledTimes(reason === "automatic" ? 1 : 0);
+      expect(await deployments()).toHaveLength(reason === "manual" ? 1 : 0);
+      const stageForImport = vi.fn();
+      const importVerifiedSql = vi.fn();
+      await new DevelopmentDbRestoreService(
+        ledger,
+        { verify: snapshots.verify, stageForImport },
+        { importVerifiedSql },
+      ).restore(projectId, sha);
+      expect(stageForImport).not.toHaveBeenCalled();
+      expect(importVerifiedSql).not.toHaveBeenCalled();
+      expect(snapshots.verify).not.toHaveBeenCalled();
+      await expect(
+        sourceOnly.checkpoint({ projectId, intentId, reason }),
+      ).resolves.toEqual(result);
+      expect(runtime.captureSource).toHaveBeenCalledOnce();
+      expect(await rows()).toHaveLength(1);
+    },
+  );
+
+  it.each(["stage", "finalize"] as const)(
+    "reconciles lost source-only %s without replay or fake DB",
+    async (phase) => {
+      runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
+        commitSha: sha,
+        wasRunning: true,
+        databaseUsed: false,
+      });
+      const original = ledger[phase].bind(ledger);
+      const lost = vi
+        .spyOn(ledger, phase)
+        .mockImplementationOnce(async (...args: unknown[]) => {
+          const value = await Reflect.apply(original, ledger, args);
+          expect(value.snapshotId).toBeNull();
+          throw new Error("source-only committed response lost");
+        });
+      await expect(replay(newUuidV7())).resolves.toMatchObject({
+        commit_sha: sha,
+      });
+      expect(lost).toHaveBeenCalledOnce();
+      expect((await rows())[0]).toMatchObject({
+        status: "ready",
+        snapshotId: null,
+      });
+      expect(snapshots.create).not.toHaveBeenCalled();
+      expect(snapshots.verify).not.toHaveBeenCalled();
+    },
+  );
+
+  it("never downgrades a recorded DB pair when replay reports source-only", async () => {
+    const intentId = newUuidV7();
+    vi.spyOn(ledger, "finalize").mockRejectedValueOnce(
+      new Error("before commit"),
+    );
+    await expect(replay(intentId)).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
+      commitSha: sha,
+      wasRunning: true,
+      databaseUsed: false,
+    });
+    await expect(replay(intentId)).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect((await rows())[0]?.snapshotId).toBe(snapshotId);
+    expect(await current()).toBeNull();
+    expect(snapshots.create).toHaveBeenCalledOnce();
+  });
+
+  it("fails a missing historical snapshot verification instead of treating it as source-only", async () => {
+    const saved = await recordedCheckpoint();
+    await ledger.finalize(projectId, saved.id);
+    const verify = vi.fn(async () => {
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("snapshot object missing"),
+      });
+    });
+    const stageForImport = vi.fn();
+    const importVerifiedSql = vi.fn();
+    await expect(
+      new DevelopmentDbRestoreService(
+        ledger,
+        { verify, stageForImport },
+        { importVerifiedSql },
+      ).restore(projectId, sha),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(verify).toHaveBeenCalledWith(projectId, snapshotId, undefined);
+    expect(stageForImport).not.toHaveBeenCalled();
+    expect(importVerifiedSql).not.toHaveBeenCalled();
+    expect(await current()).toBe(saved.id);
+  });
 
   it("atomically declares manual release and delivers only after commit; ready replay converges", async () => {
     const intentId = newUuidV7();
@@ -824,7 +980,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     const events: string[] = [];
     runtime.prepareLocalCheckpoint.mockImplementationOnce(async () => {
       events.push("quiesce");
-      return { commitSha: sha, wasRunning: true };
+      return { commitSha: sha, wasRunning: true, databaseUsed: true };
     });
     runtime.captureSource.mockImplementationOnce(async () => {
       events.push("source");
@@ -1006,6 +1162,9 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     await expect(
       ledger.stage(projectId, newUuidV7(), snapshotId),
     ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    await expect(
+      ledger.stage(projectId, newUuidV7(), null),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
     const backup = await backups.register(projectId, newUuidV7(), sha, record);
     await db
       .update(schema.developmentDbSnapshots)
@@ -1137,6 +1296,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
       commitSha: newerSha,
       wasRunning: true,
+      databaseUsed: true,
     });
     runtime.captureSource.mockResolvedValueOnce({
       record: { ...record, id: crypto.randomUUID() },
@@ -1246,6 +1406,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
       commitSha: "e".repeat(40),
       wasRunning: true,
+      databaseUsed: true,
     });
     await expect(replay(intent)).rejects.toMatchObject({
       code: "workspace.unavailable",

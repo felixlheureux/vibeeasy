@@ -118,6 +118,7 @@ describe("projects service with PostgreSQL", () => {
       expect.anything(),
       {
         branch: "vibeeasy/dev",
+        databaseEnabled: true,
         template: {
           versionId: APP_VERSION_ID,
           sourceRef: APP_SOURCE_REF,

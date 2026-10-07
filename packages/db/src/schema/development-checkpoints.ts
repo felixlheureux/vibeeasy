@@ -21,7 +21,7 @@ export const developmentCheckpointStatus = pgEnum(
   ["staged", "ready"],
 );
 
-/** An immutable source/DB pair. Only a ready row may be the Project's current pointer. */
+/** Immutable source with an optional DB snapshot. Only ready rows may be current. */
 export const developmentCheckpoints = pgTable(
   "development_checkpoints",
   {
@@ -29,7 +29,7 @@ export const developmentCheckpoints = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
-    snapshotId: uuid("snapshot_id").notNull(),
+    snapshotId: uuid("snapshot_id"),
     sourceBackupId: uuid("source_backup_id").notNull(),
     reason: text("reason", { enum: ["manual", "automatic"] })
       .notNull()

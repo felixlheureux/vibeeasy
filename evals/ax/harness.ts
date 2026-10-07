@@ -235,6 +235,7 @@ export class AxHarness {
               {
                 template: async () => ({
                   branch: "vibeeasy/dev",
+                  databaseEnabled: true,
                   template: {
                     versionId: STARTER_VERSION_ID,
                     sourceRef: STARTER_SOURCE_REF,

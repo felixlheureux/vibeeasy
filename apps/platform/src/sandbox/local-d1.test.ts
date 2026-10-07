@@ -91,12 +91,8 @@ describe("Project local D1 preparation", () => {
       })),
     };
     try {
-      await mkdir(join(checkout, "migrations"));
-      await writeFile(
-        join(checkout, "migrations/0000_initial.sql"),
-        "CREATE TABLE notes (id INTEGER PRIMARY KEY);\n",
-      );
-      await writeFile(join(checkout, "vite.config.ts"), "export default {};\n");
+      // Valid no-binding source needs neither Vite config nor migrations, even
+      // when database-related dependencies happen to be installed.
       await symlink(
         resolve(
           import.meta.dirname,
@@ -105,6 +101,28 @@ describe("Project local D1 preparation", () => {
         join(checkout, "node_modules"),
         "dir",
       );
+      for (const config of [{}, { d1_databases: [] }]) {
+        await writeFile(configPath, JSON.stringify(config));
+        await expect(localD1Fingerprint(runtime as never)).resolves.toBeNull();
+      }
+      for (const config of [
+        "{broken",
+        "null",
+        "[]",
+        '{"d1_databases":null}',
+        '{"d1_databases":{}}',
+      ]) {
+        await writeFile(configPath, config);
+        await expect(
+          localD1Fingerprint(runtime as never),
+        ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      }
+      await mkdir(join(checkout, "migrations"));
+      await writeFile(
+        join(checkout, "migrations/0000_initial.sql"),
+        "CREATE TABLE notes (id INTEGER PRIMARY KEY);\n",
+      );
+      await writeFile(join(checkout, "vite.config.ts"), "export default {};\n");
       await writeFile(configPath, JSON.stringify({ d1_databases: [binding] }));
       await expect(localD1Fingerprint(runtime as never)).resolves.toMatch(
         /^[a-f0-9]{64}$/,

@@ -17,6 +17,7 @@ export class WorkspaceSourceService {
       .select({
         versionId: schema.projectTemplateVersions.id,
         sourceRef: schema.projectTemplateVersions.sourceRef,
+        databaseEnabled: schema.projects.databaseEnabled,
       })
       .from(schema.projects)
       .innerJoin(
@@ -31,6 +32,7 @@ export class WorkspaceSourceService {
     if (!selected?.sourceRef) throw new VibeEasyError("project.provisioning");
     return {
       branch: "vibeeasy/dev",
+      databaseEnabled: selected.databaseEnabled,
       template: {
         versionId: selected.versionId,
         sourceRef: selected.sourceRef,

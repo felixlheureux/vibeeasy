@@ -427,9 +427,14 @@ it("serializes late source capture and PostgreSQL finalization, including a comm
   }
 });
 
-it.each(["retirement", "fallback"] as const)(
-  "physically recovers automatic source+D1 after %s through the production path",
-  async (mode) => {
+it.each([
+  { mode: "retirement", databaseEnabled: true, databaseUsed: true },
+  { mode: "fallback", databaseEnabled: true, databaseUsed: true },
+  { mode: "retirement", databaseEnabled: false, databaseUsed: false },
+  { mode: "retirement", databaseEnabled: true, databaseUsed: false },
+] as const)(
+  "physically recovers automatic source after $mode (enabled=$databaseEnabled, used=$databaseUsed) through the production path",
+  async ({ mode, databaseEnabled, databaseUsed }) => {
     const db = createDb(inject("databaseUrl"));
     const id = newUuidV7(),
       workspaceId = newUuidV7();
@@ -441,7 +446,7 @@ it.each(["retirement", "fallback"] as const)(
         slug: `checkpoint-${workspaceId}`,
       });
       await db.insert(schema.projects).values({
-        databaseEnabled: true,
+        databaseEnabled,
         id,
         workspaceId,
         name: "Native checkpoint",
@@ -456,6 +461,39 @@ it.each(["retirement", "fallback"] as const)(
           await sandbox.writeSource(
             `/workspace/project/${name}`,
             encoder.encode(content),
+            deadline.deadlineMs,
+          );
+        }
+        if (!databaseUsed) {
+          const config = JSON.parse(
+            inject("starterApplication")["wrangler.jsonc"] ?? "",
+          );
+          delete config.d1_databases;
+          await sandbox.writeSource(
+            "/workspace/project/wrangler.jsonc",
+            encoder.encode(JSON.stringify(config)),
+            deadline.deadlineMs,
+          );
+          await sandbox
+            .runCommand({
+              ...command(["rm", "-rf", "migrations"]),
+              deadlineMs: deadline.deadlineMs,
+            })
+            .then((result) =>
+              expect(result).toMatchObject({
+                kind: "result",
+                exit_code: 0,
+                execution_outcome: "completed",
+              }),
+            );
+          await sandbox.writeSource(
+            "/workspace/project/src/server/index.ts",
+            encoder.encode(`import { Hono } from "hono";
+const app = new Hono();
+app.get("/health", c => c.json({ status: "ok" }));
+app.get("/api/database", c => c.json({ status: "ok", count: 0 }));
+export default app;
+`),
             deadline.deadlineMs,
           );
         }
@@ -484,18 +522,20 @@ it.each(["retirement", "fallback"] as const)(
           "--store-dir",
           "/pnpm/store",
         ]);
-        await applyLocalD1Migrations(sandbox, deadline);
-        await run([
-          "pnpm",
-          "exec",
-          "wrangler",
-          "d1",
-          "execute",
-          "DB",
-          "--local",
-          `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
-          "--command=INSERT INTO notes (text) VALUES ('native checkpoint')",
-        ]);
+        if (databaseUsed) {
+          await applyLocalD1Migrations(sandbox, deadline);
+          await run([
+            "pnpm",
+            "exec",
+            "wrangler",
+            "d1",
+            "execute",
+            "DB",
+            "--local",
+            `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
+            "--command=INSERT INTO notes (text) VALUES ('native checkpoint')",
+          ]);
+        }
         await sandbox.writeFile(
           WorkspaceManager.preparedMarker,
           encoder.encode(
@@ -571,7 +611,10 @@ it.each(["retirement", "fallback"] as const)(
         const response = await sandbox.fetch(
           new Request("http://localhost:5173/api/database"),
         );
-        expect(await response.json()).toMatchObject({ status: "ok", count: 1 });
+        expect(await response.json()).toMatchObject({
+          status: "ok",
+          count: databaseUsed ? 1 : 0,
+        });
       });
       // The manual path supplied this durable source-operation identity. A trusted
       // caller can recover the lost whole-service response after physical loss.
@@ -587,26 +630,28 @@ it.each(["retirement", "fallback"] as const)(
           encoder.encode("automatic source"),
           deadline.deadlineMs,
         );
-        const mutation = await sandbox.runCommand({
-          ...command([
-            "pnpm",
-            "exec",
-            "wrangler",
-            "d1",
-            "execute",
-            "DB",
-            "--local",
-            `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
-            "--command=INSERT INTO notes (text) VALUES ('automatic checkpoint')",
-          ]),
-          deadlineMs: deadline.deadlineMs,
-        });
-        expect(mutation).toMatchObject({
-          kind: "result",
-          exit_code: 0,
-          timed_out: false,
-          execution_outcome: "completed",
-        });
+        if (databaseUsed) {
+          const mutation = await sandbox.runCommand({
+            ...command([
+              "pnpm",
+              "exec",
+              "wrangler",
+              "d1",
+              "execute",
+              "DB",
+              "--local",
+              `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
+              "--command=INSERT INTO notes (text) VALUES ('automatic checkpoint')",
+            ]),
+            deadlineMs: deadline.deadlineMs,
+          });
+          expect(mutation).toMatchObject({
+            kind: "result",
+            exit_code: 0,
+            timed_out: false,
+            execution_outcome: "completed",
+          });
+        }
       });
       await evictDurableObject(maintenance);
       await runInDurableObject(maintenance, async (instance, state) => {
@@ -700,6 +745,21 @@ it.each(["retirement", "fallback"] as const)(
         .where(eq(schema.developmentCheckpoints.projectId, id));
       expect(automaticRows).toHaveLength(2);
       expect(automaticRows.every((row) => row.status === "ready")).toBe(true);
+      if (!databaseUsed) {
+        expect(automaticRows.every((row) => row.snapshotId === null)).toBe(
+          true,
+        );
+        expect(
+          await db
+            .select()
+            .from(schema.developmentDbSnapshots)
+            .where(eq(schema.developmentDbSnapshots.projectId, id)),
+        ).toEqual([]);
+        expect((await env.DEVELOPMENT_DB_SNAPSHOTS.list()).objects).toEqual([]);
+      } else
+        expect(automaticRows.every((row) => row.snapshotId !== null)).toBe(
+          true,
+        );
       const [automaticProject] = await db
         .select()
         .from(schema.projects)
@@ -842,13 +902,39 @@ it.each(["retirement", "fallback"] as const)(
               )) ?? undefined,
             ),
           ).toBe("automatic source");
+          if (!databaseUsed) {
+            // Vite persists generic Worker resources, and its local explorer
+            // creates namespace alarm metadata even without bindings. Actual
+            // D1 database files must remain absent (exclude only that metadata).
+            const d1Files = await sandbox.runCommand({
+              ...command([
+                "sh",
+                "-c",
+                'if test -d "$1"; then find "$1" -type f -name "*.sqlite*" ! -name "metadata.sqlite" ! -name "metadata.sqlite-wal" ! -name "metadata.sqlite-shm" -print -quit; fi',
+                "fixture",
+                `${LOCAL_D1_PERSIST_PATH}/v3/d1`,
+              ]),
+              deadlineMs: deadline.deadlineMs,
+            });
+            expect(d1Files).toMatchObject({
+              kind: "result",
+              exit_code: 0,
+              execution_outcome: "completed",
+              timed_out: false,
+              truncated: false,
+              stdout: "",
+            });
+            expect(
+              await sandbox.exists("/workspace/project/migrations"),
+            ).toEqual({ exists: false });
+          }
           expect(
             await (
               await sandbox.fetch(
                 new Request("http://localhost:5173/api/database"),
               )
             ).json(),
-          ).toMatchObject({ status: "ok", count: 2 });
+          ).toMatchObject({ status: "ok", count: databaseUsed ? 2 : 0 });
         });
       await recover();
       if (mode === "fallback")

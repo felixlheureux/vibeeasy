@@ -45,7 +45,7 @@ export class DevelopmentDbRestoreService {
       sourceSha,
       (snapshotId) => this.snapshots.verify(projectId, snapshotId, deadline),
     );
-    if (!checkpoint) return;
+    if (!checkpoint || checkpoint.snapshotId === null) return;
     deadline?.ensureHeadroom();
     const staged = await this.snapshots.stageForImport(
       projectId,

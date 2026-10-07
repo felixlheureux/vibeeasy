@@ -36,6 +36,7 @@ const source = {
     sourceRef: "fixture-source",
     bootstrapAllowed: true,
   },
+  databaseEnabled: true,
   branch: "vibeeasy/dev",
 };
 const result = {
@@ -263,6 +264,7 @@ describe("Sandbox code intelligence adapter", () => {
       .spyOn(WorkspaceManager.prototype, "prepare")
       .mockResolvedValue({
         warm: true,
+        databaseUsed: false,
         devServerRestartRequired: false,
         container_ready_ms: 0,
         source_hydrate_ms: 0,

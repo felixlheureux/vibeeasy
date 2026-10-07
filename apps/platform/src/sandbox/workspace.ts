@@ -211,6 +211,7 @@ export class WorkspaceManager {
     } = {},
   ): Promise<{
     warm: boolean;
+    databaseUsed: boolean;
     devServerRestartRequired: boolean;
     container_ready_ms: number;
     source_hydrate_ms: number;
@@ -244,6 +245,7 @@ export class WorkspaceManager {
     if (prepared && !needsDependencies) {
       return {
         warm: true,
+        databaseUsed: Boolean(prepared.localD1Fingerprint),
         devServerRestartRequired: false,
         container_ready_ms: containerReadyMs,
         source_hydrate_ms: 0,
@@ -333,6 +335,14 @@ export class WorkspaceManager {
       }
     }
 
+    // Validate exact source before any DB reset/import/migration. Capability is
+    // trusted Project context; source only determines whether it is used.
+    const d1Fingerprint = needsDependencies
+      ? await localD1Fingerprint(sandbox, options.deadline)
+      : null;
+    if (d1Fingerprint && !spec.databaseEnabled)
+      throw new VibeEasyError("project.database_not_enabled");
+
     if (!prepared && options.restoreDevelopmentDb && spec.checkpoint) {
       const initialization = await sandbox.readFile(
         `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
@@ -360,9 +370,7 @@ export class WorkspaceManager {
         ? await computeDependencyFingerprint(sandbox, options.deadline)
         : prepared?.fingerprint);
 
-    let d1Fingerprint: string | null = null;
     if (needsDependencies) {
-      d1Fingerprint = await localD1Fingerprint(sandbox, options.deadline);
       if (prepared?.localD1Fingerprint !== (d1Fingerprint ?? undefined)) {
         options.onPhase?.("local_d1_migration");
         if (!devServerRestartRequired) {
@@ -387,6 +395,7 @@ export class WorkspaceManager {
     ) {
       return {
         warm: true,
+        databaseUsed: d1Fingerprint !== null,
         devServerRestartRequired,
         container_ready_ms: containerReadyMs,
         source_hydrate_ms: sourceHydrateMs,
@@ -409,6 +418,7 @@ export class WorkspaceManager {
       );
     return {
       warm: Boolean(prepared),
+      databaseUsed: d1Fingerprint !== null,
       devServerRestartRequired,
       container_ready_ms: containerReadyMs,
       source_hydrate_ms: sourceHydrateMs,
@@ -628,7 +638,7 @@ export class WorkspaceManager {
     }
     // A failed preparation may leave local D1 partially migrated. Keep the
     // server stopped until a later ensure converges it.
-    await this.prepare(sandbox, source, {
+    const preparation = await this.prepare(sandbox, source, {
       dependencies: true,
       deadline,
       restoreDevelopmentDb,
@@ -646,7 +656,7 @@ export class WorkspaceManager {
       message,
       deadline,
     );
-    return { commitSha, wasRunning };
+    return { commitSha, wasRunning, databaseUsed: preparation.databaseUsed };
   }
 
   async resumeAfterCheckpoint(

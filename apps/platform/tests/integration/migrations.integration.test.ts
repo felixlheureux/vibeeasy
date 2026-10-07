@@ -24,7 +24,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(14);
+    expect(migrations.rows[0]?.count).toBe(15);
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));
@@ -89,9 +89,10 @@ it("applies the committed baseline and production database/migration, release-in
       "development_source_backups",
     );
     const checkpointSourceColumns = await db.execute(
-      sql`select column_name, is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'development_checkpoints' and column_name in ('source_sha', 'source_backup_id') order by column_name`,
+      sql`select column_name, is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'development_checkpoints' and column_name in ('source_sha', 'source_backup_id', 'snapshot_id') order by column_name`,
     );
     expect(checkpointSourceColumns.rows).toEqual([
+      { column_name: "snapshot_id", is_nullable: "YES" },
       { column_name: "source_backup_id", is_nullable: "NO" },
     ]);
     const sourceForeignKey = await db.execute(

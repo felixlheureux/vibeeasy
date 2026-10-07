@@ -363,6 +363,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
               bootstrapAllowed: true,
             },
             branch: "vibeeasy/dev",
+            databaseEnabled: true,
           };
           await expect(
             nativePhase("lease.unknown_ensure", () =>

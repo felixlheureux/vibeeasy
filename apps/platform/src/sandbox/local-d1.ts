@@ -23,7 +23,10 @@ const configStat = fs.lstatSync(configPath);
 if (!configStat.isFile() || configStat.size > 131072) throw Error('runtime_config_too_large');
 const configText = fs.readFileSync(configPath, 'utf8');
   const parsed = ts.parseConfigFileTextToJson(configPath, configText);
-  if (parsed.error || !parsed.config || !Array.isArray(parsed.config.d1_databases)) throw Error('invalid_d1_config');
+  if (parsed.error || !parsed.config || typeof parsed.config !== 'object' || Array.isArray(parsed.config)) throw Error('invalid_d1_config');
+  if (!Object.hasOwn(parsed.config, 'd1_databases')) { process.stdout.write('none'); process.exit(0); }
+  if (!Array.isArray(parsed.config.d1_databases)) throw Error('invalid_d1_config');
+  if (parsed.config.d1_databases.length === 0) { process.stdout.write('none'); process.exit(0); }
   const bindings = parsed.config.d1_databases.filter((entry) => entry.binding === 'DB');
   if (parsed.config.d1_databases.length !== 1 || bindings.length !== 1 || parsed.config.d1_databases.some((entry) => entry.remote === true)) throw Error('unsafe_d1_binding');
   if (bindings[0].migrations_dir !== 'migrations') throw Error('unsupported_migrations_dir');

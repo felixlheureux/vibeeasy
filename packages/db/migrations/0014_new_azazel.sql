@@ -1,0 +1,1 @@
+ALTER TABLE "development_checkpoints" ALTER COLUMN "snapshot_id" DROP NOT NULL;

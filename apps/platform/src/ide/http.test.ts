@@ -30,6 +30,7 @@ vi.mock("./service.js", () => ({
   },
 }));
 
+import { VibeEasyError } from "../errors.js";
 import app from "../index.js";
 
 const projectId = formatProjectId("019a1234-5678-7000-8000-000000000001");
@@ -93,6 +94,23 @@ describe("workspace REST surface", () => {
         cwd: "/workspace/project",
       },
     ]);
+  });
+
+  it("projects the safe database-capability recovery error through REST", async () => {
+    mocks.checkpoint.mockRejectedValueOnce(
+      new VibeEasyError("project.database_not_enabled"),
+    );
+    const response = await request("/checkpoint", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "project.database_not_enabled",
+      retry: "after_user_action",
+      next_action: "enable_project_database",
+    });
   });
 
   it("requires authentication before calling the IDE service", async () => {

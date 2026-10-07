@@ -3,6 +3,7 @@ import type { AxRunSummary, AxScenario, AxScenarioResult } from "../types.js";
 import { ambiguousEditRecoveryScenario } from "./ambiguous-edit-recovery.js";
 import { avoidUnnecessaryWriteScenario } from "./avoid-unnecessary-write.js";
 import { boundedReadPaginationScenario } from "./bounded-read.js";
+import { databaseCapabilityRecoveryScenario } from "./database-capability-recovery.js";
 import { deploymentCancellationScenario } from "./deployment-cancellation.js";
 import { editCheckpointScenario } from "./edit-checkpoint.js";
 import { editExecTestScenario } from "./edit-exec-test.js";
@@ -32,6 +33,7 @@ export const BASELINE_SCENARIOS: readonly AxScenario[] = [
   multilineLiteralEditScenario,
   productionObservationScenario,
   deploymentCancellationScenario,
+  databaseCapabilityRecoveryScenario,
 ];
 
 export async function runScenario(

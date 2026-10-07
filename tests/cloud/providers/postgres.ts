@@ -99,6 +99,8 @@ export class PostgresFixture {
     });
     if (!checkpoint || checkpoint.projectId !== projectId)
       throw new Error("PROVIDER_ASSERTION: checkpoint ownership mismatch");
+    if (checkpoint.snapshotId === null)
+      throw new Error("PROVIDER_ASSERTION: expected a DB-backed checkpoint");
     const snapshot = await this.db.query.developmentDbSnapshots.findFirst({
       where: eq(schema.developmentDbSnapshots.id, checkpoint.snapshotId),
     });

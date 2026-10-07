@@ -10,6 +10,7 @@ const source = {
     sourceRef: "fixture-source",
     bootstrapAllowed: true,
   },
+  databaseEnabled: true,
   branch: "vibeeasy/dev",
 };
 

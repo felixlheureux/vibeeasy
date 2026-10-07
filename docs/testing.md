@@ -154,6 +154,18 @@ false template is fixture-owned catalog data using a supported retained artifact
 immutable UPDATE rejection remains enforced. This does not exercise optional
 workspace/deployment behavior or provider resources.
 
+Optional development DB proof uses the real checkpoint ledger/PostgreSQL for
+source-only manual and automatic finalization, null-aware lost-response inspection,
+no snapshot rows, ready-intent replay, DB-pair downgrade rejection and missing
+historical snapshot failure. Local source inspection executes the actual bounded
+Node/TypeScript detector against valid DB-free and malformed configurations.
+Preparation tests prove all four capability/source decisions before D1 side effects.
+The native DB lane extends the same physical retirement/recovery journey to disabled
+and enabled-but-unused Projects using source without bindings or migrations, while
+retaining DB-backed retirement/fallback regression. It checks snapshot rows/objects,
+exact restored source, absent application D1 SQLite files and actual generated-application readiness. The shared Vite persistence root can exist for non-D1 Worker resources. The pinned local explorer creates a D1 namespace with workerd alarm-scheduler `metadata.sqlite` files even without bindings; only those exact metadata filenames are excluded from the database-file check. AX checks canonical
+capability guidance without automatic retries or source rewriting.
+
 ## Local PostgreSQL
 
 Project admission and naming suites install trigger DDL while holding concurrent
@@ -291,7 +303,7 @@ AUTH Service Binding
 Hyperdrive binding through generated environment config
 ```
 
-New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later `templates/starter` changes; new versions require a new artifact and catalog descriptor. Cold hydration restores the exact current DirectoryBackup/R2 checkpoint and paired D1 snapshot; Projects without checkpoint history materialize their selected template. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. Development uses this internal-only source architecture and the clean database baseline; no legacy Project import or GitHub source fallback exists.
+New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later `templates/starter` changes; new versions require a new artifact and catalog descriptor. Cold hydration restores the exact current DirectoryBackup/R2 checkpoint and any explicitly paired D1 snapshot; Projects without checkpoint history materialize their selected template. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. Development uses this internal-only source architecture and the clean database baseline; no legacy Project import or GitHub source fallback exists.
 
 The Platform Worker projects local R2 bindings `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS` to `snapshots-local`. Deployed environments require the private OpenTofu-owned `snapshots-dev`/`snapshots-prd` bucket before Worker deployment. The source binding supports internal DirectoryBackup capture/reconciliation only; normal checkpoint and hydration callers have not migrated. No R2 credential or bucket mount is supplied to Project Sandboxes. Pinned Wrangler lacks `--persist-to` for `d1 export`; the snapshot adapter places a runtime-only Wrangler config beside a `.wrangler/state` link to the explicit Project local-D1 root, then exports with `--local`. The pinned-Wrangler integration test checks that execute, export, import, and Project isolation all use that same state.
 
@@ -650,7 +662,7 @@ The native fixture includes complete starter/D1 restore, semantic generation, na
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
-Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Active preview sockets/requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires a verified source+D1 pair and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; obtain release intent before calling it. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
+Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Active preview sockets/requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires verified source and any configured D1 snapshot and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; obtain release intent before calling it. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
 
 Deployment orchestration adds a migration that requires checkpoint-backed deployments
 and removes the unused deployment SHA column. A retained source-only legacy row causes

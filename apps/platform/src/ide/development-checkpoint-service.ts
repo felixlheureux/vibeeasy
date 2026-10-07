@@ -95,11 +95,17 @@ export class DevelopmentCheckpointService {
     // Capture consumes prepared local source; it does not select cold recovery.
     return this.coordinator.withProjectLease(projectId, async (lease) => {
       deadline.ensureHeadroom();
-      if (!this.snapshots || !this.sourceCapture)
+      if (!this.sourceCapture)
         throw new VibeEasyError("workspace.unavailable", {
-          cause: new Error("checkpoint_snapshot_capability_missing"),
+          cause: new Error("checkpoint_source_capability_missing"),
         });
-      const checkpointSnapshots = this.snapshots;
+      const requireSnapshots = () => {
+        if (!this.snapshots)
+          throw new VibeEasyError("workspace.unavailable", {
+            cause: new Error("checkpoint_snapshot_capability_missing"),
+          });
+        return this.snapshots;
+      };
       const checkpointSource = this.sourceCapture;
       // Observe whole-intent truth before touching runtime or creating artifacts.
       const existing = await this.ledger.inspectIntent(projectId, operationId);
@@ -154,6 +160,12 @@ export class DevelopmentCheckpointService {
         message,
         deadline,
       );
+      if (typeof prepared.databaseUsed !== "boolean")
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("checkpoint_database_usage_unknown"),
+        });
+      if (prepared.databaseUsed && !source.databaseEnabled)
+        throw new VibeEasyError("project.database_not_enabled");
       let failure: unknown;
       let result: CheckpointCompletion | undefined;
       let finalized = false;
@@ -249,26 +261,35 @@ export class DevelopmentCheckpointService {
           prepared.commitSha,
           deadline,
         );
-        const snapshot = existing
-          ? { id: existing.checkpoint.snapshotId }
-          : await lease.effect("durable", () =>
-              checkpointSnapshots.create(projectId, deadline),
-            );
+        // The source detector ran under quiescence in preparation. Null is an
+        // explicit source-only identity, never a fallback for a failed export.
+        if (
+          existing &&
+          (existing.checkpoint.snapshotId !== null) !== prepared.databaseUsed
+        )
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("checkpoint_database_identity_mismatch"),
+          });
+        const snapshotId = existing
+          ? existing.checkpoint.snapshotId
+          : prepared.databaseUsed
+            ? (
+                await lease.effect("durable", () =>
+                  requireSnapshots().create(projectId, deadline),
+                )
+              ).id
+            : null;
         deadline.ensureHeadroom();
-        await this.snapshots.verify(projectId, snapshot.id, deadline);
+        if (snapshotId !== null)
+          await requireSnapshots().verify(projectId, snapshotId, deadline);
         deadline.ensureHeadroom();
         const staged =
           existing?.checkpoint ??
           (await lease.effect(
             "durable",
             () =>
-              this.ledger.stage(
-                projectId,
-                backup.id,
-                snapshot.id,
-                input.reason,
-              ),
-            () => this.ledger.inspectStaged(projectId, backup.id, snapshot.id),
+              this.ledger.stage(projectId, backup.id, snapshotId, input.reason),
+            () => this.ledger.inspectStaged(projectId, backup.id, snapshotId),
           ));
         await checkpointSource.backups.verify(
           projectId,
@@ -282,7 +303,8 @@ export class DevelopmentCheckpointService {
           deadline,
         );
         deadline.ensureHeadroom();
-        await this.snapshots.verify(projectId, snapshot.id, deadline);
+        if (snapshotId !== null)
+          await requireSnapshots().verify(projectId, snapshotId, deadline);
         try {
           deadline.ensureHeadroom();
           await lease.effect(

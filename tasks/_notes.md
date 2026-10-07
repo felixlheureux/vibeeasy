@@ -2,17 +2,15 @@
 
 We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid.
 
-We need to rework provider MCP connection, for exemple chagopt changed how to add a custom MCP server this week.
+We need to rework provider MCP connection, for example chagpt changed how to add a custom MCP server this week.
 
 We need to keep track of which llm had MCP connection and be able to manage that in the dashboard.
 
-add a website starter. probably a static site using react, nextjs, or astro. the starter should include a basic landing page, about page, contact page, and a blog section. it should also have a responsive design and be optimized for SEO. and a simple backend for form submissions and email notifications. the dash will eventually able to show form submissions.
-
-add basic starter.
-
-add game starter. maybe use babylonjs or simple 2d engine. TBD.
+Website starter submission forms data in the dashboard.
 
 consider VibeEasy SDK as a standalone product, for sure emails, maybe jobs, maybe payments, maybe notifications.
+
+file upload for apps, website, etc. this could be in the SDK.
 
 add cron job starter.
 
@@ -21,3 +19,7 @@ Add logo and favicon input in the dashboard.
 Agent upload image MCP.
 
 In app secrets for external services.
+
+Download source code button in the dashboard.
+
+The preview button for full page is ambiguous since its clickable when the preview is not available. It should be disabled when the preview is not available. And its not clear what it does.

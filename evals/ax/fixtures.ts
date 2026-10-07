@@ -88,6 +88,7 @@ export class FixtureWorkspaceRuntime
     [];
   public commandsRun: string[][] = [];
   public nextExecTimedOut = false;
+  public nextEnsureDatabaseNotEnabled = false;
 
   constructor(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES) {
     this.reset(initialFiles);
@@ -100,6 +101,7 @@ export class FixtureWorkspaceRuntime
     this.checkpoints = [];
     this.commandsRun = [];
     this.nextExecTimedOut = false;
+    this.nextEnsureDatabaseNotEnabled = false;
     const encoder = new TextEncoder();
     for (const [path, content] of Object.entries(initialFiles)) {
       this.files.set(normalizePath(path), encoder.encode(content));
@@ -137,6 +139,10 @@ export class FixtureWorkspaceRuntime
     _projectId: string,
     _source: WorkspaceSource,
   ): Promise<WorkspaceState> {
+    if (this.nextEnsureDatabaseNotEnabled) {
+      this.nextEnsureDatabaseNotEnabled = false;
+      throw new VibeEasyError("project.database_not_enabled");
+    }
     return this.inspect(_projectId);
   }
 
@@ -144,10 +150,14 @@ export class FixtureWorkspaceRuntime
     _projectId: string,
     source: WorkspaceSource,
     message?: string,
-  ): Promise<{ commitSha: string; wasRunning: boolean }> {
+  ): Promise<{
+    commitSha: string;
+    wasRunning: boolean;
+    databaseUsed: boolean;
+  }> {
     const sha = "a".repeat(40);
     this.preparedCheckpoint = { message, sha, branch: source.branch };
-    return { commitSha: sha, wasRunning: true };
+    return { commitSha: sha, wasRunning: true, databaseUsed: true };
   }
 
   async captureSource(_projectId: string, operationId: string) {

@@ -248,6 +248,7 @@ async function createTestServices(options?: {
     prepareLocalCheckpoint: vi.fn(async () => ({
       commitSha: "a".repeat(40),
       wasRunning: false,
+      databaseUsed: true,
     })),
     resumeAfterCheckpoint: vi.fn(async () => {}),
     prepare: vi.fn(async () => ({

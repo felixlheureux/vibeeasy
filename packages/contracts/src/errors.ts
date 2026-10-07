@@ -27,6 +27,7 @@ export const NextActionSchema = z.enum([
   "inspect_workspace_before_retry",
   "inspect_source_before_retry",
   "ensure_workspace",
+  "enable_project_database",
 ]);
 export type NextAction = z.infer<typeof NextActionSchema>;
 
@@ -118,6 +119,16 @@ export const errors = {
     status: 409,
     retry: "after_user_action",
     reporting: "expected",
+  },
+  "project.database_not_enabled": {
+    cause: "forbidden",
+    title: "Project database is not enabled",
+    detail:
+      "Enable the Project database capability before using database-backed source.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
+    next_action: "enable_project_database",
   },
   "project.provisioning": {
     cause: "forbidden",
