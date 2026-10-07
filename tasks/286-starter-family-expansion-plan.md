@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Priority:** P0 — execute after Task 285 and before the late Task 37 API audit.
+**Priority:** P0 — execute after App authentication Tasks 303–310 and Task 311, before the late Task 37 API audit.
 
 ## Outcome
 
