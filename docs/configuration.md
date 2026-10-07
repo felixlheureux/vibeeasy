@@ -209,6 +209,8 @@ Auth's native OAuth form ingress owns a fixed 64 KiB encoded-body safety cap in 
 
 Dashboard credential requests use the canonical encoded byte cap and credential schemas in `packages/contracts/src/auth.ts` at both BFF and facade ingress. Host-only HttpOnly Path=/ cookie projection, Secure on HTTPS, same-origin mutation checks and bodyless browser success are fixed security invariants, not runtime toggles. No dashboard continuation nonce, TTL or token policy exists.
 
+Security requests reuse the same encoded credential-body cap. `ControlPanelChangePasswordSchema` bounds current/new strings to 128 characters, matching pinned Better Auth's default ceiling, and composes the canonical signup minimum for the new password. Password bytes are not normalized. The strict fieldless revocation schema rejects caller-supplied session selectors. These are public/security bounds, with no new runtime settings or environment projection.
+
 Auth/dashboard Wrangler configuration disables automatic invocation logs because their messages include request URLs with continuation correlations. Dashboard deployment retains custom logs; Platform's query-free structured telemetry remains unchanged. Operator tails must strip queries/cookies/bodies before reporting or recording. Do not enable raw URL invocation logs as a troubleshooting shortcut.
 
 Keep these fixed unless a deliberate architecture/security task changes them:

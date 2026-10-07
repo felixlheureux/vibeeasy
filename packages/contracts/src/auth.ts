@@ -24,6 +24,19 @@ export const ControlPanelSignUpSchema = ControlPanelSignInSchema.extend({
   password: z.string().min(8, "Must be at least 8 characters long."),
 });
 
+/** Better Auth's configured default ceiling; password bytes are never normalized. */
+export const ControlPanelChangePasswordSchema = z
+  .object({
+    current_password: ControlPanelSignInSchema.shape.password.max(128),
+    new_password: ControlPanelSignUpSchema.shape.password.max(128),
+  })
+  .strict();
+export type ControlPanelChangePasswordInput = z.input<
+  typeof ControlPanelChangePasswordSchema
+>;
+
+export const ControlPanelRevokeOtherSessionsSchema = z.object({}).strict();
+
 /** Fieldless session revocation still has bounded, explicit JSON framing. */
 export const SessionSignOutSchema = z.object({}).strict();
 

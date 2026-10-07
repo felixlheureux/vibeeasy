@@ -543,7 +543,9 @@ it("moves persisted Light/Dark/System appearance into account settings", async (
   await userEvent.click(
     await screen.findByRole("button", { name: "Account", exact: true }),
   );
-  expect(screen.queryByRole("menuitem", { name: "Security" })).toBeNull();
+  expect(
+    await screen.findByRole("menuitem", { name: "Security" }),
+  ).toBeTruthy();
   await userEvent.click(
     await screen.findByRole("menuitem", { name: "Appearance" }),
   );

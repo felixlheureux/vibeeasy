@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ControlPanelAccountSchema,
+  ControlPanelChangePasswordSchema,
   ControlPanelIdentitySchema,
+  ControlPanelRevokeOtherSessionsSchema,
   ControlPanelSignInSchema,
   SessionSignInSchema,
 } from "./auth.js";
@@ -65,4 +67,28 @@ it("keeps account projection separate from minimal identity", () => {
       email: "person@example.com",
     }),
   ).toEqual({ authenticated: true, accountScope: "a".repeat(64) });
+});
+
+it("bounds security inputs and preserves the canonical signup password policy", () => {
+  const input = {
+    current_password: " old bytes ",
+    new_password: " new bytes ",
+  };
+  expect(ControlPanelChangePasswordSchema.parse(input)).toEqual(input);
+  for (const value of [
+    { ...input, current_password: "" },
+    { ...input, current_password: "x".repeat(129) },
+    { ...input, new_password: "short" },
+    { ...input, new_password: "x".repeat(129) },
+    { ...input, confirm_password: input.new_password },
+    { ...input, revokeOtherSessions: false },
+  ])
+    expect(ControlPanelChangePasswordSchema.safeParse(value).success).toBe(
+      false,
+    );
+  expect(ControlPanelRevokeOtherSessionsSchema.parse({})).toEqual({});
+  expect(
+    ControlPanelRevokeOtherSessionsSchema.safeParse({ token: "private" })
+      .success,
+  ).toBe(false);
 });

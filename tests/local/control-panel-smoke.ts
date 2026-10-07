@@ -17,6 +17,7 @@ import { eq, inArray } from "drizzle-orm";
 import { promptRecipes } from "../../apps/control-panel/src/features/getting-started/guides.js";
 import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
+import { reviewAccountSecurity } from "./account-security.js";
 import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
 import { reviewWorkingAppHmr } from "./working-app-hmr.js";
 
@@ -260,7 +261,7 @@ async function reviewAccount(page: Page, expectedEmail: string) {
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(
     page.getByRole("menuitem", { name: "Security", exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await page.getByRole("menuitem", { name: "Account", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${dashboardUrl}/account`);
@@ -974,6 +975,7 @@ try {
     0,
   );
   await reviewAccount(page, email);
+  await reviewAccountSecurity(page, browser, dashboardUrl, email, password);
   await reviewDashboardAppearance(page);
   await reviewOnboarding(page);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {

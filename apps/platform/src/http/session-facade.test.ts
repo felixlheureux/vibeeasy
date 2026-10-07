@@ -222,3 +222,148 @@ describe("session facade unit logic", () => {
     expect(calledUrl.pathname).toBe("/api/auth/get-session");
   });
 });
+
+describe("account security facade", () => {
+  const body = { current_password: " old bytes ", new_password: " new bytes " };
+  const origin = "http://localhost";
+  const request = (
+    _operation: string,
+    input: unknown = body,
+    extra: Record<string, string> = {},
+  ) => ({
+    method: "POST",
+    headers: {
+      Origin: origin,
+      "Content-Type": "application/json",
+      Cookie: "session=private",
+      ...extra,
+    },
+    body: JSON.stringify(input),
+  });
+  it("translates exact password bytes and mandatory revocation, discarding Auth body/headers", async () => {
+    const fetch = vi.fn(async (_req: Request) =>
+      Response.json(
+        { token: "never-public", user: { email: "private" } },
+        {
+          headers: {
+            "Set-Cookie": "session=rotated; Path=/; HttpOnly",
+            "X-Provider": "private",
+          },
+        },
+      ),
+    );
+    const response = await createSessionFacade().request(
+      "/change-password",
+      request("change-password", body, {
+        Authorization: "Bearer ignored",
+        "X-Actor": "ignored",
+      }),
+      { AUTH: { fetch } },
+    );
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+    expect(response.headers.get("Set-Cookie")).toContain("rotated");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const upstream = fetch.mock.calls[0]?.[0];
+    expect(upstream?.url).toBe(
+      "http://localhost:8788/api/auth/change-password",
+    );
+    expect(upstream?.headers.get("Cookie")).toBe("session=private");
+    expect(upstream?.headers.get("Authorization")).toBeNull();
+    expect(upstream?.headers.get("X-Actor")).toBeNull();
+    expect(await upstream?.json()).toEqual({
+      currentPassword: body.current_password,
+      newPassword: body.new_password,
+      revokeOtherSessions: true,
+    });
+  });
+  it("accepts cookie-free other-session revocation without exposing session tokens", async () => {
+    const fetch = vi.fn(async (_req: Request) =>
+      Response.json({ status: true }),
+    );
+    const response = await createSessionFacade().request(
+      "/revoke-other-sessions",
+      request("revoke-other-sessions", {}),
+      { AUTH: { fetch } },
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect(fetch.mock.calls[0]?.[0].url).toContain(
+      "/api/auth/revoke-other-sessions",
+    );
+    expect(await fetch.mock.calls[0]?.[0].json()).toEqual({});
+  });
+  it("rejects missing/foreign Origin, same-site preview, missing session and invalid framing before Auth", async () => {
+    const fetch = vi.fn();
+    for (const operation of ["change-password", "revoke-other-sessions"]) {
+      const input = operation === "change-password" ? body : {};
+      for (const [headers, status] of [
+        [{ Origin: "" }, 403],
+        [{ Origin: "https://preview.vibeeasy.dev" }, 403],
+        [{ "Sec-Fetch-Site": "same-site" }, 403],
+        [{ Cookie: "" }, 401],
+        [{ "Content-Type": "text/plain" }, 400],
+      ] as const) {
+        const response = await createSessionFacade().request(
+          `/${operation}`,
+          request(operation, input, headers),
+          { AUTH: { fetch } },
+        );
+        expect(response.status).toBe(status);
+      }
+      const invalid = await createSessionFacade().request(
+        `/${operation}`,
+        request(operation, { ...input, token: "private" }),
+        { AUTH: { fetch } },
+      );
+      expect(invalid.status).toBe(400);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("keeps invalid current password safe and fails closed on invalid sessions", async () => {
+    for (const [status, expected] of [
+      [400, 400],
+      [401, 401],
+      [403, 401],
+    ] as const) {
+      const fetch = vi.fn(
+        async () => new Response("secret password/provider body", { status }),
+      );
+      const response = await createSessionFacade().request(
+        "/change-password",
+        request("change-password"),
+        { AUTH: { fetch } },
+      );
+      expect(response.status).toBe(expected);
+      expect(await response.text()).not.toContain("secret");
+    }
+  });
+  it("makes a lost response/missing rotated cookie unknown without retaining credential-bearing causes or replay", async () => {
+    for (const fetch of [
+      vi.fn(async () => {
+        throw new Error(body.current_password);
+      }),
+      vi.fn(async () => Response.json({ token: "private" })),
+    ]) {
+      const app = createSessionFacade();
+      let captured: Error | undefined;
+      app.onError((error) => {
+        captured = error;
+        return new Response(null, { status: 503 });
+      });
+      const response = await app.request(
+        "/change-password",
+        request("change-password"),
+        { AUTH: { fetch } },
+      );
+      expect(response.status).toBe(503);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(captured?.cause).toBeInstanceOf(Error);
+      expect(String(captured?.cause)).not.toContain(body.current_password);
+      expect(captured).toMatchObject({
+        code: "auth.outcome_unknown",
+        definition: { retry: "inspect_first" },
+      });
+    }
+  });
+});

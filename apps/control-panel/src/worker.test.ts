@@ -522,3 +522,144 @@ describe("dashboard account read adapter", () => {
     expect(await response.text()).not.toContain("person@example.com");
   });
 });
+
+describe("dashboard security transport", () => {
+  const password = {
+    current_password: " old bytes ",
+    new_password: " new bytes ",
+  };
+  const securityRequest = (
+    operation: string,
+    input: unknown,
+    extra: Record<string, string> = {},
+  ) =>
+    new Request(`${dashboard}/api/account/${operation}`, {
+      method: "POST",
+      headers: {
+        Origin: dashboard,
+        "Content-Type": "application/json",
+        Cookie: "session=private",
+        ...extra,
+      },
+      body: JSON.stringify(input),
+    });
+  it("maps only exact operations and projects rotation or cookie-free success", async () => {
+    for (const [operation, input] of [
+      ["change-password", password],
+      ["revoke-other-sessions", {}],
+    ] as const) {
+      const { env, fetch } = environment(
+        () =>
+          new Response(null, {
+            status: 204,
+            headers:
+              operation === "change-password" ? { "Set-Cookie": cookie } : {},
+          }),
+      );
+      const response = await handleControlPanel(
+        securityRequest(operation, input, {
+          Authorization: "Bearer ignored",
+          "X-Actor": "ignored",
+        }),
+        env,
+      );
+      expect(response.status).toBe(204);
+      expect(await response.text()).toBe("");
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      const upstream = fetch.mock.calls[0]?.[0];
+      expect(upstream?.url).toBe(
+        `https://api-dev.vibeeasy.dev/session/${operation}`,
+      );
+      expect(upstream?.headers.get("Origin")).toBe(
+        "https://api-dev.vibeeasy.dev",
+      );
+      expect(upstream?.headers.get("Authorization")).toBeNull();
+      expect(upstream?.headers.get("X-Actor")).toBeNull();
+      expect(await upstream?.json()).toEqual(input);
+    }
+  });
+  it("rejects forged origins/headers, malformed credentials and arbitrary session selectors before Platform", async () => {
+    const { env, fetch } = environment(
+      () => new Response(null, { status: 204 }),
+    );
+    for (const operation of ["change-password", "revoke-other-sessions"]) {
+      const input = operation === "change-password" ? password : {};
+      for (const extra of [
+        { Origin: "https://evil.example" },
+        {
+          Origin: "https://prj-example.preview.vibeeasy.dev",
+          "Sec-Fetch-Site": "same-site",
+        },
+        { "Sec-Fetch-Site": "cross-site" },
+      ]) {
+        expect(
+          (
+            await handleControlPanel(
+              securityRequest(operation, input, extra),
+              env,
+            )
+          ).status,
+        ).toBe(403);
+      }
+      expect(
+        (
+          await handleControlPanel(
+            securityRequest(operation, { ...input, token: "private" }),
+            env,
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await handleControlPanel(
+            new Request(`${dashboard}/api/account/${operation}`),
+            env,
+          )
+        ).status,
+      ).toBe(404);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("redacts rejection bodies and preserves password validation separately from session expiry", async () => {
+    for (const [status, expected] of [
+      [400, 400],
+      [401, 401],
+      [500, 503],
+    ] as const) {
+      const { env } = environment(
+        () => new Response("credential/session secret", { status }),
+      );
+      const response = await handleControlPanel(
+        securityRequest("change-password", password),
+        env,
+      );
+      expect(response.status).toBe(expected);
+      const body = await response.text();
+      expect(body).not.toContain("secret");
+      if (status === 500)
+        expect(JSON.parse(body)).toMatchObject({
+          code: "auth.outcome_unknown",
+          retry: "inspect_first",
+        });
+    }
+    for (const headers of [
+      {},
+      {
+        "Set-Cookie":
+          "session=private; Domain=.vibeeasy.dev; HttpOnly; Path=/; Secure; SameSite=Lax",
+      },
+    ]) {
+      const { env } = environment(
+        () => new Response(null, { status: 204, headers }),
+      );
+      expect(
+        (
+          await handleControlPanel(
+            securityRequest("change-password", password),
+            env,
+          )
+        ).status,
+      ).toBe(503);
+    }
+  });
+});

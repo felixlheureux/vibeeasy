@@ -1,6 +1,8 @@
 import {
   ControlPanelAccountSchema,
+  ControlPanelChangePasswordSchema,
   ControlPanelIdentitySchema,
+  ControlPanelRevokeOtherSessionsSchema,
   ControlPanelSignInSchema,
   ControlPanelSignUpSchema,
   DeploymentIdSchema,
@@ -23,6 +25,7 @@ function problem(
     | "auth.required"
     | "auth.insufficient_scope"
     | "auth.unavailable"
+    | "auth.outcome_unknown"
     | "request.validation_failed",
 ): Response {
   const definition = errors[code];
@@ -34,7 +37,7 @@ function problem(
       title: definition.title,
       detail: definition.detail,
       retry: definition.retry,
-      ...(definition.next_action
+      ...("next_action" in definition
         ? { next_action: definition.next_action }
         : {}),
     },
@@ -182,46 +185,90 @@ export async function handleControlPanel(
     return new Response("Not Found", { status: 404 });
   const operation = incoming.pathname.slice("/api/".length);
   if (
-    ["sign-in", "sign-up", "sign-out"].includes(operation) &&
+    [
+      "sign-in",
+      "sign-up",
+      "sign-out",
+      "account/change-password",
+      "account/revoke-other-sessions",
+    ].includes(operation) &&
     incoming.pathname.startsWith("/api/") &&
     request.method === "POST"
   ) {
     if (!originMatches(request, dashboard))
       return new Response("Forbidden", { status: 403, headers: noStore });
     const schema =
-      operation === "sign-out"
-        ? SessionSignOutSchema
-        : operation === "sign-up"
-          ? ControlPanelSignUpSchema
-          : ControlPanelSignInSchema;
-    const parsed = schema.safeParse(await credentialBody(request));
+      operation === "account/change-password"
+        ? ControlPanelChangePasswordSchema
+        : operation === "account/revoke-other-sessions"
+          ? ControlPanelRevokeOtherSessionsSchema
+          : operation === "sign-out"
+            ? SessionSignOutSchema
+            : operation === "sign-up"
+              ? ControlPanelSignUpSchema
+              : ControlPanelSignInSchema;
+    const parsed = schema.safeParse(
+      await credentialBody(request).catch(() => null),
+    );
     if (!parsed.success) return problem("request.validation_failed");
     const input = parsed.data;
     const headers = new Headers({ "Content-Type": "application/json" });
+    headers.set("Origin", new URL(env.PLATFORM_URL).origin);
+    headers.set("Sec-Fetch-Site", "same-origin");
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
     try {
       const result = await env.PLATFORM.fetch(
-        upstreamRequest(env, `/session/${operation}`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify(input),
-        }),
+        upstreamRequest(
+          env,
+          `/session/${operation.replace(/^account\//, "")}`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify(input),
+          },
+        ),
       );
       await result.body?.cancel();
+      if (
+        operation.startsWith("account/") &&
+        result.ok &&
+        result.status !== 204
+      )
+        return problem("auth.outcome_unknown");
       if (!result.ok)
         return problem(
-          result.status >= 500 ? "auth.unavailable" : "auth.required",
+          operation.startsWith("account/") && result.status === 400
+            ? "request.validation_failed"
+            : result.status >= 500 ||
+                (operation.startsWith("account/") &&
+                  ![401, 403].includes(result.status))
+              ? operation.startsWith("account/")
+                ? "auth.outcome_unknown"
+                : "auth.unavailable"
+              : "auth.required",
         );
       const responseHeaders = copyHostOnlyCookies(
         result,
         dashboard.protocol === "https:",
       );
-      if (!responseHeaders?.has("Set-Cookie"))
-        return problem("auth.unavailable");
+      if (
+        !responseHeaders ||
+        (operation !== "account/revoke-other-sessions" &&
+          !responseHeaders.has("Set-Cookie"))
+      )
+        return problem(
+          operation.startsWith("account/")
+            ? "auth.outcome_unknown"
+            : "auth.unavailable",
+        );
       return new Response(null, { status: 204, headers: responseHeaders });
     } catch {
-      return problem("auth.unavailable");
+      return problem(
+        operation.startsWith("account/")
+          ? "auth.outcome_unknown"
+          : "auth.unavailable",
+      );
     }
   }
   const projectMatch =

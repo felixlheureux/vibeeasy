@@ -232,6 +232,15 @@ export const errors = {
     reporting: "reportable",
     next_action: "retry_with_backoff",
   },
+  "auth.outcome_unknown": {
+    cause: "required",
+    title: "Account security outcome unknown",
+    detail:
+      "The account security change could not be confirmed. Check your session before taking further action; do not blindly repeat a password change.",
+    status: 503,
+    retry: "inspect_first",
+    reporting: "reportable",
+  },
   "execution.failed": {
     cause: "forbidden",
     title: "Command failed",

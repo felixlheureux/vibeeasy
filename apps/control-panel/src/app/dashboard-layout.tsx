@@ -53,6 +53,9 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       <DropdownMenuItem render={<Link to="/account" />}>
         Account
       </DropdownMenuItem>
+      <DropdownMenuItem render={<Link to="/account/security" />}>
+        Security
+      </DropdownMenuItem>
       <DropdownMenuItem render={<Link to="/account/appearance" />}>
         Appearance
       </DropdownMenuItem>
@@ -79,11 +82,13 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     <h1 id="page-title" className="text-base font-medium">
       {pathname === "/account/appearance"
         ? "Appearance"
-        : pathname === "/account"
-          ? "Account"
-          : help
-            ? "Guide"
-            : "Projects"}
+        : pathname === "/account/security"
+          ? "Security"
+          : pathname === "/account"
+            ? "Account"
+            : help
+              ? "Guide"
+              : "Projects"}
     </h1>
   );
   return (

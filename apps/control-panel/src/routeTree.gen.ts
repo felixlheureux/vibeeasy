@@ -17,6 +17,7 @@ import { Route as DashboardGettingStartedRouteImport } from './routes/_dashboard
 import { Route as DashboardGuideRouteImport } from './routes/_dashboard.guide'
 import { Route as DashboardAccountIndexRouteImport } from './routes/_dashboard.account.index'
 import { Route as DashboardAccountAppearanceRouteImport } from './routes/_dashboard.account.appearance'
+import { Route as DashboardAccountSecurityRouteImport } from './routes/_dashboard.account.security'
 import { Route as DashboardProjectsProjectIdRouteImport } from './routes/_dashboard.projects.$projectId'
 import { Route as DashboardProjectsProjectIdIndexRouteImport } from './routes/_dashboard.projects.$projectId.index'
 import { Route as DashboardProjectsProjectIdAppRouteImport } from './routes/_dashboard.projects.$projectId.app'
@@ -63,6 +64,12 @@ const DashboardAccountAppearanceRoute =
     path: '/appearance',
     getParentRoute: () => DashboardAccountRoute,
   } as any)
+const DashboardAccountSecurityRoute =
+  DashboardAccountSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => DashboardAccountRoute,
+  } as any)
 const DashboardProjectsProjectIdRoute =
   DashboardProjectsProjectIdRouteImport.update({
     id: '/projects/$projectId',
@@ -101,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/getting-started': typeof DashboardGettingStartedRoute
   '/guide': typeof DashboardGuideRoute
   '/account/appearance': typeof DashboardAccountAppearanceRoute
+  '/account/security': typeof DashboardAccountSecurityRoute
   '/projects/$projectId': typeof DashboardProjectsProjectIdRouteWithChildren
   '/account/': typeof DashboardAccountIndexRoute
   '/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
@@ -114,6 +122,7 @@ export interface FileRoutesByTo {
   '/guide': typeof DashboardGuideRoute
   '/': typeof DashboardIndexRoute
   '/account/appearance': typeof DashboardAccountAppearanceRoute
+  '/account/security': typeof DashboardAccountSecurityRoute
   '/account': typeof DashboardAccountIndexRoute
   '/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
   '/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
@@ -129,6 +138,7 @@ export interface FileRoutesById {
   '/_dashboard/guide': typeof DashboardGuideRoute
   '/_dashboard/': typeof DashboardIndexRoute
   '/_dashboard/account/appearance': typeof DashboardAccountAppearanceRoute
+  '/_dashboard/account/security': typeof DashboardAccountSecurityRoute
   '/_dashboard/projects/$projectId': typeof DashboardProjectsProjectIdRouteWithChildren
   '/_dashboard/account/': typeof DashboardAccountIndexRoute
   '/_dashboard/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
     | '/getting-started'
     | '/guide'
     | '/account/appearance'
+    | '/account/security'
     | '/projects/$projectId'
     | '/account/'
     | '/projects/$projectId/app'
@@ -158,6 +169,7 @@ export interface FileRouteTypes {
     | '/guide'
     | '/'
     | '/account/appearance'
+    | '/account/security'
     | '/account'
     | '/projects/$projectId/app'
     | '/projects/$projectId/deployments'
@@ -172,6 +184,7 @@ export interface FileRouteTypes {
     | '/_dashboard/guide'
     | '/_dashboard/'
     | '/_dashboard/account/appearance'
+    | '/_dashboard/account/security'
     | '/_dashboard/projects/$projectId'
     | '/_dashboard/account/'
     | '/_dashboard/projects/$projectId/app'
@@ -243,6 +256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAccountAppearanceRouteImport
       parentRoute: typeof DashboardAccountRoute
     }
+    '/_dashboard/account/security': {
+      id: '/_dashboard/account/security'
+      path: '/security'
+      fullPath: '/account/security'
+      preLoaderRoute: typeof DashboardAccountSecurityRouteImport
+      parentRoute: typeof DashboardAccountRoute
+    }
     '/_dashboard/projects/$projectId': {
       id: '/_dashboard/projects/$projectId'
       path: '/projects/$projectId'
@@ -283,11 +303,13 @@ declare module '@tanstack/react-router' {
 
 interface DashboardAccountRouteChildren {
   DashboardAccountAppearanceRoute: typeof DashboardAccountAppearanceRoute
+  DashboardAccountSecurityRoute: typeof DashboardAccountSecurityRoute
   DashboardAccountIndexRoute: typeof DashboardAccountIndexRoute
 }
 
 const DashboardAccountRouteChildren: DashboardAccountRouteChildren = {
   DashboardAccountAppearanceRoute: DashboardAccountAppearanceRoute,
+  DashboardAccountSecurityRoute: DashboardAccountSecurityRoute,
   DashboardAccountIndexRoute: DashboardAccountIndexRoute,
 }
 

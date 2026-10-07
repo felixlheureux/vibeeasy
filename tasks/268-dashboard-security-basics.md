@@ -1,6 +1,6 @@
 # Task 268 — Dashboard Security Basics
 
-**Status:** Queued — execute after Task 267.
+**Status:** Complete — 2026-10-06.
 
 **Priority:** P0 — closed-beta account security.
 
@@ -392,15 +392,15 @@ git diff --check
 
 # Acceptance criteria
 
-- [ ] /account/security exists and is discoverable from Account navigation;
-- [ ] password change uses TanStack Form and canonical validation;
-- [ ] known password success revokes other sessions and preserves current session;
-- [ ] unknown password outcome is never auto-retried or reported as success;
-- [ ] explicit sign-out-other-sessions works and is convergent;
-- [ ] same-origin/session security boundaries remain intact;
-- [ ] credentials/session tokens never enter logs/browser state/telemetry;
-- [ ] 2FA/email-change/session-list/account-delete remain absent;
-- [ ] real local browser/auth proof and full gates pass.
+- [x] /account/security exists and is discoverable from Account navigation;
+- [x] password change uses TanStack Form and canonical validation;
+- [x] known password success revokes other sessions and preserves current session;
+- [x] unknown password outcome is never auto-retried or reported as success;
+- [x] explicit sign-out-other-sessions works and is convergent;
+- [x] same-origin/session security boundaries remain intact;
+- [x] credentials/session tokens never enter logs/browser state/telemetry;
+- [x] 2FA/email-change/session-list/account-delete remain absent;
+- [x] real local browser/auth proof and full gates pass.
 
 # Stop condition
 
@@ -440,3 +440,36 @@ Follow-ups intentionally not done:
 - email change
 - session list
 ~~~
+
+## Completion — 2026-10-06
+
+Implemented: `/account/security`, compact Password/Sessions sections, Account-menu discovery and exact account-local navigation. Existing dashboard → BFF → Platform facade → Auth/Better Auth remains authoritative. No Auth schema/plugin/version changes.
+
+Better Auth version/API research: Checked current official [users/accounts](https://better-auth.com/docs/concepts/users-accounts), [session management](https://better-auth.com/docs/concepts/session-management) and [release notes](https://github.com/better-auth/better-auth/releases), plus installed Better Auth 1.7.7 source. The pinned change-password operation updates the credential, deletes old sessions and issues a new session cookie when `revokeOtherSessions=true`; forwarding that cookie preserves the submitting browser's usable session. Standalone revocation excludes the current session. Reviewed current Cloudflare [Worker best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/), [HTTP service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/) and authoritative Worker types. Local runtime behavior is observed proof, not hosted acceptance.
+
+Contracts: Strict canonical password/revocation inputs reject extra fields and arbitrary session selectors. New-password validation composes the existing signup minimum; current/new strings have the pinned 128-character ceiling without normalization. Confirmation is UI-only.
+
+Password behavior: TanStack Form owns transient values, confirmation and validation. Single submission disables duplicate/overlapping security actions. Password change sends mandatory other-session revocation, clears fields, provides inline feedback and refetches identity/account. Rejection clears secrets and presents safe feedback.
+
+Unknown-outcome behavior: Canonical `auth.outcome_unknown` uses `inspect_first` at facade and BFF boundaries, including transport loss, unexpected status and missing/unsafe rotated cookies. No automatic replay or fabricated success. Password inspection is not invented; identity inspection cannot certify a password mutation. Unknown password feedback blocks blind resubmission.
+
+Session revocation: Exact fieldless operation retains the current session, confirms success inline and converges on repeated explicit attempts. An unknown response triggers identity inspection and permits a later explicit attempt.
+
+Origin/session security: Both server boundaries check Origin/Fetch Metadata, validate bounded JSON and require Auth's current session. Foreign/preview origins fail before Auth. BFF route/method allowlisting and checked host-only HttpOnly cookie projection remain intact; browser Authorization/X-Actor headers are discarded.
+
+Credential privacy evidence: Passwords never enter Query mutations, storage, URLs or reporting. Raw provider bodies/tokens are cancelled and discarded. Credential-bearing transport causes are replaced with fixed safe causes. Route/logout/account teardown discards Form values/feedback and aborts requests; departed callbacks are fenced. Focused tests prove safe error bodies/causes and account replacement.
+
+Browser/auth evidence: Actual local Chromium → dashboard BFF → Platform → Auth → PostgreSQL acceptance passed, including a separate browser context, password rotation, old-password rejection/new-password acceptance, current-session continuity, peer revocation, repeated explicit revocation, lost acknowledgements after real mutations, no replay, storage checks and logout/relogin isolation. Keyboard navigation/Enter submission, labels, content focus and 1280×720, 375×812 and 640×360 reflow passed. Reviewed screenshots at `/tmp/task268-security-{1280,375,640}.png` and `/tmp/task268-security-mobile.png`. Full journey evidence: `/tmp/task268-browser2.log`; fixture users/sessions were cleaned up and only owned local launcher process groups were stopped.
+
+Tests: Final `corepack pnpm check` passed all 26 tasks and 1,658 tests with cache disabled (`/tmp/task268-check3.log`), including production build/typechecks, architecture, documentation, lint, configuration, starter live-D1 and Sandbox parity checks. `git diff --check` passed. Focused final contracts 54/54, facade 11/11, security UI/BFF 37/37, dashboard typecheck and BFF 29/29 passed. Auth's 38-test suite passed. The normal-scheduling run passed all Platform lanes: unit 562/562, PostgreSQL integration 420/420, workerd 63/63 and CLI runtime 8/8; its final tooling check caught the new error's optional `next_action`, now corrected and narrowly revalidated.
+
+Failure evidence: Initial sandbox networking/Docker and missing DATABASE_URL preflights failed; a browser run started before launcher readiness and received connection refusal. The first escalated gate overlapped separately launched suites and had 13 Workflow timeouts/state-poll failures. After stopping overlapping runs, both failing files passed unchanged (20/20), then all 420 integration tests passed under normal scheduling. Evidence remains in `/tmp/task268-check.log`, `/tmp/task268-workflow-focused.log` and `/tmp/task268-check2.log`. No test/product timeout, retry policy, worker cap or scheduling setting was changed. A formatter error in the corrected cookie test was fixed.
+
+Docs impact: Updated architecture, code architecture, frontend, configuration and testing docs for security routes, Form privacy, rotated-cookie projection, bounds, canonical unknown outcomes and real local acceptance.
+
+Deviations: None; current-session continuity uses the pinned upstream's session rotation. No deployment or hosted/provider acceptance was performed; this task introduces no new hosted provider mechanism.
+
+Follow-ups intentionally not done:
+- 2FA.
+- Email change/password reset.
+- Session/device inventory and account deletion.
