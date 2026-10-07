@@ -227,7 +227,6 @@ export async function startDevServer(
           ? {
               BETTER_AUTH_SECRET: options.auth.secret,
               VIBEEASY_APP_ORIGIN: options.auth.origin,
-              CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
             }
           : {}),
         ...(options?.dashboardOrigin

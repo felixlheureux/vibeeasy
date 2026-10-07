@@ -20,7 +20,7 @@ export function nativeTestConfig(): ViteUserConfig {
               export default { async fetch(request, env) {
                 if (!env.BETTER_AUTH_SECRET) return Response.json({ accounts: false });
                 const auth = betterAuth({ secret: env.BETTER_AUTH_SECRET, baseURL: env.VIBEEASY_APP_ORIGIN, trustedOrigins: [env.VIBEEASY_APP_ORIGIN], emailAndPassword: { enabled: true, disableSignUp: true } });
-                if (new URL(request.url).pathname === "/api/inspection") return Response.json({ accounts: true, origin: auth.options.baseURL, secretLength: env.BETTER_AUTH_SECRET.length });
+                if (new URL(request.url).pathname === "/api/inspection") return Response.json({ accounts: true, origin: auth.options.baseURL, secretLength: env.BETTER_AUTH_SECRET.length, processOnlyBindings: ["PATH", "HOME", "PORT", "GIT_TERMINAL_PROMPT", "npm_config_store_dir", "VIBEEASY_D1_PERSIST_PATH", "VIBEEASY_DASHBOARD_ORIGIN", "CLOUDFLARE_INCLUDE_PROCESS_ENV"].filter(key => Object.hasOwn(env, key)) });
                 return auth.handler(request);
               }};`,
       resolveDir: new URL("../../../auth", import.meta.url).pathname,

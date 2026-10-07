@@ -34,6 +34,13 @@ admin plugin enabled server-side
 
 Mount `/api/auth/*` in Hono before application routes.
 
+Mirror the Task-304 narrow Working binding contract: declare `BETTER_AUTH_SECRET`
+in Wrangler `secrets.required`, require `process.env.VIBEEASY_APP_ORIGIN` in
+the Vite config, and project only that public origin through Cloudflare
+`config.vars`. Preserve the existing plugin/persistence composition. Never put
+the secret in `vars`, write Platform-managed `.env`/`.dev.vars`, or enable
+`CLOUDFLARE_INCLUDE_PROCESS_ENV`.
+
 ## Shared signup policy
 Add one source-owned browser-safe constant:
 ```text

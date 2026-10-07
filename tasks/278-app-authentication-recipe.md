@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Status:** In progress — Task 303 complete on 2026-10-07; Task 304 next. Remaining children and acceptance are open.
+**Status:** In progress — Tasks 303–304 complete on 2026-10-07; Task 305 next. Task 304 closed by human acceptance of focused proofs with aggregate native gate waived. Remaining children and acceptance are open.
 
 **Priority:** P0
 

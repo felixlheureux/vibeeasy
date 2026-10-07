@@ -1,6 +1,6 @@
 # Task 305 — Live App Auth Runtime Bindings
 
-**Status:** Queued — execute after Task 304.
+**Status:** Next executable P0 — Tasks 303–304 complete; Task 304 closed by explicit human acceptance on 2026-10-07.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 **Depends on:** Tasks 303–304.

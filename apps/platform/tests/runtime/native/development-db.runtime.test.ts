@@ -377,6 +377,33 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
     await nativePhase("auth fixture preparation", () =>
       manager.prepare(resolve(), source, { dependencies: true, deadline }),
     );
+    const viteConfig = (await command(["cat", `${PROJECT_DIR}/vite.config.ts`]))
+      .stdout;
+    const wranglerConfig = (
+      await command(["cat", `${PROJECT_DIR}/wrangler.jsonc`])
+    ).stdout;
+    expect(viteConfig.match(/cloudflare\(\{/g)).toHaveLength(1);
+    await resolve().writeSource(
+      `${PROJECT_DIR}/vite.config.ts`,
+      new TextEncoder().encode(
+        'const appOrigin = process.env.VIBEEASY_APP_ORIGIN;\nif (!appOrigin) throw new Error("VIBEEASY_APP_ORIGIN is required");\n' +
+          viteConfig.replace(
+            "cloudflare({",
+            "cloudflare({ config: { vars: { VIBEEASY_APP_ORIGIN: appOrigin } },",
+          ),
+      ),
+      deadline.deadlineMs,
+    );
+    await resolve().writeSource(
+      `${PROJECT_DIR}/wrangler.jsonc`,
+      new TextEncoder().encode(
+        JSON.stringify({
+          ...JSON.parse(wranglerConfig),
+          secrets: { required: ["BETTER_AUTH_SECRET"] },
+        }),
+      ),
+      deadline.deadlineMs,
+    );
     await resolve().writeSource(
       `${PROJECT_DIR}/src/server/index.ts`,
       new TextEncoder().encode(inject("workingAuthWorker")),
@@ -396,6 +423,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
       accounts: true,
       origin,
       secretLength: 43,
+      processOnlyBindings: [],
     });
     const session = await command([
       "curl",
@@ -456,6 +484,21 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
         ])
       ).stdout,
     ).toBe("null");
+    // Accounts-disabled source has no required auth bindings. Restore that
+    // contract before proving capability removal retires the auth dev role.
+    await nativePhase("auth source transition quiescence", () =>
+      quiesceDevServer(resolve()),
+    );
+    for (const [name, content] of [
+      ["vite.config.ts", viteConfig],
+      ["wrangler.jsonc", wranglerConfig],
+    ] as const) {
+      await resolve().writeSource(
+        `${PROJECT_DIR}/${name}`,
+        new TextEncoder().encode(content),
+        deadline.deadlineMs,
+      );
+    }
     await nativePhase("Accounts removal readiness", () =>
       runtime.ensure(id, { ...source, accountsEnabled: false }),
     );

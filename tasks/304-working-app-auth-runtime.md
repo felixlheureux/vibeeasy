@@ -1,6 +1,6 @@
 # Task 304 — Working App Auth Runtime Bindings
 
-**Status:** In progress — core implementation and pre-review deterministic/native gates are green; post-implementation review found one binding-scope fix required before completion. Do not start Task 305.
+**Status:** Complete by explicit human acceptance — 2026-10-07. Review binding-scope fix, deterministic gate and focused native proofs passed. Human waived the remaining full-native aggregate gate after reporting a Docker resource increase/restart. Task 305 is next.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 **Depends on:** Task 303.
@@ -51,13 +51,19 @@ Prove Accounts-enabled dev role gets both values, disabled Project gets neither,
 - [x] Accounts-disabled Project gets no auth vars;
 - [x] warm/restart semantics are correct;
 - [x] workspace logs/results never expose secret;
-- [ ] generated Worker receives only the intended Platform auth bindings; generic Vite process environment is not promoted wholesale into Worker bindings;
-- [ ] full deterministic/native gate passes after the review fix.
+- [x] generated Worker receives only the intended Platform auth bindings; generic Vite process environment is not promoted wholesale into Worker bindings;
+- [x] full deterministic gate passes after the review fix; focused native proofs accepted and full-native aggregate requirement waived by explicit human direction on 2026-10-07 (not an aggregate pass).
 
 ## Stop condition
 Stop when Working runtime can securely host Better Auth. Do not change production publication or App source.
 
 ## Post-implementation review gate — 2026-10-07
+
+**Closeout override:** The human explicitly accepted the passing individual
+proofs and instructed completion/moving on after reporting a Docker resource
+increase and restart. This supersedes the full-native completion requirement
+below. Preserve the original review requirement and all failures as historical
+evidence; do not report the interrupted/failed aggregates as green.
 
 A deep review was performed after the implementation reached a green normal aggregate.
 
@@ -284,3 +290,25 @@ After the historical investigations above, the normal aggregate completed succes
 - No timeout increases, retries, worker caps or weakened assertions were used.
 
 This green aggregate supersedes the earlier task text saying native validation was unresolved, but it is now the **pre-review baseline**. The narrower Cloudflare binding-projection fix above must land and both gates must pass again before Task 304 is marked complete.
+
+## Post-review binding correction — 2026-10-07
+
+- Removed the broad process-environment import flag from managed dev launch. The Platform-to-supervisor stdin transport, private identity, redaction and ordinary exec environment remain unchanged.
+- The synthetic auth source declares only `BETTER_AUTH_SECRET` in Wrangler `secrets.required` and projects `VIBEEASY_APP_ORIGIN` through the existing Cloudflare Vite plugin's `config.vars`, preserving persistence composition. The fixture rejects a missing origin. Its safe Worker inspection proves all eight review-listed process-only keys are absent; it does not restrict customer-defined Wrangler vars. Before testing Accounts removal, the fixture restores its original Accounts-disabled source configuration.
+- Task 306 now requires the same exact source contract. Active architecture/configuration/testing docs describe the corrected boundary; the broad-import statement in historical implementation evidence above describes the pre-review revision only.
+- Research rechecked current official Cloudflare Vite environment handling, programmatic configuration, Wrangler secrets and Workers best practices against pinned Vite plugin 1.57.0 and Wrangler types/source. Named required secrets load from process env automatically; explicit public vars merge through plugin configuration.
+- Focused workspace/runtime tests: **52/52 passed**. Biome and `git diff --check` passed.
+- Focused actual native Vite/workerd auth proof: **1/1 selected test passed**, 138.13 seconds including setup, with three owned creations and zero residue. Log: `/private/tmp/task304-post-review-auth.log`.
+- Post-fix `corepack pnpm check`: **27/27 tasks, 1,739 tests passed**, retry zero, 2m1.646s. Log: `/private/tmp/task304-post-review-check.log`.
+- First full post-fix `corepack pnpm test:native`: **60/62 passed**, database 9/9 and foundation 51/53, 25m56.856s. The corrected auth fixture passed in 94,063 ms. Cleanup verified 24 database and 111 foundation owned creations with zero residue. Log: `/private/tmp/task304-post-review-native.log`.
+- Two unchanged existing cases failed: template-bootstrap preservation's `/workspace/project/unsaved` read reached its explicit 10,000 ms native deadline while waiting for Files control drain/exit; interrupted-write preservation reached its 30,000 ms outer deadline after the interrupted write was rejected, while reading retained content. Neither failure involved managed auth launch. These observations identify blocked phases, not a root cause.
+- After verified cleanup, both cases passed unchanged in isolation: **2/2 selected tests**, 15.51s aggregate, five owned creations and zero residue. Log: `/private/tmp/task304-post-review-isolated.log`. A second unchanged normal aggregate compared normal scheduling with isolated behavior; no automatic retries or scheduling changes. Log: `/private/tmp/task304-post-review-native-confirmation.log`.
+- Initial sandboxed native preflight could not access the Docker socket; the authorized Docker-access run above passed. No timeout, retry, worker-count or existing D1/native assertion changes.
+
+## Human-accepted completion — 2026-10-07
+
+- Human reported increasing Docker resources, requiring Docker to restart, and explicitly instructed that the passing individual proofs were sufficient to mark the task complete and move on. The full-native aggregate gate is waived by that direction. This does not establish the cause of earlier I/O deadlines or convert failed/incomplete runs into passes.
+- The second normal-schedule comparison again passed the corrected auth fixture (85,775 ms), source-only recovery, shared Vite/D1 state and actual HMR. It reported a distinct existing DB-backed recovery failure with native Docker `Inspecting Docker exec failed with [404]` / `No such exec instance`; later source recovery emitted `workspace.unavailable`. The run was interrupted at human direction after 7m6.630s; no complete test aggregate is claimed.
+- Stopped the exact owned Vitest process. Its interruption did not execute ordinary global teardown. Verified the four remaining run-owned main/proxy containers against exact creation-log names, IDs, image identities and creation times, removed them, retired only that run's UUID image tag, and verified zero owned residue. Persistent PostgreSQL and unrelated Docker resources were preserved.
+- Completion evidence: post-fix deterministic **27 tasks / 1,739 tests**, focused workspace/runtime **52/52**, focused actual auth runtime **1/1**, unchanged isolated I/O reproductions **2/2**, and full-run database **9/9**. Full-native first run remains **60/62**; second run remains interrupted. No provider deployment or generated App source mutation.
+- Updated task queue and parent: Task 304 complete by human acceptance; Task 305 is next. Docs impact: architecture.md, configuration.md and testing.md reflect narrow generated-Worker binding projection. Task 306 records the same future source contract.

@@ -1,6 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "concurrency": "2",
+  "concurrency": "1",
   "ui": "stream",
   "envMode": "strict",
   "globalPassThroughEnv": [
@@ -117,7 +117,10 @@
     },
     "//#check:static": {
       "cache": false,
-      "dependsOn": ["//#typecheck:tooling", "@vibeeasy/control-panel#build"]
+      "dependsOn": [
+        "//#typecheck:tooling",
+        "@vibeeasy/control-panel#build"
+      ]
     },
     "//#test:packages:run": {
       "cache": false,

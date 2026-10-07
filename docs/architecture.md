@@ -207,6 +207,10 @@ Project capability after authorization/admission. Only the managed dev role
 receives `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` constructed
 with the canonical preview host helper; request hosts and dashboard origins
 cannot select it. Ordinary exec/install/migration/semantic roles receive neither.
+The generated Worker contract loads only the declared auth secret through
+Wrangler `secrets.required` and explicitly projects the public origin through
+Vite Cloudflare `config.vars`; Platform does not promote the dev process
+environment wholesale into Worker bindings.
 A private opaque role identity detects capability, root or origin changes:
 ensure stops the old role before launch/readiness, and lost-response inspection
 must match the same identity. Checkpoint resumption uses the same derivation.

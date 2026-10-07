@@ -208,8 +208,10 @@ describe("native prepared Project workspace", () => {
     expect(runtime.startRole.mock.calls[0]?.[1].env).toMatchObject({
       BETTER_AUTH_SECRET: auth.secret,
       VIBEEASY_APP_ORIGIN: auth.origin,
-      CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
     });
+    expect(runtime.startRole.mock.calls[0]?.[1].env).not.toHaveProperty(
+      "CLOUDFLARE_INCLUDE_PROCESS_ENV",
+    );
     for (const replacement of [
       { ...auth, secret: "t".repeat(43), identity: "b".repeat(64) },
       {

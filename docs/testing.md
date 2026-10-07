@@ -986,7 +986,8 @@ before the deterministic gate uses its port.
 
 The native foundation lane bundles the repository-pinned Better Auth into a
 synthetic Worker fixture and runs it through the real managed Vite/workerd dev
-role. It proves process-env-to-Worker bindings, exact origin, warm reuse,
+role. It proves declared-secret/explicit-origin Worker bindings, absence of
+Platform process-only bindings, exact origin, warm reuse,
 root-change restart, checkpoint resumption and capability removal. This fixture
 uses Better Auth's memory adapter solely to exercise runtime initialization and
 session ingress; generated App D1/users/source acceptance belongs to the App

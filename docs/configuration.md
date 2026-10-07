@@ -405,11 +405,13 @@ For Accounts-enabled Projects, the IDE runtime requires the root before managed
 dev launch and derives only the Working key. `VIBEEASY_APP_ORIGIN` uses
 `PREVIEW_BASE_HOST`/`PREVIEW_HOST_PREFIX` through the existing canonical host
 contract. No new origin configuration or request-host inference exists.
-`CLOUDFLARE_INCLUDE_PROCESS_ENV=true` belongs only to the managed Accounts dev
-role so the pinned Vite plugin loads these process values as local Worker
-bindings without platform-written `.env`/`.dev.vars` files. Ordinary commands
-keep the existing explicit environment. Auth-disabled dev roles omit all three
-values. The role stores only a SHA-256 identity of version/origin/high-entropy
+The managed dev process receives both values without broad process-environment
+import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
+and projects only `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
+Platform never writes `.env`/`.dev.vars` files or enables
+`CLOUDFLARE_INCLUDE_PROCESS_ENV`. Ordinary commands keep the existing explicit
+environment. Auth-disabled dev roles omit both auth values.
+The role stores only a SHA-256 identity of version/origin/high-entropy
 Working key, never the key. Input changes force retirement before readiness;
 the prepared source marker remains secret-free. Finite native launch helpers
 carry the derived key transiently through bounded stdin pipes; container startup never does.
