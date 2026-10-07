@@ -81,7 +81,7 @@ describe("control panel shell", () => {
         `${button.getAttribute("value")} login is not available yet.`,
       );
     }
-    expect(window.location.pathname).toBe("/getting-started");
+    expect(window.location.pathname).toBe("/guide");
     expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
   });
 
@@ -247,7 +247,7 @@ it("keeps global navigation, route focus and private account utilities scoped to
       .getAttribute("aria-current"),
   ).toBe("page");
   await user.click(screen.getByRole("link", { name: "Guide" }));
-  await screen.findByRole("heading", { name: "Getting started" });
+  await screen.findByRole("heading", { name: "Guide" });
   expect(
     screen.getByRole("link", { name: "Guide" }).getAttribute("aria-current"),
   ).toBe("page");
@@ -268,7 +268,7 @@ it("keeps global navigation, route focus and private account utilities scoped to
       screen.getByRole("button", { name: "Account", exact: true }),
     ),
   );
-  await user.click(screen.getByRole("link", { name: "All Projects" }));
+  await user.click(screen.getByRole("link", { name: "View Projects" }));
   await screen.findByRole("heading", { name: "Projects" });
   expect(screen.getByRole("main")).toBe(main);
   expect(screen.queryByRole("menu")).toBeNull();
@@ -297,7 +297,7 @@ it("recovers a child search error inside the private shell without losing naviga
   ).toBeTruthy();
   expect(screen.getAllByRole("main")).toHaveLength(1);
   await userEvent.click(screen.getByRole("link", { name: "Guide" }));
-  await screen.findByRole("heading", { name: "Getting started" });
+  await screen.findByRole("heading", { name: "Guide" });
 });
 
 it("preserves validated search and archive filters", async () => {
@@ -564,7 +564,7 @@ it("offers persisted Light/Dark/System appearance without changing routes or foc
   await userEvent.click(
     screen.getByRole("link", { name: "Guide", exact: true }),
   );
-  await screen.findByRole("heading", { name: "Getting started", exact: true });
+  await screen.findByRole("heading", { name: "Guide", exact: true });
   await userEvent.click(
     screen.getByRole("button", { name: "Account", exact: true }),
   );

@@ -370,16 +370,16 @@ it("observes a new Project and keeps getting-started navigation discoverable", a
     screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toBeNull();
   await user.click(screen.getByRole("link", { name: "Guide" }));
-  await screen.findByRole("heading", { name: "Getting started" });
+  await screen.findByRole("heading", { name: "Guide" });
+  await user.click(screen.getByText("Connect your AI assistant"));
   await user.click(screen.getByRole("button", { name: "Claude", exact: true }));
-  await user.click(screen.getByText("How VibeEasy works"));
   expect(
-    screen.getByText(/Closing a chat or preview does not save/),
+    screen.getByText(/Automatic saves before Working rests are for recovery/),
   ).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "View Projects" }));
   await screen.findByRole("link", { name: project.name });
   await user.click(screen.getByRole("link", { name: "Guide" }));
-  await screen.findByRole("heading", { name: "Getting started" });
+  await screen.findByRole("heading", { name: "Guide" });
 });
 
 it("does not offer empty-account onboarding before a successful read or after an outage", async () => {

@@ -1,6 +1,6 @@
 # Task 266 — Ongoing Guide and Prompt Recipes
 
-**Status:** Queued — execute after Task 265.
+**Status:** Complete — 2026-10-06; deterministic and local Chromium validation, no deployment.
 
 **Priority:** P0 — closed-beta usability.
 
@@ -29,7 +29,7 @@
 
 ## A. Current authoritative path
 
-Current route/content:
+At task entry, route/content were:
 
 ~~~text
 /_dashboard/getting-started
@@ -383,14 +383,14 @@ git diff --check
 
 # Acceptance criteria
 
-- [ ] Guide is the canonical global help/onboarding destination;
-- [ ] first-time connection guidance remains complete and truthful;
-- [ ] recurring start/continue/change/live-check workflows have copyable prompt recipes;
-- [ ] Working/Live explanations match the current product;
-- [ ] normal Guide copy contains no MCP/tool/provider jargon;
-- [ ] copy/error feedback is local and accessible;
-- [ ] desktop/mobile/keyboard browser proof passes;
-- [ ] full deterministic gate passes.
+- [x] Guide is the canonical global help/onboarding destination;
+- [x] first-time connection guidance remains complete and truthful;
+- [x] recurring start/continue/change/live-check workflows have copyable prompt recipes;
+- [x] Working/Live explanations match the current product;
+- [x] normal Guide copy contains no MCP/tool/provider jargon;
+- [x] copy/error feedback is local and accessible;
+- [x] desktop/mobile/keyboard browser proof passes;
+- [x] full deterministic gate passes.
 
 # Stop condition
 
@@ -423,3 +423,69 @@ Docs impact:
 Deviations:
 Follow-ups intentionally not done:
 ~~~
+
+## Implementation evidence — 2026-10-06
+
+Implemented: a persistent Guide feature with one readonly typed prompt catalog and
+shared assistant setup/copy presentation; no backend or agent-tool changes.
+
+Route/navigation: `/guide` is canonical, the global link and page title use Guide,
+and `/getting-started` redirects with history replacement. Section anchors use
+Router links; no section-completion or connection state is persisted.
+
+Guide information architecture: Start / Build / Live / Help, with native keyboard
+accessible disclosures, a compact four-step mental model and actionable recovery
+answers. Setup is initially collapsed for returning users. The empty-account
+four-step onboarding retains shared setup and the same first-app prompt.
+
+Prompt catalog: semantic recipe IDs for first app, find, continue, new Project,
+change, review Working and check Live. First/new app share one creation prompt;
+normal prompt text contains no tool names or internal IDs. Copying is text-only,
+with local Copied/failure feedback and keyed assistant replacement.
+
+Assistant setup preservation: ChatGPT / Claude / Gemini / Other remain explicit,
+with documented availability, official links and secondary review dates. Dashboard
+login remains distinct from assistant authorization; connection creates nothing.
+
+Working/Live guidance: private development versus last successful public release;
+explicit saves queue updates, idle recovery saves do not publish, failed releases
+preserve the prior Live app, and latest unsaved changes can be lost.
+
+Accessibility/mobile evidence: real Chromium browser→BFF→Platform/Auth/PostgreSQL
+journey passed, including all exact recipe clipboard values, Enter-driven
+copy/disclosures and all vendor selections at 1280×720, 375×812 and 640×360
+zoom-equivalent widths with no horizontal overflow. Desktop/mobile Guide screenshots
+were visually reviewed (`/tmp/task266-guide-1280.png`, `-375.png`, `-640.png`).
+Existing light/dark, account/session, Working iframe/recovery and Live refresh
+regressions also passed. Owned browser/database fixtures cleaned up, and the
+owned local launcher was stopped with shared test ports verified free.
+
+Tests: control-panel 138/138 tests, typechecking, production build, root tooling
+typechecking and docs checks passed. Full repository gate passed all 26 tasks and 1,620 tests (`/tmp/task266-check.log`), including production build, PostgreSQL/workerd, actual starter D1 and static checks. Earlier UI
+failures were obsolete route/title expectations corrected for `/guide`. Browser
+runs first failed old All Projects navigation and hidden Gemini setup locators;
+updated them to View Projects and opening the setup disclosure. The unchanged
+30-second locator clock and product/runtime clocks were preserved. First-failure
+logs remain in `/tmp/task266-browser.log` and `/tmp/task266-browser-final.log`;
+the final passing journey is `/tmp/task266-browser-complete.log`.
+
+Research: inspected pinned Router 1.170.41 and existing route/copy patterns; checked
+[current Router navigation](https://tanstack.com/router/latest/docs/framework/react/guide/navigation).
+Rechecked [official ChatGPT setup](https://developers.openai.com/plugins/deploy/connect-chatgpt),
+[developer-mode guidance](https://developers.openai.com/api/docs/mcp),
+[Claude connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
+[Gemini custom apps](https://support.google.com/gemini/answer/17209137) and
+[MCP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+Updated ChatGPT's install/mention step and reviewed dates. Documented setup is not
+new hosted interoperability proof; no vendor OAuth or cloud acceptance was run.
+
+Docs impact: updated `docs/control-panel-frontend.md` for canonical Guide routing,
+shared catalog/setup and state ownership. Task/queue completion tracks validation.
+
+Deviations: retained the existing getting-started feature directory and welcome
+flow; canonical ongoing content is the single Guide component. Local navigation
+uses URL anchors instead of a selected-section state because all sections remain
+on the page.
+
+Follow-ups intentionally not done: Account/Appearance (267), Security (268),
+integrated beta acceptance (269), assistant installation packages and deployment.

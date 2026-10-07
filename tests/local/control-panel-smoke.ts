@@ -14,6 +14,7 @@ import {
 } from "@vibeeasy/contracts";
 import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
+import { promptRecipes } from "../../apps/control-panel/src/features/getting-started/guides.js";
 import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
@@ -39,9 +40,13 @@ const browser = await chromium.launch({ headless: true });
 
 // Both onboarding entry points use the same real local dashboard. A 640px
 // CSS viewport exercises the reflow of a 1280px viewport at 200% zoom.
-async function reviewOnboarding(page: Page) {
-  const sequence = page.getByRole("list", { name: "Steps to start a Project" });
-  await expect(sequence.getByRole("heading", { level: 3 })).toHaveCount(4);
+async function reviewOnboarding(page: Page, guide = false) {
+  if (!guide) {
+    const sequence = page.getByRole("list", {
+      name: "Steps to start a Project",
+    });
+    await expect(sequence.getByRole("heading", { level: 3 })).toHaveCount(4);
+  }
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 375, height: 812 },
@@ -113,6 +118,65 @@ async function reviewOnboarding(page: Page) {
     }
   }
   await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+async function reviewGuide(page: Page) {
+  await expect(page).toHaveURL(`${dashboardUrl}/guide`);
+  await expect(
+    page.getByRole("button", { name: "Copy connection URL" }),
+  ).toBeHidden();
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 375, height: 812 },
+    { width: 640, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const recipe of promptRecipes) {
+      const summary = page
+        .locator("summary", { hasText: recipe.title })
+        .filter({ hasText: new RegExp(`^${recipe.title}$`) });
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      const copy = page.getByRole("button", {
+        name: `Copy prompt: ${recipe.title}`,
+      });
+      await copy.focus();
+      await page.keyboard.press("Enter");
+      await expect(copy).toHaveText("Copied");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        recipe.prompt,
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await summary.focus();
+      await page.keyboard.press("Enter");
+    }
+    for (const title of [
+      "I cannot find my Project",
+      "My Working app is resting",
+      "My app did not update",
+      "I changed chats or computers",
+    ]) {
+      const summary = page.locator("summary", { hasText: title });
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      await expect(summary.locator("..").locator("p")).toBeVisible();
+      await page.keyboard.press("Enter");
+    }
+    await page.screenshot({
+      path: `/tmp/task266-guide-${viewport.width}.png`,
+      fullPage: true,
+    });
+  }
+  const setup = page.locator("summary", {
+    hasText: "Connect your AI assistant",
+  });
+  await setup.focus();
+  await page.keyboard.press("Enter");
+  await reviewOnboarding(page, true);
 }
 
 async function chooseAppearance(page: Page, dark: boolean) {
@@ -770,7 +834,7 @@ try {
       .filter({ hasText: "Copied. Paste it in your assistant." }),
   ).toHaveCount(2);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    "Read PROJECT.md",
+    "show me the Working app",
   );
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
@@ -796,9 +860,7 @@ try {
       .evaluate((element) => getComputedStyle(element).boxShadow),
   ).not.toBe("none");
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByRole("heading", { name: "Getting started" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
   await expect(globalNav.getByRole("link", { name: "Guide" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -815,7 +877,7 @@ try {
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "All Projects" }).click();
+  await page.getByRole("link", { name: "View Projects" }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   if (!(await mainHandle?.evaluate((element) => element.isConnected)))
     throw new Error("Private shell remounted across navigation");
@@ -853,11 +915,12 @@ try {
   ).toBeFocused();
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("link", { name: "Guide" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Getting started" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
   await expect(page.locator("#main")).toBeFocused();
+  await page
+    .locator("summary", { hasText: "Connect your AI assistant" })
+    .click();
   await page.getByRole("button", { name: "Gemini", exact: true }).click();
   await expect(
     page.getByText(/Work and school accounts are unavailable/),
@@ -868,7 +931,7 @@ try {
     )
   )
     throw new Error("Onboarding overflowed the narrow viewport");
-  await page.getByRole("link", { name: "All Projects" }).click();
+  await page.getByRole("link", { name: "View Projects" }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
   // Read-only fixture rows avoid compute provisioning; all browser reads still use
   // the real BFF, ProjectsService, authorization, cursor SQL and PostgreSQL.
@@ -914,12 +977,8 @@ try {
     page.getByRole("heading", { name: "Welcome to VibeEasy" }),
   ).toHaveCount(0);
   await page.getByRole("link", { name: "Guide" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Getting started" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "ChatGPT", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Open ChatGPT" })).toBeVisible();
-  await reviewOnboarding(page);
+  await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
+  await reviewGuide(page);
   await page.getByRole("link", { name: "View Projects" }).click();
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
   await page.getByRole("button", { name: "Load more Projects" }).click();

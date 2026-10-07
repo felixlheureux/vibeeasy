@@ -21,11 +21,11 @@ export const assistantGuides: readonly AssistantGuide[] = [
       "In ChatGPT on the web, open Settings → Security and login and enable Developer mode.",
       "Open Plugins, select the plus button, and name the connection VibeEasy. Under Connection, enter the connection URL below.",
       "Create the connection, sign in to VibeEasy (or sign up with your admitted email) when asked, and review the requested permissions.",
-      "Start a chat and add VibeEasy from the tools menu before sending your prompt.",
+      "Install the connection as a plugin, start a new chat, type @ and select VibeEasy before sending your prompt.",
     ],
     openUrl: "https://chatgpt.com/plugins",
     source: "https://developers.openai.com/plugins/deploy/connect-chatgpt",
-    reviewedAt: "2026-10-01",
+    reviewedAt: "2026-10-06",
   },
   {
     id: "claude",
@@ -42,7 +42,7 @@ export const assistantGuides: readonly AssistantGuide[] = [
     openUrl: "https://claude.ai",
     source:
       "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
-    reviewedAt: "2026-10-01",
+    reviewedAt: "2026-10-06",
   },
   {
     id: "gemini",
@@ -58,7 +58,7 @@ export const assistantGuides: readonly AssistantGuide[] = [
     ],
     openUrl: "https://gemini.google.com",
     source: "https://support.google.com/gemini/answer/17209137",
-    reviewedAt: "2026-10-01",
+    reviewedAt: "2026-10-06",
   },
   {
     id: "other",
@@ -73,10 +73,110 @@ export const assistantGuides: readonly AssistantGuide[] = [
     ],
     source:
       "https://modelcontextprotocol.io/specification/2025-11-25/basic/transports",
-    reviewedAt: "2026-10-01",
+    reviewedAt: "2026-10-06",
   },
 ];
 
-// Plain text aligned with Task 158's server playbook. Copying never executes it.
-export const entryPrompt =
-  "Help me use VibeEasy. If I have not named a Project or asked for a new app, check my Projects and help me choose whether to continue or start one. Ask only missing questions that matter to the first useful version. Read PROJECT.md and relevant source when continuing; build and verify a useful increment, update the brief, save it, and show the actual preview.";
+export type GuideCategory = "start" | "build" | "live";
+export interface PromptRecipe {
+  readonly id: string;
+  readonly category: GuideCategory;
+  readonly title: string;
+  readonly description: string;
+  readonly prompt: string;
+}
+
+/** Product copy only: copying a recipe never runs it or grants authorization. */
+const entryCreationPrompt =
+  "Create a new VibeEasy app for <idea>.\nAsk only the questions you need for the first useful version, then build it and show me the Working app.";
+
+export const promptRecipes = [
+  {
+    id: "first-app",
+    category: "start",
+    title: "Start your first app",
+    description:
+      "Replace <idea> with what you want to build, then paste this into your connected assistant.",
+    prompt: entryCreationPrompt,
+  },
+  {
+    id: "find-project",
+    category: "build",
+    title: "Find a Project to continue",
+    description: "Use this if you are unsure of the name.",
+    prompt:
+      "Show me my VibeEasy Projects and help me choose which one to continue.",
+  },
+  {
+    id: "continue-project",
+    category: "build",
+    title: "Continue an existing Project",
+    description:
+      "Replace <name> with the Project name shown in your dashboard.",
+    prompt:
+      'Continue working on my VibeEasy Project "<name>".\nRead the Project brief and current app first, then ask me what I want to change.',
+  },
+  {
+    id: "new-project",
+    category: "build",
+    title: "Start a new Project",
+    description: "Replace <idea> with your new idea. It gets its own Project.",
+    prompt: entryCreationPrompt,
+  },
+  {
+    id: "make-change",
+    category: "build",
+    title: "Ask for a change",
+    description:
+      "Replace <name> and <what I want changed> with your own details.",
+    prompt:
+      'Open my VibeEasy Project "<name>" and change <what I want changed>.\nKeep the Working app usable while you work and tell me when the change is ready to review.',
+  },
+  {
+    id: "review-working",
+    category: "build",
+    title: "Review your Working app",
+    description:
+      "Open your Project in the dashboard and choose Working. Try the parts you asked to change.",
+    prompt:
+      'Show me the Working app for my VibeEasy Project "<name>" and help me review the latest changes.',
+  },
+  {
+    id: "check-live",
+    category: "live",
+    title: "Check whether an update is live",
+    description:
+      "A saved update can still be updating. Ask your assistant to check the result.",
+    prompt:
+      'Check whether the latest version of "<name>" is live.\nIf it is still updating or failed, explain that in plain language.',
+  },
+] as const satisfies readonly PromptRecipe[];
+
+export const entryPrompt = promptRecipes[0].prompt;
+
+export const guideHelp = [
+  {
+    id: "missing-project",
+    title: "I cannot find my Project",
+    answer:
+      "Open Projects, clear your search and include archived Projects. Check you signed in with the same account you authorized in your assistant. If you are still unsure, use Find a Project to continue above.",
+  },
+  {
+    id: "resting",
+    title: "My Working app is resting",
+    answer:
+      "Working rests when you are not using it. Continue building in your AI assistant and ask it to show the Working app; it will start it when needed. Then refresh Working app status in the dashboard.",
+  },
+  {
+    id: "not-updated",
+    title: "My app did not update",
+    answer:
+      "Check whether you are looking at Working or Live. Working shows development changes; Live shows the last successful release. If Working looks right, ask your assistant to save and release it, then use Check whether an update is live above. A failed update leaves the previous Live version available.",
+  },
+  {
+    id: "new-chat",
+    title: "I changed chats or computers",
+    answer:
+      "Connect and authorize VibeEasy with the same account, then use Continue an existing Project above. Your assistant can read the saved Project brief and app; it does not need the old conversation. Changes since the last completed save can be lost, so ask to save and release stable work before leaving.",
+  },
+] as const;

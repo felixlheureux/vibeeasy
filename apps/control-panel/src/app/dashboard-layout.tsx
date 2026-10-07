@@ -23,7 +23,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const detail = Boolean(
     matchRoute({ to: "/projects/$projectId", fuzzy: true }),
   );
-  const help = Boolean(matchRoute({ to: "/getting-started" }));
+  const help = Boolean(matchRoute({ to: "/guide" }));
   const projectsActive = detail || Boolean(matchRoute({ to: "/" }));
   // One route/label/order definition for both visible desktop and mobile links.
   const linkClass = `${buttonVariants({ variant: "ghost", size: "sm" })} justify-start border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold`;
@@ -38,7 +38,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         Projects
       </Link>
       <Link
-        to="/getting-started"
+        to="/guide"
         className={linkClass}
         aria-current={help ? "page" : undefined}
       >
@@ -70,7 +70,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     </nav>
   ) : (
     <h1 id="page-title" className="text-base font-medium">
-      {help ? "Getting started" : "Projects"}
+      {help ? "Guide" : "Projects"}
     </h1>
   );
   return (
