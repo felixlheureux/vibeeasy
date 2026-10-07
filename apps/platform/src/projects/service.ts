@@ -31,6 +31,7 @@ export interface AuthorizedProject {
   readonly workspaceId: WorkspaceInternalId;
   readonly name: string;
   readonly slug: string;
+  readonly databaseEnabled: boolean;
 }
 
 export type { ProjectResource };
@@ -56,6 +57,7 @@ function publicProject(
     object: "project",
     name: row.name,
     slug: row.slug,
+    database_enabled: row.databaseEnabled,
     created_at: (row.createdAt ?? new Date()).toISOString(),
     updated_at: (row.updatedAt ?? new Date()).toISOString(),
     last_activity_at: (
@@ -280,6 +282,8 @@ export class ProjectsService {
                   id: schema.projectTemplateVersions.id,
                   templateKey: schema.projectTemplateVersions.templateKey,
                   sourceRef: schema.projectTemplateVersions.sourceRef,
+                  databaseEnabled:
+                    schema.projectTemplateVersions.databaseEnabled,
                 })
                 .from(schema.projectTemplates)
                 .innerJoin(
@@ -324,6 +328,10 @@ export class ProjectsService {
                   name,
                   slug,
                   templateVersionId: selectedVersion.id,
+                  databaseEnabled: selectedVersion.databaseEnabled,
+                  databaseEnabledAt: selectedVersion.databaseEnabled
+                    ? new Date()
+                    : null,
                 })
                 .onConflictDoNothing({
                   target: [schema.projects.workspaceId, schema.projects.slug],
@@ -405,6 +413,7 @@ export class ProjectsService {
       workspaceId: project.workspaceId as WorkspaceInternalId,
       name: project.name,
       slug: project.slug,
+      databaseEnabled: project.databaseEnabled,
     };
   }
 
@@ -429,6 +438,7 @@ export class ProjectsService {
       workspaceId: project.workspaceId as WorkspaceInternalId,
       name: project.name,
       slug: project.slug,
+      databaseEnabled: project.databaseEnabled,
     };
   }
 

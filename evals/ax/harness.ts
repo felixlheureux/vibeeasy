@@ -66,6 +66,7 @@ export class AxHarness {
         _principal: Principal,
         projectPublicId: string,
       ) => ({
+        databaseEnabled: true,
         id: "01933f7b-687e-7c59-a29d-54188078f111",
         publicId: projectPublicId,
         workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
@@ -76,6 +77,7 @@ export class AxHarness {
         _principal: Principal,
         projectPublicId: string,
       ) => ({
+        databaseEnabled: true,
         id: "01933f7b-687e-7c59-a29d-54188078f111",
         publicId: projectPublicId,
         workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
@@ -83,6 +85,7 @@ export class AxHarness {
         slug: "fixture-project",
       }),
       get: async (_principal: Principal, projectPublicId: string) => ({
+        database_enabled: true,
         id: projectPublicId,
         object: "project" as const,
         name: "Fixture Project",
@@ -94,6 +97,7 @@ export class AxHarness {
       list: async () => ({
         projects: [
           {
+            database_enabled: true,
             id: FIXTURE_PROJECT_ID,
             object: "project" as const,
             name: "Fixture Project",
@@ -109,6 +113,7 @@ export class AxHarness {
       search: async () => ({
         projects: [
           {
+            database_enabled: true,
             id: FIXTURE_PROJECT_ID,
             object: "project" as const,
             name: "Fixture Project",
@@ -122,6 +127,7 @@ export class AxHarness {
         next_cursor: null,
       }),
       create: async (_principal: Principal, input: { name: string }) => ({
+        database_enabled: true,
         id: FIXTURE_PROJECT_ID,
         object: "project" as const,
         name: input.name,

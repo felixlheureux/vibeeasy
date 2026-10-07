@@ -142,6 +142,18 @@ Develop and validate the App authoring source in `templates/app`; retained
 `templates/starter` source and immutable catalog artifacts remain separate until
 explicit catalog promotion. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
 
+## Project database capability proof
+
+The Project capability integration test owns a separate PostgreSQL database. It
+runs committed history through migration 0012, inserts active/archived historical
+Projects, then applies the ordinary current migrator to prove capability backfill
+without a fabricated timestamp or changed template selection. Retained defaults,
+explicit false template admission, authorized context, public projection and
+creation replay/activation changes use real ProjectsService and PostgreSQL. Its
+false template is fixture-owned catalog data using a supported retained artifact;
+immutable UPDATE rejection remains enforced. This does not exercise optional
+workspace/deployment behavior or provider resources.
+
 ## Local PostgreSQL
 
 Project admission and naming suites install trigger DDL while holding concurrent

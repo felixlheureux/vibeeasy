@@ -48,6 +48,7 @@ const server = setupServer(
   ),
   http.get(`/api/projects/${id}`, () =>
     HttpResponse.json({
+      database_enabled: true,
       id,
       object: "project",
       name: "Overview Project",
@@ -480,6 +481,7 @@ it.each(["route", "live", "project", "account"])(
         server.use(
           http.get(`/api/projects/${other}`, () =>
             HttpResponse.json({
+              database_enabled: true,
               id: other,
               object: "project",
               name: "Other Project",
@@ -578,6 +580,7 @@ it.each([
     server.use(
       http.get(`/api/projects/${id}`, () =>
         HttpResponse.json({
+          database_enabled: true,
           id,
           object: "project",
           name: "Overview Project",
@@ -600,6 +603,7 @@ it("shows archived lifecycle beside Project identity with no unsupported actions
   server.use(
     http.get(`/api/projects/${id}`, () =>
       HttpResponse.json({
+        database_enabled: true,
         id,
         object: "project",
         name: "Archived Project",
@@ -641,6 +645,7 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
     http.get(`/api/projects/${id}`, async () => {
       await projectPending;
       return HttpResponse.json({
+        database_enabled: true,
         id,
         object: "project",
         name: "Loading fixture",

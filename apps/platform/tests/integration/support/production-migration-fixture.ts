@@ -46,6 +46,7 @@ export async function fixture(
       .insert(schema.workspaces)
       .values({ id: workspaceId, name: "Migration", slug: workspaceId });
     await db.insert(schema.projects).values({
+      databaseEnabled: true,
       id: projectId,
       workspaceId,
       name: "Migration",

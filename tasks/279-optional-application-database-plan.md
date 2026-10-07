@@ -52,7 +52,7 @@ real DB-less → enable → DB-backed acceptance
 
 Per docs/task-authoring.md, execute as small children:
 
-1. [280 — Project database capability state and template defaults](280-project-database-capability-state.md)
+1. [280 — Project database capability state and template defaults](280-project-database-capability-state.md) — **complete**; durable capability/default foundation only.
 2. [281 — Source-only checkpoints and optional development D1](281-optional-development-database.md)
 3. [282 — Optional production D1 phases and publication binding](282-optional-production-database.md)
 4. [283 — Public database enablement through REST and MCP](283-project-database-enable-api.md)

@@ -181,6 +181,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       slug: `checkpoint-${workspaceId}`,
     });
     await db.insert(schema.projects).values({
+      databaseEnabled: true,
       id: projectId,
       workspaceId,
       name: "Checkpoint",
@@ -525,9 +526,13 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       }),
     ).rejects.toThrow();
     const otherProject = newUuidV7();
-    await db
-      .insert(schema.projects)
-      .values({ id: otherProject, workspaceId, name: "Other", slug: "other" });
+    await db.insert(schema.projects).values({
+      databaseEnabled: true,
+      id: otherProject,
+      workspaceId,
+      name: "Other",
+      slug: "other",
+    });
     await expect(
       db
         .update(schema.projects)

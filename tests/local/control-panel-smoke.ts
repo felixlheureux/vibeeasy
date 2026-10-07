@@ -1107,6 +1107,7 @@ try {
     const id = newUuidV7();
     ownedProjectIds.push(id);
     return {
+      databaseEnabled: true,
       id,
       workspaceId: workspace.id,
       name: `Read fixture ${String(index).padStart(2, "0")} 長い 🦊`,
@@ -1518,6 +1519,7 @@ try {
       ),
     );
   const assistantRow = {
+    databaseEnabled: true,
     id: newUuidV7(),
     workspaceId: workspace.id,
     name: "Assistant added fixture",

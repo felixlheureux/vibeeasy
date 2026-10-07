@@ -55,9 +55,13 @@ describe("production database claims with real PostgreSQL", () => {
     await db
       .insert(schema.workspaces)
       .values({ id: workspaceId, name: "D1 fixture", slug: workspaceId });
-    await db
-      .insert(schema.projects)
-      .values({ id: projectId, workspaceId, name: "D1 fixture", slug: "d1" });
+    await db.insert(schema.projects).values({
+      databaseEnabled: true,
+      id: projectId,
+      workspaceId,
+      name: "D1 fixture",
+      slug: "d1",
+    });
     const provider = new Provider();
     const service = (boundary: ProductionDatabaseProvider = provider) => {
       const client = createDb(inject("databaseUrl"));

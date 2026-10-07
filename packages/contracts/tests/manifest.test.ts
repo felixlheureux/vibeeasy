@@ -210,6 +210,7 @@ describe("Public contract manifest and schemas", () => {
     // Project resource - verifies no workspace_id required/exposed and last_activity_at required
     expect(
       ProjectResourceSchema.safeParse({
+        database_enabled: true,
         id: "prj_012345",
         object: "project",
         name: "My Project",
@@ -221,6 +222,7 @@ describe("Public contract manifest and schemas", () => {
     ).toBe(true);
     expect(
       ProjectResourceSchema.safeParse({
+        database_enabled: true,
         id: "prj_012345",
         object: "project",
         name: "My Project",

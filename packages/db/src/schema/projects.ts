@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   foreignKey,
   index,
   pgTable,
@@ -23,6 +24,8 @@ export const projects = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    databaseEnabled: boolean("database_enabled").notNull(),
+    databaseEnabledAt: timestamp("database_enabled_at", { withTimezone: true }),
     templateVersionId: uuid("template_version_id")
       .notNull()
       .default("01995b6f-0000-7000-8000-000000000001")

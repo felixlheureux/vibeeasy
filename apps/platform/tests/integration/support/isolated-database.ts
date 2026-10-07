@@ -6,7 +6,12 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 // Trigger DDL locks the whole relation, even when its WHEN clause targets only
 // one fixture's rows. Suites with DDL + held write barriers need separate tables,
 // while their own competing connections must continue sharing real DB state.
-export async function createIsolatedDatabase(containerDatabaseUrl: string) {
+export async function createIsolatedDatabase(
+  containerDatabaseUrl: string,
+  migrationsFolder = fileURLToPath(
+    new URL("../../../../../packages/db/migrations", import.meta.url),
+  ),
+) {
   const name = `fixture_${newUuidV7().replaceAll("-", "")}`;
   const admin = createDb(containerDatabaseUrl);
   const url = new URL(containerDatabaseUrl);
@@ -33,9 +38,7 @@ export async function createIsolatedDatabase(containerDatabaseUrl: string) {
     const db = createDb(databaseUrl);
     try {
       await migrate(db, {
-        migrationsFolder: fileURLToPath(
-          new URL("../../../../../packages/db/migrations", import.meta.url),
-        ),
+        migrationsFolder,
       });
     } finally {
       await db.$client.end();

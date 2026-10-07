@@ -17,6 +17,7 @@ beforeAll(async () => {
     slug: `ide-${workspaceId}`,
   });
   await db.insert(schema.projects).values({
+    databaseEnabled: true,
     id: internalId,
     workspaceId,
     name: "IDE fixture",
@@ -42,6 +43,7 @@ describe("HeadlessIdeService bounded reads", () => {
 
     const mockProjects = {
       getAuthorizedProject: vi.fn().mockResolvedValue({
+        databaseEnabled: true,
         id: internalId,
         publicId: projectId,
         workspaceId: workspaceId,
@@ -49,6 +51,7 @@ describe("HeadlessIdeService bounded reads", () => {
         slug: "test",
       }),
       getAuthorizedActiveProject: vi.fn().mockResolvedValue({
+        databaseEnabled: true,
         id: internalId,
         publicId: projectId,
         workspaceId: workspaceId,
@@ -56,6 +59,7 @@ describe("HeadlessIdeService bounded reads", () => {
         slug: "test",
       }),
       get: vi.fn().mockResolvedValue({
+        database_enabled: true,
         id: projectId,
         object: "project",
         name: "Test",

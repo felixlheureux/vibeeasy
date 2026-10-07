@@ -498,8 +498,12 @@ describe("Project creation admission (PostgreSQL)", () => {
         .from(schema.projects)
         .where(eq(schema.projects.workspaceId, workspaceId));
       expect(selected?.templateVersionId).toBe(APP_VERSION_ID);
+      expect(created.database_enabled).toBe(true);
+      expect(selected?.databaseEnabled).toBe(true);
+      expect(selected?.databaseEnabledAt).toBeInstanceOf(Date);
       const versionId = newUuidV7();
       await handle.insert(schema.projectTemplateVersions).values({
+        databaseEnabled: false,
         id: versionId,
         templateKey: "app",
         version: versionId,

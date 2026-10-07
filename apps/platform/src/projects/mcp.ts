@@ -22,7 +22,7 @@ function projectsText(result: ProjectsListResult) {
     `Found ${result.projects.length} Project(s).\nMore results available: ${result.has_more ? "yes" : "no"}\nnext_cursor: ${result.next_cursor ?? "none"}`,
     (function* () {
       for (const project of result.projects) {
-        yield `- ${modelValue(project.name)} — project_id: ${project.id}; archived: ${Boolean(project.archived_at)}`;
+        yield `- ${modelValue(project.name)} — project_id: ${project.id}; database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`;
       }
     })(),
     "Narrow the search or request a smaller limit to inspect omitted Projects in this page; next_cursor advances beyond this page.",
@@ -116,7 +116,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          `Project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
           [],
           "Inspect the Project for full metadata.",
         ),
@@ -141,7 +141,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Created project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          `Created project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
           [],
           "Inspect the Project for full metadata.",
         ),
@@ -166,7 +166,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Renamed project to ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          `Renamed project to ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
           [],
           "Inspect the Project for full metadata.",
         ),
@@ -191,7 +191,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Archived project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          `Archived project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
           [],
           "Inspect the Project for full metadata.",
         ),
@@ -215,7 +215,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Reopened project ${modelValue(project.name)} (${project.id}); archived: ${Boolean(project.archived_at)}`,
+          `Reopened project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
           [],
           "Inspect the Project for full metadata.",
         ),

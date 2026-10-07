@@ -423,6 +423,7 @@ export async function createFixture(
     // Established read-fixture seeding: this is setup, not Project provisioning proof.
     const runId = randomUUID().slice(0, 8);
     const seeded = ["Alpha", "Beta"].map((name, index) => ({
+      databaseEnabled: true,
       id: newUuidV7(),
       workspaceId: workspace.id,
       name: `Agent Fixture ${name} ${runId}`,

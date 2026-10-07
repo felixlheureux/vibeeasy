@@ -115,6 +115,7 @@ beforeAll(async () => {
     .insert(schema.workspaceMembers)
     .values({ workspaceId: foreignId, userId: foreignId, role: "owner" });
   await db.insert(schema.projects).values({
+    databaseEnabled: true,
     id: foreignId,
     workspaceId: foreignId,
     name: "Foreign Project",

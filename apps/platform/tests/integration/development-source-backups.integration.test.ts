@@ -31,8 +31,20 @@ describe("source backup metadata on real PostgreSQL", () => {
       slug: `source-${workspaceId}`,
     });
     await db.insert(schema.projects).values([
-      { id: projectId, workspaceId, name: "Source A", slug: "source-a" },
-      { id: otherProjectId, workspaceId, name: "Source B", slug: "source-b" },
+      {
+        databaseEnabled: true,
+        id: projectId,
+        workspaceId,
+        name: "Source A",
+        slug: "source-a",
+      },
+      {
+        databaseEnabled: true,
+        id: otherProjectId,
+        workspaceId,
+        name: "Source B",
+        slug: "source-b",
+      },
     ]);
   });
   afterAll(async () => {

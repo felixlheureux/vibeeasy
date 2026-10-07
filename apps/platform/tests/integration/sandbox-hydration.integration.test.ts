@@ -178,6 +178,7 @@ async function createTestServices(options?: {
     role: "owner",
   });
   await db.insert(schema.projects).values({
+    databaseEnabled: true,
     id: testProjectId,
     workspaceId,
     name: "Sandbox test project",

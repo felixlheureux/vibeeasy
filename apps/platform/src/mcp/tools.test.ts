@@ -385,6 +385,7 @@ describe("MCP domain adapters", () => {
     "exposes and minimally calls the complete surface through %s SDK HTTP",
     async (mode) => {
       const sampleProject = {
+        database_enabled: true,
         id: "prj_1",
         object: "project" as const,
         name: "Project 1",
@@ -745,7 +746,7 @@ describe("MCP domain adapters", () => {
         expect(called.content).toEqual([
           {
             type: "text",
-            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; archived: false',
+            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; database_enabled: true; archived: false',
           },
         ]);
         expect(projects.list).toHaveBeenCalledWith(
@@ -803,7 +804,7 @@ describe("MCP domain adapters", () => {
         expect(searchCalled.content).toEqual([
           {
             type: "text",
-            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; archived: false',
+            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; database_enabled: true; archived: false',
           },
         ]);
         expect(projects.search).toHaveBeenCalledWith(
@@ -1516,8 +1517,18 @@ describe("MCP domain adapters", () => {
     const { server, tools } = fakeServer();
     const matches = {
       projects: [
-        { name: "Test1", id: "prj_first", archived_at: null },
-        { name: "Test1 old", id: "prj_second", archived_at: "2026-01-01" },
+        {
+          name: "Test1",
+          id: "prj_first",
+          database_enabled: false,
+          archived_at: null,
+        },
+        {
+          name: "Test1 old",
+          id: "prj_second",
+          database_enabled: true,
+          archived_at: "2026-01-01",
+        },
       ],
       has_more: true,
       next_cursor: "opaque-next-page",
@@ -1535,10 +1546,10 @@ describe("MCP domain adapters", () => {
       structuredContent: unknown;
     };
     expect(result.content[0]?.text).toContain(
-      '"Test1" — project_id: prj_first; archived: false',
+      '"Test1" — project_id: prj_first; database_enabled: false; archived: false',
     );
     expect(result.content[0]?.text).toContain(
-      '"Test1 old" — project_id: prj_second; archived: true',
+      '"Test1 old" — project_id: prj_second; database_enabled: true; archived: true',
     );
     expect(result.content[0]?.text).toContain("next_cursor: opaque-next-page");
     expect(result.structuredContent).toEqual(matches);
@@ -1552,6 +1563,7 @@ describe("MCP domain adapters", () => {
         projects: Array.from({ length: 100 }, (_, i) => ({
           name: "界".repeat(255),
           id: `prj_${i}`,
+          database_enabled: true,
           archived_at: null,
         })),
         has_more: true,

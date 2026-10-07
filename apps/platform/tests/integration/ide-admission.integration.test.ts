@@ -50,6 +50,7 @@ beforeEach(async () => {
     .insert(schema.workspaceMembers)
     .values({ workspaceId, userId, role: "owner" });
   await admin.insert(schema.projects).values({
+    databaseEnabled: true,
     id: projectId,
     workspaceId,
     name: "Admission",

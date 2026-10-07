@@ -303,9 +303,13 @@ it("serializes late source capture and PostgreSQL finalization, including a comm
       name: "Fence fixture",
       slug: `fence-${workspaceId}`,
     });
-    await db
-      .insert(schema.projects)
-      .values({ id, workspaceId, name: "Fence fixture", slug: "fence" });
+    await db.insert(schema.projects).values({
+      databaseEnabled: true,
+      id,
+      workspaceId,
+      name: "Fence fixture",
+      slug: "fence",
+    });
     await db.insert(schema.developmentDbSnapshots).values({
       id: snapshotId,
       projectId: id,
@@ -437,6 +441,7 @@ it.each(["retirement", "fallback"] as const)(
         slug: `checkpoint-${workspaceId}`,
       });
       await db.insert(schema.projects).values({
+        databaseEnabled: true,
         id,
         workspaceId,
         name: "Native checkpoint",

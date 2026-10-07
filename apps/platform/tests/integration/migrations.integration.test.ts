@@ -24,7 +24,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(13);
+    expect(migrations.rows[0]?.count).toBe(14);
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));
@@ -148,7 +148,7 @@ it("applies the committed baseline and production database/migration, release-in
       sql`INSERT INTO project_templates (key) VALUES ('alternate'), ('another')`,
     );
     await db.execute(
-      sql`INSERT INTO project_template_versions (id, template_key, version, source_ref) VALUES ('01995b6f-0000-7000-8000-000000000003', 'alternate', '1', 'alternate/1')`,
+      sql`INSERT INTO project_template_versions (id, template_key, version, source_ref, database_enabled) VALUES ('01995b6f-0000-7000-8000-000000000003', 'alternate', '1', 'alternate/1', false)`,
     );
     await db.execute(
       sql`UPDATE project_templates SET active_version_id = '01995b6f-0000-7000-8000-000000000003' WHERE key = 'alternate'`,

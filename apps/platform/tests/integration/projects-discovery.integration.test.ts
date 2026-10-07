@@ -74,6 +74,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     const project2Id = newUuidV7();
     await db.insert(schema.projects).values([
       {
+        databaseEnabled: true,
         id: project1Id,
         workspaceId: workspace1Id,
         name: "User 1 Project A",
@@ -81,6 +82,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         lastActivityAt: new Date(Date.now() - 2000),
       },
       {
+        databaseEnabled: true,
         id: project2Id,
         workspaceId: workspace1Id,
         name: "User 1 Project B",
@@ -92,6 +94,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     // Create project in workspace 2
     const project3Id = newUuidV7();
     await db.insert(schema.projects).values({
+      databaseEnabled: true,
       id: project3Id,
       workspaceId: workspace2Id,
       name: "User 2 Project",
@@ -156,6 +159,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
 
     for (let i = 0; i < testProjectIds.length; i++) {
       await db.insert(schema.projects).values({
+        databaseEnabled: true,
         id: testProjectIds[i],
         workspaceId: workspace1Id,
         name: `Equal Timestamp Project ${i}`,
@@ -299,6 +303,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   it("executes literal case-insensitive lexical search including %, _, and backslash edge cases", async () => {
     const specialProjects = [
       {
+        databaseEnabled: true,
         id: newUuidV7(),
         workspaceId: workspace1Id,
         name: "100% Guaranteed Project",
@@ -306,6 +311,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         lastActivityAt: new Date(Date.now() - 5000),
       },
       {
+        databaseEnabled: true,
         id: newUuidV7(),
         workspaceId: workspace1Id,
         name: "1000 Reasons Project",
@@ -313,6 +319,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         lastActivityAt: new Date(Date.now() - 4000),
       },
       {
+        databaseEnabled: true,
         id: newUuidV7(),
         workspaceId: workspace1Id,
         name: "under_score project",
@@ -320,6 +327,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         lastActivityAt: new Date(Date.now() - 3000),
       },
       {
+        databaseEnabled: true,
         id: newUuidV7(),
         workspaceId: workspace1Id,
         name: "under-score project 2",
@@ -327,6 +335,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
         lastActivityAt: new Date(Date.now() - 2000),
       },
       {
+        databaseEnabled: true,
         id: newUuidV7(),
         workspaceId: workspace1Id,
         name: "path\\to\\project",
@@ -396,6 +405,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
   it("excludes archived projects by default and includes them when requested", async () => {
     const archivedProjectId = newUuidV7();
     await db.insert(schema.projects).values({
+      databaseEnabled: true,
       id: archivedProjectId,
       workspaceId: workspace1Id,
       name: "Archived Secret Project",
@@ -445,6 +455,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     const targetId = newUuidV7();
     const fixedActivity = new Date("2026-06-15T10:00:00.000Z");
     await db.insert(schema.projects).values({
+      databaseEnabled: true,
       id: targetId,
       workspaceId: workspace1Id,
       name: "Passive Target Project",

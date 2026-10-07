@@ -31,6 +31,7 @@ export const ProjectResourceSchema = z.object({
   object: z.literal("project"),
   name: z.string(),
   slug: z.string(),
+  database_enabled: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
   last_activity_at: z.string(),

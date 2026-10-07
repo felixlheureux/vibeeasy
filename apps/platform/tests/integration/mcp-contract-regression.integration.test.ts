@@ -119,6 +119,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       role: "owner",
     });
     await db.insert(schema.projects).values({
+      databaseEnabled: true,
       id: testProjectId,
       workspaceId,
       name: "Contract Regression Project",
@@ -299,12 +300,14 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       try {
         await db.insert(schema.projects).values([
           {
+            databaseEnabled: true,
             id: secondId,
             workspaceId,
             name: "Second observation Project",
             slug: secondId,
           },
           {
+            databaseEnabled: true,
             id: foreignId,
             workspaceId: foreignWorkspaceId,
             name: "Foreign observation Project",
@@ -445,6 +448,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const foreignProjectId = newUuidV7();
       try {
         await db.insert(schema.projects).values({
+          databaseEnabled: true,
           id: foreignProjectId,
           workspaceId: foreignWorkspaceId,
           name: "Private directory fixture",
@@ -782,6 +786,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       );
       expect(foundProject).toBeDefined();
       expect(foundProject?.name).toBe("Contract Regression Project");
+      expect(foundProject?.database_enabled).toBe(true);
 
       // The model can discover names/IDs without structuredContent.
       const textContent = (
@@ -791,6 +796,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       expect(textContent).toContain(projectPublicId);
       expect(textContent).toContain("Contract Regression Project");
       expect(textContent).toContain("next_cursor:");
+      expect(textContent).toContain("database_enabled: true");
 
       // Discard structured data at the host boundary, before choosing the next
       // operation. PostgreSQL ownership and the REST/MCP service path are real.
@@ -824,6 +830,12 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         .structuredContent as Record<string, unknown>;
       const inspectParsed = ProjectResourceSchema.safeParse(inspectStructured);
       expect(inspectParsed.success).toBe(true);
+
+      expect(inspectStructured.database_enabled).toBe(true);
+      expect(inspectStructured).not.toHaveProperty("database_enabled_at");
+      expect(
+        await contentOnly("projects.inspect", { project_id: projectPublicId }),
+      ).toContain("database_enabled: true");
 
       // Verify provider/internal IDs are completely absent from inspect result
       expect(inspectStructured).not.toHaveProperty("workspace_id");

@@ -25,6 +25,7 @@ import {
 import { ProjectsTable } from "./components/projects-table";
 
 const project = {
+  database_enabled: true,
   id: newId("project"),
   object: "project",
   name: "長い Project 🦊",
@@ -509,6 +510,7 @@ it("renders safe date fallbacks and full Unicode link names in the feature table
       <ProjectsTable
         projects={[
           {
+            database_enabled: true,
             ...project,
             object: "project",
             name,

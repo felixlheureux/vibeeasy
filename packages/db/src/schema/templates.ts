@@ -1,5 +1,6 @@
 import {
   type AnyPgColumn,
+  boolean,
   pgTable,
   text,
   timestamp,
@@ -25,6 +26,7 @@ export const projectTemplateVersions = pgTable(
       .notNull()
       .references(() => projectTemplates.key),
     version: text("version").notNull(),
+    databaseEnabled: boolean("database_enabled").notNull(),
     sourceRef: text("source_ref").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

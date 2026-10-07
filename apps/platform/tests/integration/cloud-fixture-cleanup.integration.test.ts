@@ -30,8 +30,20 @@ describe("cloud fixture snapshot ownership cleanup", () => {
       .insert(schema.workspaces)
       .values({ id: workspaceId, name: "Cleanup fixture", slug: workspaceId });
     await db.insert(schema.projects).values([
-      { id: projectId, workspaceId, name: "Owned", slug: projectId },
-      { id: otherProjectId, workspaceId, name: "Other", slug: otherProjectId },
+      {
+        databaseEnabled: true,
+        id: projectId,
+        workspaceId,
+        name: "Owned",
+        slug: projectId,
+      },
+      {
+        databaseEnabled: true,
+        id: otherProjectId,
+        workspaceId,
+        name: "Other",
+        slug: otherProjectId,
+      },
     ]);
     await db.insert(schema.developmentDbSnapshots).values([
       ...keys.map((objectKey, index) => ({

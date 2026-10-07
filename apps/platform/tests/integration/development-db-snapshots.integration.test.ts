@@ -109,9 +109,22 @@ describe("development DB snapshot durable transitions", () => {
       slug: `snapshot-${workspaceId}`,
     });
     await db.insert(schema.projects).values([
-      { id: projectA, workspaceId, name: "Project A", slug: "snapshot-a" },
-      { id: projectB, workspaceId, name: "Project B", slug: "snapshot-b" },
       {
+        databaseEnabled: true,
+        id: projectA,
+        workspaceId,
+        name: "Project A",
+        slug: "snapshot-a",
+      },
+      {
+        databaseEnabled: true,
+        id: projectB,
+        workspaceId,
+        name: "Project B",
+        slug: "snapshot-b",
+      },
+      {
+        databaseEnabled: true,
         id: projectUnsupported,
         workspaceId,
         name: "Unsupported",

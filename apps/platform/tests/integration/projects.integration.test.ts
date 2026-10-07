@@ -364,6 +364,7 @@ describe("projects service with PostgreSQL", () => {
 
       // A committed PostgreSQL intent survives a lost response.
       await db.insert(schema.projects).values({
+        databaseEnabled: true,
         id: orphanProjectId,
         templateVersionId: APP_VERSION_ID,
         workspaceId,
@@ -384,6 +385,7 @@ describe("projects service with PostgreSQL", () => {
       const slug = archivedName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
       await db.insert(schema.projects).values({
+        databaseEnabled: true,
         id: archivedProjectId,
         workspaceId,
         name: archivedName,

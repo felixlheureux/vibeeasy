@@ -30,6 +30,19 @@ export const projectDiscoveryScenario: AxScenario = {
         });
       }
 
+      const inspectText = inspectApp.content
+        .filter((item) => item.type === "text")
+        .map((item) => item.text)
+        .join("\n");
+      if (
+        !inspectText.includes("database_enabled: true") ||
+        inspectApp.structuredContent?.database_enabled !== true
+      ) {
+        throw new Error(
+          "Project database capability is missing from discovery",
+        );
+      }
+
       // 3. List workspace files
       const listFiles = await agent.callTool("workspace.list", {
         project_id: projectId,

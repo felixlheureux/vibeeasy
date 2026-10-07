@@ -35,9 +35,13 @@ beforeAll(async () => {
   await db
     .insert(schema.workspaceMembers)
     .values({ workspaceId, userId, role: "owner" });
-  await db
-    .insert(schema.projects)
-    .values({ id: projectId, workspaceId, name: "Preview", slug: "preview" });
+  await db.insert(schema.projects).values({
+    databaseEnabled: true,
+    id: projectId,
+    workspaceId,
+    name: "Preview",
+    slug: "preview",
+  });
 });
 afterAll(async () => {
   await db

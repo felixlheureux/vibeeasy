@@ -193,6 +193,17 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 Project creation accepts an optional stable template key and defaults to `app`. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
 
+Project database capability is durable PostgreSQL truth: `projects.database_enabled`
+is copied from the selected immutable `project_template_versions.database_enabled`
+in the creation admission transaction. Template activation changes and creation
+replays never recopy it. Retained App v1 and starter v1/v2, and all pre-capability
+Projects, are enabled. `database_enabled_at` records creation time for newly enabled
+Projects; null on historical enabled Projects means the enablement time is unknown.
+Disabled new Projects have no enablement timestamp. Public resources/summaries and
+model-visible Project results expose only `database_enabled`, while authorized
+internal Project context carries `databaseEnabled`. This state foundation does not
+change development D1, checkpoint or deployment behavior or provide enablement.
+
 Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app` or `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
 
 `templates/app` is the canonical App authoring source; explicit `starter` selection remains historical starter v2; the bundled immutable registry retains exact versions for Project bootstrap. There is no GitHub starter mirror, starter sync/publish command, publication workflow or publication credential owner.

@@ -64,6 +64,7 @@ const server = setupServer(
   ),
   http.get("/api/projects/:id", ({ params }) =>
     HttpResponse.json({
+      database_enabled: true,
       id: params.id,
       object: "project",
       name: `Project ${params.id}`,
@@ -369,6 +370,7 @@ it("cannot paint delayed Project A history after navigating to Project B", async
         object: "list",
         data: [
           {
+            database_enabled: true,
             id: otherId,
             object: "project",
             name: "Project B",

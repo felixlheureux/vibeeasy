@@ -309,9 +309,13 @@ it("converges after an actual lost create response, proves exact/partial search 
       name: "D1 provider fixture",
       slug: workspaceId,
     });
-    await db
-      .insert(schema.projects)
-      .values({ id: projectId, workspaceId, name: "D1 fixture", slug: "d1" });
+    await db.insert(schema.projects).values({
+      databaseEnabled: true,
+      id: projectId,
+      workspaceId,
+      name: "D1 fixture",
+      slug: "d1",
+    });
     const service = new ProductionDatabaseService(
       db,
       provider,
