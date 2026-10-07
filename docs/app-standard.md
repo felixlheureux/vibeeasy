@@ -114,7 +114,8 @@ it never imports private monorepo UI or platform packages.
 App source pins Better Auth 1.7.7 and its Drizzle adapter 1.7.6. One server
 `createAuth(env)` factory uses Drizzle SQLite over DB with native relations, the exact injected origin
 as base URL and sole trusted origin, database-backed rate limiting and the admin
-plugin solely for trusted server-side account creation. Public admin HTTP routes
+plugin solely for trusted server-side account creation, plus a server-only
+first-user recovery extension delegating password writes to Better Auth. Public admin HTTP routes
 are closed. Better Auth owns passwords and host-only HttpOnly sessions; Working
 and Live have separate users, databases and keys. Provider logging and telemetry
 are disabled; native Drizzle joins avoid the pinned fallback path's unconditional
@@ -127,11 +128,14 @@ signup link, renders a closed state at `/signup` and disables direct signup in
 Better Auth. `/login` supplies email/password login, `/` waits for session truth
 before rendering private Notes or replacing navigation with `/login`, and the
 shell exposes logout to authenticated users. Auth mutations do not retry. The `/setup` placeholder is removed. App authoring implements signed internal
-first-user create/status with Ed25519 verification-only runtime material and
+first-user create/status/reset with Ed25519 verification-only runtime material and
 D1-owned singleton admission, foreign-key fencing and replay records. Better Auth
 owns user/password writes; partial credential insertion remains unknown. See the
 [App internal protocol](../templates/app/docs/internal-accounts.md). Platform
-transport/key projection, reset and dashboard integration remain later tasks.
+transport/key projection and dashboard integration remain later tasks. Reset
+uses D1 version admission and a non-expiring writer fence; unknown writes require
+manual sign-in/operator recovery, never blind replay. Existing sessions remain
+valid after reset; old credentials fail for new sign-ins.
 No setup codes, public admin route, automatic account creation, or MCP bootstrap.
 
 Wrangler declares only `BETTER_AUTH_SECRET` in `secrets.required`. During Vite

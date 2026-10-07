@@ -33,6 +33,20 @@ export const firstUserClaim = sqliteTable(
     check("first_user_completed", sql`${t.completed} IN (0, 1)`),
   ],
 );
+export const firstUserRecovery = sqliteTable(
+  "first_user_recovery",
+  {
+    slot: integer("slot")
+      .primaryKey()
+      .references(() => firstUserClaim.slot),
+    version: integer("version").notNull().default(0),
+    token: text("token"),
+  },
+  (t) => [
+    check("first_user_recovery_singleton", sql`${t.slot} = 1`),
+    check("first_user_recovery_version", sql`${t.version} >= 0`),
+  ],
+);
 export const internalAccountNonce = sqliteTable("internal_account_nonce", {
   nonce: text("nonce").primaryKey(),
   expiresAt: integer("expires_at").notNull(),

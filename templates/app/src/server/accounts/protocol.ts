@@ -39,12 +39,20 @@ export const FirstUserInputSchema = z.strictObject({
     .min(AUTH_NEW_PASSWORD_MIN_LENGTH)
     .max(AUTH_PASSWORD_LIMIT),
 });
+export const ResetPasswordInputSchema = z.strictObject({
+  password: FirstUserInputSchema.shape.password,
+  expected_version: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER - 1),
+});
 export const EnvelopeSchema = z.strictObject({
   version: z.literal(1),
   project_id: projectId,
   target,
   origin,
-  operation: z.enum(["create", "status"]),
+  operation: z.enum(["create", "status", "reset"]),
   issued_at: z.number().int().nonnegative(),
   expires_at: z.number().int().nonnegative(),
   nonce: z.uuid(),
@@ -79,9 +87,15 @@ export async function signingBytes(
   const body =
     envelope.operation === "create"
       ? RawCreateBodySchema.parse(envelope.body)
-      : z.strictObject({}).parse(envelope.body);
+      : envelope.operation === "reset"
+        ? ResetPasswordInputSchema.parse(envelope.body)
+        : z.strictObject({}).parse(envelope.body);
   const canonicalBody =
-    "email" in body ? [body.email, body.name, body.password] : [];
+    "email" in body
+      ? [body.email, body.name, body.password]
+      : "password" in body
+        ? [body.password, body.expected_version]
+        : [];
   const digest = base64url(
     new Uint8Array(
       await crypto.subtle.digest(

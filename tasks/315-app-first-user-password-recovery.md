@@ -1,6 +1,6 @@
 # Task 315 — Generated App Initial-User Password Recovery
 
-**Status:** Queued.
+**Status:** Complete — 2026-10-07.
 **Priority:** P0
 **Parent:** [313 — Dashboard-Managed App Accounts](313-dashboard-managed-app-accounts-plan.md)
 **Depends on:** Task 314.
@@ -27,13 +27,13 @@ Implementation:
 
 ## Acceptance criteria
 
-- [ ] only a verified control request may reset the recorded first user;
-- [ ] Better Auth owns password update/hashing;
-- [ ] first-user no-op/unknown/conflict outcomes are explicit and safe;
-- [ ] lost/reset outcome is never inferred from simple user existence;
-- [ ] no user list, arbitrary user reset, email flow or public admin route;
-- [ ] focused Worker/D1, App standalone and root gates pass;
-- [ ] live-session revocation semantics are documented accurately.
+- [x] only a verified control request may reset the recorded first user;
+- [x] Better Auth owns password update/hashing;
+- [x] first-user no-op/unknown/conflict outcomes are explicit and safe;
+- [x] lost/reset outcome is never inferred from simple user existence;
+- [x] no user list, arbitrary user reset, email flow or public admin route;
+- [x] focused Worker/D1, App standalone and root gates pass;
+- [x] live-session revocation semantics are documented accurately.
 
 ## Stop condition
 
@@ -51,3 +51,54 @@ Credential/no-log proof:
 Docs:
 Deviations and intentionally excluded features:
 ~~~
+
+## Implementation evidence — 2026-10-07
+
+- Reused the Task-314 signed `POST /api/internal/accounts/first-user` boundary
+  with strict `reset` body `{password,expected_version}`. Exact password/version
+  bytes, operation, Project/target/origin, expiry and nonce remain authenticated.
+  Signed status adds bounded, non-secret recovery version/state. No arbitrary
+  user selector, public admin path, session creation or credential response.
+- D1 owns singleton reset admission: compare the caller's inspected version,
+  atomically increment it and install a random writer token. Concurrent and old
+  delayed requests conflict. A successful exact credential verification releases
+  only that writer. Unknown outcomes retain a non-expiring fence, including
+  after crash or failed settlement; no clock-based takeover or automatic retry.
+  After a lost HTTP acknowledgement, manual new/old credential sign-in is the
+  actionable recovery path. Operator repair requires stopping old writers before
+  clearing the token, retaining the advanced version. This conservative limitation
+  is documented; no public unlock/product or password-derived marker was added.
+- Better Auth 1.7.7 source (`plugins/admin/routes.mjs`, `api/routes/update-user.mjs`,
+  `db/internal-adapter.mjs`) shows `setUserPassword` requires an authoritative
+  admin session and permission even on the server. Used its supported server-only
+  plugin extension with trusted closure-selected identity instead of synthesizing
+  an admin/session. Better Auth context owns hash, update and verification; no
+  direct password/account SQL writes. It requires the existing credential account
+  with `accountId=userId`. Existing sessions remain valid; old passwords fail
+  for new sign-ins. Real Worker/D1 tests demonstrate both.
+- Research: checked [official Admin docs](https://better-auth.com/docs/plugins/admin),
+  [plugin context docs](https://better-auth.com/docs/concepts/plugins),
+  [1.7.7 release notes](https://github.com/better-auth/better-auth/releases/tag/v1.7.7)
+  and [D1 database API](https://developers.cloudflare.com/d1/worker-api/d1-database/)
+  against installed 1.7.7/adapter 1.7.6 source and actual local workerd/D1.
+- Added one CREATE-only authoring migration for reset metadata; preserved the
+  existing applied initial migration. A second Drizzle generation reports no
+  changes. Retained artifacts and existing Projects are unchanged.
+- Focused Worker/D1 suite: 18 tests passed. Includes exact old/new sign-in,
+  sessions, absent/inconsistent marker, target/Project forgery, body tampering,
+  arbitrary-selector/public-route exclusion, concurrent admission, lost HTTP
+  acknowledgement, real D1 credential failure and committed password followed by
+  failed settlement. Response/log checks prove fixed safe categories; recovery
+  metadata stores only version and random token. No secret configuration changed.
+- App `check`: passed typecheck, 44 tests across seven files and production build.
+  Fresh independent copy: frozen install and the same 44-test App check passed
+  with its own pinned Wrangler 4.136.0 (`/tmp/task315-standalone.log`);
+  owned temporary source/install/build fixture removed and absence verified.
+  Root `corepack pnpm check`: passed all 27 tasks, 1,771 tests, standalone
+  D1 lifecycle and static checks (`/tmp/task315-root-check.log`). Initial restricted focused invocation failed
+  before tests at localhost/log permissions; approved runtime execution passed.
+  No timeout, sleep, blanket retry or worker cap changed.
+- Docs impact: updated `docs/app-standard.md` and App internal protocol for reset,
+  signing/version semantics, non-expiring unknown fences and preserved sessions.
+  Platform facade, BFF/UI, catalog promotion, hosted acceptance, deployment and
+  general user administration remain Tasks 316–318/309–310, outside this task.

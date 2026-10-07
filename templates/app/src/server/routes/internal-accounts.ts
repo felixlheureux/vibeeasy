@@ -3,10 +3,15 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { createFirstUser, inspectFirstUser } from "../accounts/first-user";
 import {
+  inspectRecovery,
+  resetFirstUserPassword,
+} from "../accounts/password-recovery";
+import {
   type Envelope,
   EnvelopeSchema,
   FirstUserInputSchema,
   INTERNAL_ACCOUNT_BODY_BYTES,
+  ResetPasswordInputSchema,
   verifyEnvelope,
 } from "../accounts/protocol";
 import type { AppEnv } from "../env";
@@ -41,6 +46,8 @@ internalAccountsRoutes.post("/first-user", async (c) => {
       throw new Error();
     if (envelope.operation === "create")
       FirstUserInputSchema.parse(envelope.body);
+    else if (envelope.operation === "reset")
+      ResetPasswordInputSchema.parse(envelope.body);
     else z.strictObject({}).parse(envelope.body);
   } catch {
     return c.json({ error: { code: "unauthenticated" } }, 401);
@@ -66,8 +73,13 @@ internalAccountsRoutes.post("/first-user", async (c) => {
   try {
     const status =
       envelope.operation === "status"
-        ? await inspectFirstUser(c.env)
-        : await createFirstUser(c.env, envelope.body);
+        ? {
+            ...(await inspectFirstUser(c.env)),
+            recovery: await inspectRecovery(c.env),
+          }
+        : envelope.operation === "reset"
+          ? await resetFirstUserPassword(c.env, envelope.body)
+          : await createFirstUser(c.env, envelope.body);
     return c.json(status);
   } catch {
     return c.json({ state: "unknown" }, 503);

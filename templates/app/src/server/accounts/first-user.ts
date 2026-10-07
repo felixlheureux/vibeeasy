@@ -24,7 +24,7 @@ export async function inspectFirstUser(
     substr(u.id, 1, 37) AS id, substr(u.email, 1, ${AUTH_EMAIL_LIMIT + 1}) AS user_email,
     substr(u.name, 1, ${AUTH_NAME_LIMIT + 1}) AS user_name, substr(u.role, 1, 5) AS role,
     EXISTS (SELECT 1 FROM user) AS users,
-    (SELECT count(*) FROM account WHERE user_id = u.id AND provider_id = 'credential' AND password IS NOT NULL AND length(CAST(password AS BLOB)) BETWEEN 1 AND ${STORED_PASSWORD_HASH_BYTES}) AS credentials
+    (SELECT count(*) FROM account WHERE user_id = u.id AND account_id = u.id AND provider_id = 'credential' AND password IS NOT NULL AND length(CAST(password AS BLOB)) BETWEEN 1 AND ${STORED_PASSWORD_HASH_BYTES}) AS credentials
     FROM (SELECT 1) LEFT JOIN first_user_claim c ON c.slot = 1
     LEFT JOIN user u ON u.bootstrap_claim = c.token`)
     .first<{

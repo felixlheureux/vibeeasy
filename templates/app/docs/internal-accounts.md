@@ -27,13 +27,15 @@ bytes. The envelope is strict: no additional properties.
 {"version":1,"project_id":"prj_01JM000000E008000000000001","target":"working","origin":"https://app.example.com","operation":"create","issued_at":1791417600000,"expires_at":1791417660000,"nonce":"<random UUID>","body":{"email":"first@example.com","name":"First","password":"<exact browser-provided password>"},"signature":"<86-character unpadded base64url Ed25519 signature>"}
 ```
 
-For `status`, body is exactly `{}`. Timestamps are integer Unix milliseconds:
+For `status`, body is exactly `{}`. For `reset`, body is exactly
+`{"password":"<exact new password>","expected_version":0}`; use the version from
+a fresh signed status response. Timestamps are integer Unix milliseconds:
 `issued_at <= now < expires_at`, and `0 < expires_at-issued_at <= 60000`.
 There is no future-clock allowance. Use a fresh random nonce and signature for
 every request, including status; never repeat a password mutation automatically.
 
 The canonical body projection is the JSON array `[email,name,password]` of the
-**exact incoming strings**, without trimming or normalizing, or `[]` for status.
+**exact incoming strings**, without trimming or normalizing, or `[password,expected_version]` for reset, or `[]` for status.
 Take SHA-256 over UTF-8 `JSON.stringify` of that array, and encode the digest as
 unpadded base64url. Sign UTF-8 `JSON.stringify` of this fixed-order array:
 
@@ -56,7 +58,7 @@ creates a normal `user` and hashes the password; no sign-in/session is created.
 
 ## State and recovery
 
-Every successful response is a safe authoritative status: `available`,
+Create and identity status use: `available`,
 `unavailable`, `unknown`, or
 `created` with only `{id,email}` for the recorded first user. Create returns `created` only after matching the normalized identity and verifying
 the exact submitted password against Better Auth’s durable hash. A different
@@ -96,3 +98,41 @@ and never mutates business state; its replay ledger is the only status write.
 The unpublished authoring schema uses one fresh initial migration. This is not
 an upgrade script for existing applications. Retained templates/catalog and
 hosted ingress proof are separate release tasks.
+
+## Initial-user password recovery
+
+The same signed endpoint accepts `operation: "reset"`; the operation and exact
+password/version projection are signed, with the same expiry, nonce, input bounds
+and target checks. No email, user selector or role is accepted. Signed status adds
+`recovery: {state: "ready"|"unknown", version}` (corrupt state may omit version).
+Identity `created` proves identity only, never password-reset completion.
+
+D1 atomically admits one reset against `expected_version`, increments the version
+and records a random non-secret writer token. A competing or delayed old tab
+receives `conflict`; it must inspect and obtain human intent before submitting a
+new version. The writer has no expiry: expiry cannot stop a delayed credential
+update. After an acknowledged Better Auth update and verification of the exact
+new credential against Better Auth's durable hash, the writer releases its token
+and returns `{state:"reset",version}`. No password or password-derived receipt
+is stored in the recovery record. Absent initial users return `unavailable`;
+inconsistent identities and uncertain updates return `unknown`.
+
+An exception, interrupted writer, or lost update/settlement response retains the
+writer fence. There is no automatic replay, timeout takeover or unlock from user
+existence. After any lost HTTP response, inspect signed status and **manually sign
+in with the new password**; a ready version alone does not prove this request's
+password succeeded. If that fails, try the prior credential. A pending writer
+requires operator recovery: stop the target runtime so no old writer can resume,
+inspect/repair its App-owned credential state through Better Auth, then clear the
+recovery token while retaining the advanced version. Clearing a token while an
+old writer can run is unsafe. This intentionally conservative primitive has no
+public unlock, email, user-list or general account administration API.
+
+Pinned Better Auth 1.7.7 `admin.setUserPassword` requires an authoritative admin
+session even through `auth.api`; it cannot authorize a verifier-only Platform
+call. The App uses the supported `createAuthEndpoint.serverOnly` plugin extension
+with a trusted closure-selected user, delegating hashing, credential lookup/update
+and verification to Better Auth's context. It never exposes an HTTP path or writes
+password hashes itself. Its update follows the pinned admin implementation and
+creates no sessions. Existing sessions **remain valid**; old passwords are rejected
+for new sign-ins. Session revocation is deliberately excluded.

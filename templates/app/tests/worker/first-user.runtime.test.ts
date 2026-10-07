@@ -37,6 +37,7 @@ beforeEach(async () => {
     "session",
     "account",
     "user",
+    "first_user_recovery",
     "first_user_claim",
     "internal_account_nonce",
     "rate_limit",
@@ -44,7 +45,7 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
 });
 async function signed(
-  operation: "create" | "status" = "create",
+  operation: "create" | "status" | "reset" = "create",
   body: unknown = input,
   overrides: Partial<Envelope> = {},
 ) {
@@ -67,7 +68,12 @@ async function signed(
   const canonicalBody =
     operation === "create"
       ? [rawBody.email, rawBody.name, rawBody.password]
-      : [];
+      : operation === "reset"
+        ? [
+            (body as { password: string }).password,
+            (body as { expected_version: number }).expected_version,
+          ]
+        : [];
   const digest = base64url(
     new Uint8Array(
       await crypto.subtle.digest(
@@ -114,7 +120,11 @@ function send(
   );
 }
 async function status() {
-  return (await send(await signed("status", {}))).json();
+  const { recovery, ...identity } = (await (
+    await send(await signed("status", {}))
+  ).json()) as Record<string, unknown>;
+  expect(recovery).toEqual({ version: 0, state: "ready" });
+  return identity;
 }
 async function counts() {
   return env.DB.prepare(
@@ -427,4 +437,197 @@ it("does not replace corrupt expired empty markers", async () => {
     ).toEqual({ token });
   }
   expect(await counts()).toEqual({ users: 0, accounts: 0, sessions: 0 });
+});
+
+const resetPassword = "new-credential-123456789";
+async function reset(password = resetPassword, expected_version = 0) {
+  return send(await signed("reset", { password, expected_version }));
+}
+it("resets only the recorded user, verifies exact credentials, rejects old new-sign-ins and preserves live sessions", async () => {
+  await send(await signed());
+  const auth = createAuth(env);
+  const login = await auth.api.signInEmail({
+    body: { email: "first@example.com", password: input.password },
+    asResponse: true,
+  });
+  const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+  const response = await reset();
+  expect(await response.json()).toEqual({ state: "reset", version: 1 });
+  expect(response.headers.get("set-cookie")).toBeNull();
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  await expect(
+    auth.api.signInEmail({
+      body: { email: "first@example.com", password: input.password },
+    }),
+  ).rejects.toThrow();
+  expect(
+    (
+      await auth.api.signInEmail({
+        body: { email: "first@example.com", password: resetPassword },
+      })
+    ).user.email,
+  ).toBe("first@example.com");
+  expect(
+    await auth.api.getSession({ headers: new Headers({ cookie }) }),
+  ).toMatchObject({ user: { email: "first@example.com" } });
+  expect(await (await send(await signed("status", {}))).json()).toMatchObject({
+    recovery: { state: "ready", version: 1 },
+  });
+  expect(await (await reset("later-credential-123", 1)).json()).toEqual({
+    state: "reset",
+    version: 2,
+  });
+});
+it("rejects absent/inconsistent users, privileged input and wrong trust without resetting", async () => {
+  expect(await (await reset()).json()).toEqual({ state: "unavailable" });
+  await send(await signed());
+  for (const path of [
+    "/api/auth/admin/set-user-password",
+    "/api/auth/recover-first-user-password",
+    "/api/auth/first-user-recovery",
+  ])
+    expect(
+      (
+        await app.fetch(
+          new Request(`https://app.test${path}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: "other",
+              newPassword: resetPassword,
+            }),
+          }),
+          env,
+        )
+      ).status,
+    ).toBe(404);
+  for (const overrides of [
+    { target: "live" as const },
+    { project_id: "prj_01JM000000E008000000000002" },
+  ])
+    expect(
+      (
+        await send(
+          await signed(
+            "reset",
+            { password: resetPassword, expected_version: 0 },
+            overrides,
+          ),
+        )
+      ).status,
+    ).toBe(401);
+  expect(
+    (
+      await send(
+        await signed("reset", {
+          password: resetPassword,
+          expected_version: 0,
+          userId: "other",
+        }),
+      )
+    ).status,
+  ).toBe(401);
+  const forged = await signed("reset", {
+    password: resetPassword,
+    expected_version: 0,
+  });
+  expect(
+    (
+      await send({
+        ...forged,
+        body: { password: "forged-password-123", expected_version: 0 },
+      })
+    ).status,
+  ).toBe(401);
+  await env.DB.prepare(
+    "UPDATE first_user_claim SET email = 'inconsistent@example.com'",
+  ).run();
+  expect(await (await reset()).json()).toEqual({ state: "unknown" });
+});
+it("admits one concurrent reset and fences delayed old tabs after a lost HTTP acknowledgement", async () => {
+  await send(await signed());
+  const old = await signed("reset", {
+    password: "delayed-password-123",
+    expected_version: 0,
+  });
+  const results = await Promise.all([reset(), reset("competing-password-123")]);
+  const states = await Promise.all(
+    results.map((r) => r.json() as Promise<{ state: string }>),
+  );
+  expect(states.map((r) => r.state).sort()).toEqual(["conflict", "reset"]);
+  // Discarded HTTP result cannot justify replay or old-tab admission.
+  expect(await (await send(old)).json()).toEqual({ state: "conflict" });
+  expect(await (await send(await signed("status", {}))).json()).toMatchObject({
+    recovery: { state: "ready", version: 1 },
+  });
+  expect(await (await reset("fresh-password-123", 1)).json()).toEqual({
+    state: "reset",
+    version: 2,
+  });
+  expect(await (await send(old)).json()).toEqual({ state: "unknown" });
+});
+it("retains a durable non-expiring fence on actual D1 password failure, emits no credentials or provider logs", async () => {
+  await send(await signed());
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await env.DB.prepare(
+    "CREATE TRIGGER fail_recovery BEFORE UPDATE OF password ON account BEGIN SELECT RAISE(ABORT, 'private-provider-detail'); END",
+  ).run();
+  try {
+    const response = await reset();
+    expect(await response.text()).toBe('{"state":"unknown"}');
+    expect(await (await send(await signed("status", {}))).json()).toMatchObject(
+      { state: "created", recovery: { state: "unknown", version: 1 } },
+    );
+    expect(await (await reset("other-password-123", 1)).json()).toEqual({
+      state: "conflict",
+    });
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    await env.DB.prepare("DROP TRIGGER fail_recovery").run();
+  }
+  expect(
+    (
+      await createAuth(env).api.signInEmail({
+        body: { email: "first@example.com", password: input.password },
+      })
+    ).user.email,
+  ).toBe("first@example.com");
+  expect(
+    await env.DB.prepare(
+      "SELECT version, token FROM first_user_recovery",
+    ).first(),
+  ).toMatchObject({ version: 1, token: expect.any(String) });
+});
+
+it("reports unknown after a committed credential update loses settlement and never infers success from user existence", async () => {
+  await send(await signed());
+  await env.DB.prepare(
+    "CREATE TRIGGER fail_settlement BEFORE UPDATE OF token ON first_user_recovery WHEN NEW.token IS NULL BEGIN SELECT RAISE(ABORT, 'lost-settlement'); END",
+  ).run();
+  try {
+    expect(await (await reset()).json()).toEqual({ state: "unknown" });
+    const auth = createAuth(env);
+    expect(
+      (
+        await auth.api.signInEmail({
+          body: { email: "first@example.com", password: resetPassword },
+        })
+      ).user.email,
+    ).toBe("first@example.com");
+    await expect(
+      auth.api.signInEmail({
+        body: { email: "first@example.com", password: input.password },
+      }),
+    ).rejects.toThrow();
+    expect(await (await send(await signed("status", {}))).json()).toMatchObject(
+      { state: "created", recovery: { state: "unknown", version: 1 } },
+    );
+    expect(await (await reset("overwrite-password-123", 1)).json()).toEqual({
+      state: "conflict",
+    });
+  } finally {
+    await env.DB.prepare("DROP TRIGGER fail_settlement").run();
+  }
 });

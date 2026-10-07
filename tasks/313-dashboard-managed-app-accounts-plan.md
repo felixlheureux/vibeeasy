@@ -1,7 +1,7 @@
 # Task 313 — Dashboard-Managed App Accounts Beta Plan
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
-**Status:** Queued — Task 314 is next after completed Task 306.
+**Status:** In progress — Tasks 314–315 complete; Task 316 is next.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 
