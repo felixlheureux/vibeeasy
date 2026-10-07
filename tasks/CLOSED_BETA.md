@@ -646,18 +646,35 @@ Then execute the closed-beta product queue:
 27. `275-app-starter-verification-loop.md`
 28. `276-app-starter-guidance.md`
 29. `277-app-template-catalog-cutover.md`
-30. `37-agent-first-api-ergonomics.md`
-31. `16-sentry-and-otel-export.md`
-32. `35-closed-beta-product-golden-e2e.md`
+30. `279-optional-application-database-plan.md` — parent plan; execute children, not this file
+31. `280-project-database-capability-state.md`
+32. `281-optional-development-database.md`
+33. `282-optional-production-database.md`
+34. `283-project-database-enable-api.md`
+35. `284-project-settings-database.md`
+36. `285-optional-database-acceptance.md`
+37. `286-starter-family-expansion-plan.md` — parent plan; execute children, not this file
+38. `287-basic-starter-source.md`
+39. `288-basic-template-catalog-acceptance.md`
+40. `289-astro-production-build-profile.md`
+41. `290-public-site-origin-build-coordinate.md`
+42. `291-website-starter-source.md`
+43. `292-website-template-catalog-acceptance.md`
+44. `293-game-starter-source.md`
+45. `294-game-template-catalog-acceptance.md`
+46. `37-agent-first-api-ergonomics.md`
+47. `16-sentry-and-otel-export.md`
+48. `35-closed-beta-product-golden-e2e.md`
 
 Post-beta / non-blocking:
 - `278-app-authentication-recipe.md` — deferred unless explicitly promoted
+- `295-game-multiplayer-rooms.md` — deferred until Game v1 dogfood unless explicitly promoted
 
 Tasks 38/40/39 are an early foundation pass, not a broad backend rewrite. They establish canonical public contracts, bounded reads, structural boundary enforcement, precise source editing, and AX evaluation before later tools multiply.
 
 Task 36 intentionally precedes Task 31 so the development-vs-production DB boundary is proven before production resource provisioning is implemented.
 
-Task 37 intentionally runs after the feature tasks so it audits the **actual complete beta machine surface**, reusing/extending Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
+Task 37 intentionally runs after the feature tasks, optional database capability (279/280–285), and starter expansion (286/287–294) so it audits the **actual complete beta machine surface**, including `projects.database.enable` and the final template selectors, reusing/extending Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
 
 Task 16 is the remaining Sentry observability release gate and stays late so final product flows exist before defect instrumentation. The former Task 17 validation gate was cancelled because Tasks 111–113 now require their own real development ingestion/source-map/alert proof.
 
