@@ -387,3 +387,7 @@ No-compute/provider proof:
 Integrated browser/AX proof:
 Task 37 next:
 ~~~
+
+## Account initialization clarification (2026-10-07)
+
+Creating an App Project selects required Accounts capability but **does not create the first application user**. After Working App runtime exists, the human initializes credentials via Project Settings → Accounts; a separate Live account can be created only after a confirmed Live release. Tasks 313–318 own the separate dashboard account flow. No agent-issued setup code or MCP user bootstrap; public signup remains source-owned.

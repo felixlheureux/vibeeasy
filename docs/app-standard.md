@@ -126,8 +126,7 @@ releasing source is the only signup-policy change path. The default hides the
 signup link, renders a closed state at `/signup` and disables direct signup in
 Better Auth. `/login` supplies email/password login, `/` waits for session truth
 before rendering private Notes or replacing navigation with `/login`, and the
-shell exposes logout to authenticated users. Auth mutations do not retry. `/setup`
-is reserved; first-user setup is unfinished and no setup link is advertised.
+shell exposes logout to authenticated users. Auth mutations do not retry. The historical `/setup` placeholder must be removed by Task 314; the active beta design uses a cryptographically authenticated internal App first-user/reset endpoint called only by VibeEasy Platform from the human dashboard. No setup codes, public admin route, automatic account creation, or MCP bootstrap.
 
 Wrangler declares only `BETTER_AUTH_SECRET` in `secrets.required`. During Vite
 serve, `VIBEEASY_APP_ORIGIN` is required and projected explicitly through
@@ -326,3 +325,7 @@ build/deployment assumptions
 ```
 
 Future design ideas belong in `dicussions/` or a task until the executable starter supports them.
+
+## Planned account provisioning (not yet implemented)
+
+Tasks [313–318](../tasks/313-dashboard-managed-app-accounts-plan.md) replace discarded Tasks 307/308 with per-environment **dashboard-only** first-user create/reset. Credentials are generated via Web Crypto in the browser, shown once, never processed by MCP/LLM or persisted in Platform. The App owns Better Auth credential operations and D1 atomic first-user state. Working/Live users remain independent; Live needs a real release before account creation. This paragraph is a future contract until the tasks and Task 310 hosted acceptance pass.

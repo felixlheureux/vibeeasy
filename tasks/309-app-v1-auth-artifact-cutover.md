@@ -1,9 +1,9 @@
 # Task 309 — Mutate Retained App v1 Artifact and Active Catalog
 
-**Status:** Queued — execute after Task 308.
+**Status:** Queued — execute after Task 318 (dashboard-managed account primitives/API/UI).
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
-**Depends on:** Tasks 303–308 complete and green.
+**Depends on:** completed Tasks 303–306 and new Tasks 314–318. Tasks 307/308 are superseded/cancelled.
 **Successor:** [310 — App Authentication Working/Live Acceptance](310-app-authentication-acceptance.md)
 
 ## Goal
@@ -49,7 +49,7 @@ Update active App standard/README/task queue truth:
 ```text
 App v1 includes Better Auth Accounts
 closed signup default
-first-user setup
+dashboard-managed first-user creation and password reset
 user-owned Notes
 Working/Live auth isolation
 ```
@@ -96,3 +96,6 @@ Registry/bootstrap tests:
 Full gate:
 Deviations:
 ```
+## Superseding account-flow clarification (2026-10-07)
+
+The retained artifact contains the completed Task-314/315 generated-App internal account primitives, **no /setup or setup-code UI**, and source-owned closed public signup. Tasks 316–318 own Platform/BFF/dashboard and are not bundled in the generated App. Preserve zero-reference guard and deterministic artifact/catalog procedure unchanged.

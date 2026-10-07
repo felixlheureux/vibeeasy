@@ -1,10 +1,13 @@
 # Task 308 — Agent First-User Bootstrap-Code Tool
 
-**Status:** Queued — execute after Task 307.
+**Status:** Cancelled by human direction on 2026-10-07. Never execute; projects.accounts.bootstrap must not exist. Replacement parent Task 313 / dashboard-only flow Tasks 314–318.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 **Depends on:** Tasks 303–307.
-**Successor:** [309 — Mutate Retained App v1 Artifact and Active Catalog](309-app-v1-auth-artifact-cutover.md)
+**Replacement:** [313 — Dashboard-Managed App Accounts](313-dashboard-managed-app-accounts-plan.md)
+
+
+> Historical/superseded design below is preserved for context only. It is NOT the current beta contract. See [Task 313](313-dashboard-managed-app-accounts-plan.md).
 
 ## Goal
 Allow an agent working on an existing App Project to issue the short-lived first-user setup code without ever handling the user's password.

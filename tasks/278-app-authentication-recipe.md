@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Status:** In progress — Tasks 303–306 complete on 2026-10-07; Task 307 next. Task 304 closed by human acceptance of focused proofs with aggregate native gate waived. Remaining children and acceptance are open.
+**Status:** In progress — Tasks 303–306 complete on 2026-10-07; Task 307 historical/reset and Task 308 cancelled. Next executable Task 314 (plan 313). Task 304 closed by human acceptance of focused proofs with aggregate native gate waived. Remaining children and acceptance are open.
 
 **Priority:** P0
 
@@ -17,7 +17,7 @@ App
 + Better Auth accounts
 + email/password login
 + closed public signup by default
-+ agent-assisted first-user bootstrap
++ dashboard-managed first-user credentials and reset
 + protected user-owned reference data
 ```
 
@@ -50,10 +50,16 @@ Do not rewrite already-applied platform migration 0012; add a new migration for 
 2. [x] [304 — Working App auth runtime bindings](304-working-app-auth-runtime.md)
 3. [x] [305 — Live App auth runtime bindings](305-live-app-auth-runtime.md)
 4. [x] [306 — App v1 Better Auth login/session and user-owned Notes](306-app-v1-better-auth-source.md)
-5. [307 — App first-user setup flow](307-app-first-user-setup-flow.md)
-6. [308 — Agent first-user bootstrap-code tool](308-agent-first-user-bootstrap.md)
-7. [309 — Mutate retained App v1 artifact and active catalog](309-app-v1-auth-artifact-cutover.md)
-8. [310 — App authentication Working/Live acceptance](310-app-authentication-acceptance.md)
+5. [307 — historical first-user setup (reset/superseded)](307-app-first-user-setup-flow.md)
+6. [308 — cancelled agent bootstrap tool](308-agent-first-user-bootstrap.md)
+7. [313 — Dashboard-managed Accounts parent](313-dashboard-managed-app-accounts-plan.md)
+8. [314 — App trusted first-user provisioning](314-app-first-user-internal-provisioning.md)
+9. [315 — App password recovery](315-app-first-user-password-recovery.md)
+10. [316 — Platform account provisioning](316-platform-app-account-provisioning.md)
+11. [317 — Dashboard Accounts BFF and contracts](317-dashboard-app-account-api.md)
+12. [318 — Dashboard Accounts UX](318-dashboard-project-accounts-ui.md)
+13. [309 — Mutate retained App v1 artifact and active catalog](309-app-v1-auth-artifact-cutover.md)
+14. [310 — App authentication Working/Live acceptance](310-app-authentication-acceptance.md)
 
 ## Better Auth dependency — locked
 
@@ -215,7 +221,17 @@ Better Auth must not trust arbitrary Host/X-Forwarded-Host for App auth.
 
 Cookies remain host-only. Working sessions do not work on Live and Live sessions do not work on Working.
 
-## First-user bootstrap — locked
+## First-user provisioning and recovery — superseding decision (2026-10-07)
+
+Human direction replaces Tasks 307/308 with [313 — Dashboard-Managed App Accounts Beta Plan](313-dashboard-managed-app-accounts-plan.md) and executable Tasks 314–318. Task 307 is historical only: its implementation was intentionally reset out of main. Task 308 is cancelled. **None of the discarded setup-code rules below are active.**
+
+Human dashboard session → same-origin BFF → authorized Platform service → cryptographically verified target App internal endpoint → Better Auth. Browser Web Crypto generates a unique 24-byte password, retained in memory and shown once. Working and Live each require an independent first user after their real runtime/DB exists. Status inspection never creates Live infrastructure. Pinned Better Auth owns hashing and password resets. PUBLIC_SIGNUP_ENABLED=false remains source-owned. Do not create MCP projects.accounts.bootstrap, /setup UI, codes, public App administration, default passwords or automatic user creation.
+
+See [313](313-dashboard-managed-app-accounts-plan.md) for atomic first-user, target trust, lost-response, password recovery, and acceptance invariants. The App runtime Better Auth secret alone is not sufficient proof of a Platform-only caller. Explicit trusted invocation and App D1 atomicity must be verified before implementation.
+
+### Historical superseded first-user design (record retained, not executable)
+
+### First-user bootstrap — locked
 
 When public signup is closed, an agent must be able to help the user create the first application account without seeing the password.
 
@@ -261,7 +277,7 @@ Repeated tool calls with same inputs in the same bucket return the same code.
 
 The setup code is a short-lived credential capability. Never place it in telemetry/logs/errors.
 
-## First-user race/recovery — locked
+### First-user race/recovery — locked
 
 App owns one small D1 singleton bootstrap-state row.
 
@@ -282,7 +298,7 @@ Concurrent setup attempts must result in at most one first account.
 
 After any user exists, setup is permanently unavailable regardless of future signup policy.
 
-## App UI — locked
+### App UI — locked
 
 App v1 includes:
 ```text
@@ -326,6 +342,7 @@ Create first account
 No Forgot password link.
 No fake email verification UI.
 
+
 ## Protected data example — locked
 
 Notes becomes user-owned:
@@ -348,52 +365,15 @@ Do not change historical starter migrations.
 
 ## Required sequence
 
-After optional database acceptance:
-```text
-285
-→ 303 → 304 → 305 → 306 → 307 → 308 → 309 → 310
-→ starter-family expansion 287–294
-→ dashboard Project creation 297–302
-→ Task 37
-→ Sentry
-```
+Completed 303 → 304 → 305 → 306 → **314 → 315 → 316 → 317 → 318 → 309 → 310** → starter/creation plans. Parent 313 defines the replacement. 307/308 are not executable. Task 311 remains after 310.
 
 ## Parent acceptance
 
-Done means a fresh App v1 Project proves:
-```text
-Working starts at login
-closed signup rejects public signup
-agent obtains Working setup code without password
-user creates first Working account in app
-session/login/logout work
-user-owned Notes work
-second-user isolation deterministic tests pass
-checkpoint/recovery preserves Working auth users
-Working user does not exist in Live
-Live release gets separate secret + exact origin
-agent obtains Live setup code
-user creates first Live account
-Live session survives normal subsequent release
-Working setup code fails on Live
-no Better Auth secret leaks
-```
+Task 310 proves Working and Live dashboard-created first users, browser-generated one-time credentials, authoritative concurrent first-user safety, lost-response inspection, reset, login/logout, user-owned Notes, source-owned closed signup, preserved D1 checkpoint and later release, strict separate secrets/DBs, and no credential/MCP leaks. Task 309 retains its zero-reference cutover check.
 
 ## Non-goals
-```text
-No App v2
-No backward compatibility
-No password through MCP/chat
-No password reset
-No email verification
-No social login
-No magic links
-No 2FA
-No organizations
-No account admin dashboard
-No Accounts capability for Basic/Website/Game
-No secret rotation in beta
-```
+
+No App v2, compatibility layer, MCP bootstrap, /setup flow, default passwords, managed email, public signup toggle, general account admin, social providers or root-secret rotation. Dashboard supports only initial-user create/reset per target.
 
 ## Completion report
 
@@ -407,8 +387,8 @@ Root-secret derivation:
 Working binding:
 Live secret binding:
 App source/login/signup:
-First-user setup protocol:
-MCP bootstrap tool:
+Dashboard first-user internal protocol:
+Dashboard first-user/reset journey:
 App v1 artifact/source_ref/SHA:
 Working auth proof:
 Live auth proof:

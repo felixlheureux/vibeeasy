@@ -206,3 +206,7 @@ Research:
 Docs impact: updated `docs/app-standard.md`, `docs/architecture.md`, `docs/code-architecture.md`, `docs/configuration.md`, `docs/testing.md`, `docs/local-development.md` and App README/AGENTS for generated-application identity, runtime/build separation, ownership, privacy, source policy and source verification. The retained artifact remains explicitly distinguished from authoring source.
 
 Provider tests: actual local workerd/D1 and Chromium executed; hosted Working/Live and physical checkpoint recovery were not executed in this source-only task and remain Task 310. No deployment, retained artifact/catalog promotion, production resource or Platform database migration/reset. Task 307 owns first-user setup; `/setup` is a truthful placeholder and no setup link is advertised.
+
+## Historical successor note (2026-10-07)
+
+The completed Task 306 code and tests remain accepted, but its reserved `/setup` placeholder is no longer a target feature. Human direction discarded Task 307's implementation and cancelled Task 308. Next executable is [314](314-app-first-user-internal-provisioning.md) under [313](313-dashboard-managed-app-accounts-plan.md). Do not modify the recorded 306 completion evidence; Task 314 removes the placeholder.

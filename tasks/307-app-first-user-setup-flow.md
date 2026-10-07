@@ -1,10 +1,13 @@
 # Task 307 — App First-User Setup Flow
 
-**Status:** Queued — execute after Task 306.
+**Status:** Superseded historical task — implementation commit d0778f12b393fc11a9bf1b3c1aae3085cdd9ad5e was intentionally reset out of main (2026-10-07). Never execute or restore. Replacement parent Task 313, first child Task 314.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 **Depends on:** Task 306 Better Auth source.
-**Successor:** [308 — Agent First-User Bootstrap-Code Tool](308-agent-first-user-bootstrap.md)
+**Replacement:** [313 — Dashboard-Managed App Accounts](313-dashboard-managed-app-accounts-plan.md)
+
+
+> Historical/superseded design below is preserved for context only. It is NOT the current beta contract. See [Task 313](313-dashboard-managed-app-accounts-plan.md).
 
 ## Goal
 Add a safe generated-App first-user setup endpoint/UI for closed signup, consuming a short-lived signed setup code while keeping the password entirely inside the App.

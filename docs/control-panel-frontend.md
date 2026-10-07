@@ -422,3 +422,7 @@ Off result permits enabling again. Outcome feedback stays inline, and success
 receives focus when the action disappears. Route teardown aborts the browser
 request; account-generation checks discard late cache writes. Cancellation does
 not claim to undo enablement.
+
+## Planned Project Accounts beta setting
+
+Tasks [313–318](../tasks/313-dashboard-managed-app-accounts-plan.md) will extend existing Project Settings with independent Working/Live initial user status, browser-generated one-time first-user credentials and narrow password recovery. These are **not yet implemented**. Keep credentials out of Query mutations/cache, browser storage, telemetry and MCP. Human dashboard session → same-origin BFF → independently authorized Platform service → trusted App internal endpoint; retain existing Vega/shadcn, Form, Query, scoped cancellation, no-store and same-origin standards. Live controls stay disabled until a confirmed current release, and opening Settings never creates provider resources.

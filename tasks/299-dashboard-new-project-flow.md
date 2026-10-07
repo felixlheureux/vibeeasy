@@ -121,3 +121,6 @@ Tests:
 Full gate:
 Deviations:
 ```
+## Account creation is not part of this wizard
+
+App Accounts means the capability is included; the human later creates first Working/Live credentials separately from authenticated Project Settings → Accounts per Tasks 313–318. The wizard creates no application user, password, Working runtime or Live D1. Keep closed-public-signup copy and existing atomic Project creation intent.

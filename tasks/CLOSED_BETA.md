@@ -658,11 +658,17 @@ Then execute the closed-beta product queue:
 39. `304-working-app-auth-runtime.md`
 40. `305-live-app-auth-runtime.md`
 41. `306-app-v1-better-auth-source.md`
-42. `307-app-first-user-setup-flow.md`
-43. `308-agent-first-user-bootstrap.md`
-44. `309-app-v1-auth-artifact-cutover.md`
-45. `310-app-authentication-acceptance.md`
-46. `311-database-capability-recipe-standard.md`
+42. `307-app-first-user-setup-flow.md` — historical reset/superseded; not executable
+43. `308-agent-first-user-bootstrap.md` — cancelled; not executable
+44. `313-dashboard-managed-app-accounts-plan.md` — new parent plan; do not execute directly
+45. `314-app-first-user-internal-provisioning.md` — next executable P0
+46. `315-app-first-user-password-recovery.md`
+47. `316-platform-app-account-provisioning.md`
+48. `317-dashboard-app-account-api.md`
+49. `318-dashboard-project-accounts-ui.md`
+50. `309-app-v1-auth-artifact-cutover.md`
+51. `310-app-authentication-acceptance.md`
+52. `311-database-capability-recipe-standard.md`
 47. `286-starter-family-expansion-plan.md` — parent plan; execute children, not this file
 48. `287-basic-starter-source.md`
 49. `288-basic-template-catalog-acceptance.md`
