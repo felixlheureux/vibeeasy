@@ -1,0 +1,114 @@
+# Task 299 — Dashboard New Project Flow
+
+**Status:** Queued — execute after Task 298.
+**Priority:** P0
+**Parent:** [296 — Dashboard Project Creation and Human/Agent Boundary Plan](296-dashboard-project-creation-plan.md)
+**Depends on:** Tasks 297–298.
+**Successor:** [300 — Post-Create Assistant Handoff and Projects/Guide Integration](300-project-creation-handoff.md)
+
+## Goal
+Implement the dedicated `/projects/new` human creation experience using the server-owned catalog and atomic creation API.
+
+## UX structure — locked
+Use a dedicated page, not a modal.
+Three compact steps:
+```text
+1 Choose a starter
+2 Name your Project + optional idea
+3 Capabilities + summary + Create Project
+```
+
+## Step 1 — starter
+Render exactly the selectable catalog returned by Task 297.
+Cards show name, short description, best-for copy, and optional Technical details disclosure.
+Primary copy is non-technical. Historical starter must never render.
+
+## Step 2 — name + idea
+`name` uses canonical shared validation through TanStack Form.
+Add browser-local optional field `What do you want to build?`.
+
+Idea constraints:
+```text
+bounded length
+not persisted
+not sent in creation request
+not URL/search state
+not analytics/telemetry payload
+not written to PROJECT.md
+```
+
+## Step 3 — capabilities
+For v1, real configurable capability is Database.
+```text
+App      Database on + required/locked
+Basic    Database off by default, may enable
+Website  Database off by default, may enable
+Game     Database off by default, may enable
+```
+
+Coming later presentation:
+```text
+App  → User accounts — Coming later
+Game → Multiplayer — Coming later
+```
+These are visibly disabled/non-interactive, have no form field and never enter mutation payload.
+
+## Summary/Create
+Show Project name, Starter, Database on/off. One Create Project button sends exactly one atomic mutation.
+Pending prevents duplicate submission. Server errors preserve user input.
+Unknown/lost response must inspect authoritative Projects before retry.
+
+## State ownership
+```text
+form values → TanStack Form
+catalog → TanStack Query
+creation mutation → TanStack Query mutation
+idea → local/form state only
+no Zustand
+```
+
+## Visual/accessibility
+Use current compact Vega/shadcn dashboard direction. No huge cards/whitespace. Clear selected state, keyboard operation, focus visibility, mobile reflow, light/dark.
+
+## Testing
+Prove catalog loading/error; starter selection; invalid name no request; idea excluded from API body; App DB locked; optional DB toggles; coming-later absent from payload; single submission; server error preservation; mobile/reflow/light/dark.
+
+## Acceptance criteria
+- [ ] `/projects/new` exists as a dedicated flow;
+- [ ] options come from server catalog;
+- [ ] three-step flow is concise and accessible;
+- [ ] idea is transient and never sent/persisted;
+- [ ] DB behavior follows server policy;
+- [ ] coming-later capabilities are impossible to submit;
+- [ ] create sends one atomic request;
+- [ ] responsive/browser/accessibility proof passes;
+- [ ] full deterministic gate passes.
+
+## Stop condition
+Stop when creation reaches confirmed server success. Task 300 owns post-create success/handoff and Guide/landing integration.
+
+## Non-goals
+```text
+No assistant selector
+No embedded chat
+No LLM starter recommendation
+No auto-start Sandbox
+No Guide rewrite
+No MCP removal
+```
+
+## Completion report
+```text
+Route:
+Catalog consumption:
+Form/state ownership:
+Starter cards:
+Capabilities UI:
+Coming-later UI:
+Idea privacy:
+Mutation behavior:
+Accessibility/mobile:
+Tests:
+Full gate:
+Deviations:
+```
