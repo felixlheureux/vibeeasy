@@ -13,7 +13,7 @@ Mutate `templates/app` into the beta App authentication baseline using Better Au
 Pin:
 ```text
 better-auth 1.7.7
-@better-auth/drizzle-adapter 1.7.7
+@better-auth/drizzle-adapter 1.7.6
 ```
 Re-check official docs/source for exact imports/types before coding.
 
