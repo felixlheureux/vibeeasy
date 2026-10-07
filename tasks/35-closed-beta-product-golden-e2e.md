@@ -64,6 +64,7 @@ deployment               91–98
 control panel            parent 33 final Phase-K state
 optional app database    parent 279 / Tasks 280–285
 starter expansion        parent 286 / Tasks 287–294
+dashboard Project create parent 296 / Tasks 297–302
 Sentry observability     111–113
 Task 114 filesystem/editing production-readiness audit + all release-blocking child findings
 Task 37 late API audit release-blocking findings
