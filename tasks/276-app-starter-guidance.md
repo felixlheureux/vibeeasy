@@ -1,6 +1,6 @@
 # Task 276 — App Starter README and Lightweight Agent Guidance
 
-**Status:** Queued — execute after Task 275.
+**Status:** Complete — App guidance and verification passed; ready for Task 277.
 
 **Priority:** P0
 
@@ -254,15 +254,15 @@ root documentation/repository checks remain green
 
 # Acceptance criteria
 
-- [ ] App README is concise, accurate and actionable;
-- [ ] App AGENTS.md is lightweight/high-signal rather than a copied platform constitution;
-- [ ] design freedom with shadcn is explicitly documented;
-- [ ] client/server/shared boundaries and canonical libraries are documented;
-- [ ] pnpm check is the stated completion command;
-- [ ] runtime invariants are documented without leaking platform internals;
-- [ ] auth is truthfully described as absent from App v1 and separate from VibeEasy login;
-- [ ] no Website/Cron/auth-toggle behavior is invented;
-- [ ] App verification remains green.
+- [x] App README is concise, accurate and actionable;
+- [x] App AGENTS.md is lightweight/high-signal rather than a copied platform constitution;
+- [x] design freedom with shadcn is explicitly documented;
+- [x] client/server/shared boundaries and canonical libraries are documented;
+- [x] pnpm check is the stated completion command;
+- [x] runtime invariants are documented without leaking platform internals;
+- [x] auth is truthfully described as absent from App v1 and separate from VibeEasy login;
+- [x] no Website/Cron/auth-toggle behavior is invented;
+- [x] App verification remains green.
 
 # Stop condition
 
@@ -294,3 +294,73 @@ Deviations:
 Follow-ups intentionally not done:
 - Task 277 catalog promotion
 ~~~
+
+## Execution evidence — 2026-10-06
+
+README: added `templates/app/README.md` (120 lines) for humans and arbitrary coding
+agents. It describes the actual removable Notes flow, stack, source ownership,
+page/API/schema/component/design development paths, local setup and verification.
+All local Markdown links, named source paths and package-script commands were
+checked against the App files and manifest.
+
+AGENTS length/scope: added a 42-line agent map pointing to the README and existing
+Router/Query/Form/API/Drizzle/UI owners. No platform contract copy, competing
+framework, auth toggle or future starter architecture. Source-comment review
+found no remaining obsolete entry/test-structure guidance; removed two obvious
+logo/schema orientation comments now covered by README, preserving comments that
+explain trust, uncertain outcomes, accessibility and runtime behavior.
+
+Design-freedom guidance: explicitly names editable colors, typography, radius,
+spacing, shadows, composition, pages and variants. shadcn source provides accessible
+primitives rather than a required aesthetic. Semantic tokens are the preferred
+app-wide owner; dashboard/card/sidebar layouts are optional.
+
+Runtime guidance: canonical strict port 5173, read-only JSON health, Worker API
+routing, DB binding, local persistence and consistent migration paths, committed
+Drizzle migrations, current production migration subset and VibeEasy-owned
+checkpoint/release. No provider identifiers or control-plane storage/auth plumbing.
+
+Auth wording: App v1 has no application-user authentication or per-user Notes
+ownership. Platform login remains separate; the maintained application-auth recipe
+is not available yet. No handwritten password/session cryptography is suggested.
+
+Commands verified: `dev`, `build`, `typecheck`, `test`, `check` and `db:generate`
+exist in App package.json. README states `pnpm check` through Corepack as the
+completion command. Local migration syntax matches the established App/runtime
+path; the shadcn add command matches current official CLI guidance. Component
+installation and schema generation were not executed against authoring source
+because this task does not change dependencies or schema.
+
+Research: inspected the existing pins, source/config and Tasks 273–275 evidence.
+Checked current official [shadcn CLI documentation](https://ui.shadcn.com/docs/cli)
+for component addition and [TanStack file-based routing documentation](https://tanstack.com/router/latest/docs/routing/file-based-routing)
+against the existing generated-route setup. No external runtime implementation
+changed and no provider guarantee is newly assumed.
+
+Tests: App `corepack pnpm check` passed typechecking, 16/16 tests (including four
+actual workerd/Hono/Drizzle/local-D1 cases) and both Worker/client production builds.
+Log: `/tmp/task276-app-check-final.log`. Link/path/script and agent-line-budget
+verification passed. Initial sandboxed validation triggered pnpm automatic
+dependency installation and failed npm DNS access; its identified process was
+stopped, explicit repository frozen installation passed, and App verification ran
+with required local-runtime permission. Initial log: `/tmp/task276-app-check.log`;
+frozen-install log: `/tmp/task276-install.log`.
+
+Full repository gate: `corepack pnpm check` passed all 27 tasks and 1,675 tests,
+including 420 real PostgreSQL Platform integration tests, the App/retained starter
+suites and real App D1 restart/migration proof. Typechecks, builds, architecture,
+Biome, docs, configuration scan and Sandbox parity passed with existing warnings.
+No retries, deadlines or scheduling changed. Log: `/tmp/task276-repo-check.log`
+(2m11.933s). Final documentation and whitespace checks passed.
+
+Docs impact: updated `docs/app-standard.md` to describe the now-present README and
+lightweight agent guidance; updated this task and the queue. Corrected the queue's
+broken Task 277 link while preserving other existing text.
+
+Deviations: none. No application behavior, dependency, schema, timeout, test
+assertion or runtime policy changed. Provider tests: actual local workerd/D1 ran;
+hosted proof is outside this docs-focused task. No deployment.
+
+Follow-ups intentionally not done:
+- Task 277 immutable App catalog promotion and real Project Working/Live acceptance.
+- Task 278 maintained application-user authentication recipe.

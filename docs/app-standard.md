@@ -90,8 +90,10 @@ Vite build. `pnpm test` runs separate Vitest Worker and jsdom client projects.
 Worker tests use `@cloudflare/vitest-plugin`, committed migrations and an actual
 local D1 binding; client tests use Testing Library and controlled HTTP responses.
 No hosted provider credentials or monorepo scripts are required. `pnpm db:generate`
-continues to generate committed Drizzle migrations. Author guidance and immutable
-catalog promotion remain separate tasks under
+continues to generate committed Drizzle migrations. The App README documents
+development paths, design freedom, runtime assumptions and absent application-user
+authentication; its lightweight AGENTS.md maps agents to the same source owners.
+Immutable catalog promotion remains separate under
 [the App foundation plan](../tasks/272-app-starter-foundation-plan.md).
 The App package declares its own dependencies and standalone frozen lockfile;
 it never imports private monorepo UI or platform packages.
