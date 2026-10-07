@@ -1,237 +1,418 @@
-# Task 278 — App Authentication Recipe and Optional Activation
+# Task 278 — App Authentication Beta Plan
 
-**Status:** Deferred post-beta — do not execute unless explicitly promoted by human direction.
+**Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Priority:** P1 post-beta
+**Status:** Queued for beta — promoted by human direction on 2026-10-07.
 
-**Parent:** [272 — App Starter Foundation Plan](272-app-starter-foundation-plan.md)
+**Priority:** P0
 
-**Depends on:** completed Task 277 App v1 catalog promotion plus a fresh security/runtime research pass.
+## Outcome
 
-## Task-size gate — research + executable design gate required before implementation
+App v1 ships a real application-user authentication baseline in beta.
 
-This file records the intended application-authentication direction but is intentionally not part of the beta critical path.
+Locked product definition:
+```text
+App
+= database
++ Better Auth accounts
++ email/password login
++ closed public signup by default
++ agent-assisted first-user bootstrap
++ protected user-owned reference data
+```
 
-Before implementation, re-run the task-size gate. If complete authentication lifecycle + recipe distribution + secret ownership + Working/Live acceptance is too large for one focused task, split it before coding.
+Authentication is required for App. It is not a dashboard toggle.
 
-Do not use this task as permission to add partial auth plumbing to App v1.
+Basic, Website and Game do not gain Accounts in this workstream.
 
----
+## No App v2 / no compatibility layer
 
-# Goal
+Human direction explicitly allows mutating App v1 because no retained Project uses it and production infrastructure is not deployed.
 
-Provide a maintained, production-grade way to activate application end-user authentication in an App Project without conflating it with VibeEasy platform/dashboard/MCP authentication.
+Therefore:
+```text
+mutate templates/app
+replace retained app-v1.json bytes/digest/initial SHA
+keep the existing App v1 template/version identity
+update development catalog source_ref through an additive migration
+no App v2
+no fallback
+no dual old/new App source
+```
 
-Better Auth is the preferred candidate unless fresh research shows another established library is materially better for the current App runtime.
+Task 309 must verify zero Projects reference APP_VERSION_ID before mutating the retained artifact. If that assertion is false, stop instead of inventing compatibility.
 
-## Locked identity boundary
+Do not rewrite already-applied platform migration 0012; add a new migration for the changed source_ref/capability metadata.
 
-Keep three identities separate:
+## Children
 
-~~~text
-VibeEasy human / Project owner
-VibeEasy agent / MCP authorization
-application end user
-~~~
+1. [303 — App Accounts capability and auth-secret derivation](303-app-accounts-capability-secret-derivation.md)
+2. [304 — Working App auth runtime bindings](304-working-app-auth-runtime.md)
+3. [305 — Live App auth runtime bindings](305-live-app-auth-runtime.md)
+4. [306 — App v1 Better Auth login/session and user-owned Notes](306-app-v1-better-auth-source.md)
+5. [307 — App first-user setup flow](307-app-first-user-setup-flow.md)
+6. [308 — Agent first-user bootstrap-code tool](308-agent-first-user-bootstrap.md)
+7. [309 — Mutate retained App v1 artifact and active catalog](309-app-v1-auth-artifact-cutover.md)
+8. [310 — App authentication Working/Live acceptance](310-app-authentication-acceptance.md)
 
-Application users must never automatically inherit VibeEasy platform authorization.
+## Better Auth dependency — locked
 
-Generated applications must never receive VibeEasy session cookies, OAuth access tokens, MCP credentials, control-plane Better Auth secrets, or platform authorization state.
+Pin the current stable Better Auth release discovered during planning:
+```text
+better-auth = 1.7.7
+@better-auth/drizzle-adapter = 1.7.7
+```
 
-## Intended capability
+Do not use floating latest tags in the committed App package.
 
-Long-term user request:
+Official references to re-check during implementation:
+- https://better-auth.com/changelog
+- https://better-auth.com/docs/authentication/email-password
+- https://better-auth.com/docs/integrations/hono
+- https://better-auth.com/docs/adapters/drizzle
+- https://better-auth.com/docs/plugins/admin
+- https://better-auth.com/docs/reference/options
+- https://better-auth.com/docs/reference/security
+- https://better-auth.com/docs/concepts/rate-limit
 
-~~~text
-"add login/accounts"
+Current Better Auth 1.7.7 + Cloudflare facts locked into this plan:
+```text
+emailAndPassword.enabled=true
+disableSignUp supported
+Hono mounts auth.handler on /api/auth/*
+Drizzle SQLite adapter is supported
+Admin plugin exposes server-side auth.api.createUser
+Better Auth uses AsyncLocalStorage
+Better Auth secret must be high-entropy and >=32 characters
+host-only HttpOnly cookies are the default; Secure on HTTPS/production
+database-backed rate-limit storage is supported
+```
 
-agent applies maintained App auth recipe
-→ exact supported dependency/version
-→ application-owned Better Auth configuration
-→ D1/Drizzle auth tables + migration
-→ server auth endpoint
-→ React auth client/session integration
-→ login/signup/logout
-→ protected route/server helper
-→ owned-record authorization example
-→ two-user isolation tests
-~~~
+App compatibility_date is already 2026-09-18. Cloudflare documents Node compatibility/AsyncLocalStorage as enabled by compatibility dates after 2026-08-04, so do not add redundant nodejs_compat flags unless pinned runtime proof requires one.
 
-Do not build VibeEasy's own password/session cryptography.
+## Auth configuration — locked
 
-## Why deferred
+App source owns one server factory using Worker bindings:
+```text
+createAuth(env)
+```
 
-Shipping auth correctly requires product/runtime decisions beyond package installation:
+Configuration:
+```text
+database = existing D1 through Drizzle adapter
+emailAndPassword.enabled = true
+emailAndPassword.disableSignUp = !PUBLIC_SIGNUP_ENABLED
+emailAndPassword.requireEmailVerification = false
+emailAndPassword.autoSignIn = true
+baseURL = exact env.VIBEEASY_APP_ORIGIN
+trustedOrigins = [exact env.VIBEEASY_APP_ORIGIN]
+crossSubDomainCookies = disabled/default
+rateLimit.enabled = true
+rateLimit.storage = database
+admin plugin = server-side bootstrap primitive only
+```
 
-~~~text
-per-Project application auth secret provisioning
-Working vs Live secret/environment isolation
-D1 auth schema and migration ownership
-session cookie scope/security
-preview/Live origin behavior
-signup policy
-email verification
-password reset
-email capability dependency
-development checkpoint sensitivity
-production user-data durability
-recipe conflict/application semantics
-~~~
+No social providers.
+No magic links.
+No password reset.
+No email verification.
+No 2FA.
+No organizations/roles product model.
+No application admin UI.
 
-App v1 must not ship half of this.
+The Admin plugin's schema may exist because Better Auth's server-side createUser is used for safe first-user creation. App code does not expose or teach an admin product.
 
-## Required future research
+## Public signup policy — source-owned
 
-Before implementation, re-check current official sources and exact versions for:
+Add one browser-safe shared source constant:
+```text
+PUBLIC_SIGNUP_ENABLED = false
+```
 
-~~~text
-Better Auth Hono/Workers integration
-Better Auth D1/Drizzle support
-Cloudflare compatibility flags/runtime requirements
-cookie/security guidance
-secret provisioning mechanism
-password reset/email requirements
-migration generation flow
-~~~
+Default beta App behavior:
+```text
+login available
+public signup closed
+signup link hidden
+direct Better Auth sign-up request rejected
+first user created through bootstrap flow
+```
 
-Start with:
+An agent may later enable signup by editing this source constant and releasing the change.
 
-- https://www.better-auth.com/docs/integrations/hono
-- https://www.better-auth.com/docs/adapters/drizzle
-- https://www.better-auth.com/docs/installation
-- https://developers.cloudflare.com/workers/
+Do not store signup policy in Project PostgreSQL.
+Do not add a dashboard signup toggle.
+Do not inject signup policy as an environment variable.
 
-Follow docs/external-dependency-research.md.
+This keeps signup behavior checkpoint/release exact.
 
-## Recipe ownership
+## Accounts capability truth
 
-Do not create permanent starter-auth, starter-no-auth, starter-auth-email forks.
+Add durable capability state because platform runtime must know whether to inject App auth bindings:
+```text
+project_template_versions.accounts_enabled
+projects.accounts_enabled
+```
 
-Preferred product model:
+Locked defaults:
+```text
+App v1      true
+starter v1  false
+starter v2  false
+Basic       false
+Website     false
+Game        false
+```
 
-~~~text
-App starter
-+
-versioned maintained Accounts recipe
-~~~
+Accounts is required/included for App and unavailable for the other beta starters.
 
-The exact recipe-distribution mechanism must be researched against current shadcn registry capabilities and VibeEasy exact-edit/source ownership semantics.
+Do not build an Accounts enable tool in this workstream.
 
-A recipe is more than UI source. It must own:
+## Better Auth secret ownership — locked
 
-~~~text
-dependencies
-source files
-routes
-migrations
-configuration
-secret/capability prerequisites
-tests
-version compatibility
-conflict behavior
-~~~
+Add one platform-only root secret:
+```text
+VIBEEASY_APP_AUTH_ROOT_SECRET
+```
 
-Applying the recipe twice must not duplicate routes, migrations, dependencies or resources.
+It lives in the existing platform secret/configuration system and is never passed to dashboard/Auth/MCP clients.
 
-Applying to customized source must stop on conflicts rather than overwrite user code.
+Derive per-Project secrets deterministically with HKDF-SHA-256:
+```text
+IKM  = UTF-8 bytes of VIBEEASY_APP_AUTH_ROOT_SECRET
+salt = UTF-8 "vibeeasy-app-auth-v1"
+info = UTF-8 "working\0<internal-project-id>"
+or
+info = UTF-8 "live\0<internal-project-id>"
+output = 32 bytes, base64url without padding
+```
 
-## Activation UX
+Working and Live secrets are therefore stable and cryptographically distinct.
 
-Do not add a generic runtime feature-toggle framework.
+Do not persist per-Project Better Auth secrets in PostgreSQL.
+Do not reuse VibeEasy human-login BETTER_AUTH_SECRET.
 
-"Enable authentication" should mean a deliberate source/capability transformation, not a boolean checked throughout application code.
+Beta does not implement root-secret rotation. Changing the root would invalidate generated-app sessions and requires a future explicit rotation task using Better Auth versioned-secret support.
 
-The dashboard may eventually expose a product-level capability action, but that requires its own product architecture and is not implied by this task.
+## Runtime origin — locked
 
-## State / retry / unknown outcome
+Generated App auth also receives:
+```text
+VIBEEASY_APP_ORIGIN
+```
 
-Before implementation define:
+Working:
+```text
+exact canonical prj-<payload>.preview.vibeeasy.dev origin
+```
 
-~~~text
-how application auth secret identity is owned durably
-what is created in Working vs Live
-how migration application is fenced
-what happens if secret/provider creation succeeds and response is lost
-how recipe application detects already-applied state
-how customized-source conflicts stop safely
-~~~
+Live:
+```text
+exact canonical prj-<payload>.apps.<environment-domain> origin
+```
 
-Do not use blind retries for provider/secret mutations.
+Better Auth must not trust arbitrary Host/X-Forwarded-Host for App auth.
 
-Do not rely on source comments or prompt discipline as the only idempotency mechanism.
+Cookies remain host-only. Working sessions do not work on Live and Live sessions do not work on Working.
 
-## Security proof obligations
+## First-user bootstrap — locked
 
-When implemented, require at least:
+When public signup is closed, an agent must be able to help the user create the first application account without seeing the password.
 
-~~~text
-two distinct application users
-user A cannot read/write user B owned record
-unauthenticated protected API denied
-session cookie secure/HttpOnly/SameSite behavior validated
-Working and Live secrets/data correctly separated
-no platform credential reaches generated app
-password/session values excluded from telemetry/errors
-auth database state survives intended release/recovery behavior
-~~~
+MCP operation:
+```text
+projects.accounts.bootstrap
+inputs:
+  project_id
+  target = working | live
+  email
+  name
+outputs:
+  setup_code
+  expires_at
+  target
+  concise instructions
+```
 
-If password recovery is not fully implemented with a real email path, do not ship a decorative Forgot password link.
+Never accept password.
 
-## Application data / checkpoint implications
+The setup code protocol is deterministic and stateless on the platform:
+```text
+bucket = floor(unix_time_seconds / 600)
+normalized_email = trim(email).toLowerCase()
+normalized_name = trim(name)
+message = "v1\n<bucket>\n<normalized_email>\n<normalized_name>"
+mac = HMAC-SHA-256(environment-specific BETTER_AUTH_SECRET, message)
+setup_code = "v1.<bucket>.<base64url(mac)>"
+```
 
-Authentication data in development D1 is customer-sensitive data.
+App validates:
+```text
+version exactly v1
+bucket not in future
+age < 600 seconds
+constant-time HMAC equality
+email/name exactly normalize to signed values
+PUBLIC_SIGNUP_ENABLED == false
+no existing Better Auth user
+```
 
-Before enabling auth, explicitly review:
+Repeated tool calls with same inputs in the same bucket return the same code.
 
-~~~text
-checkpoint snapshot contents
-who can access restored Working data
-cross-Project isolation
-test fixture cleanup
-logs/errors
-Working → Live non-copy rule
-~~~
+The setup code is a short-lived credential capability. Never place it in telemetry/logs/errors.
 
-Development auth users must not be silently imported into production.
+## First-user race/recovery — locked
+
+App owns one small D1 singleton bootstrap-state row.
+
+Completion flow:
+```text
+validate code
+acquire short D1 lease for first-user initialization
+re-check that Better Auth user count is zero
+call Better Auth auth.api.createUser with user-entered password
+inspect by email if createUser returns uncertain/failure after possible commit
+mark bootstrap completed when a user exists
+sign the new user in through Better Auth and return its cookie response
+```
+
+If createUser definitely fails with no user created, release/expire the lease so a later attempt can recover.
+
+Concurrent setup attempts must result in at most one first account.
+
+After any user exists, setup is permanently unavailable regardless of future signup policy.
+
+## App UI — locked
+
+App v1 includes:
+```text
+/login
+/signup
+/setup
+logout action
+session-aware protected application shell
+```
+
+Login:
+```text
+email
+password
+Sign in
+Create account link only when PUBLIC_SIGNUP_ENABLED=true
+Set up first account link only when closed signup + server reports bootstrap available
+```
+
+Signup:
+```text
+name
+email
+password
+confirm password
+Create account
+```
+
+When signup is disabled, direct /signup shows a simple disabled state/back-to-login, and Better Auth sign-up API remains disabled.
+
+Setup:
+```text
+name
+email
+setup code
+password
+confirm password
+Create first account
+```
+
+No Forgot password link.
+No fake email verification UI.
+
+## Protected data example — locked
+
+Notes becomes user-owned:
+```text
+notes.user_id → Better Auth user.id
+GET /api/notes → current user's notes only
+POST /api/notes → current user_id only
+unauthenticated → 401
+```
+
+Two authenticated users must not read/write each other's notes.
+
+## Migration policy for App v1
+
+Because no Project uses App v1, Tasks 306/309 may regenerate the App v1 initial Drizzle migration from scratch to include Better Auth tables, database-backed rate-limit table, bootstrap-state table, and user-owned Notes.
+
+This exception applies only to App v1 before beta usage.
+
+Do not change historical starter migrations.
+
+## Required sequence
+
+After optional database acceptance:
+```text
+285
+→ 303 → 304 → 305 → 306 → 307 → 308 → 309 → 310
+→ starter-family expansion 287–294
+→ dashboard Project creation 297–302
+→ Task 37
+→ Sentry
+```
+
+## Parent acceptance
+
+Done means a fresh App v1 Project proves:
+```text
+Working starts at login
+closed signup rejects public signup
+agent obtains Working setup code without password
+user creates first Working account in app
+session/login/logout work
+user-owned Notes work
+second-user isolation deterministic tests pass
+checkpoint/recovery preserves Working auth users
+Working user does not exist in Live
+Live release gets separate secret + exact origin
+agent obtains Live setup code
+user creates first Live account
+Live session survives normal subsequent release
+Working setup code fails on Live
+no Better Auth secret leaks
+```
 
 ## Non-goals
+```text
+No App v2
+No backward compatibility
+No password through MCP/chat
+No password reset
+No email verification
+No social login
+No magic links
+No 2FA
+No organizations
+No account admin dashboard
+No Accounts capability for Basic/Website/Game
+No secret rotation in beta
+```
 
-~~~text
-No beta blocker
-No custom password/session cryptography
-No reuse of VibeEasy login
-No OAuth provider zoo by default
-No billing/teams/orgs
-No fake forgot-password flow
-No generic feature flag engine
-No multiple auth starter forks
-No automatic development-data import to Live
-~~~
+## Completion report
 
-## Stop condition
+Close only after Tasks 303–310 complete.
 
-When this task is eventually promoted, stop at one production-grade Accounts capability with complete security/lifecycle proof.
-
-Split email recovery, social login, organizations, roles, and other independently meaningful features into later tasks.
-
-# Completion report
-
-When eventually implemented, append the full tasks/TEMPLATE.md engineering report including:
-
-~~~text
-Auth library/version:
-Current official research:
-Secret ownership:
-Working/Live isolation:
-D1 schema/migrations:
-Cookie/session model:
-Recipe install/idempotency/conflict model:
-Two-user authorization proof:
-Development checkpoint review:
-Production data behavior:
-Recovery capabilities actually supported:
-Tests:
-Cloud proof:
-Deviations:
-Follow-ups:
-~~~
+Report:
+```text
+Better Auth version:
+Accounts capability:
+Root-secret derivation:
+Working binding:
+Live secret binding:
+App source/login/signup:
+First-user setup protocol:
+MCP bootstrap tool:
+App v1 artifact/source_ref/SHA:
+Working auth proof:
+Live auth proof:
+Isolation proof:
+No-secret-leak proof:
+Next task:
+```
