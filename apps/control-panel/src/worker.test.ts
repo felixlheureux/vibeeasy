@@ -440,3 +440,85 @@ it("permits only the dedicated preview namespace in the document framing CSP", a
     "frame-ancestors 'none'",
   );
 });
+
+describe("dashboard account read adapter", () => {
+  it("maps only the exact account read, strips internal data and forwards only the session", async () => {
+    const { env, fetch } = environment(() =>
+      Response.json(
+        { email: "person@example.com", userId: "internal", session: "secret" },
+        {
+          headers: {
+            "Set-Cookie": cookie,
+            "X-Provider": "private",
+            "Cache-Control": "public",
+          },
+        },
+      ),
+    );
+    const response = await handleControlPanel(
+      new Request(`${dashboard}/api/account?ignored=value`, {
+        headers: {
+          Cookie: "session",
+          Authorization: "Bearer unwanted",
+          "X-Actor": "forged",
+        },
+      }),
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ email: "person@example.com" });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(response.headers.has("X-Provider")).toBe(false);
+    const forwarded = fetch.mock.calls[0]?.[0];
+    expect(forwarded?.url).toBe(
+      "https://api-dev.vibeeasy.dev/v1/control-panel/account",
+    );
+    const headerNames: string[] = [];
+    forwarded?.headers.forEach((_value, key) => {
+      headerNames.push(key);
+    });
+    expect(headerNames).toEqual(["cookie"]);
+    for (const path of ["/api/account/other", "/api/account"]) {
+      expect(
+        (
+          await handleControlPanel(
+            new Request(`${dashboard}${path}`, {
+              method: path.endsWith("other") ? "GET" : "POST",
+            }),
+            env,
+          )
+        ).status,
+      ).toBe(404);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it.each([401, 403, 503])(
+    "preserves private safe failure %s",
+    async (status) => {
+      const { env } = environment(
+        () => new Response("private-provider-data", { status }),
+      );
+      const response = await handleControlPanel(
+        new Request(`${dashboard}/api/account`),
+        env,
+      );
+      expect(response.status).toBe(status);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.text()).not.toContain("private-provider-data");
+    },
+  );
+  it.each([
+    { email: "bad" },
+    { userId: "internal" },
+    { email: "person@example.com", padding: "x".repeat(2048) },
+  ])("rejects invalid or oversized account responses", async (body) => {
+    const { env } = environment(() => Response.json(body));
+    const response = await handleControlPanel(
+      new Request(`${dashboard}/api/account`),
+      env,
+    );
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("person@example.com");
+  });
+});

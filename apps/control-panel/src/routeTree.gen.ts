@@ -12,8 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as DashboardRouteImport } from './routes/_dashboard'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as DashboardIndexRouteImport } from './routes/_dashboard.index'
+import { Route as DashboardAccountRouteImport } from './routes/_dashboard.account'
 import { Route as DashboardGettingStartedRouteImport } from './routes/_dashboard.getting-started'
 import { Route as DashboardGuideRouteImport } from './routes/_dashboard.guide'
+import { Route as DashboardAccountIndexRouteImport } from './routes/_dashboard.account.index'
+import { Route as DashboardAccountAppearanceRouteImport } from './routes/_dashboard.account.appearance'
 import { Route as DashboardProjectsProjectIdRouteImport } from './routes/_dashboard.projects.$projectId'
 import { Route as DashboardProjectsProjectIdIndexRouteImport } from './routes/_dashboard.projects.$projectId.index'
 import { Route as DashboardProjectsProjectIdAppRouteImport } from './routes/_dashboard.projects.$projectId.app'
@@ -34,6 +37,11 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAccountRoute = DashboardAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardGettingStartedRoute = DashboardGettingStartedRouteImport.update({
   id: '/getting-started',
   path: '/getting-started',
@@ -44,6 +52,17 @@ const DashboardGuideRoute = DashboardGuideRouteImport.update({
   path: '/guide',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardAccountIndexRoute = DashboardAccountIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardAccountRoute,
+} as any)
+const DashboardAccountAppearanceRoute =
+  DashboardAccountAppearanceRouteImport.update({
+    id: '/appearance',
+    path: '/appearance',
+    getParentRoute: () => DashboardAccountRoute,
+  } as any)
 const DashboardProjectsProjectIdRoute =
   DashboardProjectsProjectIdRouteImport.update({
     id: '/projects/$projectId',
@@ -78,9 +97,12 @@ const DashboardProjectsProjectIdDeploymentsDeploymentIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof DashboardIndexRoute
   '/signup': typeof SignupRoute
+  '/account': typeof DashboardAccountRouteWithChildren
   '/getting-started': typeof DashboardGettingStartedRoute
   '/guide': typeof DashboardGuideRoute
+  '/account/appearance': typeof DashboardAccountAppearanceRoute
   '/projects/$projectId': typeof DashboardProjectsProjectIdRouteWithChildren
+  '/account/': typeof DashboardAccountIndexRoute
   '/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
   '/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
   '/projects/$projectId/': typeof DashboardProjectsProjectIdIndexRoute
@@ -91,6 +113,8 @@ export interface FileRoutesByTo {
   '/getting-started': typeof DashboardGettingStartedRoute
   '/guide': typeof DashboardGuideRoute
   '/': typeof DashboardIndexRoute
+  '/account/appearance': typeof DashboardAccountAppearanceRoute
+  '/account': typeof DashboardAccountIndexRoute
   '/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
   '/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
   '/projects/$projectId': typeof DashboardProjectsProjectIdIndexRoute
@@ -100,10 +124,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_dashboard': typeof DashboardRouteWithChildren
   '/signup': typeof SignupRoute
+  '/_dashboard/account': typeof DashboardAccountRouteWithChildren
   '/_dashboard/getting-started': typeof DashboardGettingStartedRoute
   '/_dashboard/guide': typeof DashboardGuideRoute
   '/_dashboard/': typeof DashboardIndexRoute
+  '/_dashboard/account/appearance': typeof DashboardAccountAppearanceRoute
   '/_dashboard/projects/$projectId': typeof DashboardProjectsProjectIdRouteWithChildren
+  '/_dashboard/account/': typeof DashboardAccountIndexRoute
   '/_dashboard/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
   '/_dashboard/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
   '/_dashboard/projects/$projectId/': typeof DashboardProjectsProjectIdIndexRoute
@@ -114,9 +141,12 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/signup'
+    | '/account'
     | '/getting-started'
     | '/guide'
+    | '/account/appearance'
     | '/projects/$projectId'
+    | '/account/'
     | '/projects/$projectId/app'
     | '/projects/$projectId/deployments'
     | '/projects/$projectId/'
@@ -127,6 +157,8 @@ export interface FileRouteTypes {
     | '/getting-started'
     | '/guide'
     | '/'
+    | '/account/appearance'
+    | '/account'
     | '/projects/$projectId/app'
     | '/projects/$projectId/deployments'
     | '/projects/$projectId'
@@ -135,10 +167,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_dashboard'
     | '/signup'
+    | '/_dashboard/account'
     | '/_dashboard/getting-started'
     | '/_dashboard/guide'
     | '/_dashboard/'
+    | '/_dashboard/account/appearance'
     | '/_dashboard/projects/$projectId'
+    | '/_dashboard/account/'
     | '/_dashboard/projects/$projectId/app'
     | '/_dashboard/projects/$projectId/deployments'
     | '/_dashboard/projects/$projectId/'
@@ -173,6 +208,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardIndexRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/_dashboard/account': {
+      id: '/_dashboard/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof DashboardAccountRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/_dashboard/getting-started': {
       id: '/_dashboard/getting-started'
       path: '/getting-started'
@@ -186,6 +228,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/guide'
       preLoaderRoute: typeof DashboardGuideRouteImport
       parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/account/': {
+      id: '/_dashboard/account/'
+      path: '/'
+      fullPath: '/account/'
+      preLoaderRoute: typeof DashboardAccountIndexRouteImport
+      parentRoute: typeof DashboardAccountRoute
+    }
+    '/_dashboard/account/appearance': {
+      id: '/_dashboard/account/appearance'
+      path: '/appearance'
+      fullPath: '/account/appearance'
+      preLoaderRoute: typeof DashboardAccountAppearanceRouteImport
+      parentRoute: typeof DashboardAccountRoute
     }
     '/_dashboard/projects/$projectId': {
       id: '/_dashboard/projects/$projectId'
@@ -225,6 +281,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface DashboardAccountRouteChildren {
+  DashboardAccountAppearanceRoute: typeof DashboardAccountAppearanceRoute
+  DashboardAccountIndexRoute: typeof DashboardAccountIndexRoute
+}
+
+const DashboardAccountRouteChildren: DashboardAccountRouteChildren = {
+  DashboardAccountAppearanceRoute: DashboardAccountAppearanceRoute,
+  DashboardAccountIndexRoute: DashboardAccountIndexRoute,
+}
+
+const DashboardAccountRouteWithChildren =
+  DashboardAccountRoute._addFileChildren(DashboardAccountRouteChildren)
+
 interface DashboardProjectsProjectIdRouteChildren {
   DashboardProjectsProjectIdAppRoute: typeof DashboardProjectsProjectIdAppRoute
   DashboardProjectsProjectIdDeploymentsRoute: typeof DashboardProjectsProjectIdDeploymentsRoute
@@ -248,6 +317,7 @@ const DashboardProjectsProjectIdRouteWithChildren =
   )
 
 interface DashboardRouteChildren {
+  DashboardAccountRoute: typeof DashboardAccountRouteWithChildren
   DashboardGettingStartedRoute: typeof DashboardGettingStartedRoute
   DashboardGuideRoute: typeof DashboardGuideRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
@@ -255,6 +325,7 @@ interface DashboardRouteChildren {
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccountRoute: DashboardAccountRouteWithChildren,
   DashboardGettingStartedRoute: DashboardGettingStartedRoute,
   DashboardGuideRoute: DashboardGuideRoute,
   DashboardIndexRoute: DashboardIndexRoute,

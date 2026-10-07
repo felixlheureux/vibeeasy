@@ -1,6 +1,6 @@
 # Task 267 — Dashboard Account and Appearance Foundation
 
-**Status:** Queued — execute after Task 266.
+**Status:** Complete — email-only Account, existing-theme Appearance, real local Chromium and the 26-task/1,641-test deterministic gate passed (2026-10-06). No deployment.
 
 **Priority:** P0 — closed-beta account foundation.
 
@@ -255,14 +255,14 @@ git diff --check
 
 # Acceptance criteria
 
-- [ ] Account uses a separate minimal authenticated resource exposing email only;
-- [ ] global identity contract remains PII-minimal;
-- [ ] /account and /account/appearance are accessible from the account menu;
-- [ ] no fake profile/name/email-change functionality is introduced;
-- [ ] Light/Dark/System uses the existing theme owner;
-- [ ] private account state is isolated across logout/account replacement;
-- [ ] desktop/mobile/accessibility/browser proof passes;
-- [ ] full gate passes.
+- [x] Account uses a separate minimal authenticated resource exposing email only;
+- [x] global identity contract remains PII-minimal;
+- [x] /account and /account/appearance are accessible from the account menu;
+- [x] no fake profile/name/email-change functionality is introduced;
+- [x] Light/Dark/System uses the existing theme owner;
+- [x] private account state is isolated across logout/account replacement;
+- [x] desktop/mobile/accessibility/browser proof passes;
+- [x] full gate passes.
 
 # Stop condition
 
@@ -297,3 +297,33 @@ Deviations:
 Follow-ups intentionally not done:
 - Task 268 Security
 ~~~
+
+## Completion — 2026-10-06
+
+Implemented: Separate read-only Account resource, compact Account/Appearance routes, account-menu destinations and shared settings navigation. No profile editor, placeholder name, email mutation or Security destination.
+
+Account contract: `ControlPanelAccountSchema` projects `{ email }` only. Platform `GET /v1/control-panel/account` uses the existing Better Auth session capability; dashboard `GET /api/account` explicitly maps that read. The global identity resource remains unchanged and PII-minimal. No schema migration or Auth configuration change.
+
+PII/trust evidence: Auth remains identity truth. The BFF forwards only the session cookie to the exact Platform resource, propagates cancellation, ignores caller authorization/control headers and query parameters, and strips internal fields/provider headers/cookies. Successful and failed BFF responses are no-store. The shared Auth decoder bounds bytes before JSON parsing and replaces malformed-response causes with fixed safe errors. Email is not stored in browser storage or telemetry. Anonymous, expired, invalid, malformed, oversized and unavailable responses fail closed.
+
+Account route: `/account` displays read-only email, compact loading skeleton, safe inline retry and the existing expired-session flow. There are no editable identity fields or internal IDs.
+
+Appearance route: `/account/appearance` reuses `ThemeChoice`, the existing next-themes provider and `vibeeasy-appearance` preference. Native labelled Light/Dark/System radios immediately show selection. The Account link matches exactly so only the selected settings destination has `aria-current=page`.
+
+Cache/session isolation: Account uses a canonical private key containing the verified account scope, consumes its AbortSignal and inherits established freshness/retention. Existing teardown cancels/removes Account with all private queries. DOM tests prove delayed old-account reads cannot paint into the replacement account; Query teardown proves removed old-scope results cannot reappear. Real sessions prove logout rejection and A→logout→B isolation.
+
+Browser/accessibility evidence: The actual local dashboard→BFF→Platform→Auth→PostgreSQL journey passed with owned fixture cleanup. Account and Appearance work at 1280×720, 375×812 and 640×360 reflow widths. Keyboard menu navigation, content focus, labelled radios, selected-route semantics, no horizontal overflow and settings text contrast ≥4.5:1 passed in Chromium. System preference, reload persistence and cross-tab theme updates passed through the real theme owner. Resting screenshots were reviewed after observing actual theme/route CSS settlement; no arbitrary sleep or timeout increase. Session artifacts: `/tmp/task267-account-{1280,375,640}.png`, `/tmp/task267-appearance-{1280,375,640}.png`, `/tmp/task267-browser5.log`.
+
+Research: Checked current official [Better Auth session usage](https://better-auth.com/docs/basic-usage), [next-themes documentation](https://github.com/pacocoursey/next-themes) and [Cloudflare Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) against existing code/configuration and pinned Better Auth 1.7.7 session source. The supported session and theme mechanisms remain valid; no new identity/theme owner or provider behavior was invented. Local browser/workerd proof is observed behavior, not hosted acceptance.
+
+Tests: Contracts 53/53; Platform unit 557/557, PostgreSQL integration 420/420, workerd 63/63 and CLI runtime 8/8; dashboard 148/148, typecheck and production build passed. Final `corepack pnpm check` passed all 26 tasks and 1,641 tests with cache disabled (`/tmp/task267-check4.log`). Architecture, documentation, lint, configuration, starter live-D1 and Sandbox parity checks passed. `git diff --check` passed. No deployment or external-provider suite was required or performed.
+
+Evidence corrections: Initial sandboxed local networking/Docker access failed preflight; validation subsequently used authorized local runtime access. Initial implementation checks caught a missing schema export, Worker decoder options, unsupported DOM matchers and two test callback lint errors; all were corrected. The added browser contrast evaluator initially failed because serialized nested-function instrumentation referenced `__name`; the evaluator now uses directly serialized map callbacks. Its first resting-color assertion observed the selected link’s intentional hover color, so final measurement moves the pointer outside the setting and observes the actual requested theme and resting CSS. All original clocks remain unchanged. An earlier full gate’s starter proof reached the running dashboard on its fixed port 5173 (health 200, seed 404); after the browser journey, only the owned launcher was stopped and the unchanged starter/full gate passed. Earlier evidence remains in `/tmp/task267-check{,2,3}.log` and `/tmp/task267-browser{2,4}.log`; no unrelated runtime root-cause claim.
+
+Docs impact: Updated `docs/architecture.md`, `docs/code-architecture.md`, `docs/configuration.md`, `docs/control-panel-frontend.md` and `docs/testing.md` for the separate Account boundary, email privacy/cache lifetime, decoder bounds, settings routes and browser/listener ownership proof.
+
+Deviations: None. Email is displayed on Account only; the optional email label in the menu was unnecessary.
+
+Follow-ups intentionally not done:
+- Task 268 Security: password change and sign-out-other-sessions.
+- Editable profile, avatar, email change, 2FA, session inventory and account deletion.

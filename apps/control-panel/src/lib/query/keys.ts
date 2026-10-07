@@ -27,6 +27,7 @@ export const queryKeys = {
       projectId,
       deploymentId,
     ] as const,
+  account: (scope: string) => ["private", scope, "account"] as const,
   identity: () => ["identity"] as const,
   privateRoot: () => ["private"] as const,
   private: (accountScope: string) => ["private", accountScope] as const,

@@ -11,22 +11,18 @@ describe("authenticated query lifetime", () => {
     });
     let completeOld: ((value: string) => void) | undefined;
     const oldRead = client.fetchQuery({
-      queryKey: [...queryKeys.private("account-a"), "example"],
+      queryKey: queryKeys.account("account-a"),
       queryFn: () =>
         new Promise<string>((resolve) => {
           completeOld = resolve;
         }),
     });
     await discardPrivateState(client, () => true);
-    client.setQueryData([...queryKeys.private("account-b"), "example"], "B");
+    client.setQueryData(queryKeys.account("account-b"), "B");
     completeOld?.("A");
     await oldRead.catch(() => undefined);
-    expect(
-      client.getQueryData([...queryKeys.private("account-a"), "example"]),
-    ).toBeUndefined();
-    expect(
-      client.getQueryData([...queryKeys.private("account-b"), "example"]),
-    ).toBe("B");
+    expect(client.getQueryData(queryKeys.account("account-a"))).toBeUndefined();
+    expect(client.getQueryData(queryKeys.account("account-b"))).toBe("B");
     client.setQueryData(queryKeys.identity(), {
       authenticated: true,
       accountScope: "account-b",

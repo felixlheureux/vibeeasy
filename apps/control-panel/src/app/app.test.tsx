@@ -256,12 +256,6 @@ it("keeps global navigation, route focus and private account utilities scoped to
     screen.getByRole("button", { name: "Account", exact: true }),
   );
   await screen.findByRole("menuitem", { name: "Sign out" });
-  await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
-  expect(
-    screen
-      .getByRole("menuitemradio", { name: "Dark" })
-      .getAttribute("aria-checked"),
-  ).toBe("true");
   await user.keyboard("{Escape}");
   await waitFor(() =>
     expect(document.activeElement).toBe(
@@ -539,7 +533,7 @@ it("keeps logout recovery inspection-only across closing and reopening account u
   }
 });
 
-it("offers persisted Light/Dark/System appearance without changing routes or focus", async () => {
+it("moves persisted Light/Dark/System appearance into account settings", async () => {
   server.use(
     http.get("/api/identity", () =>
       HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
@@ -549,46 +543,120 @@ it("offers persisted Light/Dark/System appearance without changing routes or foc
   await userEvent.click(
     await screen.findByRole("button", { name: "Account", exact: true }),
   );
-  const system = await screen.findByRole("menuitemradio", {
-    name: "System",
-    exact: true,
-  });
-  expect(system.getAttribute("aria-checked")).toBe("true");
-  const dark = screen.getByRole("menuitemradio", { name: "Dark", exact: true });
+  expect(screen.queryByRole("menuitem", { name: "Security" })).toBeNull();
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Appearance" }),
+  );
+  await screen.findByRole("heading", { name: "Appearance", exact: true });
+  expect(window.location.pathname).toBe("/account/appearance");
+  expect(
+    screen
+      .getByRole("link", { name: "Account", exact: true })
+      .getAttribute("aria-current"),
+  ).toBeNull();
+  expect(
+    (screen.getByRole("radio", { name: "System" }) as HTMLInputElement).checked,
+  ).toBe(true);
+  const dark = screen.getByRole("radio", { name: "Dark" });
   await userEvent.click(dark);
-  expect(dark.getAttribute("aria-checked")).toBe("true");
+  expect((dark as HTMLInputElement).checked).toBe(true);
   expect(document.documentElement.classList.contains("dark")).toBe(true);
   expect(localStorage.getItem("vibeeasy-appearance")).toBe("dark");
   expect(document.activeElement).toBe(dark);
-  await userEvent.keyboard("{Escape}");
-  await userEvent.click(
-    screen.getByRole("link", { name: "Guide", exact: true }),
-  );
-  await screen.findByRole("heading", { name: "Guide", exact: true });
-  await userEvent.click(
-    screen.getByRole("button", { name: "Account", exact: true }),
-  );
-  expect(
-    (
-      await screen.findByRole("menuitemradio", { name: "Dark", exact: true })
-    ).getAttribute("aria-checked"),
-  ).toBe("true");
   cleanup();
+  render(<App />);
+  expect(
+    ((await screen.findByRole("radio", { name: "Dark" })) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  await userEvent.click(screen.getByRole("radio", { name: "Light" }));
+  expect(document.documentElement.classList.contains("dark")).toBe(false);
+  await userEvent.click(screen.getByRole("radio", { name: "System" }));
+  expect(localStorage.getItem("vibeeasy-appearance")).toBe("system");
+});
+
+it("loads read-only Account from the account menu and safely retries an outage", async () => {
+  let reads = 0;
+  server.use(
+    http.get("/api/identity", () =>
+      HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
+    ),
+    http.get("/api/account", () =>
+      ++reads === 1
+        ? new HttpResponse(null, { status: 503 })
+        : HttpResponse.json({ email: "person@example.com" }),
+    ),
+  );
   render(<App />);
   await userEvent.click(
     await screen.findByRole("button", { name: "Account", exact: true }),
   );
-  expect(
-    (
-      await screen.findByRole("menuitemradio", { name: "Dark", exact: true })
-    ).getAttribute("aria-checked"),
-  ).toBe("true");
   await userEvent.click(
-    screen.getByRole("menuitemradio", { name: "Light", exact: true }),
+    await screen.findByRole("menuitem", { name: "Account", exact: true }),
   );
-  expect(document.documentElement.classList.contains("dark")).toBe(false);
-  await userEvent.click(
-    screen.getByRole("menuitemradio", { name: "System", exact: true }),
+  await screen.findByRole("alert");
+  expect(window.location.pathname).toBe("/account");
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByText("person@example.com");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(reads).toBe(2);
+});
+
+it("expires the session when the account read rejects authentication", async () => {
+  let authenticated = true;
+  server.use(
+    http.get("/api/identity", () =>
+      authenticated
+        ? HttpResponse.json({
+            authenticated: true,
+            accountScope: "a".repeat(64),
+          })
+        : new HttpResponse(null, { status: 401 }),
+    ),
+    http.get("/api/account", () => {
+      authenticated = false;
+      return new HttpResponse(null, { status: 401 });
+    }),
   );
-  expect(localStorage.getItem("vibeeasy-appearance")).toBe("system");
+  window.history.replaceState({}, "", "/account");
+  render(<App />);
+  await screen.findByRole("heading", { name: "Welcome back" });
+  expect(screen.queryByRole("heading", { name: "Account" })).toBeNull();
+});
+
+it("never paints an old account email after replacement, including delayed reads", async () => {
+  let scope = "a";
+  let release: (() => void) | undefined;
+  server.use(
+    http.get("/api/identity", () =>
+      HttpResponse.json({
+        authenticated: true,
+        accountScope: scope.repeat(64),
+      }),
+    ),
+    http.get("/api/account", async () => {
+      const current = scope;
+      if (current === "a")
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      return HttpResponse.json({ email: `${current}@example.com` });
+    }),
+  );
+  window.history.replaceState({}, "", "/account");
+  render(<App />);
+  await screen.findByRole("status", { name: "Loading account" });
+  await waitFor(() => expect(release).toBeDefined());
+  scope = "b";
+  const channel = new BroadcastChannel("vibeeasy-dashboard-auth");
+  try {
+    channel.postMessage("changed");
+    await screen.findByText("b@example.com");
+    release?.();
+    await waitFor(() => expect(screen.queryByText("a@example.com")).toBeNull());
+    expect(localStorage.getItem("account")).toBeNull();
+  } finally {
+    channel.close();
+    release?.();
+  }
 });

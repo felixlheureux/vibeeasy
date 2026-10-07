@@ -1,4 +1,5 @@
 import {
+  ControlPanelAccountSchema,
   ControlPanelIdentitySchema,
   ControlPanelSignInSchema,
   ControlPanelSignUpSchema,
@@ -15,7 +16,7 @@ const noStore = {
   "X-Content-Type-Options": "nosniff",
 };
 
-const MAX_IDENTITY_RESPONSE_BYTES = 2048;
+const MAX_PRIVATE_PROFILE_RESPONSE_BYTES = 2048;
 
 function problem(
   code:
@@ -44,14 +45,14 @@ function problem(
   );
 }
 
-async function identityBody(
+async function privateProfileBody(
   response: Response,
-  maxBytes = MAX_IDENTITY_RESPONSE_BYTES,
+  maxBytes = MAX_PRIVATE_PROFILE_RESPONSE_BYTES,
 ): Promise<unknown> {
   if (!response.headers.get("content-type")?.startsWith("application/json"))
-    throw new Error("Invalid identity content type");
+    throw new Error("Invalid private profile content type");
   const reader = response.body?.getReader();
-  if (!reader) throw new Error("Missing identity body");
+  if (!reader) throw new Error("Missing private profile body");
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
@@ -60,7 +61,7 @@ async function identityBody(
     size += value.byteLength;
     if (size > maxBytes) {
       await reader.cancel();
-      throw new Error("Identity response too large");
+      throw new Error("Private profile response too large");
     }
     chunks.push(value);
   }
@@ -275,18 +276,28 @@ export async function handleControlPanel(
       return problem("auth.unavailable");
     }
   }
-  if (incoming.pathname === "/api/identity" && request.method === "GET") {
+  if (
+    ["/api/identity", "/api/account"].includes(incoming.pathname) &&
+    request.method === "GET"
+  ) {
+    const accountRead = incoming.pathname === "/api/account";
     const headers = new Headers();
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
     try {
       const result = await env.PLATFORM.fetch(
-        upstreamRequest(env, "/v1/control-panel/identity", { headers }),
+        upstreamRequest(
+          env,
+          accountRead
+            ? "/v1/control-panel/account"
+            : "/v1/control-panel/identity",
+          { headers, signal: request.signal },
+        ),
       );
       if (result.status === 200) {
-        const identity = ControlPanelIdentitySchema.safeParse(
-          await identityBody(result),
-        );
+        const identity = (
+          accountRead ? ControlPanelAccountSchema : ControlPanelIdentitySchema
+        ).safeParse(await privateProfileBody(result));
         if (!identity.success) throw new Error("Invalid identity response");
         return Response.json(identity.data, { headers: noStore });
       }

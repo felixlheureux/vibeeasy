@@ -179,20 +179,180 @@ async function reviewGuide(page: Page) {
   await reviewOnboarding(page, true);
 }
 
-async function chooseAppearance(page: Page, dark: boolean) {
-  // Drive the real theme owner. Direct class changes can be overwritten by
-  // next-themes on document/session changes and do not establish a preference.
+async function reviewSettingsContrast(page: Page) {
+  // Measure the resting selected row, after route/theme transitions, without hover styling.
+  await page.mouse.move(1, 1);
+  const secondary = await page.evaluate(() => ({
+    background: getComputedStyle(document.documentElement)
+      .getPropertyValue("--secondary")
+      .trim(),
+    foreground: getComputedStyle(document.documentElement)
+      .getPropertyValue("--secondary-foreground")
+      .trim(),
+  }));
+  const selected = page
+    .getByRole("navigation", { name: "Account settings" })
+    .locator('a[aria-current="page"]');
+  await expect(selected).toHaveCSS("background-color", secondary.background);
+  await expect(selected).toHaveCSS("color", secondary.foreground);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 1;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          if (!context)
+            throw new Error("Missing settings color measurement canvas");
+          const elements = document.querySelectorAll(
+            'nav[aria-label="Account settings"] a, nav[aria-label="Global navigation"] a, #main section h2, #main section p, #main fieldset h2, #main fieldset p, #main fieldset label',
+          );
+          return Math.min(
+            ...Array.from(elements).map((element) => {
+              let ancestor: Element | null = element;
+              while (
+                ancestor &&
+                getComputedStyle(ancestor).backgroundColor ===
+                  "rgba(0, 0, 0, 0)"
+              )
+                ancestor = ancestor.parentElement;
+              const [background = 0, text = 0] = [
+                ancestor ? getComputedStyle(ancestor).backgroundColor : "white",
+                getComputedStyle(element).color,
+              ].map((color) => {
+                context.clearRect(0, 0, 1, 1);
+                context.fillStyle = color;
+                context.fillRect(0, 0, 1, 1);
+                const linear = Array.from(context.getImageData(0, 0, 1, 1).data)
+                  .slice(0, 3)
+                  .map((value) => {
+                    const srgb = value / 255;
+                    return srgb <= 0.04045
+                      ? srgb / 12.92
+                      : ((srgb + 0.055) / 1.055) ** 2.4;
+                  });
+                return (
+                  (linear[0] ?? 0) * 0.2126 +
+                  (linear[1] ?? 0) * 0.7152 +
+                  (linear[2] ?? 0) * 0.0722
+                );
+              });
+              return (
+                (Math.max(text, background) + 0.05) /
+                (Math.min(text, background) + 0.05)
+              );
+            }),
+          );
+        }),
+      { message: "Account/Appearance text contrast settles at WCAG AA" },
+    )
+    .toBeGreaterThanOrEqual(4.5);
+}
+
+async function reviewAccount(page: Page, expectedEmail: string) {
+  const original = page.url();
+  const response = await page.request.get(
+    new URL("/api/account", dashboardUrl).toString(),
+  );
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toBe("no-store");
+  expect(await response.json()).toEqual({ email: expectedEmail });
   await page.getByRole("button", { name: "Account", exact: true }).click();
-  const choice = page.getByRole("menuitemradio", {
+  await expect(
+    page.getByRole("menuitem", { name: "Security", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Account", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`${dashboardUrl}/account`);
+  await expect(page.locator("#main")).toBeFocused();
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 375, height: 812 },
+    { width: 640, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(page.getByText(expectedEmail, { exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    const emailBox = await page
+      .getByText(expectedEmail, { exact: true })
+      .boundingBox();
+    expect(emailBox && emailBox.width <= 672).toBeTruthy();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const appearance = page
+      .getByRole("navigation", { name: "Account settings" })
+      .getByRole("link", { name: "Appearance" });
+    await appearance.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${dashboardUrl}/account/appearance`);
+    await expect(page.locator("#main")).toBeFocused();
+    const dark = page.getByRole("radio", { name: "Dark", exact: true });
+    await dark.focus();
+    await page.keyboard.press("Space");
+    await expect(dark).toBeChecked();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(dark).toBeFocused();
+    await expect(
+      page
+        .getByRole("navigation", { name: "Account settings" })
+        .getByRole("link", { name: "Appearance" }),
+    ).toHaveAttribute("aria-current", "page");
+    await reviewSettingsContrast(page);
+    await page.screenshot({
+      path: `/tmp/task267-appearance-${viewport.width}.png`,
+      fullPage: true,
+    });
+    await page.getByRole("radio", { name: "System", exact: true }).check();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await page
+      .getByRole("navigation", { name: "Account settings" })
+      .getByRole("link", { name: "Account", exact: true })
+      .click();
+    await expect(page.getByText(expectedEmail, { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole("navigation", { name: "Account settings" })
+        .getByRole("link", { name: "Account", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    await reviewSettingsContrast(page);
+    await page.screenshot({
+      path: `/tmp/task267-account-${viewport.width}.png`,
+      fullPage: true,
+    });
+  }
+  expect(
+    await page.evaluate(
+      (email) =>
+        [...Object.values(localStorage), ...Object.values(sessionStorage)].some(
+          (value) => value.includes(email),
+        ),
+      expectedEmail,
+    ),
+  ).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await expect(page).toHaveURL(original);
+}
+
+async function chooseAppearance(page: Page, dark: boolean) {
+  const original = page.url();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Appearance", exact: true }).click();
+  const choice = page.getByRole("radio", {
     name: dark ? "Dark" : "Light",
     exact: true,
   });
-  await choice.click();
-  await expect(choice).toHaveAttribute("aria-checked", "true");
+  await choice.check();
+  await expect(choice).toBeChecked();
   if (dark) await expect(page.locator("html")).toHaveClass(/dark/);
   else await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toBeHidden();
+  if (original !== page.url()) {
+    await page.goBack();
+    await expect(page).toHaveURL(original);
+  }
 }
 
 // Objective workspace presentation proof over actual BFF/Platform/PostgreSQL reads.
@@ -813,6 +973,7 @@ try {
   await expect(page.getByText("Connection URL", { exact: true })).toHaveCount(
     0,
   );
+  await reviewAccount(page, email);
   await reviewDashboardAppearance(page);
   await reviewOnboarding(page);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {
@@ -866,17 +1027,12 @@ try {
     "page",
   );
   await expect(page.locator("#main")).toBeFocused();
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toBeHidden();
+  await chooseAppearance(page, true);
   await page.screenshot({
     path: "/tmp/vibeeasy-265-guide-desktop-dark.png",
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
-  await page.keyboard.press("Escape");
+  await chooseAppearance(page, false);
   await page.getByRole("link", { name: "View Projects" }).click();
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   if (!(await mainHandle?.evaluate((element) => element.isConnected)))
@@ -1375,6 +1531,11 @@ try {
     ).status() !== 401
   )
     throw new Error("Local sign-out did not revoke the session");
+  const loggedOutAccount = await page.request.get(
+    new URL("/api/account", dashboardUrl).toString(),
+  );
+  expect(loggedOutAccount.status()).toBe(401);
+  expect(await loggedOutAccount.text()).not.toContain(email);
   if (documents !== documentsBeforeLogout)
     throw new Error("Sign-out reloaded the document");
   await page.getByLabel("Email").fill(email);
@@ -1412,6 +1573,8 @@ try {
       firstScope
   )
     throw new Error("Local account switch reused the previous identity scope");
+  await reviewAccount(page, secondEmail);
+  await expect(page.getByText(email, { exact: true })).toHaveCount(0);
   // Preserve committed Set-Cookie headers but discard the acknowledgement:
   // the real backend mutates once; the SPA must inspect rather than replay.
   await page.setViewportSize({ width: 1280, height: 720 });

@@ -1,9 +1,11 @@
 import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
-import { ThemeChoice } from "@/components/shell/theme-choice";
 import { buttonVariants } from "@/components/ui/button";
-import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 
 function NavigationEffects() {
@@ -48,7 +50,12 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   );
   const accountActions = (
     <>
-      <ThemeChoice />
+      <DropdownMenuItem render={<Link to="/account" />}>
+        Account
+      </DropdownMenuItem>
+      <DropdownMenuItem render={<Link to="/account/appearance" />}>
+        Appearance
+      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <SignOutButton menu />
     </>
@@ -70,7 +77,13 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     </nav>
   ) : (
     <h1 id="page-title" className="text-base font-medium">
-      {help ? "Guide" : "Projects"}
+      {pathname === "/account/appearance"
+        ? "Appearance"
+        : pathname === "/account"
+          ? "Account"
+          : help
+            ? "Guide"
+            : "Projects"}
     </h1>
   );
   return (

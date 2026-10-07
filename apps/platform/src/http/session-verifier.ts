@@ -1,3 +1,4 @@
+import { ControlPanelAccountSchema } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
@@ -10,6 +11,35 @@ export interface SessionVerifier {
   verify(request: Request): Promise<SessionVerification>;
 }
 
+// Internal decoder ceiling for the trusted Auth session response, not a public quota.
+const MAX_SESSION_RESPONSE_BYTES = 16_384;
+
+async function sessionBody(response: Response): Promise<unknown> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("missing_session_body");
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_SESSION_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error("session_response_too_large");
+    }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    bytes.set(part, offset);
+    offset += part.byteLength;
+  }
+  return JSON.parse(
+    new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),
+  );
+}
+
 type AuthFetcher = { fetch(request: Request): Promise<Response> };
 
 export class BetterAuthSessionVerifier implements SessionVerifier {
@@ -19,9 +49,32 @@ export class BetterAuthSessionVerifier implements SessionVerifier {
   ) {}
 
   async verify(request: Request): Promise<SessionVerification> {
+    const data = await this.readSession(request);
+    return typeof data?.user?.id === "string" && data.user.id.length > 0
+      ? { kind: "authenticated", principal: { userId: data.user.id } }
+      : { kind: "anonymous" };
+  }
+
+  async readAccount(request: Request) {
+    const data = await this.readSession(request);
+    if (typeof data?.user?.id !== "string" || !data.user.id.length)
+      throw new VibeEasyError("auth.required");
+    const account = ControlPanelAccountSchema.safeParse({
+      email: data.user.email,
+    });
+    if (!account.success)
+      throw new VibeEasyError("auth.unavailable", {
+        cause: new Error("invalid_session_account"),
+      });
+    return account.data;
+  }
+
+  private async readSession(
+    request: Request,
+  ): Promise<{ user?: { id?: unknown; email?: unknown } } | null> {
     const cookie = request.headers.get("cookie");
     const authorization = request.headers.get("authorization");
-    if (!cookie && !authorization) return { kind: "anonymous" };
+    if (!cookie && !authorization) return null;
 
     const headers = new Headers();
     if (cookie) headers.set("cookie", cookie);
@@ -48,9 +101,11 @@ export class BetterAuthSessionVerifier implements SessionVerifier {
     }
 
     if (response.status === 401 || response.status === 403) {
-      return { kind: "anonymous" };
+      await response.body?.cancel();
+      return null;
     }
     if (!response.ok) {
+      await response.body?.cancel();
       throw new VibeEasyError("auth.unavailable", {
         cause: new Error("session_verification_failed"),
         diagnostic: {
@@ -61,12 +116,14 @@ export class BetterAuthSessionVerifier implements SessionVerifier {
       });
     }
 
-    let data: { user?: { id?: unknown } } | null;
+    let data: { user?: { id?: unknown; email?: unknown } } | null;
     try {
-      data = (await response.json()) as { user?: { id?: unknown } } | null;
-    } catch (error) {
+      data = (await sessionBody(response)) as {
+        user?: { id?: unknown; email?: unknown };
+      } | null;
+    } catch {
       throw new VibeEasyError("auth.unavailable", {
-        cause: error,
+        cause: new Error("session_response_invalid"),
         diagnostic: {
           provider: "better_auth",
           provider_operation: "session.get_session",
@@ -74,13 +131,11 @@ export class BetterAuthSessionVerifier implements SessionVerifier {
         },
       });
     }
-    return typeof data?.user?.id === "string" && data.user.id.length > 0
-      ? { kind: "authenticated", principal: { userId: data.user.id } }
-      : { kind: "anonymous" };
+    return data;
   }
 }
 
-export function createSessionVerifier(env: Env): SessionVerifier {
+export function createSessionVerifier(env: Env) {
   return new BetterAuthSessionVerifier(
     env.BETTER_AUTH_URL ?? "http://localhost:8788",
     env.AUTH,

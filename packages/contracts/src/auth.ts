@@ -9,6 +9,10 @@ export const ControlPanelIdentitySchema = z.object({
   accountScope: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
+/** Read-only account data; separate from the PII-minimal identity resource. */
+export const ControlPanelAccountSchema = z.object({ email: z.email() });
+export type ControlPanelAccount = z.infer<typeof ControlPanelAccountSchema>;
+
 /** Existing email/password request accepted by the session facade. */
 export const ControlPanelSignInSchema = z.object({
   email: z.email(),

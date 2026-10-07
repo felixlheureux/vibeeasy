@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ControlPanelSignInSchema, SessionSignInSchema } from "./auth.js";
+import {
+  ControlPanelAccountSchema,
+  ControlPanelIdentitySchema,
+  ControlPanelSignInSchema,
+  SessionSignInSchema,
+} from "./auth.js";
 
 describe("sign-in request contracts", () => {
   const password = "  unchanged password  ";
@@ -40,4 +45,24 @@ describe("sign-in request contracts", () => {
         .success,
     ).toBe(false);
   });
+});
+
+it("keeps account projection separate from minimal identity", () => {
+  expect(
+    ControlPanelAccountSchema.parse({
+      email: "person@example.com",
+      id: "private",
+      token: "secret",
+    }),
+  ).toEqual({ email: "person@example.com" });
+  expect(
+    ControlPanelAccountSchema.safeParse({ email: "invalid" }).success,
+  ).toBe(false);
+  expect(
+    ControlPanelIdentitySchema.parse({
+      authenticated: true,
+      accountScope: "a".repeat(64),
+      email: "person@example.com",
+    }),
+  ).toEqual({ authenticated: true, accountScope: "a".repeat(64) });
 });

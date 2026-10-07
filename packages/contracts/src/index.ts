@@ -1,6 +1,8 @@
 export {
   type AgentScope,
   agentScopes,
+  type ControlPanelAccount,
+  ControlPanelAccountSchema,
   ControlPanelIdentitySchema,
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,

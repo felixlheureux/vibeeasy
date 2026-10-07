@@ -1,10 +1,4 @@
 import { useTheme } from "next-themes";
-import {
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-} from "@/components/ui/dropdown-menu";
 
 const choices = [
   { value: "light", label: "Light" },
@@ -15,19 +9,31 @@ const choices = [
 export function ThemeChoice() {
   const { theme, setTheme } = useTheme();
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-      <DropdownMenuRadioGroup
-        value={theme ?? "system"}
-        onValueChange={setTheme}
-        aria-label="Appearance"
-      >
+    <fieldset className="border-y py-5">
+      <legend className="sr-only">Appearance</legend>
+      <h2 className="text-sm font-medium">Theme</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Choose a theme for this browser. System follows your device’s
+        appearance.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
         {choices.map(({ value, label }) => (
-          <DropdownMenuRadioItem key={value} value={value} closeOnClick={false}>
+          <label
+            key={value}
+            className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-checked:border-foreground has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <input
+              type="radio"
+              name="appearance"
+              value={value}
+              checked={(theme ?? "system") === value}
+              onChange={() => setTheme(value)}
+              className="accent-current"
+            />
             {label}
-          </DropdownMenuRadioItem>
+          </label>
         ))}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
+      </div>
+    </fieldset>
   );
 }
