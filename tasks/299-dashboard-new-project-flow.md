@@ -38,23 +38,32 @@ not written to PROJECT.md
 ```
 
 ## Step 3 — capabilities
-For v1, real configurable capability is Database.
+For v1, Database is the only user-configurable capability at creation.
+
 ```text
-App      Database on + required/locked
-Basic    Database off by default, may enable
-Website  Database off by default, may enable
-Game     Database off by default, may enable
+App
+  Database on + required/locked
+  Accounts on + included/locked
+  Public signup closed by default; explain that an assistant can change this later
+
+Basic
+  Database off by default, may enable
+  Accounts unavailable
+
+Website
+  Database off by default, may enable
+  Accounts unavailable
+
+Game
+  Database off by default, may enable
+  Accounts unavailable
+  Multiplayer — Coming later
 ```
 
-Coming later presentation:
-```text
-App  → User accounts — Coming later
-Game → Multiplayer — Coming later
-```
-These are visibly disabled/non-interactive, have no form field and never enter mutation payload.
+Accounts and Multiplayer are not form fields. App Accounts is included truth from the catalog; Game Multiplayer is disabled presentation-only roadmap copy. Neither enters the creation mutation payload.
 
 ## Summary/Create
-Show Project name, Starter, Database on/off. One Create Project button sends exactly one atomic mutation.
+Show Project name, Starter, Database on/off, and for App a read-only "Accounts included" summary. One Create Project button sends exactly one atomic mutation.
 Pending prevents duplicate submission. Server errors preserve user input.
 Unknown/lost response must inspect authoritative Projects before retry.
 
