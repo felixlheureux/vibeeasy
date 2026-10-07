@@ -12,13 +12,17 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
-const starter = resolve("templates/starter");
-const checkout = await mkdtemp(join(tmpdir(), "vibeeasy-live-d1-"));
-const persist = join(checkout, ".local-d1");
+const starter = resolve("templates/app");
+const fixture = await mkdtemp(join(tmpdir(), "vibeeasy-app-live-d1-"));
+const checkout = join(fixture, "source");
+const persist = join(fixture, "d1");
 let server: ReturnType<typeof spawn> | undefined;
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`http://127.0.0.1:5173${path}`, init);
+  return fetch(`http://127.0.0.1:5173${path}`, {
+    ...init,
+    signal: AbortSignal.timeout(5_000),
+  });
 }
 
 async function start(): Promise<void> {
@@ -33,10 +37,10 @@ async function start(): Promise<void> {
   );
   let output = "";
   server.stdout?.on("data", (chunk: Buffer) => {
-    output += chunk.toString().slice(0, 2000);
+    output = (output + chunk.toString()).slice(-2000);
   });
   server.stderr?.on("data", (chunk: Buffer) => {
-    output += chunk.toString().slice(0, 2000);
+    output = (output + chunk.toString()).slice(-2000);
   });
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -84,7 +88,10 @@ async function migrate(): Promise<void> {
 try {
   await cp(starter, checkout, {
     recursive: true,
-    filter: (path) => !path.includes("/node_modules"),
+    filter: (path) =>
+      !["node_modules", "dist", ".wrangler", ".turbo"].some((part) =>
+        path.split("/").includes(part),
+      ),
   });
   await symlink(
     join(starter, "node_modules"),
@@ -98,10 +105,6 @@ try {
     source.replace(
       "export default app;",
       `
-app.post("/api/proof/seed", async (c) => {
-  await c.env.DB.prepare("INSERT INTO notes (text) VALUES ('retained')").run();
-  return c.json({ status: "ok" });
-});
 app.get("/api/proof/v2", async (c) => {
   const notes = await c.env.DB.prepare("SELECT count(*) AS count FROM notes").first<{ count: number }>();
   const migrated = await c.env.DB.prepare("SELECT count(*) AS count FROM migrated").first<{ count: number }>();
@@ -112,10 +115,20 @@ export default app;`,
   );
   await migrate();
   await start();
-  const seeded = await request("/api/proof/seed", { method: "POST" });
-  if (!seeded.ok) throw new Error(`Seed via env.DB failed: ${seeded.status}`);
-  const before = await request("/api/database");
-  if (!before.ok || ((await before.json()) as { count: number }).count !== 1)
+  const seeded = await request("/api/notes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "retained" }),
+  });
+  if (seeded.status !== 201)
+    throw new Error(`Seed via Hono/Drizzle failed: ${seeded.status}`);
+  const before = await request("/api/notes");
+  const listed = (await before.json()) as { notes: { text: string }[] };
+  if (
+    !before.ok ||
+    listed.notes.length !== 1 ||
+    listed.notes[0]?.text !== "retained"
+  )
     throw new Error("Seeded row was not visible through env.DB");
   await stop();
   await writeFile(
@@ -137,5 +150,5 @@ export default app;`,
   );
 } finally {
   await stop();
-  await rm(checkout, { recursive: true, force: true });
+  await rm(fixture, { recursive: true, force: true });
 }

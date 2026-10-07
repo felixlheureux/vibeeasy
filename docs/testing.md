@@ -138,7 +138,9 @@ corepack pnpm --filter vibeeasy-starter build
 
 Use the actual current `package.json` scripts if names change; do not copy stale commands from historical notes.
 
-Develop and validate the starter in `templates/starter`. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
+Develop and validate the App authoring source in `templates/app`; retained
+`templates/starter` source and immutable catalog artifacts remain separate until
+explicit catalog promotion. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
 
 ## Local PostgreSQL
 
@@ -830,18 +832,33 @@ keyboard focus/actions, health/API routing, SPA fallback and local D1 restart
 persistence without provider credentials. A standalone frozen install outside
 the monorepo followed by typecheck/build proves that private workspace packages
 are not required. These local checks do not prove Project catalog or hosted
-release acceptance; the existing retained starter suites keep their current
-fixture/source ownership until the explicit catalog cutover.
+release acceptance. Retained starter runtime and registry/bootstrap suites still
+cover historical source independently.
 
 
 ## App reference-flow proof
 
-`corepack pnpm test:worker:app` exercises the App authoring source in actual workerd
-with migrated local D1: independent input validation, parameterized insert/read,
-newest-first bounded queries and safe provider-failure responses. It participates
-in the root deterministic graph; retained starter runtime tests keep their own
-source. Root transport tests prove response validation, byte bounds, cancellation
-and safe errors without provider network.
+The generated App owns `pnpm check` (typecheck → tests → build) and `pnpm test`.
+Its `vitest.config.ts` keeps Worker and jsdom client projects separate, with two
+workers per invocation, no test retries and mock restoration. Worker tests in
+`templates/app/tests/worker/` use `@cloudflare/vitest-plugin` with actual Hono,
+Drizzle, committed migrations and local D1. They prove health, persisted
+create/read, independent invalid-input rejection without writes, bounded queries
+and safe provider-failure responses. Client tests in `tests/client/` use Testing
+Library with HTTP fixtures to prove empty/validation/pending/disabled semantics,
+Query refetch as the authoritative rendered state, inline failure recovery and
+transport schema/byte/cancellation safety. They do not prove backend persistence.
+
+Root `corepack pnpm test:starter` runs that same App-owned suite and the retained
+starter runtime suite; both remain in the deterministic graph.
+`corepack pnpm test:worker:app` selects only the App Worker project.
+`corepack pnpm test:starter:live-d1` runs `tests/app-live-d1.ts`: a disposable
+App checkout seeds a row through the real Notes API, stops Vite, applies a later
+migration, then starts a fresh process and proves the old row and new table are
+visible through `env.DB`. Its D1 files are outside watched source; fixture-owned
+source, database and processes are removed. It remains in the root check gate.
+Fresh frozen install/typecheck/test/build/check outside the monorepo proves that
+the App manifest and standalone lockfile declare their own tooling.
 
 `node --import tsx tests/app-reference-flow.ts` is explicit local Chromium
 acceptance. It owns a standalone frozen installation, source checkout, Vite
@@ -852,4 +869,3 @@ mobile light/dark reflow and D1 restart persistence. Controlled response fixture
 prove UI failures; successful writes use the actual Hono/Drizzle/D1 path.
 All owned source/runtime/DB/browser resources are cleaned up. This proof does
 not select the App in the Project catalog or claim hosted release acceptance.
-Task 275 owns the generated application's standalone test/check commands.

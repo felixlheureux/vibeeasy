@@ -87,8 +87,10 @@ Use the actual current `package.json` scripts if names change; do not copy stale
 Develop the new App authoring source in `templates/app`; `templates/starter` and
 the retained registry artifacts remain the current Project bootstrap source until
 the explicit catalog promotion. Validate the App with
-`corepack pnpm --filter vibeeasy-app typecheck` and
-`corepack pnpm --filter vibeeasy-app build`. Start it with
+`corepack pnpm --filter vibeeasy-app check` (typecheck → tests → build).
+Inside an independent generated App checkout, use `corepack pnpm install
+--frozen-lockfile` then `corepack pnpm check`; individual `typecheck`, `test`,
+`build` and `db:generate` commands are also available. Start it with
 `corepack pnpm --filter vibeeasy-app dev` when port 5173 is free; its strict port
 is shared with local dashboard development, so run these separately. The App
 retains `VIBEEASY_D1_PERSIST_PATH`, local `DB`, and the existing migration workflow.

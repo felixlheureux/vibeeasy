@@ -4,15 +4,10 @@ import { beforeAll, beforeEach, expect, it } from "vitest";
 import {
   CreateNoteResponseSchema,
   NotesResponseSchema,
-} from "../templates/app/src/shared/contracts/notes";
+} from "../../src/shared/contracts/notes";
 
 beforeAll(async () => {
-  const migrations = (
-    env as typeof env & {
-      TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
-    }
-  ).TEST_MIGRATIONS;
-  await applyD1Migrations(env.DB, migrations);
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 });
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM notes").run();
@@ -39,7 +34,9 @@ it("creates normalized notes with real D1 and lists authoritative newest-first s
   const listed = await request();
   expect(listed.headers.get("Cache-Control")).toBe("no-store");
   expect(await listed.json()).toEqual({ notes: [newer.note, body.note] });
-  expect(await (await request("/health")).json()).toEqual({ status: "ok" });
+  const health = await request("/health");
+  expect(health.status).toBe(200);
+  expect(await health.json()).toEqual({ status: "ok" });
 });
 
 it("independently rejects invalid, malformed, oversized and non-JSON input without a write", async () => {
@@ -59,6 +56,9 @@ it("independently rejects invalid, malformed, oversized and non-JSON input witho
     415,
   );
   expect(await (await request()).json()).toEqual({ notes: [] });
+  expect(
+    await env.DB.prepare("SELECT count(*) AS count FROM notes").first(),
+  ).toEqual({ count: 0 });
 });
 
 it("bounds the database read at the newest 100 notes", async () => {

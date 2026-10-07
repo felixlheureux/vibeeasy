@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { apiRequest } from "../templates/app/src/client/lib/api/client";
-import { NotesResponseSchema } from "../templates/app/src/shared/contracts/notes";
+import { apiRequest } from "../../src/client/lib/api/client";
+import { NotesResponseSchema } from "../../src/shared/contracts/notes";
 
 afterEach(() => vi.unstubAllGlobals());
 const json = (body: unknown, status = 200) =>

@@ -85,8 +85,14 @@ owned wording, never provider bodies, SQL or exception details. An uncertain
 write acknowledgement retains the input and asks the user to inspect refreshed
 notes before another submission.
 
-The standalone verification loop, author guidance and immutable catalog promotion
-remain separate tasks under [the App foundation plan](../tasks/272-app-starter-foundation-plan.md).
+The App package owns `pnpm check`: typecheck, focused tests, then the production
+Vite build. `pnpm test` runs separate Vitest Worker and jsdom client projects.
+Worker tests use `@cloudflare/vitest-plugin`, committed migrations and an actual
+local D1 binding; client tests use Testing Library and controlled HTTP responses.
+No hosted provider credentials or monorepo scripts are required. `pnpm db:generate`
+continues to generate committed Drizzle migrations. Author guidance and immutable
+catalog promotion remain separate tasks under
+[the App foundation plan](../tasks/272-app-starter-foundation-plan.md).
 The App package declares its own dependencies and standalone frozen lockfile;
 it never imports private monorepo UI or platform packages.
 

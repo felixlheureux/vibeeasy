@@ -26,7 +26,7 @@
     "scripts/local-dev-output.ts",
     "scripts/local-dev-logs.ts",
     "scripts/infra.ts",
-    "tests/starter-live-d1.ts",
+    "tests/app-live-d1.ts",
     "scripts/repository-tasks.ts",
     "vitest.shared.ts",
     "vitest.root.config.ts",
@@ -51,7 +51,6 @@
     "apps/platform/vitest.sandbox-egress.config.ts",
     "apps/platform/vitest.sandbox-native-db.config.ts",
     "apps/platform/vitest.migrations-native.config.ts",
-    "apps/platform/vitest.builds-native.config.ts",
-    "vitest.app.config.ts"
+    "apps/platform/vitest.builds-native.config.ts"
   ]
 }
