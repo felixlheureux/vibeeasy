@@ -75,6 +75,9 @@ route focus, keyboard table access and all three history columns fitting the vie
 The shared local/hosted appearance journey proves Light/Dark/System keyboard
 selection, persistence across reload, cross-tab synchronization, live system
 changes, explicit preference overriding the system and mobile account-menu access.
+Local status/layout colour fixtures select appearance through the same Account
+menu and await the checked choice and applied theme; they do not mutate the HTML
+class independently of the theme owner.
 Owned PostgreSQL metadata fixtures use actual dashboard BFF, Platform
 DeploymentService and authorization reads; they create no source archives,
 Workflow, build compute or production provider resources. Exact fixture rows and
@@ -138,6 +141,14 @@ Use the actual current `package.json` scripts if names change; do not copy stale
 Develop and validate the starter in `templates/starter`. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
 
 ## Local PostgreSQL
+
+Project admission and naming suites install trigger DDL while holding concurrent
+write barriers. Each owns a separately migrated database inside the lane's
+PostgreSQL Testcontainer, and all connections and REST calls within that suite
+use its database. Row-scoped trigger conditions do not isolate relation-level
+DDL locks from other suites. Close owned connections before dropping the exact
+fixture database; do not force termination to hide leaked connections. The
+ordinary parallel scheduling, race assertions and deadlines remain unchanged.
 
 For the first local Worker setup, start PostgreSQL and apply migrations explicitly:
 

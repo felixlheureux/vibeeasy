@@ -1,6 +1,6 @@
 # Task 265 — Compact Top Navigation Dashboard Shell
 
-**Status:** Implemented — full repository gate blocked by existing PostgreSQL fixture interference (2026-10-06); frontend/browser gates passed.
+**Status:** Complete — fixture isolation, actual Chromium and the 26-task/1,618-test repository gate passed (2026-10-06); earlier failure evidence retained. No deployment.
 
 **Priority:** P0 — closed-beta dashboard foundation.
 
@@ -326,7 +326,7 @@ git diff --check
 - [x] Project Overview/Deployments remain contextual;
 - [x] active route, focus and keyboard behavior are clear;
 - [x] content gains reclaimed horizontal space without layout regression;
-- [ ] focused/browser/full gates pass.
+- [x] focused/browser/full gates pass.
 
 # Stop condition
 
@@ -382,3 +382,71 @@ Follow-ups intentionally not done:
 **Deviations:** None to product scope. Local fixture assertions now reflect the new shell and establish actual keyboard modality before checking visible focus.
 
 **Follow-ups intentionally not done:** Task 266 Guide; Task 267 Account/Appearance; Task 268 Security. No deployment.
+
+## Gate remediation — 2026-10-06
+
+Continued the queued task to repair its remaining validation boundary. The
+earlier stop pending fixture repair above is historical; no Project service,
+provider behavior, race assertion, timeout, retry or worker budget was changed.
+
+**PostgreSQL fixtures:** The unchanged same-intent admission/create-winning naming
+pair reproduced both 5,000ms failures (`/private/tmp/task265-pair-before.log`).
+Both suites now own separate databases inside the existing PostgreSQL 18
+Testcontainer, apply the committed migrations and direct every service/REST
+connection to their own database. This isolates relation-level trigger DDL while
+preserving competing connections and real constraints within each race. Teardown
+closes connections and drops only its generated database, without force termination.
+The complete pair passed 17/17 tests together (`/private/tmp/task265-pair-after.log`);
+the first full run passed all 420 Platform integration tests. The exact earlier
+lock sequence and earlier Workflow failure cause remain unproven.
+
+**Browser harness:** The first fresh smoke failed an unchanged five-second colour
+assertion (dark expected, light observed); the unchanged rerun passed after owned
+cleanup. Evidence remains in `/private/tmp/task265-browser-final.log` and
+`/private/tmp/task265-browser-reproduce.log`; there is no universal cause claim.
+Status/layout fixtures now choose Light/Dark through the actual Account menu and
+await the checked preference and applied theme instead of changing the HTML class
+behind next-themes. The first harness revision opened Account during post-route
+layout inspection and consequently moved focus; that interaction was removed,
+preserving the original route-focus assertions. The final actual Chromium smoke
+passed (`/private/tmp/task265-browser-final-owned-theme.log`), including desktop,
+375px/mobile, zoom-equivalent reflow, navigation, theme persistence, contrast,
+Working embedding, Live/deployment reads and unknown-auth-result inspection.
+Desktop light/dark and mobile screenshots were visually reviewed. Browser fixtures
+cleaned up and the owned local launcher was stopped; its ports were verified free.
+
+**Repository gate evidence:** The first full run passed all 1,618 tests but its
+final starter D1 proof reached the concurrently started dashboard on shared port
+5173 and returned 404. This was agent-owned validation interference, not a starter
+or D1 failure (`/private/tmp/task265-check-isolated.log`). Static verification then
+found one pre-existing format error in the shell's updated overview test; only
+that formatting was corrected. Static checks passed. The final full gate runs
+after owned local-service cleanup, preserving the normal scheduler.
+
+That rerun failed the unchanged Workflow-control concurrent-start assertion with
+two `created` dispositions (`/private/tmp/task265-check-final-complete.log`).
+The exact runtime file then passed unchanged, 8/8
+(`/private/tmp/task265-workflow-runtime-focused.log`). Pinned Miniflare
+5.20261001.0-alpha still checks existence before separately scheduling instance
+initialization, matching the simulator gap already recorded in `docs/testing.md`.
+The assertion/provider behavior was preserved; this is not a new product fix or
+hosted-provider cause claim. Final closure retains this failure history.
+
+**Research:** Rechecked PostgreSQL 18's [table-lock contract](https://www.postgresql.org/docs/18/explicit-locking.html)
+and [database creation](https://www.postgresql.org/docs/18/sql-createdatabase.html)/[deletion](https://www.postgresql.org/docs/18/sql-dropdatabase.html)
+constraints. Confirmed next-themes 0.4.6 theme ownership against its
+[official tagged documentation](https://github.com/pacocoursey/next-themes/tree/v0.4.6#usetheme)
+and installed source; this is harness alignment, not a product dependency change.
+
+**Docs impact:** Updated `docs/testing.md` for trigger-DDL fixture isolation and
+appearance-owner proof, and corrected obsolete sidebar/sequencing instructions in
+`apps/control-panel/AGENTS.md`. No architecture, provider/configuration or agent
+contract change. No deployment. Tasks 266–268 remain separate.
+
+**Final verification:** `corepack pnpm check` passed all 26 tasks and 1,618 tests
+(`/private/tmp/task265-check-closure.log`), including the control-panel typecheck,
+136-test suite and production build, 420 Platform PostgreSQL integration tests,
+Worker/Workflow suites, root checks and the actual starter D1 proof. Final
+Chromium acceptance passed as recorded above. `git diff --check` passed. No
+deployment or shared database reset; earlier failures remain evidence, not a
+claim of universal reliability. Task 265 is complete; execute Task 266 next.

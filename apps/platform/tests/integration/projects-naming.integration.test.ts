@@ -1,17 +1,35 @@
 import { newUuidV7, parseProjectId } from "@vibeeasy/contracts";
 import { createDb, type Database, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
+import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 describe("Project naming (PostgreSQL)", () => {
   let db: Database;
   let connections: Database[];
   let owners: { workspaceId: string; userId: string }[];
+  let fixtureDatabase: Awaited<ReturnType<typeof createIsolatedDatabase>>;
+
+  beforeAll(async () => {
+    fixtureDatabase = await createIsolatedDatabase(inject("databaseUrl"));
+  });
+  afterAll(async () => {
+    await fixtureDatabase?.dispose();
+  });
 
   function connection() {
     const handle = createDb({
-      HYPERDRIVE: { connectionString: inject("databaseUrl") },
+      HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl },
     });
     connections.push(handle);
     return handle;

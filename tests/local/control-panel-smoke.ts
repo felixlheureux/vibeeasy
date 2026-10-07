@@ -115,16 +115,28 @@ async function reviewOnboarding(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
+async function chooseAppearance(page: Page, dark: boolean) {
+  // Drive the real theme owner. Direct class changes can be overwritten by
+  // next-themes on document/session changes and do not establish a preference.
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  const choice = page.getByRole("menuitemradio", {
+    name: dark ? "Dark" : "Light",
+    exact: true,
+  });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-checked", "true");
+  if (dark) await expect(page.locator("html")).toHaveClass(/dark/);
+  else await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+}
+
 // Objective workspace presentation proof over actual BFF/Platform/PostgreSQL reads.
 async function reviewWorkspaceLayout(
   page: Page,
   section: "Overview" | "Deployments",
   dark = false,
 ) {
-  await page.evaluate(
-    (enabled) => document.documentElement.classList.toggle("dark", enabled),
-    dark,
-  );
   const navigation = page.getByRole("navigation", { name: "Project sections" });
   const selected = navigation.getByRole("link", { name: section, exact: true });
   await expect(selected).toHaveAttribute("aria-current", "page");
@@ -259,10 +271,7 @@ async function reviewDeployments(page: Page, projectId: string) {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto(new URL(`/projects/${publicId}`, dashboardUrl).href);
-      await page.evaluate(
-        (dark) => document.documentElement.classList.toggle("dark", dark),
-        viewport.dark,
-      );
+      await chooseAppearance(page, viewport.dark);
       await expect(
         page.getByRole("link", { name: "Working · Private" }),
       ).toHaveAttribute("aria-current", "page");
@@ -1159,10 +1168,7 @@ try {
   // Frontend fixture evidence for presentation only: actual workspace reads above
   // prove the cold state; these controlled observations exercise other visual states.
   for (const dark of [false, true]) {
-    await page.evaluate(
-      (dark) => document.documentElement.classList.toggle("dark", dark),
-      dark,
-    );
+    await chooseAppearance(page, dark);
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 375, height: 812 },
@@ -1217,7 +1223,7 @@ try {
       }
     }
   }
-  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await chooseAppearance(page, false);
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
     .getByRole("link", { name: "Projects", exact: true })
@@ -1243,16 +1249,13 @@ try {
     .click();
   await expect(page.getByRole("link", { name: last.name })).toBeVisible();
   for (const dark of [false, true]) {
-    await page.evaluate(
-      (dark) => document.documentElement.classList.toggle("dark", dark),
-      dark,
-    );
+    await chooseAppearance(page, dark);
     await expect(
       page.getByText("Archived", { exact: true }).first(),
     ).toHaveAttribute("data-tone", "neutral");
     await reviewStatusTheme(page);
   }
-  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await chooseAppearance(page, false);
   await page.getByRole("link", { name: last.name }).click();
   await expect(page.getByRole("heading", { name: last.name })).toBeVisible();
   await page
@@ -1260,17 +1263,14 @@ try {
     .click();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
   for (const dark of [false, true]) {
-    await page.evaluate(
-      (dark) => document.documentElement.classList.toggle("dark", dark),
-      dark,
-    );
+    await chooseAppearance(page, dark);
     await expect(page.getByText("Archived", { exact: true })).toHaveAttribute(
       "data-tone",
       "neutral",
     );
     await reviewStatusTheme(page);
   }
-  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await chooseAppearance(page, false);
   await page
     .getByRole("button", { name: "Refresh working app status", exact: true })
     .click();

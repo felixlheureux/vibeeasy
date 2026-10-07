@@ -10,7 +10,9 @@ import { createDb, type Database, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
+  afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -26,16 +28,25 @@ import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import { STARTER_V2_VERSION_ID } from "../../src/projects/templates/registry.js";
+import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 describe("Project creation admission (PostgreSQL)", () => {
   let db: Database;
   let workspaceId: string;
   let actor: { userId: string };
   let connections: Database[];
+  let fixtureDatabase: Awaited<ReturnType<typeof createIsolatedDatabase>>;
+
+  beforeAll(async () => {
+    fixtureDatabase = await createIsolatedDatabase(inject("databaseUrl"));
+  });
+  afterAll(async () => {
+    await fixtureDatabase?.dispose();
+  });
 
   function connection() {
     const handle = createDb({
-      HYPERDRIVE: { connectionString: inject("databaseUrl") },
+      HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl },
     });
     connections.push(handle);
     return handle;
@@ -109,7 +120,7 @@ describe("Project creation admission (PostgreSQL)", () => {
         body: JSON.stringify({ name: "REST denied" }),
       },
       {
-        HYPERDRIVE: { connectionString: inject("databaseUrl") },
+        HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl },
         VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "2",
       },
     );
@@ -419,7 +430,7 @@ describe("Project creation admission (PostgreSQL)", () => {
             },
             body: JSON.stringify(body),
           },
-          { HYPERDRIVE: { connectionString: inject("databaseUrl") } },
+          { HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl } },
         );
       for (const workspace_id of [
         formatWorkspaceId(workspaceId),
