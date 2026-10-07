@@ -14,6 +14,17 @@ Audit the complete implemented closed-beta MCP/REST machine surface against the 
 
 Run only after the implementation children of parent plans 24–34 and 36 are complete, including Browser, Code, Production, maintenance, and the final error/diagnostic foundation.
 
+The post-dogfood application surface must also be complete before this late audit:
+
+```text
+Task 279 optional application database parent closed through Tasks 280–285
+Task 286 starter-family expansion parent closed through Tasks 287–294
+projects.database.enable present in the normalized REST/MCP surface
+Basic / Website / Game template selectors present alongside App
+```
+
+Task 295 multiplayer and Task 278 application authentication remain deferred/non-blocking unless explicitly promoted before this audit starts.
+
 Task 114 filesystem/editing production-readiness audit must also be complete, including all release-blocking child findings discovered by that audit. Task 37 consumes the resulting filesystem/path/write semantics; it must not waive an unresolved source-corruption/workspace-confinement risk merely because the public edit contract looks correct.
 
 Reuse rather than rebuild:
