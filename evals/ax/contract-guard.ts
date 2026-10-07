@@ -82,9 +82,9 @@ export const EXPECTED_BOUNDED_TOOLS = [
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-export const MAX_MANIFEST_CHARACTERS = 6550;
-export const MAX_MANIFEST_TOKENS = 1640;
-export const EXPECTED_TOOL_COUNT = 31;
+export const MAX_MANIFEST_CHARACTERS = 7100;
+export const MAX_MANIFEST_TOKENS = 1775;
+export const EXPECTED_TOOL_COUNT = 32;
 
 export interface RemoteToolSummary {
   readonly name: string;

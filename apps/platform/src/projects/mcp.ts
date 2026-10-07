@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import {
   ArchiveProjectInputSchema,
   CreateProjectInputSchema,
+  EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
   ProjectResourceSchema,
@@ -33,7 +34,14 @@ export function registerProjectsMcpTools(
   server: McpServer,
   projects: Pick<
     ProjectsService,
-    "list" | "search" | "get" | "create" | "rename" | "archive" | "reopen"
+    | "list"
+    | "search"
+    | "get"
+    | "create"
+    | "rename"
+    | "archive"
+    | "reopen"
+    | "enableDatabase"
   >,
   actor: Principal,
   run: McpToolRunner,
@@ -142,6 +150,32 @@ export function registerProjectsMcpTools(
       summary: (project) =>
         modelRows(
           `Created project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
+          [],
+          "Inspect the Project for full metadata.",
+        ),
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "projects.database.enable",
+      description:
+        "Enable before adding canonical DB source to a database-disabled Project. Changes capability only; no source edits or Live DB creation. Then use workspace tools for DB config/schema/migrations; the first DB-using release creates the Live DB.",
+      scope: "projects:write",
+      inputSchema: EnableProjectDatabaseInputSchema,
+      outputSchema: ProjectResourceSchema,
+      consequence: "DURABLE_DEVELOPMENT_WRITE",
+      retry: "safe",
+      bounded: false,
+      annotations: { openWorldHint: false },
+    },
+    ({ project_id }) => projects.enableDatabase(actor, project_id),
+    {
+      summary: (project) =>
+        modelRows(
+          `Project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}. Capability enabled only; source unchanged and no Live DB created. Use workspace tools to add canonical DB config, schema and migrations; the first released checkpoint using DB creates the Live DB.`,
           [],
           "Inspect the Project for full metadata.",
         ),

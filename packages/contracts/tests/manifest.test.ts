@@ -4,6 +4,7 @@ import {
   CreateProjectInputSchema,
   calculateManifestContextCost,
   decodeProjectsCursor,
+  EnableProjectDatabaseInputSchema,
   encodeProjectsCursor,
   escapeLikePattern,
   getPublicContractManifest,
@@ -22,9 +23,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 31 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 32 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(31);
+    expect(manifest.length).toBe(32);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -44,6 +45,7 @@ describe("Public contract manifest and schemas", () => {
       "production.inspect",
       "projects.archive",
       "projects.create",
+      "projects.database.enable",
       "projects.inspect",
       "projects.list",
       "projects.rename",
@@ -86,11 +88,32 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(31);
+    expect(cost.toolCount).toBe(32);
     expect(cost.totalCharacters).toBeGreaterThan(500);
-    expect(cost.totalCharacters).toBeLessThan(6550);
+    expect(cost.totalCharacters).toBeLessThan(7100);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
-    expect(cost.totalEstimatedTokens).toBeLessThan(1640);
+    expect(cost.totalEstimatedTokens).toBeLessThan(1775);
+  });
+
+  it("accepts only the Project selector for database enablement", () => {
+    expect(
+      EnableProjectDatabaseInputSchema.parse({ project_id: "prj_1" }),
+    ).toEqual({ project_id: "prj_1" });
+    for (const key of [
+      "confirm",
+      "approved",
+      "database_id",
+      "name",
+      "options",
+    ]) {
+      expect(
+        EnableProjectDatabaseInputSchema.safeParse({
+          project_id: "prj_1",
+          [key]: true,
+        }).success,
+      ).toBe(false);
+    }
+    expect(EnableProjectDatabaseInputSchema.safeParse({}).success).toBe(false);
   });
 
   it.each(["wsp_12345", "foreign", "", null, undefined])(

@@ -261,6 +261,262 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     return { client, transport };
   }
 
+  it("preserves unknown historical enablement timestamps and rejects archive/revocation between authorization and write", async () => {
+    const service = new ProjectsService(db);
+    const historicBefore = await service.get(
+      { userId: actorId },
+      projectPublicId,
+    );
+    expect(
+      await service.enableDatabase({ userId: actorId }, projectPublicId),
+    ).toEqual(historicBefore);
+    const [historicRow] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, testProjectId));
+    expect(historicRow?.databaseEnabledAt).toBeNull();
+
+    const id = newUuidV7();
+    const revokedActorId = newUuidV7();
+    const selector = formatProjectId(id);
+    try {
+      await db.insert(schema.user).values({
+        id: revokedActorId,
+        name: "Revoked enable actor",
+        email: `${revokedActorId}@example.invalid`,
+      });
+      await db
+        .insert(schema.workspaceMembers)
+        .values({ workspaceId, userId: revokedActorId, role: "member" });
+      await db.insert(schema.projects).values({
+        id,
+        workspaceId,
+        name: "Enable race fixture",
+        slug: id,
+        databaseEnabled: false,
+      });
+      const original = service.getAuthorizedActiveProject.bind(service);
+      const admission = vi
+        .spyOn(service, "getAuthorizedActiveProject")
+        .mockImplementationOnce(async (...args) => {
+          const authorized = await original(...args);
+          await service.archive({ userId: actorId }, selector);
+          return authorized;
+        });
+      try {
+        await expect(
+          service.enableDatabase({ userId: actorId }, selector),
+        ).rejects.toMatchObject({ code: "project.archived" });
+      } finally {
+        admission.mockRestore();
+      }
+      await service.reopen({ userId: actorId }, selector);
+      const revoked = vi
+        .spyOn(service, "getAuthorizedActiveProject")
+        .mockImplementationOnce(async (...args) => {
+          const authorized = await original(...args);
+          await db
+            .delete(schema.workspaceMembers)
+            .where(eq(schema.workspaceMembers.userId, revokedActorId));
+          return authorized;
+        });
+      try {
+        await expect(
+          service.enableDatabase({ userId: revokedActorId }, selector),
+        ).rejects.toMatchObject({ code: "workspace.not_found" });
+      } finally {
+        revoked.mockRestore();
+      }
+      const [row] = await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, id));
+      expect(row?.databaseEnabled).toBe(false);
+      expect(row?.databaseEnabledAt).toBeNull();
+    } finally {
+      await db.delete(schema.projects).where(eq(schema.projects.id, id));
+      await db.delete(schema.user).where(eq(schema.user.id, revokedActorId));
+    }
+  });
+
+  it.each(["modern", "legacy"] as const)(
+    "enables database through shared REST/%s MCP with convergent PostgreSQL truth and no runtime/provider effects",
+    async (mode) => {
+      const id = newUuidV7();
+      const foreignId = newUuidV7();
+      const archivedId = newUuidV7();
+      const publicId = formatProjectId(id);
+      const service = new ProjectsService(db);
+      const { client, transport } = createConnectedClient(mode);
+      const network = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValue(
+          new Error("Database enablement must not contact a provider"),
+        );
+      const sandboxCalls = mockProjectSandbox.mock.calls.length;
+      const filesBefore = [...virtualFiles];
+      const generationBefore = sourceGeneration;
+      try {
+        await db.insert(schema.projects).values([
+          {
+            id,
+            workspaceId,
+            name: "Enable fixture",
+            slug: id,
+            databaseEnabled: false,
+          },
+          {
+            id: foreignId,
+            workspaceId: foreignWorkspaceId,
+            name: "Foreign enable fixture",
+            slug: foreignId,
+            databaseEnabled: false,
+          },
+          {
+            id: archivedId,
+            workspaceId,
+            name: "Archived enable fixture",
+            slug: archivedId,
+            databaseEnabled: false,
+            archivedAt: new Date(),
+          },
+        ]);
+        await client.connect(transport);
+        const discovery = await client.listTools();
+        const tool = discovery.tools.find(
+          (t) => t.name === "projects.database.enable",
+        );
+        expect(
+          tool?.inputSchema.properties &&
+            Object.keys(tool.inputSchema.properties),
+        ).toEqual(["project_id"]);
+        expect(tool?.inputSchema.required).toEqual(["project_id"]);
+        expect(tool?.annotations).toEqual({
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        });
+
+        const rest = (selector: string, body?: string) =>
+          app.request(
+            `/v1/projects/${selector}/database/enable`,
+            {
+              method: "POST",
+              headers: {
+                cookie: "better-auth.session_token=task177-fixture",
+                "content-type": "application/json",
+              },
+              body,
+            },
+            env,
+          );
+        for (const [selector, code] of [
+          [formatProjectId(foreignId), "workspace.not_found"],
+          [formatProjectId(archivedId), "project.archived"],
+          ["prj_invalid", "request.invalid_id"],
+        ]) {
+          const denied = await client.callTool({
+            name: "projects.database.enable",
+            arguments: { project_id: selector },
+          });
+          expect(denied.isError).toBe(true);
+          expect(JSON.stringify(denied.content)).toContain(code);
+          const response = await rest(selector as string);
+          expect(response.ok).toBe(false);
+          expect(JSON.stringify(await response.json())).toContain(code);
+        }
+        for (const body of [
+          '{"approved":true}',
+          '{"database_id":"private"}',
+          '{"project_id":"other"}',
+          "null",
+          "[]",
+          "invalid",
+          JSON.stringify({ padding: "x".repeat(1024) }),
+        ]) {
+          expect((await rest(publicId, body)).status).toBe(400);
+        }
+        const invalid = await client.callTool({
+          name: "projects.database.enable",
+          arguments: { project_id: publicId, confirm: true },
+        });
+        expect(invalid.isError).toBe(true);
+        expect(
+          (await service.get({ userId: actorId }, publicId)).database_enabled,
+        ).toBe(false);
+
+        const results = await Promise.all([
+          service.enableDatabase({ userId: actorId }, publicId),
+          service.enableDatabase({ userId: actorId }, publicId),
+          rest(publicId, "{}").then(async (response) => {
+            expect(response.status).toBe(200);
+            return ProjectResourceSchema.parse(await response.json());
+          }),
+        ]);
+        expect(results.every((result) => result.database_enabled)).toBe(true);
+        const [row] = await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, id));
+        expect(row?.databaseEnabledAt).toBeInstanceOf(Date);
+        const enabled = await client.callTool({
+          name: "projects.database.enable",
+          arguments: { project_id: publicId },
+        });
+        expect(enabled.isError).not.toBe(true);
+        expect(enabled.structuredContent).toEqual(results[0]);
+        const text = JSON.stringify(enabled.content);
+        expect(text).toContain(publicId);
+        expect(text).toContain("database_enabled: true");
+        expect(text).toContain("workspace tools");
+        expect(text).toContain("no Live DB created");
+        expect(
+          await service.enableDatabase({ userId: actorId }, publicId),
+        ).toEqual(results[0]);
+        const [repeated] = await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, id));
+        expect(repeated).toEqual(row);
+        const inspected = await client.callTool({
+          name: "projects.inspect",
+          arguments: { project_id: publicId },
+        });
+        expect(inspected.structuredContent?.database_enabled).toBe(true);
+        for (const forbiddenId of [foreignId, archivedId]) {
+          const [unchanged] = await db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, forbiddenId));
+          expect(unchanged?.databaseEnabled).toBe(false);
+          expect(unchanged?.databaseEnabledAt).toBeNull();
+        }
+        const effects = await db.$client.query(
+          `select (select count(*) from production_databases where project_id = $1) as databases,
+          (select count(*) from development_checkpoints where project_id = $1) as checkpoints,
+          (select count(*) from deployments where project_id = $1) as deployments`,
+          [id],
+        );
+        expect(effects.rows).toEqual([
+          { databases: "0", checkpoints: "0", deployments: "0" },
+        ]);
+        expect(network).not.toHaveBeenCalled();
+        expect(mockProjectSandbox.mock.calls.length).toBe(sandboxCalls);
+        expect([...virtualFiles]).toEqual(filesBefore);
+        expect(sourceGeneration).toBe(generationBefore);
+      } finally {
+        network.mockRestore();
+        await client.close();
+        for (const ownedId of [id, foreignId, archivedId]) {
+          await db
+            .delete(schema.projects)
+            .where(eq(schema.projects.id, ownedId));
+        }
+      }
+    },
+  );
+
   it.each(["modern", "legacy"] as const)(
     "projects workspace state and preview through REST and %s SDK HTTP without ownership IDs",
     async (mode) => {
@@ -728,7 +984,27 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(31);
+      expect(toolList.tools.length).toBe(32);
+      console.info("Task 283 SDK discovery", {
+        tools: toolList.tools.length,
+        jsonBytes: new TextEncoder().encode(JSON.stringify(toolList))
+          .byteLength,
+        descriptionCharacters: toolList.tools.reduce(
+          (n, tool) => n + (tool.description?.length ?? 0),
+          0,
+        ),
+        schemaBytes: toolList.tools.reduce(
+          (n, tool) =>
+            n +
+            new TextEncoder().encode(
+              JSON.stringify({
+                input: tool.inputSchema,
+                output: tool.outputSchema,
+              }),
+            ).byteLength,
+          0,
+        ),
+      });
 
       // Verify contract guard against remote tools
       const guardResult = verifyOperatingContract({ tools: toolList.tools });

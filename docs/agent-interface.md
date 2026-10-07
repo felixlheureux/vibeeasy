@@ -176,6 +176,18 @@ Project creation can return `project.quota_exceeded` with `details.limit`, retry
 
 `projects.create` accepts an optional `template` key; omission selects `app`. An unknown or inactive template is a validation error. Creation needs PostgreSQL only; repeating a creation intent preserves its selected immutable template version. First materialization uses that exact bundled source with local Git and no required remote. Missing source fails provisioning; a recorded checkpoint cannot fall back to a template. Optional `idempotency_key` and the REST `Idempotency-Key` header remain supported; the body key retains precedence. Neither is needed for normal name-only creation. Project results include the durable `database_enabled` capability boolean in structured and model-visible results, without enablement timestamps or provider identities. Creation copies the selected immutable template default once; retry preserves Project state. This boolean is permission state, not proof that the source or Live release uses a database. Project results do not expose GitHub repository or snapshot metadata.
 
+`projects.database.enable` takes only `project_id` and returns the authoritative
+Project resource. It requires `projects:write`, has consequence
+`DURABLE_DEVELOPMENT_WRITE` and safe retry, and advertises non-destructive,
+idempotent, closed-world mutation. Enable capability before adding canonical DB
+source to a disabled Project, then use ordinary workspace tools for config,
+schema and migrations. Capability enablement changes no source and creates no
+Live database; the first DB-using released checkpoint creates it lazily.
+`project.database_not_enabled` names this tool in its recovery message and retains
+`after_user_action` / `enable_project_database`. No approval fields or provider
+selectors are accepted. `projects.inspect` supplies capability status; no separate
+status tool is needed.
+
 ## 7. Tool count is an engineering budget
 
 Every tool increases selection ambiguity and context cost.

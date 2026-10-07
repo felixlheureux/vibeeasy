@@ -442,6 +442,40 @@ export class ProjectsService {
     };
   }
 
+  async enableDatabase(
+    actor: Actor,
+    publicId: string | ProjectId,
+  ): Promise<ProjectResource> {
+    const project = await this.getAuthorizedActiveProject(actor, publicId);
+    const now = new Date();
+    const [updated] = await this.db
+      .update(schema.projects)
+      .set({
+        databaseEnabled: true,
+        databaseEnabledAt: sql`coalesce(${schema.projects.databaseEnabledAt}, ${now})`,
+        updatedAt: now,
+        lastActivityAt: now,
+      })
+      .where(
+        and(
+          eq(schema.projects.id, project.id),
+          eq(schema.projects.databaseEnabled, false),
+          isNull(schema.projects.archivedAt),
+          // Authorization and active state are checked again at the write boundary.
+          sql`exists (select 1 from ${schema.workspaceMembers} where
+            ${schema.workspaceMembers.workspaceId} = ${schema.projects.workspaceId}
+            and ${schema.workspaceMembers.userId} = ${actor.userId})`,
+        ),
+      )
+      .returning();
+    if (updated) return publicProject(updated);
+
+    // A competing enable/archive/delete may have settled while UPDATE waited.
+    const current = await this.get(actor, publicId);
+    if (current.archived_at) throw new VibeEasyError("project.archived");
+    return current;
+  }
+
   async rename(
     actor: Actor,
     publicId: string | ProjectId,

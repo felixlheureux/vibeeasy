@@ -486,3 +486,8 @@ configuration. Version 1, its four finite states and exact-window/origin checks
 are fixed private protocol/security constants, not configurable policy.
 
 The Platform session decoder has a code-owned 16 KiB byte ceiling before JSON parsing. The dashboard identity/account projection decoder shares the existing 2 KiB ceiling. These are internal transport allocation bounds, not public account quotas or environment settings; malformed upstream data is replaced by fixed safe error causes. Account queries reuse the existing browser freshness/retention policy and private cache lifetime.
+
+Database enablement REST framing has a local 1 KiB request-body ceiling in the
+Project HTTP adapter, enforced before JSON collection. The operation accepts no
+product options; this is a transport allocation bound, with no environment knob
+or database quota. MCP retains its shared selector-only input schema.

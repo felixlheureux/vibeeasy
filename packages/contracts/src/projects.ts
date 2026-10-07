@@ -108,6 +108,14 @@ export const InspectProjectInputSchema = z.object({
 
 export type InspectProjectInput = z.infer<typeof InspectProjectInputSchema>;
 
+export const EnableProjectDatabaseInputSchema = z.strictObject({
+  project_id: ProjectIdSchema,
+});
+
+export type EnableProjectDatabaseInput = z.infer<
+  typeof EnableProjectDatabaseInputSchema
+>;
+
 export const RenameProjectInputSchema = z.object({
   project_id: ProjectIdSchema,
   name: ProjectNameSchema,

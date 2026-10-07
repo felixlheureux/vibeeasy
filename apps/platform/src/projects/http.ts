@@ -1,6 +1,7 @@
 import {
   ArchiveProjectInputSchema,
   CreateProjectInputSchema,
+  EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
   RenameProjectInputSchema,
@@ -8,6 +9,7 @@ import {
   SearchProjectsInputSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { VibeEasyError } from "../errors.js";
 import { type AppBindings, withActor } from "../http/context.js";
 
@@ -135,6 +137,43 @@ export function createProjectsHttp() {
     );
     return c.json(resource);
   });
+
+  app.post(
+    "/:projectId/database/enable",
+    bodyLimit({
+      // Small framing allowance for this selector-only operation; no product options.
+      maxSize: 1024,
+      onError: () => {
+        throw new VibeEasyError("request.validation_failed");
+      },
+    }),
+    async (c) => {
+      // The path owns identity; reject options, approval fields and alternate selectors.
+      const raw = await c.req.text();
+      let body: unknown = {};
+      if (raw) {
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          throw new VibeEasyError("request.validation_failed");
+        }
+      }
+      if (typeof body !== "object" || body === null || Array.isArray(body)) {
+        throw new VibeEasyError("request.validation_failed");
+      }
+      const parsed = EnableProjectDatabaseInputSchema.safeParse({
+        ...body,
+        project_id: c.req.param("projectId"),
+      });
+      if (!parsed.success || "project_id" in body) {
+        throw new VibeEasyError("request.validation_failed");
+      }
+      const resource = await withActor(c, (_db, service, actor) =>
+        service.enableDatabase(actor, parsed.data.project_id),
+      );
+      return c.json(resource);
+    },
+  );
 
   const handleRename = async (c: import("hono").Context<AppBindings>) => {
     const body: unknown = await c.req.json().catch(() => null);

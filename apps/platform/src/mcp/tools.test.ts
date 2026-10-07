@@ -151,6 +151,16 @@ const presentation = {
     fields: ["id", "name"],
     values: ["Project 1", "prj_1"],
   },
+  "projects.database.enable": {
+    category: "identity",
+    fields: ["id", "database_enabled"],
+    values: [
+      "prj_1",
+      "database_enabled: true",
+      "workspace tools",
+      "no Live DB created",
+    ],
+  },
   "projects.rename": {
     category: "identity",
     fields: ["id", "name"],
@@ -410,6 +420,7 @@ describe("MCP domain adapters", () => {
         rename: vi.fn().mockResolvedValue(sampleProject),
         archive: vi.fn().mockResolvedValue(sampleProject),
         reopen: vi.fn().mockResolvedValue(sampleProject),
+        enableDatabase: vi.fn().mockResolvedValue(sampleProject),
       };
       const ide = {
         state: vi.fn().mockResolvedValue({ workspace: { status: "cold" } }),
@@ -681,6 +692,7 @@ describe("MCP domain adapters", () => {
           "production.inspect",
           "projects.archive",
           "projects.create",
+          "projects.database.enable",
           "projects.inspect",
           "projects.list",
           "projects.rename",
@@ -961,6 +973,7 @@ describe("MCP domain adapters", () => {
           "projects.rename": { ...selection, name: "Renamed" },
           "projects.archive": selection,
           "projects.reopen": selection,
+          "projects.database.enable": selection,
           "workspace.status": selection,
           "workspace.ensure": selection,
           "workspace.list": selection,
@@ -1279,6 +1292,7 @@ describe("MCP domain adapters", () => {
         "code.references",
         "projects.archive",
         "projects.create",
+        "projects.database.enable",
         "projects.inspect",
         "projects.list",
         "projects.rename",

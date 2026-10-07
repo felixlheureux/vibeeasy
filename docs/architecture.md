@@ -202,7 +202,15 @@ Projects; null on historical enabled Projects means the enablement time is unkno
 Disabled new Projects have no enablement timestamp. Public resources/summaries and
 model-visible Project results expose only `database_enabled`, while authorized
 internal Project context carries `databaseEnabled`. Development preparation and
-checkpointing enforce this capability against the validated source binding. Public enablement is not yet implemented.
+checkpointing enforce this capability against the validated source binding. `ProjectsService.enableDatabase` owns the one-way PostgreSQL-only enable operation,
+exposed as REST `POST /v1/projects/:projectId/database/enable` and MCP
+`projects.database.enable`. Membership and active state are checked before the
+conditional update and again at the write boundary. Concurrent calls converge;
+only the false-to-true transition records the enablement time and activity.
+Already-enabled Projects retain their timestamp, including unknown historical
+timestamps. Enablement never provisions a database, wakes compute, edits source,
+checkpoints or releases. The first released checkpoint that actually uses DB
+lazily creates the persistent Live database.
 
 Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app` or `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
 

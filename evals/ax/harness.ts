@@ -127,6 +127,19 @@ export class AxHarness {
         has_more: false,
         next_cursor: null,
       }),
+      enableDatabase: async (
+        _principal: Principal,
+        projectPublicId: string,
+      ) => ({
+        database_enabled: true,
+        id: projectPublicId,
+        object: "project" as const,
+        name: "Fixture Project",
+        slug: "fixture-project",
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:00.000Z",
+        last_activity_at: "2026-01-01T00:00:00.000Z",
+      }),
       create: async (_principal: Principal, input: { name: string }) => ({
         database_enabled: true,
         id: FIXTURE_PROJECT_ID,

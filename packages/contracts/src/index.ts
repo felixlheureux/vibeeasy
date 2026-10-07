@@ -144,6 +144,8 @@ export {
   CreateProjectInputSchema,
   DEFAULT_PROJECT_TEMPLATE_KEY,
   decodeProjectsCursor,
+  type EnableProjectDatabaseInput,
+  EnableProjectDatabaseInputSchema,
   encodeProjectsCursor,
   escapeLikePattern,
   IdempotencyKeySchema,

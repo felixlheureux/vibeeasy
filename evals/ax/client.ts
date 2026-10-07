@@ -1,6 +1,7 @@
 import type { Client } from "@modelcontextprotocol/client";
 import {
   CreateProjectInputSchema,
+  EnableProjectDatabaseInputSchema,
   InspectDeploymentInputSchema,
   InspectProductionInputSchema,
   InspectProjectInputSchema,
@@ -32,6 +33,7 @@ const TOOL_INPUT_SCHEMAS: Record<string, z.ZodType> = {
   "projects.search": SearchProjectsInputSchema,
   "projects.inspect": InspectProjectInputSchema,
   "projects.create": CreateProjectInputSchema,
+  "projects.database.enable": EnableProjectDatabaseInputSchema,
   "workspace.status": WorkspaceStatusInputSchema,
   "workspace.ensure": WorkspaceEnsureInputSchema,
   "workspace.read": WorkspaceReadInputSchema,
