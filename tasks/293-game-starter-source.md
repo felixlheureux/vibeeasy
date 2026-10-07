@@ -3,7 +3,7 @@
 **Status:** Queued — execute after Task 292.
 **Priority:** P0
 **Parent:** [286 — Basic, Website, and Game Starter Expansion Plan](286-starter-family-expansion-plan.md)
-**Depends on:** optional database foundation complete; existing Vite production profile remains supported.
+**Depends on:** optional database foundation, App authentication Tasks 303–310, [311 — Database Capability Recipe Standard](311-database-capability-recipe-standard.md), and the existing Vite production profile.
 **Successor:** [294 — Game Template Catalog and Working/Live Acceptance](294-game-template-catalog-acceptance.md)
 
 ## Task-size gate
@@ -190,7 +190,7 @@ local best score
 
 Clearly label this as per-browser/local, not authoritative/shared/cloud progress.
 
-Shared leaderboard/cloud saves require Project database enablement later.
+Shared leaderboard/cloud saves require Project database enablement later and must follow `docs/database.md`.
 
 ## Source shape
 Suggested:
@@ -198,6 +198,7 @@ Suggested:
 templates/game/
   README.md
   AGENTS.md
+  docs/database.md
   package.json
   pnpm-lock.yaml
   index.html
@@ -245,7 +246,26 @@ health endpoint
 
 Use existing VibeEasy browser tooling for browser acceptance; do not install a competing heavy game E2E framework in every generated Project.
 
-## README / AGENTS
+## README / AGENTS / database recipe
+
+Task 311 is authoritative.
+
+This starter MUST ship:
+```text
+docs/database.md
+```
+
+The guide contains the full Task-311 recipe using the Game Hono server boundary:
+```text
+src/server/db/schema.ts
+server Env with DB: D1Database
+server endpoint → drizzle(c.env.DB)
+```
+
+Gameplay/canvas code never talks directly to DB.
+
+AGENTS.md MUST contain the concise Task-311 `## Database capability` section and point to `docs/database.md`; keep it lightweight.
+
 README covers:
 ```text
 Phaser scene lifecycle
@@ -282,7 +302,10 @@ Do not add P2P/WebRTC or Durable Objects. Task 295 owns future multiplayer capab
 - [ ] HMR destroys/recreates one game cleanly;
 - [ ] health endpoint works without DB;
 - [ ] localStorage is limited/documented as local-only;
-- [ ] README/AGENTS explain DB/multiplayer upgrade boundaries;
+- [ ] `docs/database.md` conforms to Task 311 exactly for the Game/Hono server boundary;
+- [ ] AGENTS.md contains the short Task-311 Database capability section;
+- [ ] README links to `docs/database.md` for leaderboard/cloud-save persistence;
+- [ ] README/AGENTS explain multiplayer boundaries;
 - [ ] standalone pnpm check and root gate pass.
 
 ## Stop condition
