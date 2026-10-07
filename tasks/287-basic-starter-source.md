@@ -1,9 +1,9 @@
 # Task 287 — Basic Starter Source
 
-**Status:** Queued — execute after Task 285.
+**Status:** Queued — execute after Task 311.
 **Priority:** P0
 **Parent:** [286 — Basic, Website, and Game Starter Expansion Plan](286-starter-family-expansion-plan.md)
-**Depends on:** optional database foundation Tasks 280–285 complete.
+**Depends on:** optional database foundation Tasks 280–285, App authentication Tasks 303–310, and [311 — Database Capability Recipe Standard](311-database-capability-recipe-standard.md) complete.
 **Successor:** [288 — Basic Template Catalog and Working/Live Acceptance](288-basic-template-catalog-acceptance.md)
 
 ## Task-size gate
@@ -132,6 +132,7 @@ Keep it direct:
 templates/basic/
   README.md
   AGENTS.md
+  docs/database.md
   components.json
   package.json
   pnpm-lock.yaml
@@ -172,7 +173,26 @@ no DB binding in generated Worker config
 
 Do not install Playwright inside generated Basic solely for this task; use focused Vitest/Testing Library and existing platform browser acceptance later.
 
-## README / AGENTS
+## README / AGENTS / database recipe
+
+Task 311 is authoritative for the generated database-capability recipe.
+
+This starter MUST ship:
+```text
+docs/database.md
+```
+
+Its content must conform to every mandatory Task-311 section and use the Basic-specific Hono pattern:
+```text
+src/server/db/schema.ts
+src/server/env.ts with DB: D1Database
+drizzle(c.env.DB)
+```
+
+Do not add Drizzle/DB dependencies to the default Basic package merely because the recipe documents how to add them later.
+
+AGENTS.md MUST contain the concise `## Database capability` section defined by Task 311 and link agents to `docs/database.md`; do not copy the whole recipe into AGENTS.md.
+
 README explains:
 ```text
 what Basic is
@@ -180,7 +200,7 @@ when to choose Basic vs App
 stack and tiny structure
 how to add UI/API
 browser-local state
-how to add shared persistence later through VibeEasy DB enablement
+how to add shared persistence later through VibeEasy DB enablement + `docs/database.md`
 pnpm check
 runtime assumptions
 ```
@@ -209,7 +229,9 @@ Re-check current shadcn/Tailwind/Cloudflare Vite package compatibility and exact
 - [ ] Hono health/stateless backend seam works;
 - [ ] UI is responsive/accessibility-focused and visually editable;
 - [ ] localStorage guidance is truthful;
-- [ ] README/AGENTS explain adding DB later through Project capability, not source toggle;
+- [ ] `docs/database.md` conforms to Task 311 exactly for the Basic/Hono runtime;
+- [ ] AGENTS.md contains the short Task-311 Database capability section;
+- [ ] README links to `docs/database.md` without duplicating the recipe;
 - [ ] standalone pnpm check passes;
 - [ ] existing App starter remains unchanged;
 - [ ] root deterministic gate passes.
