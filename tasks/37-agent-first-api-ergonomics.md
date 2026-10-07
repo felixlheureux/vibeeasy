@@ -18,14 +18,16 @@ The post-dogfood application surface must also be complete before this late audi
 
 ```text
 Task 279 optional application database parent closed through Tasks 280–285
+Task 278 App authentication parent closed through Tasks 303–310
 Task 286 starter-family expansion parent closed through Tasks 287–294
 Task 296 dashboard-only Project creation parent closed through Tasks 297–302
 projects.create absent from MCP/general bearer creation surface
 projects.database.enable present in the normalized REST/MCP surface
+projects.accounts.bootstrap present with password impossible in its schema
 Basic / Website / Game template selectors present alongside App
 ```
 
-Task 295 multiplayer and Task 278 application authentication remain deferred/non-blocking unless explicitly promoted before this audit starts.
+Task 295 multiplayer remains deferred/non-blocking unless explicitly promoted before this audit starts. App authentication is a required beta surface and must already be complete.
 
 Task 114 filesystem/editing production-readiness audit must also be complete, including all release-blocking child findings discovered by that audit. Task 37 consumes the resulting filesystem/path/write semantics; it must not waive an unresolved source-corruption/workspace-confinement risk merely because the public edit contract looks correct.
 
