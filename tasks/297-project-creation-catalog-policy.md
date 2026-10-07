@@ -77,6 +77,7 @@ Conceptual shape:
       best_for,
       technical_details,
       database: { available, required, default_enabled },
+      accounts: { available, required, default_enabled, public_signup_default },
       coming_later: [...]
     }
   ]
@@ -85,13 +86,38 @@ Conceptual shape:
 
 Keep it bounded and static-size. User-facing descriptions may be code-owned typed presentation metadata. Separate durable eligibility/policy from friendly copy. Do not store marketing copy in PostgreSQL.
 
-## Coming-later metadata
-Approved presentation-only roadmap hints:
+## Accounts metadata
+
+Catalog policy must represent the already-implemented App Accounts capability:
+
 ```text
-App  → User accounts — Coming later
+App:
+  accounts.available = true
+  accounts.required = true
+  accounts.default_enabled = true
+  accounts.public_signup_default = "closed"
+
+Basic / Website / Game:
+  accounts.available = false
+  accounts.required = false
+  accounts.default_enabled = false
+```
+
+Accounts is not configurable in the dashboard for beta; it is included with App and unavailable on the other starters.
+
+Do not add an accounts_enabled creation input field. Project Accounts truth is copied from immutable template capability metadata.
+
+## Coming-later metadata
+
+Approved presentation-only roadmap hint:
+
+```text
 Game → Multiplayer — Coming later
 ```
-Basic/Website need no invented roadmap items. These entries are disabled/non-interactive presentation metadata only: no request field, no Project state, no persistence, no enable API.
+
+Do not show App Accounts as Coming later. Basic/Website need no invented roadmap items.
+
+Coming-later entries are disabled/non-interactive presentation metadata only: no request field, no Project state, no persistence, no enable API.
 
 ## Endpoint ownership
 Expose this catalog only through the authenticated control-panel path, e.g. `GET /v1/control-panel/project-creation`, following current naming conventions.
@@ -105,6 +131,7 @@ template exists
 template create_enabled=true
 active immutable version exists
 initial database selection obeys required/default policy
+App Accounts requirement is copied from template/version policy and cannot be disabled by creation payload
 ```
 Do not trust dashboard state for correctness and do not scatter template conditionals through UI/BFF code.
 
