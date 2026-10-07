@@ -636,6 +636,7 @@ Required order:
 ```text
 285
 → 303 → 304 → 305 → 306 → 307 → 308 → 309 → 310
+→ 311
 → starter-family expansion
 ```
 
@@ -643,7 +644,7 @@ Required order:
 
 Parent: [`286-starter-family-expansion-plan.md`](286-starter-family-expansion-plan.md) — **parent plan; do not assign directly**.
 
-After optional DB **and authenticated App v1 Tasks 303–310** are proven, add three explicit starter types while keeping `app` the default:
+After optional DB, authenticated App v1 Tasks 303–310, and Task 311's database-capability recipe standard are proven, add three explicit starter types while keeping `app` the default:
 
 ```text
 basic    React/Vite/Hono, low ceremony, no DB
@@ -651,13 +652,14 @@ website  Astro static-first/SEO-first, no DB
 game     Phaser 4 2D browser game, no DB
 ```
 
-1. [`287-basic-starter-source.md`](287-basic-starter-source.md) — lightweight React SPA + stateless Hono seam; no D1/Drizzle or App-scale TanStack stack.
+0. [`311-database-capability-recipe-standard.md`](311-database-capability-recipe-standard.md) — define the exact generated `docs/database.md` contract, lightweight AGENTS database guidance, README cross-link rule and MCP next-action wording so agents add persistence without source injection or reinventing D1/Drizzle boilerplate.
+1. [`287-basic-starter-source.md`](287-basic-starter-source.md) — lightweight React SPA + stateless Hono seam; no D1/Drizzle or App-scale TanStack stack; ships the Task-311 Basic DB recipe without enabling DB by default.
 2. [`288-basic-template-catalog-acceptance.md`](288-basic-template-catalog-acceptance.md) — immutable `basic` v1 and real source-only Working/Live/no-D1 acceptance.
 3. [`289-astro-production-build-profile.md`](289-astro-production-build-profile.md) — add one explicit trusted Astro+Cloudflare production build profile without allowing arbitrary build commands.
 4. [`290-public-site-origin-build-coordinate.md`](290-public-site-origin-build-coordinate.md) — provide provenance-bound `VIBEEASY_PUBLIC_URL` to production builds for canonical SEO metadata.
-5. [`291-website-starter-source.md`](291-website-starter-source.md) — Astro 6 static-first site with SEO/canonical/social/sitemap/robots/image foundations and on-demand health seam; no DB/React baseline.
+5. [`291-website-starter-source.md`](291-website-starter-source.md) — Astro 6 static-first site with SEO/canonical/social/sitemap/robots/image foundations and on-demand health seam; no DB/React baseline; ships the Task-311 Astro-specific DB recipe.
 6. [`292-website-template-catalog-acceptance.md`](292-website-template-catalog-acceptance.md) — immutable `website` v1 with real Working/Live SEO and no-D1 proof.
-7. [`293-game-starter-source.md`](293-game-starter-source.md) — Phaser 4 + Vite/Hono 2D starter with Arcade Physics, responsive canvas, keyboard/touch, lifecycle/HMR safety and no DB.
+7. [`293-game-starter-source.md`](293-game-starter-source.md) — Phaser 4 + Vite/Hono 2D starter with Arcade Physics, responsive canvas, keyboard/touch, lifecycle/HMR safety and no DB; ships the Task-311 Game/Hono DB recipe.
 8. [`294-game-template-catalog-acceptance.md`](294-game-template-catalog-acceptance.md) — immutable `game` v1 with real desktop/mobile gameplay, HMR, source-only recovery, Live and no-D1 proof.
 
 Deferred/non-blocking:
@@ -669,6 +671,7 @@ Required order:
 ```text
 285
 → 303 → 304 → 305 → 306 → 307 → 308 → 309 → 310
+→ 311
 → 287 → 288
 → 289 → 290 → 291 → 292
 → 293 → 294
