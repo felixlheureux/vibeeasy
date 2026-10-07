@@ -36,13 +36,14 @@ Do not accept password, role, admin flag, expiry, custom secret or URL.
 Require `projects:write` and active Project membership.
 Project must have `accounts_enabled=true`.
 
-Consequence:
+Consequence is locked to:
 ```text
-target=working → DURABLE_DEVELOPMENT_WRITE or the narrowest existing capability-write class
-target=live    → PRODUCTION_WRITE
+PRODUCTION_WRITE
 ```
 
-If manifest cannot vary consequence by input under current architecture, split working/live tools only if required by truthful host policy; otherwise choose the stricter truthful class and document it. Do not leave this open in implementation: inspect manifest capability first and use the smallest truthful design.
+The public manifest carries one static consequence per tool, while this single semantic operation can target Live. Use the stricter truthful class for both targets rather than splitting the tool or pretending Working is always a development-only effect.
+
+Do not create separate working/live bootstrap tools.
 
 ## Code generation
 Reuse Task 303 derived target secret and Task 278 exact HMAC protocol.
