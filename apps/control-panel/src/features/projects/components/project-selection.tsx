@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ApiFailure, HttpFailure } from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
 import { projectQuery } from "../queries";
 import { projectLifecycleStates } from "../status";
@@ -19,6 +20,14 @@ export function ProjectSelection({
 }) {
   const scope = useAccountScope();
   const result = useQuery(projectQuery(scope.accountScope, projectId));
+  const errorStatus =
+    result.error instanceof ApiFailure
+      ? result.error.problem.status
+      : result.error instanceof HttpFailure
+        ? result.error.status
+        : undefined;
+  const unavailable =
+    errorStatus === 401 || errorStatus === 403 || errorStatus === 404;
   return (
     <div className="space-y-6">
       {result.isPending ? (
@@ -30,7 +39,7 @@ export function ProjectSelection({
             <Skeleton className="h-40 w-full" />
           </div>
         </div>
-      ) : result.isError ? (
+      ) : result.isError && (!result.data || unavailable) ? (
         <ReadError error={result.error} retry={() => void result.refetch()} />
       ) : (
         <>
@@ -70,39 +79,42 @@ export function ProjectSelection({
               </p>
             )}
           </header>
-          <nav aria-label="Project sections" className="flex gap-2 border-b">
-            <Button
-              variant="ghost"
-              className="h-11 rounded-none border-0 border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold"
-              render={
-                <Link
-                  to="/projects/$projectId"
-                  params={{ projectId }}
-                  activeOptions={{ exact: true, includeSearch: false }}
-                  activeProps={{
-                    "aria-current": "page",
-                  }}
-                />
-              }
-            >
-              Overview
-            </Button>
-            <Button
-              variant="ghost"
-              className="h-11 rounded-none border-0 border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold"
-              render={
-                <Link
-                  to="/projects/$projectId/deployments"
-                  params={{ projectId }}
-                  activeProps={{
-                    "aria-current": "page",
-                  }}
-                />
-              }
-            >
-              Deployments
-            </Button>
+          <nav
+            aria-label="Project sections"
+            className="flex flex-wrap gap-2 border-b"
+          >
+            {(
+              [
+                ["/projects/$projectId", "Overview"],
+                ["/projects/$projectId/deployments", "Deployments"],
+                ["/projects/$projectId/settings", "Settings"],
+              ] as const
+            ).map(([to, label]) => (
+              <Link
+                key={to}
+                to={to}
+                params={{ projectId }}
+                activeOptions={{
+                  exact: to === "/projects/$projectId",
+                  includeSearch: false,
+                }}
+                activeProps={{ "aria-current": "page" }}
+                className={buttonVariants({
+                  variant: "ghost",
+                  className:
+                    "h-11 rounded-none border-0 border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold",
+                })}
+              >
+                {label}
+              </Link>
+            ))}
           </nav>
+          {result.isRefetchError && (
+            <ReadError
+              error={result.error}
+              retry={() => void result.refetch()}
+            />
+          )}
           {children}
         </>
       )}

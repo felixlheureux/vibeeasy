@@ -10,7 +10,7 @@ Make the generated application's database a real optional Project capability ins
 
 Target product model:
 
-~~~text
+```text
 Project
 ├── database disabled
 │   ├── no development DB requirement
@@ -25,15 +25,15 @@ Project
     ├── first DB-using Live release lazily provisions one persistent production D1
     ├── migrations run only for DB-using releases
     └── published User Worker receives the exact platform-owned DB binding
-~~~
+```
 
 A database can be enabled later from Project Settings or the public MCP/REST Project surface.
 
 Database enablement is one-way for this phase:
 
-~~~text
+```text
 disabled → enabled
-~~~
+```
 
 Do not implement database disable, delete, reset, provider choice, or data import.
 
@@ -41,14 +41,14 @@ Do not implement database disable, delete, reset, provider choice, or data impor
 
 Current D1 assumptions span independently reviewable domains:
 
-~~~text
+```text
 Project/template durable capability state
 development workspace preparation/checkpoint/restore
 production workflow/migrations/publication
 public REST/MCP enablement
 dashboard Project Settings UX
 real DB-less → enable → DB-backed acceptance
-~~~
+```
 
 Per docs/task-authoring.md, execute as small children:
 
@@ -56,7 +56,7 @@ Per docs/task-authoring.md, execute as small children:
 2. [281 — Source-only checkpoints and optional development D1](281-optional-development-database.md) — **complete**; nullable snapshot/source-only protocol, native retirement/recovery and the deterministic gate passed without deployment.
 3. [282 — Optional production D1 phases and publication binding](282-optional-production-database.md) — **complete**; source-only phase/build/publication and retained D1 reuse passed deterministic, native and real-provider proof without shared deployment.
 4. [283 — Public database enablement through REST and MCP](283-project-database-enable-api.md) — **complete**; PostgreSQL-only idempotent capability state, REST/modern+legacy MCP, no-provider/source proof and the deterministic gate passed without deployment.
-5. [284 — Project Settings database control](284-project-settings-database.md)
+5. [284 — Project Settings database control](284-project-settings-database.md) — **complete**; narrow scoped UI/BFF enablement, inspection-first recovery and real local Chromium/Platform/PostgreSQL proof passed with owned cleanup; no deployment.
 6. [285 — Optional database end-to-end acceptance](285-optional-database-acceptance.md)
 
 ## Locked durable model
@@ -65,27 +65,27 @@ Do not infer database permission from dependencies, source text, migration files
 
 Durable Project truth:
 
-~~~text
+```text
 projects.database_enabled
 projects.database_enabled_at
-~~~
+```
 
 Template versions own only the initial value copied at Project creation:
 
-~~~text
+```text
 project_template_versions.database_enabled
-~~~
+```
 
 Migration defaults:
 
-~~~text
+```text
 historical starter v1/v2 = true
 app v1                  = true
 
 future basic v1         = false
 future website v1       = false
 future game v1          = false
-~~~
+```
 
 Workspace/deployment services must read Project capability state, not hard-code template names.
 
@@ -93,18 +93,18 @@ Workspace/deployment services must read Project capability state, not hard-code 
 
 Project capability and exact checkpoint DB state are distinct:
 
-~~~text
+```text
 database_enabled
 = Project is authorized to use the managed application database capability
 
 development_checkpoints.snapshot_id
 = this exact source revision actually configured the canonical DB binding
   and therefore owns a recoverable development DB snapshot
-~~~
+```
 
 Examples:
 
-~~~text
+```text
 DB disabled + no DB source
 → source-only checkpoint
 
@@ -120,7 +120,7 @@ later source removes DB binding
 → later checkpoint is source-only
 → later release has no DB binding
 → historical persistent production D1 remains retained
-~~~
+```
 
 Never manufacture an empty snapshot merely because database_enabled is true.
 
@@ -128,21 +128,21 @@ Never manufacture an empty snapshot merely because database_enabled is true.
 
 Canonical application database source contract remains:
 
-~~~text
+```text
 binding name = DB
 engine = D1/SQLite
 development remote = false
 migration directory = migrations
-~~~
+```
 
 The existing localD1Fingerprint path remains the canonical source-level detector/validator.
 
 If canonical DB source is present while Project database capability is disabled:
 
-~~~text
+```text
 workspace preparation/checkpoint
 → fail closed with stable database-not-enabled recovery guidance
-~~~
+```
 
 Do not silently permit DB use.
 
@@ -152,23 +152,23 @@ Do not silently strip DB config.
 
 Enabling database capability:
 
-~~~text
+```text
 authorize active Project
 → atomic PostgreSQL false → true
 → set enabled_at once
 → return authoritative state
-~~~
+```
 
 It performs no external provider mutation:
 
-~~~text
+```text
 no Cloudflare D1 create
 no production database claim
 no source edit
 no checkpoint
 no dev-server restart
 no deployment
-~~~
+```
 
 Repeated enablement is idempotent.
 
@@ -178,13 +178,13 @@ This design intentionally avoids provider unknown-outcome behavior in the Settin
 
 Settings/MCP enablement must not rewrite:
 
-~~~text
+```text
 package.json
 wrangler.jsonc
 schema
 migrations
 application code
-~~~
+```
 
 The Project capability is permission/infrastructure eligibility. The coding agent uses ordinary workspace tools to add database source when the requested feature actually needs persistence.
 
@@ -194,7 +194,7 @@ MCP result/error guidance may describe the canonical DB binding and next source 
 
 DB-less or enabled-but-unused source:
 
-~~~text
+```text
 workspace prepare
 → hydrate/install
 → localD1Fingerprint = null
@@ -205,23 +205,23 @@ checkpoint
 → capture/verify source
 → no DB export
 → ready checkpoint with snapshot_id = null
-~~~
+```
 
 DB-enabled source with canonical DB config:
 
-~~~text
+```text
 workspace prepare
 → existing local D1 migration/restore semantics
 
 checkpoint
 → existing source + DB snapshot semantics
-~~~
+```
 
 DB-disabled source with canonical DB config:
 
-~~~text
+```text
 → stable database-not-enabled failure
-~~~
+```
 
 Current checkpoint schema must evolve so snapshot_id is nullable while source_backup_id remains mandatory.
 
@@ -229,27 +229,27 @@ Current checkpoint schema must evolve so snapshot_id is nullable while source_ba
 
 Keep the existing six-step deployment vocabulary:
 
-~~~text
+```text
 build
 database
 migrate
 publish
 health
 activate
-~~~
+```
 
 Do not create a second workflow for DB-less applications.
 
 For source-only checkpoints:
 
-~~~text
+```text
 build      succeeded
 database   skipped
 migrate    skipped
 publish    normal, no DB binding
 health     normal
 activate   normal
-~~~
+```
 
 The existing public contract already supports skipped. Ordering, retry, observation, and UI must treat skipped as a satisfied prerequisite.
 
@@ -261,18 +261,18 @@ Cloudflare Workers for Platforms isolates User Workers by explicit bindings. A D
 
 DB-less publication:
 
-~~~text
+```text
 required application modules/assets
 ASSETS binding
 other currently required platform-owned bindings
 no DB binding
-~~~
+```
 
 DB-backed publication:
 
-~~~text
+```text
 existing exact migration-ready DB binding
-~~~
+```
 
 Do not attach placeholder DB resources and do not create an empty D1 to satisfy publisher types.
 
@@ -294,22 +294,22 @@ Do not force empty migration files/directories into Basic/Game/Website merely fo
 
 Expose only the minimal product fact on Project resources:
 
-~~~text
+```text
 database_enabled: boolean
-~~~
+```
 
 Do not expose provider/database/snapshot identities.
 
 Add one MCP semantic operation because enabling a platform capability is a real agent decision and cannot be safely reproduced through shell access:
 
-~~~text
+```text
 projects.database.enable
 input: project_id
 scope: projects:write
 consequence: DURABLE_DEVELOPMENT_WRITE
 idempotent: true
 destructive: false
-~~~
+```
 
 No confirm/approved payload field.
 
@@ -319,11 +319,11 @@ Task 37 must run after this tool lands.
 
 Add one narrow Project Settings section:
 
-~~~text
+```text
 Overview
 Deployments
 Settings
-~~~
+```
 
 Settings v1 contains only Database.
 
@@ -334,15 +334,16 @@ Your app does not currently use VibeEasy's persistent database capability.
 Enabled:
 Database capability is enabled.
 Your assistant can add database-backed features when needed.
-~~~
+
+```
 
 Before enable, state plainly:
 
 ~~~text
-Enabling is permanent for this beta.
+Enabling is permanent.
 It does not create a Live database immediately.
 A Live database is created only when a released revision actually uses it.
-~~~
+```
 
 Do not expose D1/provider terminology to ordinary dashboard users.
 
@@ -360,7 +361,7 @@ Re-check exact pinned/provider behavior per docs/external-dependency-research.md
 
 ## Required sequence
 
-~~~text
+```text
 280
 → 281
 → 282
@@ -370,13 +371,13 @@ Re-check exact pinned/provider behavior per docs/external-dependency-research.md
 → additional starter families
 → Task 37 late API audit
 → Sentry
-~~~
+```
 
 ## Parent acceptance
 
 A fresh DB-less Project must prove:
 
-~~~text
+```text
 create
 hydrate
 run
@@ -385,20 +386,20 @@ physical Sandbox replacement
 source-only recovery
 release
 Live serving
-~~~
+```
 
 with evidence of:
 
-~~~text
+```text
 no development DB snapshot
 no production D1
 database/migrate skipped
 no DB binding on candidate
-~~~
+```
 
 The same Project must then prove:
 
-~~~text
+```text
 enable database through MCP and dashboard state
 no provider DB created merely by enabling
 agent adds canonical DB source
@@ -407,13 +408,13 @@ release
 first persistent production D1 lazily created
 candidate receives DB
 later DB-backed release reuses same production D1
-~~~
+```
 
 Existing App v1 DB behavior remains green.
 
 ## Non-goals
 
-~~~text
+```text
 No database disable/delete/reset
 No PostgreSQL customer database
 No generic capability registry
@@ -423,7 +424,7 @@ No database provider choice
 No development rows copied to production
 No control-plane PostgreSQL replacement
 No Website/Game implementation inside this parent
-~~~
+```
 
 ## Completion report
 
@@ -431,7 +432,7 @@ Close only after Tasks 280–285 complete.
 
 Report:
 
-~~~text
+```text
 Children completed:
 Project capability schema:
 Template defaults:
@@ -446,4 +447,4 @@ Late-enable flow:
 Production D1 lazy/reuse proof:
 Existing App regression:
 Provider cleanup:
-~~~
+```

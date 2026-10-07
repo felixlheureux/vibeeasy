@@ -1,5 +1,6 @@
 import {
   asProjectId,
+  EnableProjectDatabaseInputSchema,
   ListProjectsInputSchema,
   ProjectResourceSchema,
   ProjectsListRestResponseSchema,
@@ -8,7 +9,12 @@ import {
   WorkspacePreviewResultSchema,
   WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
-import { getJson, postJson } from "@/lib/api/client";
+import {
+  ContractFailure,
+  getJson,
+  MutationOutcomeUnknown,
+  postJson,
+} from "@/lib/api/client";
 
 export function readProjects(
   query: string,
@@ -35,12 +41,14 @@ export function readProjects(
   );
 }
 
-export function readProject(projectId: string, signal: AbortSignal) {
-  return getJson(
+export async function readProject(projectId: string, signal: AbortSignal) {
+  const project = await getJson(
     `/api/projects/${asProjectId(projectId)}`,
     ProjectResourceSchema,
     signal,
   );
+  if (project.id !== projectId) throw new ContractFailure();
+  return project;
 }
 
 export function readWorkspace(projectId: string, signal: AbortSignal) {
@@ -60,4 +68,20 @@ export function requestPreviewUrl(projectId: string, signal: AbortSignal) {
     WorkspacePreviewResultSchema,
     signal,
   );
+}
+
+export async function enableProjectDatabase(
+  projectId: string,
+  signal: AbortSignal,
+) {
+  const project = await postJson(
+    `/api/projects/${asProjectId(projectId)}/database/enable`,
+    {},
+    EnableProjectDatabaseInputSchema.omit({ project_id: true }),
+    ProjectResourceSchema,
+    signal,
+  );
+  if (project.id !== projectId || !project.database_enabled)
+    throw new MutationOutcomeUnknown();
+  return project;
 }

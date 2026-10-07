@@ -914,3 +914,28 @@ a DB-less successor of a DB-backed Project and a later DB-backed candidate using
 the retained D1 UUID. Provider settings, direct candidate responses, health and
 receipt-owned cleanup establish binding absence/persistence separately from local
 proof. These fixtures do not deploy Platform or migrate shared development state.
+
+
+## Project Database Settings proof
+
+Focused dashboard UI/BFF tests cover Off/On, pending duplicate blocking, scoped
+results, cross-Project acknowledgement rejection, late-route results, safe inline
+errors and unknown outcomes requiring Project inspection before retry. The local
+dashboard smoke runs real Chromium → BFF → Platform ProjectsService → PostgreSQL
+against owned disabled Projects. It proves acknowledged enablement and accepted
+enablement with a lost browser response, no automatic replay, persisted On after
+reload, unchanged source/deployment state and the service-owned activity update, keyboard focus, light/dark
+text contrast and 320px reflow. Injected HTTP denial/lost acknowledgements are
+failure fixtures; successful writes use the actual service. No provider database,
+compute, checkpoint or deployment is created; fixture rows use existing cleanup.
+
+For focused Settings acceptance with the local launcher running:
+
+```bash
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/vibeeasy-postgres node --import tsx tests/local/project-database-settings-acceptance.ts
+```
+
+This uses the same browser review as the broad local dashboard smoke, with its
+own admitted account and exact receipt-owned Project/Workspace cleanup. Run the
+focused journey without simultaneous UI edits, then stop the local launcher
+before the deterministic gate uses its port.

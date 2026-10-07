@@ -663,3 +663,81 @@ describe("dashboard security transport", () => {
     }
   });
 });
+
+it("maps only database enable POST with same-origin admission and stripped transport headers", async () => {
+  const id = newId("project");
+  const path = `/api/projects/${id}/database/enable`;
+  const { env, fetch } = environment(async (request) => {
+    expect(new URL(request.url).pathname).toBe(
+      `/v1/projects/${id}/database/enable`,
+    );
+    expect(request.method).toBe("POST");
+    expect(await request.json()).toEqual({});
+    expect(request.headers.get("Cookie")).toBe("session");
+    expect(request.headers.get("Authorization")).toBeNull();
+    return Response.json(
+      { database_enabled: true },
+      { headers: { "Set-Cookie": cookie, "X-Provider": "private" } },
+    );
+  });
+  function enable(
+    origin = dashboard,
+    body = "{}",
+    suffix = "",
+    method = "POST",
+  ) {
+    return new Request(`${dashboard}${path}${suffix}`, {
+      method,
+      headers: {
+        Origin: origin,
+        Cookie: "session",
+        Authorization: "Bearer private",
+        "Content-Type": "application/json",
+      },
+      ...(method === "POST" ? { body } : {}),
+    });
+  }
+  expect(
+    (await handleControlPanel(enable("https://attacker.invalid"), env)).status,
+  ).toBe(403);
+  expect(
+    (await handleControlPanel(enable(dashboard, '{"approved":true}'), env))
+      .status,
+  ).toBe(400);
+  expect(
+    (await handleControlPanel(enable(dashboard, "{}", "?option=true"), env))
+      .status,
+  ).toBe(400);
+  expect(
+    (await handleControlPanel(enable(dashboard, "{}", "", "GET"), env)).status,
+  ).toBe(404);
+  expect(fetch).not.toHaveBeenCalled();
+  const result = await handleControlPanel(enable(), env);
+  expect(result.status).toBe(200);
+  expect(result.headers.get("Set-Cookie")).toBeNull();
+  expect(result.headers.get("X-Provider")).toBeNull();
+  expect(result.headers.get("Cache-Control")).toBe("no-store");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("preserves inspection-first uncertainty when the enable service response is lost", async () => {
+  const { env } = environment(() => {
+    throw new Error("lost response");
+  });
+  const response = await handleControlPanel(
+    new Request(
+      `${dashboard}/api/projects/${newId("project")}/database/enable`,
+      {
+        method: "POST",
+        headers: { Origin: dashboard, "Content-Type": "application/json" },
+        body: "{}",
+      },
+    ),
+    env,
+  );
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({
+    code: "auth.outcome_unknown",
+    retry: "inspect_first",
+  });
+});

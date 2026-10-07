@@ -6,6 +6,7 @@ import {
   ControlPanelSignInSchema,
   ControlPanelSignUpSchema,
   DeploymentIdSchema,
+  EnableProjectDatabaseInputSchema,
   errors,
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
@@ -272,20 +273,22 @@ export async function handleControlPanel(
     }
   }
   const projectMatch =
-    /^\/api\/projects\/([^/]+)(\/workspace(?:\/preview-url)?|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
+    /^\/api\/projects\/([^/]+)(\/database\/enable|\/workspace(?:\/preview-url)?|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
       incoming.pathname,
     );
   const preview = projectMatch?.[2] === "/workspace/preview-url";
+  const enableDatabase = projectMatch?.[2] === "/database/enable";
   if (
-    preview &&
+    (preview || enableDatabase) &&
     request.method === "POST" &&
     !originMatches(request, dashboard)
   )
     return new Response("Forbidden", { status: 403, headers: noStore });
   if (
     (request.method === "GET" &&
-      (incoming.pathname === "/api/projects" || (projectMatch && !preview))) ||
-    (request.method === "POST" && preview)
+      (incoming.pathname === "/api/projects" ||
+        (projectMatch && !preview && !enableDatabase))) ||
+    (request.method === "POST" && (preview || enableDatabase))
   ) {
     if (projectMatch) {
       try {
@@ -299,16 +302,30 @@ export async function handleControlPanel(
         return problem("request.validation_failed");
       }
     }
+    if (enableDatabase) {
+      const body = await credentialBody(request).catch(() => null);
+      const parsed = EnableProjectDatabaseInputSchema.omit({
+        project_id: true,
+      }).safeParse(body);
+      if (!parsed.success || incoming.search)
+        return problem("request.validation_failed");
+    }
     // Explicit mappings; Platform independently authorizes the session.
     const headers = new Headers({ Accept: "application/json" });
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
+    if (enableDatabase) headers.set("Content-Type", "application/json");
     try {
       const result = await env.PLATFORM.fetch(
         upstreamRequest(
           env,
           `/v1${incoming.pathname.slice(4)}${incoming.search}`,
-          { method: preview ? "POST" : "GET", headers, signal: request.signal },
+          {
+            method: preview || enableDatabase ? "POST" : "GET",
+            headers,
+            ...(enableDatabase ? { body: "{}" } : {}),
+            signal: request.signal,
+          },
         ),
       );
       const responseHeaders = new Headers(noStore);
@@ -320,7 +337,9 @@ export async function handleControlPanel(
         headers: responseHeaders,
       });
     } catch {
-      return problem("auth.unavailable");
+      return problem(
+        enableDatabase ? "auth.outcome_unknown" : "auth.unavailable",
+      );
     }
   }
   if (

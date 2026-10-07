@@ -22,6 +22,7 @@ import { Route as DashboardProjectsProjectIdRouteImport } from './routes/_dashbo
 import { Route as DashboardProjectsProjectIdIndexRouteImport } from './routes/_dashboard.projects.$projectId.index'
 import { Route as DashboardProjectsProjectIdAppRouteImport } from './routes/_dashboard.projects.$projectId.app'
 import { Route as DashboardProjectsProjectIdDeploymentsRouteImport } from './routes/_dashboard.projects.$projectId.deployments'
+import { Route as DashboardProjectsProjectIdSettingsRouteImport } from './routes/_dashboard.projects.$projectId.settings'
 import { Route as DashboardProjectsProjectIdDeploymentsDeploymentIdRouteImport } from './routes/_dashboard.projects.$projectId.deployments_.$deploymentId'
 
 const DashboardRoute = DashboardRouteImport.update({
@@ -94,6 +95,12 @@ const DashboardProjectsProjectIdDeploymentsRoute =
     path: '/deployments',
     getParentRoute: () => DashboardProjectsProjectIdRoute,
   } as any)
+const DashboardProjectsProjectIdSettingsRoute =
+  DashboardProjectsProjectIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => DashboardProjectsProjectIdRoute,
+  } as any)
 const DashboardProjectsProjectIdDeploymentsDeploymentIdRoute =
   DashboardProjectsProjectIdDeploymentsDeploymentIdRouteImport.update({
     id: '/deployments_/$deploymentId',
@@ -113,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/account/': typeof DashboardAccountIndexRoute
   '/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
   '/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
+  '/projects/$projectId/settings': typeof DashboardProjectsProjectIdSettingsRoute
   '/projects/$projectId/': typeof DashboardProjectsProjectIdIndexRoute
   '/projects/$projectId/deployments/$deploymentId': typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
 }
@@ -126,6 +134,7 @@ export interface FileRoutesByTo {
   '/account': typeof DashboardAccountIndexRoute
   '/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
   '/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
+  '/projects/$projectId/settings': typeof DashboardProjectsProjectIdSettingsRoute
   '/projects/$projectId': typeof DashboardProjectsProjectIdIndexRoute
   '/projects/$projectId/deployments/$deploymentId': typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
 }
@@ -143,6 +152,7 @@ export interface FileRoutesById {
   '/_dashboard/account/': typeof DashboardAccountIndexRoute
   '/_dashboard/projects/$projectId/app': typeof DashboardProjectsProjectIdAppRoute
   '/_dashboard/projects/$projectId/deployments': typeof DashboardProjectsProjectIdDeploymentsRoute
+  '/_dashboard/projects/$projectId/settings': typeof DashboardProjectsProjectIdSettingsRoute
   '/_dashboard/projects/$projectId/': typeof DashboardProjectsProjectIdIndexRoute
   '/_dashboard/projects/$projectId/deployments_/$deploymentId': typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
 }
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/account/'
     | '/projects/$projectId/app'
     | '/projects/$projectId/deployments'
+    | '/projects/$projectId/settings'
     | '/projects/$projectId/'
     | '/projects/$projectId/deployments/$deploymentId'
   fileRoutesByTo: FileRoutesByTo
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/projects/$projectId/app'
     | '/projects/$projectId/deployments'
+    | '/projects/$projectId/settings'
     | '/projects/$projectId'
     | '/projects/$projectId/deployments/$deploymentId'
   id:
@@ -189,6 +201,7 @@ export interface FileRouteTypes {
     | '/_dashboard/account/'
     | '/_dashboard/projects/$projectId/app'
     | '/_dashboard/projects/$projectId/deployments'
+    | '/_dashboard/projects/$projectId/settings'
     | '/_dashboard/projects/$projectId/'
     | '/_dashboard/projects/$projectId/deployments_/$deploymentId'
   fileRoutesById: FileRoutesById
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardProjectsProjectIdDeploymentsRouteImport
       parentRoute: typeof DashboardProjectsProjectIdRoute
     }
+    '/_dashboard/projects/$projectId/settings': {
+      id: '/_dashboard/projects/$projectId/settings'
+      path: '/settings'
+      fullPath: '/projects/$projectId/settings'
+      preLoaderRoute: typeof DashboardProjectsProjectIdSettingsRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdRoute
+    }
     '/_dashboard/projects/$projectId/deployments_/$deploymentId': {
       id: '/_dashboard/projects/$projectId/deployments_/$deploymentId'
       path: '/deployments/$deploymentId'
@@ -319,6 +339,7 @@ const DashboardAccountRouteWithChildren =
 interface DashboardProjectsProjectIdRouteChildren {
   DashboardProjectsProjectIdAppRoute: typeof DashboardProjectsProjectIdAppRoute
   DashboardProjectsProjectIdDeploymentsRoute: typeof DashboardProjectsProjectIdDeploymentsRoute
+  DashboardProjectsProjectIdSettingsRoute: typeof DashboardProjectsProjectIdSettingsRoute
   DashboardProjectsProjectIdIndexRoute: typeof DashboardProjectsProjectIdIndexRoute
   DashboardProjectsProjectIdDeploymentsDeploymentIdRoute: typeof DashboardProjectsProjectIdDeploymentsDeploymentIdRoute
 }
@@ -328,6 +349,8 @@ const DashboardProjectsProjectIdRouteChildren: DashboardProjectsProjectIdRouteCh
     DashboardProjectsProjectIdAppRoute: DashboardProjectsProjectIdAppRoute,
     DashboardProjectsProjectIdDeploymentsRoute:
       DashboardProjectsProjectIdDeploymentsRoute,
+    DashboardProjectsProjectIdSettingsRoute:
+      DashboardProjectsProjectIdSettingsRoute,
     DashboardProjectsProjectIdIndexRoute: DashboardProjectsProjectIdIndexRoute,
     DashboardProjectsProjectIdDeploymentsDeploymentIdRoute:
       DashboardProjectsProjectIdDeploymentsDeploymentIdRoute,

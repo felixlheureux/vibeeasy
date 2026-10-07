@@ -19,6 +19,7 @@ import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 import { reviewAccountSecurity } from "./account-security.js";
 import { reviewDashboardUx } from "./dashboard-ux-acceptance.js";
+import { reviewProjectDatabaseSettings } from "./project-database-settings.js";
 import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
 import { reviewWorkingAppHmr } from "./working-app-hmr.js";
 
@@ -1122,6 +1123,40 @@ try {
   const first = rows[0];
   const last = rows.at(-1);
   if (!first || !last) throw new Error("Project fixture rows missing");
+  // Separate mutation fixtures preserve the read-only pagination ordering.
+  const databaseRows = [0, 1].map((index) => {
+    const id = newUuidV7();
+    ownedProjectIds.push(id);
+    return {
+      id,
+      workspaceId: workspace.id,
+      name: `Database fixture ${index}`,
+      slug: `database-fixture-${id}`,
+      databaseEnabled: false,
+      developmentCheckpointSequence: 0,
+    };
+  });
+  const databaseFirst = databaseRows[0];
+  const databaseSecond = databaseRows[1];
+  if (!databaseFirst || !databaseSecond)
+    throw new Error("Database fixtures missing");
+  await db.insert(schema.projects).values(databaseRows);
+  await reviewProjectDatabaseSettings(
+    page,
+    [formatProjectId(databaseFirst.id), formatProjectId(databaseSecond.id)],
+    chooseAppearance,
+  );
+  for (const row of databaseRows) {
+    const enabledRow = await db.query.projects.findFirst({
+      where: eq(schema.projects.id, row.id),
+    });
+    expect(enabledRow?.databaseEnabled).toBe(true);
+    expect(enabledRow?.databaseEnabledAt).toBeInstanceOf(Date);
+    expect(enabledRow?.lastActivityAt).toEqual(enabledRow?.databaseEnabledAt);
+    expect(enabledRow?.developmentCheckpointSequence).toBe(0);
+    expect(enabledRow?.activeDeploymentId).toBeNull();
+    await db.delete(schema.projects).where(eq(schema.projects.id, row.id));
+  }
   await db.insert(schema.projects).values(rows);
   await reviewDashboardUx(
     page,

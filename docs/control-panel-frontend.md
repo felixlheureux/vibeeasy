@@ -391,7 +391,7 @@ Root commands must actually include the new deterministic tests/checks and produ
 → 100 → 158 → 157 → 101
 → Task-35 development-only cross-assistant/mobile acceptance
 → production D1/deployment → 102 → 256 (live refresh) → 257
-Task 103 is superseded; Phase K has no Settings/lifecycle UI.
+Task 103 is superseded. Project Settings is limited to the optional Database capability; no broad lifecycle/settings UI exists.
 ```
 
 Before changes, identify the state/contract owner, reuse the existing library, and review the relevant consumers. Routine UI adaptations follow the customization guideline; changing the chosen preset, brand direction or requested layout needs user direction. Do not reopen D1/process/auth topology to implement frontend conventions. [local-development.md](local-development.md) owns verified startup instructions.
@@ -399,3 +399,26 @@ Before changes, identify the state/contract owner, reuse the existing library, a
 Official starting points, revalidate pinned behaviour during implementation: [shadcn CLI](https://ui.shadcn.com/docs/cli), [TanStack Form integration](https://ui.shadcn.com/docs/forms/tanstack-form), [Form validation](https://tanstack.com/form/latest/docs/framework/react/guides/validation), [Form submission](https://tanstack.com/form/latest/docs/framework/react/guides/submission-handling), [Query options](https://tanstack.com/query/latest/docs/framework/react/guides/query-options), [Query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation), [Router data loading](https://tanstack.com/router/latest/docs/framework/react/guide/external-data-loading), [Playwright practices](https://playwright.dev/docs/best-practices), and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
 
 The shared Brand component selects the white “Easy” wordmark in dark mode while retaining the coloured “Vibe”; light mode uses the original wordmark. Canonical assets live in `packages/ui/assets` and are copied to the dashboard public directory and bundled by the Auth UI build.
+
+
+## Project Database setting
+
+The selected-Project navigation exposes Overview, Deployments and Settings.
+`/projects/<public Project ID>/settings` contains only Database and reads
+`database_enabled` from the existing account-scoped Project query. Off/On use
+shared semantic status presentation. Enabling is permanent for beta, grants
+capability only, and leaves source changes to the assistant; a Live database is
+created only when a released revision actually uses it. No disable action or
+provider identifiers appear.
+
+The same-origin client calls only the exact BFF POST database/enable mapping.
+It validates empty input, checks dashboard origin, forwards only the session
+cookie and canonical empty JSON to Platform REST, and streams its bounded result
+without provider headers or cookies. ProjectsService remains the mutation owner.
+Pending blocks duplicate actions. Confirmed results update the scoped Project
+query after cancelling stale reads; lost or invalid acknowledgements inspect the
+Project before retry. Failed inspection offers only a status check until a fresh
+Off result permits enabling again. Outcome feedback stays inline, and success
+receives focus when the action disappears. Route teardown aborts the browser
+request; account-generation checks discard late cache writes. Cancellation does
+not claim to undo enablement.
