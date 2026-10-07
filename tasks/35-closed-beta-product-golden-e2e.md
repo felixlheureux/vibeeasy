@@ -63,6 +63,7 @@ production D1            88–90
 deployment               91–98
 control panel            parent 33 final Phase-K state
 optional app database    parent 279 / Tasks 280–285
+App authentication       parent 278 / Tasks 303–310
 starter expansion        parent 286 / Tasks 287–294
 dashboard Project create parent 296 / Tasks 297–302
 Sentry observability     111–113
@@ -177,7 +178,7 @@ list/search naturally
 
 Durable-state assertion verifies exact Project/checkpoint/source-backup identity, not a name/count heuristic.
 
-## Stage 4 — focused edit/runtime/preview/local D1
+## Stage 4 — focused edit/runtime/preview/local D1 + App auth
 
 Exercise the production filesystem path, not merely the pure edit helper.
 
@@ -196,6 +197,11 @@ workspace.exec/log/process bounds and unknown-outcome semantics
 canonical env.DB uses local D1 simulation
 local DB row survives normal dev server/HMR lifecycle
 provider assertion: zero real per-app production D1 exists
+generated App starts login-protected
+public signup is closed by default and direct sign-up is rejected
+projects.accounts.bootstrap(target=working) yields setup code without password input
+browser completes first-account setup and user-owned Notes
+password/Better Auth secret/setup code do not enter logs/telemetry
 ```
 
 Include literal/Unicode/source fixture enough to exercise the production edit path without turning the golden test into Task-39 unit tests. More adversarial write-interruption/symlink tests may remain in Task-114 child/provider suites; reference their passing evidence rather than duplicating unstable low-level fault injection here.
@@ -256,7 +262,11 @@ Prove:
 first real app D1 is created only here
 preview development rows are NOT copied into production
 production app reads/writes through canonical DB binding
-provider identities remain invisible publicly
+Working auth users are absent from Live
+Live candidate has separate secret_text Better Auth binding + exact Live origin
+projects.accounts.bootstrap(target=live) enables first-account setup without password in MCP
+production authenticated user-owned Notes work
+provider identities and Better Auth secret values remain invisible publicly
 ```
 
 ## Stage 8 — lost release/provider response + no duplicate resources
