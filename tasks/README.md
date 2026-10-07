@@ -576,9 +576,9 @@ Execute after Task 269:
 4. [x] [`276-app-starter-guidance.md`](276-app-starter-guidance.md) — **complete**; concise App README and 42-line AGENTS.md document the actual stack, design freedom, source boundaries, runtime assumptions, absent application-user auth and `pnpm check`. App verification passed; no catalog promotion or deployment. Next execute Task 280 under the optional-database plan before the late Task 37 API audit.
 5. [x] [`277-app-template-catalog-cutover.md`](277-app-template-catalog-cutover.md) — **complete**; immutable App v1 is the default public `app` key, historical starter v1/v2 are retained exactly, additive development/local migration preserves existing selections, and the 27-task/1,677-test deterministic gate plus fresh public Working/checkpoint/Live Notes/D1/HMR acceptance and owned cleanup passed. Parent 272 is complete; next execute Task 280 under the optional-database plan before the late Task 37 API audit. Historical native timeout evidence and measured command/navigation corrections remain in the task.
 
-Deferred separately:
+Authentication follow-up:
 
-- [`278-app-authentication-recipe.md`](278-app-authentication-recipe.md) — **post-beta; do not execute unless explicitly promoted**. Owns the future maintained application-user auth recipe/activation design; App v1 ships no fake auth toggle or partial Better Auth plumbing.
+- [`278-app-authentication-recipe.md`](278-app-authentication-recipe.md) is now a **beta P0 parent plan**. App v1 may be mutated in place only under its explicit zero-Project-reference precondition; executable auth work is Tasks 303–310 below.
 
 Required order:
 
@@ -589,7 +589,10 @@ Required order:
 → 275
 → 276
 → 277
-→ optional database / starter expansion below
+→ optional database
+→ App authentication
+→ starter expansion
+→ dashboard-only Project creation
 → Task 37 late API audit
 → Sentry
 ```
@@ -613,11 +616,34 @@ Required order:
 280 → 281 → 282 → 283 → 284 → 285
 ```
 
+## App v1 authentication — beta P0 before additional starters
+
+Parent: [`278-app-authentication-recipe.md`](278-app-authentication-recipe.md) — **beta parent plan; do not assign directly**.
+
+After optional database behavior is proven, mutate the unused App v1 in place to ship a real Better Auth email/password baseline. App Accounts are required/included; public signup is closed by default in source; agents may safely issue a first-user setup code but never receive passwords.
+
+1. [`303-app-accounts-capability-secret-derivation.md`](303-app-accounts-capability-secret-derivation.md) — App-only Accounts capability truth plus deterministic Working/Live Better Auth secret derivation from one platform root secret.
+2. [`304-working-app-auth-runtime.md`](304-working-app-auth-runtime.md) — inject derived Working auth secret + exact preview origin only into the managed dev runtime.
+3. [`305-live-app-auth-runtime.md`](305-live-app-auth-runtime.md) — publish Live candidates with Cloudflare `secret_text` Better Auth secret + exact Live origin; never expose secret to build/runtime logs.
+4. [`306-app-v1-better-auth-source.md`](306-app-v1-better-auth-source.md) — Better Auth 1.7.7 email/password login/session, closed signup default, protected routes and user-owned Notes in `templates/app`.
+5. [`307-app-first-user-setup-flow.md`](307-app-first-user-setup-flow.md) — short-lived signed setup-code consumption, one-time first-account lease/fence and password entry only inside the generated App.
+6. [`308-agent-first-user-bootstrap.md`](308-agent-first-user-bootstrap.md) — `projects.accounts.bootstrap` issues Working/Live setup codes; static consequence is `PRODUCTION_WRITE`; password is impossible in the schema.
+7. [`309-app-v1-auth-artifact-cutover.md`](309-app-v1-auth-artifact-cutover.md) — under a hard zero-reference check, replace retained App v1 bytes/digest/SHA and update catalog source_ref without App v2 or compatibility.
+8. [`310-app-authentication-acceptance.md`](310-app-authentication-acceptance.md) — real Working/Live login, bootstrap, cookie/session, user-isolation, checkpoint recovery, separate environments and no-secret-leak acceptance.
+
+Required order:
+
+```text
+285
+→ 303 → 304 → 305 → 306 → 307 → 308 → 309 → 310
+→ starter-family expansion
+```
+
 ## Basic, Website, and Game starter expansion
 
 Parent: [`286-starter-family-expansion-plan.md`](286-starter-family-expansion-plan.md) — **parent plan; do not assign directly**.
 
-After optional DB is proven, add three explicit starter types while keeping `app` the default:
+After optional DB **and authenticated App v1 Tasks 303–310** are proven, add three explicit starter types while keeping `app` the default:
 
 ```text
 basic    React/Vite/Hono, low ceremony, no DB
@@ -636,13 +662,13 @@ game     Phaser 4 2D browser game, no DB
 
 Deferred/non-blocking:
 
-- [`278-app-authentication-recipe.md`](278-app-authentication-recipe.md) — post-beta application-user authentication recipe.
 - [`295-game-multiplayer-rooms.md`](295-game-multiplayer-rooms.md) — post-v1 authoritative Durable Object/WebSocket rooms; P2P/WebRTC is not the Game v1 default.
 
 Required order:
 
 ```text
 285
+→ 303 → 304 → 305 → 306 → 307 → 308 → 309 → 310
 → 287 → 288
 → 289 → 290 → 291 → 292
 → 293 → 294
@@ -659,7 +685,7 @@ Once App/Basic/Website/Game and optional capabilities exist, move top-level Proj
 
 1. [`297-project-creation-catalog-policy.md`](297-project-creation-catalog-policy.md) — server-owned selectable-template catalog, create-enabled policy and database required/default metadata; historical `starter` remains resolvable but is not selectable.
 2. [`298-dashboard-project-creation-api.md`](298-dashboard-project-creation-api.md) — control-panel session-only atomic Project creation path; starter + initial DB selection commit together with no runtime/provider side effects.
-3. [`299-dashboard-new-project-flow.md`](299-dashboard-new-project-flow.md) — compact `/projects/new` flow: starter → name/optional idea → capabilities/summary; App Accounts and Game Multiplayer may appear only as disabled Coming later roadmap hints.
+3. [`299-dashboard-new-project-flow.md`](299-dashboard-new-project-flow.md) — compact `/projects/new` flow: starter → name/optional idea → capabilities/summary; App shows Database + Accounts included with public signup closed by default, while Game Multiplayer remains a disabled Coming later roadmap hint.
 4. [`300-project-creation-handoff.md`](300-project-creation-handoff.md) — success-state assistant handoff prompt, New Project entry points and Guide rewrite to dashboard-first creation.
 5. [`301-remove-agent-project-creation.md`](301-remove-agent-project-creation.md) — remove `projects.create` from MCP/manifest/general bearer REST, rewrite MCP instructions/docs and remeasure tool context; agents continue to manage existing Projects and capabilities.
 6. [`302-dashboard-project-creation-acceptance.md`](302-dashboard-project-creation-acceptance.md) — integrated browser/MCP/AX proof across all four starters, atomic capabilities, response-loss recovery, dashboard-only creation and agent continuation.
