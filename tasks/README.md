@@ -615,7 +615,7 @@ Required order:
 
 ```text
 280 → 281 → 282 → 283 → 284 → 285 acceptance → 312 → final 285 acceptance
-(all complete; Tasks 303–306 complete; next 307)
+(all optional-database tasks complete; Tasks 303–306 complete; next 314)
 ```
 
 ## App v1 authentication — next beta P0 before additional starters
