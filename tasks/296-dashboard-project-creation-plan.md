@@ -107,15 +107,28 @@ First version:
 
 ~~~text
 Database
+Accounts (App only, required/included)
 ~~~
 
 Expected policy:
 
 ~~~text
-App      required, on
-Basic    optional, off by default
-Website  optional, off by default
-Game     optional, off by default
+App
+  Database required/on
+  Accounts required/on
+  Public signup closed by default in App source; not a dashboard toggle
+
+Basic
+  Database optional/off by default
+  Accounts unavailable
+
+Website
+  Database optional/off by default
+  Accounts unavailable
+
+Game
+  Database optional/off by default
+  Accounts unavailable
 ~~~
 
 The selected initial database value is part of the atomic Project creation intent. Do not create the Project and then call database.enable as a second mutation.
@@ -124,16 +137,27 @@ The selected initial database value is part of the atomic Project creation inten
 
 The UI may visibly show roadmap capabilities with a clear Coming later badge, but they are presentation-only and must not be submitted or persisted.
 
-Approved initial examples:
+Approved initial roadmap example:
 
 ~~~text
-App
-→ User accounts — Coming later
-  backed by deferred Task 278 direction
-
 Game
 → Multiplayer — Coming later
   backed by deferred Task 295 direction
+~~~
+
+App User accounts is no longer roadmap copy. It is an included required App capability implemented by Tasks 278/303–310.
+
+For App creation, show:
+
+~~~text
+✓ Database
+  Included with App
+
+✓ User accounts
+  Included with App
+
+Public signup is closed by default.
+You can ask your assistant to enable public signup later.
 ~~~
 
 For Basic/Website, do not invent named future capabilities merely to fill the UI. A quiet generic message is sufficient.
