@@ -13,14 +13,15 @@ import {
 import { createNote } from "./api";
 import { notesQueryOptions } from "./queries";
 
-export function Notes() {
+export function Notes({ userId }: { userId: string }) {
+  const queryOptions = notesQueryOptions(userId);
   const queryClient = useQueryClient();
-  const notes = useQuery(notesQueryOptions);
+  const notes = useQuery(queryOptions);
   const mutation = useMutation({
     mutationFn: createNote,
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: notesQueryOptions.queryKey,
+        queryKey: queryOptions.queryKey,
       });
     },
   });

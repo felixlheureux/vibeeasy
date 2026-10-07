@@ -1,6 +1,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, expect, it } from "vitest";
+import { createAuth } from "../../src/server/auth";
 import {
   CreateNoteResponseSchema,
   NotesResponseSchema,
@@ -9,11 +10,38 @@ import {
 beforeAll(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 });
+let cookie = "";
+let userId = "";
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM notes").run();
+  for (const table of ["notes", "session", "account", "user", "rate_limit"])
+    await env.DB.prepare(`DELETE FROM ${table}`).run();
+  const created = await createAuth(env).api.createUser({
+    body: { name: "A", email: "a@app.test", password: "test-password-123" },
+  });
+  userId = created.user.id;
+  const response = await exports.default.fetch(
+    new Request("https://app.test/api/auth/sign-in/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://app.test",
+      },
+      body: JSON.stringify({
+        email: "a@app.test",
+        password: "test-password-123",
+      }),
+    }),
+  );
+  expect(response.status).toBe(200);
+  cookie = (response.headers.get("Set-Cookie") ?? "").split(";")[0];
 });
 const request = (path = "/api/notes", init?: RequestInit) =>
-  exports.default.fetch(new Request(`https://app.test${path}`, init));
+  exports.default.fetch(
+    new Request(`https://app.test${path}`, {
+      ...init,
+      headers: { Cookie: cookie, ...init?.headers },
+    }),
+  );
 const post = (body: string, headers = { "Content-Type": "application/json" }) =>
   request("/api/notes", { method: "POST", headers, body });
 
@@ -64,8 +92,9 @@ it("independently rejects invalid, malformed, oversized and non-JSON input witho
 it("bounds the database read at the newest 100 notes", async () => {
   await env.DB.batch(
     Array.from({ length: 105 }, (_, index) =>
-      env.DB.prepare("INSERT INTO notes (text) VALUES (?)").bind(
+      env.DB.prepare("INSERT INTO notes (text, user_id) VALUES (?, ?)").bind(
         `note ${index}`,
+        userId,
       ),
     ),
   );

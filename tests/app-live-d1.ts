@@ -31,7 +31,12 @@ async function start(): Promise<void> {
     ["--host", "127.0.0.1", "--port", "5173"],
     {
       cwd: checkout,
-      env: { ...process.env, VIBEEASY_D1_PERSIST_PATH: persist },
+      env: {
+        ...process.env,
+        VIBEEASY_APP_ORIGIN: "http://127.0.0.1:5173",
+        BETTER_AUTH_SECRET: "local-fixture-only-secret-with-32-characters",
+        VIBEEASY_D1_PERSIST_PATH: persist,
+      },
       stdio: "pipe",
     },
   );
@@ -102,9 +107,10 @@ try {
   const source = await readFile(entry, "utf8");
   await writeFile(
     entry,
-    source.replace(
+    `import { createAuth } from "./auth";\n${source}`.replace(
       "export default app;",
       `
+app.post("/api/proof/account", async (c) => { await createAuth(c.env).api.createUser({ body: { name: "Fixture", email: "fixture@app.test", password: "fixture-password-123" } }); return c.json({ ok: true }); });
 app.get("/api/proof/v2", async (c) => {
   const notes = await c.env.DB.prepare("SELECT count(*) AS count FROM notes").first<{ count: number }>();
   const migrated = await c.env.DB.prepare("SELECT count(*) AS count FROM migrated").first<{ count: number }>();
@@ -115,14 +121,29 @@ export default app;`,
   );
   await migrate();
   await start();
+  await request("/api/proof/account", { method: "POST" });
+  const login = await request("/api/auth/sign-in/email", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "http://127.0.0.1:5173",
+    },
+    body: JSON.stringify({
+      email: "fixture@app.test",
+      password: "fixture-password-123",
+    }),
+  });
+  if (!login.ok) throw new Error("Fixture login failed");
+  const cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0];
+  if (!cookie) throw new Error("Fixture login did not establish a session");
   const seeded = await request("/api/notes", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify({ text: "retained" }),
   });
   if (seeded.status !== 201)
     throw new Error(`Seed via Hono/Drizzle failed: ${seeded.status}`);
-  const before = await request("/api/notes");
+  const before = await request("/api/notes", { headers: { Cookie: cookie } });
   const listed = (await before.json()) as { notes: { text: string }[] };
   if (
     !before.ok ||

@@ -408,6 +408,14 @@ contract. No new origin configuration or request-host inference exists.
 The managed dev process receives both values without broad process-environment
 import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
 and projects only `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
+App authoring requires the origin only during Vite serve; production builds
+receive no auth input and the publisher supplies Live runtime bindings. Source
+owns `PUBLIC_SIGNUP_ENABLED=false`, with no environment override. Better Auth
+owns default password/session/rate-limit policy; database rate limiting is enabled
+explicitly, including local development. App auth ingress uses a fixed 4 KiB
+body cap; browser credential validation follows the provider's 128-character
+password ceiling. These generated-application policies are independent of
+Platform RuntimeConfig and VibeEasy human authentication.
 Platform never writes `.env`/`.dev.vars` files or enables
 `CLOUDFLARE_INCLUDE_PROCESS_ENV`. Ordinary commands keep the existing explicit
 environment. Auth-disabled dev roles omit both auth values.

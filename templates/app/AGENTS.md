@@ -37,6 +37,10 @@ Use the existing stack instead of adding competing frameworks without a concrete
 
 - Run `pnpm check` (through Corepack) before considering work complete.
   Add focused behavior tests and inspect changed UI in the running application.
-- App v1 has no application-user authentication. VibeEasy login is separate.
-- Use the maintained application-auth recipe when available; it is not included yet.
-  Do not invent password/session cryptography.
+- Better Auth owns application-user authentication in `src/server/auth.ts`;
+  VibeEasy login is separate. Never invent password/session cryptography.
+- Keep `src/shared/auth-policy.ts` as the sole public-signup policy. Server sessions
+  assign Notes ownership. Never accept user IDs from browser writes.
+- Required secret and exact runtime origin use the narrow Wrangler/Vite contract;
+  builds receive neither. Never log credentials or raw provider errors.
+- `/setup` is reserved for first-user setup; do not advertise it as implemented.

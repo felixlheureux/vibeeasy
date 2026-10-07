@@ -39,9 +39,11 @@ There is no separate frontend/backend deployment unit in the v1 starter.
 | Database query/schema layer | Drizzle ORM / Drizzle Kit |
 | Package manager | pnpm 12.5.1 via Corepack; Node.js 24.x for development and builds |
 
-App v1 includes TanStack Router/Query/Form, Zod, Tailwind v4 and source-owned
-shadcn/Base UI primitives. Hono RPC, `@vibeeasy/sdk`, SSR, React Server Components,
-application authentication and a platform DSL are not included.
+App authoring includes TanStack Router/Query/Form, Zod, Tailwind v4, source-owned
+shadcn/Base UI primitives and Better Auth email/password authentication. Hono RPC,
+`@vibeeasy/sdk`, SSR, React Server Components and a platform DSL are not included.
+The retained immutable App v1 artifact still has the earlier unauthenticated
+source; the authentication catalog cutover remains a separate task.
 
 ## App authoring foundation
 
@@ -79,8 +81,11 @@ server independently parses JSON and validates that contract before a parameteri
 Drizzle D1 insert. Shared response schemas validate both server output and client
 JSON. Successful writes invalidate/refetch the Notes query; the rendered list
 comes from that authoritative read, without optimistic updates or another cache.
-The existing notes table/migration remains unchanged. The example has no user
-authentication or per-user ownership.
+The authoring Notes schema has a required indexed foreign key to Better Auth's
+user. Both list and create resolve the server session; unauthenticated requests
+return 401, reads filter by user and writes assign ownership on the server.
+Ownership is absent from browser inputs and response DTOs. Query keys include
+user identity and login/logout cancel private reads and clear caches.
 
 Note text is trimmed and limited to 500 characters. List reads select the newest
 100 rows at the database boundary; the UI names this limit without pagination.
@@ -97,11 +102,40 @@ Worker tests use `@cloudflare/vitest-plugin`, committed migrations and an actual
 local D1 binding; client tests use Testing Library and controlled HTTP responses.
 No hosted provider credentials or monorepo scripts are required. `pnpm db:generate`
 continues to generate committed Drizzle migrations. The App README documents
-development paths, design freedom, runtime assumptions and absent application-user
+development paths, design freedom, runtime assumptions and application-user
 authentication; its lightweight AGENTS.md maps agents to the same source owners.
 The immutable catalog retains exact App v1 files, digest and initial Git revision.
 The App package declares its own dependencies and standalone frozen lockfile;
 it never imports private monorepo UI or platform packages.
+
+
+## Application-user authentication
+
+App source pins Better Auth 1.7.7 and its Drizzle adapter 1.7.6. One server
+`createAuth(env)` factory uses Drizzle SQLite over DB with native relations, the exact injected origin
+as base URL and sole trusted origin, database-backed rate limiting and the admin
+plugin solely for trusted server-side account creation. Public admin HTTP routes
+are closed. Better Auth owns passwords and host-only HttpOnly sessions; Working
+and Live have separate users, databases and keys. Provider logging and telemetry
+are disabled; native Drizzle joins avoid the pinned fallback path's unconditional
+exception logger, and router exceptions propagate to one safe Hono error owner; auth errors are replaced with fixed application-owned codes and UI
+wording, without credential/provider details. Auth ingress has a 4 KiB body cap.
+
+`src/shared/auth-policy.ts` owns `PUBLIC_SIGNUP_ENABLED=false`. Editing and
+releasing source is the only signup-policy change path. The default hides the
+signup link, renders a closed state at `/signup` and disables direct signup in
+Better Auth. `/login` supplies email/password login, `/` waits for session truth
+before rendering private Notes or replacing navigation with `/login`, and the
+shell exposes logout to authenticated users. Auth mutations do not retry. `/setup`
+is reserved; first-user setup is unfinished and no setup link is advertised.
+
+Wrangler declares only `BETTER_AUTH_SECRET` in `secrets.required`. During Vite
+serve, `VIBEEASY_APP_ORIGIN` is required and projected explicitly through
+Cloudflare `config.vars`. No broad process environment import or managed secret
+files are used. Build requires neither auth input and never embeds a Working
+origin; the Live publisher supplies exact runtime bindings. The initial authoring
+migration includes auth/plugin/rate-limit tables and user-owned Notes. Its
+pre-use regeneration exception does not apply to historical starter migrations.
 
 ## Current project structure
 

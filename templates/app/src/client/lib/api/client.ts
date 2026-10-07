@@ -5,6 +5,7 @@ import {
 } from "../../../shared/contracts/errors";
 
 const messages: Record<ApiErrorCode, string> = {
+  unauthenticated: "Sign in to continue.",
   invalid_input: "Check your note and try again.",
   server_error: "The server could not complete the request.",
   not_found: "The requested resource was not found.",

@@ -540,3 +540,17 @@ ProjectMaintenance owns only Project-keyed durable activity/dirty state and reti
 Automatic system checkpointing exists only for eligible idle retirement. The pre-quiescence physical veto returns a private deferred outcome without invoking DevelopmentCheckpointService or covering an epoch. A settled deferred attempt re-arms retirement at a bounded rate; uncertain effects retain their original intent.
 
 Idle retirement uses a narrow binding-only WorkspaceOperations capability and the existing CloudflareWorkspaceComputeControl/ProjectSandbox owner. A checkpoint continuation runs after verified finalization and before controlled-writer restart, under the original admitted lease; clean retirement uses fresh post-admission active Project checks. A veto is durably retained before restarting writers, so lost-response replay cannot retire from a checkpoint that predates resumed background work. ProjectSandbox consults maintenance coverage and synchronously fences before awaiting destruction. Native admissions, preview response consumption, sockets and finite work holds participate in the final physical check. Durable retirement receipts and a persistent unknown-outcome fence prevent destructive replay or new writes into uncertain compute; passive cold inspection permits recovery. No epoch, cutoff, destruction purpose or correlation selector is added to public REST/MCP.
+
+## Generated App identity boundary
+
+App authoring owns its Better Auth server factory, React session client and
+browser-safe signup/credential contracts inside `templates/app`. Application
+users and their D1 sessions are separate from Platform Principals, ownership
+Workspaces and VibeEasy login. Notes handlers resolve the server user before
+querying and assign ownership themselves; browser user IDs cannot grant access.
+The admin plugin remains a trusted server API primitive with closed HTTP routes.
+Native Drizzle relations and provider error propagation keep raw exceptions out
+of fallback logs; one Hono error handler supplies fixed safe responses. The
+session provider gates private routes, and user-keyed Queries plus cancellation
+and cache clearing prevent previous accounts' data from being reused. Generated
+source imports no private Platform/auth/database package or control-plane secret.

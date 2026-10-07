@@ -91,9 +91,16 @@ Project versions keep their retained starter bytes. Validate the App with
 Inside an independent generated App checkout, use `corepack pnpm install
 --frozen-lockfile` then `corepack pnpm check`; individual `typecheck`, `test`,
 `build` and `db:generate` commands are also available. Start it with
-`corepack pnpm --filter vibeeasy-app dev` when port 5173 is free; its strict port
+`corepack pnpm --filter vibeeasy-app dev` when port 5173 is free, with an exact
+`VIBEEASY_APP_ORIGIN` and a high-entropy `BETTER_AUTH_SECRET` in the standalone
+serve process environment (at least 32 characters); its strict port
 is shared with local dashboard development, so run these separately. The App
 retains `VIBEEASY_D1_PERSIST_PATH`, local `DB`, and the existing migration workflow.
+The authoring source includes Better Auth application login and user-owned Notes,
+closed signup and reserved first-user setup; the retained App artifact remains
+unchanged until catalog cutover. Build/check need no auth input. Platform-managed
+Working dev roles receive the narrow derived bindings automatically; standalone
+serve requires developer-supplied inputs and initialized application accounts.
 Its standalone lockfile supports frozen installs outside the monorepo; update it
 with `corepack pnpm install --ignore-workspace --lockfile-only` from `templates/app`
 when dependencies change, then update the root workspace lockfile separately.

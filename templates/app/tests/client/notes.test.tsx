@@ -18,7 +18,7 @@ function mount() {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <Notes />
+      <Notes userId="test-user" />
     </QueryClientProvider>,
   );
   return userEvent.setup();

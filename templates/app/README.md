@@ -1,6 +1,6 @@
 # App
 
-A full-stack web starter with a React browser UI, a Hono Worker API, and a D1 database. The removable Notes example shows a validated form, a typed API operation, a database write, and an authoritative query refresh. Replace it with your product.
+A full-stack web starter with a React browser UI, a Hono Worker API, and a D1 database. The removable Notes example shows a validated form, a typed API operation, a user-owned database write, and an authoritative query refresh. Better Auth owns application accounts and sessions. Replace it with your product.
 
 ## Quick start
 
@@ -8,7 +8,7 @@ Use Node.js 24 and the package's pinned pnpm through Corepack. Run commands from
 
 ```sh
 corepack pnpm install --frozen-lockfile
-corepack pnpm dev
+VIBEEASY_APP_ORIGIN=http://localhost:5173 BETTER_AUTH_SECRET='replace-with-a-local-high-entropy-secret-of-at-least-32-characters' corepack pnpm dev
 ```
 
 Open port **5173** locally, or the Project's Working preview in VibeEasy. VibeEasy prepares dependencies and applies committed local database migrations when starting the workspace. For a standalone checkout, apply migrations before starting development:
@@ -113,8 +113,28 @@ Worker tests in `tests/worker/` apply committed migrations to real local D1 and 
 - Development data is separate from production data. VibeEasy checkpoints source and development database state for recovery; changes since the last checkpoint can be lost. Development rows are not copied into production.
 - VibeEasy owns checkpoint and release operations. Use its Project workflow to save and release tested changes; do not manually publish from the workspace.
 
-## Authentication status
+## Application accounts
 
-App v1 does **not** ship application-user authentication. Notes has no per-user ownership or access control. VibeEasy platform login is separate and must not be reused as application-user authentication.
+Better Auth email/password authentication is owned by `src/server/auth.ts`, with
+D1/Drizzle schema in `src/server/db/schema.ts`. The React client/session owner is
+`src/client/features/auth/`. VibeEasy platform login remains separate.
 
-When end-user authentication is requested, use the maintained application-auth recipe once it exists. It is not available in this starter yet. Do not invent password hashing or session cryptography; use a maintained authentication implementation.
+`/login` signs in existing accounts; `/` renders Notes only after session resolution.
+Notes reads and writes use the server session's user, never browser-supplied ownership.
+Logout clears private caches. Auth failures use fixed wording; never log passwords,
+cookies or raw provider errors. Public admin HTTP endpoints are closed; the admin
+plugin is available only through trusted server API calls.
+
+Public signup is closed by `PUBLIC_SIGNUP_ENABLED=false` in
+`src/shared/auth-policy.ts`. Change and release that source constant to enable signup;
+there is no environment override. `/signup` shows the closed state by default and
+direct signup requests are rejected by Better Auth. `/setup` is reserved: first-user
+setup is not implemented yet. No password reset or verification-email flow is provided.
+
+VibeEasy supplies `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` only to
+the managed development runtime and independently to Live publication. Standalone
+serve requires your exact browser origin and a high-entropy secret of at least 32
+characters. Wrangler loads the declared required secret; Vite explicitly projects
+only the public origin. Do not enable broad environment imports or commit secret
+files. Build/check require no auth secret or origin; runtime bindings come from
+publication. Working and Live sessions/data are separate.

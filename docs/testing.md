@@ -1011,3 +1011,19 @@ candidates sign the same synthetic session challenge with identical HMAC results
 proving runtime key continuity; this does not claim Better Auth user/session
 acceptance, which requires the later App source/authentication tasks. Provider
 cleanup verifies exact ownership and absence. Ordinary checks never call WfP.
+
+## App authentication source proof
+
+App-owned Worker tests apply the committed initial migration to actual local D1
+and exercise pinned Better Auth signup refusal, login/session/logout, exact-origin
+checks, database rate limiting and two-user Notes isolation. Account fixtures use
+only the trusted server `createUser` API. Client tests control the narrow owned
+auth client, including subscription updates, and prove session gating, closed
+signup, pending/duplicate submission and fixed errors. The standalone
+`tests/app-reference-flow.ts` journey additionally proves actual Chromium login,
+private Notes, logout/relogin and session/data persistence through Vite restart.
+Its temporary source adds a fixture-only account-creation endpoint; no such
+endpoint exists in the App. `tests/app-live-d1.ts` uses the same trusted creation
+primitive before proving authenticated D1 coherence. Both own and remove their
+source/runtime/database fixtures. Hosted catalog/Working/Live auth acceptance
+remains separate from these local source proofs.

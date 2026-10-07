@@ -229,8 +229,11 @@ Live origin from the configured applications domain. Read-only candidate setting
 inspection requires exact binding names/types and public origin without accessing
 secret values; disabled candidates reject either auth binding. Normal candidate
 replacement retains the same Project/root Live key. Lost upload responses retain
-the existing single-admission inspection path. Retained App authentication source
-and real user/session acceptance remain follow-up work.
+the existing single-admission inspection path. App authoring source now implements
+Better Auth login/session and server-owned Notes through its own D1, with closed
+public signup and a reserved setup route. This generated-application identity is
+separate from VibeEasy human login. The immutable catalog cutover, first-user
+setup and hosted Working/Live acceptance remain follow-up work.
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
 is copied from the selected immutable `project_template_versions.database_enabled`
