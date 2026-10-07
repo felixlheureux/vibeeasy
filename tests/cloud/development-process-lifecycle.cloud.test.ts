@@ -119,6 +119,8 @@ describe("real-development process lifecycle", () => {
         projectCreateAttempted = true;
         const projectId = field(
           await client.callTool("projects.create", {
+            // This regression fixture intentionally exercises retained historical source.
+            template: "starter",
             name: `Process lifecycle ${runId}`,
           }),
           "id",

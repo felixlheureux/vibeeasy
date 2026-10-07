@@ -2,6 +2,8 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
+**Status:** Complete — 2026-10-06; Tasks 273–277 and real App Working/Live acceptance passed.
+
 **Priority:** P0 — execute after Task 269 dogfood/dashboard acceptance and before the late Task-37/Sentry/final-beta gates.
 
 ## Outcome
@@ -44,11 +46,11 @@ Per \`docs/task-authoring.md\`, these must not be disguised as one oversized exe
 
 Execute:
 
-1. [273 — App starter visual and UI foundation](273-app-starter-visual-ui-foundation.md)
-2. [274 — App starter typed full-stack reference flow](274-app-starter-full-stack-reference-flow.md)
-3. [275 — App starter standalone verification loop](275-app-starter-verification-loop.md)
-4. [276 — App starter README and lightweight agent guidance](276-app-starter-guidance.md)
-5. [277 — App template catalog promotion and real Project acceptance](277-app-template-catalog-cutover.md)
+1. [x] [273 — App starter visual and UI foundation](273-app-starter-visual-ui-foundation.md)
+2. [x] [274 — App starter typed full-stack reference flow](274-app-starter-full-stack-reference-flow.md)
+3. [x] [275 — App starter standalone verification loop](275-app-starter-verification-loop.md)
+4. [x] [276 — App starter README and lightweight agent guidance](276-app-starter-guidance.md)
+5. [x] [277 — App template catalog promotion and real Project acceptance](277-app-template-catalog-cutover.md)
 
 Authentication is intentionally separate:
 
@@ -448,3 +450,25 @@ Auth intentionally deferred:
 Follow-up:
 - Task 278 post-beta application authentication recipe
 ~~~
+
+
+## Parent completion evidence — 2026-10-06
+
+Tasks 273–277 are complete. The final default public key is `app`; immutable App
+v1 is version `01995b6f-0000-7000-8000-000000000004`, source_ref
+`app/1/sha256:fdbfd91b23f1fc8d019131310a4bf1b9414bcd6890f47d79bdf450170c8a4f76`.
+Historical starter v1/v2 identities and bytes remain unchanged and resolvable.
+
+The App provides React/Vite/Hono/D1/Drizzle, Tailwind v4, source-owned shadcn/Base UI,
+TanStack Router/Query/Form and Zod, with a full-stack Notes reference feature,
+standalone `pnpm check`, README and lightweight AGENTS.md. Application-user auth
+remains deferred to Task 278; no fake activation UI is present.
+
+Task 277's fresh public Project `prj_01m4a4zjt9edb9n3xqfxag0ky3` proved exact
+initial source/Git, generated verification, Working iframe/assets/Notes/D1/HMR,
+explicit checkpoint and active deployment `dep_01m4a550prf2pv1zq2wx1kpjh8` with
+Live Notes persistence on separate production D1. Owned cleanup passed.
+The 27-task/1,677-test deterministic gate passed. See
+[Task 277 completion evidence](277-app-template-catalog-cutover.md#completion-evidence--2026-10-06)
+for measured timing corrections and the retained historical starter v1 native timeout.
+Next execute the late Task 37 API audit; Task 278 stays post-beta.

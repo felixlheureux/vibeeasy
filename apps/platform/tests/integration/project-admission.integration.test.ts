@@ -27,7 +27,7 @@ import { Telemetry } from "../../src/observability.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
-import { STARTER_V2_VERSION_ID } from "../../src/projects/templates/registry.js";
+import { APP_VERSION_ID } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 describe("Project creation admission (PostgreSQL)", () => {
@@ -497,11 +497,11 @@ describe("Project creation admission (PostgreSQL)", () => {
         .select()
         .from(schema.projects)
         .where(eq(schema.projects.workspaceId, workspaceId));
-      expect(selected?.templateVersionId).toBe(STARTER_V2_VERSION_ID);
+      expect(selected?.templateVersionId).toBe(APP_VERSION_ID);
       const versionId = newUuidV7();
       await handle.insert(schema.projectTemplateVersions).values({
         id: versionId,
-        templateKey: "starter",
+        templateKey: "app",
         version: versionId,
         sourceRef: "missing/artifact",
       });
@@ -509,7 +509,7 @@ describe("Project creation admission (PostgreSQL)", () => {
         await handle
           .update(schema.projectTemplates)
           .set({ activeVersionId: versionId })
-          .where(eq(schema.projectTemplates.key, "starter"));
+          .where(eq(schema.projectTemplates.key, "app"));
         expect(await instance.create(actor, input)).toEqual(created);
         expect(await instance.create(actor, { name: input.name })).toEqual(
           created,
@@ -536,7 +536,7 @@ describe("Project creation admission (PostgreSQL)", () => {
         await handle
           .update(schema.projectTemplates)
           .set({ activeVersionId: null })
-          .where(eq(schema.projectTemplates.key, "starter"));
+          .where(eq(schema.projectTemplates.key, "app"));
         expect(await instance.create(actor, input)).toEqual(created);
         await expect(
           instance.create(actor, { name: "Deactivated" }),
@@ -553,8 +553,8 @@ describe("Project creation admission (PostgreSQL)", () => {
       } finally {
         await handle
           .update(schema.projectTemplates)
-          .set({ activeVersionId: STARTER_V2_VERSION_ID })
-          .where(eq(schema.projectTemplates.key, "starter"));
+          .set({ activeVersionId: APP_VERSION_ID })
+          .where(eq(schema.projectTemplates.key, "app"));
         await handle
           .delete(schema.projectTemplateVersions)
           .where(eq(schema.projectTemplateVersions.id, versionId));

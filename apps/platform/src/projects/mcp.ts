@@ -129,7 +129,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.create",
       description:
-        "Create for explicit build intent with name; ownership automatic, starter default. Same normalized name may recover existing intent; no idempotency key required.",
+        "Create for explicit build intent with name; ownership automatic, app default. Same normalized name may recover existing intent; no idempotency key required.",
       scope: "projects:write",
       inputSchema: CreateProjectInputSchema,
       outputSchema: ProjectResourceSchema,

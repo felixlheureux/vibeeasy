@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const DEFAULT_PROJECT_TEMPLATE_KEY = "starter";
+export const DEFAULT_PROJECT_TEMPLATE_KEY = "app";
 
 export const ProjectIdSchema = z
   .string()
@@ -49,7 +49,7 @@ export const CreateProjectInputSchema = z.strictObject(
       .string()
       .regex(/^[a-z][a-z0-9-]{0,63}$/)
       .optional()
-      .describe("Template key; omitted uses starter."),
+      .describe("Template key; omitted uses app."),
     idempotency_key: IdempotencyKeySchema.optional().describe(
       "Optional retry compatibility key; no caller-generated key is required.",
     ),

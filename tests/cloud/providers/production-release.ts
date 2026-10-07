@@ -274,6 +274,8 @@ export class ProductionReleaseFixture {
   }
 
   async recordProjects(projects: string[]): Promise<void> {
+    if (!this.directory)
+      this.directory = await mkdtemp(join(tmpdir(), "vibeeasy-release-"));
     for (const id of projects) this.ownedProjects.add(id);
     await this.receipt(projects);
   }

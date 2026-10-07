@@ -38,12 +38,12 @@ Do **not** start by reading migration logs or design discussions. They are conte
 | [`external-dependency-research.md`](external-dependency-research.md) | Required current-upstream research workflow for changing provider/protocol/framework-dependent behavior |
 | [`local-development.md`](local-development.md) | Developer setup, local commands, local Worker/database configuration |
 | [`platform-infrastructure.md`](platform-infrastructure.md) | OpenTofu vs runtime API ownership, long-lived platform infrastructure |
-| [`app-standard.md`](app-standard.md) | Customer/generated application shape actually supported by `templates/starter` |
+| [`app-standard.md`](app-standard.md) | Customer/generated application shape actually supported by `templates/app` |
 | [`control-panel-frontend.md`](control-panel-frontend.md) | Human control-panel SPA architecture: stack, state ownership, code structure, auth/API/query/error/testing conventions, approved optional dependencies, and roadmap sequencing |
 | [`../tasks/README.md`](../tasks/README.md) | Current execution queue and unfinished work |
 | [`../README.md`](../README.md) | Human-facing repository overview and quick start |
 
-`templates/starter` owns the generated/customer application starter conventions; the Platform template registry retains immutable bundled versions used by Project bootstrap. `packages/db` migrations are the executable source of truth for the database schema. Tests are evidence for implemented behavior.
+`templates/app` owns current generated/customer application conventions; `templates/starter` retains historical source; the Platform template registry retains immutable bundled versions used by Project bootstrap. `packages/db` migrations are the executable source of truth for the database schema. Tests are evidence for implemented behavior.
 
 If active documentation and code disagree, treat that as **documentation drift**, not permission to pick whichever version is convenient. Determine the intended contract from the current task + `AGENTS.md`, then reconcile code, tests, and docs in the same change.
 
@@ -78,7 +78,7 @@ Use this table during every change. It does **not** mean every edit requires a d
 | `apps/platform/wrangler*.jsonc`, `apps/platform/src/env.ts`, Worker scripts | `local-development.md`; `configuration.md` for typed config/env projection and ownership; `platform-infrastructure.md` when deployed bindings/ownership change; `code-architecture.md` when application services begin/stop depending directly on broad Worker environment capabilities; `resource-naming.md` when Worker/environment resource names change |
 | `apps/dispatch/**` | `architecture.md`; `configuration.md` when domains/provider coordinates/config projection change; `platform-infrastructure.md` when namespace/domain/binding requirements change; `code-architecture.md` for dependency-direction enforcement; `resource-naming.md` when dispatch Worker/namespace names change |
 | `packages/db/src/schema/**`, `packages/db/migrations/**` | `architecture.md` only when durable ownership or a platform invariant changes; `project-vocabulary.md` when Project persistence vocabulary changes; migrations themselves remain schema truth |
-| `templates/starter/**` | **Always re-check `app-standard.md`** when dependencies, directory shape, runtime bindings, scripts, or supported application conventions change |
+| `templates/app/**`, `templates/starter/**` | **Always re-check `app-standard.md`** when dependencies, directory shape, runtime bindings, scripts, or supported application conventions change |
 | `apps/control-panel/**` | **Always re-check `control-panel-frontend.md`** for frontend dependency/state/API/auth/error/testing architecture; `architecture.md` for trust boundaries; `configuration.md` for public frontend configuration; `testing.md` for component/browser/provider testing. |
 | `apps/**/tests/**`, root `tests/**`, `*.test.ts`, `vitest*.config.ts`, Playwright/Testcontainers/MSW test infrastructure | **Always re-check `testing.md`** when tier, placement, naming, fixtures, network/secrets, runner/config, browser/provider behavior, or test commands change; `configuration.md` when tests introduce/duplicate configuration defaults instead of consuming canonical typed config; `local-development.md` when developer commands/setup change; `resource-naming.md` when tests create real provider resources |
 | `infra/**` | `platform-infrastructure.md`; `configuration.md` for environment/provider coordinates and config projection; `resource-naming.md` when external provider names change; `local-development.md` if developer setup/validation changes |

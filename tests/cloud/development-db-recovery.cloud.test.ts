@@ -50,6 +50,8 @@ describe("real-cloud Project development DB recovery", () => {
             "workspace.exec",
           );
           const created = await client.callTool("projects.create", {
+            // This regression fixture intentionally exercises retained historical source.
+            template: "starter",
             name: `D1 recovery ${runId}`,
           });
           const projectId = field(created, "id");

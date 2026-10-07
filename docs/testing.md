@@ -784,10 +784,13 @@ top navigation, permits forms, and rejects attacker framing using the actual
 preview header transformer. These fixtures do not prove provider bootstrap or
 HMR. `tests/cloud/control-panel-preview.cloud.test.ts` owns actual signed bootstrap,
 host-only HttpOnly cookie isolation, clean preview path, embedded starter interaction
-and exact-source HMR without iframe reload. Run it against the canonical deployed
+and exact-source HMR without iframe reload. It also proves default App v1 selection,
+complete retained bytes/clean initial Git/no remotes, generated `pnpm check`, Notes
+UI/API/development D1, and explicit checkpoint-to-Live Notes with production D1
+kept separate. It reuses release fixture ownership/cleanup. Run it against the canonical deployed
 dashboard after matching Platform/dashboard publication; localhost hybrid origins
-are deliberately outside deployed preview frame-ancestors. No checkpoint or
-production release is needed for this acceptance.
+are deliberately outside deployed preview frame-ancestors. The App acceptance explicitly checkpoints and releases the owned Project; its
+production resources are removed only after terminal execution and verified ownership.
 
 ## Working development HMR bridge proof
 
@@ -822,7 +825,8 @@ Account security proof includes canonical bounded inputs, facade/BFF exact-opera
 
 ## App authoring foundation validation
 
-`templates/app` is an authoring workspace awaiting catalog promotion. The root
+`templates/app` authors the current App template; Project bootstrap uses the
+independently retained immutable App v1 registry artifact. The root
 deterministic graph includes `vibeeasy-app#typecheck`; root Biome includes its
 source and configuration, excluding generated build/runtime output. Its local
 visual foundation is checked with the existing Playwright Chromium tooling

@@ -30,6 +30,8 @@ describe("real Browser Run product loop", () => {
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const client = world.client;
       const created = await client.callTool("projects.create", {
+        // This regression fixture intentionally exercises retained historical source.
+        template: "starter",
         name: `Browser loop ${runId}`,
       });
       const projectId = String(created.id);

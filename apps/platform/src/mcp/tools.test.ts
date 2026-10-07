@@ -1082,7 +1082,7 @@ describe("MCP domain adapters", () => {
         for (const [name, property, meaning] of [
           ["projects.inspect", "project_id", "returned by projects"],
           ["projects.list", "cursor", "Opaque next_cursor"],
-          ["projects.create", "template", "starter"],
+          ["projects.create", "template", "app"],
           ["workspace.list", "path", "root children"],
           ["workspace.exec", "argv", "Argument array"],
           ["workspace.edit", "old_text", "never fuzzy"],

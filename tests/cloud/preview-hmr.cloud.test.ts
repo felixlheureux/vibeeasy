@@ -57,6 +57,8 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
 
       // 2. Create Project A
       const createdA = await client.callTool("projects.create", {
+        // This regression fixture intentionally exercises retained historical source.
+        template: "starter",
         name: `Preview HMR Test A ${runId}`,
       });
       const projectIdA = stringField(createdA, "id");
@@ -326,6 +328,8 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
         config,
         async (second) => {
           const createdB = await client.callTool("projects.create", {
+            // This regression fixture intentionally exercises retained historical source.
+            template: "starter",
             name: `Preview HMR Test B ${runId}`,
           });
           const projectIdB = stringField(createdB, "id");

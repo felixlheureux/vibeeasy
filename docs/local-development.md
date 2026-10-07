@@ -84,9 +84,9 @@ corepack pnpm --filter vibeeasy-starter build
 
 Use the actual current `package.json` scripts if names change; do not copy stale commands from historical notes.
 
-Develop the new App authoring source in `templates/app`; `templates/starter` and
-the retained registry artifacts remain the current Project bootstrap source until
-the explicit catalog promotion. Validate the App with
+Develop the canonical App authoring source in `templates/app`. New Projects default
+to retained immutable App v1; explicit `starter` selection and existing historical
+Project versions keep their retained starter bytes. Validate the App with
 `corepack pnpm --filter vibeeasy-app check` (typecheck → tests → build).
 Inside an independent generated App checkout, use `corepack pnpm install
 --frozen-lockfile` then `corepack pnpm check`; individual `typecheck`, `test`,
@@ -223,7 +223,7 @@ AUTH Service Binding
 Hyperdrive binding through generated environment config
 ```
 
-New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later `templates/starter` changes; new versions require a new artifact and catalog descriptor. Cold hydration restores the exact current DirectoryBackup/R2 checkpoint and paired D1 snapshot; Projects without checkpoint history materialize their selected template. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. Development uses this internal-only source architecture and the clean database baseline; no legacy Project import or GitHub source fallback exists.
+New Projects are admitted with PostgreSQL only and bootstrap their selected immutable bundled template without GitHub or network access. The registry retains each source artifact independently of later authoring-source changes; new versions require a new artifact and catalog descriptor. Cold hydration restores the exact current DirectoryBackup/R2 checkpoint and paired D1 snapshot; Projects without checkpoint history materialize their selected template. Dependency preparation uses pnpm. The Sandbox filesystem is ephemeral; recorded checkpoints never fall back to template bootstrap. Development uses this internal-only source architecture and the clean database baseline; no legacy Project import or GitHub source fallback exists.
 
 The Platform Worker projects local R2 bindings `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS` to `snapshots-local`. Deployed environments require the private OpenTofu-owned `snapshots-dev`/`snapshots-prd` bucket before Worker deployment. The source binding supports internal DirectoryBackup capture/reconciliation only; normal checkpoint and hydration callers have not migrated. No R2 credential or bucket mount is supplied to Project Sandboxes. Pinned Wrangler lacks `--persist-to` for `d1 export`; the snapshot adapter places a runtime-only Wrangler config beside a `.wrangler/state` link to the explicit Project local-D1 root, then exports with `--local`. The pinned-Wrangler integration test checks that execute, export, import, and Project isolation all use that same state.
 

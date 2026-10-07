@@ -249,7 +249,7 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     alarmRetryDelayMs: 30_000,
   }),
   workspace: Object.freeze({
-    commandTimeoutMs: 60_000,
+    commandTimeoutMs: 90_000,
     devServerReadyTimeoutMs: 60_000,
     // Measured cold starter project load approaches 30s on native standard-1.
     semanticReadyTimeoutMs: 60_000,

@@ -3,6 +3,8 @@ import { is, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { expect, inject, it } from "vitest";
 import {
+  APP_SOURCE_REF,
+  APP_VERSION_ID,
   STARTER_SOURCE_REF,
   STARTER_V2_SOURCE_REF,
   STARTER_VERSION_ID,
@@ -22,7 +24,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(12);
+    expect(migrations.rows[0]?.count).toBe(13);
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));
@@ -115,6 +117,15 @@ it("applies the committed baseline and production database/migration, release-in
       beta_admissions: "beta_admissions",
       rate_limit: "rate_limit",
       active_index: "projects_workspace_active_activity_idx",
+    });
+    const app = await db.execute(
+      sql`select t.key, v.id, v.version, v.source_ref from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'app'`,
+    );
+    expect(app.rows[0]).toMatchObject({
+      key: "app",
+      id: APP_VERSION_ID,
+      version: "1",
+      source_ref: APP_SOURCE_REF,
     });
     const starter = await db.execute(
       sql`select t.key, v.version, v.source_ref from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,

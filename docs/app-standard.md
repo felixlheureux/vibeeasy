@@ -1,6 +1,10 @@
 # VibeEasy Application Standard (v1)
 
-This document describes the customer application shape **actually supported today**. Project creation still selects retained immutable starter artifacts authored from [`../templates/starter`](../templates/starter). The new [`../templates/app`](../templates/app) authoring source is being prepared for a later catalog promotion; it does not change existing or newly created Projects yet. If this document and the sources disagree, treat it as documentation drift and update them together.
+This document describes the customer application shape **actually supported today**.
+New Projects default to immutable App v1, authored from [`../templates/app`](../templates/app)
+and retained independently in the Platform registry. Historical starter v1/v2 artifacts
+remain exact and resolvable; explicit `starter` creation selects historical v2.
+Later authoring changes never alter an existing Project's selected source.
 
 ## Goals
 
@@ -35,7 +39,9 @@ There is no separate frontend/backend deployment unit in the v1 starter.
 | Database query/schema layer | Drizzle ORM / Drizzle Kit |
 | Package manager | pnpm 12.5.1 via Corepack; Node.js 24.x for development and builds |
 
-The starter does **not currently standardize** TanStack Router, Tailwind CSS, shadcn/ui, Hono RPC, `@vibeeasy/sdk`, SSR, React Server Components, or a `vibeeasy.config.ts` platform DSL. Those may be added later only when the canonical starter and deployment path actually support them.
+App v1 includes TanStack Router/Query/Form, Zod, Tailwind v4 and source-owned
+shadcn/Base UI primitives. Hono RPC, `@vibeeasy/sdk`, SSR, React Server Components,
+application authentication and a platform DSL are not included.
 
 ## App authoring foundation
 
@@ -93,8 +99,7 @@ No hosted provider credentials or monorepo scripts are required. `pnpm db:genera
 continues to generate committed Drizzle migrations. The App README documents
 development paths, design freedom, runtime assumptions and absent application-user
 authentication; its lightweight AGENTS.md maps agents to the same source owners.
-Immutable catalog promotion remains separate under
-[the App foundation plan](../tasks/272-app-starter-foundation-plan.md).
+The immutable catalog retains exact App v1 files, digest and initial Git revision.
 The App package declares its own dependencies and standalone frozen lockfile;
 it never imports private monorepo UI or platform packages.
 
@@ -102,28 +107,24 @@ it never imports private monorepo UI or platform packages.
 
 ```text
 app/
-├── index.html
-├── src/
-│   ├── App.tsx
-│   ├── client/
-│   │   ├── App.tsx
-│   │   ├── index.css
-│   │   └── main.tsx
-│   └── server/
-│       ├── index.ts
-│       └── db/
+├── src/client/           # app providers, routes, features, components, API, styles
+├── src/server/           # Hono composition, routes and Drizzle/D1
+├── src/shared/contracts/ # app-owned Zod inputs/responses
+├── tests/                # Worker/D1 and client verification
 ├── migrations/
-├── drizzle.config.ts
+├── public/
 ├── vite.config.ts
 ├── working-app-bridge.ts
 ├── wrangler.jsonc
-├── tsconfig.json
 ├── package.json
 ├── pnpm-workspace.yaml
-└── pnpm-lock.yaml
+├── pnpm-lock.yaml
+├── README.md
+└── AGENTS.md
 ```
 
-`src/App.tsx` is currently the main application component used by the development/recovery test path; `src/client/App.tsx` re-exports it. Do not invent a second application entry convention without updating the starter and this document together.
+`src/client/main.tsx` owns browser startup; `src/client/app/app.tsx` composes
+Router/Query. Historical starter source retains its original entry conventions.
 
 ## Development runtime contract
 
@@ -137,7 +138,7 @@ port = 5173
 
 The starter's Vite config uses React plus Cloudflare's Vite plugin, binds to `0.0.0.0:5173`, and requires that exact port. Vite owns HMR. VibeEasy edits files and proxies the development server; it does not implement its own HMR protocol.
 
-Starter v2's `working-app-bridge.ts` Vite plugin injects one virtual client module
+App v1 and starter v2's `working-app-bridge.ts` Vite plugin injects one virtual client module
 only when serving development with the platform-supplied
 `VIBEEASY_DASHBOARD_ORIGIN`. This non-secret origin derives from `DASHBOARD_URL`;
 it is never inferred from browser input. The guarded `import.meta.hot` listeners

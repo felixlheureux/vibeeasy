@@ -66,6 +66,8 @@ describe("real-cloud golden development loop", () => {
       );
 
       const created = await client.callTool("projects.create", {
+        // This regression fixture intentionally exercises retained historical source.
+        template: "starter",
         name: `Cloud acceptance ${runId}`,
         idempotency_key: crypto.randomUUID(),
       });

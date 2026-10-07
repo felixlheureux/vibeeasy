@@ -9,7 +9,8 @@ import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js"
 import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
-  STARTER_V2_SOURCE_REF,
+  APP_SOURCE_REF,
+  APP_VERSION_ID,
   STARTER_V2_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
@@ -118,8 +119,8 @@ describe("projects service with PostgreSQL", () => {
       {
         branch: "vibeeasy/dev",
         template: {
-          versionId: STARTER_V2_VERSION_ID,
-          sourceRef: STARTER_V2_SOURCE_REF,
+          versionId: APP_VERSION_ID,
+          sourceRef: APP_SOURCE_REF,
           bootstrapAllowed: true,
         },
       },
@@ -219,6 +220,27 @@ describe("projects service with PostgreSQL", () => {
     );
   });
 
+  it("honors explicit App and historical starter selectors without aliasing", async () => {
+    for (const [template, versionId] of [
+      ["app", APP_VERSION_ID],
+      ["starter", STARTER_V2_VERSION_ID],
+    ] as const) {
+      const input = { name: `Selector ${template} ${newUuidV7()}`, template };
+      const created = await service.create({ userId: actorId }, input);
+      expect(await service.create({ userId: actorId }, input)).toEqual(created);
+      const selected = await db.query.projects.findFirst({
+        where: eq(schema.projects.id, parseId("project", created.id)),
+      });
+      expect(selected?.templateVersionId).toBe(versionId);
+      await expect(
+        service.create(
+          { userId: actorId },
+          { ...input, template: template === "app" ? "starter" : "app" },
+        ),
+      ).rejects.toMatchObject({ code: "project.slug_conflict" });
+    }
+  });
+
   describe("PostgreSQL creation recovery", () => {
     it("converges concurrent creation requests using the same idempotency key", async () => {
       const concurrentKey = newUuidV7();
@@ -301,6 +323,7 @@ describe("projects service with PostgreSQL", () => {
           ),
         );
       expect(projectRows).toHaveLength(1);
+      expect(projectRows[0].templateVersionId).toBe(APP_VERSION_ID);
     });
 
     it("recovers identical project on repeat/lost-response intent without creating a duplicate Project", async () => {
@@ -331,6 +354,7 @@ describe("projects service with PostgreSQL", () => {
           ),
         );
       expect(projectRows).toHaveLength(1);
+      expect(projectRows[0].templateVersionId).toBe(APP_VERSION_ID);
     });
 
     it("recovers a retained PostgreSQL intent without repository provisioning", async () => {
@@ -341,6 +365,7 @@ describe("projects service with PostgreSQL", () => {
       // A committed PostgreSQL intent survives a lost response.
       await db.insert(schema.projects).values({
         id: orphanProjectId,
+        templateVersionId: APP_VERSION_ID,
         workspaceId,
         name: orphanName,
         slug,

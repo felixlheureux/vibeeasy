@@ -1,6 +1,6 @@
 # Task 277 — App Template Catalog Promotion and Real Project Acceptance
 
-**Status:** Queued — execute after Task 276.
+**Status:** Complete — 2026-10-06; default immutable App v1 and real Working/checkpoint/Live acceptance passed.
 
 **Priority:** P0
 
@@ -38,24 +38,23 @@ Do not use this migration exception to add Website/Cron/auth features.
 
 ## A. Current authoritative template path
 
-At authoring:
+Authoritative path after implementation:
 
 ~~~text
 packages/contracts/src/projects.ts
-DEFAULT_PROJECT_TEMPLATE_KEY = starter
+DEFAULT_PROJECT_TEMPLATE_KEY = app
 
 PostgreSQL:
 project_templates
 project_template_versions
 projects.template_version_id
 
-packages/db/baseline.sql
-→ historical starter catalog seed
+packages/db/baseline.sql + ordinary migrations
+→ retained starter v1/v2 and App v1 catalog
 
 apps/platform/src/projects/templates/registry.ts
-→ STARTER_VERSION_ID
-→ STARTER_SOURCE_REF
-→ starter-v1.json
+→ exact version ID + source_ref lookup
+→ starter-v1.json / starter-v2.json / app-v1.json
 
 ProjectsService
 → resolves requested/default key
@@ -68,7 +67,7 @@ template bootstrap
 → no remote
 ~~~
 
-Refresh all paths after Tasks 273–276.
+The baseline and historical source artifacts remain unchanged.
 
 ## B. Target catalog model
 
@@ -81,7 +80,8 @@ project_templates:
 app → active App v1
 
 retained:
-starter → historical starter v1
+starter → retained starter v2 for explicit creation
+historical starter v1 → exact retained identity/bytes for existing Projects
 ~~~
 
 Do not delete historical starter version identity or bytes while existing Projects may reference it.
@@ -118,7 +118,7 @@ Do not make App v1 resolve dynamically from live templates/app at runtime.
 
 ## D. Registry evolution
 
-The current registry is hard-coded for one starter version.
+The registry now retains starter v1, starter v2 and App v1.
 
 Refactor only enough to support several immutable versions clearly.
 
@@ -382,7 +382,7 @@ Retain starter v1 unchanged.
 
 ## Milestone 2 — registry/service/test convergence
 
-Refactor one-version registry only as much as necessary.
+Refactor the retained-version registry only as much as necessary.
 
 Prove exact App/starter resolution, default selection, duplicate creation behavior, active-version stability and fail-closed unknown source.
 
@@ -441,20 +441,20 @@ Skipped cloud acceptance is not a pass.
 
 # Acceptance criteria
 
-- [ ] app is the default public template key;
-- [ ] App v1 has a unique immutable version ID/source_ref/initial SHA;
-- [ ] exact App v1 bytes are retained independently of templates/app;
-- [ ] starter v1 artifact remains unchanged and resolvable for historical Projects;
-- [ ] existing Project template_version_id values are not rewritten;
-- [ ] omitted template resolves deterministically to App v1;
-- [ ] duplicate/lost-response Project creation cannot select a different version;
-- [ ] unknown/mismatched registry source fails closed;
-- [ ] fresh Project through the public path receives exact App v1;
-- [ ] generated App pnpm check, port 5173, /health, Working UI/API/D1/HMR pass;
-- [ ] explicit checkpoint/release produces a functional Live reference flow;
-- [ ] production still consumes exact Project checkpoint source, not template bytes;
-- [ ] no Website/Cron/auth/marketplace/publication framework is introduced;
-- [ ] full deterministic gate and real development acceptance pass.
+- [x] app is the default public template key;
+- [x] App v1 has a unique immutable version ID/source_ref/initial SHA;
+- [x] exact App v1 bytes are retained independently of templates/app;
+- [x] starter v1 artifact remains unchanged and resolvable for historical Projects;
+- [x] existing Project template_version_id values are not rewritten;
+- [x] omitted template resolves deterministically to App v1;
+- [x] duplicate/lost-response Project creation cannot select a different version;
+- [x] unknown/mismatched registry source fails closed;
+- [x] fresh Project through the public path receives exact App v1;
+- [x] generated App pnpm check, port 5173, /health, Working UI/API/D1/HMR pass;
+- [x] explicit checkpoint/release produces a functional Live reference flow;
+- [x] production still consumes exact Project checkpoint source, not template bytes;
+- [x] no Website/Cron/auth/marketplace/publication framework is introduced;
+- [x] full deterministic gate and real development acceptance pass.
 
 # Stop condition
 
@@ -502,3 +502,140 @@ Follow-ups intentionally not done:
 - Cron starter
 - Task 278 auth recipe
 ~~~
+
+
+## Completion evidence — 2026-10-06
+
+**Implemented:** additive App catalog promotion through the existing ProjectsService,
+exact retained registry and template bootstrap. REST/MCP reuse the same selection
+semantics. No creation, checkpoint or deployment service path was duplicated.
+
+| Identity | Value |
+|---|---|
+| Default public template key | `app` |
+| App v1 version ID | `01995b6f-0000-7000-8000-000000000004` |
+| App source_ref | `app/1/sha256:fdbfd91b23f1fc8d019131310a4bf1b9414bcd6890f47d79bdf450170c8a4f76` |
+| App initial SHA | `b6ef19ec68342b8a1e6901ce30f3ed5eaeebca46` |
+| Historical starter v1 ID / SHA | `01995b6f-0000-7000-8000-000000000001` / `ef4037dd1e9017d6ced17055872046e622c95103` |
+| Historical starter v1 source_ref | `starter/1/sha256:a753c8c903138da3a04fbbe83ccf379dc496856207e987b1de8489491568babd` |
+| Historical starter v2 ID / SHA | `01995b6f-0000-7000-8000-000000000002` / `26db7e5818b5fffd1b36b30b610d524326c25e96` |
+| Historical starter v2 source_ref | `starter/2/sha256:3aed49d8b8ca05d52ef3de9cec7f442a01632beb6844d27646550fa2f6695c73` |
+
+**Registry/source:** `app-v1.json` retains all 46 exact App files, including the
+standalone frozen lockfile, committed route tree, migrations and verification
+suite. Added the authoring `.gitignore` before freezing so installation/build
+outputs never enter the initial revision. Runtime lookup uses exact version ID
+and source_ref; unknown or mismatched pairs fail closed. Live authoring source
+is never a runtime input. Both historical JSON artifacts are byte-for-byte
+unchanged from the previous revision. Independent local Git materialization of
+all three manifests proved their exact recorded SHA, clean worktree and no remote
+(`/tmp/task277-retained-git.log`).
+
+**DB migration:** ordinary `0012_app_template.sql` inserts only the App key/version
+and sets its active pointer. Baseline, old migrations and the historical SQL default
+remain unchanged; ProjectsService explicitly selects the public default. The
+normal development migrator preserved all three pre-existing Project/version
+selections (`/tmp/task277-development-migration.log`). The persistent local DB
+also received the ordinary migration without reset. Explicit `starter` creation
+continues selecting retained v2; historical v1 remains resolvable.
+
+**Creation/retry proof:** real PostgreSQL tests cover omitted/explicit App selection,
+explicit historical selection without aliasing, natural/keyed concurrent replay,
+lost-response intent recovery, retained recorded version after App activation
+changes/deactivation, and missing registry rejection. The full integration lane
+passed 421 tests. The public hosted run also replayed identical creation and
+received the same Project.
+
+**Offline/bootstrap verification:** App v1 and starter v2 passed actual native
+materialization/rematerialization. The unchanged starter v1 native case timed out
+at its existing 30-second bound; two isolated unchanged reproductions also failed
+(including one after removing competing gate execution). One isolated run additionally
+expired its 10-second cleanup hook; owned fixture cleanup ultimately completed.
+All native runs verified zero owned residue. Cause remains unclassified; no native
+clock, retry or assertion was changed. Evidence is retained in
+`/tmp/task277-native-foundation.log`, `/tmp/task277-native-v1-isolated.log` and
+`/tmp/task277-native-v1-no-overlap.log`. This is not a claim that the whole native
+suite passed. Historical exact source identity is independently proven above.
+
+**Generated verification:** fresh frozen standalone App installation, typecheck,
+16 tests (4 real workerd/D1 and 12 client) and production build passed
+(`/tmp/task277-app-check.log`). The final fresh hosted Project executed the complete
+public `workspace.exec` → `pnpm check` successfully in 57.120 seconds.
+
+**Fresh Project:** `prj_01m4a4zjt9edb9n3xqfxag0ky3`.
+The existing canonical-dashboard acceptance fixture omits the template, verifies
+PostgreSQL's selected App version, checks every file hash and exact clean Git/no
+remotes, then loads the actual Working iframe. Port 5173 and `/health`, successful
+assets, Notes create/refresh/API persistence, iframe/cookie isolation and HMR with
+preserved document identity all passed.
+
+**Deployment/Live:** explicit `workspace.checkpoint` released the edited Project
+through the existing deployment Workflow. Active deployment
+`dep_01m4a550prf2pv1zq2wx1kpjh8` served the canonical development Live URL,
+`https://prj-01m4a4zjt9edb9n3xqfxag0ky3.apps.vibeeasy.dev`.
+The edited heading, health, Notes create/reload persistence and absence of the
+Working note proved separate production D1. Deployment inventory matched the
+exact current checkpoint ID. Production builds still consume Project checkpoint
+source, never the catalog artifact.
+
+**Cloud acceptance/cleanup:** the final focused suite passed 1/1 in 275.70 seconds
+(`/tmp/task277-cloud-navigation.log`). Existing receipt-owned cleanup verified
+provider resources/route/candidate/D1/compute removal and removed the paired R2
+snapshot. Every earlier failed or diagnostic cloud attempt also completed owned
+cleanup. The acceptance Project/Live URL is intentionally removed after proof.
+
+**Publication:** ordinary development rollout only. Final versions:
+Platform `a4c32aae-ca36-4ffd-a562-93dc7e61d03a`,
+Dispatch `a6eb2f9f-d5ec-4e58-8870-72db6fe13b03`,
+Preview `6e6630a3-1648-4018-af17-f24bf30b5ada`
+(`/tmp/task277-deploy-clock.log`). Production environment was excluded.
+
+**Deterministic gate:** final product/config `corepack pnpm check` passed all 27
+tasks and 1,677 tests in 1m31.959s (`/tmp/task277-check-after-clock.log`).
+AX passed 15/15 scenarios, 60 calls, zero unsafe retries. Focused registry,
+configuration, architecture, docs and cloud TypeScript/Biome checks passed.
+Cloud suites tied to historical entry files explicitly select `starter`; they
+were typechecked but not all executed against the provider in this task.
+
+**Measured clock correction:** retained the two initial full-command failures
+(`/tmp/task277-cloud-acceptance.log`, `/tmp/task277-cloud-reproduction.log`).
+The 60-second foreground command cap reserves ten seconds for cleanup; the
+reproduction expired at 51.708 seconds after all 16 tests and the Worker build
+passed, during client build. A fresh diagnostic Project completed typecheck,
+tests and build separately in 21.425, 22.752 and 23.345 seconds
+(`/tmp/task277-cloud-check-timings.log`). Only then raised canonical
+`workspace.commandTimeoutMs` from 60,000 to 90,000 ms. The overall 120,000-ms
+operation deadline, cleanup reserve, inner test clocks and inspect-first semantics
+remain effective. Subsequent complete hosted checks passed in 58.739, 64.756,
+58.948 and 57.120 seconds.
+
+**Browser clock/readiness:** unchanged five-second assertion reproduced after
+cleanup with HTTP 200 module responses still arriving. The user explicitly
+requested ten seconds; that initial assertion still failed while navigation and
+modules were loading. Evidence remains in `/tmp/task277-cloud-final.log`,
+`/tmp/task277-cloud-browser-reproduction.log` and
+`/tmp/task277-cloud-ten-second.log`. The fixture now observes the canonical iframe
+URL's DOM-content-loaded signal under a separate bounded 30-second navigation
+clock before the requested ten-second Notes assertion. Final measured navigation
+was 6.219 seconds and Notes rendered at 11.141 seconds overall. No arbitrary sleep,
+blanket retry or missing-feature assertion was introduced. Bounded browser/exec
+failure evidence is captured before cleanup.
+
+**Research:** inspected pinned Sandbox 1.0.0 native supervision/source, Wrangler
+4.147.0 and Playwright 1.63.0. Current official
+[Sandbox overview](https://developers.cloudflare.com/sandbox/),
+[Wrangler commands](https://developers.cloudflare.com/workers/wrangler/commands/),
+[D1 local development](https://developers.cloudflare.com/d1/best-practices/local-development/)
+and [Playwright Frame navigation](https://playwright.dev/docs/api/class-frame#frame-wait-for-url)
+support the existing provider path and explicit navigation signal. Provider timings
+above are observations, not upstream latency guarantees.
+
+**Docs:** root/domain indexes, architecture, API default description, App standard,
+local development, testing and configuration now describe the current immutable
+App/default/verification path. Parent 272 and the execution queue are closed/advanced.
+Unrelated concurrent edits in `tasks/_notes.md` were preserved.
+
+**Intentionally deferred:** Website starter, Cron starter and Task 278 post-beta
+application-user authentication. No App v2, marketplace, remote publishing,
+authentication or deployment framework was introduced. Next executable task is
+late Task 37; it was not started.

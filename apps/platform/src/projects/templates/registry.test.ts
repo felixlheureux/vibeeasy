@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  APP_INITIAL_SHA,
+  APP_SOURCE_REF,
+  APP_VERSION_ID,
   STARTER_SOURCE_REF,
   STARTER_V2_SOURCE_REF,
   STARTER_V2_VERSION_ID,
@@ -9,6 +12,43 @@ import {
 } from "./registry.js";
 
 describe("immutable bundled template source", () => {
+  it("binds immutable App v1 to its complete standalone manifest", () => {
+    const { files, initialSha } = templateSource(
+      APP_VERSION_ID,
+      APP_SOURCE_REF,
+    );
+    expect(
+      `app/1/sha256:${createHash("sha256").update(JSON.stringify(files)).digest("hex")}`,
+    ).toBe(APP_SOURCE_REF);
+    expect(initialSha).toBe(APP_INITIAL_SHA);
+    expect(Object.isFrozen(files)).toBe(true);
+    for (const path of [
+      ".gitignore",
+      "AGENTS.md",
+      "README.md",
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "tests/worker/notes.runtime.test.ts",
+      "src/client/routeTree.gen.ts",
+      "src/shared/contracts/notes.ts",
+      "migrations/meta/_journal.json",
+    ])
+      expect(files).toHaveProperty(path);
+    expect(JSON.parse(files["package.json"] ?? "").scripts.check).toContain(
+      "pnpm test",
+    );
+    for (const [id, ref] of [
+      [APP_VERSION_ID, STARTER_SOURCE_REF],
+      [STARTER_VERSION_ID, APP_SOURCE_REF],
+      [APP_VERSION_ID, null],
+      [APP_VERSION_ID, "missing"],
+      ["missing", APP_SOURCE_REF],
+    ])
+      expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
+        expect.objectContaining({ code: "project.provisioning" }),
+      );
+  });
   it("retains v1 while binding v2 to its exact development bridge manifest", () => {
     const { files } = templateSource(
       STARTER_V2_VERSION_ID,

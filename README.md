@@ -20,7 +20,8 @@ Project development source root = /workspace/project
 | `apps/dispatch` | Production hostname routing to Workers for Platforms user Workers |
 | `packages/db` | PostgreSQL/Drizzle schema and migrations |
 | `packages/contracts` | Canonical public IDs, schemas, errors, and shared production naming |
-| `templates/starter` | Canonical React/Hono/D1/Vite generated application template |
+| `templates/app` | Canonical App authoring source; immutable App v1 is the new Project default |
+| `templates/starter` | Retained historical starter authoring source |
 | `infra` | OpenTofu for long-lived Neon and Cloudflare resources |
 | `docs` | Active architecture and operational documentation |
 | `tasks` | Scoped execution queue for unfinished work |
@@ -50,7 +51,7 @@ Use Node.js 24 LTS (24.21.0), Corepack, and pnpm 12.5.1. Docker is required for 
 ```bash
 corepack pnpm install --frozen-lockfile
 corepack pnpm check
-corepack pnpm --filter vibeeasy-starter build
+corepack pnpm --filter vibeeasy-app check
 ```
 
 For local Worker development, start PostgreSQL and apply migrations:
