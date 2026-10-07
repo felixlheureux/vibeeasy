@@ -106,7 +106,15 @@
       "apps/platform/migration-tooling/**",
       "apps/platform/build-tooling/**",
       "tests/deployment-build-tooling.test.ts",
-      "tests/production-migration-tooling.test.ts"
+      "tests/production-migration-tooling.test.ts",
+      "templates/app/src/**",
+      "templates/app/vite.config.ts",
+      "templates/app/working-app-bridge.ts",
+      "templates/app/drizzle.config.ts",
+      "templates/app/package.json",
+      "templates/app/tsconfig.json",
+      "templates/app/components.json",
+      "templates/app/wrangler.jsonc"
     ]
   },
   "formatter": {

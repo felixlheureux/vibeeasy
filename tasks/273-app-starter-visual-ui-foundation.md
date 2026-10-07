@@ -1,6 +1,6 @@
 # Task 273 — App Starter Visual and UI Foundation
 
-**Status:** Queued — execute after Task 269 and before Task 274.
+**Status:** Complete — ready for Task 274; no catalog promotion or deployment.
 
 **Priority:** P0
 
@@ -323,17 +323,17 @@ Use the repository's existing browser tooling for a small local render check; do
 
 # Acceptance criteria
 
-- [ ] templates/app exists as the new App authoring source;
-- [ ] React/Vite/Hono/D1/Drizzle runtime behavior remains intact;
-- [ ] Tailwind v4 uses the current supported Vite integration;
-- [ ] shadcn uses source-owned components on the selected current Base UI foundation;
-- [ ] semantic tokens make global redesign straightforward;
-- [ ] the base UI does not copy VibeEasy dashboard branding/layout;
-- [ ] only starter-used UI primitives/dependencies are installed;
-- [ ] neutral logo and favicon exist with no external network dependency;
-- [ ] home UI is responsive, accessible, intentional and non-dashboard-specific;
-- [ ] no auth, feature-toggle framework, SDK, Website/Cron abstraction or catalog cutover is introduced;
-- [ ] focused install/typecheck/build/runtime proof passes.
+- [x] templates/app exists as the new App authoring source;
+- [x] React/Vite/Hono/D1/Drizzle runtime behavior remains intact;
+- [x] Tailwind v4 uses the current supported Vite integration;
+- [x] shadcn uses source-owned components on the selected current Base UI foundation;
+- [x] semantic tokens make global redesign straightforward;
+- [x] the base UI does not copy VibeEasy dashboard branding/layout;
+- [x] only starter-used UI primitives/dependencies are installed;
+- [x] neutral logo and favicon exist with no external network dependency;
+- [x] home UI is responsive, accessible, intentional and non-dashboard-specific;
+- [x] no auth, feature-toggle framework, SDK, Website/Cron abstraction or catalog cutover is introduced;
+- [x] focused install/typecheck/build/runtime proof passes.
 
 # Stop condition
 
@@ -376,3 +376,133 @@ Follow-ups intentionally not done:
 - Task 274 full-stack reference flow
 - Task 278 auth recipe
 ~~~
+
+## Implementation evidence — 2026-10-06
+
+Implemented: `templates/app` is a separate App authoring source, registered by
+the existing `templates/*` workspace glob. React composition now lives under
+`src/client/app`, with no historical test-marker or re-export indirection. The
+original `templates/starter` and immutable registry artifacts are untouched.
+Root Turbo includes App typechecking and Biome includes owned source/config only.
+
+Current shadcn/Tailwind research:
+
+- [Tailwind Vite installation](https://tailwindcss.com/docs/installation/using-vite)
+  and [theme variables](https://tailwindcss.com/docs/theme) confirm the Vite
+  plugin and `@theme inline` mapping to semantic variables. No PostCSS or
+  legacy Tailwind config is needed.
+- [shadcn manual setup](https://ui.shadcn.com/docs/installation/manual),
+  [components configuration](https://ui.shadcn.com/docs/components-json),
+  [theming](https://ui.shadcn.com/docs/theming), and the
+  [Base UI default changelog](https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default)
+  were checked immediately before implementation. The manual setup and live
+  registry use `base-nova`; the components-json page still includes an older
+  new-york example. The current manual/registry mechanism was selected.
+- Official `base-nova` Button/Input/Label/Card registry JSON was downloaded,
+  with source owned locally. Unused Card pieces, RSC directives and the
+  `cn-font-heading` helper class were removed; typography is theme-owned.
+  Button large size and Input are 44px for the actual touch composition.
+- [Base UI Button](https://base-ui.com/react/components/button) and
+  [Input](https://base-ui.com/react/components/input) document the underlying
+  interaction primitives. Native labels/headings/landmarks, descriptive
+  association, disabled state and focus return are application composition
+  responsibilities, verified in Chromium.
+- Cloudflare Vite API, asset routing, Workers best practices and Wrangler
+  commands were checked against pinned types/config. The existing runtime
+  settings and compatibility date were preserved, with no provider redesign.
+
+Selected shadcn style/base: `base-nova`, neutral, Base UI, Lucide, CSS variables.
+Source-owned primitives are interaction building blocks, not an application
+visual identity. Button, Input, Label, Card/Header/Content are the only components.
+
+Dependencies added: `@base-ui/react` 1.8.0, `class-variance-authority` 0.7.1,
+`cn` 0.4.0, `lucide-react` 1.49.0; development `tailwindcss` and
+`@tailwindcss/vite` 4.3.3, and explicit `@types/node` 24.13.6 for standalone
+Vite configuration. All direct App dependencies are exact pins. Runtime pins:
+React/React DOM 19.3.0, Vite 6.4.3, Cloudflare Vite plugin 1.57.0,
+Hono 4.13.8, Drizzle ORM 0.44.7/Kit 0.31.11, TypeScript 5.9.3,
+Wrangler 4.136.0, Workers types 5.20260921.1, React types 19.3.0,
+React DOM types 19.3.0 and React Vite plugin 4.3.4.
+
+Dependencies deliberately omitted: shadcn CLI/runtime CSS, tw-animate-css,
+Sonner, Skeleton, Separator and all unused interaction primitives. No component
+requires their helpers or animations. No fonts, theme/state manager, private
+`@vibeeasy/ui`, auth, analytics, SDK, Router/Query/Form/Zod or reference-feature
+dependencies were added. Later tasks own the latter application conventions.
+
+Theme/token ownership: `src/client/styles/theme.css` owns OKLCH semantic
+colors, radius and native system sans typography; globals map them to Tailwind.
+Light/dark follows native appearance without an editor or network dependency.
+Reduced-motion preferences override primitive transitions.
+
+Logo/favicon: one replaceable geometric tile/corner mark, using inherited
+foreground/background in the application and native light/dark SVG in the favicon.
+No corporate assets.
+
+Runtime invariants preserved: canonical dev command, strict port 5173,
+Cloudflare Vite, `VIBEEASY_D1_PERSIST_PATH`, health JSON, local DB binding,
+migrations_dir, SPA fallback, Worker-first `/api/*` and `/health`,
+Node 24 / pnpm 12.5.1, and the development-only Working bridge.
+
+State/trust: the small draft surface has only component-local React state;
+clear is convergent, reload discards it, and no request or durable mutation
+occurs. Input is rendered as a native controlled value, never raw HTML or
+platform control data. The UI states its ephemeral behavior. API/D1 feature
+implementation is intentionally not part of this task.
+
+Focused validation:
+
+- Root `corepack pnpm install --frozen-lockfile` passed.
+- Fresh copy outside the monorepo: committed standalone frozen install,
+  `pnpm typecheck` and `pnpm build` passed, without any private workspace imports.
+- App workspace typecheck and client/Worker production build passed.
+- Architecture and docs checks passed.
+- Actual local Cloudflare Vite + migrations + Chromium passed at
+  320/375/640/1280px in light/dark: landmarks, headings, associated textbox,
+  disabled-empty clear, Tab/focus rings, Enter clear, focus return, reload
+  discard, no horizontal overflow, 44px input, no browser errors and no
+  external font/image requests. Desktop/mobile screenshots were inspected.
+- `/health` returned exactly `{ "status": "ok" }`; `/api/database` read the
+  migrated local D1 table, unknown API returned 404, SPA deep-link rendered.
+  A row inserted into the owned temporary DB remained visible after restarting
+  Vite with the same persistence path. Native appearance changes applied live.
+  Measured text contrast was 6.39:1–17.93:1 across the sampled body/heading/label/help/footer.
+- Browser proof used temporary scripts with the repository's existing
+  Playwright Chromium. Permanent standalone verification belongs to Task 275.
+
+Design-freedom review: no sidebar/navigation destinations, metrics, account,
+billing or settings placeholders; only a neutral identity and one removable
+draft surface. Global identity is token-owned, layout is ordinary editable
+React source, and primitives carry no VibeEasy brand treatment.
+
+First-attempt evidence: sandbox offline installation encountered an uncached
+tarball; a later sandbox auto-install encountered denied DNS after manifest
+edits and was stopped. Registry-access installation and both frozen checks
+passed. The first build emitted a sandbox-denied Wrangler log write while
+still building successfully; subsequent builds used an owned `/tmp` log path.
+The first temporary D1 seed used a nonexistent `title` column; inspecting
+the existing schema and using `text` corrected the fixture. No product/test
+timeout, retry, concurrency or acceptance assertion was weakened.
+
+Docs impact: updated `docs/app-standard.md`, `docs/local-development.md` and
+`docs/testing.md` for authoring/catalog separation, semantic UI ownership,
+standalone lockfile commands and local validation ownership.
+
+Deviations: native system appearance replaces a runtime theme switcher;
+no switcher was required. The App-owned draft is local only, not a partial
+API/DB reference implementation. No deployment or remote provider resources.
+
+Follow-ups intentionally not done:
+
+- Task 274 full-stack reference flow.
+- Task 275 standalone verification loop.
+- Task 276 README/agent guidance.
+- Task 277 catalog promotion and hosted Project/Working/Live acceptance.
+- Task 278 auth recipe.
+
+Final deterministic gate: `corepack pnpm check` passed all 27 tasks, including
+1,659 tests, the existing actual starter live-D1 journey, App typechecking,
+architecture, docs, Biome, configuration scan and Sandbox parity. No test
+assertion or timeout was changed. Final `git diff --check` passed.
+Both owned local App listeners were stopped; the temporary D1 database and
+standalone verification copy were removed after inspection.

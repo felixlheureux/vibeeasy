@@ -817,3 +817,18 @@ The integrated beta UX matrix in `tests/local/dashboard-ux-acceptance.ts` runs a
 The explicit hosted dashboard smoke also checks published Guide/Account/Security routes, no-store email-only Account reads, untouched security fields and centered reading/form regions at 1920px. Its existing appearance journey covers real Light/Dark/System and mobile behavior. It uses an admitted disposable account with owned cleanup; it does not mutate an operator's password or provision Project compute.
 
 Account security proof includes canonical bounded inputs, facade/BFF exact-operation and origin/header/cookie tests, and actual TanStack Form validation, duplicate blocking, safe unknown outcomes and logout/account replacement. `test:dashboard:local` uses a separate owned browser context to prove changed credentials, rotated current-session continuity, invalidated peer sessions and explicit revocation convergence through real Better Auth/PostgreSQL. Browser response fixtures lose only acknowledgements after actual backend mutations; they prove no replay or fabricated success. Password restoration, session teardown and fixture-user cleanup remain owned by the local journey. Keyboard and mobile/reflow checks use observable readiness, with no arbitrary sleeps.
+
+## App authoring foundation validation
+
+`templates/app` is an authoring workspace awaiting catalog promotion. The root
+deterministic graph includes `vibeeasy-app#typecheck`; root Biome includes its
+source and configuration, excluding generated build/runtime output. Its local
+visual foundation is checked with the existing Playwright Chromium tooling
+against the actual Cloudflare Vite runtime, with local migrations and an owned
+temporary `VIBEEASY_D1_PERSIST_PATH`. Check desktop/mobile light/dark reflow,
+keyboard focus/actions, health/API routing, SPA fallback and local D1 restart
+persistence without provider credentials. A standalone frozen install outside
+the monorepo followed by typecheck/build proves that private workspace packages
+are not required. These local checks do not prove Project catalog or hosted
+release acceptance; the existing retained starter suites keep their current
+fixture/source ownership until the explicit catalog cutover.

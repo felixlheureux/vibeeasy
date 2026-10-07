@@ -84,7 +84,21 @@ corepack pnpm --filter vibeeasy-starter build
 
 Use the actual current `package.json` scripts if names change; do not copy stale commands from historical notes.
 
-Develop and validate the starter in `templates/starter`. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
+Develop the new App authoring source in `templates/app`; `templates/starter` and
+the retained registry artifacts remain the current Project bootstrap source until
+the explicit catalog promotion. Validate the App with
+`corepack pnpm --filter vibeeasy-app typecheck` and
+`corepack pnpm --filter vibeeasy-app build`. Start it with
+`corepack pnpm --filter vibeeasy-app dev` when port 5173 is free; its strict port
+is shared with local dashboard development, so run these separately. The App
+retains `VIBEEASY_D1_PERSIST_PATH`, local `DB`, and the existing migration workflow.
+Its standalone lockfile supports frozen installs outside the monorepo; update it
+with `corepack pnpm install --ignore-workspace --lockfile-only` from `templates/app`
+when dependencies change, then update the root workspace lockfile separately.
+Project bootstrap consumes the selected immutable bundled registry version;
+future versions require a new retained artifact and catalog descriptor. There is
+no GitHub starter mirror or starter sync/publish command, and no publication
+credentials are required.
 
 ## Local PostgreSQL
 

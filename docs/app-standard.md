@@ -1,6 +1,6 @@
 # VibeEasy Application Standard (v1)
 
-This document describes the customer application shape **actually supported today**. The executable source of truth is [`../templates/starter`](../templates/starter). If this document and the starter disagree, treat it as documentation drift and update them together.
+This document describes the customer application shape **actually supported today**. Project creation still selects retained immutable starter artifacts authored from [`../templates/starter`](../templates/starter). The new [`../templates/app`](../templates/app) authoring source is being prepared for a later catalog promotion; it does not change existing or newly created Projects yet. If this document and the sources disagree, treat it as documentation drift and update them together.
 
 ## Goals
 
@@ -36,6 +36,35 @@ There is no separate frontend/backend deployment unit in the v1 starter.
 | Package manager | pnpm 12.5.1 via Corepack; Node.js 24.x for development and builds |
 
 The starter does **not currently standardize** TanStack Router, Tailwind CSS, shadcn/ui, Hono RPC, `@vibeeasy/sdk`, SSR, React Server Components, or a `vibeeasy.config.ts` platform DSL. Those may be added later only when the canonical starter and deployment path actually support them.
+
+## App authoring foundation
+
+`templates/app` preserves the same React/Vite/Cloudflare/Hono/D1/Drizzle runtime,
+strict development port, local D1 persistence, migrations, health, asset routing
+and development-only Working bridge. Its browser entry is `src/client/main.tsx`,
+with composition in `src/client/app/app.tsx`, reusable components under
+`src/client/components/`, and the unchanged server boundary under `src/server/`.
+There is no historical test-only `src/App.tsx` indirection in this source.
+
+Tailwind v4 is integrated through `@tailwindcss/vite`. Source-owned shadcn
+`base-nova` Button/Input primitives use Base UI; Label and the neutral Card surface
+use native HTML. Only the used primitives are retained. `components.json` points
+future component generation at the client aliases and global CSS.
+
+`src/client/styles/theme.css` owns the semantic OKLCH colors, radius and offline
+system font stack; `globals.css` maps those variables to Tailwind utilities.
+Native system appearance selects light/dark tokens, without a runtime theme
+editor. The replaceable geometric mark lives in `components/app-logo.tsx` and
+`public/favicon.svg`. No VibeEasy brand assets or external fonts/images are used.
+These primitives are owned source, not a required visual identity: applications
+can replace tokens, variants and composition without retaining dashboard chrome.
+
+The initial draft surface is local React state, explicitly cleared on reload;
+it does not save to D1 or imply authenticated ownership. The typed full-stack
+reference feature, standalone verification loop, author guidance and immutable
+catalog promotion remain separate tasks under [the App foundation plan](../tasks/272-app-starter-foundation-plan.md).
+The App package declares its own dependencies and standalone frozen lockfile;
+it never imports private monorepo UI or platform packages.
 
 ## Current project structure
 
