@@ -102,6 +102,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
       .values({ workspaceId, userId, role: "owner" });
     await db.insert(schema.projects).values({
       databaseEnabled: true,
+      accountsEnabled: false,
       id,
       workspaceId,
       name: "Lease fixture",
@@ -364,6 +365,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
             },
             branch: "vibeeasy/dev",
             databaseEnabled: true,
+            accountsEnabled: false,
           };
           await expect(
             nativePhase("lease.unknown_ensure", () =>

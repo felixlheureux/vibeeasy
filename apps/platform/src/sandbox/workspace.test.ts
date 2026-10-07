@@ -18,6 +18,7 @@ const spec: WorkspaceSpec = {
     bootstrapAllowed: true,
   },
   databaseEnabled: true,
+  accountsEnabled: false,
   branch: "vibeeasy/dev",
 };
 const checkpointSpec: WorkspaceSpec = {
@@ -80,7 +81,7 @@ function sandbox(prepared?: object) {
       role = null;
       return true;
     }),
-    startRole: vi.fn(async () => {
+    startRole: vi.fn(async (_role: string, input: CommandInput) => {
       events.push("start");
       role = {
         id: "dev",
@@ -89,6 +90,7 @@ function sandbox(prepared?: object) {
         state: "running",
         cwd: PROJECT_DIR,
         command: [...DEV_SERVER_ARGV],
+        runtimeIdentity: input.runtimeIdentity,
       };
       return role;
     }),
@@ -186,6 +188,60 @@ describe("native prepared Project workspace", () => {
       expect.objectContaining({
         env: expect.objectContaining({ VIBEEASY_DASHBOARD_ORIGIN: origin }),
       }),
+    );
+  });
+
+  it("reuses exact auth inputs and restarts before readiness on secret, origin or capability changes", async () => {
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
+      "a".repeat(40),
+    );
+    const runtime = sandbox(marker());
+    const manager = new WorkspaceManager();
+    const auth = {
+      secret: "s".repeat(43),
+      origin: "https://canonical.preview.test",
+      identity: "a".repeat(64),
+    };
+    await manager.ensure(runtime as never, spec, { auth });
+    await manager.ensure(runtime as never, spec, { auth });
+    expect(runtime.startRole).toHaveBeenCalledTimes(1);
+    expect(runtime.startRole.mock.calls[0]?.[1].env).toMatchObject({
+      BETTER_AUTH_SECRET: auth.secret,
+      VIBEEASY_APP_ORIGIN: auth.origin,
+      CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
+    });
+    for (const replacement of [
+      { ...auth, secret: "t".repeat(43), identity: "b".repeat(64) },
+      {
+        ...auth,
+        origin: "https://changed.preview.test",
+        identity: "c".repeat(64),
+      },
+      undefined,
+    ]) {
+      runtime.events.length = 0;
+      await manager.ensure(runtime as never, spec, { auth: replacement });
+      expect(runtime.events.indexOf("stop")).toBeLessThan(
+        runtime.events.indexOf("start"),
+      );
+    }
+    const env = runtime.startRole.mock.lastCall?.[1].env;
+    expect(env).not.toHaveProperty("BETTER_AUTH_SECRET");
+    expect(env).not.toHaveProperty("VIBEEASY_APP_ORIGIN");
+    expect(env).not.toHaveProperty("CLOUDFLARE_INCLUDE_PROCESS_ENV");
+    expect(runtime.writeFile).not.toHaveBeenCalled();
+    for (const [input] of runtime.runCommand.mock.calls) {
+      expect(input.env).not.toHaveProperty("BETTER_AUTH_SECRET");
+    }
+    await runtime.stopRole();
+    await manager.resumeAfterCheckpoint(
+      runtime as never,
+      true,
+      undefined,
+      auth,
+    );
+    expect(runtime.startRole.mock.lastCall?.[1].env.BETTER_AUTH_SECRET).toBe(
+      auth.secret,
     );
   });
 

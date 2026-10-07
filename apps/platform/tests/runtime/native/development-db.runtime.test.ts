@@ -1,8 +1,14 @@
 import { env } from "cloudflare:workers";
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
-import { newUuidV7 } from "@vibeeasy/contracts";
+import {
+  buildPreviewHost,
+  formatProjectId,
+  newUuidV7,
+  parseProjectId,
+} from "@vibeeasy/contracts";
 import { describe, expect, inject, it } from "vitest";
 import { R2DevelopmentDbSnapshotStore } from "../../../src/development-db-snapshots/r2-store.js";
+import { deriveGeneratedAppAuthSecret } from "../../../src/projects/generated-app-auth-secret.js";
 import {
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
@@ -12,6 +18,7 @@ import {
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
 import { SandboxDevelopmentDbImporter } from "../../../src/sandbox/development-db-import.js";
 import { SandboxDevelopmentDbSnapshotRuntime } from "../../../src/sandbox/development-db-snapshots.js";
+import { CloudflareWorkspaceRuntime } from "../../../src/sandbox/ide-runtime.js";
 import { applyLocalD1Migrations } from "../../../src/sandbox/local-d1.js";
 import {
   LOCAL_D1_PERSIST_PATH,
@@ -27,6 +34,7 @@ import {
   leasedNativeSandbox,
   nativeLeaseToken,
 } from "./lease-fixture.js";
+import { nativePhase } from "./phase-fixture.js";
 
 describe("native starter D1 snapshot integration", () => {
   it.each([false, true])(
@@ -40,6 +48,7 @@ describe("native starter D1 snapshot integration", () => {
       const source = {
         branch: "vibeeasy/dev",
         databaseEnabled: databaseUsed,
+        accountsEnabled: false,
         template: {
           versionId: databaseUsed
             ? STARTER_VERSION_ID
@@ -328,3 +337,144 @@ describe("native starter D1 snapshot integration", () => {
     }
   }, 180000);
 });
+
+it("starts Better Auth through the managed Vite/workerd role with exact Working bindings and restarts changed inputs", async () => {
+  const id = newUuidV7();
+  await leasedNativeSandbox(id);
+  const resolve = () => currentNativeSandbox(id);
+  const manager = new WorkspaceManager();
+  const deadline = new OperationDeadline(180000);
+  const source = {
+    branch: "vibeeasy/dev",
+    databaseEnabled: false,
+    accountsEnabled: true,
+    template: {
+      versionId: SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+      sourceRef: SOURCE_ONLY_ACCEPTANCE_REF,
+      bootstrapAllowed: true,
+    },
+  };
+  const config = {
+    ...env,
+    VIBEEASY_APP_AUTH_ROOT_SECRET: "0123456789abcdef0123456789abcdef",
+    PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+    PREVIEW_HOST_PREFIX: "prj-" as const,
+  };
+  const runtime = new CloudflareWorkspaceRuntime(
+    config,
+    () => resolve(),
+    manager,
+  );
+  const command = async (argv: [string, ...string[]]) => {
+    const result = await runCommand(resolve(), argv, {
+      deadline,
+      maxOutputBytes: 8192,
+    });
+    expectCompletedCommandResult(result);
+    return result;
+  };
+  try {
+    await nativePhase("auth fixture preparation", () =>
+      manager.prepare(resolve(), source, { dependencies: true, deadline }),
+    );
+    await resolve().writeSource(
+      `${PROJECT_DIR}/src/server/index.ts`,
+      new TextEncoder().encode(inject("workingAuthWorker")),
+      deadline.deadlineMs,
+    );
+    const ready = await nativePhase("initial auth role readiness", () =>
+      runtime.ensure(id, source),
+    );
+    const origin = `https://${buildPreviewHost(formatProjectId(id), config.PREVIEW_BASE_HOST, config.PREVIEW_HOST_PREFIX)}`;
+    const inspection = await command([
+      "curl",
+      "--silent",
+      "--fail",
+      "http://127.0.0.1:5173/api/inspection",
+    ]);
+    expect(JSON.parse(inspection.stdout)).toEqual({
+      accounts: true,
+      origin,
+      secretLength: 43,
+    });
+    const session = await command([
+      "curl",
+      "--silent",
+      "--fail",
+      "http://127.0.0.1:5173/api/auth/get-session",
+    ]);
+    expect(session.stdout).toBe("null");
+    const secret = await deriveGeneratedAppAuthSecret(
+      config.VIBEEASY_APP_AUTH_ROOT_SECRET,
+      parseProjectId(formatProjectId(id)),
+      "working",
+    );
+    expect(JSON.stringify(ready)).not.toContain(secret);
+    const hex = Array.from(new TextEncoder().encode(secret), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    const scan = await command([
+      "node",
+      "-e",
+      `const fs=require('fs'),key=Buffer.from('${hex}','hex');let total=0;function scan(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){if(['node_modules','.git'].includes(f.name))continue;const path=dir+'/'+f.name;if(f.isDirectory())scan(path);else if(f.isFile()){const size=fs.statSync(path).size;total+=size;if(size>1048576||total>67108864)throw Error('fixture_scan_bound');if(fs.readFileSync(path).includes(key))process.exit(3)}}}scan('/workspace/project');scan('/workspace/.vibeeasy-runtime');if(fs.readFileSync('/workspace/.vibeeasy-prepared.json').includes(key))process.exit(4);`,
+    ]);
+    expect(scan.exit_code).toBe(0);
+    expect(JSON.stringify(await runtime.logs(id))).not.toContain(secret);
+    expect(
+      (
+        await nativePhase("auth warm role reuse", () =>
+          runtime.ensure(id, source),
+        )
+      ).dev_process_id,
+    ).toBe(ready.dev_process_id);
+    const changed = new CloudflareWorkspaceRuntime(
+      {
+        ...config,
+        VIBEEASY_APP_AUTH_ROOT_SECRET:
+          "new-root-0123456789abcdef0123456789abcdef",
+      },
+      () => resolve(),
+      manager,
+    );
+    const replacement = await nativePhase("auth root change readiness", () =>
+      changed.ensure(id, source),
+    );
+    expect(replacement.dev_process_id).not.toBe(ready.dev_process_id);
+    await nativePhase("auth checkpoint quiescence", () =>
+      quiesceDevServer(resolve()),
+    );
+    await nativePhase("auth checkpoint resume readiness", () =>
+      changed.resumeAfterCheckpoint(id, true, deadline, source),
+    );
+    expect(
+      (
+        await command([
+          "curl",
+          "--silent",
+          "--fail",
+          "http://127.0.0.1:5173/api/auth/get-session",
+        ])
+      ).stdout,
+    ).toBe("null");
+    await nativePhase("Accounts removal readiness", () =>
+      runtime.ensure(id, { ...source, accountsEnabled: false }),
+    );
+    expect(
+      JSON.parse(
+        (
+          await command([
+            "curl",
+            "--silent",
+            "--fail",
+            "http://127.0.0.1:5173/api/inspection",
+          ])
+        ).stdout,
+      ),
+    ).toEqual({ accounts: false });
+  } finally {
+    await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
+      purpose: "owned_test_reset",
+      correlationId: crypto.randomUUID(),
+    });
+  }
+}, 180000);

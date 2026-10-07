@@ -1,4 +1,9 @@
 import type { RuntimeConfig } from "@vibeeasy/config";
+import {
+  buildPreviewHost,
+  formatProjectId,
+  parseProjectId,
+} from "@vibeeasy/contracts";
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
@@ -9,6 +14,7 @@ import type {
   WorkspaceSource,
   WorkspaceSourceRuntime,
 } from "../ide/runtime.js";
+import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure } from "./errors.js";
 import {
@@ -16,7 +22,11 @@ import {
   readWorkspaceFile,
   writeWorkspaceFile,
 } from "./files.js";
-import { getDevServerLogs, runCommand } from "./processes.js";
+import {
+  getDevServerLogs,
+  runCommand,
+  type WorkingAppAuth,
+} from "./processes.js";
 import { getProjectSandbox, type ProjectSandboxStub } from "./runtime.js";
 import { type EnsurePhase, WorkspaceManager } from "./workspace.js";
 
@@ -48,6 +58,34 @@ export class CloudflareWorkspaceRuntime
     > = getRuntimeConfig(env),
     private readonly developmentDbRecovery?: DevelopmentDbRecovery,
   ) {}
+
+  private async workingAuth(
+    projectId: string,
+    source: WorkspaceSource,
+  ): Promise<WorkingAppAuth | undefined> {
+    if (!source.accountsEnabled) return undefined;
+    const root = this.env.VIBEEASY_APP_AUTH_ROOT_SECRET;
+    if (!root)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("app_auth_root_missing"),
+      });
+    const internalId = parseProjectId(formatProjectId(projectId));
+    const secret = await deriveGeneratedAppAuthSecret(
+      root,
+      internalId,
+      "working",
+    );
+    const origin = `https://${buildPreviewHost(formatProjectId(internalId), this.env.PREVIEW_BASE_HOST ?? "", this.env.PREVIEW_HOST_PREFIX)}`;
+    // High-entropy key digest detects root changes without persisting the key.
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`working-v1\0${origin}\0${secret}`),
+    );
+    const identity = Array.from(new Uint8Array(digest), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    return { secret, origin, identity };
+  }
 
   private restore(projectId: string) {
     return this.developmentDbRecovery
@@ -116,6 +154,7 @@ export class CloudflareWorkspaceRuntime
 
   async ensure(projectId: string, source: WorkspaceSource) {
     const deadline = this.deadline();
+    const auth = await this.workingAuth(projectId, source);
     let sandbox: ProjectSandboxStub | undefined;
     let phase: EnsurePhase = "container_admission";
     const attempt = 1;
@@ -124,6 +163,7 @@ export class CloudflareWorkspaceRuntime
       sandbox = this.sandbox(projectId);
 
       return await this.workspace.ensure(sandbox, source, {
+        auth,
         deadline,
         restoreDevelopmentDb: this.restore(projectId),
         onPhase: (current) => {
@@ -156,6 +196,7 @@ export class CloudflareWorkspaceRuntime
               this.sandbox(projectId),
               source,
               deadline,
+              auth,
             );
             if (observed.status === "ready") return observed;
           } catch {
@@ -201,15 +242,24 @@ export class CloudflareWorkspaceRuntime
     );
   }
 
-  resumeAfterCheckpoint(
+  async resumeAfterCheckpoint(
     projectId: string,
     wasRunning: boolean,
-    deadline?: IOperationDeadline,
+    deadline: IOperationDeadline | undefined,
+    source: WorkspaceSource,
   ) {
+    if (wasRunning && !source)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("checkpoint_resume_context_missing"),
+      });
+    const auth = wasRunning
+      ? await this.workingAuth(projectId, source)
+      : undefined;
     return this.workspace.resumeAfterCheckpoint(
       this.sandbox(projectId),
       wasRunning,
       deadline,
+      auth,
     );
   }
 

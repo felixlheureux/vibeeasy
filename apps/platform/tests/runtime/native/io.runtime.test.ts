@@ -408,6 +408,59 @@ describe("native bounded Linux I/O", () => {
 });
 
 describe("generation-owned native roles", () => {
+  it("keeps Working auth out of command lines, durable records and logs while ordinary exec has no auth env", () =>
+    owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
+      const secret = "Wub1KlQzk6VNVl0Kn95LdE2j_cGPxfooD0PjGIfAnb4";
+      const intent = input([
+        "node",
+        "-e",
+        "const key=process.env.BETTER_AUTH_SECRET;process.stdout.write(key.slice(0,11));require('http').createServer((q,r)=>{if(q.url==='/finish'){process.stdout.write(key.slice(11));process.stderr.write(key)}r.end(JSON.stringify({auth:!!key,origin:process.env.VIBEEASY_APP_ORIGIN}))}).listen(5173,'0.0.0.0')",
+      ]);
+      intent.env.BETTER_AUTH_SECRET = secret;
+      intent.env.VIBEEASY_APP_ORIGIN =
+        "https://prj-01k5dpy000e008000000000004.preview.vibeeasy.dev";
+      intent.runtimeIdentity = "a".repeat(64);
+      const role = await stub.startRole("dev", intent);
+      expect(JSON.stringify(role)).not.toContain(secret);
+      expect(role.runtimeIdentity).toBe(intent.runtimeIdentity);
+      await expect
+        .poll(
+          async () =>
+            (
+              await command(stub, [
+                "curl",
+                "--silent",
+                "http://127.0.0.1:5173/",
+              ])
+            ).stdout,
+        )
+        .toBe(
+          JSON.stringify({
+            auth: true,
+            origin: intent.env.VIBEEASY_APP_ORIGIN,
+          }),
+        );
+      expect((await stub.roleLogs("dev", 4096)).stdout).toBe("");
+      await command(stub, ["curl", "--silent", "http://127.0.0.1:5173/finish"]);
+      const logs = await stub.roleLogs("dev", 4096);
+      expect(logs.stdout).toBe("[REDACTED]");
+      expect(logs.stderr).toBe("[REDACTED]");
+      expect(JSON.stringify(await stub.inspectRole("dev"))).not.toContain(
+        secret,
+      );
+      const scan = await command(stub, [
+        "node",
+        "-e",
+        "const fs=require('fs');const secret=Buffer.from('577562314b6c517a6b36564e566c304b6e39354c6445326a5f63475078666f6f4430506a474966416e6234','hex');for(const pid of fs.readdirSync('/proc').filter(p=>/^\\d+$/.test(p))){try{const cmd=fs.readFileSync('/proc/'+pid+'/cmdline');if(cmd.includes(secret))process.exit(2);if(cmd.includes('process-supervisor.mjs')&&fs.readFileSync('/proc/'+pid+'/environ').includes('BETTER_AUTH_SECRET='))process.exit(4)}catch(e){if(!['ENOENT','ESRCH'].includes(e.code))throw e}}function scan(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){const path=dir+'/'+f.name;if(f.isDirectory())scan(path);else if(f.isFile()&&fs.readFileSync(path).includes(secret))process.exit(3)}}scan('/workspace/.vibeeasy-runtime');process.stdout.write(String(process.env.BETTER_AUTH_SECRET)+'|'+String(process.env.VIBEEASY_APP_ORIGIN));",
+      ]);
+      expect(scan).toMatchObject({
+        exit_code: 0,
+        stdout: "undefined|undefined",
+      });
+      await stub.stopRole("dev", Date.now() + 10000, role.id);
+    }));
+
   it("does not wake compute for inspection/logs/shutdown", () =>
     owned(async (stub) => {
       expect(await stub.inspectRole("dev")).toBeNull();

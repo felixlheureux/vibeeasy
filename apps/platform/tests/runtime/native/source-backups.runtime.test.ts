@@ -326,6 +326,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           const source = {
             branch: "vibeeasy/dev",
             databaseEnabled: true,
+            accountsEnabled: false,
             template: {
               versionId: STARTER_VERSION_ID,
               sourceRef: STARTER_SOURCE_REF,
@@ -558,6 +559,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           {
             branch: "vibeeasy/dev",
             databaseEnabled: true,
+            accountsEnabled: false,
             template: {
               versionId: STARTER_VERSION_ID,
               sourceRef: STARTER_SOURCE_REF,
@@ -1177,6 +1179,7 @@ describe("immutable template bootstrap with real native Git", () => {
   const source = {
     branch: "vibeeasy/dev",
     databaseEnabled: true,
+    accountsEnabled: false,
     template: {
       versionId: STARTER_VERSION_ID,
       sourceRef: STARTER_SOURCE_REF,

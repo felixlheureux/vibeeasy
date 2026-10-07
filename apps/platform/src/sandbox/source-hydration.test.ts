@@ -9,6 +9,7 @@ import { GitManager } from "./git.js";
 const sha = "a".repeat(40);
 const source: WorkspaceSource = {
   databaseEnabled: true,
+  accountsEnabled: false,
   branch: "vibeeasy/dev",
   template: {
     versionId: STARTER_VERSION_ID,

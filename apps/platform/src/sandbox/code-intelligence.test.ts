@@ -37,6 +37,7 @@ const source = {
     bootstrapAllowed: true,
   },
   databaseEnabled: true,
+  accountsEnabled: false,
   branch: "vibeeasy/dev",
 };
 const result = {

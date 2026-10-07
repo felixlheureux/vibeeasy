@@ -202,8 +202,20 @@ activation changes and creation replay never recopy capability. Accounts has
 no beta enable API/tool and is currently internal metadata. The shared internal
 auth-secret primitive derives stable, distinct Working/Live secrets from one
 Platform-only root and canonical internal Project identity, without persistence
-or public projection. Runtime injection and App authentication source remain
-separate follow-up work.
+or public projection. The IDE runtime derives Working inputs from current
+Project capability after authorization/admission. Only the managed dev role
+receives `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` constructed
+with the canonical preview host helper; request hosts and dashboard origins
+cannot select it. Ordinary exec/install/migration/semantic roles receive neither.
+A private opaque role identity detects capability, root or origin changes:
+ensure stops the old role before launch/readiness, and lost-response inspection
+must match the same identity. Checkpoint resumption uses the same derivation.
+Native launch helpers transfer the key through bounded stdin pipes, never env, argv or records;
+managed output redacts literal key bytes across chunks before bounded log files.
+The root stays outside the container. Same-container root commands and customer
+code are not isolated from their own App runtime: this prevents automatic secret
+projection and accidental literal logging, not deliberate encoded exfiltration.
+Live injection and the retained App authentication source remain follow-up work.
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
 is copied from the selected immutable `project_template_versions.database_enabled`

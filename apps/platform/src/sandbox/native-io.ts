@@ -26,6 +26,7 @@ export interface CommandInput {
   env: Record<string, string>;
   deadlineMs: number;
   maxOutputBytes: number;
+  runtimeIdentity?: string;
 }
 export const commandResultSchema = z.object({
   exit_code: z.number().int(),
@@ -49,6 +50,7 @@ export interface RoleRecord {
   state: "running" | "exited";
   cwd: string;
   command: string[];
+  runtimeIdentity?: string;
 }
 export interface RoleLogs {
   process_id: string | null;
@@ -113,6 +115,8 @@ export interface SandboxIo {
 }
 export function validateCommand(input: CommandInput) {
   if (
+    (input.runtimeIdentity !== undefined &&
+      !/^[a-f0-9]{64}$/.test(input.runtimeIdentity)) ||
     !Array.isArray(input.argv) ||
     !input.argv.length ||
     input.argv.some((arg) => typeof arg !== "string" || arg.includes("\0")) ||

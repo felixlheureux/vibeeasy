@@ -60,6 +60,12 @@ export function getDevServerStartupEvidence(error: Error) {
   return startupEvidence.get(error);
 }
 
+/** Internal, transient launch inputs. Never a public result or prepared marker. */
+export interface WorkingAppAuth {
+  secret: string;
+  origin: string;
+  identity: string;
+}
 export type ExecResult = CommandResult;
 
 /** Exit status/output are authoritative only after all owned work has settled. */
@@ -202,6 +208,7 @@ export async function startDevServer(
   options?: {
     timeoutMs?: number | undefined;
     dashboardOrigin?: string | undefined;
+    auth?: WorkingAppAuth;
   },
 ): Promise<{ processId: string; port: number }> {
   const started = Date.now();
@@ -216,12 +223,20 @@ export async function startDevServer(
         NODE_ENV: "development",
         PORT: String(DEV_SERVER_PORT),
         VIBEEASY_D1_PERSIST_PATH: LOCAL_D1_PERSIST_PATH,
+        ...(options?.auth
+          ? {
+              BETTER_AUTH_SECRET: options.auth.secret,
+              VIBEEASY_APP_ORIGIN: options.auth.origin,
+              CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
+            }
+          : {}),
         ...(options?.dashboardOrigin
           ? { VIBEEASY_DASHBOARD_ORIGIN: options.dashboardOrigin }
           : {}),
       }),
       deadlineMs,
       maxOutputBytes: MAX_OUTPUT_BYTES,
+      runtimeIdentity: options?.auth?.identity,
     });
   } catch (cause) {
     // No returned identity means startup ownership is uncertain. Retain it for

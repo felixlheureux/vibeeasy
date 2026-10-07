@@ -18,6 +18,7 @@ import {
   requireCommandCompletion,
   runCommand,
   startDevServer,
+  type WorkingAppAuth,
   waitForRolePort,
 } from "./processes.js";
 
@@ -439,6 +440,7 @@ export class WorkspaceManager {
     spec: WorkspaceSpec,
     options: {
       deadline?: IOperationDeadline;
+      auth?: WorkingAppAuth;
       onPhase?: (phase: EnsurePhase) => void;
       restoreDevelopmentDb?: (
         remoteSha: string,
@@ -463,7 +465,16 @@ export class WorkspaceManager {
 
     const tDevStart = Date.now();
     options.onPhase?.("dev_server_readiness");
-    const devProc = await findDevServerProcess(sandbox, deadline.deadlineMs);
+    let devProc = await findDevServerProcess(sandbox, deadline.deadlineMs);
+    if (devProc && devProc.runtimeIdentity !== options.auth?.identity) {
+      await quiesceDevServer(
+        sandbox,
+        deadline.remainingMs(
+          this.runtimeConfig.workspace.devServerReadyTimeoutMs,
+        ),
+      );
+      devProc = null;
+    }
     let devServerReadyMs = 0;
     let devProcessId: string | null = null;
     let devProcessPid: number | null = null;
@@ -476,6 +487,7 @@ export class WorkspaceManager {
       );
       const launch = await startDevServer(sandbox, {
         dashboardOrigin: this.dashboardOrigin,
+        auth: options.auth,
         timeoutMs: readyTimeoutMs,
       });
       const running = await findDevServerProcess(sandbox, deadline.deadlineMs);
@@ -536,6 +548,7 @@ export class WorkspaceManager {
       Pick<import("./project-sandbox.js").ProjectSandbox, "observePrepared">,
     spec: WorkspaceSpec,
     deadline: IOperationDeadline,
+    auth?: WorkingAppAuth,
   ): Promise<WorkspaceStatusResult> {
     const bytes = await sandbox.observePrepared(deadline.deadlineMs);
     if (!bytes)
@@ -556,6 +569,11 @@ export class WorkspaceManager {
     )
       throw new VibeEasyError("workspace.outcome_unknown", {
         cause: new Error("prepared_observation_incoherent"),
+      });
+    const role = await findDevServerProcess(sandbox, deadline.deadlineMs);
+    if (!role || role.runtimeIdentity !== auth?.identity)
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("dev_runtime_identity_mismatch"),
       });
     const state = await this.inspect(sandbox, spec.branch, deadline.deadlineMs);
     const generation = await sandbox.inspectGeneration(deadline.deadlineMs);
@@ -671,9 +689,11 @@ export class WorkspaceManager {
     sandbox: WorkspaceSandbox,
     wasRunning: boolean,
     deadline?: IOperationDeadline,
+    auth?: WorkingAppAuth,
   ) {
     if (wasRunning)
       await startDevServer(sandbox, {
+        auth,
         dashboardOrigin: this.dashboardOrigin,
         timeoutMs:
           deadline?.remainingMs(

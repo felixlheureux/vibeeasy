@@ -1,6 +1,12 @@
 import { resolveRuntimeConfig } from "@vibeeasy/config";
+import {
+  buildPreviewHost,
+  formatProjectId,
+  parseProjectId,
+} from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { getDiagnosticContext } from "../errors.js";
+import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
 import { CloudflareWorkspaceComputeControl } from "./runtime.js";
 
@@ -11,6 +17,7 @@ const source = {
     bootstrapAllowed: true,
   },
   databaseEnabled: true,
+  accountsEnabled: false,
   branch: "vibeeasy/dev",
 };
 
@@ -182,5 +189,119 @@ describe("native workspace reconciliation", () => {
     await control.destroy(id, reason);
     expect(getByName).toHaveBeenCalledExactlyOnceWith(id);
     expect(destroyCompute).toHaveBeenCalledExactlyOnceWith(reason);
+  });
+});
+
+describe("Working App auth composition", () => {
+  const id = "01995b6f-0000-7000-8000-000000000004";
+  const root = "0123456789abcdef0123456789abcdef";
+  const env = {
+    VIBEEASY_APP_AUTH_ROOT_SECRET: root,
+    PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
+    PREVIEW_HOST_PREFIX: "prj-",
+  };
+  it("derives exact Project/Working inputs, preserves checkpoint resumption and changes opaque identity with root/origin", async () => {
+    const ensure = vi.fn(async () => ({ status: "ready" }));
+    const resumeAfterCheckpoint = vi.fn();
+    const workspace = { ensure, resumeAfterCheckpoint };
+    const runtime = new CloudflareWorkspaceRuntime(
+      env as never,
+      (() => ({})) as never,
+      workspace as never,
+    );
+    const enabled = { ...source, accountsEnabled: true };
+    await runtime.ensure(id, enabled);
+    const auth = (
+      ensure.mock.calls[0] as unknown as [
+        unknown,
+        unknown,
+        { auth: { secret: string; origin: string; identity: string } },
+      ]
+    )[2].auth;
+    expect(auth.secret).toBe(
+      await deriveGeneratedAppAuthSecret(
+        root,
+        parseProjectId(formatProjectId(id)),
+        "working",
+      ),
+    );
+    expect(auth.origin).toBe(
+      `https://${buildPreviewHost(formatProjectId(id), env.PREVIEW_BASE_HOST, "prj-")}`,
+    );
+    expect(auth.identity).toMatch(/^[a-f0-9]{64}$/);
+    expect(auth.identity).not.toContain(auth.secret);
+    await runtime.resumeAfterCheckpoint(id, true, undefined, enabled);
+    expect(resumeAfterCheckpoint).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      undefined,
+      auth,
+    );
+    for (const change of [
+      { VIBEEASY_APP_AUTH_ROOT_SECRET: `${root}new` },
+      { PREVIEW_BASE_HOST: "preview.other.test" },
+    ]) {
+      const other = new CloudflareWorkspaceRuntime(
+        { ...env, ...change } as never,
+        (() => ({})) as never,
+        workspace as never,
+      );
+      await other.ensure(id, enabled);
+      const latest = (
+        ensure.mock.lastCall as unknown as [
+          unknown,
+          unknown,
+          { auth: { identity: string } },
+        ]
+      )[2].auth;
+      expect(latest.identity).not.toBe(auth.identity);
+    }
+  });
+  it("requires configured root before touching Sandbox and omits auth for disabled Projects", async () => {
+    const resolve = vi.fn(() => ({}));
+    const ensure = vi.fn(async () => ({ status: "ready" }));
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      resolve as never,
+      { ensure } as never,
+    );
+    await expect(
+      runtime.ensure(id, { ...source, accountsEnabled: true }),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    await expect(
+      runtime.resumeAfterCheckpoint(id, true, undefined, {
+        ...source,
+        accountsEnabled: true,
+      }),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(resolve).not.toHaveBeenCalled();
+    await runtime.ensure(id, source);
+    expect(ensure).toHaveBeenCalledWith(
+      expect.anything(),
+      source,
+      expect.objectContaining({ auth: undefined }),
+    );
+  });
+  it("does not derive/inject auth into arbitrary workspace.exec", async () => {
+    const runCommand = vi.fn(async () => ({
+      kind: "result",
+      exit_code: 0,
+      stdout: "",
+      stderr: "",
+      timed_out: false,
+      truncated: false,
+      execution_outcome: "completed",
+    }));
+    const runtime = new CloudflareWorkspaceRuntime(
+      env as never,
+      (() => ({ runCommand })) as never,
+      { prepare: vi.fn() } as never,
+    );
+    await runtime.exec(id, { ...source, accountsEnabled: true }, ["env"]);
+    const input = (
+      runCommand.mock.calls[0] as unknown as [{ env: Record<string, string> }]
+    )[0];
+    expect(input.env).not.toHaveProperty("BETTER_AUTH_SECRET");
+    expect(input.env).not.toHaveProperty("VIBEEASY_APP_ORIGIN");
   });
 });

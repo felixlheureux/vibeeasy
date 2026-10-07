@@ -18,6 +18,7 @@ export class WorkspaceSourceService {
         versionId: schema.projectTemplateVersions.id,
         sourceRef: schema.projectTemplateVersions.sourceRef,
         databaseEnabled: schema.projects.databaseEnabled,
+        accountsEnabled: schema.projects.accountsEnabled,
       })
       .from(schema.projects)
       .innerJoin(
@@ -33,6 +34,7 @@ export class WorkspaceSourceService {
     return {
       branch: "vibeeasy/dev",
       databaseEnabled: selected.databaseEnabled,
+      accountsEnabled: selected.accountsEnabled,
       template: {
         versionId: selected.versionId,
         sourceRef: selected.sourceRef,

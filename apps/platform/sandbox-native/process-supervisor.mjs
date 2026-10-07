@@ -7,6 +7,25 @@ import { supervisorAlive as observeSupervisor } from "./process-identity.mjs";
 
 const [mode, encoded] = process.argv.slice(2);
 const input = JSON.parse(encoded);
+// Only the managed child receives auth env. Finite launch helpers carry exactly
+// one derived key through private pipes, never argv, env or durable records.
+let authSecret;
+async function readAuthSecret() {
+  if (!input.authSecretFromStdin) return;
+  if (
+    !["start", "locked-start", "role-run"].includes(mode) ||
+    input.role !== "dev"
+  )
+    throw Error("invalid_auth_transfer");
+  let value = "";
+  for await (const bytes of process.stdin) {
+    value += bytes.toString("utf8");
+    if (value.length > 43) throw Error("invalid_auth_transfer");
+  }
+  if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw Error("invalid_auth_transfer");
+  authSecret = value;
+  input.env = { ...input.env, BETTER_AUTH_SECRET: value };
+}
 const ROOT = "/workspace/.vibeeasy-runtime";
 function readTail(path, limit, onClip = () => {}) {
   let fd;
@@ -211,6 +230,37 @@ async function supervise(config, dir) {
       if (kept.length !== data.length) truncated = true;
     }
   }
+  // Redact before the bounded rolling files, including split writes. Each pipe
+  // retains at most key.length-1 bytes; ordinary output drains immediately.
+  const key = config.env.BETTER_AUTH_SECRET
+    ? Buffer.from(config.env.BETTER_AUTH_SECRET)
+    : null;
+  const pending = { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+  function redact(kind, data, final = false) {
+    if (!key) return data;
+    let bytes = Buffer.concat([pending[kind], data]);
+    let offset = 0;
+    const safe = [];
+    for (;;) {
+      const match = bytes.indexOf(key, offset);
+      if (match < 0) break;
+      safe.push(bytes.subarray(offset, match), Buffer.from("[REDACTED]"));
+      offset = match + key.length;
+    }
+    bytes = bytes.subarray(offset);
+    let held = 0;
+    if (!final) {
+      for (let n = Math.min(bytes.length, key.length - 1); n > 0; n--) {
+        if (bytes.subarray(bytes.length - n).equals(key.subarray(0, n))) {
+          held = n;
+          break;
+        }
+      }
+    }
+    pending[kind] = Buffer.from(bytes.subarray(bytes.length - held));
+    safe.push(bytes.subarray(0, bytes.length - held));
+    return Buffer.concat(safe);
+  }
   child.stdout.on("error", () => {
     streamError = true;
   });
@@ -219,7 +269,7 @@ async function supervise(config, dir) {
   });
   const drain = (kind, data) => {
     try {
-      consume(kind, data);
+      consume(kind, key ? redact(kind, data) : data);
     } catch {
       streamError = true;
       stop = true;
@@ -228,6 +278,17 @@ async function supervise(config, dir) {
   };
   child.stdout.on("data", (data) => drain("stdout", data));
   child.stderr.on("data", (data) => drain("stderr", data));
+  if (key)
+    for (const kind of ["stdout", "stderr"])
+      child[kind].on("end", () => {
+        try {
+          consume(kind, redact(kind, Buffer.alloc(0), true));
+        } catch {
+          streamError = true;
+          stop = true;
+          signal(child.pid, "SIGTERM");
+        }
+      });
   await new Promise((resolve) => {
     child.once("spawn", resolve);
     child.once("error", resolve);
@@ -249,6 +310,9 @@ async function supervise(config, dir) {
     supervisorBirth: stat(process.pid).birth,
     argv: config.argv,
     cwd: config.cwd,
+    ...(config.runtimeIdentity
+      ? { runtimeIdentity: config.runtimeIdentity }
+      : {}),
   };
   if (dir) {
     fs.writeFileSync(`${dir}/record.tmp`, JSON.stringify(record));
@@ -322,6 +386,7 @@ async function supervise(config, dir) {
   else emit(result);
 }
 try {
+  if (input.authSecretFromStdin) await readAuthSecret();
   if (mode === "start" || mode === "stop") {
     const dir = rolePath();
     fs.mkdirSync(`${ROOT}/${input.generation}`, { recursive: true });
@@ -342,8 +407,9 @@ try {
         `locked-${mode}`,
         encoded,
       ],
-      { stdio: "inherit" },
+      { stdio: authSecret ? ["pipe", "inherit", "inherit"] : "inherit" },
     );
+    if (authSecret) lock.stdin.end(authSecret);
     process.exitCode = await new Promise((resolve, reject) => {
       lock.once("error", reject);
       lock.once("exit", (code) => resolve(code ?? 70));
@@ -397,16 +463,19 @@ try {
       }
       if (Date.now() >= input.deadlineMs)
         throw Error("role_deadline_exhausted");
+      const supervisorEnv = { ...input.env };
+      delete supervisorEnv.BETTER_AUTH_SECRET;
       const child = spawn(
         process.execPath,
         [fileURLToPath(import.meta.url), "role-run", encoded],
         {
           cwd: "/workspace",
-          env: input.env,
+          env: supervisorEnv,
           detached: true,
-          stdio: ["ignore", "ignore", "ignore", "ipc"],
+          stdio: [authSecret ? "pipe" : "ignore", "ignore", "ignore", "ipc"],
         },
       );
+      if (authSecret) child.stdin.end(authSecret);
       await new Promise((resolve, reject) => {
         const timer = setTimeout(
           () => {

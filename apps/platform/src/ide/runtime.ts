@@ -15,6 +15,7 @@ export interface DevelopmentDbRecovery {
 export type WorkspaceSource = {
   branch: string;
   databaseEnabled: boolean;
+  accountsEnabled: boolean;
   template: {
     versionId: string;
     sourceRef: string;
@@ -55,7 +56,8 @@ export interface WorkspaceRuntime {
   resumeAfterCheckpoint(
     projectId: string,
     wasRunning: boolean,
-    deadline?: IOperationDeadline,
+    deadline: IOperationDeadline | undefined,
+    source: WorkspaceSource,
   ): Promise<void>;
   exec(
     projectId: string,

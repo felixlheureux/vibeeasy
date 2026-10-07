@@ -965,6 +965,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       record.state !== "running" ||
       record.generation !== generation ||
       record.cwd !== input.cwd ||
+      record.runtimeIdentity !== input.runtimeIdentity ||
       record.command.join("\0") !== input.argv.join("\0")
     )
       throw new Error("Managed role generation or command mismatch");

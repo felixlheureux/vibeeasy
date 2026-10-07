@@ -20,6 +20,10 @@ export const roleSchema = z.object({
   state: z.enum(["running", "exited"]),
   cwd: z.string(),
   argv: z.array(z.string()),
+  runtimeIdentity: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 export function roleRecord(
   value: unknown,
@@ -35,6 +39,9 @@ export function roleRecord(
     state: record.state,
     cwd: record.cwd,
     command: record.argv,
+    ...(record.runtimeIdentity
+      ? { runtimeIdentity: record.runtimeIdentity }
+      : {}),
   };
 }
 export function commandReply(value: unknown, maxBytes: number): CommandReply {
@@ -61,16 +68,42 @@ export async function supervisedJson(
   return withNativeDeadline(deadlineMs, async (signal) => {
     const cleanup = new AbortController();
     const operation = AbortSignal.any([signal, cleanup.signal]);
+    // Auth material never enters command lines or durable role records. Only
+    // the managed dev child receives it as env; launch helpers use bounded pipes.
+    const launch = input as { env?: Record<string, string>; role?: string };
+    const secret =
+      mode === "start" && launch.role === "dev"
+        ? launch.env?.BETTER_AUTH_SECRET
+        : undefined;
+    const serialized = secret
+      ? { ...input, env: { ...launch.env }, authSecretFromStdin: true }
+      : input;
+    if (secret) delete (serialized as typeof launch).env?.BETTER_AUTH_SECRET;
     const process = await execNative(
       container,
-      ["node", SUPERVISOR, mode, JSON.stringify(input)],
+      ["node", SUPERVISOR, mode, JSON.stringify(serialized)],
       {
         cwd: "/workspace",
         env: executionEnvironment(),
+        ...(secret ? { stdin: "pipe" as const } : {}),
         signal: operation,
       },
     );
     try {
+      if (secret) {
+        if (!process.stdin) throw new Error("Native auth pipe missing");
+        const writer = process.stdin.getWriter();
+        try {
+          await waitForNative(
+            writer.write(new TextEncoder().encode(secret)),
+            operation,
+          );
+          await waitForNative(writer.close(), operation);
+        } finally {
+          void writer.abort().catch(() => {});
+          writer.releaseLock();
+        }
+      }
       const [stdout, stderr, code] = await Promise.all([
         boundedBytes(process.stdout, maxBytes, operation),
         boundedBytes(process.stderr, 4096, operation),

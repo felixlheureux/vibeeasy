@@ -182,6 +182,7 @@ export async function assertSemanticRestart(stub: Stub, id: string) {
         },
         branch: "vibeeasy/dev",
         databaseEnabled: true,
+        accountsEnabled: false,
       },
       "index.ts",
       2,

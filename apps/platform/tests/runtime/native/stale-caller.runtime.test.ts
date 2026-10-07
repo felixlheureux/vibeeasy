@@ -305,6 +305,7 @@ it("serializes late source capture and PostgreSQL finalization, including a comm
     });
     await db.insert(schema.projects).values({
       databaseEnabled: true,
+      accountsEnabled: false,
       id,
       workspaceId,
       name: "Fence fixture",

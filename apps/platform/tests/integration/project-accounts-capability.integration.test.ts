@@ -14,6 +14,7 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
+import { WorkspaceSourceService } from "../../src/ide/workspace-source.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_VERSION_ID,
@@ -122,6 +123,13 @@ it("backfills old Projects false and copies immutable Accounts capability only o
       .from(schema.projects)
       .where(eq(schema.projects.id, parseProjectId(starter.id)));
     expect(starterRow?.accountsEnabled).toBe(false);
+    const sources = new WorkspaceSourceService(db);
+    expect(
+      (await sources.template(parseProjectId(created.id))).accountsEnabled,
+    ).toBe(true);
+    expect(
+      (await sources.template(parseProjectId(starter.id))).accountsEnabled,
+    ).toBe(false);
     // Catalog pointer changes cannot recopy capability onto an admitted Project.
     await db
       .update(schema.projectTemplates)

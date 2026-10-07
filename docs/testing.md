@@ -980,3 +980,17 @@ This uses the same browser review as the broad local dashboard smoke, with its
 own admitted account and exact receipt-owned Project/Workspace cleanup. Run the
 focused journey without simultaneous UI edits, then stop the local launcher
 before the deterministic gate uses its port.
+
+
+### Working App auth runtime proof
+
+The native foundation lane bundles the repository-pinned Better Auth into a
+synthetic Worker fixture and runs it through the real managed Vite/workerd dev
+role. It proves process-env-to-Worker bindings, exact origin, warm reuse,
+root-change restart, checkpoint resumption and capability removal. This fixture
+uses Better Auth's memory adapter solely to exercise runtime initialization and
+session ingress; generated App D1/users/source acceptance belongs to the App
+authentication tasks. Separate native I/O proof checks split-write literal secret
+redaction before logs, secret-free process command lines/durable role records,
+and omission from ordinary exec env. Fixture output contains synthetic data only,
+and existing receipt-owned Docker cleanup remains mandatory.
