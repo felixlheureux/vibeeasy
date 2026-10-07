@@ -3,7 +3,7 @@
 **Status:** Queued — execute after Tasks 289–290.
 **Priority:** P0
 **Parent:** [286 — Basic, Website, and Game Starter Expansion Plan](286-starter-family-expansion-plan.md)
-**Depends on:** optional DB foundation, Astro build profile, canonical public site-origin build coordinate.
+**Depends on:** optional DB foundation, App authentication Tasks 303–310, [311 — Database Capability Recipe Standard](311-database-capability-recipe-standard.md), Astro build profile, and canonical public site-origin build coordinate.
 **Successor:** [292 — Website Template Catalog and SEO/Working/Live Acceptance](292-website-template-catalog-acceptance.md)
 
 ## Task-size gate
@@ -181,14 +181,14 @@ README must explain:
 simple non-persistent contact method can remain static
 server-side form validation can use an Astro endpoint
 persistent form submissions/shared records require enabling Project database capability first
-then add canonical DB binding/schema/migrations through normal source edits
+then follow `docs/database.md` and add the canonical DB binding/schema/migrations through normal source edits
 ```
 
 Do not ship a form that pretends success without storing/sending anything.
 
 Do not enable DB merely because many websites eventually have forms.
 
-During implementation, research current @astrojs/cloudflare runtime binding access and document the exact supported pattern for a future DB-backed endpoint without adding dormant DB code.
+During implementation, follow Task 311's locked Astro recipe: `docs/database.md` must use server-only Astro code with `import { env } from "cloudflare:workers"` and `drizzle(env.DB)`, and must explicitly reject the obsolete `Astro.locals.runtime.env` pattern. Do not add dormant DB code.
 
 ## Dev/runtime contract
 Generated Website must support VibeEasy development expectations:
@@ -232,7 +232,19 @@ no unexpected client hydration for static baseline
 
 Do not install Playwright inside every generated Website solely for this task.
 
-## README / AGENTS
+## README / AGENTS / database recipe
+
+Task 311 is authoritative.
+
+This starter MUST ship:
+```text
+docs/database.md
+```
+
+The guide must contain all Task-311 mandatory sections, including Astro-specific Cloudflare binding access, exact Drizzle package pins, canonical DB binding/config, migration workflow, Working/Live ownership, and verification checklist.
+
+AGENTS.md MUST contain the concise Task-311 `## Database capability` section and point to `docs/database.md`. README links to the guide but does not duplicate it.
+
 README covers:
 ```text
 static-first mental model
@@ -258,7 +270,9 @@ AGENTS stays short and tells agents to preserve static-first behavior unless a f
 - [ ] robots/favicon/replaceable OG asset exist;
 - [ ] local image pipeline follows current Astro guidance;
 - [ ] no fake form/persistence exists;
-- [ ] README explains optional DB path for future persisted forms;
+- [ ] `docs/database.md` conforms to Task 311 exactly for Astro/Cloudflare;
+- [ ] AGENTS.md contains the short Task-311 Database capability section;
+- [ ] README links to `docs/database.md` for future persisted forms;
 - [ ] pnpm check passes standalone;
 - [ ] root deterministic gate passes.
 
