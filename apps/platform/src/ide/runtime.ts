@@ -49,6 +49,8 @@ export interface WorkspaceRuntime {
     source: WorkspaceSource,
     message?: string,
     deadline?: IOperationDeadline,
+    /** Resolve exact durable recovery source only if local preparation is absent. */
+    recoverSource?: () => Promise<WorkspaceSource>,
   ): Promise<{ commitSha: string; wasRunning: boolean; databaseUsed: boolean }>;
   resumeAfterCheckpoint(
     projectId: string,

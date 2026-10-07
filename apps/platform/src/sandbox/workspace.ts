@@ -606,6 +606,7 @@ export class WorkspaceManager {
       remoteSha: string,
       deadline?: IOperationDeadline,
     ) => Promise<void>,
+    recoverSource?: () => Promise<WorkspaceSpec>,
   ) {
     deadline?.ensureHeadroom();
     const wasRunning = await quiesceDevServer(
@@ -614,7 +615,8 @@ export class WorkspaceManager {
         this.runtimeConfig.workspace.devServerReadyTimeoutMs,
       ) ?? this.runtimeConfig.workspace.devServerReadyTimeoutMs,
     );
-    // Checkpoint consumes prepared local source.
+    // Warm capture consumes local source; only absent preparation may select
+    // exact durable recovery. Invalid/incompatible markers still fail closed.
     if (
       !(await this.preparedState(
         sandbox,
@@ -622,10 +624,16 @@ export class WorkspaceManager {
         deadline?.deadlineMs ??
           Date.now() + this.runtimeConfig.operations.checkpointTimeoutMs,
       ))
-    )
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("checkpoint_source_not_prepared"),
-      });
+    ) {
+      if (
+        !recoverSource ||
+        (await sandbox.exists(PROJECT_DIR, deadline?.deadlineMs)).exists
+      )
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("checkpoint_source_not_prepared"),
+        });
+      source = await recoverSource();
+    }
     try {
       await sandbox.stopRole(
         "semantic",

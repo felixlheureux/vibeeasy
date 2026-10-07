@@ -916,6 +916,47 @@ receipt-owned cleanup establish binding absence/persistence separately from loca
 proof. These fixtures do not deploy Platform or migrate shared development state.
 
 
+## Optional database hosted lifecycle proof
+
+Cold manual checkpoint recovery has focused workspace tests, real PostgreSQL
+pair-selection/reconciliation tests and native Docker-backed source-only/D1
+tests in `development-db.runtime.test.ts`. The native cases save source and
+optional SQL, physically destroy compute, then call checkpoint preparation
+without `ensure`, proving saved source/data survive and unsaved changes do not.
+Warm and incompatible state cannot select the cold recovery capability.
+
+Run the explicit development-target acceptance with:
+
+```bash
+corepack pnpm test:cloud tests/cloud/optional-database.cloud.test.ts --silent=false --reporter=verbose
+```
+
+Apply the existing additive migrations 0013–0015 and publish matching development
+Platform/dashboard code first. The suite uses the normal non-production preflight,
+OAuth/MCP client and receipt-owned release cleanup. Its source-only immutable
+artifact is based on retained starter v1 without DB bindings or migrations; only
+fixture-owned catalog rows are registered for the run, without replacing catalog
+defaults or bypassing public Project admission. Concurrent/stale fixture catalog
+ownership fails preflight instead of adopting/removing another run's rows.
+
+One Project proves source-only save and exact physical recovery, skipped release
+phases, absent PostgreSQL snapshot/database records, bounded Project-prefix R2
+absence, provider D1 absence and exact candidate binding absence. Public MCP
+enablement leaves source and provider state unchanged; real dashboard Settings
+reflects Off then On after inspection. Ordinary source tools add canonical DB
+config/migrations/API before local data capture and physical paired restoration.
+Live releases prove lazy persistent D1 creation, development/production data
+separation, D1 reuse, and retention after a later DB-less release. A fresh default
+App v1 proves DB-backed save/release and browser Notes persistence in a separate
+test. Reproduce that regression after verified owned cleanup with
+`-t 'fresh App v1 DB-backed regression'`; both tests must pass for full acceptance.
+
+Read-only condition polling uses existing release/convergence deadlines. Failure
+phase evidence precedes cleanup; unknown mutations are not replayed. Cleanup
+requires settled Workflows and exact candidate/database receipts before removing
+durable ownership, then removes catalog rows and the admitted account. Failure
+or missing prerequisites is not a pass. This suite is excluded from ordinary check.
+
 ## Project Database Settings proof
 
 Focused dashboard UI/BFF tests cover Off/On, pending duplicate blocking, scoped

@@ -20,7 +20,10 @@ import { DeploymentIntentService } from "../../src/deployments/intent.js";
 import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
 import type { SnapshotObject } from "../../src/development-db-snapshots/types.js";
 import type { SourceBackupReceipt } from "../../src/development-source-backups/record.js";
-import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
+import {
+  DevelopmentSourceBackupService,
+  sourceBackupRecord,
+} from "../../src/development-source-backups/service.js";
 import { VibeEasyError } from "../../src/errors.js";
 import {
   AdmittedIdeOperations,
@@ -31,6 +34,8 @@ import { DevelopmentCheckpointService } from "../../src/ide/development-checkpoi
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import { DevelopmentDbRestoreService } from "../../src/ide/development-db-restore.js";
 import { IdleRetirementService } from "../../src/ide/idle-retirement.js";
+import type { IOperationDeadline } from "../../src/ide/operation-deadline.js";
+import type { WorkspaceSource } from "../../src/ide/runtime.js";
 import { WorkspaceSourceService } from "../../src/ide/workspace-source.js";
 import { SandboxDevelopmentDbImporter } from "../../src/sandbox/development-db-import.js";
 import {
@@ -59,11 +64,19 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     verify: vi.fn(async () => {}),
   };
   const runtime = {
-    prepareLocalCheckpoint: vi.fn(async () => ({
-      commitSha: sha,
-      wasRunning: true,
-      databaseUsed: true,
-    })),
+    prepareLocalCheckpoint: vi.fn(
+      async (
+        _project: string,
+        _source: WorkspaceSource,
+        _message?: string,
+        _deadline?: IOperationDeadline,
+        _recoverSource?: () => Promise<WorkspaceSource>,
+      ) => ({
+        commitSha: sha,
+        wasRunning: true,
+        databaseUsed: true,
+      }),
+    ),
     resumeAfterCheckpoint: vi.fn(async () => {}),
     captureSource: vi.fn(async (_project: string, _operation: string) => ({
       record: { ...record, id: crypto.randomUUID() },
@@ -224,6 +237,60 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       undefined,
       handoff,
     );
+
+  it.each([false, true])(
+    "resolves current recovery source under checkpoint admission (DB=$databaseUsed)",
+    async (databaseUsed) => {
+      runtime.prepareLocalCheckpoint.mockResolvedValueOnce({
+        commitSha: sha,
+        wasRunning: false,
+        databaseUsed,
+      });
+      await checkpoint();
+      const before = await current();
+      const saved = (await rows()).find((row) => row.id === before);
+      if (!saved?.sourceBackupId) throw Error("saved source missing");
+      const backup = await backups.get(projectId, saved.sourceBackupId);
+      if (!backup) throw Error("saved backup missing");
+      runtime.prepareLocalCheckpoint.mockImplementationOnce(
+        async (_id, source, _message, _deadline, recover) => {
+          expect(source.checkpoint).toBeUndefined();
+          if (!recover) throw Error("recovery capability missing");
+          expect(await recover()).toMatchObject({
+            checkpoint: { commitSha: sha, record: sourceBackupRecord(backup) },
+            template: { bootstrapAllowed: false },
+          });
+          return { commitSha: sha, wasRunning: false, databaseUsed };
+        },
+      );
+      await expect(checkpoint()).resolves.toMatchObject({ commit_sha: sha });
+      expect(await current()).not.toBe(before);
+      expect(
+        (await rows()).find((row) => row.id === before)?.snapshotId !== null,
+      ).toBe(databaseUsed);
+    },
+  );
+
+  it("cold checkpoint never bootstraps over incomplete durable history", async () => {
+    await checkpoint();
+    await db
+      .update(schema.projects)
+      .set({ currentDevelopmentCheckpointId: null })
+      .where(eq(schema.projects.id, projectId));
+    runtime.prepareLocalCheckpoint.mockImplementationOnce(
+      async (_id, _source, _message, _deadline, recover) => {
+        if (!recover) throw Error("recovery capability missing");
+        await recover();
+        throw Error("corrupt recovery must reject");
+      },
+    );
+    runtime.captureSource.mockClear();
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.outcome_unknown",
+    });
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(await rows()).toHaveLength(1);
+  });
 
   it.each([
     { enabled: false, reason: "manual" as const },

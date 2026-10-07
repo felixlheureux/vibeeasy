@@ -377,6 +377,23 @@ export class CloudflareFixture {
     return response.json();
   }
 
+  async inspectSnapshotAbsence(projectId: string): Promise<void> {
+    const operator = await this.ensureOperator();
+    const response = await fetch(`${operator.url}/inspect-snapshot-absence`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project_id: projectId }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (
+      !response.ok ||
+      ((await response.json()) as { absent?: boolean }).absent !== true
+    )
+      throw new Error(
+        "PROVIDER_ASSERTION: never-DB snapshot objects are not absent",
+      );
+  }
+
   async inspectSourceObject(projectId: string, key: string): Promise<unknown> {
     const operator = await this.ensureOperator();
     const response = await fetch(`${operator.url}/inspect-source`, {

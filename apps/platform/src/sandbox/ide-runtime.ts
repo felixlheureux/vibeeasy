@@ -188,6 +188,7 @@ export class CloudflareWorkspaceRuntime
     source: WorkspaceSource,
     message?: string,
     deadline?: IOperationDeadline,
+    recoverSource?: () => Promise<WorkspaceSource>,
   ) {
     const sandbox = this.sandbox(projectId);
     return this.workspace.prepareLocalCheckpoint(
@@ -196,6 +197,7 @@ export class CloudflareWorkspaceRuntime
       message,
       deadline,
       this.restore(projectId),
+      recoverSource,
     );
   }
 

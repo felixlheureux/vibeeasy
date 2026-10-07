@@ -1,4 +1,7 @@
 import { VibeEasyError } from "../../errors.js";
+import sourceOnlyAcceptance from "./acceptance-source-only-v1.json" with {
+  type: "json",
+};
 import appV1 from "./app-v1.json" with { type: "json" };
 import starterV1 from "./starter-v1.json" with { type: "json" };
 import starterV2 from "./starter-v2.json" with { type: "json" };
@@ -20,9 +23,25 @@ export const APP_SOURCE_REF =
   "app/1/sha256:fdbfd91b23f1fc8d019131310a4bf1b9414bcd6890f47d79bdf450170c8a4f76";
 export const APP_INITIAL_SHA = "b6ef19ec68342b8a1e6901ce30f3ed5eaeebca46";
 Object.freeze(appV1);
+// Acceptance-only descriptor: no migration/default catalog activation. The cloud
+// fixture registers and removes its own catalog rows without altering App/starter.
+export const SOURCE_ONLY_ACCEPTANCE_VERSION_ID =
+  "01995b6f-0000-7000-8000-000000000005";
+export const SOURCE_ONLY_ACCEPTANCE_REF =
+  "acceptance-source-only/1/sha256:53701b64131ebf5366fa1e095603dad260b9736f6c3a20b53b991806a9004302";
+export const SOURCE_ONLY_ACCEPTANCE_SHA =
+  "cd033783d92e5296b579dd52cabe99a66156aed5";
+Object.freeze(sourceOnlyAcceptance);
 
 // Exact retained artifacts only; authoring directories are never runtime inputs.
 const versions = [
+  {
+    versionId: SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+    templateKey: "acceptance-source-only",
+    sourceRef: SOURCE_ONLY_ACCEPTANCE_REF,
+    files: sourceOnlyAcceptance,
+    initialSha: SOURCE_ONLY_ACCEPTANCE_SHA,
+  },
   {
     versionId: STARTER_VERSION_ID,
     templateKey: "starter",

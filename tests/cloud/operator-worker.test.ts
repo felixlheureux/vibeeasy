@@ -15,6 +15,15 @@ function fixture() {
       get: vi.fn(async () => null),
     },
     SNAPSHOTS: {
+      list: vi.fn(
+        async (_options: {
+          prefix: string;
+          limit: number;
+        }): Promise<{ objects: { key: string }[]; truncated: boolean }> => ({
+          objects: [],
+          truncated: false,
+        }),
+      ),
       delete: vi.fn(async () => {}),
       head: vi.fn(async (): Promise<{ size: number } | null> => null),
       get: vi.fn(
@@ -145,6 +154,38 @@ describe("private owned snapshot inspection", () => {
   it("reports absence without claiming verification", async () => {
     expect((await operator.fetch(inspect(), fixture())).status).toBe(404);
   });
+});
+
+describe("private source-only snapshot absence inspection", () => {
+  const inspect = (id: string) =>
+    new Request("http://127.0.0.1/inspect-snapshot-absence", {
+      method: "POST",
+      body: JSON.stringify({ project_id: id }),
+    });
+  it("bounds R2 listing to the exact Project prefix and rejects invalid identity", async () => {
+    const env = fixture();
+    expect((await operator.fetch(inspect("invalid"), env)).status).toBe(400);
+    expect(env.SNAPSHOTS.list).not.toHaveBeenCalled();
+    const result = await operator.fetch(inspect(projectId), env);
+    expect(await result.json()).toEqual({ absent: true });
+    expect(env.SNAPSHOTS.list).toHaveBeenCalledWith({
+      prefix: `development-db/v1/${projectId}/`,
+      limit: 1,
+    });
+  });
+  it.each([
+    { objects: [{ key }], truncated: false },
+    { objects: [], truncated: true },
+  ])(
+    "never certifies absence from a nonempty or truncated page",
+    async (result) => {
+      const env = fixture();
+      env.SNAPSHOTS.list.mockResolvedValue(result);
+      expect(
+        await (await operator.fetch(inspect(projectId), env)).json(),
+      ).toEqual({ absent: false });
+    },
+  );
 });
 
 describe("private recorded source backup operator", () => {

@@ -55,6 +55,7 @@ function sandbox(prepared?: object) {
   return {
     events,
     inspectGeneration: vi.fn(async () => "generation"),
+    exists: vi.fn(async () => ({ exists: false })),
     configureGitAccess: vi.fn(async () => {
       events.push("policy");
     }),
@@ -218,7 +219,7 @@ describe("native prepared Project workspace", () => {
     expect(runtime.writeFile).not.toHaveBeenCalled();
   });
 
-  it("checkpoint refuses cold GitHub hydration and quiesces semantic writers before local commit", async () => {
+  it("checkpoint requires explicit cold recovery and quiesces semantic writers before local commit", async () => {
     const cold = sandbox();
     const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
     await expect(
@@ -240,6 +241,90 @@ describe("native prepared Project workspace", () => {
       new WorkspaceManager().prepareLocalCheckpoint(warm as never, spec),
     ).resolves.toMatchObject({ commitSha: "a".repeat(40) });
     expect(hydrate).not.toHaveBeenCalled();
+  });
+
+  it("recovers absent preparation from the exact pair before local capture", async () => {
+    const runtime = sandbox();
+    const hydrate = vi
+      .spyOn(GitManager.prototype, "hydrateWorkspace")
+      .mockResolvedValue();
+    const commit = vi
+      .spyOn(GitManager.prototype, "prepareLocalCheckpoint")
+      .mockResolvedValue("a".repeat(40));
+    const recover = vi.fn(async () => checkpointSpec);
+    const restore = vi.fn(async () => {});
+    await expect(
+      new WorkspaceManager().prepareLocalCheckpoint(
+        runtime as never,
+        spec,
+        undefined,
+        undefined,
+        restore,
+        recover,
+      ),
+    ).resolves.toMatchObject({ commitSha: "a".repeat(40), wasRunning: false });
+    expect(recover).toHaveBeenCalledOnce();
+    expect(hydrate).toHaveBeenCalledWith(runtime, checkpointSpec, undefined);
+    expect(restore).toHaveBeenCalledWith("a".repeat(40), undefined);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(runtime.startRole).not.toHaveBeenCalled();
+  });
+
+  it.each(["warm", "incompatible", "corrupt"])(
+    "never selects recovery for %s prepared state",
+    async (state) => {
+      const runtime = sandbox(
+        marker(state === "incompatible" ? { runtime_generation: "old" } : {}),
+      );
+      if (state === "corrupt")
+        runtime.readFile.mockResolvedValueOnce(new TextEncoder().encode("{"));
+      const recover = vi.fn(async () => checkpointSpec);
+      const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+      vi.spyOn(
+        GitManager.prototype,
+        "prepareLocalCheckpoint",
+      ).mockResolvedValue("a".repeat(40));
+      const result = new WorkspaceManager().prepareLocalCheckpoint(
+        runtime as never,
+        spec,
+        undefined,
+        undefined,
+        undefined,
+        recover,
+      );
+      if (state === "warm")
+        await expect(result).resolves.toMatchObject({
+          commitSha: "a".repeat(40),
+        });
+      else
+        await expect(result).rejects.toMatchObject({
+          code: "workspace.unavailable",
+        });
+      expect(recover).not.toHaveBeenCalled();
+      expect(hydrate).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves an existing checkout and local D1 when its preparation marker is absent", async () => {
+    const runtime = sandbox();
+    runtime.exists.mockResolvedValue({ exists: true });
+    const recover = vi.fn(async () => checkpointSpec);
+    const restore = vi.fn(async () => {});
+    const hydrate = vi.spyOn(GitManager.prototype, "hydrateWorkspace");
+    await expect(
+      new WorkspaceManager().prepareLocalCheckpoint(
+        runtime as never,
+        spec,
+        undefined,
+        undefined,
+        restore,
+        recover,
+      ),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(recover).not.toHaveBeenCalled();
+    expect(restore).not.toHaveBeenCalled();
+    expect(hydrate).not.toHaveBeenCalled();
+    expect(runtime.writeFile).not.toHaveBeenCalled();
   });
 
   it.each(["dev inspection", "semantic stop"])(

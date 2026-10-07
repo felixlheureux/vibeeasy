@@ -22,4 +22,4 @@ In app secrets for external services.
 
 Download source code button in the dashboard.
 
-The preview button for full page is ambiguous since its clickable when the preview is not available. It should be disabled when the preview is not available. And its not clear what it does. is it really necessary?
+The preview button for open full size is ambiguous since its clickable when the preview is not available. It should be disabled when the preview is not available. And its not clear what it does. is it really necessary?

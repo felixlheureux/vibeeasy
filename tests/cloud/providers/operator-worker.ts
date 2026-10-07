@@ -18,6 +18,10 @@ interface Env {
   ARTIFACTS?: Env["SNAPSHOTS"];
   SOURCE_BACKUPS: Env["SNAPSHOTS"];
   SNAPSHOTS: {
+    list?(options: {
+      prefix: string;
+      limit: number;
+    }): Promise<{ objects: { key: string }[]; truncated: boolean }>;
     delete(keys: string[]): Promise<void>;
     head(key: string): Promise<{ size: number } | null>;
     get(
@@ -34,6 +38,27 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ status: "ok" });
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === "/inspect-snapshot-absence"
+    ) {
+      const input = (await request.json().catch(() => null)) as {
+        project_id?: unknown;
+      } | null;
+      if (
+        typeof input?.project_id !== "string" ||
+        !canonicalInternalProjectId.test(input.project_id)
+      )
+        return new Response(null, { status: 400 });
+      if (!env.SNAPSHOTS.list) return new Response(null, { status: 503 });
+      const result = await env.SNAPSHOTS.list({
+        prefix: `development-db/v1/${input.project_id}/`,
+        limit: 1,
+      });
+      return Response.json({
+        absent: result.objects.length === 0 && !result.truncated,
+      });
     }
     if (request.method === "POST" && url.pathname === "/safety-checkpoint") {
       const input = (await request.json()) as {
@@ -128,7 +153,9 @@ export default {
         !/^[0-9a-f]{64}\.sql$/.test(input.key.split("/").at(-1) ?? "") ||
         input.key.split("/").length !== 4 ||
         typeof input.marker !== "string" ||
-        !/^LIFECYCLE_cloud-[0-9a-f]{8}_[12]$/.test(input.marker)
+        !/^(?:LIFECYCLE_cloud-[0-9a-f]{8}_[12]|DEVELOPMENT_e2e-[0-9a-f]{12})$/.test(
+          input.marker,
+        )
       )
         return new Response("Invalid request", { status: 400 });
       const object = await env.SNAPSHOTS.get(input.key);

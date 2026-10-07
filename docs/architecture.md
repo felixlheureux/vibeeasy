@@ -214,6 +214,13 @@ lazily creates the persistent Live database.
 
 Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app` or `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
 
+The registry also retains a source-only acceptance artifact derived from starter
+v1. It has no ordinary catalog row or migration/default activation. The explicit
+optional-database cloud fixture temporarily registers its own immutable descriptor
+with capability disabled, creates Projects through the normal public service,
+and removes those exact catalog rows only after owned Project/provider cleanup.
+This fixture is not a public starter family and never changes App/starter versions.
+
 `templates/app` is the canonical App authoring source; explicit `starter` selection remains historical starter v2; the bundled immutable registry retains exact versions for Project bootstrap. There is no GitHub starter mirror, starter sync/publish command, publication workflow or publication credential owner.
 
 A new Project without a checkpoint materializes its exact selected template offline into reserved staging, initializes local Git on `vibeeasy/dev`, verifies the fixed initial commit, clean worktree and absence of remotes, and promotes without replacing an existing target. Interrupted staging is disposable under the Project lease; an existing checkout and unsaved edits are preserved. Initialization provenance permits recovery after a lost promotion acknowledgement. Missing artifacts fail closed. Dependency installation and development D1 preparation then follow the established runtime path.
@@ -513,6 +520,15 @@ Dirty eligible compute uses DevelopmentCheckpointService to verify its source an
 Alarms are at-least-once, not exact-time execution. Lost responses, eviction and failures retain the same pending intent for inspection/reconciliation, with bounded-rate rescheduling beyond the provider retry budget. Only verified completion marks durability. Previously persisted intents retain their identity and retirement veto for reconciliation; storage is never reset. Cold/unprepared source is not hydrated for automatic capture and cannot fabricate a save after unexpected loss. Retirement checkpoints provide recovery durability, never a production deployment trigger.
 
 Physical destruction uses typed idle-retirement attribution and a durable attempt receipt. A lost response is inspected on a fresh same-Project stub: cold compute converges, running/unknown remains fenced without another destroy. Receipt replay cannot destroy a replacement. Provider inactivity is a longer fallback only; an unexpected stop cannot acknowledge a dirty epoch or fabricate a checkpoint. The latest completed source checkpoint and its optional D1 snapshot remain the crash-recovery boundary.
+
+Manual checkpoint preparation also recovers cold compute without a caller
+`ensure`. Only an absent preparation marker and absent Project checkout invoke the
+application service's lazy current-checkpoint selection under the same Project lease, then the existing
+exact source and paired D1 restoration path. Warm capture preserves unsaved
+source/local D1 and staged-intent reconciliation; incompatible markers, incomplete
+checkpoint history, corrupt saved artifacts and an existing checkout without its
+preparation marker fail closed. Recovery starts no
+dev server before capture and does not extend the checkpoint deadline.
 
 The internal source capture/restore runtime supplies checkpoint source durability. ProjectSandbox owns Cloudflare DirectoryBackup and its private gateway, using the source R2 binding and `tar+zstd/1` integrity records. Under the caller's Project mutation lease with controlled writers quiesced, capture prepares a local Git commit only if dirty, verifies exact HEAD, `vibeeasy/dev`, repository root and clean status before and after backup, and stores both the completed record and verified Git SHA in its operation receipt before RPC return. Dev/semantic roles must be stopped. A changed or unverifiable post-backup source retires the object; deletion failure remains fenced with the exact rejected record in a retiring receipt. Tracked files excluded by backup policy are rejected, because their omission would make restored source dirty. DirectoryBackup itself does not detect concurrent source changes.
 

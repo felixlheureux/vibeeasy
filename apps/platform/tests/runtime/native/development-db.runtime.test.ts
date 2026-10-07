@@ -1,6 +1,14 @@
+import { env } from "cloudflare:workers";
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, inject, it } from "vitest";
+import { R2DevelopmentDbSnapshotStore } from "../../../src/development-db-snapshots/r2-store.js";
+import {
+  SOURCE_ONLY_ACCEPTANCE_REF,
+  SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+  STARTER_SOURCE_REF,
+  STARTER_VERSION_ID,
+} from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
 import { SandboxDevelopmentDbImporter } from "../../../src/sandbox/development-db-import.js";
 import { SandboxDevelopmentDbSnapshotRuntime } from "../../../src/sandbox/development-db-snapshots.js";
@@ -12,10 +20,184 @@ import {
   runCommand,
   startDevServer,
 } from "../../../src/sandbox/processes.js";
+import { WorkspaceManager } from "../../../src/sandbox/workspace.js";
 import { expectCompletedCommandResult } from "../native-command-result.js";
-import { currentNativeSandbox, leasedNativeSandbox } from "./lease-fixture.js";
+import {
+  currentNativeSandbox,
+  leasedNativeSandbox,
+  nativeLeaseToken,
+} from "./lease-fixture.js";
 
 describe("native starter D1 snapshot integration", () => {
+  it.each([false, true])(
+    "manual checkpoint recovers exact saved source and optional D1 after physical retirement (DB=%s)",
+    async (databaseUsed) => {
+      const id = newUuidV7();
+      await leasedNativeSandbox(id);
+      const resolve = () => currentNativeSandbox(id);
+      const manager = new WorkspaceManager();
+      const deadline = new OperationDeadline(180000);
+      const source = {
+        branch: "vibeeasy/dev",
+        databaseEnabled: databaseUsed,
+        template: {
+          versionId: databaseUsed
+            ? STARTER_VERSION_ID
+            : SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+          sourceRef: databaseUsed
+            ? STARTER_SOURCE_REF
+            : SOURCE_ONLY_ACCEPTANCE_REF,
+          bootstrapAllowed: true,
+        },
+      };
+      let sourceKey: string | undefined;
+      const sqlKey = `task-312/${id}.sql`;
+      const command = async (argv: [string, ...string[]]) => {
+        const reply = await runCommand(resolve(), argv, {
+          deadline,
+          maxOutputBytes: 8192,
+          timeoutMs: deadline.remainingMs(90000),
+        });
+        expectCompletedCommandResult(reply);
+        return reply;
+      };
+      const sql = (query: string) =>
+        command([
+          "pnpm",
+          "exec",
+          "wrangler",
+          "d1",
+          "execute",
+          "DB",
+          "--local",
+          `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
+          `--command=${query}`,
+        ]);
+      try {
+        await manager.prepare(resolve(), source, {
+          dependencies: true,
+          deadline,
+        });
+        await resolve().writeSource(
+          `${PROJECT_DIR}/retained.txt`,
+          new TextEncoder().encode("saved source"),
+          deadline.deadlineMs,
+        );
+        if (databaseUsed)
+          await sql("INSERT INTO notes (text) VALUES ('saved row')");
+        const warm = await manager.prepareLocalCheckpoint(
+          resolve(),
+          source,
+          "saved",
+          deadline,
+        );
+        expect(warm.databaseUsed).toBe(databaseUsed);
+        const captured = await resolve().backupSource(
+          newUuidV7(),
+          deadline.deadlineMs,
+        );
+        expect(captured.commit_sha).toBe(warm.commitSha);
+        sourceKey = `development-source/v1/${captured.record.id}.tar.zst`;
+        const snapshots = new SandboxDevelopmentDbSnapshotRuntime(resolve);
+        let snapshot: { sha256: string; sizeBytes: number } | undefined;
+        if (databaseUsed) {
+          const artifact = await snapshots.exportSql(
+            id,
+            DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes,
+            deadline,
+          );
+          try {
+            await new R2DevelopmentDbSnapshotStore(
+              env.DEVELOPMENT_DB_SNAPSHOTS,
+            ).putIfAbsent(
+              sqlKey,
+              artifact.stream,
+              {
+                sha256: artifact.sha256,
+                sizeBytes: artifact.sizeBytes,
+                formatVersion: 1,
+              },
+              DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes,
+              deadline.remainingMs(60000),
+            );
+            snapshot = {
+              sha256: artifact.sha256,
+              sizeBytes: artifact.sizeBytes,
+            };
+          } finally {
+            await artifact.cleanup();
+          }
+          await sql("INSERT INTO notes (text) VALUES ('discard row')");
+        }
+        await resolve().writeSource(
+          `${PROJECT_DIR}/retained.txt`,
+          new TextEncoder().encode("discard source"),
+          deadline.deadlineMs,
+        );
+        await resolve().releaseWork(nativeLeaseToken(id));
+        await resolve().destroyCompute({
+          purpose: "owned_test_reset",
+          correlationId: newUuidV7(),
+        });
+        const recovered = await manager.prepareLocalCheckpoint(
+          resolve(),
+          source,
+          "recovered",
+          deadline,
+          async (sha) => {
+            expect(sha).toBe(warm.commitSha);
+            if (!databaseUsed) return;
+            const object = await env.DEVELOPMENT_DB_SNAPSHOTS.get(sqlKey);
+            if (!object || !snapshot) throw Error("owned SQL snapshot missing");
+            const staged = await snapshots.stageVerifiedSql(
+              id,
+              object.body,
+              snapshot.sizeBytes,
+              snapshot.sha256,
+              DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes,
+              deadline,
+            );
+            try {
+              await new SandboxDevelopmentDbImporter(resolve).importVerifiedSql(
+                id,
+                staged.path,
+                deadline,
+              );
+            } finally {
+              await staged.cleanup();
+            }
+          },
+          async () => ({
+            ...source,
+            template: { ...source.template, bootstrapAllowed: false },
+            checkpoint: { record: captured.record, commitSha: warm.commitSha },
+          }),
+        );
+        expect(recovered).toEqual({
+          commitSha: warm.commitSha,
+          databaseUsed,
+          wasRunning: false,
+        });
+        expect(
+          (await command(["cat", `${PROJECT_DIR}/retained.txt`])).stdout,
+        ).toBe("saved source");
+        if (databaseUsed) {
+          const rows = await sql("SELECT text FROM notes ORDER BY id");
+          expect(rows.stdout).toContain("saved row");
+          expect(rows.stdout).not.toContain("discard row");
+        }
+      } finally {
+        if (sourceKey) await env.DEVELOPMENT_SOURCE_BACKUPS.delete(sourceKey);
+        await env.DEVELOPMENT_DB_SNAPSHOTS.delete(sqlKey);
+        await resolve().destroyCompute({
+          purpose: "owned_test_reset",
+          correlationId: newUuidV7(),
+        });
+      }
+    },
+    180000,
+  );
+
   it("shares Vite/migration state and restores streamed SQL before runtime readiness", async () => {
     const id = newUuidV7();
     const sandbox = await leasedNativeSandbox(id);

@@ -4,6 +4,9 @@ import {
   APP_INITIAL_SHA,
   APP_SOURCE_REF,
   APP_VERSION_ID,
+  SOURCE_ONLY_ACCEPTANCE_REF,
+  SOURCE_ONLY_ACCEPTANCE_SHA,
+  SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
   STARTER_SOURCE_REF,
   STARTER_V2_SOURCE_REF,
   STARTER_V2_VERSION_ID,
@@ -12,6 +15,26 @@ import {
 } from "./registry.js";
 
 describe("immutable bundled template source", () => {
+  it("retains an exact DB-less acceptance artifact without migration files", () => {
+    const { files, initialSha } = templateSource(
+      SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+      SOURCE_ONLY_ACCEPTANCE_REF,
+    );
+    expect(
+      `acceptance-source-only/1/sha256:${createHash("sha256").update(JSON.stringify(files)).digest("hex")}`,
+    ).toBe(SOURCE_ONLY_ACCEPTANCE_REF);
+    expect(initialSha).toBe(SOURCE_ONLY_ACCEPTANCE_SHA);
+    expect(Object.isFrozen(files)).toBe(true);
+    expect(JSON.parse(files["wrangler.jsonc"] ?? "")).not.toHaveProperty(
+      "d1_databases",
+    );
+    expect(
+      Object.keys(files).some((path) => path.startsWith("migrations/")),
+    ).toBe(false);
+    expect(() =>
+      templateSource(APP_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF),
+    ).toThrow();
+  });
   it("binds immutable App v1 to its complete standalone manifest", () => {
     const { files, initialSha } = templateSource(
       APP_VERSION_ID,

@@ -529,6 +529,7 @@ describe("sandbox hydration semantics", () => {
           "test checkpoint",
           expect.anything(),
           undefined,
+          expect.any(Function),
         );
       } else {
         expect(workspace.prepare).toHaveBeenCalledWith(

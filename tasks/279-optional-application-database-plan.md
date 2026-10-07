@@ -2,6 +2,8 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
+**Status:** Complete — Tasks 280–285 and prerequisite Task 312 are closed.
+
 **Priority:** P0 — complete before Basic, Website, and Game starter families and before the late Task 37 API audit.
 
 ## Outcome
@@ -57,7 +59,8 @@ Per docs/task-authoring.md, execute as small children:
 3. [282 — Optional production D1 phases and publication binding](282-optional-production-database.md) — **complete**; source-only phase/build/publication and retained D1 reuse passed deterministic, native and real-provider proof without shared deployment.
 4. [283 — Public database enablement through REST and MCP](283-project-database-enable-api.md) — **complete**; PostgreSQL-only idempotent capability state, REST/modern+legacy MCP, no-provider/source proof and the deterministic gate passed without deployment.
 5. [284 — Project Settings database control](284-project-settings-database.md) — **complete**; narrow scoped UI/BFF enablement, inspection-first recovery and real local Chromium/Platform/PostgreSQL proof passed with owned cleanup; no deployment.
-6. [285 — Optional database end-to-end acceptance](285-optional-database-acceptance.md)
+6. [285 — Optional database end-to-end acceptance](285-optional-database-acceptance.md) — **complete**; full hosted lifecycle and fresh App aggregate passed with verified owned cleanup. Final deterministic gate: 27 tasks / 1,731 tests; prior failures remain recorded.
+7. [312 — Manual checkpoint recovery after idle retirement](312-checkpoint-recovery-after-idle-retirement.md) — **complete**; exact cold manual-checkpoint recovery under the existing Project lease passed deterministic/native gates and unchanged hosted acceptance. Task 303 is next.
 
 ## Locked durable model
 
@@ -428,23 +431,22 @@ No Website/Game implementation inside this parent
 
 ## Completion report
 
-Close only after Tasks 280–285 complete.
-
-Report:
+Tasks 280–285 and prerequisite Task 312 are complete. Final acceptance evidence
+is in Task 285; cold checkpoint recovery proof is in Task 312. Task 303 is next.
 
 ```text
-Children completed:
-Project capability schema:
-Template defaults:
-Source-only checkpoint proof:
-DB-backed checkpoint regression:
-DB-less release proof:
-Skipped phase proof:
-No-DB publisher proof:
-MCP enablement:
-Dashboard Settings:
-Late-enable flow:
-Production D1 lazy/reuse proof:
-Existing App regression:
-Provider cleanup:
+Children completed: 280, 281, 282, 283, 284, 285; prerequisite 312.
+Project capability schema: authoritative PostgreSQL database_enabled/enabled_at.
+Template defaults: copied once; historical/App defaults preserved.
+Source-only checkpoint proof: nullable pair, exact backup, physical recovery.
+DB-backed checkpoint regression: exact saved source/SQL pair and local row restore.
+DB-less release proof: Live succeeds without D1 provisioning or binding.
+Skipped phase proof: database/migrate skipped with zero attempts.
+No-DB publisher proof: exact candidate settings omit DB.
+MCP enablement: idempotent capability-only mutation; no provider/source effects.
+Dashboard Settings: actual browser Off/On corresponds to ProjectResource.
+Late-enable flow: ordinary source/config/migration changes then paired checkpoint.
+Production D1 lazy/reuse proof: first DB source creates; next release reuses.
+Existing App regression: immediate checkpoint, release, Notes/reload persistence.
+Provider cleanup: final two hosted runs verified with zero failures; native residue zero.
 ```

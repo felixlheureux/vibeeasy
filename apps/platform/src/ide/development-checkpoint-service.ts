@@ -45,7 +45,10 @@ export class DevelopmentCheckpointService {
     >,
     private readonly coordinator: WorkspaceCoordinator,
     private readonly ledger: CheckpointLedgerCapability,
-    private readonly sources: Pick<WorkspaceSourceService, "template">,
+    private readonly sources: Pick<
+      WorkspaceSourceService,
+      "template" | "currentCheckpoint"
+    >,
     private readonly snapshots?: CheckpointSnapshotCapability,
     private readonly sourceCapture?: CheckpointSourceCapability,
     private readonly runtimeConfig: Pick<
@@ -92,7 +95,8 @@ export class DevelopmentCheckpointService {
       Date.now(),
       this.runtimeConfig.operations,
     );
-    // Capture consumes prepared local source; it does not select cold recovery.
+    // Capture keeps warm local source. Absent preparation resolves exact cold
+    // recovery under this lease before quiesced capture begins.
     return this.coordinator.withProjectLease(projectId, async (lease) => {
       deadline.ensureHeadroom();
       if (!this.sourceCapture)
@@ -159,6 +163,19 @@ export class DevelopmentCheckpointService {
         source,
         message,
         deadline,
+        async () => {
+          // Cold recovery reads current pair truth under this same lease. Warm
+          // capture and staged-intent reconciliation keep their local source.
+          const checkpoint = await this.sources.currentCheckpoint(projectId);
+          return {
+            ...source,
+            template: {
+              ...source.template,
+              bootstrapAllowed: checkpoint === null,
+            },
+            ...(checkpoint ? { checkpoint } : {}),
+          };
+        },
       );
       if (typeof prepared.databaseUsed !== "boolean")
         throw new VibeEasyError("workspace.outcome_unknown", {
