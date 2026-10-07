@@ -60,7 +60,7 @@ Do not rewrite already-applied platform migration 0012; add a new migration for 
 Pin the current stable Better Auth release discovered during planning:
 ```text
 better-auth = 1.7.7
-@better-auth/drizzle-adapter = 1.7.7
+@better-auth/drizzle-adapter = 1.7.6
 ```
 
 Do not use floating latest tags in the committed App package.
@@ -75,7 +75,7 @@ Official references to re-check during implementation:
 - https://better-auth.com/docs/reference/security
 - https://better-auth.com/docs/concepts/rate-limit
 
-Current Better Auth 1.7.7 + Cloudflare facts locked into this plan:
+Current Better Auth 1.7.7 + Drizzle adapter 1.7.6 + Cloudflare facts locked into this plan:
 ```text
 emailAndPassword.enabled=true
 disableSignUp supported
