@@ -662,25 +662,26 @@ Then execute the closed-beta product queue:
 43. `308-agent-first-user-bootstrap.md`
 44. `309-app-v1-auth-artifact-cutover.md`
 45. `310-app-authentication-acceptance.md`
-46. `286-starter-family-expansion-plan.md` — parent plan; execute children, not this file
-47. `287-basic-starter-source.md`
-48. `288-basic-template-catalog-acceptance.md`
-49. `289-astro-production-build-profile.md`
-50. `290-public-site-origin-build-coordinate.md`
-51. `291-website-starter-source.md`
-52. `292-website-template-catalog-acceptance.md`
-53. `293-game-starter-source.md`
-54. `294-game-template-catalog-acceptance.md`
-55. `296-dashboard-project-creation-plan.md` — parent plan; execute children, not this file
-56. `297-project-creation-catalog-policy.md`
-57. `298-dashboard-project-creation-api.md`
-58. `299-dashboard-new-project-flow.md`
-59. `300-project-creation-handoff.md`
-60. `301-remove-agent-project-creation.md`
-61. `302-dashboard-project-creation-acceptance.md`
-62. `37-agent-first-api-ergonomics.md`
-63. `16-sentry-and-otel-export.md`
-64. `35-closed-beta-product-golden-e2e.md`
+46. `311-database-capability-recipe-standard.md`
+47. `286-starter-family-expansion-plan.md` — parent plan; execute children, not this file
+48. `287-basic-starter-source.md`
+49. `288-basic-template-catalog-acceptance.md`
+50. `289-astro-production-build-profile.md`
+51. `290-public-site-origin-build-coordinate.md`
+52. `291-website-starter-source.md`
+53. `292-website-template-catalog-acceptance.md`
+54. `293-game-starter-source.md`
+55. `294-game-template-catalog-acceptance.md`
+56. `296-dashboard-project-creation-plan.md` — parent plan; execute children, not this file
+57. `297-project-creation-catalog-policy.md`
+58. `298-dashboard-project-creation-api.md`
+59. `299-dashboard-new-project-flow.md`
+60. `300-project-creation-handoff.md`
+61. `301-remove-agent-project-creation.md`
+62. `302-dashboard-project-creation-acceptance.md`
+63. `37-agent-first-api-ergonomics.md`
+64. `16-sentry-and-otel-export.md`
+65. `35-closed-beta-product-golden-e2e.md`
 
 Post-beta / non-blocking:
 - `295-game-multiplayer-rooms.md` — deferred until Game v1 dogfood unless explicitly promoted
@@ -689,7 +690,7 @@ Tasks 38/40/39 are an early foundation pass, not a broad backend rewrite. They e
 
 Task 36 intentionally precedes Task 31 so the development-vs-production DB boundary is proven before production resource provisioning is implemented.
 
-Task 37 intentionally runs after the feature tasks, optional database capability (279/280–285), App authentication (278/303–310), starter expansion (286/287–294), and dashboard-only Project creation (296/297–302) so it audits the **actual complete beta machine surface**: `projects.create` is absent, `projects.database.enable` remains, and final template selectors exist. Reuse/extend Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
+Task 37 intentionally runs after the feature tasks, optional database capability (279/280–285), App authentication (278/303–310), database capability recipe standard (311), starter expansion (286/287–294), and dashboard-only Project creation (296/297–302) so it audits the **actual complete beta machine surface**: `projects.create` is absent, `projects.database.enable` remains, and final template selectors exist. Reuse/extend Tasks 38–40 and Task 39 rather than creating a second schema/evaluation system.
 
 Task 16 is the remaining Sentry observability release gate and stays late so final product flows exist before defect instrumentation. The former Task 17 validation gate was cancelled because Tasks 111–113 now require their own real development ingestion/source-map/alert proof.
 
