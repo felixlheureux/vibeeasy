@@ -19,6 +19,7 @@ Do not design or implement Cron in this parent.
 
 ## Children
 
+0. [311 — Database capability recipe standard for DB-less starters](311-database-capability-recipe-standard.md)
 1. [287 — Basic starter source](287-basic-starter-source.md)
 2. [288 — Basic template catalog and Working/Live acceptance](288-basic-template-catalog-acceptance.md)
 3. [289 — Supported Astro production build profile](289-astro-production-build-profile.md)
@@ -142,6 +143,7 @@ Task 295 owns this later capability.
 ~~~text
 README.md
 lightweight AGENTS.md
+docs/database.md for Basic / Website / Game, conforming to Task 311
 neutral replaceable identity/favicon where applicable
 committed lockfile
 one obvious check command
@@ -154,6 +156,8 @@ No starter inherits VibeEasy dashboard branding as its required visual identity.
 
 ~~~text
 285
+→ App authentication 303–310
+→ 311
 → 287 → 288
 → 289 → 290 → 291 → 292
 → 293 → 294
@@ -170,6 +174,7 @@ Fresh explicit template Projects must prove:
 Basic:
 ~~~text
 DB disabled
+docs/database.md + AGENTS Database capability guidance
 Working SPA + stateless Worker
 source-only checkpoint/recovery
 Live with no D1/binding
@@ -178,6 +183,7 @@ Live with no D1/binding
 Website:
 ~~~text
 DB disabled
+docs/database.md + AGENTS Database capability guidance
 static-first Astro pages
 SEO/canonical/sitemap/robots/image basics
 on-demand health/server seam
@@ -189,6 +195,7 @@ no D1/binding
 Game:
 ~~~text
 DB disabled
+docs/database.md + AGENTS Database capability guidance
 responsive Phaser game
 keyboard + touch
 pause/restart
