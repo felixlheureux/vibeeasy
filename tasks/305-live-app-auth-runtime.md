@@ -16,8 +16,9 @@ BETTER_AUTH_SECRET = derived live secret
 VIBEEASY_APP_ORIGIN = exact canonical Live URL origin
 ```
 
-Use Cloudflare secret-text binding type for BETTER_AUTH_SECRET if supported by the pinned WfP upload API; use plain-text only for the public origin.
-Re-check pinned Cloudflare binding schema before implementation.
+Use Cloudflare Workers-for-Platforms `secret_text` binding for `BETTER_AUTH_SECRET` and ordinary `plain_text` binding for the public `VIBEEASY_APP_ORIGIN`.
+
+The implementation agent must verify the pinned upload/settings schema still names these binding types exactly before coding, but must not substitute plain-text secret publication or a different secret-storage architecture without a new task.
 
 Accounts-disabled candidate gets neither auth binding.
 
