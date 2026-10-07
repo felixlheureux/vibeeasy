@@ -416,6 +416,15 @@ Working key, never the key. Input changes force retirement before readiness;
 the prepared source marker remains secret-free. Finite native launch helpers
 carry the derived key transiently through bounded stdin pipes; container startup never does.
 
+Live publication requires the same Platform-only root only for Accounts-enabled
+Projects, through a narrow resolver constructed at publication composition.
+`VIBEEASY_APPS_DOMAIN` and the canonical production URL helper supply the exact
+Live origin; there is no new config owner or caller override. Derived Live keys
+are transient WfP `secret_text` bindings, and the public origin is `plain_text`.
+Build composition does not receive either auth input. Candidate settings inspection
+reads secret name/type only. Root rotation remains unsupported in beta; normal
+releases preserve the derived key.
+
 ## Production database configuration
 
 `PRODUCTION_D1_API_TOKEN` is an optional Platform-only secret in `CONFIG_CONTRACT`, projected by the existing allowlisted deployment secret loader when present. The lazy deployment-only composition requires it for DB-applicable checkpoint provisioning/migration; source-only releases never construct the D1 provider and require no D1 secret; development Project/IDE operations need no D1 credential. It must have account-scoped D1 Write permission, which also permits list/get. The broader operator `CLOUDFLARE_API_TOKEN` is never projected into Platform. `CLOUDFLARE_ACCOUNT_ID` reuses the existing validated Platform variable and is retained in each durable resource claim; an account/environment change cannot adopt another database.

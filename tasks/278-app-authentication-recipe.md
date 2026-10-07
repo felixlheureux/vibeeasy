@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Status:** In progress — Tasks 303–304 complete on 2026-10-07; Task 305 next. Task 304 closed by human acceptance of focused proofs with aggregate native gate waived. Remaining children and acceptance are open.
+**Status:** In progress — Tasks 303–305 complete on 2026-10-07; Task 306 next. Task 304 closed by human acceptance of focused proofs with aggregate native gate waived. Remaining children and acceptance are open.
 
 **Priority:** P0
 
@@ -47,8 +47,8 @@ Do not rewrite already-applied platform migration 0012; add a new migration for 
 ## Children
 
 1. [x] [303 — App Accounts capability and auth-secret derivation](303-app-accounts-capability-secret-derivation.md)
-2. [304 — Working App auth runtime bindings](304-working-app-auth-runtime.md)
-3. [305 — Live App auth runtime bindings](305-live-app-auth-runtime.md)
+2. [x] [304 — Working App auth runtime bindings](304-working-app-auth-runtime.md)
+3. [x] [305 — Live App auth runtime bindings](305-live-app-auth-runtime.md)
 4. [306 — App v1 Better Auth login/session and user-owned Notes](306-app-v1-better-auth-source.md)
 5. [307 — App first-user setup flow](307-app-first-user-setup-flow.md)
 6. [308 — Agent first-user bootstrap-code tool](308-agent-first-user-bootstrap.md)

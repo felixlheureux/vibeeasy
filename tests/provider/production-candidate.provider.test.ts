@@ -6,6 +6,7 @@ import {
   formatDeploymentId,
   formatProjectId,
   newUuidV7,
+  parseProjectId,
 } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -28,6 +29,7 @@ import {
 import { CloudflareD1 } from "../../apps/platform/src/deployments/cloudflare-d1.js";
 import { CloudflareProductionPublisher } from "../../apps/platform/src/deployments/cloudflare-publisher.js";
 import { productionHealthPhase } from "../../apps/platform/src/deployments/health.js";
+import { liveAppAuthResolver } from "../../apps/platform/src/deployments/live-app-auth.js";
 import {
   MIGRATION_LIMITS,
   migrationBundle,
@@ -38,6 +40,7 @@ import {
 } from "../../apps/platform/src/deployments/publication.js";
 import { DeploymentPublisher } from "../../apps/platform/src/deployments/publisher.js";
 import { DeploymentService } from "../../apps/platform/src/deployments/service.js";
+import { deriveGeneratedAppAuthSecret } from "../../apps/platform/src/projects/generated-app-auth-secret.js";
 import { publicationFixture } from "../../apps/platform/tests/integration/support/publication-fixture.js";
 import { d1ProviderTestConfig } from "../cloud/config.js";
 
@@ -144,6 +147,11 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
   let noDb: Awaited<ReturnType<typeof publicationFixture>> | undefined;
   let clearRoute: (() => Promise<unknown>) | undefined;
   const d1 = new CloudflareD1(config);
+  // Synthetic root is fixture-owned, never a deployed Platform secret.
+  const resolveAuth = liveAppAuthResolver(
+    "0123456789abcdef0123456789abcdef",
+    "apps.fixture.test",
+  );
   try {
     await request("/workers/dispatch/namespaces"); // permission preflight before mutation
     await request("/storage/kv/namespaces");
@@ -158,6 +166,10 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
     );
     await save();
     f = await publicationFixture(inject("databaseUrl"), config.accountId);
+    await f.db
+      .update(schema.projects)
+      .set({ accountsEnabled: true })
+      .where(eq(schema.projects.id, f.projectId));
     await f.db
       .update(schema.productionDatabases)
       .set({ providerId: receipts.database.id })
@@ -208,6 +220,7 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
       new CloudflareProductionPublisher({ ...config, namespace }),
       { read: async () => noDbPayload },
       30_000,
+      resolveAuth,
     );
     await noDbPublisher.execute(noDb.context);
     const noDbCandidate = await noDb.candidate();
@@ -259,6 +272,7 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
           })(),
       },
       30_000,
+      resolveAuth,
     );
     let executeError: unknown;
     try {
@@ -604,6 +618,7 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
           artifact.deploymentId === nextId ? nextPayload : originalPayload,
       },
       30_000,
+      resolveAuth,
     );
     const health = productionHealthPhase(
       publication,
@@ -724,6 +739,63 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
     await save();
     expect(reused.databaseId).toBe(receipts.database.id);
     await directCandidate(reused.scriptName);
+    const auth = await resolveAuth(f.projectId);
+    const working = await deriveGeneratedAppAuthSecret(
+      "0123456789abcdef0123456789abcdef",
+      parseProjectId(formatProjectId(f.projectId)),
+      "working",
+    );
+    expect(auth.secret === working).toBe(false);
+    for (const script of [
+      candidate.scriptName,
+      nextCandidate.scriptName,
+      reused.scriptName,
+    ]) {
+      const settings = await request(
+        `/workers/dispatch/namespaces/${namespace}/scripts/${script}/settings`,
+      );
+      const bindings = settings.bindings as {
+        name: string;
+        type: string;
+        text?: string;
+      }[];
+      expect(
+        bindings
+          .filter((b) => b.name === "BETTER_AUTH_SECRET")
+          .map((b) => ({ name: b.name, type: b.type })),
+      ).toEqual([{ name: "BETTER_AUTH_SECRET", type: "secret_text" }]);
+      // Verify non-readable presence without reading/printing any provider secret value.
+      expect(
+        bindings
+          .filter((b) => b.name === "BETTER_AUTH_SECRET")
+          .every((b) => !Object.hasOwn(b, "text")),
+      ).toBe(true);
+      expect(
+        bindings.find((b) => b.name === "VIBEEASY_APP_ORIGIN")?.text ===
+          auth.origin,
+      ).toBe(true);
+    }
+    const firstAuth = JSON.parse(await invoke(`/auth/${candidate.scriptName}`));
+    const replacementAuth = JSON.parse(
+      await invoke(`/auth/${reused.scriptName}`),
+    );
+    expect(firstAuth).toEqual(replacementAuth);
+    expect(firstAuth.origin).toBe(auth.origin);
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(auth.secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const signature = Buffer.from(
+      await crypto.subtle.sign(
+        "HMAC",
+        key,
+        new TextEncoder().encode("synthetic-session"),
+      ),
+    ).toString("hex");
+    expect(firstAuth.signature === signature).toBe(true);
     // Delete only the receipt-owned B; API absence verifies cleanup, not immediate serving absence.
     const nextPath = `/workers/dispatch/namespaces/${namespace}/scripts/${nextCandidate.scriptName}`;
     const nextDetail = (await request(nextPath)) as {

@@ -995,3 +995,19 @@ authentication tasks. Separate native I/O proof checks split-write literal secre
 redaction before logs, secret-free process command lines/durable role records,
 and omission from ordinary exec env. Fixture output contains synthetic data only,
 and existing receipt-owned Docker cleanup remains mandatory.
+
+
+### Live App auth runtime proof
+
+Publication tests use real PostgreSQL to prove Accounts capability selection,
+missing/invalid root rejection before provider admission and auth omission for
+disabled Projects. Wire tests prove explicit DB/auth/assets composition, no binding
+inheritance, exact public origin and fail-closed type/duplicate/absence checks.
+Auth values stay outside artifact descriptors, payloads, candidate receipts and
+build capabilities. The explicit `test:provider:wfp` fixture uses a synthetic root,
+receipt-owned disposable namespace/candidates and the actual publisher. Settings
+inspection proves secret type/non-readability without reading its value. Two
+candidates sign the same synthetic session challenge with identical HMAC results,
+proving runtime key continuity; this does not claim Better Auth user/session
+acceptance, which requires the later App source/authentication tasks. Provider
+cleanup verifies exact ownership and absence. Ordinary checks never call WfP.

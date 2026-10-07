@@ -43,6 +43,14 @@ export default {
       }
       if (path === "/head")
         return Response.json(await routes.inspect(env.FIXTURE_PROJECT, signal));
+      if (path.startsWith("/auth/")) {
+        const candidate = path.slice("/auth/".length);
+        if (!env.FIXTURE_CANDIDATES.split(",").includes(candidate))
+          return new Response(null, { status: 400 });
+        return env.DISPATCHER.get(candidate).fetch(
+          new Request("https://candidate.fixture.test/auth"),
+        );
+      }
       if (path.startsWith("/candidate/")) {
         const candidate = path.slice("/candidate/".length);
         if (!env.FIXTURE_CANDIDATES.split(",").includes(candidate))

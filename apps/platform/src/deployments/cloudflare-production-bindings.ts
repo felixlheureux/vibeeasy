@@ -4,6 +4,8 @@ import {
   assertProductionDatabaseBinding,
   type ProductionDatabaseBinding,
 } from "./production-database-binding.js";
+import type { LiveAppAuth } from "./publication.js";
+import { publicationFailure } from "./publication.js";
 
 // Application contract, not customer/environment configuration.
 export const PRODUCTION_DATABASE_BINDING_NAME = "DB";
@@ -32,13 +34,30 @@ export function cloudflareProductionUploadMetadata(
   capability: ProductionDatabaseBinding | undefined,
   accountId: string,
   input: unknown,
+  auth?: LiveAppAuth,
 ) {
   const parsed = artifactMetadata.safeParse(input);
   if (!parsed.success)
     throw productionDatabaseFailure("binding_metadata_invalid");
   return {
     ...parsed.data,
-    bindings: capability ? [binding(capability, accountId)] : [],
+    bindings: [
+      ...(capability ? [binding(capability, accountId)] : []),
+      ...(auth
+        ? [
+            {
+              type: "secret_text" as const,
+              name: "BETTER_AUTH_SECRET",
+              text: auth.secret,
+            },
+            {
+              type: "plain_text" as const,
+              name: "VIBEEASY_APP_ORIGIN",
+              text: auth.origin,
+            },
+          ]
+        : []),
+    ],
     keep_bindings: [] as string[],
   };
 }
@@ -76,4 +95,27 @@ export function verifyCloudflareProductionDatabaseBinding(
       : databases.length !== 0
   )
     throw productionDatabaseFailure("binding_settings_mismatch");
+}
+
+/** Inspect secret identity/type only. Never access a secret value from provider settings. */
+export function verifyCloudflareProductionAuthBindings(
+  auth: LiveAppAuth | undefined,
+  settings: { bindings: { name: string; type: string; text?: string }[] },
+): void {
+  const bindings = settings.bindings.filter(
+    (b) => b.name === "BETTER_AUTH_SECRET" || b.name === "VIBEEASY_APP_ORIGIN",
+  );
+  const secret = bindings.filter((b) => b.name === "BETTER_AUTH_SECRET");
+  const origin = bindings.filter((b) => b.name === "VIBEEASY_APP_ORIGIN");
+  if (
+    auth
+      ? bindings.length !== 2 ||
+        secret.length !== 1 ||
+        secret[0]?.type !== "secret_text" ||
+        origin.length !== 1 ||
+        origin[0]?.type !== "plain_text" ||
+        origin[0]?.text !== auth.origin
+      : bindings.length !== 0
+  )
+    throw publicationFailure("publication_auth_settings_mismatch", "never");
 }

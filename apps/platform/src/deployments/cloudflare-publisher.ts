@@ -2,6 +2,7 @@ import { z } from "zod";
 import { digest } from "./build-artifact.js";
 import {
   cloudflareProductionUploadMetadata,
+  verifyCloudflareProductionAuthBindings,
   verifyCloudflareProductionDatabaseBinding,
 } from "./cloudflare-production-bindings.js";
 import { assertProductionDatabaseBinding } from "./production-database-binding.js";
@@ -179,7 +180,34 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
         compatibility_date: z.string(),
         compatibility_flags: z.array(z.string()).optional().default([]),
         bindings: z.array(
-          z.object({ name: z.string(), type: z.string() }).passthrough(),
+          z.unknown().transform((value, ctx) => {
+            if (
+              !value ||
+              typeof value !== "object" ||
+              !("name" in value) ||
+              typeof value.name !== "string" ||
+              !("type" in value) ||
+              typeof value.type !== "string"
+            ) {
+              ctx.addIssue({ code: "custom", message: "Invalid binding" });
+              return z.NEVER;
+            }
+            return {
+              name: value.name,
+              type: value.type,
+              ...(value.type === "d1" &&
+              "database_id" in value &&
+              typeof value.database_id === "string"
+                ? { database_id: value.database_id }
+                : {}),
+              ...(value.name !== "BETTER_AUTH_SECRET" &&
+              value.type === "plain_text" &&
+              "text" in value &&
+              typeof value.text === "string"
+                ? { text: value.text }
+                : {}),
+            };
+          }),
         ),
       })
       .safeParse(
@@ -187,6 +215,7 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       );
     if (!settings.success) return { status: "mismatch" as const };
     try {
+      verifyCloudflareProductionAuthBindings(input.auth, settings.data);
       verifyCloudflareProductionDatabaseBinding(
         input.database,
         this.accountId,
@@ -199,7 +228,8 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       settings.data.compatibility_date !== input.payload.compatibilityDate ||
       JSON.stringify([...settings.data.compatibility_flags].sort()) !==
         JSON.stringify([...input.payload.compatibilityFlags].sort()) ||
-      settings.data.bindings.length !== (input.database ? 2 : 1) ||
+      settings.data.bindings.length !==
+        1 + (input.database ? 1 : 0) + (input.auth ? 2 : 0) ||
       !settings.data.bindings.some(
         (b) => b.name === "ASSETS" && b.type === "assets",
       )
@@ -324,6 +354,7 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
         compatibility_date: input.payload.compatibilityDate,
         compatibility_flags: input.payload.compatibilityFlags,
       },
+      input.auth,
     );
     const form = new FormData();
     form.set(

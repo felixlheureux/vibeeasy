@@ -66,7 +66,14 @@ async function fixture(databaseRequired = true) {
 }
 it("builds only the deployment checkpoint and persists immutable PostgreSQL provenance", async () => {
   const f = await fixture();
+  await f.db
+    .update(schema.projects)
+    .set({ accountsEnabled: true })
+    .where(eq(schema.projects.id, f.projectId));
   expect(await f.service.runPhase(f.deploymentId, "build")).toBe("succeeded");
+  expect(JSON.stringify(f.build.mock.calls)).not.toMatch(
+    /BETTER_AUTH_SECRET|VIBEEASY_APP_ORIGIN|auth|secret/,
+  );
   expect(f.build.mock.calls[0]?.[0]).toMatchObject({
     checkpointId: f.checkpointId,
     sourceBackupId: f.sourceBackupId,

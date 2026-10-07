@@ -5,10 +5,12 @@ import {
 } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
-import { expect, inject, it } from "vitest";
+import { expect, inject, it, vi } from "vitest";
+import { liveAppAuthResolver } from "../../src/deployments/live-app-auth.js";
 import { productionD1Name } from "../../src/deployments/production-database.js";
 import { userWorkerCandidateName } from "../../src/deployments/publication.js";
 import { DeploymentPublisher } from "../../src/deployments/publisher.js";
+import { deriveGeneratedAppAuthSecret } from "../../src/projects/generated-app-auth-secret.js";
 import { publicationFixture } from "./support/publication-fixture.js";
 
 it("publishes exactly one candidate with exact checkpoint/artifact/DB and never activates", async () => {
@@ -304,3 +306,98 @@ it.each([false, true])(
     }
   },
 );
+
+it.each([false, true])(
+  "publication derives runtime auth only from PostgreSQL Accounts=%s without persisting/building it",
+  async (accountsEnabled) => {
+    const f = await publicationFixture(inject("databaseUrl"));
+    try {
+      await f.db
+        .update(schema.projects)
+        .set({ accountsEnabled })
+        .where(eq(schema.projects.id, f.projectId));
+      const auth = {
+        secret: "s".repeat(43),
+        origin: "https://canonical.example",
+      };
+      const resolve = vi.fn(async (_projectId: string) => auth);
+      const publisher = new DeploymentPublisher(
+        f.db,
+        f.provider,
+        { read: f.read },
+        30_000,
+        resolve,
+      );
+      if (accountsEnabled) {
+        await expect(f.publisher.execute(f.context)).rejects.toThrow();
+        expect(f.provider.inspect).not.toHaveBeenCalled();
+      }
+      await publisher.execute(f.context);
+      expect(resolve).toHaveBeenCalledTimes(accountsEnabled ? 1 : 0);
+      const input = f.provider.upload.mock.calls[0]?.[0];
+      expect(input?.auth).toEqual(accountsEnabled ? auth : undefined);
+      expect(JSON.stringify(input?.artifact)).not.toContain(auth.secret);
+      expect(JSON.stringify(input?.payload)).not.toContain(auth.secret);
+      expect(f.read.mock.calls[0]).toEqual([
+        f.artifact,
+        expect.any(AbortSignal),
+      ]);
+      expect(JSON.stringify(await f.candidate())).not.toContain(auth.secret);
+      expect(await publisher.reconcile(f.context)).toBe("succeeded");
+      expect(f.provider.upload).toHaveBeenCalledTimes(1);
+      expect(resolve.mock.calls.every(([id]) => id === f.projectId)).toBe(true);
+    } finally {
+      await f.cleanup();
+    }
+  },
+);
+
+it("Live composition requires a valid root, uses the canonical origin and a stable key distinct from Working", async () => {
+  const f = await publicationFixture(inject("databaseUrl"), undefined, false);
+  try {
+    const root = "0123456789abcdef0123456789abcdef";
+    const resolve = liveAppAuthResolver(root, "apps.vibeeasy.dev");
+    const first = await resolve(f.projectId);
+    expect(await resolve(f.projectId)).toEqual(first);
+    expect(first.origin).toBe(
+      `https://prj-${formatProjectId(f.projectId).slice(4)}.apps.vibeeasy.dev`,
+    );
+    expect(
+      first.secret ===
+        (await deriveGeneratedAppAuthSecret(
+          root,
+          parseProjectId(formatProjectId(f.projectId)),
+          "working",
+        )),
+    ).toBe(false);
+    expect(
+      (
+        await liveAppAuthResolver(
+          "x".repeat(32),
+          "apps.vibeeasy.dev",
+        )(f.projectId)
+      ).secret === first.secret,
+    ).toBe(false);
+    await f.db
+      .update(schema.projects)
+      .set({ accountsEnabled: true })
+      .where(eq(schema.projects.id, f.projectId));
+    for (const resolver of [
+      liveAppAuthResolver(undefined, "apps.vibeeasy.dev"),
+      liveAppAuthResolver(root, "https://untrusted.example"),
+    ]) {
+      const publisher = new DeploymentPublisher(
+        f.db,
+        f.provider,
+        { read: f.read },
+        30_000,
+        resolver,
+      );
+      await expect(publisher.execute(f.context)).rejects.toThrow();
+      expect(f.provider.inspect).not.toHaveBeenCalled();
+      expect(await f.candidate()).toBeUndefined();
+    }
+  } finally {
+    await f.cleanup();
+  }
+});

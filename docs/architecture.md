@@ -219,7 +219,18 @@ managed output redacts literal key bytes across chunks before bounded log files.
 The root stays outside the container. Same-container root commands and customer
 code are not isolated from their own App runtime: this prevents automatic secret
 projection and accidental literal logging, not deliberate encoded exfiltration.
-Live injection and the retained App authentication source remain follow-up work.
+Live publication independently reads the Project Accounts capability and derives
+only the Live key with the same internal primitive. The publisher receives a
+narrow runtime-input resolver; build compute and durable artifacts/receipts never
+receive auth inputs. Platform-owned upload metadata composes DB, `secret_text`
+`BETTER_AUTH_SECRET`, `plain_text` `VIBEEASY_APP_ORIGIN` and assets explicitly,
+with no inherited/customer bindings. The canonical production URL helper selects
+Live origin from the configured applications domain. Read-only candidate settings
+inspection requires exact binding names/types and public origin without accessing
+secret values; disabled candidates reject either auth binding. Normal candidate
+replacement retains the same Project/root Live key. Lost upload responses retain
+the existing single-admission inspection path. Retained App authentication source
+and real user/session acceptance remain follow-up work.
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
 is copied from the selected immutable `project_template_versions.database_enabled`

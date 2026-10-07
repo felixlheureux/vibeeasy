@@ -49,7 +49,7 @@ export async function publicationFixture(
           {
             path: "index.js",
             bytes: Buffer.from(
-              'import {marker} from "./chunk.js"; export default {fetch(request,env) {if(new URL(request.url).pathname === "/health") return Response.json({status:"ok"}); return new Response(marker)}};',
+              'import {marker} from "./chunk.js"; export default {async fetch(request,env) {if(new URL(request.url).pathname === "/auth") {const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.BETTER_AUTH_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const signature=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode("synthetic-session"));return Response.json({origin:env.VIBEEASY_APP_ORIGIN,signature:Array.from(new Uint8Array(signature),b=>b.toString(16).padStart(2,"0")).join("")});} if(new URL(request.url).pathname === "/health") return Response.json({status:"ok"}); return new Response(marker)}};',
             ).toString("base64"),
           },
           {

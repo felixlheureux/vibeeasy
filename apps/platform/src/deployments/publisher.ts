@@ -6,6 +6,7 @@ import { ProductionDatabaseBindingResolver } from "./production-database-binding
 import {
   type CandidateReceipt,
   type DeploymentArtifactReader,
+  type LiveAppAuthResolver,
   type ProductionPublisher,
   type PublicationInput,
   publicationFailure,
@@ -20,6 +21,7 @@ export class DeploymentPublisher implements DeploymentPhase {
     private readonly provider: ProductionPublisher,
     private readonly artifacts: DeploymentArtifactReader,
     private readonly timeoutMs: number,
+    private readonly liveAuth?: LiveAppAuthResolver,
   ) {}
   private async input(
     context: DeploymentPhaseContext,
@@ -28,6 +30,7 @@ export class DeploymentPublisher implements DeploymentPhase {
     const [value] = await this.db
       .select({
         artifact: schema.deploymentBuildArtifacts,
+        accountsEnabled: schema.projects.accountsEnabled,
         checkpoint: schema.developmentCheckpoints,
         backup: schema.developmentSourceBackups,
         deployment: schema.deployments,
@@ -36,6 +39,10 @@ export class DeploymentPublisher implements DeploymentPhase {
       .innerJoin(
         schema.deployments,
         eq(schema.deployments.id, schema.deploymentBuildArtifacts.deploymentId),
+      )
+      .innerJoin(
+        schema.projects,
+        eq(schema.projects.id, schema.deployments.projectId),
       )
       .innerJoin(
         schema.developmentCheckpoints,
@@ -101,11 +108,17 @@ export class DeploymentPublisher implements DeploymentPhase {
       : undefined;
     if (!database && artifact.migrationManifest.length !== 0)
       throw publicationFailure("publication_no_database_manifest", "never");
+    if (value.accountsEnabled && !this.liveAuth)
+      throw publicationFailure("publication_auth_configuration", "never");
+    const auth = value.accountsEnabled
+      ? await this.liveAuth?.(context.projectId)
+      : undefined;
     return {
       projectId: context.projectId,
       artifact,
       payload: await this.artifacts.read(artifact, signal),
       ...(database ? { database } : {}),
+      ...(auth ? { auth } : {}),
     };
   }
   private expected(input: PublicationInput) {

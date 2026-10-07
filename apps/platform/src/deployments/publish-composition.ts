@@ -1,6 +1,7 @@
 import type { Database } from "@vibeeasy/db";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { CloudflareProductionPublisher } from "./cloudflare-publisher.js";
+import { liveAppAuthResolver } from "./live-app-auth.js";
 import { R2DeploymentArtifactReader } from "./publication-artifact.js";
 import { DeploymentPublisher } from "./publisher.js";
 import type { DeploymentPhaseContext } from "./service.js";
@@ -28,5 +29,9 @@ export function createDeploymentPublisher(db: Database, env: Env) {
       getQuotaPolicy(env).deployments,
     ),
     getRuntimeConfig(env).deployments.deploymentTimeoutMs,
+    liveAppAuthResolver(
+      env.VIBEEASY_APP_AUTH_ROOT_SECRET,
+      env.VIBEEASY_APPS_DOMAIN,
+    ),
   );
 }

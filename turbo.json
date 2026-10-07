@@ -117,10 +117,7 @@
     },
     "//#check:static": {
       "cache": false,
-      "dependsOn": [
-        "//#typecheck:tooling",
-        "@vibeeasy/control-panel#build"
-      ]
+      "dependsOn": ["//#typecheck:tooling", "@vibeeasy/control-panel#build"]
     },
     "//#test:packages:run": {
       "cache": false,

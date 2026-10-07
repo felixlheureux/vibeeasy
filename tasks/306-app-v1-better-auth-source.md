@@ -1,6 +1,6 @@
 # Task 306 — App v1 Better Auth Login/Session and User-Owned Notes
 
-**Status:** Queued — execute after Task 305.
+**Status:** Next executable P0 — Tasks 303–305 complete.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 **Depends on:** Tasks 303–305 runtime contract.

@@ -26,11 +26,19 @@ export function userWorkerCandidateName(
   parseDeploymentId(deployment);
   return productionCandidateScriptName(project, deployment);
 }
+/** Transient runtime-only inputs; never artifact, receipt or build metadata. */
+export interface LiveAppAuth {
+  secret: string;
+  origin: string;
+}
+export type LiveAppAuthResolver = (projectId: string) => Promise<LiveAppAuth>;
+
 export interface PublicationInput {
   projectId: string;
   artifact: BuildArtifact;
   payload: BuildPayload;
   database?: ProductionDatabaseBinding;
+  auth?: LiveAppAuth;
 }
 export interface CandidateReceipt {
   tag: string;
