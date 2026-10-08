@@ -1,0 +1,134 @@
+# Task 344 — Truthful Focused Cloud Selection and Complete-Suite Preservation
+
+**Status:** Queued
+**Priority:** P0
+**Parent:** [338](338-cloud-e2e-performance-plan.md)
+**Depends on:** [339](339-cloud-e2e-baseline-and-proof-inventory.md); refresh current helper changes from 340–343.
+**Successor:** [345](345-cloud-e2e-performance-and-coverage-acceptance.md).
+
+## Task-size gate / goal
+
+One developer-workflow outcome: the existing cloud launcher can select an explicit file/title without bypassing preflight or silently skipping work, while its no-filter command still selects the complete suite. At most three milestones, existing scripts/config and focused command tests/docs. No new tier taxonomy, affected-test engine, scheduler, environment-driven reduced loops or wrapper for every file.
+
+## Required context and authoritative path
+
+Read parent 338, Task 339 inventory, current cloud/developer/configuration docs and:
+
+```text
+package.json                       # test:cloud, test:cloud:run, cloud:preflight, release alias
+scripts/cloud-test.ts               # both Doppler wrapping branches and argv forwarding
+vitest.cloud.config.ts              # complete include, serial policy and budgets
+tests/cloud/config.ts; preflight.ts
+tests/cloud/config.test.ts; preflight.test.ts
+scripts/check-test-conventions.ts; vitest.root.config.ts
+```
+
+Expected change: narrow launcher regression tests (e.g. `tests/cloud-launcher.test.ts` under the root selector) and implemented developer guidance. `scripts/cloud-test.ts`, package aliases or cloud config may change only to fix an observed forwarding/empty-selection/safety gap. If existing selection already works, document and test it; do not invent implementation just to complete the task.
+
+## Engineering-quality gate
+
+**A/B:** current root command -> Doppler test configuration when necessary -> `test:cloud:run` preflight -> real Vitest config owns selection. Reuse its argv-array spawn pattern, not shell-concatenated command parsing or manual `.cloud` file execution.
+
+**C — State/failures:** preflight failure must prevent scenario setup; selected tests retain own full setup/cleanup and all internal repetitions. A filter that matches no tests must not return a successful acceptance. Nonzero child exit/signal stays nonzero through both wrapping branches. No automatic rerun of hosted writes on timeout.
+
+**D — Trust:** do not put credentials in CLI args/output or add production-target shortcuts. Doppler `test` and config's destructive/target checks remain. Do not blindly treat an ambient DOPPLER_CONFIG label as fresh evidence of a safe target; the existing actual preflight/config verification still runs. No new permission/config credentials are needed for docs or offline argv tests.
+
+**E — Tooling:** verify installed pnpm argument forwarding and Vitest path/title regex, no-tests behavior, test listing and serial settings against https://vitest.dev/guide/cli and installed help/source. Discovery may evaluate top-level config, so do not claim credential-free list output unless proven. Use existing supported capabilities, not flags from another major.
+
+**F — Constants:** complete file include remains `tests/cloud/**/*.cloud.test.ts`; `maxWorkers:1`, `fileParallelism:false`, effective retries zero and existing test/hook/individual budgets remain. No `SMOKE` env flag, lower reset count, provider cap increase or cloud caching.
+
+**G — Rule/proof:** selected scope → exact launched argv and actual discovered cases; complete coverage → union with Task 339; target safety → preflight blocks execution; exit propagation → controlled child failure; docs → explicitly stated omitted evidence. No product/public schema/UI changes.
+
+## Locked command and coverage semantics
+
+```bash
+# Full real-cloud acceptance: no filter, all current cloud cases and loops.
+corepack pnpm test:cloud
+
+# Focused iteration: full body of each selected file, not complete cloud acceptance.
+corepack pnpm test:cloud tests/cloud/golden.cloud.test.ts
+corepack pnpm test:cloud tests/cloud/preview-hmr.cloud.test.ts
+corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts
+corepack pnpm test:cloud tests/cloud/workspace-cold-ensure.cloud.test.ts
+corepack pnpm test:cloud:production-release
+```
+
+Verify the actual existing release alias before recommending it. Title selection examples must quote exact supported regex/argument syntax and state that other tests are omitted. Selecting cold-ensure still creates three fresh Projects and executes nine physical resets; a filter must not control its inner loops. The golden journey is not a replacement for D1 recovery, layered readiness, full-size dashboard preview or Live release continuity.
+
+Do not hardcode '15 files forever' as the coverage test. The full command must include future matching files as well; verify required baseline paths and that a synthetic newly matching file is selected in a small fixture, without contacting cloud. A no-filter discovery operation is inventory evidence, not a hosted pass.
+
+## Scope and open choices
+
+Prefer current commands plus targeted tests and documentation over new aliases. A single focused alias is justified only if it improves discoverability without duplicating the authoritative selection lists. Keep actual complete selection in the Vitest config; do not maintain a competing list of every scenario in a runner.
+
+A small test seam for child invocation/argv is allowed. Do not replace the launcher or expand it into signal supervision, cloud scheduling or service lifecycle management. A previously unhandled subprocess lifetime defect that needs independent design becomes a follow-up, not opportunistic implementation here. Existing `spawnSync` nonzero/signal handling must at least remain correct for tested outcomes.
+
+## Milestone 1 — Verify current forwarding and fail-closed behavior
+
+Trace both `DOPPLER_CONFIG !== "test"` and already-test branches through `corepack pnpm test:cloud:run`. Use controlled subprocess stubs/owned executables to capture exact argument arrays and exit codes without Doppler credentials or provider calls. Verify filename, quoted title filter and ordinary reporter flags arrive at Vitest after preflight, not at a different command. Ensure unknown/no-match selection yields nonzero or explicit failure rather than green empty acceptance.
+
+**Gate:** no scripted test is allowed to execute real hosted fixtures just to test argument forwarding.
+
+## Milestone 2 — Repair only observed gaps and guard complete selection
+
+Fix minimal forwarding or selection mistakes if found; otherwise leave implementation unchanged. Add a bounded structural/discovery fixture test for the unchanged full selector and serial/effective-retry policy. Preserve `check` exclusion of `.cloud.test.ts`. Confirm preflight error prevents every test action and no new env/CLI alias reduces repetition. Keep baseline required scenario families discoverable without freezing the exact number of files.
+
+**Gate:** full versus focused invocations have visibly different declared scopes, with the same safety preflight and no silent fallback.
+
+## Milestone 3 — Document verified selection and verify hosted execution
+
+Add one command/scope/prerequisite table to the actual active developer/cloud documentation owner; use links elsewhere rather than copying a second full workflow. Include what each command omits, cleanup/target requirements, uncached/serial policy and no-tests failure. Keep current unrelated docs errors/older completion claims out of the diff.
+
+Run a focused existing cloud file through the real launcher and confirm the expected test body, setup and cleanup occurred; do not reinterpret an offline spawn stub as hosted execution. Task 345 executes the full command. If hosted prerequisites are absent, record the unexecuted portion explicitly; docs must not say validated against cloud.
+
+## Failure/recovery cases
+
+Doppler/preflight failure -> nonzero and no fixtures. Misspelled file/title -> no pass or fallback to full suite. Child test/cleanup failure -> nonzero through wrapper. Unsupported CLI option -> explicit failure. New matching cloud file -> included in full selector. Missing explicit destructive opt-in -> existing config failure. Selected cold/recovery file -> all original repetitions, no hidden prewarming or truncation.
+
+## Verification ladder
+
+Use actual created test filenames after implementation:
+
+```bash
+corepack pnpm exec vitest run --config vitest.root.config.ts tests/cloud-launcher.test.ts tests/cloud/config.test.ts tests/cloud/preflight.test.ts
+corepack pnpm test:conventions
+corepack pnpm docs:check
+corepack pnpm check:architecture
+corepack pnpm check
+# Explicit hosted selected run after approved test configuration:
+corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts
+```
+
+Validate an empty-selection negative case offline where possible; do not run provider setup merely for that negative. Task 345 supplies complete hosted evidence. CI remains workflow_dispatch only; no cloud cron/job or remote cache is added.
+
+## Documentation / acceptance criteria
+
+- [ ] both launcher branches preserve exact supported argv and safe preflight before any test action;
+- [ ] empty/invalid selection and all preflight/test/cleanup failures cannot become a green result;
+- [ ] no-filter selector includes the complete current/future matching suite, while ordinary `check` stays cloud-free;
+- [ ] focused files retain every original scenario body, identity/reset loop and cleanup;
+- [ ] serial/uncached/retry/deadline and manual-only CI policies remain;
+- [ ] command documentation states prerequisites and omitted proof, with focused hosted evidence accurately labelled.
+
+## Stop condition / non-goals
+
+Stop at verified selection. No new reduced default, environment-dependent skips, repeated command wrapper per suite, automatic change-based selection, parallel cloud execution, CI activation or coverage reduction.
+
+## Completion report
+
+```text
+Implemented:
+Engineering evidence:
+- authoritative path reused:
+- invariants/atomicity/concurrency model:
+- config/constant ownership:
+- applicable contract/frontend/developer rules and proof:
+- shortcuts explicitly avoided:
+Research:
+Tests:
+Failure/recovery evidence:
+Provider/cloud/AX evidence:
+Docs impact:
+Deviations from task:
+Follow-ups intentionally not done:
+```
