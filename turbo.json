@@ -38,7 +38,8 @@
         "@vibeeasy/db#typecheck",
         "@vibeeasy/ui#typecheck",
         "vibeeasy-starter#typecheck",
-        "vibeeasy-app#typecheck"
+        "vibeeasy-app#typecheck",
+        "vibeeasy-basic#typecheck"
       ]
     },
     "//#test:starter": {
@@ -63,7 +64,8 @@
       "dependsOn": [
         "//#typecheck:tooling",
         "//#test:root",
-        "@vibeeasy/control-panel#build"
+        "@vibeeasy/control-panel#build",
+        "vibeeasy-basic#build"
       ]
     },
     "test:unit": {

@@ -148,6 +148,16 @@ Develop and validate the App authoring source in `templates/app`; retained
 `templates/starter` source and immutable catalog artifacts remain separate until
 explicit catalog promotion. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
 
+## Basic authoring proof
+
+`corepack pnpm --filter vibeeasy-basic check` validates the standalone Basic
+source in `templates/basic`: TypeScript, Testing Library keyboard/conversion/error
+behavior, actual local workerd health/stateless API validation and absence of DB,
+source routing/dependency constraints, then the Cloudflare Vite production build.
+No Playwright dependency or hosted credentials are added to the starter. Root
+`test:starter` includes its tests; the repository gate also owns its typecheck and
+build. Catalog/real Working/Live proof belongs to Task 288.
+
 ## Project database capability proof
 
 The Project capability integration test owns a separate PostgreSQL database. It

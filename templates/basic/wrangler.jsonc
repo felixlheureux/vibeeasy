@@ -1,0 +1,10 @@
+{
+  "name": "vibeeasy-basic",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-10-08",
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/health"]
+  }
+}

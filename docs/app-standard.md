@@ -351,3 +351,25 @@ per-environment secret/origin projection, source/database persistence and exact
 releases. Application owners and their agents own source modifications, business
 authorization, registration policy, dependency maintenance and optional verification
 or recovery delivery. Keep the tested safeguards when customizing the application.
+
+## Basic authoring source
+
+[`templates/basic`](../templates/basic) is a standalone lightweight React/Vite/Hono
+source package. It is not yet a selectable immutable catalog version. App remains
+the default; retained artifacts and existing Projects are unchanged.
+
+Basic has a one-screen temperature converter using transient React state, one
+source-owned Base UI Button, used Lucide icons and Tailwind v4 semantic theme
+colors. Its shared Zod contract also validates a read-only `/api/convert` example;
+the UI computes locally. It has no D1/Drizzle/migrations, authentication,
+TanStack or Zustand baseline. Browser storage, if added, is one-browser
+convenience rather than authoritative/shared persistence.
+
+Basic retains strict port 5173, Cloudflare Vite, exact `/health`, Worker-first
+`/api/*` and SPA assets, and the development-only Working HMR bridge. The server
+entry is `src/server/index.ts`, client entry `src/client/main.tsx`, and binding
+owner `src/server/env.ts`. Its standalone lockfile and `pnpm check` cover
+typecheck, real local Worker and Testing Library tests, then `vite build`.
+The [database integration guide](../templates/basic/docs/database.md) follows
+the canonical capability-first recipe without dormant database dependencies.
+Catalog publication and hosted Working/Live acceptance remain Task 288.
