@@ -646,6 +646,14 @@ The architecture checker is part of the contract. Do not weaken it merely to mak
 
 ---
 
+## Mandatory debugging execution policy
+
+Read [docs/debugging.md](docs/debugging.md) when investigating failures. **Full gates are final acceptance, not the default experiment after each edit.** Preserve first-failure evidence, actual serving revision and first failing boundary; state a falsifiable hypothesis and choose the smallest meaningful test. Make one coherent correction, run focused/affected regression, then the required fresh full/hosted acceptance for a credible final candidate. A failed broad gate returns to focused diagnosis.
+
+Before costly tests, deploys, image builds or resets, record the question, new evidence, why a cheaper experiment cannot answer it, target and cleanup. After two expensive repeats without new evidence or three speculative unsuccessful corrections, stop that method and reassess, without waiving acceptance or cleanup. Do not lower coverage, change timeouts as a first fix, bypass trust or replay unknown side effects. Task command lists are completion obligations, not an every-patch loop.
+
+**Debug-residue cleanup is mandatory before completion:** follow [docs/debugging.md](docs/debugging.md) to remove temporary logs/probes, test bypasses, scratch files, traces and debug configuration; settle only owned resources, preserve redacted failure evidence, inspect tracked/untracked changes, then rerun focused tests on the clean candidate. Report intentionally retained and unresolved residues explicitly. Never use destructive blanket cleanup.
+
 # 20. Testing philosophy
 
 Tests maximize confidence in real behavior, not mock count.

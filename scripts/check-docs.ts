@@ -8,6 +8,7 @@ const activeDocs = [
   "README.md",
   "AGENTS.md",
   "docs/README.md",
+  "docs/debugging.md",
   "docs/architecture.md",
   "docs/local-development.md",
   "docs/platform-infrastructure.md",

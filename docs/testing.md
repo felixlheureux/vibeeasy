@@ -1,3 +1,9 @@
+## Debugging cadence is distinct from completion
+
+Read [debugging.md](debugging.md) for failed tests and cloud/runtime investigation. **Task verification commands specify completion obligations, not commands to repeat after each edit.** Observe the first failure and serving revision, reproduce the smallest meaningful case, make a falsifiable correction, run the selected regression and related security/race checks, then affected checks and required fresh full/hosted acceptance on the final candidate. A failed broad gate returns to focused diagnosis. Never drop cases, cold repetitions, negative variants, trust boundaries or required acceptance.
+
+Before expensive runs, record new evidence, scope, why a cheaper check is insufficient, target and cleanup. Uninformative repeats require reassessment, not longer timeouts/retries. Focused results are partial.
+
 # Local development
 
 ## Deployment observation proof

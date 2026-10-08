@@ -22,6 +22,10 @@ Before changing code:
 
 Do **not** start by reading migration logs or design discussions. They are context, not current truth.
 
+## Debugging entry point
+
+When investigating a failure, read [debugging.md](debugging.md) before editing or repeating expensive gates. It owns hypothesis-driven diagnosis, Cloudflare/Playwright observations, resource checkpoints and focused-to-full validation. [testing.md](testing.md) still owns mandatory test tiers and completion proof.
+
 ## Authoritative active docs
 
 | Document | Owns |
@@ -32,6 +36,7 @@ Do **not** start by reading migration logs or design discussions. They are conte
 | [`agent-interface.md`](agent-interface.md) | Agent-first public interface architecture: tool intent, derivable context, canonical schemas, progressive disclosure, retry semantics, context/tool budgets, editing principles, trust/consequence/cancellation/compatibility rules, and Agent Experience evaluation |
 | [`code-architecture.md`](code-architecture.md) | Code-structure enforcement: public/internal separation, principal ownership, narrow capabilities, provider-leak firewall, typed IDs, tool metadata, bounded results, trust boundaries, architecture tests, and contract evolution guardrails |
 | [`configuration.md`](configuration.md) | Canonical ownership/classification of EnvironmentConfig, CONFIG_CONTRACT, QuotaPolicy, RuntimeConfig, public contract bounds, security invariants, and local implementation constants; prevents duplicated hard-coded operational values and config sprawl |
+| [`debugging.md`](debugging.md) | Evidence-first debugging, Cloudflare tracing, costly-run checkpoints and focused regression before full acceptance |
 | [`testing.md`](testing.md) | Test tiers, placement/naming, runners/libraries, fixture isolation, mocks/network policy, secrets/configuration, cloud/provider/browser conventions, CI and flake policy |
 | [`resource-naming.md`](resource-naming.md) | Provider-aware resource naming grammar, environment codes, per-Project tokens, E2E names, rename semantics, and naming/reconciliation rules |
 | [`doppler-bootstrap.md`](doppler-bootstrap.md) | Exact manual Doppler project/environment/config/key matrix required before Task 43 cutover |
