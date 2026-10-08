@@ -57,6 +57,14 @@ already-running task, then start with [Task 324 — baseline and proof inventory
 before additional feature work. Task 323 is the ordered index for Tasks 324–337;
 execute one child at a time, not the parent as one large implementation.
 
+The complementary real-cloud track is indexed by
+[Task 338 — Cloud E2E Performance](tasks/338-cloud-e2e-performance-plan.md), starting
+with [Task 339 — cloud baseline and proof inventory](tasks/339-cloud-e2e-baseline-and-proof-inventory.md)
+and continuing through Tasks 340–345. Its hosted acceptance is separate from
+Task 337's deterministic/local acceptance. Cloud prerequisites must not block
+unrelated local improvements, and neither track substitutes for the other.
+Preserve in-flight work and all existing cloud scenarios, freshness and repetitions.
+
 This explicitly prioritized workstream takes precedence over older next-feature
 pointers in the product queue until it is resolved. The existing product queue and
 historical completion evidence remain intact; resume that queue afterward.

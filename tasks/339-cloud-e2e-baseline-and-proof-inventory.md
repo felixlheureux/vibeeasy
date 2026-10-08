@@ -1,0 +1,136 @@
+# Task 339 — Cloud E2E Baseline and Proof Inventory
+
+**Type:** Bounded inventory/measurement audit; not a harness implementation.
+**Status:** Queued — first executable of [cloud parent 338](338-cloud-e2e-performance-plan.md).
+**Priority:** P0
+**Depends on:** no local-cache/concurrency rollout; reuse Task 324 environment evidence when still applicable.
+**Successor:** [340](340-cloud-preview-readiness-without-networkidle.md).
+
+## Task-size gate and goal
+
+One outcome in two milestones: a reproducible complete cloud proof/ownership inventory and enough unchanged timing evidence to assess the approved helper optimizations. No general benchmark platform, reporter framework or automatic cloud rerun service. Task bodies may cover broad domains because this is an audit; defects route to scoped implementation tasks.
+
+## Required context and authoritative starting map
+
+Read parent 338 and 323's preservation contract; `AGENTS.md`; current testing/local-development/configuration docs and actual target preflight. Inspect:
+
+```text
+package.json; scripts/cloud-test.ts; vitest.cloud.config.ts
+vitest.root.config.ts; tsconfig.cloud.json
+tests/cloud/config.ts; preflight.ts; preflight.test.ts
+tests/cloud/fixtures.ts; fixtures.test.ts
+tests/cloud/oauth.ts; oauth-ownership.test.ts; mcp.ts; browser.ts
+tests/cloud/providers/cloudflare.ts; providers/postgres.js import's actual TS source
+all tests/cloud/**/*.cloud.test.ts and their directly imported helpers
+```
+
+Parent 338 names all 15 files observed at `5d64fb4`; discover current files rather than hardcoding that count. Ordinary helper `.test.ts` files and explicit provider-only tests are not the same as hosted `.cloud.test.ts` scenarios. No implementation change to these inputs is expected.
+
+## Engineering-quality gate
+
+**A/B — Authority/pattern:** existing Doppler test launcher → preflight → Vitest cloud selector → world/identity/provider/browser fixtures → deployed APIs owns execution. Reuse safe failure diagnostics, owned resource IDs/receipts and phase observations already available. Read actual nested pnpm argument forwarding; do not infer that a selected path bypasses preflight.
+
+**C — State/race/retry:** measure one world/command at a time under existing serial limits. Keep original fresh accounts, Projects, cold compute, exact reset counts and cleanup. A failed sample is an outcome, not a reason to silently retry the same mutation. Unknown provider effects remain inspect-first.
+
+**D — Trust/target:** verify the selected test environment, explicit destructive opt-in, account/native namespace and deployed readiness before hosted side effects. Record only safe revision/phase/count data; never env dumps, auth URLs/codes, cookies, credentials, full SQL exports, provider bodies or customer source. Existing fixture names alone are not deletion authority.
+
+**E — External facts:** verify installed Vitest discovery/title-filter/reporting APIs, Playwright Chromium revision and actual Node/pnpm/MCP/provider pins. Listing/discovery can import modules and call `cloudTestConfig()`; do not advertise it as credential-free unless proven. Use installed help/source, not guessed latest flags.
+
+**F — Constants:** sample counts are measurement choices, not product policy. All test/hook/step bounds, retry behavior, serial settings and reset loop limits stay unchanged. Do not set a new performance quota.
+
+**G — Rules → owners → proof:** coverage → actual scenario/loop/assertion inventory; startup/target → current preflight result; resources → world/provider receipts; comparisons → same deployed versions and same work; privacy → reviewed redacted evidence. No UI, public schema or production service change.
+
+## Deliverables and scope
+
+Write the compact inventory/timing tables in this task's completion record or one linked evidence document under `tasks/`. Keep raw logs private outside the source tree. No tests, scripts, config, credentials, infrastructure or historical acceptance records change. Temporary diagnostic probes must be removed before committing.
+
+Required per-case row:
+
+```text
+File + describe/it title + parameter/nested-loop variant:
+Entry command and helper consumers:
+Fresh identities/Projects/contexts/processes and owner registered before mutation:
+Initial state (cold/warm/checkpointed/released):
+Real actions, repeats and independent trust boundaries:
+Assertions/intermediate states and external observation authority:
+Expected cleanup order/receipts and partial-setup failure behavior:
+Phase timings/counts, sample result and limitations:
+```
+
+Also count helper calls across all suites: `CloudOAuthFlow.create`, `completeAuthorization`, `CloudMcpClient.authorize/connect`, direct `chromium.launch`, `PreviewBrowser.open/newPage`, custom `CloudAcceptanceWorld` construction/disposal and overridden diagnostics. A source-visible count is not a measured network/process count.
+
+## Milestone 1 — Complete inventory and unchanged preflight
+
+1. Capture exact Git SHA/status, installed tool/browser versions, machine/OS/architecture and selected deployment release identities. Reuse prior local inventory only if it still matches. Do not use a task title saying 'complete' as fresh proof.
+2. Inspect every cloud test body and record each distinct assertion, repetition and destructive action. Specifically retain three Projects × three resets in cold-ensure, both golden destruction states, and distinct HMR, readiness, optional-DB and release cases. Identify which helper each case actually uses, including direct browser processes outside the world.
+3. Record current complete selector and focused path/title forwarding from `package.json` through the Doppler launcher. Separate root deterministic helper tests from hosted tests and provider-only lanes.
+4. Confirm authorization/target/readiness preflight without changing configuration. If unavailable, finish source inventory and label measurements blocked; no dummy provider or altered test config substitutes for a hosted result.
+
+**Validate before continuing:** all current `.cloud.test.ts` cases/loops mapped, target verified, baseline unchanged and no owned fixture from a prior run is still pending settlement.
+
+## Milestone 2 — Comparable phase and operation evidence
+
+Run the existing complete cloud command once when prerequisites and the requested fixture mutations are authorized, or reuse an existing complete same-revision run only when raw evidence identifies the same harness/deployments/work. Obtain focused baseline evidence for:
+
+```bash
+corepack pnpm test:cloud tests/cloud/golden.cloud.test.ts
+corepack pnpm test:cloud tests/cloud/workspace-cold-ensure.cloud.test.ts
+corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts
+```
+
+Run sequentially. Do not run all three again simply because a complete run already provided equivalent per-case samples. Use up to a few comparable targeted repetitions only when needed for a timing claim and within authorized provider cost/resource limits. Do not reduce internal test loops to make benchmarking cheap.
+
+Separate browser launch/context time from real signup/consent/token exchange; DB fixture lifecycle from SQL latency; fixture/compute startup from scenario actions; readiness from no-reload HMR; checkpoint/release/reset/recovery from diagnostics/cleanup. Use a monotonic local clock and bounded safe phase identifiers if temporary instrumentation is needed. Diagnostic count probes and instrumented timings must be distinguished from unmodified execution samples.
+
+Record failed attempts, primary failure phase, all cleanup outcomes, actual sample count and release/placement changes. No averages that discard timeouts; no provider variability claim from a single pass. If an existing product failure blocks a complete run, retain its identity and make the missing full baseline explicit.
+
+## Proof obligations and failure recovery
+
+Target/readiness mismatch → stop before fixtures; no automatic deployment/reset. Signup failure → record current ownership gap for Task 341, clean only established identities/resources. Unknown create/checkpoint/release → inspect existing state; no blind command replay to get a sample. Unsettled prior world → stop later runs until receipt-owned cleanup or explicit unresolved status. No secrets in committed timing tables. Numeric coverage from local files cannot certify cloud scenario preservation.
+
+## Verification ladder
+
+Verify installed argument semantics first. Existing commands from repository root:
+
+```bash
+corepack pnpm exec vitest run --config vitest.root.config.ts tests/cloud/config.test.ts tests/cloud/preflight.test.ts tests/cloud/oauth-ownership.test.ts tests/cloud/fixtures.test.ts
+corepack pnpm check:architecture
+corepack pnpm docs:check
+# Explicit hosted preflight/execution; requires approved test config and resources:
+corepack pnpm cloud:preflight
+corepack pnpm test:cloud
+```
+
+Read the actual scripts if names have changed. This is measurement/docs work: an unchanged full deterministic gate from the same baseline may be referenced with its exact SHA, not claimed rerun. Any maintained code instrumentation would require its own tests and the fresh full deterministic gate, and is outside the preferred audit diff.
+
+## Documentation / acceptance
+
+- [ ] current full file/case/variant/loop/assertion inventory and helper consumer map complete;
+- [ ] harness/deployed/toolchain/target identities and sample conditions recorded without secrets;
+- [ ] fresh identities, cold-state transitions, repetition counts and cleanup authority preserved;
+- [ ] phase/process/fixture counts distinguished from source inference and observed timings;
+- [ ] failed/blocked baseline evidence retained, with no hidden retries or fabricated full pass;
+- [ ] children have exact owners and trustworthy baseline evidence or explicit measurement blockers.
+
+## Stop condition and non-goals
+
+Stop at the cloud baseline. Do not optimize helpers, share accounts/Projects, activate CI, cache/parallelize cloud tests, deploy the platform, reset shared data, add generic instrumentation or reduce scenarios.
+
+## Completion report
+
+```text
+Implemented:
+Engineering evidence:
+- authoritative path reused:
+- invariants/atomicity/concurrency model:
+- config/constant ownership:
+- applicable contract/frontend/developer rules and proof:
+- shortcuts explicitly avoided:
+Research:
+Tests:
+Failure/recovery evidence:
+Provider/cloud/AX evidence:
+Docs impact:
+Deviations from task:
+Follow-ups intentionally not done:
+```
