@@ -695,7 +695,17 @@ The build phase loads the deployment's ready manual checkpoint and its exact
 DirectoryBackup record from PostgreSQL, verifies R2 integrity, and restores into
 fresh deployment-owned compute. It materializes only verified committed regular
 files into a separate build directory, then runs the fixed frozen pnpm install
-and Vite production build as an unprivileged user. No interactive Project compute,
+and a fixed production build as an unprivileged user. Committed source selects
+exactly `vite-worker-v1` (`vite build`) or `astro-cloudflare-v1` (`astro build`);
+package scripts are never executed. Frozen installation disables lifecycle hooks.
+The Astro profile pins Astro 6.4.8, Cloudflare adapter 13.7.0 and Wrangler
+4.147.0, validates the Cloudflare adapter and static output through immutable
+build tooling, and requires the standard mixed static/on-demand output.
+Its bounded collector accepts only `dist/client` and `dist/server/entry.mjs`,
+adds the canonical `index.js` module forwarding to that entry, and rejects
+additional provider bindings/configuration and unsupported compatibility flags.
+The publisher receives the existing normalized artifact without framework logic.
+No interactive Project compute,
 Git provider, production database credential or publishing token participates.
 For DB-backed checkpoints, migration provenance is read with the same immutable checkpoint reader before customer code executes; missing migration structure fails closed. Source-only builds need no migrations directory and use the canonical empty manifest and digest.
 

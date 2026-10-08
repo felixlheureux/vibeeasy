@@ -2,9 +2,13 @@ packages:
   - "apps/*"
   - "packages/*"
   - "templates/*"
+  - "tests/fixtures/astro-cloudflare"
 
 # Existing Cloudflare lockfile releases are newer than pnpm 12's 24-hour default.
 minimumReleaseAge: 60
+
+overrides:
+  '@astrojs/cloudflare>@cloudflare/vite-plugin': 1.57.0
 
 allowBuilds:
   cpu-features: false

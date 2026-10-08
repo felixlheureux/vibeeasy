@@ -98,7 +98,7 @@ Official references:
 
 ## Website platform prerequisites
 
-Current production builder hard-codes Vite build and Vite output collection. Task 289 adds one explicit Astro profile and normalizes it into the existing BuildArtifact. It must not authorize arbitrary build commands.
+The production builder now selects strict Vite or Astro/Cloudflare profiles from exact source and normalizes both into the existing BuildArtifact (Task 289 complete). Astro static generation uses the documented Node prerender mode; on-demand output remains a Cloudflare Worker. Arbitrary build commands remain rejected.
 
 Task 290 provides one public-safe production build coordinate:
 ~~~text

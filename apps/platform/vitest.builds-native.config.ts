@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 import { prepareNativeImage } from "./tests/runtime/native-container-setup.js";
@@ -16,6 +17,28 @@ export default defineConfig({
           "durable_object_io_tasks_prevent_eviction",
         ],
         bindings: {
+          ASTRO_BUILD_FIXTURE: JSON.stringify(
+            Object.fromEntries(
+              [
+                "package.json",
+                "pnpm-lock.yaml",
+                "pnpm-workspace.yaml",
+                "astro.config.mjs",
+                "wrangler.json",
+                "src/pages/index.astro",
+                "src/pages/health.ts",
+              ].map((name) => [
+                name,
+                readFileSync(
+                  new URL(
+                    `../../tests/fixtures/astro-cloudflare/${name}`,
+                    import.meta.url,
+                  ),
+                  "utf8",
+                ),
+              ]),
+            ),
+          ),
           CLOUDFLARE_ACCOUNT_ID: "1".repeat(32),
           PRODUCTION_D1_API_TOKEN: "owned-fixture-token",
           SANDBOX_ACCESS_SECRET: "owned-fixture-secret",

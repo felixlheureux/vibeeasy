@@ -377,3 +377,29 @@ Source-only checkpoints and releases reuse the standard Vite production path;
 database and migrate steps are skipped and candidates have no DB binding.
 Hosted Working/HMR, physical recovery and Live proof lives in
 [`basic-template.cloud.test.ts`](../tests/cloud/basic-template.cloud.test.ts).
+
+## Supported Astro production source
+
+The production builder additionally supports `astro-cloudflare-v1`; this does
+not publish a Website starter or change the default App/Basic conventions.
+Source must commit a frozen lockfile, `packageManager: pnpm@12.5.1`, Node
+`24.x`, exact `build: astro build`, Astro 6.4.8, `@astrojs/cloudflare` 13.7.0
+and Wrangler 4.147.0. The adapter's Cloudflare Vite dependency is pinned to
+1.57.0 through the source-owned pnpm override, matching supported Wrangler.
+`astro.config.mjs` exports a Cloudflare adapter configuration with static
+output and default output directories; individual endpoints can use
+`prerender = false`. Node, Netlify and Vercel adapters and server output mode
+are unsupported. The required output includes `index.html` and a Worker.
+The fixture selects the adapter's supported `prerenderEnvironment: node` for
+static-page generation inside build compute; on-demand routes still compile to
+Cloudflare workerd. No Node server adapter or separate runtime is introduced.
+
+The profile allows only the `nodejs_compat` flag and the standard ASSETS
+configuration. Extra generated bindings, vars and provider settings fail closed;
+configuration cannot select production resources. Disable Cloudflare's default
+Images/KV provisioning in source (the retained fixture uses passthrough images
+and an unused memory session driver). This is no durable session capability.
+Builds execute the trusted framework binary with an immutable config validator,
+never arbitrary package scripts, and frozen installation disables hooks.
+The [retained fixture](../tests/fixtures/astro-cloudflare/package.json) proves
+static assets and an on-demand health endpoint through the same artifact shape.

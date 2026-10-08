@@ -1,21 +1,30 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { afterEach, expect, it } from "vitest";
 import {
+  buildArgv,
+  buildProfile,
   collect,
   command,
   materialize,
   readBuildMigrations,
+  validateAstroConfig,
+  validateAstroOutput,
 } from "../apps/platform/build-tooling/runner.mjs";
+import { buildPayload } from "../apps/platform/src/deployments/build-artifact.js";
 
 import { MIGRATION_LIMITS } from "../apps/platform/src/deployments/migration-bundle.js";
 
@@ -23,6 +32,172 @@ const directories: string[] = [];
 afterEach(() => {
   for (const path of directories.splice(0))
     rmSync(path, { recursive: true, force: true });
+});
+
+it("builds exact Astro mixed static/on-demand source into the existing artifact", async () => {
+  const f = fixture();
+  const source = resolve("tests/fixtures/astro-cloudflare");
+  for (const name of [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "astro.config.mjs",
+    "wrangler.json",
+    "src",
+  ])
+    cpSync(join(source, name), join(f.root, name), { recursive: true });
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: f.root, encoding: "utf8" });
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=f@example.invalid",
+    "commit",
+    "-m",
+    "astro checkpoint",
+  );
+  const sha = git("rev-parse", "HEAD").trim();
+  const deadline = Date.now() + 20_000;
+  const profile = materialize(f.root, f.target, sha, limits, deadline);
+  expect(profile).toBe("astro-cloudflare-v1");
+  writeFileSync(join(f.root, "src/pages/index.astro"), "dirty later source");
+  expect(readFileSync(join(f.target, "pnpm-lock.yaml"), "utf8")).toBe(
+    readFileSync(join(source, "pnpm-lock.yaml"), "utf8"),
+  );
+  // Dependencies come from the pinned root installation, never from network at test time.
+  symlinkSync(
+    join(source, "node_modules"),
+    join(f.target, "node_modules"),
+    "dir",
+  );
+  const argv = buildArgv(profile, f.target);
+  expect(argv.slice(0, 4)).toEqual([
+    "/opt/pnpm/pnpm",
+    "exec",
+    "astro",
+    "build",
+  ]);
+  execFileSync(
+    process.execPath,
+    [join(source, "node_modules/astro/bin/astro.mjs"), ...argv.slice(3)],
+    {
+      cwd: f.target,
+      timeout: Math.max(1, deadline - Date.now()),
+      maxBuffer: 1024 * 1024,
+      env: {
+        PATH: process.env.PATH,
+        CI: "true",
+        ASTRO_TELEMETRY_DISABLED: "1",
+        WRANGLER_SEND_METRICS: "false",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  const payload = buildPayload(collect(f.target, limits, profile), limits);
+  expect(
+    Buffer.from(
+      payload.assets.find((file) => file.path === "index.html")?.bytes ?? "",
+      "base64",
+    ).toString(),
+  ).toContain("Checkpointed static page");
+  expect(payload.modules.some((file) => file.path === "entry.mjs")).toBe(true);
+  expect(
+    payload.modules.some((file) =>
+      Buffer.from(file.bytes, "base64").toString().includes("astro-health"),
+    ),
+  ).toBe(true);
+  expect(payload.compatibilityFlags).toEqual(["nodejs_compat"]);
+  // Serve the normalized module graph in the pinned workerd, without a provider call.
+  const { Miniflare } = createRequire(
+    resolve("node_modules/wrangler/package.json"),
+  )("miniflare");
+  const runtime = new Miniflare({
+    workers: [
+      {
+        config: {
+          name: "astro-fixture",
+          compatibilityDate: payload.compatibilityDate,
+          compatibilityFlags: payload.compatibilityFlags,
+          manifest: {
+            mainModule: "index.js",
+            modules: Object.fromEntries(
+              payload.modules.map((file) => [
+                file.path,
+                {
+                  type: "esm",
+                  contents: Buffer.from(file.bytes, "base64").toString(),
+                },
+              ]),
+            ),
+          },
+        },
+      },
+    ],
+  });
+  try {
+    const response = await runtime.dispatchFetch(
+      "https://fixture.invalid/health",
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("astro-health");
+  } finally {
+    await runtime.dispose();
+  }
+  expect(() =>
+    collect(f.target, { ...limits, maxBuildArtifactBytes: 1 }, profile),
+  ).toThrow();
+  const configPath = join(f.target, "dist/server/wrangler.json");
+  const config = JSON.parse(readFileSync(configPath, "utf8"));
+  for (const unsafe of [
+    { d1_databases: [{ binding: "DB", database_id: "customer-selected" }] },
+    { kv_namespaces: [{ binding: "SESSION" }] },
+    { images: { binding: "IMAGES" } },
+    { vars: { SECRET: "unexpected" } },
+    { unknown_future_binding: "unexpected" },
+    { assets: { directory: "../../source", binding: "ASSETS" } },
+    { compatibility_flags: ["nodejs_compat", "unsafe_flag"] },
+    { main: "other.mjs" },
+  ]) {
+    writeFileSync(configPath, JSON.stringify({ ...config, ...unsafe }));
+    expect(() => collect(f.target, limits, profile)).toThrow();
+  }
+  writeFileSync(configPath, JSON.stringify(config));
+  linkSync(
+    join(f.target, "dist/server/entry.mjs"),
+    join(f.target, "dist/server/alias.mjs"),
+  );
+  expect(() => collect(f.target, limits, profile)).toThrow();
+}, 20_000);
+
+it("rejects unsupported Astro dependencies, commands, adapters and output modes", () => {
+  const root = resolve("tests/fixtures/astro-cloudflare");
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  expect(buildProfile(pkg, root, limits)).toBe("astro-cloudflare-v1");
+  expect(buildArgv("vite-worker-v1")).toEqual([
+    "/opt/pnpm/pnpm",
+    "exec",
+    "vite",
+    "build",
+  ]);
+  for (const changes of [
+    { scripts: { build: "astro build && arbitrary" } },
+    { dependencies: { ...pkg.dependencies, astro: "^6.4.8" } },
+    { dependencies: { ...pkg.dependencies, "@astrojs/cloudflare": undefined } },
+    { dependencies: { ...pkg.dependencies, "@astrojs/node": "1.0.0" } },
+  ])
+    expect(() => buildProfile({ ...pkg, ...changes }, root, limits)).toThrow();
+  for (const config of [
+    {},
+    { adapter: { name: "@astrojs/node" } },
+    { adapter: { name: "@astrojs/cloudflare" }, output: "server" },
+    { adapter: { name: "@astrojs/cloudflare" }, outDir: "../unsafe" },
+    { adapter: { name: "@astrojs/cloudflare" }, build: { server: "other" } },
+  ])
+    expect(() => validateAstroConfig(config)).toThrow();
+  expect(() => buildArgv("arbitrary")).toThrow();
+  expect(() => validateAstroOutput({})).toThrow();
 });
 const limits = DEFAULT_QUOTA_POLICY.deployments;
 function fixture() {

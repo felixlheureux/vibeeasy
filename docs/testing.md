@@ -728,6 +728,16 @@ It shares receipt-owned native container/image cleanup and stays outside ordinar
 `check`. Node tooling tests prove source/file/output bounds; real PostgreSQL tests
 prove checkpoint selection, artifact ownership, supersession and reconciliation.
 
+The retained `tests/fixtures/astro-cloudflare` workspace supplies pinned Astro
+tooling for the ordinary build-tooling regression. That proof materializes an
+exact Git revision into temporary source, builds the real static/on-demand
+fixture without network dependency installation, validates normalized artifact
+bytes and invokes its health endpoint in local workerd. Fixture dependencies
+come from the root install; its standalone frozen lockfile also feeds the
+explicit native build image. The native build lane proves both Vite and Astro
+through real DirectoryBackup restore, offline frozen installation, unprivileged
+execution, immutable tooling, absent credentials and physical cleanup.
+
 Publication integration tests use real PostgreSQL and the actual Workflow in workerd
 with local R2 artifact bytes. Only deployment compute and external HTTP capabilities
 substitute. They prove one PUT under duplicate callers, exact binding/provenance,

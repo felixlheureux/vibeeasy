@@ -24,32 +24,52 @@ import {
 } from "../../../src/projects/templates/registry.js";
 import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
 
-it.each([true, false])(
-  "restores an exact real backup, builds offline with DB applicability %s and recovers after eviction",
-  async (databaseRequired) => {
+it.each([
+  { profile: "vite", databaseRequired: true },
+  { profile: "vite", databaseRequired: false },
+  { profile: "astro", databaseRequired: false },
+])(
+  "restores an exact real backup, builds offline with $profile and DB applicability $databaseRequired and recovers after eviction",
+  async ({ profile, databaseRequired }) => {
     const id = crypto.randomUUID();
     const runner = env.DEPLOYMENT_BUILD_RUNNER.getByName(id);
     let backup: SourceBackupRecord | undefined;
     const key = `deployment-build/v1/${id}.json`;
     try {
-      const files = {
-        ...templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files,
-      };
-      if (!databaseRequired) {
+      const files: Record<string, string> =
+        profile === "astro"
+          ? JSON.parse(
+              (env as unknown as { ASTRO_BUILD_FIXTURE: string })
+                .ASTRO_BUILD_FIXTURE,
+            )
+          : { ...templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files };
+      if (profile === "astro") {
+        const pkg = JSON.parse(files["package.json"] ?? "{}");
+        pkg.scripts.preinstall =
+          "node -e \"throw Error('fixture_install_hook')\"";
+        pkg.scripts.postinstall = pkg.scripts.preinstall;
+        files["package.json"] = JSON.stringify(pkg);
+      }
+      if (!databaseRequired && profile === "vite") {
         for (const name of Object.keys(files))
           if (name.startsWith("migrations/")) delete files[name];
         const config = JSON.parse(files["wrangler.jsonc"] ?? "{}");
         delete config.d1_databases;
         files["wrangler.jsonc"] = JSON.stringify(config);
       }
-      files["vite.config.ts"] =
+      const configFile =
+        profile === "astro" ? "astro.config.mjs" : "vite.config.ts";
+      files[configFile] =
         `import { accessSync, existsSync, constants as fsConstants } from "node:fs";
 if (process.getuid?.() !== 1000) throw new Error("fixture_build_user");
 if (existsSync("/workspace/project") || existsSync("/workspace/build/.git")) throw new Error("fixture_source_metadata");
 for (const key of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "PRODUCTION_D1_API_TOKEN", "SANDBOX_ACCESS_SECRET", "BETTER_AUTH_SECRET"]) if (process.env[key]) throw new Error("fixture_build_credentials");
 let toolingWritable = true; try { accessSync("/opt/build-tooling/runner.mjs", fsConstants.W_OK); } catch { toolingWritable = false; }
 if (toolingWritable) throw new Error("fixture_tooling_mutable");
-${files["vite.config.ts"]}`;
+accessSync("/opt/build-tooling/astro-profile.mjs", fsConstants.R_OK);
+let wrapperWritable = true; try { accessSync("/opt/build-tooling/astro-profile.mjs", fsConstants.W_OK); } catch { wrapperWritable = false; }
+if (wrapperWritable) throw new Error("fixture_astro_tooling_mutable");
+${files[configFile]}`;
       const capture = await runInDurableObject(
         runner,
         async (_instance, state) => {
@@ -125,15 +145,13 @@ ${files["vite.config.ts"]}`;
             throw new Error("owned lost R2 acknowledgement");
           });
         try {
-          await expect(
-            instance.build(
-              identity,
-              source,
-              Date.now() + 90_000,
-              databaseRequired,
-            ),
-          ).rejects.toThrow();
-          expect(store).toHaveBeenCalledTimes(1);
+          const failure = await instance
+            .build(identity, source, Date.now() + 90_000, databaseRequired)
+            .catch((error: unknown) => error);
+          expect(failure).toBeInstanceOf(Error);
+          expect(store, String((failure as Error).cause)).toHaveBeenCalledTimes(
+            1,
+          );
         } finally {
           store.mockRestore();
         }
@@ -157,6 +175,16 @@ ${files["vite.config.ts"]}`;
       expect(payload.assets.some((file) => file.path === "index.html")).toBe(
         true,
       );
+      if (profile === "astro") {
+        expect(payload.modules.some((file) => file.path === "entry.mjs")).toBe(
+          true,
+        );
+        expect(
+          payload.modules.some((file) =>
+            atob(file.bytes).includes("astro-health"),
+          ),
+        ).toBe(true);
+      }
       for (const entry of [...payload.modules, ...payload.assets]) {
         const text = atob(entry.bytes);
         expect(text).not.toContain("must-not-survive");

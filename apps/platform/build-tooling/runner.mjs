@@ -12,11 +12,12 @@ import {
   openSync,
   readFileSync,
   readSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join, relative } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { readBundle } from "../migration-tooling/runner.mjs";
 
 const fail = () => {
@@ -125,10 +126,53 @@ export function materialize(root, target, sha, limits, deadlineMs, owner) {
   if (
     pkg.packageManager !== "pnpm@12.5.1" ||
     pkg.engines?.node !== "24.x" ||
-    pkg.scripts?.build !== "vite build" ||
     !existsSync(join(target, "pnpm-lock.yaml"))
   )
     fail();
+  return buildProfile(pkg, target, limits);
+}
+export function buildProfile(pkg, root, limits) {
+  if (pkg.scripts?.build === "vite build") return "vite-worker-v1";
+  const dependencies = { ...pkg.devDependencies, ...pkg.dependencies };
+  if (
+    pkg.scripts?.build !== "astro build" ||
+    dependencies.astro !== "6.4.8" ||
+    dependencies["@astrojs/cloudflare"] !== "13.7.0" ||
+    dependencies.wrangler !== "4.147.0" ||
+    Object.keys(dependencies).some((name) =>
+      /^@astrojs\/(node|netlify|vercel)$/.test(name),
+    )
+  )
+    fail();
+  regular(join(root, "astro.config.mjs"), limits.maxBuildFileBytes);
+  return "astro-cloudflare-v1";
+}
+export function buildArgv(profile, cwd = "/workspace/build") {
+  if (profile === "vite-worker-v1")
+    return ["/opt/pnpm/pnpm", "exec", "vite", "build"];
+  if (profile === "astro-cloudflare-v1")
+    return [
+      "/opt/pnpm/pnpm",
+      "exec",
+      "astro",
+      "build",
+      "--config",
+      relative(
+        realpathSync(cwd),
+        fileURLToPath(new URL("./astro-profile.mjs", import.meta.url)),
+      ),
+    ];
+  fail();
+}
+export function validateAstroConfig(config) {
+  if (
+    config?.adapter?.name !== "@astrojs/cloudflare" ||
+    (config.output !== undefined && config.output !== "static") ||
+    config.outDir !== undefined ||
+    config.build !== undefined
+  )
+    fail();
+  return config;
 }
 export async function command(
   argv,
@@ -148,6 +192,7 @@ export async function command(
       PATH: "/usr/local/bin:/usr/bin:/bin",
       HOME: "/home/node",
       CI: "true",
+      ASTRO_TELEMETRY_DISABLED: "1",
       WRANGLER_SEND_METRICS: "false",
       WRANGLER_LOG_PATH: "/tmp/build-wrangler.log",
       npm_config_store_dir: "/pnpm/store",
@@ -210,7 +255,9 @@ function names(path, maximum) {
   }
   return result;
 }
-export function collect(root, limits) {
+export function collect(root, limits, profile = "vite-worker-v1") {
+  if (!["vite-worker-v1", "astro-cloudflare-v1"].includes(profile)) fail();
+  const astro = profile === "astro-cloudflare-v1";
   const dist = join(root, "dist");
   if (!lstatSync(dist).isDirectory()) fail();
   const directories = names(dist, limits.maxBuildFiles).filter(
@@ -226,7 +273,11 @@ export function collect(root, limits) {
   const config = JSON.parse(
     regular(join(worker, "wrangler.json"), limits.maxBuildFileBytes),
   );
-  if (config.main !== "index.js") fail();
+  if (config.main !== (astro ? "entry.mjs" : "index.js")) fail();
+  if (astro) {
+    if (directories[0] !== "server") fail();
+    validateAstroOutput(config);
+  }
   let total = 0,
     count = 0;
   const walk = (base, prefix = "", modules = false) => {
@@ -251,6 +302,22 @@ export function collect(root, limits) {
   };
   const modules = walk(worker, "", true),
     assets = walk(join(dist, "client"));
+  if (astro) {
+    if (
+      !modules.some((f) => f.path === "entry.mjs") ||
+      modules.some((f) => f.path === "index.js")
+    )
+      fail();
+    const bytes = Buffer.from('export { default } from "./entry.mjs";\n');
+    total += bytes.length;
+    if (
+      ++count > limits.maxBuildFiles ||
+      bytes.length > limits.maxBuildFileBytes ||
+      total > limits.maxBuildArtifactBytes
+    )
+      fail();
+    modules.push({ path: "index.js", bytes: bytes.toString("base64") });
+  }
   if (
     !modules.some((f) => f.path === "index.js") ||
     !assets.some((f) => f.path === "index.html")
@@ -264,6 +331,54 @@ export function collect(root, limits) {
     assets,
   };
 }
+/** Reject provider authority, including newly introduced Wrangler fields, by default. */
+export function validateAstroOutput(config) {
+  const descriptive = new Set([
+    "configPath",
+    "userConfigPath",
+    "topLevelName",
+    "name",
+    "main",
+    "compatibility_date",
+    "compatibility_flags",
+    "jsx_factory",
+    "jsx_fragment",
+    "rules",
+    "assets",
+    "dev",
+    "no_bundle",
+    "python_modules",
+  ]);
+  const empty = (value) => {
+    if (Array.isArray(value)) return value.length === 0;
+    return (
+      value !== null &&
+      typeof value === "object" &&
+      Object.values(value).every(empty)
+    );
+  };
+  for (const [key, value] of Object.entries(config)) {
+    if (!descriptive.has(key) && !empty(value)) fail();
+  }
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(config.compatibility_date) ||
+    !Array.isArray(config.compatibility_flags) ||
+    config.compatibility_flags.length !== 1 ||
+    config.compatibility_flags[0] !== "nodejs_compat" ||
+    JSON.stringify(config.assets) !==
+      JSON.stringify({ directory: "../client", binding: "ASSETS" }) ||
+    config.no_bundle !== true ||
+    !Array.isArray(config.rules) ||
+    config.rules.some(
+      (rule) =>
+        rule.type !== "ESModule" ||
+        !Array.isArray(rule.globs) ||
+        rule.globs.some((glob) => !["**/*.js", "**/*.mjs"].includes(glob)) ||
+        Object.keys(rule).some((key) => !["type", "globs"].includes(key)),
+    )
+  )
+    fail();
+}
 let buildStage = "source";
 export function readBuildMigrations(root, input) {
   return input.databaseRequired === false
@@ -275,7 +390,7 @@ export async function build(input) {
   // Read immutable migration provenance before executing any customer code.
   const migrations = readBuildMigrations("/workspace/project", input);
   buildStage = "materialize";
-  materialize(
+  const profile = materialize(
     "/workspace/project",
     "/workspace/build",
     input.sha,
@@ -291,6 +406,7 @@ export async function build(input) {
       "/opt/pnpm/pnpm",
       "install",
       "--frozen-lockfile",
+      "--ignore-scripts",
       "--store-dir",
       "/pnpm/store",
       ...(input.offline ? ["--offline"] : []),
@@ -303,7 +419,7 @@ export async function build(input) {
   );
   buildStage = "compile";
   await command(
-    ["/opt/pnpm/pnpm", "exec", "vite", "build"],
+    buildArgv(profile),
     "/workspace/build",
     input.deadlineMs,
     input.maxOutputBytes,
@@ -311,7 +427,10 @@ export async function build(input) {
     input.offline,
   );
   buildStage = "collect";
-  return { payload: collect("/workspace/build", input.limits), migrations };
+  return {
+    payload: collect("/workspace/build", input.limits, profile),
+    migrations,
+  };
 }
 if (
   process.argv[1] &&
