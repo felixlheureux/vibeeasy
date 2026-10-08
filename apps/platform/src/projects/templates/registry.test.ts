@@ -4,6 +4,9 @@ import {
   APP_INITIAL_SHA,
   APP_SOURCE_REF,
   APP_VERSION_ID,
+  BASIC_INITIAL_SHA,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_SHA,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
@@ -15,6 +18,49 @@ import {
 } from "./registry.js";
 
 describe("immutable bundled template source", () => {
+  it("retains exact standalone Basic v1 and rejects mismatched selectors", () => {
+    const { files, initialSha } = templateSource(
+      BASIC_VERSION_ID,
+      BASIC_SOURCE_REF,
+    );
+    expect(
+      `basic/1/sha256:${createHash("sha256").update(JSON.stringify(files)).digest("hex")}`,
+    ).toBe(BASIC_SOURCE_REF);
+    expect(initialSha).toBe(BASIC_INITIAL_SHA);
+    expect(JSON.parse(files["wrangler.jsonc"] ?? "").compatibility_date).toBe(
+      "2026-09-18",
+    );
+    expect(Object.isFrozen(files)).toBe(true);
+    for (const path of [
+      ".gitignore",
+      "README.md",
+      "AGENTS.md",
+      "docs/database.md",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "tests/worker/server.runtime.test.ts",
+      "src/client/App.tsx",
+    ])
+      expect(files).toHaveProperty(path);
+    expect(JSON.parse(files["wrangler.jsonc"] ?? "")).not.toHaveProperty(
+      "d1_databases",
+    );
+    expect(
+      Object.keys(files).some((path) => path.startsWith("migrations/")),
+    ).toBe(false);
+    expect(files["AGENTS.md"]).toContain("## Database capability");
+    expect(files["README.md"]).toContain("docs/database.md");
+    for (const [id, ref] of [
+      [BASIC_VERSION_ID, APP_SOURCE_REF],
+      [APP_VERSION_ID, BASIC_SOURCE_REF],
+      [BASIC_VERSION_ID, null],
+      [BASIC_VERSION_ID, "basic/2/missing"],
+      ["missing", BASIC_SOURCE_REF],
+    ])
+      expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
+        expect.objectContaining({ code: "project.provisioning" }),
+      );
+  });
   it("retains an exact DB-less acceptance artifact without migration files", () => {
     const { files, initialSha } = templateSource(
       SOURCE_ONLY_ACCEPTANCE_VERSION_ID,

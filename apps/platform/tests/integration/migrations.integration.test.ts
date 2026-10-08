@@ -5,6 +5,8 @@ import { expect, inject, it } from "vitest";
 import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
   STARTER_SOURCE_REF,
   STARTER_V2_SOURCE_REF,
   STARTER_VERSION_ID,
@@ -24,7 +26,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(21);
+    expect(migrations.rows[0]?.count).toBe(22);
     const legacyColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'deployments' and column_name = 'worker_name'`,
     );
@@ -133,6 +135,19 @@ it("applies the committed baseline and production database/migration, release-in
       source_ref: APP_SOURCE_REF,
       accounts_enabled: true,
     });
+    const basic = await db.execute(
+      sql`select t.key, v.id, v.version, v.source_ref, v.database_enabled, v.accounts_enabled from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'basic'`,
+    );
+    expect(basic.rows).toEqual([
+      {
+        key: "basic",
+        id: BASIC_VERSION_ID,
+        version: "1",
+        source_ref: BASIC_SOURCE_REF,
+        database_enabled: false,
+        accounts_enabled: false,
+      },
+    ]);
     const starter = await db.execute(
       sql`select t.key, v.version, v.source_ref, v.accounts_enabled from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
     );

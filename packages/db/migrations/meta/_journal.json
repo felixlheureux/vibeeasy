@@ -148,6 +148,13 @@
       "when": 1791480000000,
       "tag": "0020_app_owned_auth_source",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1791480000001,
+      "tag": "0021_basic_template",
+      "breakpoints": true
     }
   ]
 }

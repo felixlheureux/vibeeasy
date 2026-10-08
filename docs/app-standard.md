@@ -355,8 +355,9 @@ or recovery delivery. Keep the tested safeguards when customizing the applicatio
 ## Basic authoring source
 
 [`templates/basic`](../templates/basic) is a standalone lightweight React/Vite/Hono
-source package. It is not yet a selectable immutable catalog version. App remains
-the default; retained artifacts and existing Projects are unchanged.
+source package, retained as immutable Basic v1 in the Platform registry. Explicit
+`basic` selection starts with database and Accounts capabilities disabled. App
+remains the default; retained artifacts and existing Projects are unchanged.
 
 Basic has a one-screen temperature converter using transient React state, one
 source-owned Base UI Button, used Lucide icons and Tailwind v4 semantic theme
@@ -372,4 +373,7 @@ owner `src/server/env.ts`. Its standalone lockfile and `pnpm check` cover
 typecheck, real local Worker and Testing Library tests, then `vite build`.
 The [database integration guide](../templates/basic/docs/database.md) follows
 the canonical capability-first recipe without dormant database dependencies.
-Catalog publication and hosted Working/Live acceptance remain Task 288.
+Source-only checkpoints and releases reuse the standard Vite production path;
+database and migrate steps are skipped and candidates have no DB binding.
+Hosted Working/HMR, physical recovery and Live proof lives in
+[`basic-template.cloud.test.ts`](../tests/cloud/basic-template.cloud.test.ts).

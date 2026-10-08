@@ -22,11 +22,13 @@ RUN cd /tmp/starter \
     && corepack pnpm fetch --store-dir /pnpm/store \
     && rm -rf /tmp/starter
 
-# Cache the exact retained App packages and pnpm supply-chain policy metadata.
+# Cache the exact retained App and Basic packages and pnpm supply-chain policy metadata.
 COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json
+COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json
 COPY apps/platform/image-tooling/prefetch-app.mjs /tmp/prefetch-app.mjs
 RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json \
-    && rm /tmp/app-v1.json /tmp/prefetch-app.mjs
+    && node /tmp/prefetch-app.mjs /tmp/basic-v1.json \
+    && rm /tmp/app-v1.json /tmp/basic-v1.json /tmp/prefetch-app.mjs
 
 # The semantic adapter is immutable image tooling; generated projects supply tsserver.
 RUN npm install --prefix /opt/vibeeasy-code-intelligence --no-audit --no-fund --save-exact typescript-language-server@6.0.1

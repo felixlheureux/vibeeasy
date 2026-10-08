@@ -95,6 +95,7 @@ it("upgrades historical Projects and copies immutable template capability once t
         .sort(),
     ).toEqual([
       ["app", "1", true],
+      ["basic", "1", false],
       ["starter", "1", true],
       ["starter", "2", true],
     ]);

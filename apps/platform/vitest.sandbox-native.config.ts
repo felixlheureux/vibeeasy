@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     ...config.test,
     include: [
-      "tests/runtime/native/{cancellation,development-db,io,network,project-sandbox,source-backups}.runtime.test.ts",
+      "tests/runtime/native/{basic-template,cancellation,development-db,io,network,project-sandbox,source-backups}.runtime.test.ts",
     ],
   },
 });

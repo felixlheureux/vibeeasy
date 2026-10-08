@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
   STARTER_SOURCE_REF,
@@ -1376,6 +1378,7 @@ describe("immutable template bootstrap with real native Git", () => {
     [STARTER_VERSION_ID, STARTER_SOURCE_REF, 30_000],
     [STARTER_V2_VERSION_ID, STARTER_V2_SOURCE_REF, 60_000],
     [APP_VERSION_ID, APP_SOURCE_REF, 60_000],
+    [BASIC_VERSION_ID, BASIC_SOURCE_REF, 60_000],
     [SOURCE_ONLY_ACCEPTANCE_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF, 60_000],
   ] as const) {
     it(

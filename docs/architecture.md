@@ -191,7 +191,8 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 ## Project creation admission
 
-Project creation accepts an optional stable template key and defaults to `app`. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
+Project creation accepts an optional stable template key and defaults to `app`.
+Explicit `basic` selects immutable Basic v1 with database and Accounts capabilities disabled. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
 
 PostgreSQL also owns `accounts_enabled` on immutable template versions and
 Projects. App v1 declares true; historical starter v1/v2 and other template
@@ -261,7 +262,7 @@ timestamps. Enablement never provisions a database, wakes compute, edits source,
 checkpoints or releases. The first released checkpoint that actually uses DB
 lazily creates the persistent Live database.
 
-Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app` or `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
+Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1, Basic v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app`, `templates/basic` or `templates/starter` cannot silently change an existing version. PostgreSQL has no legacy repository/source-repository metadata.
 
 The registry also retains a source-only acceptance artifact derived from starter
 v1. It has no ordinary catalog row or migration/default activation. The explicit

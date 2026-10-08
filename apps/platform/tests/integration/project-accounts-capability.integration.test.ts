@@ -296,8 +296,16 @@ it("backfills old Projects false and copies immutable Accounts capability only o
       .from(schema.projects)
       .where(eq(schema.projects.id, parseProjectId(created.id)));
     expect(unchanged?.accountsEnabled).toBe(true);
-    // Future beta families are absent today; default admission metadata is false.
-    for (const key of ["basic", "website", "game"]) {
+    // Published Basic has no Accounts. Fixture-owned future families also default off.
+    const basic = await db.query.projectTemplateVersions.findFirst({
+      where: eq(schema.projectTemplateVersions.templateKey, "basic"),
+    });
+    expect(basic?.accountsEnabled).toBe(false);
+    for (const key of [
+      "accounts-fixture-basic",
+      "accounts-fixture-website",
+      "accounts-fixture-game",
+    ]) {
       await db.insert(schema.projectTemplates).values({ key });
       const [version] = await db
         .insert(schema.projectTemplateVersions)

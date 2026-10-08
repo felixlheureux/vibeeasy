@@ -13,6 +13,17 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
       expect(result.errors).toContainEqual(expect.stringContaining(`apps/platform/${name} must prefetch the retained App`));
     }
   });
+  it("rejects either runtime image losing immutable Basic dependency prefetch", () => {
+    for (const name of ["Dockerfile", "Builds.Dockerfile"] as const) {
+      const content = readFileSync(new URL(`../apps/platform/${name}`, import.meta.url), "utf8");
+      for (const input of ["COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json", "node /tmp/prefetch-app.mjs /tmp/basic-v1.json"]) {
+        const changed = content.replace(input, "true");
+        const result = checkSandboxVersionParity(name === "Dockerfile" ? { dockerfileContent: changed } : { buildsDockerfileContent: changed });
+        expect(result.ok).toBe(false);
+        expect(result.errors).toContainEqual(expect.stringContaining(input));
+      }
+    }
+  });
   it("rejects a matching version tag with a substituted or missing shim digest", () => {
     const dockerfile = readFileSync(new URL("../apps/platform/Dockerfile", import.meta.url), "utf8");
     for (const replacement of ["", `@sha256:${"0".repeat(64)}`]) {

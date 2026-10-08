@@ -25,7 +25,7 @@ type CheckOptions = {
  * 2. apps/platform/Dockerfile cloudflare/sandbox container binary
  * 3. Root package.json engines.node and Dockerfile base image
  * 4. Root package.json packageManager and Dockerfile pnpm activation
- * 5. Starter and retained App dependency cache inputs
+ * 5. Starter and retained App/Basic dependency cache inputs
  * 6. Tini subreaper + long-lived native bootstrap + process-control utilities
  */
 export function checkSandboxVersionParity(options: CheckOptions = {}) {
@@ -220,10 +220,12 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
     }
   }
 
-  // Both disposable runtime targets must cache the immutable App, including
+  // Both disposable runtime targets must cache the immutable App and Basic, including
   // pnpm's registry policy metadata. Authoring source is not the cache authority.
   const appInputs = [
     "COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json",
+    "COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json",
+    "node /tmp/prefetch-app.mjs /tmp/basic-v1.json",
     "COPY apps/platform/image-tooling/prefetch-app.mjs /tmp/prefetch-app.mjs",
     "RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json",
   ];
@@ -236,7 +238,7 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
     ]) {
       for (const input of appInputs) {
         if (!content?.includes(input))
-          errors.push(`apps/platform/${name} must prefetch the retained App with: ${input}`);
+          errors.push(`apps/platform/${name} must prefetch the retained App/Basic with: ${input}`);
       }
     }
   } catch (error) {
@@ -268,7 +270,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   console.log(`  ✅ Node Base Image: node:${result.details.nodeImageTag}`);
   console.log(`  ✅ Corepack pnpm: ${result.details.dockerPnpmVersion}`);
   console.log("  ✅ Native main process and process-control bootstrap verified.");
-  console.log("  ✅ Starter and retained App prefetch inputs verified.");
+  console.log("  ✅ Starter and retained App/Basic prefetch inputs verified.");
   console.log("\n✅ All Sandbox version parity & reproducibility checks passed.\n");
   process.exit(0);
 }

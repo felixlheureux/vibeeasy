@@ -156,7 +156,8 @@ behavior, actual local workerd health/stateless API validation and absence of DB
 source routing/dependency constraints, then the Cloudflare Vite production build.
 No Playwright dependency or hosted credentials are added to the starter. Root
 `test:starter` includes its tests; the repository gate also owns its typecheck and
-build. Catalog/real Working/Live proof belongs to Task 288.
+build. Immutable catalog/real Working/Live proof uses
+`tests/cloud/basic-template.cloud.test.ts` and the existing release cleanup.
 
 ## Project database capability proof
 

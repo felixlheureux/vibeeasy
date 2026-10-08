@@ -3,6 +3,7 @@ import sourceOnlyAcceptance from "./acceptance-source-only-v1.json" with {
   type: "json",
 };
 import appV1 from "./app-v1.json" with { type: "json" };
+import basicV1 from "./basic-v1.json" with { type: "json" };
 import starterV1 from "./starter-v1.json" with { type: "json" };
 import starterV2 from "./starter-v2.json" with { type: "json" };
 
@@ -23,6 +24,11 @@ export const APP_SOURCE_REF =
   "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0";
 export const APP_INITIAL_SHA = "26409f92603be24c6c8ec13f08a90a7d60d3448e";
 Object.freeze(appV1);
+export const BASIC_VERSION_ID = "01995b6f-0000-7000-8000-000000000006";
+export const BASIC_SOURCE_REF =
+  "basic/1/sha256:a939eda0eef180d237640f8be218771638a34f4e8e38c895fea1177ed5ad5e7d";
+export const BASIC_INITIAL_SHA = "486fdbc095ad57ecbc32d3a2e590e647ac6f2739";
+Object.freeze(basicV1);
 // Acceptance-only descriptor: no migration/default catalog activation. The cloud
 // fixture registers and removes its own catalog rows without altering App/starter.
 export const SOURCE_ONLY_ACCEPTANCE_VERSION_ID =
@@ -35,6 +41,13 @@ Object.freeze(sourceOnlyAcceptance);
 
 // Exact retained artifacts only; authoring directories are never runtime inputs.
 const versions = [
+  {
+    versionId: BASIC_VERSION_ID,
+    templateKey: "basic",
+    sourceRef: BASIC_SOURCE_REF,
+    files: basicV1,
+    initialSha: BASIC_INITIAL_SHA,
+  },
   {
     versionId: SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
     templateKey: "acceptance-source-only",

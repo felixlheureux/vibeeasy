@@ -4,8 +4,10 @@ RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
 COPY templates/starter/pnpm-lock.yaml templates/starter/pnpm-workspace.yaml /tmp/starter/
 RUN cd /tmp/starter && pnpm fetch --store-dir /pnpm/store && rm -rf /tmp/starter
 COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json
+COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json
 COPY apps/platform/image-tooling/prefetch-app.mjs /tmp/prefetch-app.mjs
-RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json && rm /tmp/app-v1.json /tmp/prefetch-app.mjs \
+RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json && node /tmp/prefetch-app.mjs /tmp/basic-v1.json \
+    && rm /tmp/app-v1.json /tmp/basic-v1.json /tmp/prefetch-app.mjs \
     && cp -a /root/.cache/node/corepack/v1/pnpm/12.5.1 /opt/pnpm && chown -R 1000:1000 /pnpm/store
 RUN mkdir -p /home/node/.cache && cp -a /root/.cache/pnpm /home/node/.cache/pnpm && chown -R 1000:1000 /home/node/.cache
 COPY apps/platform/build-tooling/runner.mjs /opt/build-tooling/runner.mjs

@@ -1,0 +1,351 @@
+import { randomBytes } from "node:crypto";
+import { expect as browserExpect } from "@playwright/test";
+import {
+  DeploymentResourceSchema,
+  ProductionResourceSchema,
+  ProjectResourceSchema,
+  parseId,
+} from "@vibeeasy/contracts";
+import { schema } from "@vibeeasy/db";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import {
+  BASIC_INITIAL_SHA,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
+  templateSource,
+} from "../../apps/platform/src/projects/templates/registry.js";
+import { cloudTestConfig } from "./config.js";
+import { CloudAcceptanceWorld } from "./fixtures.js";
+import { CloudMcpClient } from "./mcp.js";
+import { CloudOAuthFlow } from "./oauth.js";
+import { OptionalDatabaseFixture } from "./providers/optional-database.js";
+import { ProductionReleaseFixture } from "./providers/production-release.js";
+import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
+
+const config = cloudTestConfig();
+function field(result: Record<string, unknown>, key: string): string {
+  if (typeof result[key] !== "string")
+    throw new Error(`PRODUCT: missing ${key}`);
+  return result[key];
+}
+
+describe("hosted immutable Basic starter", () => {
+  it("serves Working/HMR, recovers its source-only checkpoint and releases Live without D1", async () => {
+    const runId = `e2e-${randomBytes(6).toString("hex")}`;
+    const release = new ProductionReleaseFixture(config);
+    // Reuse read-only source/checkpoint/candidate/D1 assertions; no temporary catalog.
+    const inspection = new OptionalDatabaseFixture(release, runId);
+    const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
+      config,
+      runId,
+      (id) => release.cleanupProject(id, world.cloudflare),
+    );
+    const projects: { id: string; internalId: string }[] = [];
+    let phase = "preflight";
+    let primary: unknown;
+    let creationUnknown = false;
+    const report = (next: string) => {
+      phase = next;
+      console.info(
+        "BASIC_PHASE",
+        JSON.stringify({ runId, phase, projectId: projects[0]?.id }),
+      );
+    };
+    let failures: unknown[] = [];
+    try {
+      await release.preflight();
+      await world.cloudflare.verifyNativeTarget();
+      const catalog = await release.db.query.projectTemplates.findFirst({
+        where: eq(schema.projectTemplates.key, "basic"),
+      });
+      const version = await release.db.query.projectTemplateVersions.findFirst({
+        where: eq(schema.projectTemplateVersions.id, BASIC_VERSION_ID),
+      });
+      expect(catalog?.activeVersionId).toBe(BASIC_VERSION_ID);
+      expect(version).toMatchObject({
+        templateKey: "basic",
+        sourceRef: BASIC_SOURCE_REF,
+        databaseEnabled: false,
+        accountsEnabled: false,
+      });
+      report("public OAuth and Basic creation");
+      const oauth = await CloudOAuthFlow.create(
+        config.authUrl,
+        runId,
+        world.postgres,
+        (email) => {
+          world.userEmail = email;
+        },
+      );
+      world.workspaceId = (
+        await world.postgres.personalWorkspace(oauth.email)
+      ).internalId;
+      world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
+      const client = world.client;
+      creationUnknown = true;
+      const resource = ProjectResourceSchema.parse(
+        await client.callTool("projects.create", {
+          name: `Basic ${runId}`,
+          template: "basic",
+        }),
+      );
+      const project = {
+        id: resource.id,
+        internalId: parseId("project", resource.id),
+      };
+      projects.push(project);
+      creationUnknown = false;
+      world.projectId = project.internalId;
+      await release.recordProjects([project.internalId]);
+      expect(resource.database_enabled).toBe(false);
+      expect(resource).not.toHaveProperty("template_version_id");
+      expect(resource).not.toHaveProperty("source_ref");
+      const selected = await release.db.query.projects.findFirst({
+        where: eq(schema.projects.id, project.internalId),
+      });
+      expect(selected?.templateVersionId).toBe(BASIC_VERSION_ID);
+      const call = (name: string, args: Record<string, unknown> = {}) =>
+        client.callTool(name, { project_id: project.id, ...args });
+      const exec = async (argv: string[]) => {
+        const result = await call("workspace.exec", { argv });
+        expect(result.execution_outcome).toBe("completed");
+        expect(result.exit_code).toBe(0);
+        expect(result.truncated).not.toBe(true);
+        return field(result, "stdout").trim();
+      };
+      const read = async (path: string) =>
+        field(await call("workspace.read", { path }), "content");
+      const production = async () =>
+        ProductionResourceSchema.parse(await call("production.inspect"));
+      report("exact hydration, frozen install and check");
+      const ensured = await call("workspace.ensure");
+      expect(await exec(["git", "rev-parse", "HEAD"])).toBe(BASIC_INITIAL_SHA);
+      const files = templateSource(BASIC_VERSION_ID, BASIC_SOURCE_REF).files;
+      // Compare every retained line through bounded public reads, including the lockfile.
+      for (const [path, content] of Object.entries(files)) {
+        const lines = content.split("\n");
+        for (let offset = 0; offset < lines.length; offset += 500) {
+          const result = await call("workspace.read", {
+            path,
+            start_line: offset + 1,
+          });
+          expect(result.total_lines).toBe(lines.length);
+          expect(result.end_line).toBe(Math.min(offset + 500, lines.length));
+          expect(field(result, "content")).toBe(
+            lines.slice(offset, offset + 500).join("\n"),
+          );
+        }
+      }
+      await exec(["pnpm", "install", "--frozen-lockfile"]);
+      await exec(["pnpm", "check"]);
+      expect(await exec(["git", "status", "--porcelain"])).toBe("");
+      expect(await exec(["test", "!", "-e", "migrations"])).toBe("");
+      // Miniflare's explorer creates namespace metadata without a D1 binding.
+      // Reuse the native no-D1 proof: no actual database/WAL/SHM files.
+      expect(
+        await exec([
+          "sh",
+          "-c",
+          'if test -d "$1"; then find "$1" -type f -name "*.sqlite*" ! -name "metadata.sqlite" ! -name "metadata.sqlite-wal" ! -name "metadata.sqlite-shm" -print -quit; fi',
+          "fixture",
+          "/workspace/.vibeeasy/d1/v3/d1",
+        ]),
+      ).toBe("");
+      expect(JSON.parse(await read("wrangler.jsonc"))).not.toHaveProperty(
+        "d1_databases",
+      );
+      expect(await read("AGENTS.md")).toContain("projects.database.enable");
+      expect(await read("README.md")).toContain("docs/database.md");
+      expect(
+        ProjectResourceSchema.parse(await call("projects.inspect"))
+          .database_enabled,
+      ).toBe(false);
+      report("Working UI/API and real HMR");
+      const page = await world.browser.newPage();
+      await page.goto(field(ensured, "preview_url"), {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      await browserExpect(
+        page.getByRole("heading", { name: "Temperature studio", exact: true }),
+      ).toBeVisible();
+      await page.getByLabel("Temperature", { exact: true }).fill("100");
+      await browserExpect(
+        page.getByRole("status", { name: "Converted temperature" }),
+      ).toHaveText("212 °F");
+      const working = new URL(page.url()).origin;
+      expect(
+        await (await page.request.get(`${working}/health`)).json(),
+      ).toEqual({ status: "ok" });
+      expect(
+        await (
+          await page.request.get(
+            `${working}/api/convert?value=100&from=celsius`,
+          )
+        ).json(),
+      ).toEqual({ value: 212, unit: "fahrenheit" });
+      const browserMarker = await page.evaluate(() => {
+        const marker = crypto.randomUUID();
+        Object.assign(globalThis, { basicHmrMarker: marker });
+        return marker;
+      });
+      const original = await read("src/client/App.tsx");
+      const heading = `Basic saved ${runId}`;
+      const edited = original.replace("Temperature studio", heading);
+      await call("workspace.edit", {
+        path: "src/client/App.tsx",
+        old_text: "Temperature studio",
+        new_text: heading,
+      });
+      await browserExpect(
+        page.getByRole("heading", { name: heading, exact: true }),
+      ).toBeVisible({ timeout: 60_000 });
+      expect(
+        await page.evaluate(
+          () =>
+            (globalThis as typeof globalThis & { basicHmrMarker?: string })
+              .basicHmrMarker,
+        ),
+      ).toBe(browserMarker);
+      report("source-only checkpoint and physical replacement");
+      await call("workspace.checkpoint", {
+        message: `Basic acceptance ${runId}`,
+      });
+      const desired = (await production()).desired;
+      if (!desired)
+        throw new Error("PRODUCT: checkpoint has no release intent");
+      const checkpoint = await inspection.checkpoint(project.internalId);
+      expect(checkpoint.checkpoint.snapshotId).toBeNull();
+      expect(
+        await world.cloudflare.inspectSourceObject(
+          project.internalId,
+          `development-source/v1/${checkpoint.source.providerBackupId}.tar.zst`,
+        ),
+      ).toEqual({ sizeBytes: checkpoint.source.sizeBytes });
+      await call("workspace.edit", {
+        path: "src/client/App.tsx",
+        old_text: heading,
+        new_text: `Unsaved ${runId}`,
+      });
+      await world.cloudflare.destroyPhysicalState(project.internalId);
+      expect(await read("src/client/App.tsx")).toBe(edited);
+      expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
+        checkpoint.source.gitCommitSha,
+      );
+      const recovered = await call("workspace.ensure");
+      await page.goto(field(recovered, "preview_url"), {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      await browserExpect(
+        page.getByRole("heading", { name: heading, exact: true }),
+      ).toBeVisible();
+      expect(
+        await (
+          await page.request.get(`${new URL(page.url()).origin}/health`)
+        ).json(),
+      ).toEqual({ status: "ok" });
+      report("Live release and no-D1 provider proof");
+      const inspect = async () =>
+        DeploymentResourceSchema.parse(
+          await call("deployments.inspect", { deployment_id: desired.id }),
+        );
+      await expect
+        .poll(async () => (await inspect()).status, {
+          timeout: 600_000,
+          interval: 1000,
+        })
+        .toMatch(/^(succeeded|failed|cancelled|superseded|reconciling)$/);
+      const deployment = await inspect();
+      expect(deployment.status).toBe("succeeded");
+      for (const key of ["build", "publish", "health", "activate"])
+        expect(deployment.steps.find((step) => step.key === key)?.status).toBe(
+          "succeeded",
+        );
+      for (const key of ["database", "migrate"])
+        expect(deployment.steps.find((step) => step.key === key)?.status).toBe(
+          "skipped",
+        );
+      expect((await production()).current?.id).toBe(desired.id);
+      expect(
+        (
+          await inspection.candidate(
+            project.internalId,
+            parseId("deployment", desired.id),
+          )
+        ).databaseId,
+      ).toBeNull();
+      await inspection.noDatabase(project.id);
+      await world.cloudflare.inspectSnapshotAbsence(project.internalId);
+      const url = (await production()).production_url;
+      if (!url) throw new Error("PRODUCT: Live URL missing");
+      const live = await world.browser.newPage();
+      await expect
+        .poll(
+          async () => {
+            await live.goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: 30_000,
+            });
+            return live
+              .getByRole("heading", { name: heading, exact: true })
+              .count();
+          },
+          { timeout: 120_000, interval: 1000 },
+        )
+        .toBe(1);
+      await live.getByLabel("Temperature", { exact: true }).fill("0");
+      await browserExpect(
+        live.getByRole("status", { name: "Converted temperature" }),
+      ).toHaveText("32 °F");
+      expect(await (await live.request.get(`${url}/health`)).json()).toEqual({
+        status: "ok",
+      });
+      expect(
+        await (
+          await live.request.get(`${url}/api/convert?value=0&from=celsius`)
+        ).json(),
+      ).toEqual({ value: 32, unit: "fahrenheit" });
+      console.info(
+        "BASIC_ACCEPTANCE",
+        JSON.stringify({
+          runId,
+          projectId: project.id,
+          deploymentId: desired.id,
+          sourceRef: BASIC_SOURCE_REF,
+          initialSha: BASIC_INITIAL_SHA,
+          checkpointSha: checkpoint.source.gitCommitSha,
+          passed: true,
+        }),
+      );
+    } catch (error) {
+      primary = error;
+      console.error(
+        "BASIC_FAILURE",
+        JSON.stringify({
+          runId,
+          phase,
+          projectId: projects[0]?.id,
+          ...failureEvidence(error),
+        }),
+      );
+    } finally {
+      failures = await cleanupAcceptance(
+        world,
+        release,
+        projects,
+        creationUnknown,
+      );
+    }
+    if (failures.length)
+      throw new AggregateError(
+        failures,
+        "CLEANUP: retained unresolved ownership",
+      );
+    if (primary instanceof Error && primary.name === "AssertionError")
+      throw primary;
+    if (primary)
+      throw new Error(`BASIC: failed at ${phase}; external details withheld`);
+  });
+});
