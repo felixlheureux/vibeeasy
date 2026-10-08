@@ -30,6 +30,10 @@ PROJECT_COORDINATOR
 
 Do not reintroduce `/workspace/project`, `PROJECT_DIR`, `ProjectCoordinator`, or `APP_COORDINATOR` for Project-owned development state.
 
+## Debugging without repeated full gates
+
+Follow [debugging.md](debugging.md). Inspect local/cloud evidence and actual executing revision first; run a selected case at the lowest-cost sufficient boundary while diagnosing. Retain complete deterministic and explicit hosted acceptance for the final candidate. Inspect nested package/Turbo graphs before calling a command focused. Do not repeatedly deploy or run full cloud acceptance merely to inspect one login request. Existing deploy guards and resource/timeout policies remain.
+
 ## Prerequisites
 
 Install:

@@ -6,6 +6,10 @@ The closed-beta product/release contract is [`CLOSED_BETA.md`](CLOSED_BETA.md).
 
 Files marked **Parent Plan**, **Parent Audit**, **Release Gate**, **Parent Research/Audit**, or **Acceptance Specification** are not coding-agent feature implementation units. They preserve design, sequencing, research, or release-validation intent. Their linked child tasks are the executable work.
 
+## Immediate agent debugging policy — applies to all active tasks
+
+[docs/debugging.md](../docs/debugging.md) is authoritative. **Do not rerun full deterministic/cloud gates after each speculative change.** Capture first-failure evidence and actual serving revision, test a falsifiable hypothesis at the smallest meaningful boundary, then complete required full acceptance for the credible final candidate. This applies immediately to Task 310 login investigation without altering its acceptance requirements. No new feature task, test reduction or approval for cloud mutations is implied. Tasks 323–345 and the product queue remain intact.
+
 ## Current priority — test performance with no coverage loss (2026-10-08)
 
 The human explicitly prioritized reducing redundant test execution **without reducing coverage**. Preserve any task already in progress, then work through the scoped execution tasks below **one at a time**. This priority temporarily precedes older product-queue “next” pointers; historical completed tasks and their acceptance evidence remain unchanged. No speedups or test passes are claimed by creating the tasks.

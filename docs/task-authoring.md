@@ -1,3 +1,7 @@
+## Mandatory debugging versus completion verification
+
+Every executable task must distinguish the **inner debugging loop** from **completion verification**. Read [debugging.md](debugging.md): capture first-failure evidence, actual executing revision, last-good/first-bad boundary, falsifiable hypothesis and smallest sufficient test. Run focused/affected checks while correcting; required full/hosted gates certify the final candidate, not each patch. Before costly execution record the question, new evidence, target, scope and cleanup. Repeated uninformative attempts require reassessment, never timeout/coverage shortcuts. Record real passed/failed/unexecuted evidence at completion.
+
 # Coding-agent task authoring
 
 This document owns the durable conventions for writing executable tasks under `tasks/`.

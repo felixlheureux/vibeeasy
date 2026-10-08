@@ -74,6 +74,10 @@ requires a retained assertion/path map; complete validation and fresh acceptance
 remain mandatory. No tests, coverage thresholds or runtime policies are changed
 by this planning update.
 
+## Debugging and validation cadence
+
+Coding agents follow [evidence-driven debugging](docs/debugging.md): isolate the first failing boundary, test a falsifiable hypothesis with a focused real reproducer, then affected checks and final full acceptance. Full cloud acceptance is not the default experiment after each edit. Existing local/cloud performance workstreams remain independent.
+
 ## Local development
 
 Use Node.js 24 LTS (24.21.0), Corepack, and pnpm 12.5.1. Docker is required for PostgreSQL integration tests and Sandbox-image builds.

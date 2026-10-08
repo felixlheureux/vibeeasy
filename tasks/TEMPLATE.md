@@ -234,6 +234,14 @@ If the simplest correct implementation genuinely looks like one of these pattern
 
 ---
 
+## Debugging loop versus completion verification
+
+**When fixing a failure:** read [docs/debugging.md](../docs/debugging.md), preserve the first error and actual serving revision, identify the first failing boundary and test a falsifiable hypothesis with the smallest sufficient reproduction. Make one coherent correction and run the focused regression plus relevant negative/race cases. Do not rerun full gates after every edit.
+
+**Before expensive runs:** record the question, new evidence, why narrower proof is insufficient, selected target, resource ownership and cleanup. After two expensive repeats without new evidence or three speculative unsuccessful corrections, reassess the method and produce a focused handoff if needed; do not abandon required cleanup or acceptance.
+
+**Completion:** all applicable required fresh deterministic and hosted acceptance must pass for the final candidate. A failed broad gate returns to focused diagnosis. Focused/cached/local proof never substitutes for required real-cloud proof; preserve all assertions, cold repetitions, trust boundaries and timeout/retry policy.
+
 ## Goal
 
 Describe the concrete state that must be true when this task is complete.
