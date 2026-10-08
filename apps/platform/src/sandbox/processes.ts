@@ -380,14 +380,20 @@ export async function quiesceDevServer(
   timeoutMs = DEV_SERVER_READY_TIMEOUT_MS,
 ): Promise<boolean> {
   const deadlineMs = Date.now() + timeoutMs;
+  let phase = "checkpoint.dev_inspection";
   try {
     const running = await findDevServerProcess(sandbox, deadlineMs);
     if (!running) return false;
+    phase = "checkpoint.dev_shutdown";
     await sandbox.stopRole("dev", deadlineMs, running.id);
+    phase = "checkpoint.dev_confirmation";
     if (await findDevServerProcess(sandbox, deadlineMs))
       throw new Error("checkpoint_dev_server_still_running");
     return true;
   } catch (cause) {
-    throw new VibeEasyError("workspace.outcome_unknown", { cause });
+    throw new VibeEasyError("workspace.outcome_unknown", {
+      cause,
+      diagnostic: { phase },
+    });
   }
 }

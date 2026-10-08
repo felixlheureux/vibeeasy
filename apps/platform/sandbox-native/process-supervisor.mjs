@@ -159,7 +159,7 @@ function inspect(dir) {
   identity(record);
   const child = stat(record.pid);
   if (child && child.birth !== record.birth)
-    throw Error("role_identity_unknown");
+    throw Error("role_child_birth_unknown");
   if (supervisorAlive(record)) return { ...record, state: "running" };
   if (members(record.pid).length) throw Error("role_group_survived");
   return { ...record, state: "exited" };
@@ -553,6 +553,9 @@ try {
 } catch (error) {
   const categories = new Set([
     "role_identity_unknown",
+    "role_child_birth_unknown",
+    "role_supervisor_birth_unknown",
+    "role_supervisor_command_unknown",
     "role_launch_unknown",
     "role_group_survived",
     "role_stop_unknown",

@@ -113,6 +113,9 @@ export async function supervisedJson(
         const category = new TextDecoder().decode(stderr);
         const safe = new Set([
           "role_identity_unknown",
+          "role_child_birth_unknown",
+          "role_supervisor_birth_unknown",
+          "role_supervisor_command_unknown",
           "role_launch_unknown",
           "role_group_survived",
           "role_stop_unknown",

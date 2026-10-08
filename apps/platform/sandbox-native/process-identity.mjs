@@ -3,7 +3,7 @@ export function supervisorAlive(record, readStat, readCommandLine, scriptPath) {
   const current = readStat(record.supervisorPid);
   if (!current || current.state === "Z") return false;
   if (current.birth !== record.supervisorBirth)
-    throw Error("role_identity_unknown");
+    throw Error("role_supervisor_birth_unknown");
   try {
     const args = readCommandLine(record.supervisorPid).split("\0");
     const [script, mode, encoded] = args.slice(-4, -1);
@@ -18,7 +18,7 @@ export function supervisorAlive(record, readStat, readCommandLine, scriptPath) {
         (JSON.stringify(config.argv) !== JSON.stringify(record.argv) ||
           config.cwd !== record.cwd))
     )
-      throw Error("role_identity_unknown");
+      throw Error("role_supervisor_command_unknown");
   } catch {
     const observed = readStat(record.supervisorPid);
     if (
@@ -26,7 +26,9 @@ export function supervisorAlive(record, readStat, readCommandLine, scriptPath) {
       (observed.birth === record.supervisorBirth && observed.state === "Z")
     )
       return false;
-    throw Error("role_identity_unknown");
+    if (observed.birth !== record.supervisorBirth)
+      throw Error("role_supervisor_birth_unknown");
+    throw Error("role_supervisor_command_unknown");
   }
   const observed = readStat(record.supervisorPid);
   if (
@@ -35,6 +37,6 @@ export function supervisorAlive(record, readStat, readCommandLine, scriptPath) {
   )
     return false;
   if (observed.birth !== record.supervisorBirth)
-    throw Error("role_identity_unknown");
+    throw Error("role_supervisor_birth_unknown");
   return true;
 }

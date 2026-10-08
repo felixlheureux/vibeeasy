@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { getDiagnosticContext } from "../errors.js";
 import { DEV_SERVER_ARGV, PROJECT_DIR, quiesceDevServer } from "./processes.js";
 
 const running = {
@@ -47,6 +48,42 @@ describe("checkpoint DB quiescence", () => {
           },
         } as never),
       ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    },
+  );
+  it.each(["inspection", "shutdown", "confirmation"] as const)(
+    "attributes %s failure without changing unknown-outcome or cause",
+    async (stage) => {
+      const cause = new Error("role_identity_unknown");
+      const inspectRole = vi
+        .fn()
+        .mockImplementationOnce(async () => {
+          if (stage === "inspection") throw cause;
+          return running;
+        })
+        .mockImplementationOnce(async () => {
+          throw cause;
+        });
+      const stopRole = vi.fn(async () => {
+        if (stage === "shutdown") throw cause;
+        return true;
+      });
+      let failure: unknown;
+      try {
+        await quiesceDevServer({ inspectRole, stopRole } as never);
+      } catch (error) {
+        failure = error;
+      }
+      expect(failure).toMatchObject({
+        code: "workspace.outcome_unknown",
+        cause,
+      });
+      expect(getDiagnosticContext(failure)).toEqual({
+        phase: `checkpoint.dev_${stage}`,
+      });
+      expect(stopRole).toHaveBeenCalledTimes(stage === "inspection" ? 0 : 1);
+      expect(inspectRole).toHaveBeenCalledTimes(
+        stage === "confirmation" ? 2 : 1,
+      );
     },
   );
 });

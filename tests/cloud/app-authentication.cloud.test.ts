@@ -219,20 +219,8 @@ async function loseReply(
           await response.dispose();
         }
       }
-    } catch (error) {
+    } catch {
       valid = false;
-      console.info(
-        "APP_FAULT_INJECTION_DIAGNOSTIC",
-        JSON.stringify({
-          statuses,
-          transport:
-            error instanceof Error && /ECONNRESET/.test(error.message)
-              ? "ECONNRESET"
-              : error instanceof Error && /Timeout|timeout/.test(error.message)
-                ? "timeout"
-                : "request_failed",
-        }),
-      );
     } finally {
       try {
         await route.abort("failed");
@@ -727,11 +715,6 @@ describe("hosted authenticated App v1", () => {
         .getByRole("button", { name: "Check account status" })
         .click();
       expect(lostReset.count()).toBe(1);
-      if (!lostReset.valid())
-        console.info(
-          "APP_RESET_ACK_DIAGNOSTIC",
-          JSON.stringify({ statuses: lostReset.statuses }),
-        );
       expect(lostReset.valid()).toBe(true);
       await live.reload();
       await browserExpect(

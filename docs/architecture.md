@@ -821,6 +821,8 @@ Do not use `app_id` for Project correlation.
 
 Customer/generated-application logs, browser data, workspace command output, source, prompts, secrets, request bodies, auth material, and provider payload dumps do not belong in generic platform telemetry.
 
+Checkpoint dev-process quiescence attaches fixed inspection, shutdown or confirmation phases to semantic failures. These distinguish the failing awaited boundary without logging process commands, customer output or credentials; uncertainty and fencing remain unchanged.
+
 Public error mapping is a strict product contract. Private capture receives the original exception and keeps its native type, stack, and cause chain after targeted credential redaction. Handled provider exceptions may be WARN even when their public code has expected reporting; pure domain outcomes without an underlying exception need no exception event. Logs/traces/Sentry/OTel are diagnostics, never business truth.
 
 Public `error_id` is optional and appears only after a private diagnostic occurrence is accepted by the telemetry sink. A malformed operational field is omitted individually; it cannot discard the exception. If the sink fails, the original product error remains unchanged and no ID is returned. Sink acceptance is an emission guarantee, not synchronous Cloudflare Observability query durability. `pnpm diagnose` reads the structured fields from that occurrence.

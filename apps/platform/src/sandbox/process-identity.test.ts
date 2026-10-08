@@ -65,7 +65,7 @@ describe("native supervisor identity across process exit", () => {
           () => commandLine,
           script,
         ),
-      ).toThrow("role_identity_unknown");
+      ).toThrow("role_supervisor_command_unknown");
     },
   );
   it("rejects PID reuse even when the replacement is a zombie", () => {
@@ -74,7 +74,7 @@ describe("native supervisor identity across process exit", () => {
       .mockReturnValueOnce(live)
       .mockReturnValue({ birth: "101", state: "Z" });
     expect(() => supervisorAlive(record, readStat, () => "", script)).toThrow(
-      "role_identity_unknown",
+      "role_supervisor_birth_unknown",
     );
   });
   it("retains an unknown observation failure", () => {
@@ -88,5 +88,26 @@ describe("native supervisor identity across process exit", () => {
         script,
       ),
     ).toThrow("EIO");
+  });
+  it("classifies initial supervisor PID reuse without reading replacement arguments", () => {
+    const readCommandLine = vi.fn(() => args);
+    expect(() =>
+      supervisorAlive(
+        record,
+        () => ({ birth: "101", state: "S" }),
+        readCommandLine,
+        script,
+      ),
+    ).toThrow("role_supervisor_birth_unknown");
+    expect(readCommandLine).not.toHaveBeenCalled();
+  });
+  it("classifies reuse after a successful command read", () => {
+    const readStat = vi
+      .fn()
+      .mockReturnValueOnce(live)
+      .mockReturnValue({ birth: "101", state: "S" });
+    expect(() => supervisorAlive(record, readStat, () => args, script)).toThrow(
+      "role_supervisor_birth_unknown",
+    );
   });
 });

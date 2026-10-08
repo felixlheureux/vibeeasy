@@ -1119,3 +1119,13 @@ signup-policy edit. App workerd/D1 tests separately prove simultaneous admission
 claim expiry/recovery, nonce replay, signed target rejection and stale-writer
 fencing; hosted browser response loss does not claim a provider-internal dropped
 RPC or D1 failure. No production signup policy is opened to create test users.
+
+
+The independently selectable `tests/cloud/app-checkpoint-recovery.cloud.test.ts`
+uses the same canonical OAuth/MCP, retained App source, checkpoint/release ownership
+and cleanup helpers. It isolates first checkpoint, physical Sandbox replacement,
+cold recovery and warm ensure, server source edit and a distinct second checkpoint.
+It does not replace the complete authenticated App journey or prove account/session
+and later-release continuity. Run it through `pnpm test:cloud` with its exact file
+selector when diagnosing recovered-workspace checkpoint failures; it contains no
+successful-path probes or hidden acceptance skips.

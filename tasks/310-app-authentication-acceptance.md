@@ -472,3 +472,252 @@ snapshot with zero failures. Evidence:
 mutation was not replayed. A fresh complete owned fixture is running
 (`/private/tmp/task310-hosted-backoff-clean-fixture.log`). Required final hosted
 acceptance remains pending.
+
+## Focused Live reset investigation — 2026-10-08
+
+Expected / observed: committed reset must return empty HTTP 204 before the browser
+acknowledgement is deliberately lost. Handoff run `e2e-51353b5bbc9a` reached
+Live login but its fault-helper acknowledgment was invalid; no numeric response
+was captured. First-failure evidence remains
+`/private/tmp/task310-hosted-backoff-clean-fixture.log`.
+
+Code: resumed clean HEAD `81fb8da`; prior fixes are committed. Temporary focused
+`tests/cloud/live-reset-focused.cloud.test.ts` copies the canonical setup and Live
+reset path, with fixed status/body-bound/transport/abort diagnostics only. Serving
+Platform per handoff: `81ac667f-a3a0-4553-a99e-a0f23632cfb9`; exact catalog source
+and candidate ownership are verified by the harness. Migration 0019 is applied.
+
+Hypothesis: the strict reset acknowledgment fails at either the upstream HTTP
+boundary or browser fault delivery, rather than password verification. HTTP 204,
+empty body and successful abort disprove that failure on the selected fixture.
+No clock-skew correction is supported by the earlier 32 successful signed probes.
+
+Next expensive experiment: canonical cloud runner selecting only the focused Live
+reset test. New evidence sought: numeric upstream status, empty/bounded body,
+transport/abort distinction, then old/new password verification and session/note
+continuity. Scope omits Working mutations/concurrency, physical recovery, second
+release and signup-policy edits; complete Task 310 remains mandatory. Cheaper
+local tests cannot establish the deployed BFF/dispatch/candidate boundary. Target:
+authorized development, one receipt-owned Project/user/browser, one source+D1
+checkpoint and Live candidate; expected several minutes. No production publication,
+credential logging, reset replay, deadline change or fixture retention. Existing
+ordered `cleanupAcceptance` settles workflows and removes exact owned resources.
+Docs impact: task evidence only; temporary test is removed after diagnosis.
+
+Actual focused result: run `e2e-7aae1f53ffc8`, Project
+`prj_01m4e9exxsece8ee0sq9k62g5t`, deployment
+`01a11c99-61d6-74ff-ad4f-8b0090a36652` passed the real Live reset path. Upstream
+returned HTTP 204 with zero body bytes; abort succeeded. Honest browser unknown
+state, preserved session/note, rejected old password and accepted new password
+all passed. Evidence: `/private/tmp/task310-live-reset-focused-host.log`.
+This rejects a deterministic reset-path failure on that fixture, but does not
+explain the previous invalid acknowledgment or intermittent Working 401.
+No product correction or signing/timeout change was made. Sandbox-only launch
+failed on Doppler keychain access before any fixture; host-access launch passed
+preflight. Temporary signing/clock and focused reset tests and diagnostic-only
+prints in the complete test were removed after preserving this evidence.
+Focused cleanup: verified true, zero failures, including the single SQL snapshot;
+1/1 focused test passed in 278.80 seconds. Clean-candidate Biome and cloud tooling
+typecheck passed after diagnostic removal.
+
+Final hosted experiment question: do all Task-310 phases pass together with the
+cleaned harness and existing published product? New evidence: isolated Live reset
+strict acknowledgment/password/session proof passed with verified cleanup. Scope:
+complete unmodified acceptance coverage, one fresh development receipt-owned
+Project, two exact Live releases and physical recovery. No cheaper test can prove
+integrated continuity/isolation. Expected roughly 8–12 minutes; existing ordered
+cleanup is mandatory, including snapshot/candidates/D1/user/browser. No previous
+unknown operation is replayed. Full deterministic gate is final acceptance only,
+after a credible completed hosted candidate, rather than a diagnostic loop.
+
+Superseding handoff evidence: the previously described running complete fixture
+finished with invalid Live reset acknowledgment (`e2e-51353b5bbc9a`,
+`/private/tmp/task310-hosted-backoff-clean-fixture.log`, 426.74 seconds); exact
+cleanup passed. A later fixture `e2e-f7d35f93cca6` stopped in Working admission
+with classified signed Accounts HTTP 401, error
+`c141bb48-5f38-490a-bcfc-8a468f3ce8b1`, operation
+`91f4b0ca-4faf-48d0-8d41-d0ef254b7ba4`
+(`/private/tmp/task310-ack-boundary-working-events.json`); cleanup passed.
+Two bounded disposable signing probes subsequently passed 8 and 32 requests,
+respectively; the latter observed valid signatures, exact config/origin matches,
+one nonce row and nearly the full strict expiry window. Both owned cleanups
+passed (`/private/tmp/task310-accounts-clock-diagnostic.log`,
+`/private/tmp/task310-accounts-nonce-diagnostic.log`). This does not establish
+clock skew, relax expiry, or explain the intermittent rejection. Those copied
+probe tests are now removed, with these safe evidence references retained.
+
+Complete cleaned run `e2e-139416e20289`, Project
+`prj_01m4e9ryqre47ssafppcb5f5fr`, passed Working accounts/concurrency/reset,
+physical source+auth-D1 recovery, first exact Live release, Live create/login and
+strict committed-reset acknowledgment/old-new password/session/note checks. It
+failed on the second checkpoint before second release, error
+`aafa901a-a3d4-43ba-9127-bf3326d71c41`, operation
+`c01fb439-7293-4bfd-a0f5-c641d56ebd3b`. Duration 384.88 seconds; owned cleanup
+verified true, zero failures, including one SQL snapshot. Evidence:
+`/private/tmp/task310-clean-final-hosted.log`.
+
+Read-only telemetry identifies `role_identity_unknown` in checkpoint preparation,
+only 1,721 ms into checkpoint, rather than a deadline or SQL snapshot failure.
+Evidence: `/private/tmp/task310-second-checkpoint-events.json`,
+`/private/tmp/task310-second-checkpoint-error.json`,
+`/private/tmp/task310-second-checkpoint-safe-locations.json`. Last successful
+boundary: server source read/write; first failing: checkpoint dev/semantic role
+quiescence. No unknown checkpoint was replayed. Earlier Tasks 220/252 record this
+same intermittent native classification; those historical passes did not explain
+it. Current native identity code still correctly fails closed for PID reuse or
+unverifiable command-line identity.
+
+Next focused cloud experiment: one fresh App, startup, first checkpoint/restart,
+identical server-source edit, second checkpoint, reusing existing bounded role
+identity comparisons (birth/config match booleans, no argv/env/source). Hypothesis:
+the managed restart or HMR transition leaves role identity unverifiable; matching
+role identity and successful second checkpoint disprove deterministic failure in
+this narrower sequence. Target development, one owned fixture, at most two
+checkpoint-triggered releases, automatic exact ordered cleanup. New evidence:
+first captured second-checkpoint classification/short duration; no speculative
+product patch. Cheaper telemetry cannot distinguish the now-cleaned proc state;
+existing unit/native identity tests cover the pure matching/reuse checks, but
+cannot establish hosted `/proc` behavior at this observed intermittent boundary.
+Scope omits authentication/browser mutations, physical recovery, candidate
+continuity and signup-policy tests. One attempt; if it fails, stop and inspect
+its fixed comparisons, rather than repeating a complete journey. Full gate deferred
+until a credible complete candidate; temporary focused file removed afterward.
+
+Focused checkpoint result: `e2e-2e0dbf4601a4`, Project
+`prj_01m4eade26evjab9n0j466xst8`, passed both checkpoints after exact App startup,
+managed restart and the same server source edit. Before/after edit, bounded
+comparisons showed matching child/supervisor births and complete command identity;
+no semantic role was present. Evidence:
+`/private/tmp/task310-app-checkpoint-focused.log`. This rejects deterministic
+restart/HMR identity failure on this narrower fixture; it does not attribute or
+erase the earlier intermittent rejection. No supervision change is supported.
+Focused checkpoint cleanup verified true with zero failures, including snapshot;
+1/1 selected test passed in 257.91 seconds. Temporary checkpoint probe and the
+new private telemetry-projection script were removed. Cloud tooling typecheck and
+focused Biome passed after removal. Existing role-diagnostic helper belongs to
+other accepted cloud suites and was reused without editing.
+
+Next complete experiment: one fresh unchanged full hosted run after these two
+focused boundaries pass. New evidence since the failed full run: same-edit second
+checkpoint succeeded with exact identity comparisons; prior Live reset focused
+and integrated proof succeeded. Purpose is still integrated Task-310 continuity
+and final signup/privacy, not another diagnostic attempt. Complete coverage, same
+development target/ownership, expected 8–12 minutes and ordered verified cleanup.
+No product change, failed-operation replay, changed clock or arbitrary retry. If
+this repeats the same unexplained checkpoint rejection, return to observation and
+isolation rather than another complete run; no deterministic gate is run to debug it.
+
+Unchanged complete run `e2e-880984187031`, Project
+`prj_01m4eapmacfkktqdmmfa90v0xm`, again passed through recovered Working data,
+first Live release and Live reset verification, then failed the second checkpoint:
+error `fd6c0bc5-0da1-493f-a59d-6e87bec02d8c`. Duration 393.54 seconds, exact owned
+cleanup verified true with zero failures and one SQL snapshot removed. Evidence:
+`/private/tmp/task310-final-integrated-after-focused.log`,
+`/private/tmp/task310-repeated-second-checkpoint-error.json`.
+No further complete-journey repeat is justified at this unexplained boundary.
+
+Reassessment / next exact experiment: the successful narrow two-checkpoint case
+omitted physical recovery, whereas both complete failures followed physical
+replacement. New variable: include first checkpoint, physical destroy, both
+canonical ensure calls, same source edit and second checkpoint, with existing
+bounded role comparisons after recovery/ensure/edit. Hypothesis: recovered role
+identity differs at native proc/command matching. Matching comparisons and second
+checkpoint success falsify that reduced causal sequence, requiring further
+isolation rather than an unsupported fix. No account/browser mutations, Live
+continuity or signup-policy coverage claimed. One new development Project with
+receipt-owned checkpoint/release resources and existing exact ordered cleanup;
+expected several minutes. Cheaper observation cannot recover destroyed `/proc`
+state, and local/native semantics do not prove hosted recovery behavior. No image,
+publication, timeout, signing or identity-policy change; no failed checkpoint replay.
+
+Recovery-sized fixture `e2e-2edc69ccbae8`, Project
+`prj_01m4eb5j7je58tcnhz0kav2qn6`, reproduced the second-checkpoint failure after
+physical recovery. Before recovery source edit and before checkpoint, child and
+supervisor births/config matched; after failure both role records were absent.
+Error `674ffb06-aa9f-40e4-8ada-a326838a6ff0`, operation
+`3aba433b-44c9-4cb6-8ab4-a4c6e2ccf57a`, retained classification
+`role_identity_unknown`. Evidence `/private/tmp/task310-checkpoint-recovery-focused.log`,
+`/private/tmp/task310-recovery-checkpoint-error.json`. The post-failure observation
+may reflect fencing/recycling and cannot prove a successful stop. This confirms
+a reproducible recovery-sized boundary, not the exact native cause.
+
+Owning diagnostic correction: checkpoint dev quiescence now attaches fixed
+inspection/shutdown/confirmation phases to the existing semantic error, retaining
+the exact cause, unknown outcome and fencing behavior. Permanent purpose: identify
+the first failed awaited boundary for operator diagnosis without command/output/
+credential logging. Focused tests assert all three failures and no extra stop or
+inspection. No new telemetry event, transport field, configuration, retry or
+native image change. Docs impact: architecture observability contract.
+
+Before development publication, final deterministic gate question: does this
+small diagnostic change and cleaned harness preserve all local invariants? New
+change: fixed error context plus focused assertions. Scope: required complete
+uncached repository graph, no real provider tests; cheaper focused tests prove
+attribution but cannot satisfy deployment validation. Target local owned fixtures,
+expected ~3 minutes, built-in cleanup. Following pass, authorized development
+Platform-only publication reuses unchanged native image inputs; no production
+publication. Next cloud run remains only the reproducible recovery-sized test,
+with this added safe attribution, rather than the entire journey.
+The 56 selected quiescence/workspace/identity tests passed. Fresh deterministic
+gate passed all 27 tasks, zero cache, 2m55.479s
+(`/private/tmp/task310-quiescence-phases-check.log`). Recovery-sized fixture cleanup
+verified true, zero failures including its SQL snapshot; duration 204.03 seconds.
+Development publication now applies only the tested fixed phase refinement and
+reuses existing images through the canonical launcher. Existing development
+publication authorization applies; production remains excluded.
+Development diagnostic publication completed; Platform
+`51dcfb39-0887-4ac3-99a8-d6da0af0507c`, Preview
+`9b98775a-23b6-48de-9127-71bed593abf4`. Evidence:
+`/private/tmp/task310-quiescence-phases-publication.log`.
+
+Next expensive experiment selects the same recovery-sized file against that
+version. New evidence/change: fixed quiescence phase attribution, with prior
+reproduced native identity failure. Question: inspection vs shutdown vs final
+confirmation, or a different preparation boundary? One fresh development Project,
+first checkpoint, physical replacement, same server edit, second checkpoint;
+omits account/browser/full Live/sign-up proof. Same exact receipt cleanup and
+no unknown mutation replay. Expected 3–5 minutes. Cheaper local regression proves
+phase projection but cannot identify the deployed recovered role failure.
+
+Attributed recovery fixture `e2e-9da0f7af5c0e`, Project
+`prj_01m4ebrz53fv2vk4jzvy85fjea`, unexpectedly passed both checkpoints with
+physical recovery. Duration 257.66 seconds, owned cleanup verified true/zero
+failures including SQL snapshot. Evidence:
+`/private/tmp/task310-recovery-checkpoint-phase-attribution.log`. The phase-only
+change did not alter native supervision and is not a causal fix. The inconsistent
+result preserves an intermittent/scheduling-dependent failure hypothesis.
+
+Bounded timing comparison, one additional recovery-sized run only: remove the
+successful-path `workspace.exec` identity probes, preserving failure-only
+observation. Variable: immediate checkpoint after source edit as in full journey,
+versus extra native commands in the successful reduced probe. Prediction: a
+failure with a fixed quiescence phase narrows the race; another pass rejects
+reliable probe-induced masking. One fresh owned development Project/two possible
+release intents; same deadlines, exact cleanup, no failed mutation replay.
+Expected 3–5 minutes. Cheaper local tests cannot reproduce the hosted recovery
+scheduling. Stop this comparison after that one sample, inspect evidence before
+choosing next work; do not blindly repeat complete acceptance.
+
+Immediate comparison `e2e-d2272cc75c80`, Project
+`prj_01m4ec22wzem8btage5hj28ave`, stopped at initial ensure with client
+`ECONNRESET`, before first checkpoint. Canonical telemetry independently proves
+ensure operation `52d9bdb7-dcf6-4ff4-962f-c6eac91b81a6` succeeded in 54,915 ms;
+its response loss was not replayed. Cleanup verified true with zero failures.
+Evidence `/private/tmp/task310-recovery-checkpoint-immediate.log`,
+`/private/tmp/task310-immediate-comparison-transport-events.json`. The timing
+comparison is inconclusive and ended; it never sampled the target boundary.
+
+The useful reduced journey is now a proper documented regression,
+`tests/cloud/app-checkpoint-recovery.cloud.test.ts`: exact App startup, first
+checkpoint, physical replacement, cold/warm ensure, same server edit and distinct
+second checkpoint. All probe invocations are removed; fixed phase/failure evidence
+and exact ownership cleanup remain. Docs/testing documents its limited coverage.
+This is task-owned durable coverage rather than a temporary debug harness.
+
+Next sample: that exact selectable regression, one fresh development fixture,
+with no successful-path instrumentation. New evidence: prior attempted immediate
+path failed before the target due transport loss; server success and cleanup are
+confirmed. Question remains whether recovered quiescence fails at inspection,
+shutdown or confirmation under the original immediate-edit ordering. No prior
+ensure/checkpoint is replayed, no clock changes; expected 3–5 minutes and exact
+ordered cleanup. No full authenticated journey or deterministic gate repeated.
