@@ -89,7 +89,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "infra",
     ],
     description:
-      "High-entropy root for deterministic generated App Working/Live auth secrets; required when App auth is supported",
+      "High-entropy Platform-only root for generated App session secrets and domain-separated account signing; required when App auth is supported",
   },
   {
     key: "PRODUCTION_WFP_API_TOKEN",

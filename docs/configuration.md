@@ -407,7 +407,8 @@ dev launch and derives only the Working key. `VIBEEASY_APP_ORIGIN` uses
 contract. No new origin configuration or request-host inference exists.
 The managed dev process receives both values without broad process-environment
 import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
-and projects only `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
+and projects `VIBEEASY_APP_ORIGIN` plus the optional public
+`VIBEEASY_INTERNAL_ACCOUNTS` verifier through Vite Cloudflare `config.vars`.
 App authoring requires the origin only during Vite serve; production builds
 receive no auth input and the publisher supplies Live runtime bindings. Source
 owns `PUBLIC_SIGNUP_ENABLED=false`, with no environment override. Better Auth
@@ -420,9 +421,8 @@ App authoring's internal account API optionally consumes
 `VIBEEASY_INTERNAL_ACCOUNTS`: one versioned JSON projection containing public
 Ed25519 verification material, canonical Project public ID, Working/Live target
 and exact App origin. It contains no private key and is separate from the App
-session secret. Missing projection disables internal provisioning. Platform key
-ownership/runtime projection is deferred to Task 316; this task introduces no
-Doppler key, broad environment import or deployed binding. App-owned protocol
+session secret. Missing projection disables internal provisioning. Platform owns signing and projects the verifier through the managed Working/Live
+binding builders; no additional Doppler key or broad environment import is used. App-owned protocol
 security constants are fixed: 4 KiB envelope bytes, 512-byte stored credential-hash verification inputs,
 60-second signature and empty
 claim admission lifetimes, canonical signature/digest encodings and zero future
@@ -556,3 +556,29 @@ Database enablement REST framing has a local 1 KiB request-body ceiling in the
 Project HTTP adapter, enforced before JSON collection. The operation accepts no
 product options; this is a transport allocation bound, with no environment knob
 or database quota. MCP retains its shared selector-only input schema.
+
+## App account invocation configuration
+
+The existing Platform-only `VIBEEASY_APP_AUTH_ROOT_SECRET` also owns the internal
+account signing authority. Independent HKDF-SHA-256 salt
+`vibeeasy-internal-accounts-signing-v1`, the same canonical target/Project UUID
+info and 256-bit output derive an Ed25519 seed. RFC 8410 PKCS8 import creates a
+non-extractable Web Crypto signing key; Node-compatible crypto derives the raw
+public verifier. Domain separation prevents a customer-readable App session
+secret from authenticating account operations. Root rotation remains unsupported
+and changes both sessions and verifiers; no extra root/environment setting exists.
+
+Working role identity hashes version `working-v2`, exact origin, Working session
+secret and serialized public verifier. Accounts invocation checks this identity,
+and source readiness retires obsolete roles through the established path. Live
+upload adds `VIBEEASY_INTERNAL_ACCOUNTS` as an exact `plain_text` verifier binding;
+settings inspection validates its complete value/type, never private key bytes.
+Build compute and artifacts receive no auth/verifier runtime inputs. Disabled
+managed roles/candidates receive no auth or verifier bindings.
+
+Canonical dashboard credential request framing is 4 KiB in contracts, with
+8–128-character exact passwords, normalized email capped at 254 characters and
+trimmed control-free names capped at 100. The internal App protocol independently
+owns its 4 KiB envelope/response allocation and 60-second signature validity.
+Each runtime selection/request/body wait uses the existing operation deadline;
+there is no credential retry, added timeout setting or provider coordinate.

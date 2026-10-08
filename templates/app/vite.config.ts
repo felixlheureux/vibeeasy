@@ -24,7 +24,17 @@ export default defineConfig(({ command }) => {
       tailwindcss(),
       cloudflare({
         config: appOrigin
-          ? { vars: { VIBEEASY_APP_ORIGIN: appOrigin } }
+          ? {
+              vars: {
+                VIBEEASY_APP_ORIGIN: appOrigin,
+                ...(process.env.VIBEEASY_INTERNAL_ACCOUNTS
+                  ? {
+                      VIBEEASY_INTERNAL_ACCOUNTS:
+                        process.env.VIBEEASY_INTERNAL_ACCOUNTS,
+                    }
+                  : {}),
+              },
+            }
           : undefined,
         persistState: process.env.VIBEEASY_D1_PERSIST_PATH
           ? { path: process.env.VIBEEASY_D1_PERSIST_PATH }

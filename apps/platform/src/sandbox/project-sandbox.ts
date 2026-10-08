@@ -19,6 +19,10 @@ import {
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { requestTelemetry } from "../observability.js";
+import {
+  ACCOUNT_WIRE_BYTES,
+  ACCOUNTS_PATH,
+} from "../project-accounts/protocol.js";
 import { OperationDeadline } from "./deadlines.js";
 import { LocalGitSource } from "./local-git.js";
 import {
@@ -37,6 +41,7 @@ import {
   readNativeFile,
 } from "./native-files.js";
 import {
+  boundedBytes,
   type CommandInput,
   type CommandReply,
   DEV_SERVER_PORT,
@@ -421,6 +426,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     request: Request,
     port: number,
     deadlineMs?: number,
+    accountOrigin?: string,
   ): Promise<Response> {
     if (!this.container.running || this.destroying || this.retirementUncertain)
       return new Response("Preview unavailable", { status: 503 });
@@ -442,10 +448,22 @@ export class ProjectSandbox extends DurableObject<Env> {
       "x-vibeeasy-sandbox-proxy",
     ])
       headers.delete(name);
-    headers.set("host", `localhost:${port}`);
+    headers.set(
+      "host",
+      accountOrigin ? new URL(accountOrigin).host : `localhost:${port}`,
+    );
+    if (accountOrigin)
+      headers.set(
+        "x-forwarded-proto",
+        new URL(accountOrigin).protocol.slice(0, -1),
+      );
     const url = new URL(request.url);
     url.protocol = "http:";
-    url.host = `localhost:${port}`;
+    // Native TCP capability fixes the destination. Fetch serializes Host from
+    // the URL, so accounts preserve the signed host in the URL as well.
+    url.host = accountOrigin
+      ? new URL(accountOrigin).host
+      : `localhost:${port}`;
     // Forward once; HTTP verbs, including GET, can carry side effects.
     const controller = new AbortController();
     const timer = setTimeout(
@@ -543,6 +561,111 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (request.method !== "HEAD" || new URL(request.url).pathname !== "/")
       throw new TypeError("Invalid preview observation");
     return this.forwardPort(request, DEV_SERVER_PORT);
+  }
+
+  /** Lease-fenced fixed account endpoint. Never starts or replaces compute. */
+  async fetchAccounts(
+    request: Request,
+    expectedRoleId: string,
+    expectedGeneration: string,
+    deadlineMs: number,
+  ): Promise<Response> {
+    this.requireOperation();
+    return this.forwardAccounts(
+      request,
+      expectedRoleId,
+      expectedGeneration,
+      deadlineMs,
+      false,
+    );
+  }
+
+  async fetchAccountStatus(
+    request: Request,
+    expectedRoleId: string,
+    expectedGeneration: string,
+    deadlineMs: number,
+  ): Promise<Response> {
+    return this.forwardAccounts(
+      request,
+      expectedRoleId,
+      expectedGeneration,
+      deadlineMs,
+      true,
+    );
+  }
+
+  private async forwardAccounts(
+    request: Request,
+    expectedRoleId: string,
+    expectedGeneration: string,
+    deadlineMs: number,
+    observation: boolean,
+  ): Promise<Response> {
+    const url = new URL(request.url);
+    if (
+      request.method !== "POST" ||
+      url.pathname !== ACCOUNTS_PATH ||
+      url.search ||
+      request.headers.has("cookie") ||
+      request.headers.has("authorization")
+    )
+      throw new TypeError("Invalid account request");
+    const role = await this.inspectRole("dev", deadlineMs);
+    if (
+      role?.state !== "running" ||
+      role.id !== expectedRoleId ||
+      role.generation !== expectedGeneration
+    )
+      return new Response(null, { status: 503 });
+    const signal = AbortSignal.timeout(Math.max(1, deadlineMs - Date.now()));
+    const body = await boundedBytes(request.body, ACCOUNT_WIRE_BYTES, signal);
+    if (observation) {
+      const envelope = JSON.parse(new TextDecoder().decode(body));
+      if (
+        envelope.operation !== "status" ||
+        !envelope.body ||
+        Object.keys(envelope.body).length !== 0
+      )
+        throw new TypeError("Invalid account observation");
+    }
+    if (!observation) {
+      const projectId = this.ctx.id.name;
+      if (!projectId) throw new Error("Project identity is missing");
+      // Account writes change local D1 even when source SHA is unchanged. Persist
+      // dirty activity before dispatch so retirement must checkpoint that pair.
+      await markProjectMutableActivity(this.env, projectId);
+    }
+    const trusted = new Request(request.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: new Uint8Array(body).buffer,
+      redirect: "manual",
+    });
+    // Vite 1.57 constructs the Worker URL from Host + X-Forwarded-Proto.
+    // Preserve signed origin while the physical destination remains fixed localhost.
+    const response = await this.forwardPort(
+      trusted,
+      DEV_SERVER_PORT,
+      deadlineMs,
+      url.origin,
+    );
+    try {
+      const bytes = await boundedBytes(
+        response.body,
+        ACCOUNT_WIRE_BYTES,
+        signal,
+      );
+      return new Response(new Uint8Array(bytes).buffer, {
+        status: response.status,
+        headers: {
+          "Content-Type": response.headers.get("Content-Type") ?? "",
+          "Cache-Control": "no-store",
+        },
+      });
+    } finally {
+      void response.body?.cancel().catch(() => {});
+    }
   }
 
   /** Passive conservative observation includes unmanaged/background writers and sockets. */

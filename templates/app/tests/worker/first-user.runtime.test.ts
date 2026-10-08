@@ -10,7 +10,7 @@ import {
 import { createAuth } from "../../src/server/auth";
 import app from "../../src/server/index";
 
-const project_id = "prj_01JM000000E008000000000001";
+const project_id = "prj_01jm000000e008000000000001";
 let keys: CryptoKeyPair;
 let projection: string;
 const input = {

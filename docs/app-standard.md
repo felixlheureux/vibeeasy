@@ -131,8 +131,8 @@ shell exposes logout to authenticated users. Auth mutations do not retry. The `/
 first-user create/status/reset with Ed25519 verification-only runtime material and
 D1-owned singleton admission, foreign-key fencing and replay records. Better Auth
 owns user/password writes; partial credential insertion remains unknown. See the
-[App internal protocol](../templates/app/docs/internal-accounts.md). Platform
-transport/key projection and dashboard integration remain later tasks. Reset
+[App internal protocol](../templates/app/docs/internal-accounts.md). Platform transport/key projection and its human-session-only service are implemented;
+dashboard BFF/UI integration remain separate. Reset
 uses D1 version admission and a non-expiring writer fence; unknown writes require
 manual sign-in/operator recovery, never blind replay. Existing sessions remain
 valid after reset; old credentials fail for new sign-ins.
@@ -340,5 +340,6 @@ Future design ideas belong in `dicussions/` or a task until the executable start
 
 Tasks [313–318](../tasks/313-dashboard-managed-app-accounts-plan.md) replace discarded Tasks 307/308 with per-environment **dashboard-only** first-user create/reset. Credentials are generated via Web Crypto in the browser, shown once, never processed by MCP/LLM or persisted in Platform. App authoring now owns the trusted first-user primitive through Better Auth and
 D1 admission/fencing; user and credential writes remain separate and partial
-insertion fails closed. Working/Live users remain independent; Live needs a real release before account creation. The dashboard workflow and managed verifier projection remain a future contract
-until the later integration tasks and Task 310 hosted acceptance pass.
+insertion fails closed. Working/Live users remain independent; Live needs a real release before account creation. Managed verifier projection and the session-only Platform service are implemented.
+Dashboard workflow, immutable catalog cutover and Task 310 hosted acceptance remain
+separate. No current Project source is implicitly upgraded.

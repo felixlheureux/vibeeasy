@@ -8,6 +8,7 @@ import {
 } from "@vibeeasy/contracts";
 import { describe, expect, inject, it } from "vitest";
 import { R2DevelopmentDbSnapshotStore } from "../../../src/development-db-snapshots/r2-store.js";
+import { accountRequest } from "../../../src/project-accounts/protocol.js";
 import { deriveGeneratedAppAuthSecret } from "../../../src/projects/generated-app-auth-secret.js";
 import {
   SOURCE_ONLY_ACCEPTANCE_REF,
@@ -389,7 +390,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
         'const appOrigin = process.env.VIBEEASY_APP_ORIGIN;\nif (!appOrigin) throw new Error("VIBEEASY_APP_ORIGIN is required");\n' +
           viteConfig.replace(
             "cloudflare({",
-            "cloudflare({ config: { vars: { VIBEEASY_APP_ORIGIN: appOrigin } },",
+            "cloudflare({ config: { vars: { VIBEEASY_APP_ORIGIN: appOrigin, VIBEEASY_INTERNAL_ACCOUNTS: process.env.VIBEEASY_INTERNAL_ACCOUNTS } },",
           ),
       ),
       deadline.deadlineMs,
@@ -432,6 +433,66 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
       "http://127.0.0.1:5173/api/auth/get-session",
     ]);
     expect(session.stdout).toBe("null");
+    const role = await resolve().inspectRole("dev");
+    expect(role?.state).toBe("running");
+    const signed = await accountRequest(
+      config.VIBEEASY_APP_AUTH_ROOT_SECRET,
+      {
+        projectId: parseProjectId(formatProjectId(id)),
+        target: "working",
+        origin,
+      },
+      "status",
+      {},
+    );
+    const accountStatus = await nativePhase(
+      "signed exact-origin native account invocation",
+      () =>
+        resolve().fetchAccounts(
+          signed,
+          role?.id ?? "",
+          role?.generation ?? "",
+          deadline.deadlineMs,
+        ),
+    );
+    const accountResult = await accountStatus.json();
+    expect(accountResult).toEqual({ state: "available" });
+    expect(accountStatus.status).toBe(200);
+    const passive = await env.PROJECT_SANDBOX.getByName(id).fetchAccountStatus(
+      await accountRequest(
+        config.VIBEEASY_APP_AUTH_ROOT_SECRET,
+        {
+          projectId: parseProjectId(formatProjectId(id)),
+          target: "working",
+          origin,
+        },
+        "status",
+        {},
+      ),
+      role?.id ?? "",
+      role?.generation ?? "",
+      deadline.deadlineMs,
+    );
+    expect(passive.status).toBe(200);
+    expect(await passive.json()).toEqual({ state: "available" });
+    const stale = await resolve().fetchAccounts(
+      await accountRequest(
+        config.VIBEEASY_APP_AUTH_ROOT_SECRET,
+        {
+          projectId: parseProjectId(formatProjectId(id)),
+          target: "working",
+          origin,
+        },
+        "status",
+        {},
+      ),
+      "stale-role",
+      role?.generation ?? "",
+      deadline.deadlineMs,
+    );
+    expect(stale.status).toBe(503);
+    await stale.body?.cancel();
+
     const secret = await deriveGeneratedAppAuthSecret(
       config.VIBEEASY_APP_AUTH_ROOT_SECRET,
       parseProjectId(formatProjectId(id)),
@@ -521,3 +582,28 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
     });
   }
 }, 180000);
+
+it("observes cold account status without creating compute or mutation admission", async () => {
+  const id = newUuidV7();
+  const stub = env.PROJECT_SANDBOX.getByName(id);
+  const request = await accountRequest(
+    "0123456789abcdef0123456789abcdef",
+    {
+      projectId: parseProjectId(formatProjectId(id)),
+      target: "working",
+      origin: "https://app.test",
+    },
+    "status",
+    {},
+  );
+  expect(await stub.inspectRole("dev")).toBeNull();
+  const response = await stub.fetchAccountStatus(
+    request,
+    "absent",
+    "absent",
+    Date.now() + 30_000,
+  );
+  expect(response.status).toBe(503);
+  await response.body?.cancel();
+  expect(await stub.inspectRole("dev")).toBeNull();
+});

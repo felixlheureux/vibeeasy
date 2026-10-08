@@ -3,6 +3,7 @@ import {
   parseProjectId,
   productionApplicationUrl,
 } from "@vibeeasy/contracts";
+import { accountVerifier } from "../project-accounts/protocol.js";
 import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
 import { type LiveAppAuthResolver, publicationFailure } from "./publication.js";
 
@@ -14,13 +15,19 @@ export function liveAppAuthResolver(
   return async (projectId: string) => {
     try {
       const publicId = formatProjectId(projectId);
+      const origin = productionApplicationUrl(publicId, appsDomain);
       return {
         secret: await deriveGeneratedAppAuthSecret(
           rootSecret ?? "",
           parseProjectId(publicId),
           "live",
         ),
-        origin: productionApplicationUrl(publicId, appsDomain),
+        origin,
+        verifier: await accountVerifier(rootSecret ?? "", {
+          projectId: parseProjectId(publicId),
+          target: "live",
+          origin,
+        }),
       };
     } catch {
       throw publicationFailure("publication_auth_configuration", "never");

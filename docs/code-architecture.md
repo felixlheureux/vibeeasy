@@ -563,3 +563,22 @@ The verifier projection contains only public key, Project/target/origin identity
 private signing authority never enters customer code. Do not replace this with a
 session-secret HMAC, public setup flow, PostgreSQL account marker or independent
 password writer. Partial credential writes require inspection, never claim release.
+
+## Project App Accounts service
+
+`project-accounts/` owns a narrow dashboard-only first-user application service.
+Its authorized target capability uses independent short PostgreSQL scopes and
+ProjectsService membership/archive semantics; App D1 owns identity/credentials.
+Provider composition supplies only warm Working observation/invocation and exact
+candidate dispatch ports. Credential-bearing provider/JSON exceptions are consumed
+at that boundary, never attached as telemetry causes. Safe contracts omit App user
+IDs, provider coordinates, signing/verifier values and passwords.
+
+The private signer implements the standalone App's versioned protocol; it is not
+a generated-application SDK or public contract. The App remains independently
+buildable and owns its verifier, replay and credential semantics. Interoperability
+is proved against actual App verifier code in workerd. Only public verifier material
+is projected; private signing authority never enters source, builds or App runtime.
+Passive status has no mutation admission; credential writes reuse authoritative
+Project/native fencing with post-admission authorization. No new account ledger,
+provider framework, business path in Hono/BFF or MCP bootstrap tool is introduced.

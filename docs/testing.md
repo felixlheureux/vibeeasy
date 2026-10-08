@@ -1041,3 +1041,21 @@ inspection; corruption and bounded output failures stay closed. Independent
 Ed25519 signer projection exercises workerd verification and target/body binding.
 Standalone/browser gates retain login/Notes and restart proof; they do not prove
 hosted ingress, managed key projection, or dashboard account creation.
+
+## Project App Accounts proof
+
+Focused Platform integration tests use real PostgreSQL ProjectsService membership,
+capabilities, archive and candidate publication state with narrow App invocation
+ports. They prove admission reauthorization, no runtime contact for ineligible
+Projects, exact current target selection and same-target inspect-first response
+loss without credential replay. Actual workerd verifies Platform signatures against
+the standalone App verifier; App's own workerd/D1 suite owns SQLite account races,
+nonce/fences and password hashing/recovery proof.
+
+The existing offline native managed-auth role fixture additionally proves public
+verifier projection, signed origin reconstruction through Vite/workerd, fixed-port
+receiver invocation and stale role rejection. Its independent status-only verifier
+is transport/crypto proof, not App account/D1 acceptance. Unit adapter tests bound
+stalled/late/oversized/malformed responses and assert no cookie, redirect or target
+fallback. Hosted Working/Live dashboard acceptance remains Task 310; these tests
+neither deploy nor prove WfP propagation.

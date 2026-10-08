@@ -1,6 +1,6 @@
 # Task 316 — Platform Working/Live App Account Provisioning Service
 
-**Status:** Queued.
+**Status:** Complete (2026-10-07).
 **Priority:** P0
 **Parent:** [313 — Dashboard-Managed App Accounts](313-dashboard-managed-app-accounts-plan.md)
 **Depends on:** Tasks 314–315.
@@ -45,13 +45,13 @@ Actual authenticated Platform service + PostgreSQL authorization/capability/depl
 
 ## Acceptance criteria
 
-- [ ] every target/action independently session- and Project-authorized;
-- [ ] status is no-wake/read-only and distinguishes unknown from zero-user;
-- [ ] mutations reach only exact Working/confirmed-current Live App;
-- [ ] private signing authority stays Platform-only; App gets verifier-only or proven isolated ingress;
-- [ ] browser/agent cannot select target origin/candidate/credential user;
-- [ ] unknown outcomes are inspected without auto-replaying password writes;
-- [ ] no credential/log/control DB/MCP leakage and focused/root gates pass.
+- [x] every target/action independently session- and Project-authorized;
+- [x] status is no-wake/read-only and distinguishes unknown from zero-user;
+- [x] mutations reach only exact Working/confirmed-current Live App;
+- [x] private signing authority stays Platform-only; App gets verifier-only or proven isolated ingress;
+- [x] browser/agent cannot select target origin/candidate/credential user;
+- [x] unknown outcomes are inspected without auto-replaying password writes;
+- [x] no credential/log/control DB/MCP leakage and focused/root gates pass.
 
 ## Stop / non-goals
 
@@ -59,15 +59,24 @@ Stop with reusable Platform service + exact dashboard-only endpoint; no rendered
 
 ## Completion report
 
-~~~text
-Implemented:
-Authoritative service/target/runtime paths:
-Authorization/capability:
-Signer/verifier trust and config ownership:
-Atomic/unknown/retry model:
-Provider/runtime guarantees researched:
-Focused/architecture/root tests:
-Working/Live eligibility/no-side-effect proof:
-Secrets/telemetry proof:
-Deviations and follow-ups:
-~~~
+Implemented the dedicated `ProjectAccountsService`, canonical bounded account contracts and private `/v1/control-panel/projects/:projectId/accounts/:target` status/create/reset routes. The route independently verifies the dashboard session with Auth; bearer-only access is rejected. Mutations also require the configured dashboard Origin. App user IDs, credentials and provider identifiers never enter the safe no-store DTO.
+
+PostgreSQL/ProjectsService authorize membership, archive state and capability before runtime access, again after mutation admission and before every invocation. Working selects only an already-running managed role with the exact generation/auth identity. Live selects only the confirmed active, succeeded, owned immutable candidate and ready matching production D1. Status acquires no mutation lease, wakes no compute and provisions no database. Working credential dispatch marks D1 activity dirty before sending so checkpoint-before-retirement preserves the source/database pair.
+
+Signing uses Ed25519 with an independent HKDF domain derived from the existing Platform-only App root. Only the public verifier reaches the managed Working process/Vite binding and immutable Live binding builder. Exact body canonicalization interoperates with the actual standalone App verifier in workerd. The App's canonical Project-ID verifier was corrected to accept the platform's lowercase Crockford UUIDv7 encoding. No new secret, database migration, account persistence, general REST/MCP registration or dashboard/BFF implementation was added.
+
+Each password write is sent once under Project coordination. A lost response triggers at most one read against the same freshly authorized role/candidate; even matching email or reset version remains an unknown credential outcome. Passwords are transient request data and never become durable intent, errors, telemetry or responses. App D1 remains account/bootstrap truth; its existing atomic create/reset/replay/version protocol owns races.
+
+Research distinguished official Web Crypto Ed25519/HKDF and Node crypto support, exact-script dynamic dispatch and fixed-port Container capabilities from pinned Vite implementation and observed native behavior. Sources: [Web Crypto](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/), [Node crypto](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/), [dynamic dispatch](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/dynamic-dispatch/), [Container class](https://developers.cloudflare.com/containers/api/container-class/). Pinned Vite 1.57 reconstructs the application URL from Host/forwarded protocol. Native proof showed the fixed TCP transport serializes Host from the Request URL, so the account-only forwarding path preserves the signed canonical origin in that URL while retaining the fixed local port capability.
+
+Verification:
+
+- Real PostgreSQL service/HTTP/authorization/deployment tests: **11 passed**, including reauthorization, disabled/absent/cold/unpublished targets, changed role/current Live pointer, committed-then-lost create/reset, conflict and safe private-session transport.
+- Focused invocation and Live verifier-binding tests: **7 passed**, including exact candidate/role, stalled headers/body, abort cleanup, oversized/raw credential replies and missing/altered/duplicate verifier rejection.
+- Actual App signer/verifier workerd interoperability: **1 passed**; actual ProjectSandbox/coordinator/maintenance workerd dirty-before-dispatch/passive-read proof: **1 passed**.
+- Focused native Sandbox suite: **2 passed, 3 unrelated tests skipped**; warm signed status, passive warm/cold observation, stale role rejection, managed secret/verifier projection and lifecycle continuity. Owned cleanup verified **3 creations, zero residue**.
+- Standalone App tests: **44 passed**. Architecture, documentation, formatting/typechecks and the final `corepack pnpm check` passed: **27 tasks / 1,791 tests**.
+
+Earlier failures were retained during diagnosis: an oversized native fixture bundle was replaced with an independent minimal verifier, signed-origin failure was traced to native Host serialization, and cross-runtime BodyInit types were corrected to explicit ArrayBuffers. The extra dirty-state test initially used the wrong lease UUID format and then a fixture stub from a different Durable Object I/O context; both fixture defects were corrected and the focused proof passed. No product/test timeouts, blanket retries or concurrency caps were increased.
+
+Hosted Live/provider acceptance was **not run** and remains Task 310. Catalog bytes/source selection remain Task 309. No Cloudflare deployment occurred. Task 317 is the next executable task.

@@ -5,16 +5,18 @@ callers. It is not signup, an admin browser API, or a setup page. Runtime must
 supply `VIBEEASY_INTERNAL_ACCOUNTS` as a JSON string with exactly:
 
 ```json
-{"version":1,"project_id":"prj_01JM000000E008000000000001","target":"working","origin":"https://app.example.com","public_key":"<43-character unpadded base64url Ed25519 raw public key>"}
+{"version":1,"project_id":"prj_01jm000000e008000000000001","target":"working","origin":"https://app.example.com","public_key":"<43-character unpadded base64url Ed25519 raw public key>"}
 ```
 
-`target` is `working` or `live`. The origin must exactly match
+`project_id` is VibeEasy’s canonical lowercase Crockford UUIDv7 encoding; uppercase
+or non-UUIDv7 selectors are rejected. `target` is `working` or `live`. The origin must exactly match
 `VIBEEASY_APP_ORIGIN` and the receiving URL. No query string is allowed. Missing
 or malformed verification configuration fails closed. The projection is public,
 verification-only material supplied by Platform runtime composition; it never
 contains the signing private key or uses `BETTER_AUTH_SECRET` for caller trust.
-Platform transport/key projection is a later integration task, so the endpoint
-is unavailable in the current managed runtime until that integration ships.
+Platform supplies this projection through managed Working/Live runtime bindings;
+the authoring source requires its separate immutable catalog cutover before new
+Projects receive this endpoint. Dashboard BFF/UI integration is separate.
 Generated code can modify its own verifier/database; this authenticates inbound
 Platform calls, not customer-code assertions of control-plane authority.
 
@@ -24,7 +26,7 @@ Send `Content-Type: application/json`, no cookies, and at most 4096 UTF-8 body
 bytes. The envelope is strict: no additional properties.
 
 ```json
-{"version":1,"project_id":"prj_01JM000000E008000000000001","target":"working","origin":"https://app.example.com","operation":"create","issued_at":1791417600000,"expires_at":1791417660000,"nonce":"<random UUID>","body":{"email":"first@example.com","name":"First","password":"<exact browser-provided password>"},"signature":"<86-character unpadded base64url Ed25519 signature>"}
+{"version":1,"project_id":"prj_01jm000000e008000000000001","target":"working","origin":"https://app.example.com","operation":"create","issued_at":1791417600000,"expires_at":1791417660000,"nonce":"<random UUID>","body":{"email":"first@example.com","name":"First","password":"<exact browser-provided password>"},"signature":"<86-character unpadded base64url Ed25519 signature>"}
 ```
 
 For `status`, body is exactly `{}`. For `reset`, body is exactly

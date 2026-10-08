@@ -14,6 +14,7 @@ import { enrichError, restError, VibeEasyError } from "../errors.js";
 import { createIdeHttp } from "../ide/http.js";
 import { handleMcp } from "../mcp/resource-server.js";
 import { requestTelemetry } from "../observability.js";
+import { createProjectAccountsHttp } from "../project-accounts/http.js";
 import { createProjectsHttp } from "../projects/http.js";
 import { createScopedProjects } from "../projects/scoped-service.js";
 import { createHeadlessIdeService } from "../sandbox/ide-service.js";
@@ -105,6 +106,7 @@ export function createApiApp() {
   api.route("/session", createSessionFacade());
   api.route("/v1/control-panel", createControlPanelIdentity());
   api.route("/v1/control-panel", createControlPanelAccount());
+  api.route("/v1/control-panel", createProjectAccountsHttp());
   api.route("/v1/projects", createProjectsHttp());
   api.route("/v1/projects", createDeploymentsHttp());
   api.route(

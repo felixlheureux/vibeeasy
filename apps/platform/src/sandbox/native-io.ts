@@ -206,6 +206,7 @@ export const NATIVE_OPERATIONS = [
   "holdWork",
   "releaseWork",
   "fetchSemantic",
+  "fetchAccounts",
   "refreshWork",
   "retireIdleCompute",
 ] as const;

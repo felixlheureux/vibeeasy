@@ -65,6 +65,7 @@ export interface WorkingAppAuth {
   secret: string;
   origin: string;
   identity: string;
+  verifier?: string;
 }
 export type ExecResult = CommandResult;
 
@@ -227,6 +228,9 @@ export async function startDevServer(
           ? {
               BETTER_AUTH_SECRET: options.auth.secret,
               VIBEEASY_APP_ORIGIN: options.auth.origin,
+              ...(options.auth.verifier
+                ? { VIBEEASY_INTERNAL_ACCOUNTS: options.auth.verifier }
+                : {}),
             }
           : {}),
         ...(options?.dashboardOrigin

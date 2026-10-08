@@ -14,6 +14,10 @@ import type {
   WorkspaceSource,
   WorkspaceSourceRuntime,
 } from "../ide/runtime.js";
+import {
+  accountVerifier,
+  workingAccountRuntimeIdentity,
+} from "../project-accounts/protocol.js";
 import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure } from "./errors.js";
@@ -76,15 +80,18 @@ export class CloudflareWorkspaceRuntime
       "working",
     );
     const origin = `https://${buildPreviewHost(formatProjectId(internalId), this.env.PREVIEW_BASE_HOST ?? "", this.env.PREVIEW_HOST_PREFIX)}`;
-    // High-entropy key digest detects root changes without persisting the key.
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(`working-v1\0${origin}\0${secret}`),
+    const verifier = await accountVerifier(root, {
+      projectId: internalId,
+      target: "working",
+      origin,
+    });
+    // Detect auth/verifier/origin changes without persisting any secret.
+    const identity = await workingAccountRuntimeIdentity(
+      secret,
+      origin,
+      verifier,
     );
-    const identity = Array.from(new Uint8Array(digest), (b) =>
-      b.toString(16).padStart(2, "0"),
-    ).join("");
-    return { secret, origin, identity };
+    return { secret, origin, identity, verifier };
   }
 
   private restore(projectId: string) {

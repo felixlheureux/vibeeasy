@@ -13,7 +13,17 @@ export const CLAIM_LIFETIME_MS = 60_000;
 export const INTERNAL_ACCOUNT_BODY_BYTES = 4096;
 // Bound verification inputs even if application-owned D1 has corrupt credentials.
 export const STORED_PASSWORD_HASH_BYTES = 512;
-const projectId = z.string().regex(/^prj_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+const projectId = z
+  .string()
+  .regex(/^prj_[0-7][0-9a-hjkmnp-tv-z]{25}$/)
+  .refine((value) => {
+    const alphabet = "0123456789abcdefghjkmnpqrstvwxyz";
+    let bits = 0n;
+    for (const char of value.slice(4))
+      bits = (bits << 5n) | BigInt(alphabet.indexOf(char));
+    const hex = bits.toString(16).padStart(32, "0");
+    return hex[12] === "7" && /[89ab]/.test(hex[16] ?? "");
+  });
 const target = z.enum(["working", "live"]);
 const origin = z.url().refine((v) => {
   const u = new URL(v);

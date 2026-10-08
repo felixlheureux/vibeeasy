@@ -236,7 +236,7 @@ receives only Ed25519 verification material; its session secret never authentica
 Platform callers. D1 owns admission/replay and durable first-user identity;
 restricted foreign keys fence replaced empty claims. Better Auth's separate
 user/credential writes retain partial-write uncertainty. `/setup` is absent;
-Platform signing/runtime projection and dashboard integration remain pending. This generated-application identity is
+Platform signing/runtime projection and the dashboard-session-only Accounts service are implemented; dashboard BFF/presentation remain pending. This generated-application identity is
 separate from VibeEasy human login. The immutable catalog cutover, human-dashboard-managed first-user account creation/reset and hosted Working/Live acceptance remain follow-up work under Tasks 313–318, 309 and 310. The historic setup-code/MCP flow (307/308) was intentionally discarded; none of its implementation remains on main.
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
@@ -900,3 +900,43 @@ untrusted hints, never authorization/readiness/business truth or telemetry.
 Vite retains update/reconnection authority; dashboard messages never reload the
 iframe. The plugin applies only to development serving and is absent from
 production artifacts. Starter v1 and existing Project source remain immutable.
+
+## Dashboard-managed first App account boundary
+
+Platform's `ProjectAccountsService` owns status/create/reset through
+`/v1/control-panel/projects/:projectId/accounts/:target`, with `working` or `live`.
+GET inspects status; POST `/first-user` and `/reset-password` accept the canonical
+bounded contracts. These endpoints independently verify a Better Auth human
+cookie session, ignore bearer/ambient MCP identity, enforce dashboard Origin on
+writes, and return no-store safe DTOs. There is no MCP registration or ordinary
+public account-management API. Dashboard BFF/UI integration remains separate.
+
+PostgreSQL membership, archive and Accounts/database capability are checked before
+runtime access and again before each invocation. Passive status never enters
+mutation admission or lease recovery. Writes hold Project coordination, close
+pre-admission DB scopes and reauthorize after admission. Working selects only an
+already-running managed dev role with the current auth/verifier identity; its
+receiver checks the exact process/generation under native effect admission for
+writes and records mutable D1 activity before dispatch, preserving checkpoint-first
+retirement even when source SHA is unchanged. Status uses a separate fixed, status-only warm transport. Neither path
+starts compute, installs source or provisions D1. Physical ingress remains port
+5173; signed canonical origin is preserved in Vite's Host/protocol projection.
+
+Live selects the PostgreSQL-confirmed succeeded active deployment and its ready,
+owned immutable candidate, artifact fingerprint and persistent database identity.
+No KV route, caller origin, latest fallback or ensure/provision action participates.
+A fresh selection must match the admitted target before dispatch; an in-flight
+release does not redirect that operation to another candidate. Provider calls
+never hold PostgreSQL transactions. Direct WfP invocation sends only the signed
+body, no control-plane cookies, credentials or routing props.
+
+Platform derives a separate per-Project/target Ed25519 signing seed from its
+existing private root. Only verification material enters managed App bindings;
+App session secrets grant no Platform caller authority. App D1 remains the only
+user/admission/password truth. Platform stores no account identity or credential
+intent. A lost mutation response triggers at most one fresh status inspection of
+the same exact target and remains unknown: email presence or ready reset version
+cannot prove the submitted password. Credentials are never automatically resent.
+Target replacement/unauthorized/unavailable inspection preserves uncertainty.
+The immutable catalog still needs its separate authentication cutover; authoring
+and transport proof do not upgrade existing Project source.

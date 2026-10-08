@@ -30,6 +30,7 @@ export function userWorkerCandidateName(
 export interface LiveAppAuth {
   secret: string;
   origin: string;
+  verifier?: string;
 }
 export type LiveAppAuthResolver = (projectId: string) => Promise<LiveAppAuth>;
 

@@ -55,6 +55,15 @@ export function cloudflareProductionUploadMetadata(
               name: "VIBEEASY_APP_ORIGIN",
               text: auth.origin,
             },
+            ...(auth.verifier
+              ? [
+                  {
+                    type: "plain_text" as const,
+                    name: "VIBEEASY_INTERNAL_ACCOUNTS",
+                    text: auth.verifier,
+                  },
+                ]
+              : []),
           ]
         : []),
     ],
@@ -103,13 +112,24 @@ export function verifyCloudflareProductionAuthBindings(
   settings: { bindings: { name: string; type: string; text?: string }[] },
 ): void {
   const bindings = settings.bindings.filter(
-    (b) => b.name === "BETTER_AUTH_SECRET" || b.name === "VIBEEASY_APP_ORIGIN",
+    (b) =>
+      b.name === "BETTER_AUTH_SECRET" ||
+      b.name === "VIBEEASY_APP_ORIGIN" ||
+      b.name === "VIBEEASY_INTERNAL_ACCOUNTS",
   );
   const secret = bindings.filter((b) => b.name === "BETTER_AUTH_SECRET");
   const origin = bindings.filter((b) => b.name === "VIBEEASY_APP_ORIGIN");
+  const verifier = bindings.filter(
+    (b) => b.name === "VIBEEASY_INTERNAL_ACCOUNTS",
+  );
   if (
     auth
-      ? bindings.length !== 2 ||
+      ? bindings.length !== (auth.verifier ? 3 : 2) ||
+        (auth.verifier
+          ? verifier.length !== 1 ||
+            verifier[0]?.type !== "plain_text" ||
+            verifier[0]?.text !== auth.verifier
+          : verifier.length !== 0) ||
         secret.length !== 1 ||
         secret[0]?.type !== "secret_text" ||
         origin.length !== 1 ||
