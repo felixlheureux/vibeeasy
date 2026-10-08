@@ -13,6 +13,7 @@
     "vitest.cloud.config.ts",
     "vitest.d1-provider.config.ts",
     "tests/app-reference-flow.ts",
-    "tests/local/project-database-settings-acceptance.ts"
+    "tests/local/project-database-settings-acceptance.ts",
+    "tests/local/project-accounts-ui.ts"
   ]
 }

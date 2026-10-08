@@ -236,8 +236,8 @@ receives only Ed25519 verification material; its session secret never authentica
 Platform callers. D1 owns admission/replay and durable first-user identity;
 restricted foreign keys fence replaced empty claims. Better Auth's separate
 user/credential writes retain partial-write uncertainty. `/setup` is absent;
-Platform signing/runtime projection and the dashboard-session-only Accounts service are implemented; the dashboard BFF is implemented and presentation remains pending. This generated-application identity is
-separate from VibeEasy human login. The immutable catalog cutover, human-dashboard-managed first-user account creation/reset and hosted Working/Live acceptance remain follow-up work under Tasks 313–318, 309 and 310. The historic setup-code/MCP flow (307/308) was intentionally discarded; none of its implementation remains on main.
+Platform signing/runtime projection and the dashboard-session-only Accounts service are implemented; the dashboard BFF and browser-only one-time credential presentation are implemented. This generated-application identity is
+separate from VibeEasy human login. Human-dashboard-managed first-user account creation/reset is implemented. The immutable catalog cutover and hosted Working/Live acceptance remain separate follow-up work under Tasks 309 and 310. The historic setup-code/MCP flow (307/308) was intentionally discarded; none of its implementation remains on main.
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
 is copied from the selected immutable `project_template_versions.database_enabled`
@@ -909,7 +909,7 @@ GET inspects status; POST `/first-user` and `/reset-password` accept the canonic
 bounded contracts. These endpoints independently verify a Better Auth human
 cookie session, ignore bearer/ambient MCP identity, enforce dashboard Origin on
 writes, and return no-store safe DTOs. There is no MCP registration or ordinary
-public account-management API. The dashboard BFF maps the matching exact same-origin routes with independent contract/CSRF validation, session-token-only forwarding and bounded safe response projection. Mutation acknowledgements are bodyless; unknown results remain inspect-first without replay. Dashboard UI remains Task 318.
+public account-management API. The dashboard BFF maps the matching exact same-origin routes with independent contract/CSRF validation, session-token-only forwarding and bounded safe response projection. Mutation acknowledgements are bodyless; unknown results remain inspect-first without replay. Project Settings composes passive scoped Working/Live status, canonical Form validation and direct browser-generated credential POSTs outside Query mutation state. Passwords are transient; unknown acknowledgements never become success from email/version inspection.
 
 PostgreSQL membership, archive and Accounts/database capability are checked before
 runtime access and again before each invocation. Passive status never enters

@@ -18,8 +18,22 @@ const project = {
 };
 let enabled = false;
 const server = setupServer(
+  http.get("/api/account", () =>
+    HttpResponse.json({ email: "human@example.com" }),
+  ),
+  http.get(`/api/projects/${project.id}/accounts/:target`, ({ params }) =>
+    HttpResponse.json({
+      target: params.target,
+      capability: false,
+      state: "unavailable",
+      reason: "accounts_disabled",
+    }),
+  ),
   http.get("/api/identity", () =>
     HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
+  ),
+  http.get(`/api/projects/${project.id}/production`, () =>
+    HttpResponse.json({ current: null, desired: null, latest: null }),
   ),
   http.get(`/api/projects/${project.id}`, () =>
     HttpResponse.json({ ...project, database_enabled: enabled }),
@@ -173,7 +187,9 @@ it("does not enable an archived Project", async () => {
   open();
   const button = await screen.findByRole("button", { name: "Enable database" });
   expect(button.hasAttribute("disabled")).toBe(true);
-  expect(screen.getByText(/Archived Projects cannot/)).toBeTruthy();
+  expect(
+    screen.getByText("Archived Projects cannot enable a database."),
+  ).toBeTruthy();
 });
 
 it("inspects an invalid cross-Project acknowledgement instead of trusting it", async () => {

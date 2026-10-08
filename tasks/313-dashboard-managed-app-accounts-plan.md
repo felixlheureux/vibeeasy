@@ -1,7 +1,7 @@
 # Task 313 — Dashboard-Managed App Accounts Beta Plan
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
-**Status:** In progress — Tasks 314–315 complete; Task 316 is next.
+**Status:** In progress — Tasks 314–318 complete; Task 309 retained artifact cutover is next, followed by Task 310 hosted acceptance.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 

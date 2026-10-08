@@ -1,6 +1,6 @@
 # Task 318 — Dashboard Project Accounts UI and One-Time Credentials
 
-**Status:** Queued.
+**Status:** Complete — browser-only credentials, eleven focused UI cases, real PostgreSQL composition, local Chromium and the 27-task/1,811-test deterministic gate passed. No deployment.
 **Priority:** P0
 **Parent:** [313 — Dashboard-Managed App Accounts](313-dashboard-managed-app-accounts-plan.md)
 **Depends on:** Task 317.
@@ -58,13 +58,13 @@ Reset: fresh locally generated password; after unknown response do not pretend a
 
 ## Acceptance criteria
 
-- [ ] Accounts UI truthful for not-ready Working, no Live release, created, disabled, unknown and unauthorized Projects;
-- [ ] unique high-entropy password generated only in browser and shown/copied once;
-- [ ] valid Form sends one bounded request; invalid input sends none;
-- [ ] creates/resets only target's initial user, never invokes MCP;
-- [ ] unknown create/reset outcomes remain honest and recover safely;
-- [ ] no plaintext in caches/storage/logs; route/account teardown clears it;
-- [ ] existing Database Settings, accessibility/mobile and focused/root gates pass.
+- [x] Accounts UI truthful for not-ready Working, no Live release, created, disabled, unknown and unauthorized Projects;
+- [x] unique high-entropy password generated only in browser and shown/copied once;
+- [x] valid Form sends one bounded request; invalid input sends none;
+- [x] creates/resets only target's initial user, never invokes MCP;
+- [x] unknown create/reset outcomes remain honest and recover safely;
+- [x] no plaintext in caches/storage/logs; route/account teardown clears it;
+- [x] existing Database Settings, accessibility/mobile and focused/root gates pass.
 
 ## Stop / non-goals
 
@@ -85,3 +85,29 @@ Privacy/no-log evidence:
 Docs:
 Deviations / out of scope:
 ~~~
+
+## Implementation and evidence (2026-10-07)
+
+Implemented: Settings retains Database and composes one feature-local Accounts section with independent Working/Live status and initial-account create/reset. Existing canonical BFF/API and Platform semantics are reused without backend changes, deployment or provider provisioning.
+
+Component/route/Form/Query owners: the Settings file route composes `ProjectAccountsSettings`; `AccountCredentials` owns transient operation state and canonical TanStack Form name/email/reset confirmation. `projectAccountsQuery` and central keys scope status reads by human account, Project and target and propagate cancellation. Direct feature API password POSTs never create Query mutation entries. The authenticated Account email is only an editable convenience.
+
+Randomness and password lifetime: browser `crypto.getRandomValues(new Uint8Array(24))` produces 32 unpadded base64url characters, independently checked against the password contract before POST. Passwords stay in local React/ref state, outside Form values, Query, URLs, storage, logs and MCP. Explicit copy handles clipboard failure. Dismiss, route/Project/account replacement, background identity verification and refresh remove the sensitive owner; pending writes abort and late completions cannot publish credentials. Form open/cancel and acknowledged completion own keyboard focus.
+
+Working/Live eligibility: passive service status owns available/created/unavailable/unknown; stopped Working, missing Live release, disabled capability and absent database explain disabled actions. Current Live not-ready has separate truthful copy. Archive/access loss removes actions and sensitive state. Settings does not wake or enable resources.
+
+Create/reset/unknown response proof: only bodyless successful acknowledgements display confirmed credentials. Lost create/reset replies inspect status without replay and retain explicitly unconfirmed manual-verification credentials. Same email and changed reset version never prove password success. An authoritative empty-account read permits only explicit exact-input creation retry. Reset requires Form confirmation and a ready version; manual verification/discard is a deliberate precursor to another operation. No generic user management or session-revocation claim was added.
+
+Research: repository resolutions/pinned mechanisms were checked against official [TanStack Form standard-schema validation](https://tanstack.com/form/latest/docs/framework/react/guides/validation), [Query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation) and [Web Crypto specification](https://www.w3.org/TR/webcrypto/#Crypto-method-getRandomValues). The browser visibility fixture was corrected against pinned Query 5.104 source: its listener is on `window`, not a non-bubbling `document` event. No dependency upgrade or additional framework.
+
+Desktop/mobile/keyboard/light-dark: actual local Chromium reviewed 1280/375/320px in light/dark, with screenshots of empty forms only (`/tmp/vibeeasy-318-*.png`). No horizontal document overflow; keyboard creation, reset confirmation, status focus, navigation/reload clearing, focus-triggered account replacement and network-loss unknown reset passed. Actual Web Crypto produced distinct 32-character create/reset values. The browser HTTP boundary uses explicit fixtures; it does **not** claim connected BFF/Platform/App or hosted account proof.
+
+Focused gates: eleven Accounts UI cases, unchanged feature API coverage and Database Settings coverage pass; the focused real PostgreSQL integration file passes 12 tests, including actual BFF → Platform service → PostgreSQL composition with narrow Auth/App fixture ports. Static architecture/lint/docs/config checks passed. The final `corepack pnpm check` passed all 27 tasks and 1,811 tests with cache disabled. Final responsive wrapping changes additionally passed 21 focused Accounts/Database tests, Biome and the repeated actual Chromium journey, including confirmed/unknown credential states at 375/320px.
+
+Privacy/no-log evidence: tests inspect Query and mutation caches and browser storage without printing password values; Chromium checks console output, navigation, reload and identity replacement. Screenshots never contain generated credentials. No telemetry, logging, MCP or backend credential path was added.
+
+Failure evidence: initial local listener/Docker checks were blocked by sandbox access and succeeded with local permissions. Initial Chromium navigation used a desktop-only Guide link at 320px and timed out at its 30-second locator clock; the fixture now selects desktop before desktop navigation. The focus fixture's 30-second response wait lacked an event because it dispatched to the wrong listener target; pinned source guided the correction. Neither deadline changed. The first root gate passed 26/27 tasks but App/D1 fixture login failed: the owned dashboard occupied the fixture's fixed 5173 endpoint. It was stopped; unchanged isolated App/D1 migration/restart proof then passed, and the final 27/27 gate passed with the port free. Both failures and owned cleanup remain recorded; no background review server is left running. No App test, product timeout or retry policy was weakened.
+
+Docs: updated control-panel frontend behavior, architecture implementation status, configuration's locked password invariant and testing proof scopes; the browser journey participates in tooling typechecking. Parent/queue retain Tasks 309/310 as separate artifact cutover and hosted acceptance.
+
+Deviations / out of scope: the current public status contract has no same-operation password proof, so creation after ambiguous commit remains unknown even for the same email. No API redesign, retained artifact mutation, deployment, generic account administration or hosted acceptance. Task 309 is next.

@@ -1,8 +1,28 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { dashboardQueryPolicy } from "@vibeeasy/config/browser";
+import type { ProjectAccountTarget } from "@vibeeasy/contracts";
 import { queryKeys } from "@/lib/query/keys";
-import { readProject, readProjects, readWorkspace } from "./api";
+import {
+  readProject,
+  readProjectAccounts,
+  readProjects,
+  readWorkspace,
+} from "./api";
 import { workingAppState } from "./readiness";
+
+export function projectAccountsQuery(
+  scope: string,
+  projectId: string,
+  target: ProjectAccountTarget,
+) {
+  return queryOptions({
+    queryKey: queryKeys.projectAccounts(scope, projectId, target),
+    queryFn: ({ signal }) => readProjectAccounts(projectId, target, signal),
+    retry: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+}
 
 export function projectsQuery(scope: string, query: string, archived: boolean) {
   query = query.trim();

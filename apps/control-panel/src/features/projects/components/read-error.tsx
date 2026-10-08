@@ -18,6 +18,7 @@ export function ReadError({
     | "Working app status"
     | "Working app"
     | "Live app"
+    | "App accounts"
     | "Production"
     | "Deployment history"
     | "Deployment";
