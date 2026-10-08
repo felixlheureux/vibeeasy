@@ -12,6 +12,7 @@
       "config/**",
       "apps/platform/src/**",
       "apps/platform/sandbox-native/**",
+      "apps/platform/image-tooling/**",
       "apps/platform/tests/**",
       "apps/platform/scripts/**",
       "apps/platform/auth-schema.config.ts",

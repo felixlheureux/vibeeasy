@@ -3,6 +3,16 @@ import { describe, expect, it } from "vitest";
 import { checkSandboxVersionParity } from "../scripts/check-sandbox-version.ts";
 
 describe("sandbox version parity and container bootstrap compatibility", () => {
+  it("rejects either runtime image losing immutable App dependency prefetch", () => {
+    for (const name of ["Dockerfile", "Builds.Dockerfile"] as const) {
+      const content = readFileSync(new URL(`../apps/platform/${name}`, import.meta.url), "utf8");
+      const changed = content.replace("RUN node /tmp/prefetch-app.mjs /tmp/app-v1.json", "RUN true");
+      const result = checkSandboxVersionParity(name === "Dockerfile"
+        ? { dockerfileContent: changed }
+        : { buildsDockerfileContent: changed });
+      expect(result.errors).toContainEqual(expect.stringContaining(`apps/platform/${name} must prefetch the retained App`));
+    }
+  });
   it("rejects a matching version tag with a substituted or missing shim digest", () => {
     const dockerfile = readFileSync(new URL("../apps/platform/Dockerfile", import.meta.url), "utf8");
     for (const replacement of ["", `@sha256:${"0".repeat(64)}`]) {

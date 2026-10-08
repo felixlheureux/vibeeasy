@@ -230,15 +230,15 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   browser: Object.freeze({
     sessionIdleTimeoutMs: 60_000,
     maxSessionDurationMs: 600_000,
-    pageLoadTimeoutMs: 20_000,
-    actionTimeoutMs: 10_000,
-    screenshotTimeoutMs: 10_000,
-    observerAttachmentTimeoutMs: 600_000,
+    pageLoadTimeoutMs: 50_000,
+    actionTimeoutMs: 40_000,
+    screenshotTimeoutMs: 40_000,
+    observerAttachmentTimeoutMs: 630_000,
   }),
   deployments: Object.freeze({
-    deploymentTimeoutMs: 600_000,
-    healthTimeoutMs: 30_000,
-    healthRequestTimeoutMs: 5_000,
+    deploymentTimeoutMs: 630_000,
+    healthTimeoutMs: 60_000,
+    healthRequestTimeoutMs: 35_000,
     healthRetryDelayMs: 1_000,
     admissionRetryDelayMs: 30_000,
     admissionRetryLimit: 10_000,
@@ -249,13 +249,15 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     alarmRetryDelayMs: 30_000,
   }),
   workspace: Object.freeze({
-    commandTimeoutMs: 90_000,
-    devServerReadyTimeoutMs: 60_000,
+    commandTimeoutMs: 120_000,
+    // Human-authorized additional 30s of runtime headroom after measured
+    // cold App startup. Cleanup remains reserved within each owning deadline.
+    devServerReadyTimeoutMs: 120_000,
     // Measured cold starter project load approaches 30s on native standard-1.
-    semanticReadyTimeoutMs: 60_000,
-    pnpmInstallTimeoutMs: 90_000,
-    gitOperationTimeoutMs: 30_000,
-    gitCloneTimeoutMs: 25_000,
+    semanticReadyTimeoutMs: 90_000,
+    pnpmInstallTimeoutMs: 120_000,
+    gitOperationTimeoutMs: 60_000,
+    gitCloneTimeoutMs: 55_000,
   }),
   coordinator: Object.freeze({
     leaseDurationMs: 900_000,
@@ -267,13 +269,13 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   }),
   preview: Object.freeze({ tokenTtlMs: 86_400_000 }),
   snapshots: Object.freeze({
-    snapshotExportTimeoutMs: 60_000,
-    snapshotImportTimeoutMs: 60_000,
-    snapshotTransferTimeoutMs: 30_000,
+    snapshotExportTimeoutMs: 90_000,
+    snapshotImportTimeoutMs: 90_000,
+    snapshotTransferTimeoutMs: 60_000,
   }),
   operations: Object.freeze({
-    defaultOperationTimeoutMs: 120_000,
-    checkpointTimeoutMs: 300_000,
+    defaultOperationTimeoutMs: 210_000,
+    checkpointTimeoutMs: 330_000,
     minOperationHeadroomMs: 1_000,
   }),
 });

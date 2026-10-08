@@ -71,6 +71,9 @@ describe("immutable bundled template source", () => {
       "PUBLIC_SIGNUP_ENABLED: boolean = false",
     );
     expect(files["src/server/db/schema.ts"]).toContain("userId");
+    expect(files["src/server/auth.ts"]).toContain(
+      'cookiePrefix: "vibeeasy-app"',
+    );
     expect(files).not.toHaveProperty("src/client/routes/setup.tsx");
     expect(() =>
       templateSource(

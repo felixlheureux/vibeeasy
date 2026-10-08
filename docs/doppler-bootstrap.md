@@ -67,6 +67,17 @@ UPPER_SNAKE_CASE
 | `NEON_API_KEY` | yes | Infra | Neon management API key for provisioning. |
 | `DATABASE_URL` | yes | Local tooling | Direct PostgreSQL URL for Drizzle migrations / local Hyperdrive proxy. |
 
+Generated App authentication also requires `VIBEEASY_APP_AUTH_ROOT_SECRET`
+in the deployed environment's operator config (`dev_ops` / `prd_ops`). This is a
+high-entropy Platform-only secret, optional only where App auth is unused. The
+canonical secret loader validates at least 32 UTF-8 bytes and projects it only
+to Platform. Keep it out of Auth, dashboard, Dispatch, cloud-test configuration,
+MCP and infrastructure. Provision it before App acceptance; preserve its exact
+value across releases. Replacing it invalidates generated App sessions and
+account-signing identity; beta has no rotation protocol. Local development may
+use a separate root in `dev` / `dev_personal`. Never print or commit the root or
+its derived keys.
+
 Development deployment currently assigns `PRODUCTION_D1_API_TOKEN` and
 `PRODUCTION_WFP_API_TOKEN` in `dev_ops` through same-config Doppler references to
 `CLOUDFLARE_API_TOKEN`. The secret projection retains both canonical runtime names;

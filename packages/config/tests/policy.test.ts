@@ -50,10 +50,10 @@ describe("typed policy ownership", () => {
     expect(DEFAULT_RUNTIME_CONFIG.browser).toEqual({
       sessionIdleTimeoutMs: 60_000,
       maxSessionDurationMs: 600_000,
-      pageLoadTimeoutMs: 20_000,
-      actionTimeoutMs: 10_000,
-      screenshotTimeoutMs: 10_000,
-      observerAttachmentTimeoutMs: 600_000,
+      pageLoadTimeoutMs: 50_000,
+      actionTimeoutMs: 40_000,
+      screenshotTimeoutMs: 40_000,
+      observerAttachmentTimeoutMs: 630_000,
     });
     expect(DEFAULT_QUOTA_POLICY.observation).toMatchObject({
       maxBrowserScreenshotBytes: 2_097_152,
@@ -61,15 +61,15 @@ describe("typed policy ownership", () => {
       maxBrowserScannedElements: 300,
     });
     expect(DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs).toBe(
-      600_000,
+      630_000,
     );
     expect(DEFAULT_RUNTIME_CONFIG.workspace).toEqual({
-      commandTimeoutMs: 90_000,
-      devServerReadyTimeoutMs: 60_000,
-      semanticReadyTimeoutMs: 60_000,
-      pnpmInstallTimeoutMs: 90_000,
-      gitOperationTimeoutMs: 30_000,
-      gitCloneTimeoutMs: 25_000,
+      commandTimeoutMs: 120_000,
+      devServerReadyTimeoutMs: 120_000,
+      semanticReadyTimeoutMs: 90_000,
+      pnpmInstallTimeoutMs: 120_000,
+      gitOperationTimeoutMs: 60_000,
+      gitCloneTimeoutMs: 55_000,
     });
     expect(DEFAULT_RUNTIME_CONFIG.coordinator).toEqual({
       leaseDurationMs: 900_000,
@@ -81,13 +81,13 @@ describe("typed policy ownership", () => {
     });
     expect(DEFAULT_RUNTIME_CONFIG.preview.tokenTtlMs).toBe(86_400_000);
     expect(DEFAULT_RUNTIME_CONFIG.snapshots).toEqual({
-      snapshotExportTimeoutMs: 60_000,
-      snapshotImportTimeoutMs: 60_000,
-      snapshotTransferTimeoutMs: 30_000,
+      snapshotExportTimeoutMs: 90_000,
+      snapshotImportTimeoutMs: 90_000,
+      snapshotTransferTimeoutMs: 60_000,
     });
     expect(DEFAULT_RUNTIME_CONFIG.operations).toEqual({
-      defaultOperationTimeoutMs: 120_000,
-      checkpointTimeoutMs: 300_000,
+      defaultOperationTimeoutMs: 210_000,
+      checkpointTimeoutMs: 330_000,
       minOperationHeadroomMs: 1_000,
     });
     expect(Object.isFrozen(DEFAULT_QUOTA_POLICY)).toBe(true);
@@ -126,10 +126,10 @@ describe("typed policy ownership", () => {
         .actionTimeoutMs,
     ).toBe(5_000);
     expect(() =>
-      resolveRuntimeConfig({ operations: { minOperationHeadroomMs: 120_000 } }),
+      resolveRuntimeConfig({ operations: { minOperationHeadroomMs: 210_000 } }),
     ).toThrow(/strictly less/);
     expect(() =>
-      resolveRuntimeConfig({ workspace: { commandTimeoutMs: 150_000 } }),
+      resolveRuntimeConfig({ workspace: { commandTimeoutMs: 210_001 } }),
     ).toThrow(/cannot exceed/);
     expect(() =>
       resolveRuntimeConfig({
@@ -146,7 +146,7 @@ describe("typed policy ownership", () => {
       resolveRuntimeConfig({ preview: { tokenTtlMs: 1_001 } }),
     ).toThrow();
     expect(() =>
-      resolveRuntimeConfig({ snapshots: { snapshotExportTimeoutMs: 150_000 } }),
+      resolveRuntimeConfig({ snapshots: { snapshotExportTimeoutMs: 210_001 } }),
     ).toThrow(/cannot exceed/);
   });
 
@@ -164,7 +164,7 @@ describe("typed policy ownership", () => {
     expect(config.quota.projects.maxProjectsPerWorkspace).toBe(8);
     expect(config.quota.workspace.maxOutputBytes).toBe(2048);
     expect(config.runtime.workspace.commandTimeoutMs).toBe(30_000);
-    expect(config.runtime.workspace.devServerReadyTimeoutMs).toBe(60_000);
+    expect(config.runtime.workspace.devServerReadyTimeoutMs).toBe(120_000);
     expect(() =>
       resolvePolicyFromEnv({ VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "0" }),
     ).toThrow();

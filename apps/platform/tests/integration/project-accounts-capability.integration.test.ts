@@ -115,7 +115,7 @@ it("backfills old Projects false and copies immutable Accounts capability only o
     ]);
     // Active and archived references both veto artifact mutation. A rejected
     // migrator transaction must leave catalog bytes and immutability intact.
-    const oldSourceRef =
+    let oldSourceRef =
       "app/1/sha256:fdbfd91b23f1fc8d019131310a4bf1b9414bcd6890f47d79bdf450170c8a4f76";
     const cutoverDb = db;
     const rejectCutover = async () => {
@@ -139,6 +139,46 @@ it("backfills old Projects false and copies immutable Accounts capability only o
         cause: { message: "Template versions are immutable" },
       });
     };
+    await rejectCutover();
+    await db.$client.query(
+      "delete from projects where workspace_id = $1 and archived_at is null",
+      [workspaceId],
+    );
+    await rejectCutover();
+    await db
+      .delete(schema.projects)
+      .where(eq(schema.projects.workspaceId, workspaceId));
+    // Apply the original authentication artifact independently, then prove the
+    // cookie correction also rejects active and archived references.
+    currentJournal.entries.push({
+      idx: 17,
+      version: "7",
+      when: 1791397375179,
+      tag: "0017_app_accounts_artifact",
+      breakpoints: true,
+    });
+    await copyFile(
+      join(migrationsFolder, "0017_app_accounts_artifact.sql"),
+      join(oldMigrations, "0017_app_accounts_artifact.sql"),
+    );
+    await writeFile(
+      join(oldMigrations, "meta/_journal.json"),
+      JSON.stringify(currentJournal),
+    );
+    await migrate(db, { migrationsFolder: oldMigrations });
+    oldSourceRef =
+      "app/1/sha256:003be03e22d64ab062e137d2310be0f4e0a04abfe1a9ace4d1791ead16c1228f";
+    for (const archived of [false, true])
+      await db.$client.query(
+        "insert into projects (id, workspace_id, name, slug, template_version_id, database_enabled, archived_at) values ($1, $2, $3, $3, $4, true, $5)",
+        [
+          newUuidV7(),
+          workspaceId,
+          `cookie-${archived}`,
+          APP_VERSION_ID,
+          archived ? new Date() : null,
+        ],
+      );
     await rejectCutover();
     await db.$client.query(
       "delete from projects where workspace_id = $1 and archived_at is null",

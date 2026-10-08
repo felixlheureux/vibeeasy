@@ -4,6 +4,7 @@ import {
   type Tool,
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import type { CloudOAuthFlow } from "./oauth.js";
 
 type JsonObject = Record<string, unknown>;
@@ -90,7 +91,11 @@ export class CloudMcpClient {
   async callToolResult(name: string, args: JsonObject) {
     const result = await this.client.callTool(
       { name, arguments: args },
-      { timeout: 150_000 },
+      // Retain the existing 30s transport margin above the product operation clock.
+      {
+        timeout:
+          DEFAULT_RUNTIME_CONFIG.operations.defaultOperationTimeoutMs + 30_000,
+      },
     );
     if (result.isError) {
       throw new Error(

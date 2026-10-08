@@ -107,7 +107,7 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
     if (!this.container.running)
       this.container.start({
         image: this.container.images.migration,
-        instance: "standard-1",
+        instance: "standard-2",
         enableInternet: true,
         env: { ...PROJECT_SANDBOX_POLICY.startupEnv },
       });

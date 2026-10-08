@@ -13,8 +13,8 @@ describe("user browser quota ledger", () => {
     const longerIdle = resolveRuntimeConfig({
       browser: { sessionIdleTimeoutMs: 120_000 },
     });
-    expect(pendingClaimTtlMs(baseline)).toBe(180_000);
-    expect(pendingClaimTtlMs(longerIdle)).toBe(240_000);
+    expect(pendingClaimTtlMs(baseline)).toBe(270_000);
+    expect(pendingClaimTtlMs(longerIdle)).toBe(330_000);
   });
   it("atomically bounds parallel cross-Project claims and fences releases", async () => {
     const id = env.BROWSER_QUOTA.idFromName(crypto.randomUUID());

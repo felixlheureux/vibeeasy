@@ -228,7 +228,7 @@ describe("guarded browser interaction", () => {
       quality: 65,
       fullPage: false,
       scale: "css",
-      timeout: 10_000,
+      timeout: DEFAULT_RUNTIME_CONFIG.browser.screenshotTimeoutMs,
     });
     expect(fixture.browser.closeSession).not.toHaveBeenCalled();
     fixture.page.screenshot.mockResolvedValueOnce(

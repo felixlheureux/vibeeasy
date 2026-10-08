@@ -44,7 +44,7 @@ shadcn/Base UI primitives and Better Auth email/password authentication. Hono RP
 `@vibeeasy/sdk`, SSR, React Server Components and a platform DSL are not included.
 Retained App v1 includes Better Auth Accounts, closed public signup by default,
 dashboard-managed first-user creation/password reset and user-owned Notes.
-Working and Live keep separate users, databases, sessions and keys.
+Working and Live keep separate users, databases, sessions and keys. Application cookies use the `vibeeasy-app` prefix so the preview boundary can preserve them while stripping platform Better Auth credentials. Cookies remain host-only.
 
 ## App authoring foundation
 

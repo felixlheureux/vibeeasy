@@ -2,6 +2,12 @@ import { env } from "cloudflare:workers";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, inject, it } from "vitest";
 import { createPreviewToken } from "../../../src/ide/preview-token.js";
+import {
+  APP_INITIAL_SHA,
+  APP_SOURCE_REF,
+  APP_VERSION_ID,
+} from "../../../src/projects/templates/registry.js";
+import { CloudflareWorkspaceRuntime } from "../../../src/sandbox/ide-runtime.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
 import { createPreviewApp } from "../../../src/sandbox/preview-app.js";
 import { expectCompletedNativeCommand } from "../native-command-result.js";
@@ -48,9 +54,9 @@ const write = async (stub: Stub, name: string, text: string) => {
 };
 const secret = "native-preview-test-secret-with-thirty-two-bytes";
 
-function preview(id: string) {
+function preview(id: string, prefix = "p-") {
   const projectId = formatProjectId(id);
-  const host = `p-${projectId.slice(4)}.vibeeasy.dev`;
+  const host = `${prefix}${projectId.slice(4)}.vibeeasy.dev`;
   const bindings = {
     ...env,
     SANDBOX_ACCESS_SECRET: secret,
@@ -65,6 +71,42 @@ function preview(id: string) {
 }
 
 describe("native Project network boundary", () => {
+  it(
+    "installs and starts the exact retained App with container Internet disabled",
+    () =>
+      owned(async (stub, id) => {
+        const runtime = new CloudflareWorkspaceRuntime(
+          {
+            ...env,
+            VIBEEASY_APP_AUTH_ROOT_SECRET: "0123456789abcdef0123456789abcdef",
+            PREVIEW_BASE_HOST: "vibeeasy.dev",
+            PREVIEW_HOST_PREFIX: "prj-",
+          },
+          () => stub,
+        );
+        const ready = await runtime.ensure(id, {
+          branch: "vibeeasy/dev",
+          databaseEnabled: true,
+          accountsEnabled: true,
+          template: {
+            versionId: APP_VERSION_ID,
+            sourceRef: APP_SOURCE_REF,
+            bootstrapAllowed: true,
+          },
+        });
+        expect(ready.status).toBe("ready");
+        expect(ready.head_sha).toBe(APP_INITIAL_SHA);
+        const p = preview(id, "prj-");
+        const token = await createPreviewToken(p.projectId, secret);
+        const headers = { Cookie: `__Host-ve_preview=${token}` };
+        const health = await p.request("/health", { headers });
+        expect(health.status).toBe(200);
+        expect(await health.json()).toEqual({ status: "ok" });
+        expect((await p.request("/api/notes", { headers })).status).toBe(401);
+      }),
+    120_000,
+  );
+
   it("does not wake cold compute and keeps native HTTP body/query/headers and semantic ports separate", () =>
     owned(async (stub, id) => {
       const p = preview(id);

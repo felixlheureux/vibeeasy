@@ -191,7 +191,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
       await this.destroy(deadlineMs);
       this.container.start({
         image: this.container.images.build,
-        instance: "standard-1",
+        instance: "standard-2",
         enableInternet: !this.offline,
         env: { ...PROJECT_SANDBOX_POLICY.startupEnv },
       });

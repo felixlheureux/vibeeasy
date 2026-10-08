@@ -349,7 +349,9 @@ The executable is still correctly called the generated/preview application. The 
 
 The Sandbox image also bakes `typescript-language-server` 6.0.1 under `/opt/vibeeasy-code-intelligence`. `code.outline` starts its local bridge on port 5174 on first use and requires the Project checkout's installed `typescript` package. The bridge uses that checkout's `tsserver.js`, checks the reported version/source, and waits for TypeScript project-load progress. Missing or mismatched TypeScript makes semantic queries unavailable until the Project dependencies or image are repaired. No per-request package download or global TypeScript fallback occurs.
 
-The custom Project Sandbox image copies the version- and digest-pinned 1.0.0 `/usr/local/bin/sandbox-shim` helper. Its main process is `sleep infinity` beneath Tini with subreaper support (`tini -s --`). Native exec supplies explicit cwd/environment; the image retains Node, pnpm, Git, curl, CA certificates, procps, starter cache and semantic tooling, and installs coreutils/util-linux for `timeout` and `setsid`. `pnpm sandbox:check` validates package/shim identity and bootstrap inputs; The image includes the bounded command/role supervisor and source descriptor helper under `/opt/vibeeasy-runtime`; the native fixture proves process-group cleanup.
+The custom Project Sandbox image copies the version- and digest-pinned 1.0.0 `/usr/local/bin/sandbox-shim` helper. Its main process is `sleep infinity` beneath Tini with subreaper support (`tini -s --`). Native exec supplies explicit cwd/environment; the image retains Node, pnpm, Git, curl, CA certificates, procps, starter and retained App caches, and semantic tooling, and installs coreutils/util-linux for `timeout` and `setsid`. `pnpm sandbox:check` validates package/shim identity and bootstrap inputs; The image includes the bounded command/role supervisor and source descriptor helper under `/opt/vibeeasy-runtime`; the native fixture proves process-group cleanup.
+
+The Project and clean deployment images prefetch dependencies into `/pnpm/store` using the lockfile and pnpm policy from retained `app-v1.json`, alongside historical starter dependencies. Image preparation retains registry policy metadata (including the build user’s cache) so frozen App installs can complete with Internet disabled. Cache tooling is build-only and does not change the selected template or Project source.
 
 Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and PostgreSQL own durability. No GitHub credentials are required for Platform config generation or cloud acceptance.
 
@@ -654,7 +656,7 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:egress
 
 The image creates `/workspace`, but never `/workspace/project`. Project source is created or restored at runtime; DirectoryBackup cannot atomically replace an image-layer directory under local Docker (EXDEV). Rebuild the image after Dockerfile changes before running native acceptance.
 
-The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter dependencies using frozen offline mode from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
+The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter and exact retained App dependencies using frozen lockfiles from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 
@@ -1070,3 +1072,27 @@ mutation storage. The Platform PostgreSQL integration suite composes the actual
 BFF → Hono → Accounts service → PostgreSQL authorization path; Auth session and
 App invocation remain narrow fixture ports, not hosted login/account proof.
 Dashboard Accounts UI tests prove shared-schema rejection before POST, single pending click/Enter admission, Working/Live isolation, reset confirmation, fresh browser randomness, explicit copy failures, unknown creation/reset responses, exact-input retry only after an empty read, authorization errors and identity teardown/cancellation. They assert no passwords in Query/mutation cache or browser storage. `node --import tsx tests/local/project-accounts-ui.ts` reviews the actual local dashboard in Chromium with explicit synthetic HTTP fixtures at desktop/mobile light/dark sizes, keyboard/focus, navigation/reload clearing and response-loss injection. It requires `dev:dashboard`; screenshots capture only empty forms, and console/storage assertions never print credential values. This UI fixture is separate from the real BFF/Platform/PostgreSQL integration proof above and does not establish connected App or hosted account acceptance. Task 310 owns hosted acceptance.
+
+## Hosted authenticated App acceptance
+
+Run `corepack pnpm test:cloud tests/cloud/app-authentication.cloud.test.ts --silent=false --reporter=verbose`
+after matching development Platform/dashboard publication and the App catalog
+migration. This replaces the older unauthenticated App case in the optional
+DB suite. It uses fresh receipt-owned Projects and the real dashboard session,
+BFF, Platform, managed Working App, D1 and exact Live releases. Browser transport
+faults either prevent delivery or hide a real bodyless acknowledgement; they do
+not fabricate product success. Credentials remain transient in the private
+browser harness, outside MCP/source/traces/screenshots and diagnostics. Failures
+emit only phase, safe IDs and canonical error evidence before owned cleanup. Both dashboard tabs are admitted before
+generating pending credentials: initial cross-tab identity admission intentionally
+clears credentials in existing tabs. The concurrent-write fault barrier runs
+only after both forms are ready, without disabling session checks.
+
+The journey covers passive Settings before compute/Live D1, closed signup,
+first-user create/reset, unknown outcomes and explicit same-input retry,
+Working checkpoint/physical recovery, Working/Live isolation, candidate secret
+metadata, later-release session/data continuity, and a disposable Working
+signup-policy edit. App workerd/D1 tests separately prove simultaneous admission,
+claim expiry/recovery, nonce replay, signed target rejection and stale-writer
+fencing; hosted browser response loss does not claim a provider-internal dropped
+RPC or D1 failure. No production signup policy is opened to create test users.

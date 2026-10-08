@@ -127,6 +127,13 @@
       "when": 1791397375179,
       "tag": "0017_app_accounts_artifact",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791427773561,
+      "tag": "0018_app_cookie_namespace",
+      "breakpoints": true
     }
   ]
 }

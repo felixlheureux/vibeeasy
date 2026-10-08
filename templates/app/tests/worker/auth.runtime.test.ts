@@ -38,6 +38,7 @@ async function account(email: string) {
   });
   expect(response.status).toBe(200);
   const setCookie = response.headers.get("Set-Cookie") ?? "";
+  expect(setCookie).toMatch(/^__Secure-vibeeasy-app\.session_token=/);
   expect(setCookie).toContain("HttpOnly");
   expect(setCookie).toContain("Secure");
   expect(setCookie).not.toMatch(/Domain=/i);

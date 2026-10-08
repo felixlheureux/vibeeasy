@@ -4,10 +4,8 @@ import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "./policy.ts";
 /** Native Container startup policy, shared by runtime and generated config. */
 export const PROJECT_SANDBOX_POLICY = Object.freeze({
   imageKey: "project",
-  // Native scheduling cannot reproduce the former basic (0.25 vCPU) size.
-  // standard-1 is the smallest supported native size above basic's 1 GiB;
-  // lite's 256 MiB is insufficient for the generated Vite/workerd/tsserver.
-  instance: "standard-1" as const,
+  // Generated Vite/workerd/tsserver share one vCPU and 6 GiB of memory.
+  instance: "standard-2" as const,
   startupEnv: Object.freeze({
     PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     HOME: "/root",

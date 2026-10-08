@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { URL } from "node:url";
+import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
@@ -1248,7 +1249,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     let elapsed = 0;
     vi.spyOn(Date, "now").mockImplementation(() => now() + elapsed);
     snapshots.create.mockImplementationOnce(async () => {
-      elapsed = 301_000;
+      elapsed = DEFAULT_RUNTIME_CONFIG.operations.checkpointTimeoutMs + 1_000;
       return { id: snapshotId };
     });
     await expect(checkpoint()).rejects.toMatchObject({

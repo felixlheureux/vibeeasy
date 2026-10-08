@@ -3,7 +3,6 @@ import { expect as browserExpect } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
   DeploymentResourceSchema,
-  ErrorCodeSchema,
   ProductionResourceSchema,
   ProjectResourceSchema,
   parseId,
@@ -11,13 +10,13 @@ import {
 import { describe, expect, it } from "vitest";
 import { publicationBytes } from "../../apps/platform/src/deployments/publication.js";
 import { SOURCE_ONLY_ACCEPTANCE_SHA } from "../../apps/platform/src/projects/templates/registry.js";
-import { NotesResponseSchema } from "../../templates/app/src/shared/contracts/notes.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
+import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
 
 const config = cloudTestConfig();
 const releaseMs = 600_000;
@@ -26,101 +25,6 @@ function field(result: Record<string, unknown>, key: string): string {
   if (typeof result[key] !== "string")
     throw new Error(`PRODUCT: missing ${key}`);
   return result[key];
-}
-
-function failureEvidence(error: unknown) {
-  if (!(error instanceof Error)) return { kind: "unknown" };
-  const code = (error.message.match(/[a-z]+\.[a-z_.]+/g) ?? []).find(
-    (value) => ErrorCodeSchema.safeParse(value).success,
-  );
-  const location = error.stack?.match(
-    /optional-database\.cloud\.test\.ts:\d+:\d+/,
-  )?.[0];
-  const providerRead =
-    /^PROVIDER_ASSERTION: GET (transport outcome unknown|HTTP [0-9]{3})$/.test(
-      error.message,
-    )
-      ? error.message
-      : undefined;
-  const cause = error.cause as { code?: unknown } | undefined;
-  const transport = [
-    "EADDRNOTAVAIL",
-    "ECONNRESET",
-    "ETIMEDOUT",
-    "ENOTFOUND",
-  ].find((value) => cause?.code === value);
-  const errorId = error.message.match(
-    /error_id[^a-f0-9]+([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/,
-  )?.[1];
-  return {
-    kind: error.name,
-    code,
-    location,
-    providerRead,
-    transport,
-    errorId,
-  };
-}
-
-async function cleanupAcceptance(
-  world: CloudAcceptanceWorld,
-  release: ProductionReleaseFixture,
-  projects: { id: string; internalId: string }[],
-  creationUnknown: boolean,
-  catalog?: OptionalDatabaseFixture,
-): Promise<unknown[]> {
-  const failures: unknown[] = [];
-  const attempt = async (action: () => Promise<void>) => {
-    try {
-      await action();
-    } catch {
-      failures.push(
-        new Error("CLEANUP: optional database ownership unresolved"),
-      );
-    }
-  };
-  await attempt(() => world.browser.close());
-  await attempt(async () => {
-    await world.client?.close();
-  });
-  for (const project of projects)
-    await attempt(async () => {
-      const inventory = await release.inventory(project.internalId);
-      for (const deployment of inventory.releases)
-        await expect
-          .poll(
-            async () =>
-              (await release.execution(deployment.id))?.status ?? "absent",
-            { timeout: releaseMs, interval: 1000 },
-          )
-          .toMatch(/^(complete|errored|terminated|absent)$/);
-      await world.cloudflare.cleanup(project.internalId);
-      await world.postgres.cleanup({ projectId: project.internalId });
-    });
-  if (creationUnknown)
-    failures.push(
-      new Error("CLEANUP: Project creation unknown; owner retained"),
-    );
-  if (!failures.length) {
-    if (catalog) await attempt(() => catalog.cleanup());
-    await attempt(() =>
-      world.postgres.cleanup({
-        workspaceId: world.workspaceId,
-        userEmail: world.userEmail,
-      }),
-    );
-  }
-  await attempt(() => world.postgres.close());
-  await attempt(() => release.close());
-  console.info(
-    "OPTIONAL_DATABASE_CLEANUP",
-    JSON.stringify({
-      runId: world.runId,
-      verified: !failures.length,
-      failures: failures.length,
-    }),
-  );
-  return failures;
 }
 
 describe("hosted optional database lifecycle", () => {
@@ -567,193 +471,6 @@ describe("hosted optional database lifecycle", () => {
         throw primary;
       throw new Error(
         `OPTIONAL_DATABASE: failed at ${phase}; external details withheld`,
-      );
-    }
-  });
-
-  it("proves the fresh App v1 DB-backed regression", async () => {
-    const runId = `e2e-${randomBytes(6).toString("hex")}`;
-    const release = new ProductionReleaseFixture(config);
-    const fixture = new OptionalDatabaseFixture(release, runId);
-    const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
-      config,
-      runId,
-      (id) => release.cleanupProject(id, world.cloudflare),
-    );
-    const projects: { id: string; internalId: string }[] = [];
-    let creationUnknown = false;
-    let phase = "App preflight";
-    let primary: unknown;
-    let failures: unknown[] = [];
-    const report = (next: string) => {
-      phase = next;
-      console.info(
-        "APP_REGRESSION_PHASE",
-        JSON.stringify({ runId, phase, projectId: projects[0]?.id }),
-      );
-    };
-    try {
-      await release.preflight();
-      await fixture.preflight();
-      await world.cloudflare.verifyNativeTarget();
-      report("App OAuth and public create");
-      const oauth = await CloudOAuthFlow.create(
-        config.authUrl,
-        runId,
-        world.postgres,
-        (email) => {
-          world.userEmail = email;
-        },
-      );
-      world.workspaceId = (
-        await world.postgres.personalWorkspace(oauth.email)
-      ).internalId;
-      world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
-      const client = world.client;
-      await client.listTools();
-      creationUnknown = true;
-      const resource = ProjectResourceSchema.parse(
-        await client.callTool("projects.create", {
-          name: `App regression ${runId}`,
-          template: "app",
-        }),
-      );
-      const project = {
-        id: resource.id,
-        internalId: parseId("project", resource.id),
-      };
-      projects.push(project);
-      creationUnknown = false;
-      world.projectId = project.internalId;
-      await release.recordProjects([project.internalId]);
-      expect(resource.database_enabled).toBe(true);
-      const call = (name: string, args: Record<string, unknown> = {}) =>
-        client.callTool(name, { project_id: project.id, ...args });
-      report("App workspace.ensure");
-      await call("workspace.ensure");
-      report("App manual checkpoint");
-      await call("workspace.checkpoint", {
-        message: `App regression ${runId}`,
-      });
-      report("App durable source + DB pair");
-      expect(
-        (await world.postgres.currentDevelopmentCheckpoint(project.internalId))
-          .checkpoint.snapshotId,
-      ).not.toBeNull();
-      const production = async () =>
-        ProductionResourceSchema.parse(await call("production.inspect"));
-      const desired = (await production()).desired;
-      if (!desired)
-        throw new Error("PRODUCT: App checkpoint has no desired release");
-      const inspect = async () =>
-        DeploymentResourceSchema.parse(
-          await call("deployments.inspect", {
-            deployment_id: desired.id,
-          }),
-        );
-      report("App release");
-      await expect
-        .poll(async () => (await inspect()).status, {
-          timeout: releaseMs,
-          interval: 1000,
-        })
-        .toMatch(/^(succeeded|failed|cancelled|superseded|reconciling)$/);
-      expect((await inspect()).status).toBe("succeeded");
-      for (const key of ["database", "migrate"])
-        expect(
-          (await inspect()).steps.find((step) => step.key === key)?.status,
-        ).toBe("succeeded");
-      await fixture.candidate(
-        project.internalId,
-        parseId("deployment", desired.id),
-      );
-      expect((await production()).current?.id).toBe(desired.id);
-      const url = (await production()).production_url;
-      if (!url) throw new Error("PRODUCT: App Live URL missing");
-      report("App Live notes API convergence");
-      await expect
-        .poll(
-          async () => {
-            const signal = AbortSignal.timeout(15_000);
-            const result = await fetch(new URL("/api/notes", url), {
-              signal,
-              redirect: "manual",
-            });
-            if (!result.ok) {
-              await result.body?.cancel();
-              return null;
-            }
-            return NotesResponseSchema.parse(
-              JSON.parse(
-                new TextDecoder().decode(
-                  await publicationBytes(result.body, 4096, signal),
-                ),
-              ),
-            ).notes.length;
-          },
-          { timeout: convergenceMs, interval: 1000 },
-        )
-        .toBe(0);
-      const page = await world.browser.newPage();
-      report("App browser navigation");
-      await page.goto(url, {
-        waitUntil: "domcontentloaded",
-        timeout: 30_000,
-      });
-      report("App Notes visible");
-      await browserExpect(
-        page.getByRole("heading", { name: "Notes", exact: true }),
-      ).toBeVisible({ timeout: 10_000 });
-      const note = `App regression ${runId}`;
-      report("App browser create note");
-      await page.getByLabel("What’s on your mind?").fill(note);
-      await page.getByRole("button", { name: "Add note", exact: true }).click();
-      await browserExpect(
-        page.getByRole("listitem").filter({ hasText: note }),
-      ).toBeVisible();
-      report("App browser persisted note after reload");
-      await page.reload();
-      await browserExpect(
-        page.getByRole("listitem").filter({ hasText: note }),
-      ).toBeVisible();
-      console.info(
-        "APP_REGRESSION_ACCEPTANCE",
-        JSON.stringify({
-          runId,
-          projectId: project.id,
-          deploymentId: desired.id,
-          passed: true,
-        }),
-      );
-    } catch (error) {
-      primary = error;
-      console.error(
-        "APP_REGRESSION_FAILURE",
-        JSON.stringify({
-          runId,
-          phase,
-          projectId: projects[0]?.id,
-          ...failureEvidence(error),
-        }),
-      );
-    } finally {
-      failures = await cleanupAcceptance(
-        world,
-        release,
-        projects,
-        creationUnknown,
-      );
-    }
-    if (failures.length)
-      throw new AggregateError(
-        failures,
-        "CLEANUP: App regression ownership unresolved",
-      );
-    if (primary) {
-      if (primary instanceof Error && primary.name === "AssertionError")
-        throw primary;
-      throw new Error(
-        `APP_REGRESSION: failed at ${phase}; external details withheld`,
       );
     }
   });

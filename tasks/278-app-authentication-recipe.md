@@ -396,3 +396,16 @@ Isolation proof:
 No-secret-leak proof:
 Next task:
 ```
+
+## Historical hosted acceptance blocker — 2026-10-07
+
+Task 310 implemented its hosted dashboard/App journey and published matching
+development code, including the required Platform-only App root. The local
+27-task/1,811-test gate passed. Two fresh retained App Projects failed at
+`workspace.ensure` near the existing 120-second startup deadline, before any App
+password was generated. Both cleanup barriers passed; downstream hosted auth,
+recovery and Live acceptance remain unproven. Preserve Task 310's phase/error
+records. [Task 319](319-app-cold-start-acceptance-blocker.md) is now complete: both images cache the exact retained App, offline native and
+fresh hosted readiness passed, and the human-requested 180-second operation
+clock is deployed. Task 310 is running its corrected full hosted acceptance.
+Parent 278 remains open until that journey passes.

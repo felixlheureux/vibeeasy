@@ -487,7 +487,7 @@ internal platform headers
 reserved VibeEasy preview-control cookies
 ```
 
-Generated applications cannot overwrite or delete reserved preview-control cookies (`__Host-ve_preview`, `ve_preview`), but ordinary application cookies remain isolated and intact for that project origin.
+The generated App uses the `vibeeasy-app` cookie prefix, distinct from platform Better Auth credentials. Generated applications cannot overwrite or delete reserved preview-control cookies (`__Host-ve_preview`, `ve_preview`), but ordinary application cookies remain isolated and intact for that project origin.
 
 The preview origin is intentionally separate from Auth/API origins. The preview/application framework owns HMR semantics; VibeEasy forwards HTTP and authenticated WebSocket upgrades through the native ProjectSandbox `fetch` entrypoint to `getTcpPort(5173).fetch`. Requests are forwarded once, including application GETs; a method alone does not prove absence of side effects. An upgraded Response contains a WebSocket and cannot cross a named Workers RPC method. The DO accepts both sides of a bounded bridge, preserving the negotiated subprotocol and closing both sides on closure, error or oversized messages. Only an active authorized socket extends native lifetime; after closure inactivity applies again. Both transports enforce the same Project-bound preview authorization and strip platform credentials before generated application code sees the request.
 

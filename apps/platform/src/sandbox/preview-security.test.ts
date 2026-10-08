@@ -54,13 +54,13 @@ describe("preview proxy security", () => {
     const request = new Request("http://sandbox.vibeeasy.dev/s/token/", {
       headers: {
         Cookie:
-          "better-auth.session=abc123; __Host-ve_preview=xyz; app_cookie=hello; theme=dark",
+          "better-auth.session=abc123; __Secure-better-auth.session_token=platform; __Host-ve_preview=xyz; __Secure-vibeeasy-app.session_token=application; app_cookie=hello; theme=dark",
       },
     });
     await handler.handleProxyRequest(sandbox, readyState, request, "/");
     const proxiedRequest = sandbox.fetch.mock.calls[0]?.[0] as Request;
     expect(proxiedRequest.headers.get("Cookie")).toBe(
-      "app_cookie=hello; theme=dark",
+      "__Secure-vibeeasy-app.session_token=application; app_cookie=hello; theme=dark",
     );
   });
 

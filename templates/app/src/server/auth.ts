@@ -78,7 +78,12 @@ export function createAuth(
     },
     // Pinned fallback joins print raw DB exceptions outside the disabled logger.
     // The supported native relation path keeps failures within our error boundary.
-    advanced: { database: { joins: true } },
+    advanced: {
+      // Preview strips platform Better Auth cookies. Application sessions use
+      // their own namespace while retaining host-only isolation.
+      cookiePrefix: "vibeeasy-app",
+      database: { joins: true },
+    },
     rateLimit: { enabled: true, storage: "database" },
     plugins: [admin(), recoveryPlugin(recoveryUserId)],
     // Provider failures must not print database details or credential material.
