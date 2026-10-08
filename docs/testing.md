@@ -1071,17 +1071,30 @@ fallback. Hosted Working/Live dashboard acceptance remains Task 310; these tests
 neither deploy nor prove WfP propagation.
 
 
-Dashboard Accounts transport tests exercise strict target/Project/input framing,
-CSRF, selected session cookies, exact private routes, manual redirects, bounded
-responses, credential echo rejection, bodyless acknowledgements and no-replay
-unknown outcomes. Feature API tests cover canonical normalization with exact
-password bytes, cancellation and Working/Live result isolation without Query
-mutation storage. The Platform PostgreSQL integration suite composes the actual
-BFF → Hono → Accounts service → PostgreSQL authorization path; Auth session and
-App invocation remain narrow fixture ports, not hosted login/account proof.
-Dashboard Accounts UI tests prove shared-schema rejection before POST, single pending click/Enter admission, Working/Live isolation, reset confirmation, fresh browser randomness, explicit copy failures, unknown creation/reset responses, exact-input retry only after an empty read, authorization errors and identity teardown/cancellation. They assert no passwords in Query/mutation cache or browser storage. `node --import tsx tests/local/project-accounts-ui.ts` reviews the actual local dashboard in Chromium with explicit synthetic HTTP fixtures at desktop/mobile light/dark sizes, keyboard/focus, navigation/reload clearing and response-loss injection. It requires `dev:dashboard`; screenshots capture only empty forms, and console/storage assertions never print credential values. This UI fixture is separate from the real BFF/Platform/PostgreSQL integration proof above and does not establish connected App or hosted account acceptance. Task 310 owns hosted acceptance.
+Dashboard retirement tests execute actual Worker dispatch for old Working/Live status,
+creation and reset URLs, with a narrow Platform invocation counter: all return
+no-store 404, without forwarding, cookie/password echo, redirect or asset fallback.
+Settings UI tests prove Database remains and no App-account requests/controls or
+credential storage appear across navigation and focus/reconnect. Tests exclusive
+to removed credential Forms/API helpers were removed with that feature. The
+retained Platform PostgreSQL test now calls Hono → Accounts service → PostgreSQL
+directly, retaining membership denial and canonical input proof until Task 349.
+
+`node --import tsx tests/local/project-accounts-ui.ts` reviews Settings in actual
+local Chromium at desktop/mobile light/dark sizes, keyboard focus, navigation/reload,
+absence of App-account reads/storage and actual local BFF denial. HTTP fixtures
+supply only read state; APIRequestContext denial requests reach the local Worker.
+It requires `dev:dashboard`. The complete `test:dashboard:local` smoke retains real
+VibeEasy sign-in, Account/Security, Database mutations and preview/navigation proof.
+Neither fixture establishes hosted App signup/login; revised Task 310 owns that.
 
 ## Hosted authenticated App acceptance
+
+The managed-account journey described below is retained historical harness evidence,
+not a runnable acceptance instruction after dashboard retirement. Do not start its
+old dashboard credential loop. [Task 310](../tasks/310-app-authentication-acceptance.md)
+owns the App-owned signup/login rewrite after Tasks 349–350; existing Projects and
+unresolved operations require exact ownership/settlement before rollout.
 
 The sign-in helper checks the actual HTTP outcome. An observed 429 must render
 the rate-limit message and supply a valid `Retry-After` within the pinned ten-second

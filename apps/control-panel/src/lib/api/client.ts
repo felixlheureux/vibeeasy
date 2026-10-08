@@ -184,30 +184,3 @@ export async function postNoContent<I>(
     mutationFailure(error);
   }
 }
-
-/** Credential operations acknowledge success without returning credential-bearing JSON. */
-export async function postJsonOrNoContent<I, O>(
-  path: string,
-  input: I,
-  inputSchema: z.ZodType<I>,
-  outputSchema: z.ZodType<O>,
-  signal: AbortSignal,
-): Promise<O | undefined> {
-  const body = JSON.stringify(inputSchema.parse(input));
-  try {
-    const response = await exchange(
-      path,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-      },
-      signal,
-    );
-    if (signal.aborted) throw new RequestCancelled();
-    if (response.status === 204) return undefined;
-    return await validatedJson(response, outputSchema, signal);
-  } catch (error) {
-    mutationFailure(error);
-  }
-}

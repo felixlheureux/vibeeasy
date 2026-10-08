@@ -229,15 +229,17 @@ Live origin from the configured applications domain. Read-only candidate setting
 inspection requires exact binding names/types and public origin without accessing
 secret values; disabled candidates reject either auth binding. Normal candidate
 replacement retains the same Project/root Live key. Lost upload responses retain
-the existing single-admission inspection path. App authoring source now implements
-Better Auth login/session and server-owned Notes through its own D1, with closed
-public signup and a signed internal first-user create/status primitive. The App
-receives only Ed25519 verification material; its session secret never authenticates
-Platform callers. D1 owns admission/replay and durable first-user identity;
-restricted foreign keys fence replaced empty claims. Better Auth's separate
-user/credential writes retain partial-write uncertainty. `/setup` is absent;
-Platform signing/runtime projection and the dashboard-session-only Accounts service are implemented; the dashboard BFF and browser-only one-time credential presentation are implemented. This generated-application identity is
-separate from VibeEasy human login. Human-dashboard-managed first-user account creation/reset is implemented. The immutable catalog cutover and hosted Working/Live acceptance remain separate follow-up work under Tasks 309 and 310. The historic setup-code/MCP flow (307/308) was intentionally discarded; none of its implementation remains on main.
+the existing single-admission inspection path. The retained immutable App catalog
+implements Better Auth login/session, per-user Notes, closed signup and signed
+internal first-user/recovery primitives backed by App D1. Platform signing/runtime
+projection and its human-session-only Accounts service remain until Task 349;
+dashboard forwarding and credential presentation have been retired under Task 348.
+App authoring source instead supports ordinary signup/login without privileged
+bootstrap machinery (Task 347). Task 350 publishes this as a new immutable version;
+existing Project selections/source/data are preserved. Revised Task 310 owns hosted
+Working/Live acceptance. Generated-application identity remains separate from
+VibeEasy human login; no setup-code/MCP account flow is exposed.
+
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
 is copied from the selected immutable `project_template_versions.database_enabled`
@@ -912,7 +914,7 @@ Vite retains update/reconnection authority; dashboard messages never reload the
 iframe. The plugin applies only to development serving and is absent from
 production artifacts. Starter v1 and existing Project source remain immutable.
 
-## Dashboard-managed first App account boundary
+## Retained Platform first App account boundary
 
 Platform's `ProjectAccountsService` owns status/create/reset through
 `/v1/control-panel/projects/:projectId/accounts/:target`, with `working` or `live`.
@@ -920,7 +922,7 @@ GET inspects status; POST `/first-user` and `/reset-password` accept the canonic
 bounded contracts. These endpoints independently verify a Better Auth human
 cookie session, ignore bearer/ambient MCP identity, enforce dashboard Origin on
 writes, and return no-store safe DTOs. There is no MCP registration or ordinary
-public account-management API. The dashboard BFF maps the matching exact same-origin routes with independent contract/CSRF validation, session-token-only forwarding and bounded safe response projection. Mutation acknowledgements are bodyless; unknown results remain inspect-first without replay. Project Settings composes passive scoped Working/Live status, canonical Form validation and direct browser-generated credential POSTs outside Query mutation state. Passwords are transient; unknown acknowledgements never become success from email/version inspection.
+public account-management API. The dashboard no longer maps these routes or renders App-user controls/status queries. Old same-origin App-account URLs return no-store 404 with zero Platform invocation. The remaining Platform protocol is removed separately by Task 349; no intermediate mixed-version deployment is authorized. Human Account/Security and Project Database Settings remain available.
 
 PostgreSQL membership, archive and Accounts/database capability are checked before
 runtime access and again before each invocation. Passive status never enters

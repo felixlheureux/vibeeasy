@@ -16,7 +16,6 @@ import {
   it,
   vi,
 } from "vitest";
-import { handleControlPanel } from "../../../control-panel/src/worker.js";
 import { liveAppAuthResolver } from "../../src/deployments/live-app-auth.js";
 import { DeploymentPublisher } from "../../src/deployments/publisher.js";
 import type { Env } from "../../src/env.js";
@@ -316,7 +315,7 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
     );
     expect(results.map((r) => r.state)).toEqual(["reset", "conflict"]);
   });
-  it("composes the dashboard BFF with the independently authorized Platform and PostgreSQL path", async () => {
+  it("preserves the independently authorized Platform and PostgreSQL path pending retirement", async () => {
     const dashboard = "https://dashboard.test";
     const session = "__Secure-better-auth.session_token=valid";
     const auth = vi.fn(async (request: Request) =>
@@ -337,24 +336,13 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
       "/v1/control-panel",
       createProjectAccountsHttp(() => service),
     );
-    const fetch = vi.fn(async (request: Request) => app.fetch(request, env));
-    const bff = {
-      DASHBOARD_URL: dashboard,
-      PLATFORM_URL: "https://platform.test",
-      PREVIEW_BASE_HOST: "preview.test",
-      PLATFORM: { fetch },
-      ASSETS: { fetch: async () => new Response(null) },
-    };
-    const path = `${dashboard}/api/projects/${formatProjectId(f.projectId)}/accounts/working`;
+    const path = `https://platform.test/v1/control-panel/projects/${formatProjectId(f.projectId)}/accounts/working`;
     const headers = {
       Origin: dashboard,
-      Cookie: `${session}; unrelated=secret`,
+      Cookie: session,
       "Content-Type": "application/json",
     };
-    const status = await handleControlPanel(
-      new Request(path, { headers }),
-      bff,
-    );
+    const status = await app.request(path, { headers }, env);
     expect(await status.json()).toMatchObject({
       target: "working",
       state: "available",
@@ -363,16 +351,17 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
       state: "created",
       user: { id: newUuidV7(), email: "first@example.com" },
     });
-    const created = await handleControlPanel(
-      new Request(`${path}/first-user`, {
+    const created = await app.request(
+      `${path}/first-user`,
+      {
         method: "POST",
         headers,
         body: JSON.stringify(input),
-      }),
-      bff,
+      },
+      env,
     );
-    expect(created.status).toBe(204);
-    expect(await created.text()).toBe("");
+    expect(created.status).toBe(200);
+    expect(await created.json()).toMatchObject({ state: "created" });
     expect(invoke.mock.calls.at(-1)?.[1]).toEqual({
       email: "first@example.com",
       name: "First 人",
@@ -382,13 +371,14 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
       .delete(schema.workspaceMembers)
       .where(eq(schema.workspaceMembers.userId, userId));
     invoke.mockClear();
-    const denied = await handleControlPanel(
-      new Request(`${path}/reset-password`, {
+    const denied = await app.request(
+      `${path}/reset-password`,
+      {
         method: "POST",
         headers,
         body: JSON.stringify({ password, expected_version: 0 }),
-      }),
-      bff,
+      },
+      env,
     );
     expect(denied.status).toBe(404);
     expect(invoke).not.toHaveBeenCalled();
@@ -397,7 +387,7 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
         ([request]) => request.headers.get("Cookie") === session,
       ),
     ).toBe(true);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(auth).toHaveBeenCalledTimes(3);
   });
   it("requires an independently verified human cookie session on the exact private route", async () => {
     const auth = vi.fn(async (request: Request) =>

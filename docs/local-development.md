@@ -201,6 +201,14 @@ Both modes use the dashboard Worker's `/api/identity`, `/api/sign-in`, `/api/sig
 `corepack pnpm --filter @vibeeasy/control-panel build` creates the Worker and static asset output.
 The control-panel package also runs `typecheck` across separate browser, Worker, and tooling configs and `test` across Node Worker and jsdom UI projects. The root `corepack pnpm check` includes its production build. TanStack Router regenerates the committed `src/routeTree.gen.ts` during Vite builds; change route files, not the generated tree.
 
+For a focused Settings retirement review, run
+`node --import tsx tests/local/project-accounts-ui.ts` against the local dashboard.
+It uses synthetic read fixtures and real Worker rejection of retired App-account
+URLs; the connected `test:dashboard:local` smoke retains human Account/Security,
+Database mutations and preview navigation. Dashboard Project-user administration
+is removed. Newly published App-owned registration and legacy-source limitations
+are described in [frontend architecture](control-panel-frontend.md#application-accounts).
+
 The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; preview hosts do not receive it.
 
 Worker binding/runtime types are generated from the current Wrangler configuration and committed as the corresponding `worker-configuration.d.ts`.
@@ -653,6 +661,12 @@ the migration to an existing hosted database. Live account selection uses the
 confirmed active deployment and its owned immutable candidate.
 
 ## Hosted authenticated App acceptance
+
+The managed-account journey described below is retained historical harness evidence,
+not a runnable acceptance instruction after dashboard retirement. Do not start its
+old dashboard credential loop. [Task 310](../tasks/310-app-authentication-acceptance.md)
+owns the App-owned signup/login rewrite after Tasks 349–350; existing Projects and
+unresolved operations require exact ownership/settlement before rollout.
 
 Run `corepack pnpm test:cloud tests/cloud/app-authentication.cloud.test.ts --silent=false --reporter=verbose`
 after matching development Platform/dashboard publication and the App catalog

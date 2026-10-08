@@ -585,4 +585,4 @@ owns its 4 KiB envelope/response allocation and 60-second signature validity.
 Each runtime selection/request/body wait uses the existing operation deadline;
 there is no credential retry, added timeout setting or provider coordinate.
 
-Project Accounts browser passwords use a locked 24-byte Web Crypto allocation encoded as 32 unpadded base64url characters. This is a credential correctness invariant in the feature owner, with no Vite/environment override. Name/email/password validation and wire bounds remain canonical contracts; status observation reuses dashboard Query policy without polling or new timing configuration.
+The dashboard no longer generates App-user credentials or subscribes to App-account status. Remaining account wire bounds belong to Platform contracts pending its separate retirement; runtime/session-secret configuration is unchanged. Human Account/Security continues to use the canonical contracts and query policy.

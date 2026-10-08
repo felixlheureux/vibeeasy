@@ -21,14 +21,6 @@ const server = setupServer(
   http.get("/api/account", () =>
     HttpResponse.json({ email: "human@example.com" }),
   ),
-  http.get(`/api/projects/${project.id}/accounts/:target`, ({ params }) =>
-    HttpResponse.json({
-      target: params.target,
-      capability: false,
-      state: "unavailable",
-      reason: "accounts_disabled",
-    }),
-  ),
   http.get("/api/identity", () =>
     HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
   ),
@@ -279,4 +271,44 @@ it("hides retained Project data and actions when recovery discovers lost access"
     }),
   ).toBeNull();
   expect(writes).toBe(1);
+});
+
+it("renders Database without App account controls, reads or credential storage", async () => {
+  const accountRequests: string[] = [];
+  server.use(
+    http.all(`/api/projects/${project.id}/accounts/*`, ({ request }) => {
+      accountRequests.push(request.url);
+      return HttpResponse.json({}, { status: 404 });
+    }),
+  );
+  server.use(
+    http.get(`/api/projects/${project.id}/deployments`, () =>
+      HttpResponse.json({
+        deployments: [],
+        has_more: false,
+        next_cursor: null,
+      }),
+    ),
+  );
+  open();
+  await screen.findByRole("button", { name: "Enable database" });
+  window.dispatchEvent(new Event("focus"));
+  window.dispatchEvent(new Event("online"));
+  await userEvent.click(
+    screen.getByRole("link", { name: "Deployments", exact: true }),
+  );
+  await userEvent.click(
+    screen.getByRole("link", { name: "Settings", exact: true }),
+  );
+  await screen.findByRole("heading", { name: "Database", exact: true });
+  expect(screen.queryByRole("heading", { name: /Accounts/i })).toBeNull();
+  expect(
+    screen.queryByRole("button", {
+      name: /first.*user|reset.*password|credentials/i,
+    }),
+  ).toBeNull();
+  expect(screen.queryByLabelText(/password|email|name/i)).toBeNull();
+  expect(accountRequests).toEqual([]);
+  expect(window.localStorage.length).toBe(0);
+  expect(window.sessionStorage.length).toBe(0);
 });

@@ -1,6 +1,6 @@
 # Task 348 — Retire Dashboard App-User Credential Management
 
-**Status:** Queued
+**Status:** Complete — 2026-10-08. Dashboard/BFF retirement and fresh repository gate passed; broader connected browser smoke has a separately recorded unchanged menu-focus failure.
 **Priority:** P0
 **Parent:** [346](346-app-owned-authentication-simplification-plan.md).
 **Depends on:** [347](347-app-owned-better-auth-source.md); do not deploy intermediate mixed state.
@@ -78,12 +78,12 @@ Inspect actual focused UI and Worker project selectors and use them in the inner
 
 ## Acceptance criteria
 
-- [ ] Project Settings credential controls/status polling and their dead modules are removed;
-- [ ] removed BFF routes cannot forward or acknowledge App credential mutations;
-- [ ] VibeEasy Account/Security, Auth cookies, Database Settings and navigation remain functional;
-- [ ] shared Query/race/CSRF protections remain and stale requests cannot resurrect credential UI;
-- [ ] old browser cases are mapped, preserving retained workflow coverage and actual Worker denial proof;
-- [ ] focused/affected/fresh gates, docs and debug-residue cleanup are reported truthfully.
+- [x] Project Settings credential controls/status polling and their dead modules are removed;
+- [x] removed BFF routes cannot forward or acknowledge App credential mutations;
+- [x] VibeEasy Account/Security, Auth cookies, Database Settings and navigation remain functional;
+- [x] shared Query/race/CSRF protections remain and stale requests cannot resurrect credential UI;
+- [x] old browser cases are mapped, preserving retained workflow coverage and actual Worker denial proof;
+- [x] focused/affected/fresh gates, docs and debug-residue cleanup are reported truthfully.
 
 ## Stop / non-goals
 
@@ -108,3 +108,122 @@ Deviations from task:
 Follow-ups intentionally not done:
 Debug residues: removed / retained with reason and owner / unresolved:
 ```
+
+## Execution notes — 2026-10-08
+
+Authoritative path: Settings route composition and explicit Worker BFF mapping.
+PostgreSQL/Platform services, shared identity/session lifecycle and provider runtime
+are unchanged. Retired routes use the existing no-store API 404 fallback, so stale
+or duplicate requests cannot begin provider work or acknowledge a password write.
+No new configuration, retries, timers or dependencies.
+
+Proof map: App credential Forms/generation/copy/status/API-only tests are removed
+with the feature; old URL dispatch migrates to actual Worker non-forwarding proof.
+Database Settings, human Account/Security, session/cache isolation and preview
+regressions remain. The one BFF-consuming PostgreSQL test migrates to direct
+Platform Hono/authorization until Task 349; shared schemas remain for Platform.
+
+Costly-run checkpoint: focused Worker/Settings tests passed (45 tests).
+The coherent candidate now needs fresh dashboard/repository gates to establish
+retained scope across owners; focused tests cannot answer this. Target is local
+checkout, uncached deterministic execution, no deployment/cloud mutation. Real
+PostgreSQL fixtures own their temporary DB/container cleanup; local browser/dev
+processes will be stopped by their ownership handles. Existing Docker sandbox
+access is denied, so required runtime access may need the normal auto-review
+escalation. Chromium fixture targets only local dashboard and synthetic read
+state, with actual Worker old-route requests. Complete local smoke, if available,
+retains actual human auth/security/database flows and its exact owned cleanup.
+
+Connected browser first failure: real Account/Security completed successfully;
+then unchanged `control-panel-smoke.ts:1054` expected Account trigger focus after
+Escape but observed inactive for its existing 5-second assertion. Actual local
+Auth/Platform/dashboard use this checkout; no deployment/template selection was
+changed. The failing global shell boundary precedes real Database Settings in the
+broad smoke. No timeout, retry, session guard or assertion change is justified by
+this observation. The independently run Settings Chromium fixture passed all
+sizes/themes/keyboard/navigation/storage/actual old-route denial checks. Broad
+smoke's existing finally owns browser and exact Project/workspace/user cleanup.
+Full smoke is failed, not waived or reported green; preserve this bounded note
+when removing temporary logs/screenshots. No repeated broad browser experiment.
+
+Final-gate checkpoint: dashboard suite (176), typecheck, architecture/docs and
+affected real PostgreSQL suite (12) passed. No product correction is needed for
+the retirement proof. Run one fresh `corepack pnpm check` on the cleaned candidate
+because cross-package contracts/builds and retained native/Worker paths cannot be
+proved by these focused checks. Scope is repository deterministic gate; no cloud
+acceptance/deployment. Stop owned dev services before it to avoid contention;
+provider test containers and temporary files use existing teardown. Shared local
+Compose PostgreSQL is retained as developer state, not deleted/reset.
+
+## Implementation evidence
+
+- Removed Settings App-account composition, both credential/status components,
+  their API/query/key owners and the unused credential-only JSON/204 helper.
+  No replacement admin/sign-up controls or runtime capability changes.
+- Actual Worker dispatch covers Working/Live/invalid targets, old status/create/reset
+  and unknown suffixes, GET/POST/PUT and anonymous/session/foreign-origin callers:
+  404/no-store, zero Platform and ASSETS calls, no redirects/cookies/password echo.
+- Settings route UI regression preserves Database across navigation/focus/reconnect
+  with no App-account network calls, inputs or credential storage. Existing
+  Database late-response/access-loss tests and shared identity isolation remain.
+- Migrated the direct BFF-consuming PostgreSQL regression to the still-supported
+  Platform Hono path; retained canonical normalization and membership revocation.
+- Local Chromium fixture retains responsive/light-dark/keyboard/navigation/reload
+  checks and now exercises actual BFF 404 through APIRequestContext. Removed only
+  the feature-exclusive create/reset/copy/unknown-password fixture steps. Complete
+  connected smoke file and human Account/Security/Database/preview helpers remain.
+
+Research: internal repository removal; no external API, provider behavior or shared
+TanStack lifecycle changed. Task 348's research exception applies; inspected installed
+frontend configs/pins and reused existing dispatch/teardown/test owners. No upgrade
+or inferred provider guarantee. Platform service/contracts remain for Task 349.
+
+Validation so far: focused Worker/Settings 45 tests passed, then 45 passed again
+after residue cleanup; complete dashboard 13 files/176 tests passed; dashboard
+browser/Worker/tooling typecheck passed; affected Platform PostgreSQL 12 tests
+passed; architecture and docs checks passed. Standalone local Chromium retirement
+proof passed. Connected broad browser smoke failed at unchanged menu-focus boundary
+after real Account/Security passed, before Database (see preserved first failure).
+Cloud/provider/AX acceptance not executed: no hosted rollout is authorized here.
+
+Docs impact: updated frontend, architecture/code-boundary, configuration and
+local-testing/development guidance to describe removal, retained Platform scope,
+legacy-source limits and historical hosted harness restrictions. No completed
+317/318 evidence was changed. Task 349 removes Platform provisioning; Task 350
+owns coherent immutable publication/rollout; Task 310 owns revised hosted proof.
+
+Debug residues: owned browser contexts and dev services closed; temporary
+screenshots/browser log and exact launcher log directory removed after preserving
+bounded failure evidence above. Existing local Compose PostgreSQL and normal
+ignored tooling outputs are retained developer state, not customer/test resource
+cleanup targets. No probe, bypass, timeout/retry change or credential artifact was
+introduced. Repository gate's temporary log will be removed after summarizing its
+result; final worktree inspection still required.
+
+
+## Final verification and handoff
+
+`corepack pnpm check` passed freshly: **27 successful tasks, 0 cached**, 2m49.607s.
+It included control-panel production build/typecheck/tests, shared package tests,
+Platform unit/Worker/PostgreSQL/CLI tiers, root fixtures, local App live-D1 proof,
+and static architecture/docs/lint/config/Sandbox checks. Expected failure-injection
+runtime diagnostics and existing lint/UI warnings did not fail the gate. This
+was not a real-cloud, independent native-container acceptance, or connected-browser
+pass. Standalone Settings Chromium passed; broader connected smoke remains failed
+at the unchanged Account-menu focus assertion as documented above. No claim of
+complete hosted App acceptance or data/template migration.
+
+Final diff/worktree audit: only intentional feature deletion, proof migration,
+negative regressions, docs/task/queue evidence. No untracked scratch changes,
+debug probes, disabled checks or secret artifacts. Temporary repository-gate log
+removed after extracting this summary. Owned dev processes/browser resources are
+closed; existing shared local PostgreSQL/tooling state retained by design. Debug
+residues: removed; bounded first-failure evidence intentionally retained in this
+Task 348 record. No unresolved owned resource cleanup.
+
+Deviations: one direct caller test outside the dashboard migrated to the retained
+Platform boundary to preserve authorization proof; no Platform product code changed.
+The complete connected browser smoke was run but did not pass; its unchanged global
+menu focus defect remains an explicit follow-up, without weakening its test.
+Successor: Task 349 only. No deployment/rollout, signer/runtime removal, optional
+Accounts enablement, legacy source/data changes or new privileged signup path.

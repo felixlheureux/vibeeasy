@@ -423,24 +423,19 @@ receives focus when the action disappears. Route teardown aborts the browser
 request; account-generation checks discard late cache writes. Cancellation does
 not claim to undo enablement.
 
-## Project Accounts setting and credential transport
+## Application accounts
 
-Project Settings retains Database and adds independent Working · Private and Live · Public initial-account sections. Status reads are passive, scoped by verified human account + Project + target, cancellable and refreshed on focus/reconnect; they do not start compute or provision resources. The authoritative Accounts service determines eligibility, including a confirmed current Live release. Archived/inaccessible Projects offer no account actions, and stopped Working/unreleased Live explain why creation is unavailable.
+Project Settings exposes Database only. Application-user creation, password reset,
+credential display and Working/Live account-status reads have been removed from
+both the browser feature and same-origin BFF. Old `/api/projects/:projectId/accounts/*`
+requests return no-store 404 without Platform invocation or asset fallback. Human
+VibeEasy Account/Security, session guards, private-cache isolation and verified
+Working/Live navigation remain independent.
 
-TanStack Form owns editable name/email and explicit reset confirmation using canonical contracts; the authenticated Account email is an optional convenience, never identity linkage. Browser Web Crypto generates 24 random bytes as a 32-character unpadded base64url password before the direct credential POST. Passwords never enter Form values, Query mutations/cache, storage, URLs, telemetry or MCP. Each target's mounted credential owner synchronously fences duplicate submissions, aborts on teardown, rejects late callbacks and retains only transient credentials. Acknowledged writes show email/password with explicit Copy and Dismiss actions; clipboard failures have accessible feedback. Navigation, identity replacement, background identity verification and refresh discard credentials. The credential sections suspend during identity reads even when the surrounding shell remains mounted. Form open/cancel and acknowledged completion move focus to the appropriate input/action/status.
-
-Lost replies retain the exact pending password and show an unconfirmed manual-verification state. Email presence and recovery versions cannot prove that password. An authoritative empty-account read permits an explicit retry of the exact retained creation input; reset has no automatic or blind retry. Checking status never rotates or resends a password. After manually verifying in the app, the human can explicitly discard the pending password before a new operation. Read outages retain transient credentials while disabling writes; authorization loss removes the sensitive owner. Human dashboard session → same-origin BFF → independently authorized Platform service → trusted App internal endpoint retains the existing Vega/shadcn treatment and no-store/CSRF boundaries.
-
-The Accounts BFF maps only GET `/api/projects/:projectId/accounts/:target` and
-POST `/first-user` or `/reset-password`, for canonical `working`/`live` targets.
-It independently parses the shared strict inputs within the 4 KiB byte ceiling,
-checks Origin/Fetch Metadata, selects only the current host-only Better Auth
-session token, and forwards through the Platform binding with redirects disabled.
-Platform independently verifies the human session and Project authorization.
-Status and non-success operation responses are bounded, schema-checked and
-matched to the requested target; acknowledged create/reset returns bodyless 204.
-Upstream cookies, headers, redirects and raw errors never reach the browser.
-All results use no-store. Feature API functions carry AbortSignal and execute
-outside Query mutation caches. Network/cancellation/invalid acknowledgement stays
-inspect-first without credential replay; a created account or recovery version
-cannot establish reset success after a lost acknowledgement.
+Application accounts belong to the application's source/UI and are separate from
+VibeEasy login. The [App-owned source](app-standard.md) supports ordinary registration;
+its immutable publication is coordinated by [Task 350](../tasks/350-publish-app-owned-authentication-source.md).
+Existing Projects retain their selected source and registration policy. Removing
+dashboard controls does not make an uninitialized legacy App self-registering;
+its transition requires owner approval. No intermediate mixed-version deployment
+is authorized by the dashboard retirement.

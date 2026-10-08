@@ -566,7 +566,7 @@ password writer. Partial credential writes require inspection, never claim relea
 
 ## Project App Accounts service
 
-`project-accounts/` owns a narrow dashboard-only first-user application service.
+`project-accounts/` retains a human-session-only first-user application service pending Task 349 retirement. Dashboard UI/BFF forwarding has been removed; the service is not accessible through dashboard App-account URLs.
 Its authorized target capability uses independent short PostgreSQL scopes and
 ProjectsService membership/archive semantics; App D1 owns identity/credentials.
 Provider composition supplies only warm Working observation/invocation and exact

@@ -1,10 +1,5 @@
 /** Identity is unscoped because it discovers the current verified account. */
 export const queryKeys = {
-  projectAccounts: (
-    scope: string,
-    projectId: string,
-    target: "working" | "live",
-  ) => ["private", scope, "projects", "accounts", projectId, target] as const,
   projectsInfinite: (scope: string, query: string, archived: boolean) =>
     ["private", scope, "projects", "infinite", { query, archived }] as const,
   project: (scope: string, projectId: string) =>
