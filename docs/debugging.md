@@ -92,6 +92,19 @@ Before changing a timeout, identify the expired clock, blocked invariant, first 
 
 Evidence is valid only for its effective code/diff, test assertions, config, runtime, dependency, schema, fixture and deployed inputs. Reuse existing unchanged evidence and owned local processes when safe; do not call stale acceptance a fresh pass. After a relevant change, rerun the affected proof; final required complete validation executes freshly for the final candidate. A documentation-only change normally requires docs/static checks, not cloud provisioning, unless its selected task explicitly requires more.
 
+## Mandatory debugging-residue cleanup
+
+Before final validation and handoff, audit the **diff, worktree, runtime and owned external resources** for temporary investigation changes. Cleanup is a required completion condition, not optional polish:
+
+- Remove temporary `console.log`/debug prints, verbose logging, trace/span probes, instrumentation flags, debugger statements, breakpoints, temporary routes/endpoints, disabled auth/CSP/rate limits, test-only bypasses, forced responses, hardcoded fixture credentials, sleeps/retries/timeouts, and diagnostic-only assertions. Keep a diagnostic permanently **only** if it has an explicit production purpose, correct redaction/bounds, an owning test and documentation.
+- Remove scratch scripts, temporary tests/fixtures, screenshots, HAR/traces, SQL exports, copied payloads, dumps and diagnostic artifacts from tracked and untracked paths. Review `git status --short`, `git diff`, and ignored diagnostic locations **without indiscriminately deleting unrelated or user-owned files**. If a temporary regression test now provides valuable durable coverage, keep it as a proper named test, not a hidden debug harness.
+- Close owned browsers/contexts, inspectors, port forwards, dev processes, test containers, temporary databases and provider resources. Use exact ownership receipts and existing safe teardown. Do not kill another agent's process, truncate a shared DB, delete a Project by prefix or blindly retry an uncertain provider deletion.
+- Restore modified configuration, feature flags, local bindings, test selection, instrumentation sampling, debug environment overrides and generated artifacts unless the final change explicitly requires them. Do not commit secrets, raw request/response bodies, tokens or auth traces.
+- Preserve relevant first-failure evidence in a **redacted, bounded** task note or private referenced artifact before removing scratch data. Do not erase an unresolved failure's only evidence or delete resources while operations are in flight; record and hand off anything that cannot safely be cleaned.
+- Run focused regression **after** removing temporary diagnostics, then the required final gates on the cleaned candidate. A pass obtained only with a debug override is not acceptance. Confirm the final diff contains only intentional product/test/documentation changes.
+
+Completion report must explicitly state: `Debug residues: removed / intentionally retained (reason and owner) / unresolved (resource ID and safe next action)`. Any unresolved owned cleanup blocks a clean completion claim. No blanket `git clean -fdx`, `docker system prune`, or destructive reset is permitted.
+
 ## Progress and handoff
 
 After a costly experiment, report the last good/first bad boundary, confirmed/rejected hypotheses, new evidence, next cheapest discriminating experiment and cleanup status—not merely "changed code, rerunning everything." At a checkpoint, hand off exact repro, current effective revisions, evidence location, discarded/retained patches, tests passed with scope, remaining required acceptance and unresolved resources.
