@@ -242,6 +242,8 @@ If the simplest correct implementation genuinely looks like one of these pattern
 
 **Completion:** all applicable required fresh deterministic and hosted acceptance must pass for the final candidate. A failed broad gate returns to focused diagnosis. Focused/cached/local proof never substitutes for required real-cloud proof; preserve all assertions, cold repetitions, trust boundaries and timeout/retry policy.
 
+**Debug-residue completion gate:** audit tracked/untracked/ignored diagnostic artifacts, temporary logs/instrumentation, debug-only routes, test overrides, credentials, local processes and receipt-owned cloud resources. Remove or restore them safely, preserve redacted evidence, rerun focused regression after cleanup, and report `Debug residues: removed / intentionally retained (reason) / unresolved (safe next action)`. See [docs/debugging.md](../docs/debugging.md). Do not delete unrelated work or erase the only evidence of an unresolved failure.
+
 ## Goal
 
 Describe the concrete state that must be true when this task is complete.
