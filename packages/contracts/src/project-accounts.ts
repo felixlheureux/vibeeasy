@@ -14,6 +14,7 @@ export const ProjectAccountCreateSchema = z.strictObject({
     .regex(/^[^\p{Cc}]+$/u),
   password: z.string().min(8).max(128),
 });
+export type ProjectAccountCreate = z.infer<typeof ProjectAccountCreateSchema>;
 export const ProjectAccountResetSchema = z.strictObject({
   password: ProjectAccountCreateSchema.shape.password,
   expected_version: z
@@ -22,6 +23,7 @@ export const ProjectAccountResetSchema = z.strictObject({
     .nonnegative()
     .max(Number.MAX_SAFE_INTEGER - 1),
 });
+export type ProjectAccountReset = z.infer<typeof ProjectAccountResetSchema>;
 export const ProjectAccountStatusSchema = z.strictObject({
   target: ProjectAccountTargetSchema,
   capability: z.boolean(),

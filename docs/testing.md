@@ -1059,3 +1059,14 @@ is transport/crypto proof, not App account/D1 acceptance. Unit adapter tests bou
 stalled/late/oversized/malformed responses and assert no cookie, redirect or target
 fallback. Hosted Working/Live dashboard acceptance remains Task 310; these tests
 neither deploy nor prove WfP propagation.
+
+
+Dashboard Accounts transport tests exercise strict target/Project/input framing,
+CSRF, selected session cookies, exact private routes, manual redirects, bounded
+responses, credential echo rejection, bodyless acknowledgements and no-replay
+unknown outcomes. Feature API tests cover canonical normalization with exact
+password bytes, cancellation and Working/Live result isolation without Query
+mutation storage. The Platform PostgreSQL integration suite composes the actual
+BFF → Hono → Accounts service → PostgreSQL authorization path; Auth session and
+App invocation remain narrow fixture ports, not hosted login/account proof.
+Task 318 owns UI/browser credential handling and Task 310 owns hosted acceptance.

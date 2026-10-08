@@ -16,6 +16,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { handleControlPanel } from "../../../control-panel/src/worker.js";
 import { liveAppAuthResolver } from "../../src/deployments/live-app-auth.js";
 import { DeploymentPublisher } from "../../src/deployments/publisher.js";
 import type { Env } from "../../src/env.js";
@@ -317,6 +318,89 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
     );
     expect(results.map((r) => r.state)).toEqual(["reset", "conflict"]);
   });
+  it("composes the dashboard BFF with the independently authorized Platform and PostgreSQL path", async () => {
+    const dashboard = "https://dashboard.test";
+    const session = "__Secure-better-auth.session_token=valid";
+    const auth = vi.fn(async (request: Request) =>
+      Response.json(
+        request.headers.get("Cookie") === session
+          ? { user: { id: userId } }
+          : null,
+      ),
+    );
+    const env = {
+      AUTH: { fetch: auth },
+      BETTER_AUTH_URL: "https://auth.test",
+      DASHBOARD_URL: dashboard,
+    } as unknown as Env;
+    const app = new Hono<AppBindings>();
+    app.onError((error) => restError(error));
+    app.route(
+      "/v1/control-panel",
+      createProjectAccountsHttp(() => service),
+    );
+    const fetch = vi.fn(async (request: Request) => app.fetch(request, env));
+    const bff = {
+      DASHBOARD_URL: dashboard,
+      PLATFORM_URL: "https://platform.test",
+      PREVIEW_BASE_HOST: "preview.test",
+      PLATFORM: { fetch },
+      ASSETS: { fetch: async () => new Response(null) },
+    };
+    const path = `${dashboard}/api/projects/${formatProjectId(f.projectId)}/accounts/working`;
+    const headers = {
+      Origin: dashboard,
+      Cookie: `${session}; unrelated=secret`,
+      "Content-Type": "application/json",
+    };
+    const status = await handleControlPanel(
+      new Request(path, { headers }),
+      bff,
+    );
+    expect(await status.json()).toMatchObject({
+      target: "working",
+      state: "available",
+    });
+    invoke.mockResolvedValueOnce({
+      state: "created",
+      user: { id: newUuidV7(), email: "first@example.com" },
+    });
+    const created = await handleControlPanel(
+      new Request(`${path}/first-user`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(input),
+      }),
+      bff,
+    );
+    expect(created.status).toBe(204);
+    expect(await created.text()).toBe("");
+    expect(invoke.mock.calls.at(-1)?.[1]).toEqual({
+      email: "first@example.com",
+      name: "First 人",
+      password,
+    });
+    await f.db
+      .delete(schema.workspaceMembers)
+      .where(eq(schema.workspaceMembers.userId, userId));
+    invoke.mockClear();
+    const denied = await handleControlPanel(
+      new Request(`${path}/reset-password`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ password, expected_version: 0 }),
+      }),
+      bff,
+    );
+    expect(denied.status).toBe(404);
+    expect(invoke).not.toHaveBeenCalled();
+    expect(
+      auth.mock.calls.every(
+        ([request]) => request.headers.get("Cookie") === session,
+      ),
+    ).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
   it("requires an independently verified human cookie session on the exact private route", async () => {
     const auth = vi.fn(async (request: Request) =>
       Response.json(
@@ -387,6 +471,46 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
       state: "created",
       user: { id: newUuidV7(), email: "first@example.com" },
     });
+    for (const target of ["evil", "WORKING", "%77orking"]) {
+      expect(
+        (
+          await app.request(
+            url.replace("/working", `/${target}`),
+            { headers },
+            env,
+          )
+        ).status,
+      ).toBe(400);
+    }
+    for (const body of [
+      { ...input, password: "short" },
+      { ...input, name: "bad\u0000name" },
+      { ...input, email: "invalid" },
+      { ...input, userId: "forged" },
+    ])
+      expect(
+        (
+          await send("/first-user", {
+            method: "POST",
+            headers,
+            body: JSON.stringify(body),
+          })
+        ).status,
+      ).toBe(400);
+    for (const body of [
+      { password, expected_version: -1 },
+      { password, expected_version: Number.MAX_SAFE_INTEGER },
+      { password, expected_version: 0, userId: "forged" },
+    ])
+      expect(
+        (
+          await send("/reset-password", {
+            method: "POST",
+            headers,
+            body: JSON.stringify(body),
+          })
+        ).status,
+      ).toBe(400);
     const created = await send("/first-user", {
       method: "POST",
       headers,

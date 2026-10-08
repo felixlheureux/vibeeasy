@@ -741,3 +741,245 @@ it("preserves inspection-first uncertainty when the enable service response is l
     retry: "inspect_first",
   });
 });
+
+describe("dashboard Project Accounts transport", () => {
+  const id = newId("project");
+  const path = `/api/projects/${id}/accounts/working`;
+  const password = " exact password bytes ";
+  const input = { email: " First@Example.com ", name: " First 人 ", password };
+  function request(
+    suffix = "",
+    body: unknown = input,
+    extra: Record<string, string> = {},
+    method = suffix ? "POST" : "GET",
+  ) {
+    return new Request(`${dashboard}${path}${suffix}`, {
+      method,
+      headers: {
+        Origin: dashboard,
+        "Content-Type": "application/json",
+        Cookie: "__Secure-better-auth.session_token=opaque; generated=private",
+        ...extra,
+      },
+      ...(method === "POST"
+        ? { body: typeof body === "string" ? body : JSON.stringify(body) }
+        : {}),
+    });
+  }
+  it("maps exact private Working/Live routes with only the checked session and safe output", async () => {
+    const { env, fetch } = environment(async (upstream) => {
+      const target = upstream.url.includes("/live") ? "live" : "working";
+      const status = {
+        target,
+        capability: true,
+        state: "created",
+        email: "first@example.com",
+      };
+      const body =
+        upstream.method === "GET"
+          ? status
+          : {
+              state: upstream.url.endsWith("first-user") ? "created" : "reset",
+              status,
+            };
+      return Response.json(body, {
+        headers: {
+          "Set-Cookie": cookie,
+          Location: "https://evil.test",
+          "X-Provider": "private",
+        },
+      });
+    });
+    for (const target of ["working", "live"]) {
+      const read = new Request(
+        request().url.replace("working", target),
+        request(),
+      );
+      const status = await handleControlPanel(read, env);
+      expect(await status.json()).toMatchObject({ target, state: "created" });
+      expect(status.headers.get("Cache-Control")).toBe("no-store");
+      for (const operation of ["first-user", "reset-password"]) {
+        const req = request(
+          `/${operation}`,
+          operation === "first-user"
+            ? input
+            : { password, expected_version: 0 },
+          { Authorization: "Bearer forged", "X-Actor": "forged" },
+        );
+        const response = await handleControlPanel(
+          new Request(req.url.replace("working", target), req),
+          env,
+        );
+        expect(response.status).toBe(204);
+        expect(await response.text()).toBe("");
+        expect(response.headers.has("Set-Cookie")).toBe(false);
+        expect(response.headers.has("Location")).toBe(false);
+        expect(response.headers.has("X-Provider")).toBe(false);
+        const upstream = fetch.mock.calls.at(-1)?.[0];
+        expect(upstream?.url).toBe(
+          `https://api-dev.vibeeasy.dev/v1/control-panel/projects/${id}/accounts/${target}/${operation}`,
+        );
+        expect(upstream?.redirect).toBe("manual");
+        expect(upstream?.headers.get("Cookie")).toBe(
+          "__Secure-better-auth.session_token=opaque",
+        );
+        expect(upstream?.headers.get("Origin")).toBe(dashboard);
+        expect(upstream?.headers.has("Authorization")).toBe(false);
+        expect(upstream?.headers.has("X-Actor")).toBe(false);
+        expect(await upstream?.json()).toEqual(
+          operation === "first-user"
+            ? { email: "first@example.com", name: "First 人", password }
+            : { password, expected_version: 0 },
+        );
+      }
+    }
+  });
+  it("rejects selectors, CSRF, wrong methods, ambient credentials and invalid/oversized bodies before forwarding", async () => {
+    const { env, fetch } = environment(() => Response.json({}));
+    for (const req of [
+      request("/first-user", input, { Origin: "https://evil.test" }),
+      request("/first-user", input, { Origin: "" }),
+      request("/first-user", input, { "Sec-Fetch-Site": "same-site" }),
+      request("", input, { "Sec-Fetch-Site": "cross-site" }),
+      request("", input, {
+        Cookie: "generated=session; better-auth.session_token=insecure",
+      }),
+      request("", input, {
+        Cookie:
+          "__Secure-better-auth.session_token=a; __Secure-better-auth.session_token=b",
+      }),
+      request("/first-user", { ...input, userId: "other" }),
+      request("/first-user", { ...input, password: "short" }),
+      request("/first-user", "{"),
+      request("/first-user", " ".repeat(4097)),
+      request("/reset-password", { password, expected_version: -1 }),
+      request("/reset-password", {
+        password,
+        expected_version: 0,
+        role: "admin",
+      }),
+      request("/first-user", input, { "Content-Type": "text/plain" }),
+      request("?extra=1"),
+      new Request(request().url.replace(id, "prj_invalid")),
+      new Request(request().url.replace("working", "evil")),
+    ])
+      expect(
+        (await handleControlPanel(req, env)).status,
+      ).toBeGreaterThanOrEqual(400);
+    for (const req of [
+      request("", input, {}, "POST"),
+      request("/first-user", input, {}, "GET"),
+      request("/other"),
+    ])
+      expect((await handleControlPanel(req, env)).status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("supports the local host-only session token and propagates cancellation", async () => {
+    const { env, fetch } = environment(() =>
+      Response.json({
+        target: "working",
+        capability: true,
+        state: "available",
+      }),
+    );
+    env.DASHBOARD_URL = "http://localhost:5173";
+    const controller = new AbortController();
+    await handleControlPanel(
+      new Request(`${env.DASHBOARD_URL}${path}`, {
+        headers: {
+          Cookie: "better-auth.session_token=local; unrelated=secret",
+        },
+        signal: controller.signal,
+      }),
+      env,
+    );
+    expect(fetch.mock.calls[0]?.[0].headers.get("Cookie")).toBe(
+      "better-auth.session_token=local",
+    );
+    controller.abort();
+    expect(fetch.mock.calls[0]?.[0].signal.aborted).toBe(true);
+    await handleControlPanel(
+      new Request(`${env.DASHBOARD_URL}${path}`, {
+        headers: {
+          Cookie: "__Secure-better-auth.session_token=cloud; unrelated=secret",
+        },
+      }),
+      env,
+    );
+    expect(fetch.mock.calls[1]?.[0].headers.get("Cookie")).toBe(
+      "__Secure-better-auth.session_token=cloud",
+    );
+  });
+  it("preserves unknown/reset conflict results but rejects credential echoes, wrong targets, redirects and raw failures", async () => {
+    for (const body of [
+      { password },
+      { target: "live", capability: true, state: "created" },
+      { target: "working", capability: true, state: "created", password },
+      {
+        target: "working",
+        capability: true,
+        state: "created",
+        email: "x".repeat(3000),
+      },
+    ]) {
+      const { env } = environment(() => Response.json(body));
+      const response = await handleControlPanel(request(), env);
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain(password);
+    }
+    for (const state of ["unknown", "conflict", "unavailable"]) {
+      const body = {
+        state,
+        status: {
+          target: "working",
+          capability: true,
+          state: "created",
+          recovery: { state: "ready", version: 1 },
+        },
+      };
+      const { env } = environment(() => Response.json(body));
+      expect(
+        await (
+          await handleControlPanel(
+            request("/reset-password", { password, expected_version: 0 }),
+            env,
+          )
+        ).json(),
+      ).toEqual(body);
+    }
+    for (const handler of [
+      () => {
+        throw new Error(password);
+      },
+      () =>
+        new Response(password, {
+          status: 302,
+          headers: { Location: "https://evil.test" },
+        }),
+      () =>
+        Response.json({
+          state: "created",
+          status: { target: "working", capability: true, state: "created" },
+        }),
+      () => new Response(password, { status: 500 }),
+    ]) {
+      const { env, fetch } = environment(handler);
+      const response = await handleControlPanel(
+        request("/reset-password", { password, expected_version: 0 }),
+        env,
+      );
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({
+        retry: "inspect_first",
+        code: "auth.outcome_unknown",
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+    for (const status of [400, 401, 403, 404, 409]) {
+      const { env } = environment(() => new Response(password, { status }));
+      const response = await handleControlPanel(request("/first-user"), env);
+      expect(response.status).toBe(status);
+      expect(await response.text()).not.toContain(password);
+    }
+  });
+});

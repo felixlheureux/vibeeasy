@@ -40,7 +40,9 @@ export function createProjectAccountsHttp(
       throw new VibeEasyError("request.invalid_id");
     }
     if (!target.success) throw new VibeEasyError("request.validation_failed");
-    if (new URL(c.req.url).search)
+    const url = new URL(c.req.url);
+    // This private route admits canonical selectors, not percent-encoded aliases.
+    if (url.search || url.pathname.includes("%"))
       throw new VibeEasyError("request.validation_failed");
     const origin = c.req.header("Origin");
     const dashboard = c.env.DASHBOARD_URL

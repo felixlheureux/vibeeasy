@@ -8,7 +8,13 @@ import {
   DeploymentIdSchema,
   EnableProjectDatabaseInputSchema,
   errors,
+  MAX_PROJECT_ACCOUNT_REQUEST_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
+  ProjectAccountCreateSchema,
+  ProjectAccountOperationSchema,
+  ProjectAccountResetSchema,
+  ProjectAccountStatusSchema,
+  ProjectAccountTargetSchema,
   parseProjectId,
   SessionSignOutSchema,
   WorkspacePreviewInputSchema,
@@ -27,7 +33,9 @@ function problem(
     | "auth.insufficient_scope"
     | "auth.unavailable"
     | "auth.outcome_unknown"
-    | "request.validation_failed",
+    | "request.validation_failed"
+    | "workspace.not_found"
+    | "project.archived",
 ): Response {
   const definition = errors[code];
   return Response.json(
@@ -95,7 +103,10 @@ function originMatches(request: Request, dashboard: URL): boolean {
   );
 }
 
-async function credentialBody(request: Request): Promise<unknown> {
+async function credentialBody(
+  request: Request,
+  maxBytes = MAX_SIGN_IN_REQUEST_BYTES,
+): Promise<unknown> {
   if (
     !request.headers.get("content-type")?.match(/^application\/json(?:\s*;|$)/i)
   )
@@ -108,7 +119,7 @@ async function credentialBody(request: Request): Promise<unknown> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_SIGN_IN_REQUEST_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel();
       return null;
     }
@@ -270,6 +281,118 @@ export async function handleControlPanel(
           ? "auth.outcome_unknown"
           : "auth.unavailable",
       );
+    }
+  }
+  const accountsMatch =
+    /^\/api\/projects\/([^/]+)\/accounts\/([^/]+)(?:\/(first-user|reset-password))?$/.exec(
+      incoming.pathname,
+    );
+  if (accountsMatch) {
+    const mutation = Boolean(accountsMatch[3]);
+    if (request.method !== (mutation ? "POST" : "GET"))
+      return new Response("Not Found", { status: 404, headers: noStore });
+    const target = ProjectAccountTargetSchema.safeParse(accountsMatch[2]);
+    try {
+      parseProjectId(accountsMatch[1] ?? "");
+    } catch {
+      return problem("request.validation_failed");
+    }
+    if (!target.success || incoming.search)
+      return problem("request.validation_failed");
+    if (
+      (mutation && !originMatches(request, dashboard)) ||
+      (!mutation &&
+        ((request.headers.has("Origin") &&
+          request.headers.get("Origin") !== dashboard.origin) ||
+          ![null, "same-origin", "none"].includes(
+            request.headers.get("Sec-Fetch-Site"),
+          )))
+    )
+      return problem("auth.insufficient_scope");
+    // The host-only session token is the only credential needed by Auth.
+    // Cookie attributes cannot be inferred from a request; cookie issuance owns them.
+    // Cloud-backed localhost can receive Auth's Secure-prefixed cookie too.
+    const sessionNames =
+      dashboard.protocol === "https:"
+        ? ["__Secure-better-auth.session_token"]
+        : ["better-auth.session_token", "__Secure-better-auth.session_token"];
+    const sessions = (request.headers.get("Cookie") ?? "")
+      .split(";")
+      .map((part) => part.trim())
+      .filter((part) =>
+        sessionNames.some((name) => part.startsWith(`${name}=`)),
+      );
+    if (
+      sessions.length !== 1 ||
+      !/^[^=]+=[\x21-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]+$/.test(sessions[0] ?? "")
+    )
+      return problem("auth.required");
+    const headers = new Headers({
+      Accept: "application/json",
+      Cookie: sessions[0] ?? "",
+    });
+    let body: string | undefined;
+    if (mutation) {
+      const parsed = (
+        accountsMatch[3] === "first-user"
+          ? ProjectAccountCreateSchema
+          : ProjectAccountResetSchema
+      ).safeParse(
+        await credentialBody(request, MAX_PROJECT_ACCOUNT_REQUEST_BYTES).catch(
+          () => null,
+        ),
+      );
+      if (!parsed.success) return problem("request.validation_failed");
+      body = JSON.stringify(parsed.data);
+      headers.set("Content-Type", "application/json");
+    }
+    headers.set("Origin", dashboard.origin);
+    headers.set("Sec-Fetch-Site", "same-origin");
+    const uncertain = mutation ? "auth.outcome_unknown" : "auth.unavailable";
+    try {
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(env, `/v1/control-panel${incoming.pathname.slice(4)}`, {
+          method: request.method,
+          headers,
+          ...(body === undefined ? {} : { body }),
+          redirect: "manual",
+          signal: request.signal,
+        }),
+      );
+      if (result.status !== 200) {
+        await result.body?.cancel();
+        return problem(
+          result.status === 400
+            ? "request.validation_failed"
+            : result.status === 401
+              ? "auth.required"
+              : result.status === 403
+                ? "auth.insufficient_scope"
+                : result.status === 404
+                  ? "workspace.not_found"
+                  : result.status === 409
+                    ? "project.archived"
+                    : uncertain,
+        );
+      }
+      const json = await privateProfileBody(result);
+      if (!mutation) {
+        const status = ProjectAccountStatusSchema.parse(json);
+        if (status.target !== target.data)
+          throw new Error("Wrong account target");
+        return Response.json(status, { headers: noStore });
+      }
+      const operation = ProjectAccountOperationSchema.parse(json);
+      if (operation.status.target !== target.data)
+        throw new Error("Wrong account target");
+      const success = accountsMatch[3] === "first-user" ? "created" : "reset";
+      if (operation.state === success)
+        return new Response(null, { status: 204, headers: noStore });
+      if (operation.state === "created" || operation.state === "reset")
+        throw new Error("Wrong account acknowledgement");
+      return Response.json(operation, { headers: noStore });
+    } catch {
+      return problem(uncertain);
     }
   }
   const projectMatch =

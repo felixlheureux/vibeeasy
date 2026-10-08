@@ -423,6 +423,20 @@ receives focus when the action disappears. Route teardown aborts the browser
 request; account-generation checks discard late cache writes. Cancellation does
 not claim to undo enablement.
 
-## Planned Project Accounts beta setting
+## Project Accounts transport and planned beta setting
 
-Tasks [313–318](../tasks/313-dashboard-managed-app-accounts-plan.md) will extend existing Project Settings with independent Working/Live initial user status, browser-generated one-time first-user credentials and narrow password recovery. These are **not yet implemented**. Keep credentials out of Query mutations/cache, browser storage, telemetry and MCP. Human dashboard session → same-origin BFF → independently authorized Platform service → trusted App internal endpoint; retain existing Vega/shadcn, Form, Query, scoped cancellation, no-store and same-origin standards. Live controls stay disabled until a confirmed current release, and opening Settings never creates provider resources.
+Tasks [313–318](../tasks/313-dashboard-managed-app-accounts-plan.md) will extend existing Project Settings with independent Working/Live initial user status, browser-generated one-time first-user credentials and narrow password recovery. The shared contracts, session-only Platform service and exact same-origin BFF/API seam are implemented; the Settings forms and credential generation remain Task 318. Keep credentials out of Query mutations/cache, browser storage, telemetry and MCP. Human dashboard session → same-origin BFF → independently authorized Platform service → trusted App internal endpoint; retain existing Vega/shadcn, Form, Query, scoped cancellation, no-store and same-origin standards. Live controls stay disabled until a confirmed current release, and opening Settings never creates provider resources.
+
+The Accounts BFF maps only GET `/api/projects/:projectId/accounts/:target` and
+POST `/first-user` or `/reset-password`, for canonical `working`/`live` targets.
+It independently parses the shared strict inputs within the 4 KiB byte ceiling,
+checks Origin/Fetch Metadata, selects only the current host-only Better Auth
+session token, and forwards through the Platform binding with redirects disabled.
+Platform independently verifies the human session and Project authorization.
+Status and non-success operation responses are bounded, schema-checked and
+matched to the requested target; acknowledged create/reset returns bodyless 204.
+Upstream cookies, headers, redirects and raw errors never reach the browser.
+All results use no-store. Feature API functions carry AbortSignal and execute
+outside Query mutation caches. Network/cancellation/invalid acknowledgement stays
+inspect-first without credential replay; a created account or recovery version
+cannot establish reset success after a lost acknowledgement.
