@@ -123,4 +123,4 @@ Deviations:
 ```
 ## Account creation is not part of this wizard
 
-App Accounts means the capability is included; the human later creates first Working/Live credentials separately from authenticated Project Settings → Accounts per Tasks 313–318. The wizard creates no application user, password, Working runtime or Live D1. Keep closed-public-signup copy and existing atomic Project creation intent.
+App Accounts means authentication is included; users register in the App itself, independently in Working and Live. Baseline public signup is open and its policy is source-owned. The wizard creates no application user, password, Working runtime or Live D1. Preserve the atomic Project creation intent; no dashboard enrollment copy.

@@ -20,8 +20,8 @@ export const STARTER_V2_INITIAL_SHA =
 Object.freeze(starterV2);
 export const APP_VERSION_ID = "01995b6f-0000-7000-8000-000000000004";
 export const APP_SOURCE_REF =
-  "app/1/sha256:c5e06f55f7496c06a22010cb610561c1838d3d3ad738e10bc412ed1cd6bb2160";
-export const APP_INITIAL_SHA = "24fe2892ac6eff41d315cb4d1651be12b3b0d1d3";
+  "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0";
+export const APP_INITIAL_SHA = "26409f92603be24c6c8ec13f08a90a7d60d3448e";
 Object.freeze(appV1);
 // Acceptance-only descriptor: no migration/default catalog activation. The cloud
 // fixture registers and removes its own catalog rows without altering App/starter.

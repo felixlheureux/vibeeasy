@@ -45,30 +45,26 @@ The durable Project accounts_enabled boolean already exists and is copied from t
 
 ## Credential/runtime/security boundaries
 
-Existing Task-303 HKDF root and Task-316 Platform Ed25519 signer are **not** made visible by this API. Runtime injection of derived Working/Live Better Auth secrets, exact origin and verification-only internal-account material follows existing Task-304/305/316 managed-runtime and release paths only *when Accounts is enabled*.
+The existing HKDF auth root remains Platform-owned. Eligible runtime injection supplies only distinct Working/Live Better Auth session secrets and exact origins. Tasks 347–350 retired the signer, verifier, internal provisioning protocol and dashboard credential management; do not restore them here.
 
-Do not send the platform signing key to source, browser, MCP or app runtime. The public operation never takes a password, creates a Better Auth user, calls the signed provisioning endpoint or supplies a general admin privilege. The first user remains a human-dashboard-only action.
-
-An already published Live candidate remains unchanged when accounts_enabled is flipped. Dashboard Account reads cannot claim it is auth-ready based only on the Project flag; they must confirm a **current compatible Live candidate** and App provisioning endpoint. If the current service incorrectly infers readiness, make a narrowly scoped follow-up rather than bypassing this invariant.
-
-Auth needs a real DB source and migrations, not just Project database_enabled=true. If no DB source/runtime is available, first-user readiness must be unavailable/unknown, not "no user yet". Preserve App, preview, HMR, lifecycle and legacy source behavior.
+This public operation never takes passwords, creates users or supplies administrator privilege. Users register through ordinary application-owned signup. An existing Live candidate remains unchanged when accounts_enabled flips; the flag does not prove source/schema/auth readiness. Missing source, migrations or runtime secret must fail closed through the owning runtime/release path. Preserve preview, HMR and lifecycle behavior.
 
 ## Configuration/trust/research
 
-Security-version/replay bounds remain in the proven App contract. Schema limits in contracts; product capability state in PostgreSQL; secrets with canonical typed Platform environment config; no new env switch. Verify pinned workerd/Cloudflare runtime behavior and existing Vite/Astro build modes before asserting non-App readiness. Avoid redundant nodejs_compat flags on compatible 2026-08-04+ Workers.
+Cookie/CSRF/session/rate-limit bounds remain in the current App contract. Schema limits in contracts; product capability state in PostgreSQL; secrets with canonical typed Platform environment config; no new env switch. Verify pinned workerd/Cloudflare runtime behavior and existing Vite/Astro build modes before asserting non-App readiness. Avoid redundant nodejs_compat flags on compatible 2026-08-04+ Workers.
 
 ## Implementation playbook (max 3 milestones)
 
 1. Real-PostgreSQL service + ProjectResource capability read; direct tests for active/member/DB guard, idempotency, concurrent calls and archive/revocation races.
-2. REST/MCP schemas, exact route, SDK and one measured tool manifest + AX update. Tool success and recovery say "capability only; no source/users; read docs/auth.md if present; setup credentials from dashboard after runtime readiness". Do not have a tool read docs or wake workspace.
-3. Verify no provider/network/Sandbox/source/release effects; test stale/old Live readiness behavior and unaffected App dashboard Accounts. Run focused contract, SDK, REST/MCP, architecture, AX tests and root corepack pnpm check.
+2. REST/MCP schemas, exact route, SDK and one measured tool manifest + AX update. Tool success and recovery say "capability only; no source/users; read docs/auth.md if present; register through application signup after runtime readiness". Do not have a tool read docs or wake workspace.
+3. Verify no provider/network/Sandbox/source/release effects; test stale/old Live readiness behavior and unaffected ordinary App authentication. Run focused contract, SDK, REST/MCP, architecture, AX tests and root corepack pnpm check.
 
 ## Failure model and proof obligations
 
 - foreign/archived/DB-disabled Project → no mutation;
 - repeated/concurrent calls → one authoritative true state without duplicate side effects;
 - lost acknowledgement → inspect ProjectResource before retry;
-- no auth source/migration or missing target verifier → dashboard must not claim account can be created;
+- no auth source/migration or missing runtime session secret → do not claim auth readiness;
 - prior Live candidate exists without auth → unchanged until compatible release;
 - missing runtime root secret → current error owner fails closed, never reports readiness.
 

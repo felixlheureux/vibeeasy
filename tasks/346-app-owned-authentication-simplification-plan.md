@@ -41,7 +41,7 @@ The task-size contract requires separate reviewable changes for generated source
 | 1 | [347 — App-owned Better Auth source](347-app-owned-better-auth-source.md) | Simple registration/login source with no custom bootstrap/recovery protocol; test against fresh owned D1 without touching deployed customer databases. |
 | 2 | [348 — Retire dashboard account-management UI/BFF](348-retire-dashboard-app-account-management.md) | Remove Project-user credential controls/calls while preserving VibeEasy Account/Security and Database Settings. |
 | 3 | [349 — Retire Platform account-administration protocol](349-retire-platform-app-account-provisioning.md) | Remove privileged routes/service/signing/invocation; preserve ordinary session-secret/runtime and exact deployment/reconciliation behavior. |
-| 4 | [350 — Publish simplified App source safely](350-publish-app-owned-authentication-source.md) | Publish a new immutable source version under the existing `app` key, safely switch new-Project default, preserve old Projects/artifacts and prepare correct deployed acceptance inputs. |
+| 4 | [350 — Publish simplified App source safely](350-publish-app-owned-authentication-source.md) | Keep App v1 by explicit human direction, clean old development Projects/resources, replace the unreferenced obsolete artifact with a guarded additive migration and prepare deployed acceptance inputs. |
 | 5 | [310 — Revised Working/Live acceptance](310-app-authentication-acceptance.md) | Adapt and run application-owned signup/login, data isolation, recovery and Live continuity; no dashboard credential ceremony. |
 
 Do not deploy intermediate steps against an active user environment. Green mergeable source changes are not permission for mixed-version deployment. Task 350 coordinates the eligible test/development rollout after the removal sequence and target/ownership preflight. Other in-flight Tasks 323–345 retain their scope. Within auth, no further obsolete Task-310 full-loop attempts should start; safely settle/cancel existing work and preserve cleanup receipts first.
@@ -54,12 +54,14 @@ Preserve real regressions already fixed during 310 and `319-app-cold-start-accep
 
 ## Data and compatibility boundary
 
+**2026-10-08 human override:** the platform is development-only. Keep App v1 and remove old development Projects and their resources; superseded artifacts may be removed. This overrides earlier preservation/version-increment instructions, without authorizing edits to applied migration history or unrelated resource deletion.
+
 Do not assume the old zero-Project-reference condition still holds. Before rollout, inventory active/archived Project template selections, source checkpoints, published/in-flight candidates, DB identities and unresolved fixture receipts, without reading passwords or dumping user data.
 
-- Existing Projects must not silently change signup policy, source, schema, auth secret or database. Ordinary existing users retain sign-in/data. Uninitialized old Apps or incomplete recovery writers need an explicit owner-approved transition before a deployment removes a capability they still depend on; if such a Project exists, document the narrow migration prerequisite and block that rollout, not the independent source work.
-- Do not edit applied App/control-plane SQL, delete legacy tables in existing D1, rewrite current source backups or mutate retained v1 bytes. Prefer the existing registry's **next immutable App source version** under `app` for new Projects. This is a source-version increment, not a second application product/framework. The earlier no-v2/zero-reference shortcut is not an instruction to rewrite history here.
+- Inventory and remove the explicitly authorized old development Projects using exact durable ownership and terminal-operation checks. Do not rewrite their application source/data in place, rotate the auth root or delete unrelated human identities.
+- Do not edit applied SQL. Use the existing pre-use zero-reference replacement pattern for App v1 only, with an additive migration that locks Project writers and validates the exact previous descriptor. Replace the obsolete App artifact; retain supported starter/acceptance inputs.
 - A new standalone source baseline can omit bootstrap tables because it is used only for new databases. Any owner-requested upgrade of an existing App needs a separately scoped, tested data-preserving migration; this cleanup does not authorize a mass upgrade.
-- Old immutable candidate settings may still contain the public verifier binding. Do not mutate their modules/settings or relax exact ownership checks. Reconcile existing uncertain operations using recorded candidate identity before removing assumptions from future publication. Public verifier material is not a new secret to rotate.
+- Reconcile old candidates using exact recorded identity before owned deletion. Once no legacy candidates remain, remove their read-only verifier compatibility; obsolete bindings fail closed in future candidate inspection.
 
 ## Research and common execution rules
 

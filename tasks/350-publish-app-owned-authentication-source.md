@@ -1,86 +1,35 @@
-# Task 350 — Publish the Simplified App Source Without Rewriting Existing Projects
+# Task 350 — Publish App-Owned Authentication as App v1 and Clean Development State
 
-**Type:** Bounded immutable-source cutover and rollout task; no new authentication framework.
-**Status:** Queued
+**Type:** Bounded source cutover and development rollout.
+**Status:** Complete — 2026-10-08
 **Priority:** P0
 **Parent:** [346](346-app-owned-authentication-simplification-plan.md).
-**Depends on:** 347–349 complete locally; reconcile any current Task-310 owned work before hosted changes.
-**Successor:** revised [310 — App-owned authentication acceptance](310-app-authentication-acceptance.md).
+**Depends on:** 347–349 complete; current operation/ownership inventory.
+**Successor:** [310 — App-owned authentication acceptance](310-app-authentication-acceptance.md).
 
-## Task-size gate / goal
+## Approved scope
 
-One cutover outcome: the supported `app` default for new Projects resolves to the tested simplified immutable source, while existing Project source/data and release identity remain unchanged. Three milestones: inspect/freeze, publish source/config coherently, verify cutover and handoff. Do not combine this with owner-requested upgrades of existing applications or rewriting the cloud test harness. If actual legacy migration or unsafe provider rollout requires independent implementation, split that prerequisite and block only the cutover that depends on it.
+On 2026-10-08 the human explicitly directed that App may stay v1, superseded artifacts may be deleted, and old development Projects **and their resources** should be removed. The platform exists only in development. This supersedes this task's former new-version/retain-old-Projects requirement. Applied migration history remains immutable. Do not reset shared PostgreSQL, delete human identities, rotate roots or upgrade existing application databases in place.
 
-## Current path and required context
+Three outcomes: inspect and clean exact old development ownership; replace the unreferenced App v1 artifact/catalog coherently; validate and roll out development, then hand hosted authentication acceptance to 310. No production infrastructure or broad cloud harness rewrite.
 
-Read parent 346, completed 309 as historical procedural reference, current registry/migration/source/input ownership rules, `docs/debugging.md`, `docs/app-standard.md`, configuration and testing/deployment documentation.
+## Authoritative path and invariants
 
-Start with:
+Read AGENTS.md, active App/source/configuration/testing/deployment/debugging docs, parent 346 and completed 309 as the procedural reference. The existing immutable manifest registry, PostgreSQL template selection and exact deterministic local Git bootstrap own distribution. Authoring files are never runtime source. Reproduce the existing sorted tracked UTF-8 manifest, compact-JSON SHA256 and fixed-date unsigned SHA1 Git identity procedure; include no credentials, generated build products or debugging state.
 
-```text
-templates/app/                          # simplified authoring source after 347
-apps/platform/src/projects/templates/registry.ts and its artifact imports
-apps/platform/src/projects/templates/   # existing retained manifest(s), format/generation helpers
-packages/db/migrations/ and meta/       # applied history must remain immutable
-packages/db/src/schema/                 # actual template-version and Project selection constraints
-apps/platform/Dockerfile; Builds.Dockerfile
-scripts/                                # existing retained-artifact/cache/build helper, discover from imports
-apps/platform/src/deployments/live-app-auth.ts and publication inspection
-```
+Keep the `app` key, version `1` and stable version UUID. Replace only the obsolete App manifest. Preserve supported historical starter and source-only acceptance artifacts because their explicit runtime/test paths remain active. An additive migration must lock Project writers, reject active **and archived** App v1 references, validate the exact previous descriptor, change source_ref and restore immutability within the migrator transaction. Failure rolls everything back; repeat migration is safe through the existing ledger. Never edit applied SQL.
 
-Trace registry manifest generation and exact source-reference computation from current Task-309 implementation, not an invented generator. Verify actual path of `app-v1.json` through registry imports. The exact current artifact and its database selection are independent of changed authoring files. Do not create a new default key, remote Git source mirror or source-rewriting service.
+Use only exact Project/resource IDs and PostgreSQL ownership records for cleanup. Inspect Workflows and durable deployment/migration/activation outcomes first. Active or unknown provider work blocks the relevant deletion; never blindly replay/terminate an uncertain side effect. Use existing cleanup capabilities: destroy the exact Project Sandbox, verify candidate tag/etag and account/namespace, delete its route and await absence, verify owned production D1 UUID/name, remove recorded build/source/snapshot objects, then delete durable ownership. Preserve rows on uncertainty. No broad provider-name deletion, bucket reset or Docker prune.
 
-## Engineering-quality gate
+Ordinary Better Auth signup/login/session/logout and user-owned Notes remain. The first registrant gets no special privilege or verified-email claim. Keep cookie namespace, exact session secret/origin, Working/Live isolation, rate limits, bounds and preview trust. Once all old candidates are removed, delete their unused verifier compatibility and reject obsolete bindings. Retain read-only exact candidate reconciliation and all other provenance checks.
 
-**A/B — Authority:** the existing immutable template registry plus PostgreSQL selection/history owns source distribution. New `app` version is a retained source revision under the same product key. Ordinary deployment and secret/configuration projection are the only rollout path. Reuse established additive migrations and exact-source verification.
+## Milestones
 
-**C — State/races:** active/archived Projects, in-flight creation, checkpoints, old/active/nonterminal deployments and retained fixture receipts must be classified. A new default affects future creation only; stable Project template selection and replay remain immutable. Do not infer zero references from old Task-309 evidence. Use current transactional/version constraints to avoid concurrent selection drift.
+1. Inventory current local/development catalog, active/archived Projects, checkpoints, candidates and nonterminal operations. Clean authorized old development ownership and record redacted receipts. Generate/review exact App v1 manifest and bootstrap identity; demonstrate absence of privileged modules/schema.
+2. Register the replacement with the existing guarded migration. Both Project and build images already consume app-v1.json for dependency prefetch; rebuild only changed inputs. Prove real PostgreSQL selection/replay and cutover rejection, exact manifest/bootstrap/offline frozen startup, standard auth runtime inputs and strict candidate reconciliation. Update queued recipes 319/321/322, creation 296/299/302 and performance 323/338/affected children to ordinary signup and retired-route absence. Task 320 remains separately decision-blocked. Completed historical evidence stays intact.
+3. After fresh deterministic/native validation, use ordinary authorized development migration/deployment paths, inspect lost publication acknowledgements before resuming, verify deployed revisions/default source and zero old ownership. No production rollout. Hand 310 exact versions/hash/migration/cleanup evidence; full hosted signup/login/two-user/recovery/Live continuity belongs there.
 
-**D — Trust/data:** preserve customer source, user rows, sessions, Notes, SQL metadata and existing signup policy. No new credentials, exported user/password rows, shared database reset or root rotation. Copy only trusted authoring source into the new immutable artifact; logs/traces/secrets/debug state cannot enter it. Preview remains private despite ordinary signup becoming available inside it; Live registration policy is explicitly open for new baseline users, not invite-only.
-
-**E — Facts:** verify pinned source build/bootstrap and publication binding semantics. Existing candidates may legitimately retain a verifier binding; exact old candidate reconciliation must not be relaxed or repeated. D1 tables/indexes before data and deferred trigger/view handling remain correctness requirements, not removable bootstrap-specific work.
-
-**F — Configuration:** keep current operation deadlines, CPU allocation, no-retry policy and cache/prefetch mechanism. Update image cache inputs only to include the exact newly retained manifest/lock/policy needed for the new default, retaining supported old artifacts. Rebuild only images whose real inputs changed. Do not introduce broad environment flags, alternate auth roots or build-time secrets.
-
-**G — Rule/proof:** immutable distribution -> source manifest/digest/Git identity and real PostgreSQL selection; data preservation -> unchanged old Project selections/DB identities; package preparation -> offline frozen install of exact new source; rollout -> actual accepted deployed version and inspect-first unknown outcomes. Complete user journey remains 310, not a second giant acceptance matrix here.
-
-## Locked rollout decision
-
-Publish the next unused immutable version under the existing `app` key. Keep previous artifact bytes, descriptors, applied migrations and retained source references exactly. Use an additive ordinary catalog migration/registration mechanism to add the new version and change the new-Project default atomically. Do not mutate v1 using a freshly invented zero-reference exception. This explicitly supersedes the earlier no-v2 shortcut only to permit a normal immutable source-version increment; it does not create another App family, auth framework or multi-version product roadmap.
-
-Existing Apps stay on their current source and signup policy. Existing initialized users must still log in through ordinary App auth. If a real old Project has no user with closed signup, an unresolved recovery writer, or relies on managed enrollment being retired, **do not deploy a change that silently strands it**. Record exact affected owners and propose the smallest separately authorized transition. Do not copy user data into a new Project, clear a writer token while work may run, open its signup or delete its data to satisfy the gate. Zero affected real users is a fact to verify, not assume.
-
-Old immutable artifacts can retain removed protocol code as historical customer source. The new default must not contain it and the Platform must no longer issue privileged calls. Historical bytes are not debugging residue. Do not maintain a functioning dashboard-admin compatibility service merely to keep an unused historical test happy.
-
-## Milestone 1 — Freeze the source and inspect rollout prerequisites
-
-Confirm 347–349 effective diffs and exact source tests are complete. Inventory actual template versions/references and unresolved accepted operations using read-only authorized queries. Distinguish disposable owned test fixtures from real user Projects and unknown ownership. Settle or inspect known pending operations with existing canonical controls **before** removing deployed routes they need; no blind retry.
-
-Generate and inspect the new immutable artifact using the existing tool. Confirm ordinary registration flag, no admin/first-user/recovery module/schema, expected cookie prefix, standard secret/origin inputs, no verifier dependency and clean lockfile/source boundaries. Compare all historical retained artifacts byte-for-byte. Record exact next version and source hash instead of hardcoding a guessed catalog version in this task.
-
-**Gate:** unresolved real-user dependency or unknown candidate outcome blocks the relevant rollout; no mutation based on earlier zero-reference reports.
-
-## Milestone 2 — Register new default and update exact build inputs
-
-Add the new registry descriptor and additive catalog change using current conventions. Retain `app` as default and historical `starter`/App versions unchanged. Test create/replay/concurrent selection using the real ProjectsService/PostgreSQL path and explicitly demonstrate that a pre-existing Project keeps its version. Update exact retained package-cache preparation in Project/build images only where required; no network install fallback masquerading as offline proof.
-
-Run current artifact checks, standalone App check, real exact-manifest bootstrap/frozen install and auth-disabled/enabled runtime binding regressions with correct test selectors. The source/SQL schema changed for new databases only. Do not run its fresh migration baseline against an old application database.
-
-Reconcile active implementation documentation and still-queued source/recipe/creation instructions: `319-optional-authentication-recipe-plan.md`, 321/322 and 296/299/302 must describe App-owned signup rather than the removed signed/dashboard protocol. Task 320 remains separately approval-blocked; this cutover does not add its enable API. In performance plans 323/338 and affected children, map retired-feature proofs to removal/endpoint-absence evidence while retaining actual platform/auth/persistence coverage and all unrelated cloud repetitions. Preserve completed historical task evidence and record scope supersession, not false failures/passes.
-
-**Gate:** fresh deterministic validation is green on the coherent cutover candidate; no stale task instruction requires reintroducing the deleted protocol.
-
-## Milestone 3 — Controlled test/development rollout and handoff
-
-Use only the current authorized test/development deployment/migration path after target, state and ownership preflight. Coordinate compatible ordering of Platform removal, dashboard removal and new default catalog so an intermediate state is not offered as a completed beta feature. Do not deploy production infrastructure under this task. If required target permission/prerequisites are absent, record pending rollout rather than report a pass.
-
-On publication timeout/lost acknowledgement, inspect exact deployed version/image/catalog state before resuming. Do not replay uncertain candidate uploads, reset DB or rotate secrets. Confirm the actual new-Project source hash matches the new artifact, prior Project selections remain and mandatory runtime inputs/cookies are intact. This is a cutover smoke, not proof of all login/recovery/Live features.
-
-Hand revised 310 the exact harness/deployed versions, default template version/hash, migration state, old Project exceptions and cleanup receipts. Start no obsolete dashboard first-user ceremony. Remove any temporary logs/scripts/source copies/traces and report residues; keep bounded redacted first-failure evidence. Full adapted App authentication cloud implementation/execution belongs to 310.
-
-## Verification ladder
-
-Use actual existing artifact/native test names discovered from registry consumers, not invented commands. Starting completion obligations:
+## Completion gates
 
 ```bash
 corepack pnpm --filter vibeeasy-app check
@@ -91,42 +40,51 @@ corepack pnpm docs:check
 corepack pnpm check
 ```
 
-During work select exact registry/version/creation/migration tests; the full gates are for a credible final candidate only. Run the current narrow native exact-App bootstrap/cache test with its required image and cleanup, preserving old starter/cache coverage. Explicit authorized development publication and read-only postflight are separate results. Task310 owns hosted signup/login/two-user/recovery/Live continuity; do not rerun unrelated full cloud suites here.
+First run focused registry/migration/selection/publication regressions. Build the changed Project image and run the actual native exact-App offline test plus deterministic App bootstrap; retain unrelated starter/cache proof. Full gates are final acceptance, not an every-edit loop. Preserve first failure evidence and remove temporary scripts/logs/probes/test-owned resources before completion. Report any retained development image or unresolved provider residue explicitly.
 
-## Failure/recovery cases
+## Acceptance
 
-Version collision -> refresh registry, no overwrite. Unknown or nonzero old dependency -> retain state and block unsafe rollout. Creation concurrent with default change -> exact immutable selection/replay guaranteed. Missing package cache input -> fail offline proof and fix exact image input, not longer timeout. Missing auth root -> fail closed, do not generate replacement. Provider publication unknown -> exact inspect before resume. Old artifact hash changed -> stop and restore only accidental changes, not another contributor's work. Debug or credential artifact present -> exclude before publication.
+- [x] App remains v1 with exact simplified source and a guarded additive catalog change.
+- [x] Authorized old development Projects/resources are removed after terminal-operation and ownership checks.
+- [x] Ordinary signup replaces privileged bootstrap with cookies, sessions, ownership and isolation preserved.
+- [x] Exact source/Git identity, offline dependency startup and PostgreSQL selection/migration proofs pass.
+- [x] Development rollout and postflight are observed, or a specific absent prerequisite is reported pending.
+- [x] Current docs/queued tasks agree; 310 receives exact handoff without obsolete enrollment instructions.
+- [x] Applied history and unrelated resources remain intact; debug residues are removed or explicitly owned.
 
-## Acceptance criteria
+## Completion evidence
 
-- [ ] new default is a new immutable `app` source version; every old artifact/applied migration remains intact;
-- [ ] actual current Project/pending-operation inventory supports the rollout and unsafe legacy cases are explicitly blocked;
-- [ ] new Projects get ordinary App signup with no admin/first-user machinery, while old policy/data/selections stay unchanged;
-- [ ] exact source/bootstrap/offline preparation and standard secret/origin/cookie support pass;
-- [ ] coherent authorized development cutover is observed or explicitly pending, never inferred from local source;
-- [ ] queued recipes/creation/performance instructions reflect retired-feature scope without losing retained guarantees;
-- [ ] revised310 receives exact prerequisites, history and cleanup evidence with no debug residue hidden.
+Complete under the explicit development-only human override. Catalog migration, development publication and read-only postflight are observed.
 
-## Stop / non-goals
+- Exact App version UUID: `01995b6f-0000-7000-8000-000000000004`, version `1`.
+- Source reference: `app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0`.
+- Initial Git revision: `26409f92603be24c6c8ec13f08a90a7d60d3448e`; 60 sorted tracked authoring files. Removed managed account modules/schema/tests are absent; ordinary signup policy is true.
+- `0020_app_owned_auth_source.sql` follows the existing pre-use cutover path. Real PostgreSQL tests independently reject active and archived references at the latest transition, restore the immutable trigger on failure, and prove successful creation/concurrent replay after migration. Prior applied SQL is unchanged.
+- Fresh local/development inventory: no App references; local has no Projects; development had three old starter-v1 Projects and seven succeeded deployments. Every corresponding Workflow was observed `complete` before cleanup. Human identities/workspaces/auth roots remain.
+- Explicitly authorized cleanup confirmed for Project UUIDs `01a109d2-fd60-775d-b68a-cc1924e09338`, `01a11208-ec35-76a4-be47-a0b77852574a`, `01a11226-d346-7726-b725-83b08323977f`: exact Sandboxes, seven tag/etag-verified candidates, two UUID/name-verified production D1 databases, routes, seven recorded build artifacts, three snapshot objects and PostgreSQL Project ownership. The same cleanup removes any recorded source-backup objects before deleting Project rows; their count was not separately logged. No uncertain effects were replayed.
+- Candidate inspection now rejects retired verifier bindings. GET-only reconciliation of an existing candidate, exact modules, DB identity, tag/etag, binding counts and unknown-outcome behavior remain covered. Deleted the unused legacy verifier derivation and its exclusive workerd vector test; ordinary session-key workerd vectors remain.
+- Focused registry: 5/5. Focused PostgreSQL selection/migration/publication: 33/33. Initial migration baseline failed only because its expected ledger count was 20; updated to 21, then the focused regression and fresh complete gate passed.
+- Standalone App `check` passed. Fresh `corepack pnpm check --force`: 27/27 tasks, zero cached, final fresh run 3m28.481s (the earlier candidate also passed); Platform integration 451, unit 587, workerd 67; root 308. Architecture, docs and Sandbox parity checks passed.
+- Rebuilt Project image `sha256:3daa92fe42cbd68201a71b92ce065355062f6df7db3fdd45088f876b3afd0cb5`. Native exact-App offline frozen install/readiness plus deterministic rematerialization for App, starter v1/v2 and source-only acceptance: 5 selected tests passed, 23 unselected; 198.18s. Harness confirmed 11 owned creations and zero residue. Current local development image tag is intentionally retained.
+- Both local/development catalogs migrated successfully to the exact App v1 reference with zero Projects. Both image Dockerfiles already consume app-v1.json for prefetch; no new cache path/fallback or timeout/CPU policy was added.
+- Updated active App/architecture/configuration/development docs and queued 296/299/302, 319–322, 323/333/337/338/341 and parent 346. Task 320 stays decision-blocked. Completed historical evidence and supported starter/acceptance artifacts remain.
+- Research: checked installed Drizzle/pg migration transaction behavior and current [PostgreSQL lock documentation](https://www.postgresql.org/docs/current/explicit-locking.html), pinned Wrangler 4.147.0 and official [deploy commands](https://developers.cloudflare.com/workers/wrangler/commands/#deploy)/[container image management](https://developers.cloudflare.com/containers/guides/image-management/). PostgreSQL guarantees writer-lock exclusion; exact native cache/bootstrap and provider terminal/cleanup outcomes are repository observations.
 
-Stop at safe distribution and handoff. No automatic existing-App upgrade, account/email management, root rotation, fresh production environment, broad harness rewrite, timeout changes or extra product features.
+Task 310 owns adapting the existing hosted harness to ordinary signup/login, two-user isolation, checkpoint/physical recovery and independent Live registration/release continuity. Those hosted journeys are not claimed here.
 
-## Completion report
 
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-Debug residues: removed / retained with reason and owner / unresolved:
-```
+Development publication/postflight:
+
+| Worker | Accepted version (100%) |
+| --- | --- |
+| api-dev | `5ba31c4e-d8d2-4376-9890-39055edce1ec` |
+| auth-dev | `4ea0832d-ab2c-4e3d-8f20-fbb12de33b55` |
+| dash-dev | `b74ee996-3b97-4c2a-8cd5-d0b7d2dfb536` |
+| sandbox-dev | `9d7df5f5-28e9-456c-9236-074e3a2e4af1` |
+| vibeeasy-dispatch | `e3b5842d-4b8c-4fa0-a6ec-1c2d7b6ad058` |
+
+`corepack pnpm deploy:development` completed without uncertain acknowledgements or replay. Project image manifest `sha256:6789e0f0021177a206447ecd6d3e57eafc9051bcee1d05cec329817ecc9a1345` matches the tested native image's linux/amd64 manifest. Build image `sha256:0a2d9e08477b0c06108049f097af77291034a40fde6498e77789dfa642613619` was rebuilt/published; unchanged migration image `sha256:6840bf325726e0366c18c16e6f76de108fe3ab30d5649ca801d0e80dd1534491` was reused remotely. Existing configuration/secret projection was used; no root rotation or infrastructure apply.
+
+Postflight inspected latest provider deployment percentages and downloaded bounded current Platform modules: exact App source_ref and initial SHA match the registry/catalog. Development has 21 applied migrations and zero Projects, candidates, production DB ownership, development snapshots, source backups or build artifacts. The retired Platform account path returns canonical `request.not_found`; the dashboard path returns its existing `Not Found` response, both HTTP 404 with no cookie or redirect. Target/native namespace preflight passed after publication. This proves cutover inputs and removal, not the full hosted auth journey.
+
+Debug cleanup: removed temporary generation/source copies, inventory/migration/cleanup/postflight scripts, deployment/test/image logs and two exact settled cleanup receipt directories. Redacted first-failure and cleanup evidence remains above. Native harness verified zero owned container residue. The reusable local Project development image and normally published development Workers/images are intentionally retained; supported starter/acceptance artifacts remain live inputs. Completed Workflow history and ordinary Worker version history follow their existing provider retention; neither was replayed or treated as durable Project ownership. No unresolved task-owned provider/debug residue. Final clean-candidate registry/binding checks passed 6/6; docs and diff whitespace checks passed.

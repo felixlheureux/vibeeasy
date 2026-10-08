@@ -662,30 +662,17 @@ confirmed active deployment and its owned immutable candidate.
 
 ## Hosted authenticated App acceptance
 
-The managed-account journey described below is retained historical harness evidence,
-not a runnable acceptance instruction after dashboard retirement. Do not start its
-old dashboard credential loop. [Task 310](../tasks/310-app-authentication-acceptance.md)
-owns the App-owned signup/login rewrite after Tasks 349–350; existing Projects and
-unresolved operations require exact ownership/settlement before rollout.
+[Task 310](../tasks/310-app-authentication-acceptance.md) owns adapting and running
+`tests/cloud/app-authentication.cloud.test.ts` against Task 350's published App v1
+and matching development Platform/dashboard revisions. The old dashboard
+credential loop is historical and must not be run. New App users register through
+ordinary application signup. Keep fresh receipt-owned Projects, real human
+OAuth/dashboard trust, independent Working/Live users, source+D1 checkpoint and
+physical recovery, exact Live release and later-release session/data continuity.
 
-Run `corepack pnpm test:cloud tests/cloud/app-authentication.cloud.test.ts --silent=false --reporter=verbose`
-after matching development Platform/dashboard publication and the App catalog
-migration. This replaces the older unauthenticated App case in the optional
-DB suite. It uses fresh receipt-owned Projects and the real dashboard session,
-BFF, Platform, managed Working App, D1 and exact Live releases. Browser transport
-faults either prevent delivery or hide a real bodyless acknowledgement; they do
-not fabricate product success. Credentials remain transient in the private
-browser harness, outside MCP/source/traces/screenshots and diagnostics. Failures
-emit only phase, safe IDs and canonical error evidence before owned cleanup. Both dashboard tabs are admitted before
-generating pending credentials: initial cross-tab identity admission intentionally
-clears credentials in existing tabs. The concurrent-write fault barrier runs
-only after both forms are ready, without disabling session checks.
-
-The journey covers passive Settings before compute/Live D1, closed signup,
-first-user create/reset, unknown outcomes and explicit same-input retry,
-Working checkpoint/physical recovery, Working/Live isolation, candidate secret
-metadata, later-release session/data continuity, and a disposable Working
-signup-policy edit. Historical App v1 workerd/D1 evidence separately proves simultaneous admission,
-claim expiry/recovery, nonce replay, signed target rejection and stale-writer
-fencing; hosted browser response loss does not claim a provider-internal dropped
-RPC or D1 failure. No production signup policy is opened to create test users.
+Credentials stay transient in the private browser harness, outside MCP, source,
+traces, screenshots and diagnostics. Provider uncertainty uses exact read-only
+inspection rather than mutation replay. Hosted success is separate from local
+Worker/D1 and native offline bootstrap evidence. Task 350's old development
+Project/resource cleanup was explicitly authorized; it does not authorize broad
+resets during later acceptance.

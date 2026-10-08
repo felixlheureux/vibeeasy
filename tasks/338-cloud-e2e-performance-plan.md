@@ -43,7 +43,7 @@ At the baseline, the cloud directory contains 15 E2E files: `auth-boundary`, `br
 
 Use parent 323's old-file/title/variant/assertion/path → retained-owner ledger. For cloud proof also record fresh identities/Projects, initial cold/warm state, mutation sequence, repeat count, deployed boundary, authoritative observation and cleanup. Local mocks or numeric coverage cannot replace hosted OAuth, native scheduling, preview, release or recovery evidence.
 
-Keep real signup, DCR, unauthenticated MCP challenge, SDK-managed PKCE, native Enter-key sign-in, consent scope/client content, secure HttpOnly consent binding, callback state/issuer validation, token exchange and authenticated MCP continuation wherever currently exercised. No access-token shortcut, imported storageState, cached first-user credentials, shared test account or public-route bypass to speed up setup.
+Keep real signup, DCR, unauthenticated MCP challenge, SDK-managed PKCE, native Enter-key sign-in, consent scope/client content, secure HttpOnly consent binding, callback state/issuer validation, token exchange and authenticated MCP continuation wherever currently exercised. No access-token shortcut, imported storageState, cached application credentials, shared test account or public-route bypass to speed up setup.
 
 Browser contexts remain isolated across Auth, preview/generated application, dashboard and independent worlds. Never copy Auth cookies or headers into a generated app. Do not confuse this local Playwright browser process with the remote Browser Run process exercised by MCP `browser.*` tools.
 
@@ -79,3 +79,7 @@ Full uncached cloud run and fixture cleanup receipts:
 Comparable phase timings, sample counts and failures:
 Unverified provider conditions and remaining narrow follow-ups:
 ```
+
+## Authentication scope reconciliation — 2026-10-08
+
+Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, closed-signup policy, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.

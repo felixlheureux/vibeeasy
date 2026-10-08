@@ -74,7 +74,7 @@ On pass, Task 37 becomes next executable audit against the final machine surface
 - [ ] empty-state creation UX works;
 - [ ] four starters have correct explanations/policies;
 - [ ] initial DB selection is atomic;
-- [ ] App Accounts is shown as included/required with signup closed by default and cannot be toggled off;
+- [ ] App Accounts is shown as included/required with ordinary App-owned signup enabled by default and cannot be toggled off;
 - [ ] Game Multiplayer coming-later item is presentation-only;
 - [ ] creation itself causes no compute/provider effects;
 - [ ] lost response does not duplicate or lose selection;

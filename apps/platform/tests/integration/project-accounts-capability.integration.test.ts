@@ -86,6 +86,9 @@ it("backfills old Projects false and copies immutable Accounts capability only o
     const currentJournal = JSON.parse(
       await readFile(join(migrationsFolder, "meta/_journal.json"), "utf8"),
     );
+    const journalEntriesThrough19 = currentJournal.entries.filter(
+      (entry: { idx: number }) => entry.idx >= 18 && entry.idx <= 19,
+    );
     currentJournal.entries = currentJournal.entries.filter(
       (entry: { idx: number }) => entry.idx <= 16,
     );
@@ -175,6 +178,41 @@ it("backfills old Projects false and copies immutable Accounts capability only o
           newUuidV7(),
           workspaceId,
           `cookie-${archived}`,
+          APP_VERSION_ID,
+          archived ? new Date() : null,
+        ],
+      );
+    await rejectCutover();
+    await db.$client.query(
+      "delete from projects where workspace_id = $1 and archived_at is null",
+      [workspaceId],
+    );
+    await rejectCutover();
+    await db
+      .delete(schema.projects)
+      .where(eq(schema.projects.workspaceId, workspaceId));
+    // Apply through 0019, then independently veto the authorized v1 replacement
+    // with both active and archived references. Rejection restores its trigger.
+    currentJournal.entries.push(...journalEntriesThrough19);
+    for (const { tag } of journalEntriesThrough19)
+      await copyFile(
+        join(migrationsFolder, `${tag}.sql`),
+        join(oldMigrations, `${tag}.sql`),
+      );
+    await writeFile(
+      join(oldMigrations, "meta/_journal.json"),
+      JSON.stringify(currentJournal),
+    );
+    await migrate(db, { migrationsFolder: oldMigrations });
+    oldSourceRef =
+      "app/1/sha256:c5e06f55f7496c06a22010cb610561c1838d3d3ad738e10bc412ed1cd6bb2160";
+    for (const archived of [false, true])
+      await db.$client.query(
+        "insert into projects (id, workspace_id, name, slug, template_version_id, database_enabled, archived_at) values ($1, $2, $3, $3, $4, true, $5)",
+        [
+          newUuidV7(),
+          workspaceId,
+          `ordinary-auth-${archived}`,
           APP_VERSION_ID,
           archived ? new Date() : null,
         ],

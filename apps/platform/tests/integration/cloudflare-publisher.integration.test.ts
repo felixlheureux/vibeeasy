@@ -15,12 +15,12 @@ import {
 import { publicationFixture } from "./support/publication-fixture.js";
 
 it.each([
-  { accountsEnabled: false, verifierEnabled: false },
-  { accountsEnabled: true, verifierEnabled: false },
-  { accountsEnabled: true, verifierEnabled: true },
+  { accountsEnabled: false, existingCandidate: false },
+  { accountsEnabled: true, existingCandidate: false },
+  { accountsEnabled: true, existingCandidate: true },
 ])(
-  "maps exact assets/modules, DB, Accounts=$accountsEnabled and verifier=$verifierEnabled, isolates credentials and verifies downloaded modules",
-  async ({ accountsEnabled, verifierEnabled }) => {
+  "maps exact assets/modules, DB, Accounts=$accountsEnabled and existing=$existingCandidate, isolates credentials and verifies downloaded modules",
+  async ({ accountsEnabled, existingCandidate }) => {
     const f = await publicationFixture(inject("databaseUrl"));
     try {
       const input = {
@@ -48,7 +48,7 @@ it.each([
       const hashes = Object.values(manifest).map((entry) => entry.hash);
       const name = userWorkerCandidateName(f.projectId, f.deploymentId);
       const path = `/workers/dispatch/namespaces/${f.provider.namespace}/scripts/${name}`;
-      let ready = verifierEnabled;
+      let ready = existingCandidate;
       let missingHttp404 = false;
       let codeMismatch = false;
       let tagMismatch = false;
@@ -192,15 +192,12 @@ it.each([
                           ? "https://wrong.example"
                           : input.auth.origin,
                     },
-                    ...(verifierEnabled
+                    ...(authMismatch === "verifier"
                       ? [
                           {
                             type: "plain_text",
                             name: "VIBEEASY_INTERNAL_ACCOUNTS",
-                            text:
-                              authMismatch === "verifier"
-                                ? "wrong"
-                                : await input.auth.legacyVerifier?.(),
+                            text: "obsolete-verifier",
                           },
                         ]
                       : []),
@@ -247,7 +244,7 @@ it.each([
       );
       const signal = AbortSignal.timeout(30_000);
       let completion = "unused-for-existing-candidate";
-      if (verifierEnabled) {
+      if (existingCandidate) {
         // A retained candidate after a lost acknowledgement is read-only: no PUT.
         expect(await provider.inspect(input, signal)).toEqual({
           status: "ready",
@@ -274,9 +271,7 @@ it.each([
         receipt: { tag: "provider-immutable-tag", etag: "content-etag" },
       });
       for (const kind of accountsEnabled
-        ? verifierEnabled
-          ? (["type", "origin", "duplicate", "verifier", "extra"] as const)
-          : (["type", "origin", "duplicate", "extra"] as const)
+        ? (["type", "origin", "duplicate", "verifier", "extra"] as const)
         : (["unexpected", "extra"] as const)) {
         authMismatch = kind;
         expect(await provider.inspect(input, signal)).toEqual({
@@ -315,7 +310,7 @@ it.each([
       expect(fetcher.mock.calls).toHaveLength(calls);
       expect(
         fetcher.mock.calls.filter((call) => call[1]?.method === "PUT"),
-      ).toHaveLength(verifierEnabled ? 0 : 1);
+      ).toHaveLength(existingCandidate ? 0 : 1);
       if (input.auth) {
         for (const transportFailure of [false, true]) {
           const rejected = new CloudflareProductionPublisher(

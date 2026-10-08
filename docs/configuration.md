@@ -408,22 +408,16 @@ contract. No new origin configuration or request-host inference exists.
 The managed dev process receives both values without broad process-environment
 import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
 and projects `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
-New managed runtimes project no `VIBEEASY_INTERNAL_ACCOUNTS` verifier; retained
-App v1 source can consume its historical optional binding, but Platform supplies
-no provisioning authority. Current authoring has no verifier/provisioning input.
+Managed runtimes project no `VIBEEASY_INTERNAL_ACCOUNTS` verifier. Published App v1 and authoring source have no verifier/provisioning input; candidate inspection rejects the obsolete binding.
 App authoring requires the origin only during Vite serve; production builds
 receive no auth input and the publisher supplies Live runtime bindings. Source
-owns `PUBLIC_SIGNUP_ENABLED=true` for current authoring, while retained App v1
-keeps its closed policy. Neither has an environment override. Better Auth
+owns `PUBLIC_SIGNUP_ENABLED=true` for published App v1 and authoring; it has no environment override. Better Auth
 owns default password/session/rate-limit policy; database rate limiting is enabled
 explicitly, including local development. App auth ingress uses a fixed 4 KiB
 body cap; browser credential validation follows the provider's 128-character
 password ceiling. These generated-application policies are independent of
 Platform RuntimeConfig and VibeEasy human authentication.
-Retained App v1 protocol constants and D1 semantics are historical and described
-in the [internal protocol](archive/app-internal-accounts-v1.md); the immutable
-artifact is unchanged. Platform has retired signing/invocation and supplies no
-new verifier binding. Ordinary App session derivation and root validation are
+The [retired internal protocol](archive/app-internal-accounts-v1.md) is historical. Task 350 replaced its unused App v1 artifact after authorized development Project/resource cleanup. Platform has retired signing/invocation and legacy verifier inspection. Ordinary App session derivation and root validation are
 unchanged; deleting or rotating that root would still invalidate App sessions.
 Platform never writes `.env`/`.dev.vars` files or enables
 `CLOUDFLARE_INCLUDE_PROCESS_ENV`. Ordinary commands keep the existing explicit

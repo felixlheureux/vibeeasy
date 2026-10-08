@@ -57,10 +57,8 @@ describe("immutable bundled template source", () => {
       "src/shared/contracts/notes.ts",
       "migrations/meta/_journal.json",
       "src/server/auth.ts",
-      "src/server/accounts/first-user.ts",
       "src/client/routes/login.tsx",
       "src/shared/auth-policy.ts",
-      "docs/internal-accounts.md",
     ])
       expect(files).toHaveProperty(path);
     expect(JSON.parse(files["package.json"] ?? "").scripts.check).toContain(
@@ -68,13 +66,26 @@ describe("immutable bundled template source", () => {
     );
     expect(APP_VERSION_ID).toBe("01995b6f-0000-7000-8000-000000000004");
     expect(files["src/shared/auth-policy.ts"]).toContain(
-      "PUBLIC_SIGNUP_ENABLED: boolean = false",
+      "PUBLIC_SIGNUP_ENABLED: boolean = true",
     );
     expect(files["src/server/db/schema.ts"]).toContain("userId");
     expect(files["src/server/auth.ts"]).toContain(
       'cookiePrefix: "vibeeasy-app"',
     );
     expect(files).not.toHaveProperty("src/client/routes/setup.tsx");
+    expect(
+      Object.keys(files).some((path) =>
+        /server\/accounts|internal-accounts|first-user|recovery/.test(path),
+      ),
+    ).toBe(false);
+    expect(files["src/server/auth.ts"]).not.toContain("admin(");
+    expect(files["src/server/db/schema.ts"]).not.toContain("firstUser");
+    expect(() =>
+      templateSource(
+        APP_VERSION_ID,
+        "app/1/sha256:c5e06f55f7496c06a22010cb610561c1838d3d3ad738e10bc412ed1cd6bb2160",
+      ),
+    ).toThrow(expect.objectContaining({ code: "project.provisioning" }));
     expect(() =>
       templateSource(
         APP_VERSION_ID,

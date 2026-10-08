@@ -13,11 +13,11 @@ One multi-system **acceptance** outcome, not one huge implementation. Prove an a
 ## Real scenarios
 
 1. **Default and opt-in** — new Basic/Website/Game Project has database_enabled=false/accounts_enabled=false, no auth dependencies, no D1 or accounts. Authorized agent enables DB then Accounts using the two explicit ProjectsService operations; prove idempotency, archived/foreign refusal, no wake/provider/source effect and no automatic user creation.
-2. **Source integration** — using actual generated docs/database.md and docs/auth.md, add canonical DB and Better Auth to a customized disposable Project; don't replace the existing product. Confirm schema/SQL/meta and exact pinned deps, closed public signup, Hono or Astro-specific bindings.
-3. **Working user** — real Cloudflare Workerd/D1 and dashboard→BFF→Platform→App signed endpoint. Human generates first-user credentials in browser, signs in, logs out, resets and protects server-owned records. Concurrent first-user requests produce one, lost response/partial create or reset is accurately inspected/unknown, unauthorized/cross-target/replayed signatures rejected.
+2. **Source integration** — using actual generated docs/database.md and docs/auth.md, add canonical DB and Better Auth to a customized disposable Project; don't replace the existing product. Confirm schema/SQL/meta and exact pinned deps, source-owned signup policy, Hono or Astro-specific bindings.
+3. **Working user** — real Cloudflare Workerd/D1 and ordinary App signup/login/session/logout. Register two normal users, prove same-email uniqueness, unverified email and no administrator/Project-owner association, and protect server-owned records. Closed-signup source variant rejects form/API registration while existing users sign in. Retired BFF/Platform/internal routes remain absent.
 4. **Framework behavior** — Basic React stays lightweight, Phaser uses DOM inputs/server-owned data without secrets in scenes, Astro retains prerendered public SEO pages while private/auth pages are non-prerendered with no user-specific cache leakage. Browser keyboard/mobile/focus checks required.
-5. **Working/Live release** — checkpoint/recovery retains Working D1 only; exact code release lazily provisions separate Live DB; derived keys/origins/verifier are correctly bound without value leakage; dashboard creates separate Live first user after compatible current deployment. Old auth-less candidate stays healthy until replacement; later Live release retains its account/data.
-6. **Security/negative** — missing DB/auth source/verifier, wrong target, absent Live, invalid password, public signup false, foreign Project and malformed identity all fail closed. No MCP credentials, root/derived signing secret/cleartext in ProjectResources, logs/Sentry, URLs, checkpoint artifacts or published metadata.
+5. **Working/Live release** — checkpoint/recovery retains Working D1 only; exact code release lazily provisions separate Live DB; derived session secrets/origins are correctly bound without value leakage; users register independently in Live after compatible current deployment. Old auth-less candidate stays healthy until replacement; later Live release retains its account/data.
+6. **Security/negative** — missing DB/auth source/session secret, wrong target, absent Live, invalid password, public signup false, foreign Project and malformed identity all fail closed. No MCP credentials, root/derived session secret/cleartext in ProjectResources, logs/Sentry, URLs, checkpoint artifacts or published metadata.
 
 ## Proof ladder
 
@@ -27,9 +27,9 @@ Focused contracts/SDK/REST/MCP/PostgreSQL, real Worker/D1 and standalone tests, 
 
 - [ ] genuine optional Project capability, no-op default source and safe opt-in for all three starter types;
 - [ ] real adapter-specific recipe integration, App auth regression still passes;
-- [ ] browser/dashboard first-user create/reset and separate Live login operate end-to-end;
+- [ ] ordinary browser signup/login/logout and separate Live registration operate end-to-end;
 - [ ] Better Auth-owned sessions and server-authorized user data cannot be crossed;
-- [ ] exact signed bootstrap/race/unknown security and no credential leaks proven;
+- [ ] session/cookie/CSRF/uniqueness and uncertain-mutation security and no credential leaks proven;
 - [ ] Working checkpoint and independently provisioned Live persistence/releases proven;
 - [ ] browser/framework/cloud verification and owned cleanup documented without invented passes.
 
@@ -45,7 +45,7 @@ Basic working/live proof:
 Website Astro static/private proof:
 Game DOM/Phaser proof:
 DB and source recipe path:
-Dashboard first-user/reset:
+Application signup/login/logout:
 Security/concurrency/unknown:
 Working/Live separation:
 Browser/native/provider tests:

@@ -22,8 +22,8 @@ Within the ongoing authentication workstream, **stop starting the obsolete Task-
 2. [x] [`347-app-owned-better-auth-source.md`](347-app-owned-better-auth-source.md) — **Complete: tested authoring source; not published.** Reuse ordinary Better Auth signup/login and per-user Notes; remove custom first-user/recovery source from the new baseline, preserving cookie/origin/hash/rate-limit security.
 3. [x] [`348-retire-dashboard-app-account-management.md`](348-retire-dashboard-app-account-management.md) — **Complete: dashboard/BFF retirement; not deployed.** App-user UI/status/credential forwarding removed; retained human Account/Security, Database Settings and navigation. Fresh repository gate and focused Chromium passed; broader connected smoke has a separately recorded unchanged menu-focus failure.
 4. [x] [`349-retire-platform-app-account-provisioning.md`](349-retire-platform-app-account-provisioning.md) — **Complete: Platform/runtime retirement; not deployed.** Removed App-account routes/service/signer and account-only invocation/new-runtime verifier plumbing; retained session-secret continuity and exact read-only historical candidate inspection. Fresh full gate and focused native auth passed.
-5. [ ] [`350-publish-app-owned-authentication-source.md`](350-publish-app-owned-authentication-source.md) — **Next executable in auth.** Publish the next immutable version under `app`, preserve all old artifacts/Project selections/data, update exact cache inputs and perform only the authorized coherent test/development rollout.
-6. [ ] [`310-app-authentication-acceptance.md`](310-app-authentication-acceptance.md) — **Blocked on 347–350.** Revised App-owned signup/login, two-user isolation, source/D1 recovery, separate Live registration and later-release continuity. No dashboard credential ceremony.
+5. [x] [`350-publish-app-owned-authentication-source.md`](350-publish-app-owned-authentication-source.md) — **Complete 2026-10-08.** App remains v1; old development Projects/resources cleaned, exact simplified artifact/catalog migrated and development rollout/postflight verified. Fresh full gate and native offline proof passed.
+6. [ ] [`310-app-authentication-acceptance.md`](310-app-authentication-acceptance.md) — **Next executable in auth; prerequisites 347–350 complete.** Revised App-owned signup/login, two-user isolation, source/D1 recovery, separate Live registration and later-release continuity. No dashboard credential ceremony.
 
 Required authentication sequence:
 
@@ -34,7 +34,7 @@ settle existing owned Task-310 operations
 → 311 and the existing recipe/starter queue
 ```
 
-Task 350 is not permission to upgrade or erase existing customer Apps automatically. A real legacy App that would be stranded by retirement requires a separately authorized transition; unknown ownership or pending provider effects block the unsafe rollout. Do not delete/rotate `VIBEEASY_APP_AUTH_ROOT_SECRET`: normal App sessions still require it. Do not roll back the cache, cookie, D1 import, deployment-control or candidate-inspection fixes found during the previous acceptance.
+The human subsequently authorized Task 350 to remove old development Projects and their resources and keep App at v1. Exact ownership and terminal-operation checks remain required; unrelated human identities and applied migration history stay intact. Do not delete/rotate `VIBEEASY_APP_AUTH_ROOT_SECRET`: normal App sessions still require it. Do not roll back the cache, cookie, D1 import, deployment-control or candidate-inspection fixes found during the previous acceptance.
 
 Completed 303–306, 309 and 314–318 retain their evidence. The managed-enrollment direction of [313](313-dashboard-managed-app-accounts-plan.md) is superseded for the new product by 346, not retroactively marked a failed implementation. The prior complete Task-310 specification and run history are in [managed-authentication acceptance history](app-authentication-managed-acceptance-history.md).
 
@@ -81,7 +81,7 @@ Default cloud order: **339 → 340 → 341 → 342 → 343 → 344 → 345**. Pr
 
 ## App v1 authentication — next beta P0 before additional starters
 
-This heading remains for existing queue links. The old managed-first-user implementation is historical; [346–350](346-app-owned-authentication-simplification-plan.md) now precede revised [310](310-app-authentication-acceptance.md). Existing v1 source/artifacts and Project data are not modified merely by this decision. See the [previous full implementation summaries](queue-record-before-app-auth-simplification.md#app-v1-authentication--next-beta-p0-before-additional-starters) and the unchanged individual completed tasks.
+This heading remains for existing queue links. The old managed-first-user implementation is historical; [346–350](346-app-owned-authentication-simplification-plan.md) now precede revised [310](310-app-authentication-acceptance.md). Task 350 separately carries the explicit development-only v1 artifact replacement and old-Project/resource cleanup authorization. See the [previous full implementation summaries](queue-record-before-app-auth-simplification.md#app-v1-authentication--next-beta-p0-before-additional-starters) and the unchanged individual completed tasks.
 
 ## Basic, Website, and Game starter expansion
 

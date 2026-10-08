@@ -111,3 +111,7 @@ Native/provider/hosted evidence boundaries:
 CI trigger and private-cache policy:
 Remaining independently scoped follow-ups:
 ```
+
+## Authentication scope reconciliation — 2026-10-08
+
+Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, closed-signup policy, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.

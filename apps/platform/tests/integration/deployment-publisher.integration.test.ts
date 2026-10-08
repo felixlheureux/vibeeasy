@@ -363,7 +363,6 @@ it("Live composition requires a valid root, uses the canonical origin and a stab
       secret: first.secret,
       origin: first.origin,
     });
-    expect(await next.legacyVerifier?.()).toBe(await first.legacyVerifier?.());
     expect(first.origin).toBe(
       `https://prj-${formatProjectId(f.projectId).slice(4)}.apps.vibeeasy.dev`,
     );

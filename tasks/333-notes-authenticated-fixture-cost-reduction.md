@@ -21,8 +21,7 @@ Read parent 323, `docs/app-standard.md`, current test isolation rules and:
 ```text
 templates/app/tests/worker/notes.runtime.test.ts   # expected change
 templates/app/tests/worker/auth.runtime.test.ts    # full auth/owner/login proof to preserve
-templates/app/tests/worker/first-user.runtime.test.ts
-templates/app/tests/worker/first-user-open-signup.runtime.test.ts
+templates/app/tests/worker/auth-signup-closed.runtime.test.ts
 templates/app/vitest.config.ts
 templates/app/tests/worker/env.d.ts
 templates/app/src/server/auth.ts
@@ -81,7 +80,7 @@ Run Notes/auth files unchanged; count credential-create, HTTP sign-in and cleanu
 
 ### Milestone 2 — Implement bounded setup reduction
 
-Refactor only the Notes fixture. Batch cleanup statements only in valid FK order and only when the pinned D1 API guarantees the required transaction/order semantics. Preserve first-user tables/fences or other unrelated fixture state; do not globally truncate. The login/account identity used for Notes must be fresh/valid in the test's actual D1 view.
+Refactor only the Notes fixture. Batch cleanup statements only in valid FK order and only when the pinned D1 API guarantees the required transaction/order semantics. Preserve ordinary auth/session/rate-limit tables and unrelated fixture state; do not globally truncate. The login/account identity used for Notes must be fresh/valid in the test's actual D1 view.
 
 Preserve all four assertion bodies except necessary fixture variables. Ensure the full auth suite still owns an actual create/login-to-Notes journey. Keep cleanup on early setup failure and restore any renamed table even when an assertion fails.
 
@@ -116,7 +115,7 @@ Record lifecycle research, chosen fallback/optimization, old/new setup counts, t
 
 - [ ] chosen fixture mechanism is supported by pinned Better Auth/Cloudflare isolation evidence;
 - [ ] all four Notes assertion sets still execute through real Hono/session/D1;
-- [ ] full actual password/login/cookie/ownership/logout and first-user security coverage remains;
+- [ ] full actual password/login/cookie/ownership/logout and ordinary signup/closed-signup security coverage remains;
 - [ ] selected/reordered tests are isolated and invalid/foreign sessions still fail;
 - [ ] no product auth bypass, weaker hashing, private logging or retained artifact mutation;
 - [ ] measured setup-call reduction or justified conservative retention is recorded;

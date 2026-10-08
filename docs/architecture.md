@@ -229,19 +229,17 @@ Live origin from the configured applications domain. Read-only candidate setting
 inspection requires exact binding names/types and public origin without accessing
 secret values; disabled candidates reject either auth binding. Normal candidate
 replacement retains the same Project/root Live key. Lost upload responses retain
-the existing single-admission inspection path. The retained immutable App catalog
-implements Better Auth login/session, per-user Notes, closed signup and signed
-internal first-user/recovery primitives backed by App D1. Platform App-user
-status/create/reset, signing and private runtime invocation have been retired. New Working/Live runtimes receive only session secret/origin.
-Read-only Live candidate inspection retains an exact historical public-verifier
-expectation, derived only when an existing settings response contains that binding;
-it grants no signing, dispatch or upload capability. All candidate provenance,
-binding counts, module hashes and no-replay admission remain enforced.
-App authoring source instead supports ordinary signup/login without privileged
-bootstrap machinery (Task 347). Task 350 publishes this as a new immutable version;
-existing Project selections/source/data are preserved. Revised Task 310 owns hosted
-Working/Live acceptance. Generated-application identity remains separate from
-VibeEasy human login; no setup-code/MCP account flow is exposed.
+the existing single-admission inspection path. Published App v1 implements ordinary
+Better Auth signup/login/session and per-user Notes without privileged bootstrap.
+Platform App-user status/create/reset, signing and private runtime invocation are
+retired. Working/Live runtimes receive only session secret/origin. Task 350 removed
+the inventoried old development Projects and their candidates under explicit human
+authorization, then replaced the unreferenced App v1 artifact through a guarded
+additive catalog migration. Legacy verifier inspection is removed; obsolete
+bindings fail closed. All candidate provenance, binding counts, module hashes and
+no-replay admission remain enforced. Revised Task 310 owns hosted Working/Live
+acceptance. Generated-application identity stays separate from VibeEasy human login;
+no setup-code/MCP account flow is exposed.
 
 
 Project database capability is durable PostgreSQL truth: `projects.database_enabled`
@@ -928,10 +926,10 @@ checkpoint fencing and ordinary session-secret derivation remain their existing 
 New managed Working runtimes and Live candidates receive only the supported
 `BETTER_AUTH_SECRET` and `VIBEEASY_APP_ORIGIN` auth inputs. A versioned Working
 role identity forces ordinary retirement/readiness when these inputs change.
-The publisher never uploads the retired verifier binding. Existing immutable Live
-candidates can still be inspected with an exact, deferred read-only legacy public
-verifier expectation; unexpected, duplicate or altered bindings fail closed.
-Deployment owns this narrow observation until Task 350 inventories and settles
-all retained legacy candidates. No automatic reupload, user/data migration or
-root rotation occurs. Immutable App v1 source remains retained; source publication
-and coherent rollout belong to Task 350, hosted acceptance to Task 310.
+The publisher never uploads or accepts the retired verifier binding. Task 350
+removed old development candidates after exact ownership and terminal-operation
+checks, then removed unused verifier compatibility. There is no automatic reupload,
+user/data migration or root rotation. App stays v1: its obsolete unreferenced
+manifest was replaced through an additive guarded migration, with applied history
+unchanged. Source publication and development rollout belong to Task 350; hosted
+application authentication acceptance belongs to Task 310.

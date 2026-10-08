@@ -1,7 +1,7 @@
 # Task 310 — App-Owned Authentication Working/Live Acceptance
 
 **Type:** Integrated acceptance; only a bounded adaptation of the existing auth harness is included. Product/runtime defects route to the smallest owning follow-up.
-**Status:** Blocked on Tasks 347–350 under [346 — App-owned authentication simplification](346-app-owned-authentication-simplification-plan.md). The former dashboard-managed account acceptance is superseded by explicit human direction on 2026-10-08, not declared passed.
+**Status:** Queued — Tasks 347–350 completed under [346 — App-owned authentication simplification](346-app-owned-authentication-simplification-plan.md). The former dashboard-managed account acceptance is superseded by explicit human direction on 2026-10-08, not declared passed.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md); [346](346-app-owned-authentication-simplification-plan.md) owns the superseding scope and prerequisite sequence.
 **Depends on:** completed ordinary auth/runtime foundations, then [347](347-app-owned-better-auth-source.md) → [348](348-retire-dashboard-app-account-management.md) → [349](349-retire-platform-app-account-provisioning.md) → [350](350-publish-app-owned-authentication-source.md).
@@ -61,7 +61,7 @@ Record exact old test/variant → retained, removed-with-feature or migrated pro
 
 ## Milestone 1 — Adapt and isolate the login reproduction
 
-Confirm Task 350's new default version/source hash, deployed revisions, migrations, ordinary auth-root/bindings and reconciled pending operations. Missing or mixed prerequisites block this acceptance; do not deploy/reset silently from this test.
+Confirm Task 350's replacement App v1 source hash, deployed revisions, migrations, ordinary auth-root/bindings and reconciled pending operations. Task 350's [completion evidence](350-publish-app-owned-authentication-source.md#completion-evidence) records App version `1`/UUID `01995b6f-0000-7000-8000-000000000004`, source `app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0`, initial Git SHA `26409f92603be24c6c8ec13f08a90a7d60d3448e`, 21 migrated catalog steps, exact accepted development Worker/image versions and confirmed old-Project cleanup. Do not reuse old managed-enrollment Projects or credentials; adapt the historical harness first and create fresh receipt-owned Projects. Missing or mixed prerequisites block this acceptance; do not deploy/reset silently from this test.
 
 Adapt the existing cloud file/helpers to use real App `/signup` and `/login`. Remove dashboard App-user readiness/password/reset steps and their now-unused helper state. Retain human VibeEasy fixture login and Project authorization. No direct D1 user insertion, forged session, simulated hosted response or signup bypass.
 

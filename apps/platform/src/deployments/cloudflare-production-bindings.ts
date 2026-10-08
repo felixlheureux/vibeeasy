@@ -110,17 +110,9 @@ export async function verifyCloudflareProductionAuthBindings(
   );
   const secret = bindings.filter((b) => b.name === "BETTER_AUTH_SECRET");
   const origin = bindings.filter((b) => b.name === "VIBEEASY_APP_ORIGIN");
-  const verifier = bindings.filter(
-    (b) => b.name === "VIBEEASY_INTERNAL_ACCOUNTS",
-  );
   if (
     auth
-      ? bindings.length !== 2 + verifier.length ||
-        verifier.length > 1 ||
-        (verifier.length === 1 &&
-          (!auth.legacyVerifier ||
-            verifier[0]?.type !== "plain_text" ||
-            verifier[0]?.text !== (await auth.legacyVerifier()))) ||
+      ? bindings.length !== 2 ||
         secret.length !== 1 ||
         secret[0]?.type !== "secret_text" ||
         origin.length !== 1 ||

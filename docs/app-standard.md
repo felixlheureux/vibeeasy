@@ -4,7 +4,7 @@ This document describes the customer application shape **actually supported toda
 New Projects default to immutable App v1, authored from [`../templates/app`](../templates/app)
 and retained independently in the Platform registry. Historical starter v1/v2 artifacts
 remain exact and resolvable; explicit `starter` creation selects historical v2.
-Later authoring changes never alter an existing Project's selected source.
+Task 350 replaced the unused App v1 descriptor after authorized development Project cleanup; future authoring changes never alter an existing Project's selected source.
 
 ## Goals
 
@@ -42,8 +42,7 @@ There is no separate frontend/backend deployment unit in the v1 starter.
 App authoring includes TanStack Router/Query/Form, Zod, Tailwind v4, source-owned
 shadcn/Base UI primitives and Better Auth email/password authentication. Hono RPC,
 `@vibeeasy/sdk`, SSR, React Server Components and a platform DSL are not included.
-Retained App v1 includes Better Auth Accounts, closed public signup by default,
-dashboard-managed first-user creation/password reset and user-owned Notes.
+Published App v1 includes Better Auth email/password signup, login, sessions and user-owned Notes. Registration policy is application-owned; the baseline enables ordinary signup.
 Working and Live keep separate users, databases, sessions and keys. Application cookies use the `vibeeasy-app` prefix so the preview boundary can preserve them while stripping platform Better Auth credentials. Cookies remain host-only.
 
 ## App authoring foundation
@@ -124,9 +123,7 @@ and UI wording without credential/provider details. Auth ingress has a 4 KiB cap
 `/login` supplies email/password login; `/` waits for session truth before private
 Notes or navigation to `/login`. The shell exposes logout. Auth mutations do not
 retry. The [source/version distinction](#application-authentication-source-and-retained-versions)
-records current ordinary signup and the retained App v1 managed protocol.
-The latter's [historical protocol](archive/app-internal-accounts-v1.md) remains
-reference material for still-serving legacy source, not authoring instructions.
+records ordinary signup and the authorized development source replacement. The [retired protocol](archive/app-internal-accounts-v1.md) is historical reference only.
 
 Wrangler declares only `BETTER_AUTH_SECRET` in `secrets.required`. During Vite
 serve, `VIBEEASY_APP_ORIGIN` is required and projected explicitly through
@@ -340,11 +337,7 @@ require an application delivery integration; the baseline configures neither.
 
 This source has a fresh database baseline without custom first-user/recovery tables,
 internal provisioning endpoints or the admin plugin. It must not be applied as an
-upgrade to an existing database. Retained immutable App v1 artifacts still contain
-the dashboard-managed account protocol implemented in Tasks 313–318. Existing
-Projects, selections, source, registration policy, applied SQL, secrets and data are
-unchanged. Task 350 owns publication of the next immutable version; Tasks 348–349
-own dashboard/Platform retirement, and revised Task 310 owns hosted acceptance.
+upgrade to an existing database. By explicit human direction, Task 350 keeps App at v1, removes old development Projects and their owned resources, and replaces the obsolete App artifact through a zero-reference guarded additive catalog migration. Applied migration history and the auth root remain unchanged. Historical starter artifacts still support the explicit starter path. Tasks 348–349 retired dashboard/Platform administration; Task 350 also removes unused legacy candidate-verifier inspection after cleanup. Revised Task 310 owns hosted signup/login and persistence acceptance.
 
 ### Authentication responsibilities
 

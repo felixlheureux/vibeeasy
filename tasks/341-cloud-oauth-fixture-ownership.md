@@ -102,7 +102,7 @@ Record complete migrated/retained caller table, lifetime/partial-failure proof a
 
 ## Stop condition / non-goals
 
-Stop at this ownership migration. No pooled cloud accounts, skipped browser login, direct user inserts, provider receipt framework, changed app-first-user flow, shared database reset or new test database service.
+Stop at this ownership migration. No pooled cloud accounts, skipped browser login, direct user inserts, provider receipt framework, changed application signup/login flow, shared database reset or new test database service.
 
 ## Completion report
 

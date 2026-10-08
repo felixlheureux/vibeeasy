@@ -4,7 +4,6 @@ import {
   productionApplicationUrl,
 } from "@vibeeasy/contracts";
 import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
-import { legacyLiveAccountVerifier } from "./legacy-live-account-verifier.js";
 import { type LiveAppAuthResolver, publicationFailure } from "./publication.js";
 
 /** Composition owns configuration; the service receives only a runtime-input capability. */
@@ -23,13 +22,6 @@ export function liveAppAuthResolver(
           "live",
         ),
         origin,
-        // Deferred read-only expectation for candidates published before retirement.
-        legacyVerifier: () =>
-          legacyLiveAccountVerifier(rootSecret ?? "", {
-            projectId: parseProjectId(publicId),
-            target: "live",
-            origin,
-          }),
       };
     } catch {
       throw publicationFailure("publication_auth_configuration", "never");

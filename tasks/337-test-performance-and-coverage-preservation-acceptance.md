@@ -67,8 +67,8 @@ safe/unknown Workflow recovery, complete restart reuse, attempts and public term
 automatic retry, supersession, contention and both cancellation stages
 real PostgreSQL constraints, template selection, ownership and migration rules
 real App password/login/cookie/logout/rate-limit/ownership behavior
-first-user concurrent identities, replay, expiry, stale owners before/after replacement,
-partial credentials, corrupt state, exact credential equivalence and reset fences
+ordinary signup/same-email uniqueness, closed-signup policy, session expiry and cookie/CSRF behavior
+retired dashboard/BFF/Platform/internal account route absence (Tasks 347–350)
 real Wrangler persistence/export/import/schema/value/FTS proof
 real Vite/D1 process-restart persistence
 retained historical starter compatibility

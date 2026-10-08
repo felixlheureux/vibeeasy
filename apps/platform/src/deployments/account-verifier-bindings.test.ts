@@ -1,18 +1,17 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import {
   cloudflareProductionUploadMetadata,
   verifyCloudflareProductionAuthBindings,
 } from "./cloudflare-production-bindings.js";
 import { liveAppAuthResolver } from "./live-app-auth.js";
 
-it("uploads only session secret/origin and inspects exact historical verifier without granting signing or upload authority", async () => {
+it("uploads only session secret/origin and rejects retired account verifier bindings", async () => {
   const root = "0123456789abcdef0123456789abcdef";
   const auth = await liveAppAuthResolver(
     root,
     "apps.test",
   )("01995b6f-0000-7000-8000-000000000004");
-  const legacyVerifier = vi.fn(auth.legacyVerifier);
-  const input = { ...auth, legacyVerifier };
+  const input = auth;
   const metadata = cloudflareProductionUploadMetadata(
     undefined,
     "account",
@@ -26,29 +25,26 @@ it("uploads only session secret/origin and inspects exact historical verifier wi
     "BETTER_AUTH_SECRET",
     "VIBEEASY_APP_ORIGIN",
   ]);
-  expect(legacyVerifier).not.toHaveBeenCalled();
   expect(JSON.stringify(metadata)).not.toContain(root);
   expect(await verifyCloudflareProductionAuthBindings(input, metadata)).toBe(2);
-  expect(legacyVerifier).not.toHaveBeenCalled();
   const historical = {
     name: "VIBEEASY_INTERNAL_ACCOUNTS",
     type: "plain_text",
-    text: await auth.legacyVerifier?.(),
+    text: "obsolete-verifier",
   };
   const bindings = [...metadata.bindings, historical];
-  expect(
-    await verifyCloudflareProductionAuthBindings(input, { bindings }),
-  ).toBe(3);
-  expect(legacyVerifier).toHaveBeenCalledTimes(1);
+  await expect(
+    verifyCloudflareProductionAuthBindings(input, { bindings }),
+  ).rejects.toThrow();
   for (const changed of [
     [...metadata.bindings, { ...historical, text: "wrong" }],
     [...metadata.bindings, { ...historical, type: "secret_text" }],
     [...bindings, historical],
-    bindings.filter((b) => b.name !== "BETTER_AUTH_SECRET"),
-    bindings.map((b) =>
+    metadata.bindings.filter((b) => b.name !== "BETTER_AUTH_SECRET"),
+    metadata.bindings.map((b) =>
       b.name === "BETTER_AUTH_SECRET" ? { ...b, type: "plain_text" } : b,
     ),
-    bindings.map((b) =>
+    metadata.bindings.map((b) =>
       b.name === "VIBEEASY_APP_ORIGIN"
         ? { ...b, text: "https://wrong.test" }
         : b,
