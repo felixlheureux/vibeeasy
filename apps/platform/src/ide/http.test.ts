@@ -108,6 +108,9 @@ describe("workspace REST surface", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
       code: "project.database_not_enabled",
+      detail: expect.stringContaining(
+        "If this Project contains docs/database.md, read it before",
+      ),
       retry: "after_user_action",
       next_action: "enable_project_database",
     });

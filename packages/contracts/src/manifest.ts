@@ -119,7 +119,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "projects.database.enable",
     description:
-      "Enable before adding canonical DB source to a database-disabled Project. Changes capability only; no source edits or Live DB creation. Then use workspace tools for DB config/schema/migrations; the first DB-using release creates the Live DB.",
+      "Enable before adding canonical DB source to a database-disabled Project. Changes capability only; no source edits or Live DB creation. If docs/database.md exists, read it before adding DB config/schema/migrations with workspace tools; the first DB-using release creates the Live DB.",
     scope: "projects:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "safe",

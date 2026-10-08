@@ -48,7 +48,7 @@ This heading remains for existing queue links. The old managed-first-user implem
 
 After revised 310 and [311](311-database-capability-recipe-standard.md), follow [286 — Starter-family expansion](286-starter-family-expansion-plan.md). `app` stays the default; lighter starter defaults remain unchanged. The queued optional-auth standard must be reconciled to App-owned auth before implementation; it must not reintroduce dashboard first-user protocols.
 
-0. [ ] [`311-database-capability-recipe-standard.md`](311-database-capability-recipe-standard.md) — Generated database recipe, short AGENTS guidance, README link and truthful MCP next action.
+0. [x] [`311-database-capability-recipe-standard.md`](311-database-capability-recipe-standard.md) — **Complete 2026-10-08.** Durable twelve-section database recipe standard, short AGENTS/README guidance and conditional MCP/recovery discovery. Modern/legacy PostgreSQL no-effect proof passed; fresh full gate 27/27 tasks, zero cached, 1,777 tests. **Next executable: 287**; optional Accounts enablement remains separately blocked.
 1. [ ] [`287-basic-starter-source.md`](287-basic-starter-source.md) — Lightweight React/Vite/Hono source and opt-in database recipe, no DB by default.
 2. [ ] [`288-basic-template-catalog-acceptance.md`](288-basic-template-catalog-acceptance.md) — Immutable Basic catalog and real source-only Working/Live proof.
 3. [ ] [`289-astro-production-build-profile.md`](289-astro-production-build-profile.md) — Explicit trusted Astro/Cloudflare build profile.

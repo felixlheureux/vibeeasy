@@ -162,7 +162,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.database.enable",
       description:
-        "Enable before adding canonical DB source to a database-disabled Project. Changes capability only; no source edits or Live DB creation. Then use workspace tools for DB config/schema/migrations; the first DB-using release creates the Live DB.",
+        "Enable before adding canonical DB source to a database-disabled Project. Changes capability only; no source edits or Live DB creation. If docs/database.md exists, read it before adding DB config/schema/migrations with workspace tools; the first DB-using release creates the Live DB.",
       scope: "projects:write",
       inputSchema: EnableProjectDatabaseInputSchema,
       outputSchema: ProjectResourceSchema,
@@ -175,7 +175,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}. Capability enabled only; source unchanged and no Live DB created. Use workspace tools to add canonical DB config, schema and migrations; the first released checkpoint using DB creates the Live DB.`,
+          `Project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}. Database capability enabled. No source files were changed and no Live DB created. If this Project contains docs/database.md, read it before adding the DB binding, schema and migrations with workspace tools; the first released checkpoint using DB creates the Live DB.`,
           [],
           "Inspect the Project for full metadata.",
         ),

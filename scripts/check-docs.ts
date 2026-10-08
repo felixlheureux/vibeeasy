@@ -13,6 +13,7 @@ const activeDocs = [
   "docs/local-development.md",
   "docs/platform-infrastructure.md",
   "docs/app-standard.md",
+  "docs/generated-app-database-recipe.md",
   "tasks/README.md",
 ];
 

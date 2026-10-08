@@ -44,6 +44,7 @@ When investigating a failure, read [debugging.md](debugging.md) before editing o
 | [`local-development.md`](local-development.md) | Developer setup, local commands, local Worker/database configuration |
 | [`platform-infrastructure.md`](platform-infrastructure.md) | OpenTofu vs runtime API ownership, long-lived platform infrastructure |
 | [`app-standard.md`](app-standard.md) | Customer/generated application shape actually supported by `templates/app` |
+| [`generated-app-database-recipe.md`](generated-app-database-recipe.md) | Authoring contract for future DB-less starter database guides and their AGENTS/README discovery |
 | [`control-panel-frontend.md`](control-panel-frontend.md) | Human control-panel SPA architecture: stack, state ownership, code structure, auth/API/query/error/testing conventions, approved optional dependencies, and roadmap sequencing |
 | [`../tasks/README.md`](../tasks/README.md) | Current execution queue and unfinished work |
 | [`../README.md`](../README.md) | Human-facing repository overview and quick start |

@@ -183,6 +183,11 @@ idempotent, closed-world mutation. Enable capability before adding canonical DB
 source to a disabled Project, then use ordinary workspace tools for config,
 schema and migrations. Capability enablement changes no source and creates no
 Live database; the first DB-using released checkpoint creates it lazily.
+Tool discovery, success text and the recovery message conditionally direct the
+agent to read the Project's `docs/database.md` before integrating DB source.
+The tool never checks for that file or wakes compute. The guide remains ordinary
+customer source; runtime enforcement does not trust its text. Starter authors
+follow the [database recipe standard](generated-app-database-recipe.md).
 `project.database_not_enabled` names this tool in its recovery message and retains
 `after_user_action` / `enable_project_database`. No approval fields or provider
 selectors are accepted. `projects.inspect` supplies capability status; no separate

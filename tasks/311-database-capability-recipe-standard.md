@@ -1,6 +1,6 @@
 # Task 311 — Database Capability Recipe Standard for DB-Less Starters
 
-**Status:** Queued — execute after Task 310 and before Task 287.
+**Status:** Complete — 2026-10-08; fresh full gate passed. Next executable: Task 287.
 **Priority:** P0
 **Parent:** [286 — Basic, Website, and Game Starter Expansion Plan](286-starter-family-expansion-plan.md)
 **Depends on:** completed optional-database foundation Tasks 280–285 and authenticated App baseline Tasks 303–310.
@@ -148,7 +148,9 @@ devDependencies:
   drizzle-kit = 0.31.11
 ```
 
-These are the current stable versions selected for the new starter recipes.
+These are the exact compatible stable versions selected for the new starter recipes.
+Task-311 research found npm ORM `latest` now at 0.45.4; retain the approved,
+installable 0.45.3 recipe pin. Kit `latest` remains 0.31.11.
 
 Do not use floating `latest`, RC, beta or Drizzle 1.0 prerelease packages.
 
@@ -443,8 +445,8 @@ The platform continues to enforce DB capability and canonical DB source through 
 
 Before implementation re-check:
 ```text
-drizzle-orm stable = 0.45.3
-drizzle-kit stable = 0.31.11
+drizzle-orm selected stable pin = 0.45.3 (registry latest now 0.45.4)
+drizzle-kit selected stable pin = 0.31.11
 current Drizzle D1 import/config guidance
 current Cloudflare D1 Wrangler binding fields
 current Astro 6 Cloudflare runtime binding access
@@ -518,18 +520,18 @@ No cloud/provider deployment is required for Task 311.
 
 ## Acceptance criteria
 
-- [ ] durable authoring standard `docs/generated-app-database-recipe.md` exists;
-- [ ] it specifies all 12 mandatory `docs/database.md` sections above;
-- [ ] exact current Drizzle package pins are recorded;
-- [ ] canonical DB binding + Drizzle config are explicit;
-- [ ] Basic/Game Hono and Website Astro runtime access patterns are explicit;
-- [ ] migration design/generate/review rules forbid placeholder migrations;
-- [ ] Working/Live ownership and no-manual-Wrangler rules are explicit;
-- [ ] exact lightweight AGENTS.md Database capability guidance is defined;
-- [ ] README cross-link rule is defined;
-- [ ] database-enable/recovery model-visible guidance points agents to the recipe without source side effects;
-- [ ] Tasks 287/291/293 are wired to require recipe conformance;
-- [ ] full deterministic gate passes.
+- [x] durable authoring standard `docs/generated-app-database-recipe.md` exists;
+- [x] it specifies all 12 mandatory `docs/database.md` sections above;
+- [x] exact compatible Drizzle package pins and current registry discrepancy are recorded;
+- [x] canonical DB binding + Drizzle config are explicit;
+- [x] Basic/Game Hono and Website Astro runtime access patterns are explicit;
+- [x] migration design/generate/review rules forbid placeholder migrations;
+- [x] Working/Live ownership and no-manual-Wrangler rules are explicit;
+- [x] exact lightweight AGENTS.md Database capability guidance is defined;
+- [x] README cross-link rule is defined;
+- [x] database-enable/recovery model-visible guidance points agents to the recipe without source side effects;
+- [x] Tasks 287/291/293 are wired to require recipe conformance;
+- [x] full deterministic gate passes.
 
 ## Stop condition
 
@@ -567,3 +569,64 @@ Deviations:
 ## Related optional authentication recipe
 
 [Task 319](319-optional-authentication-recipe-plan.md) coordinates an optional auth recipe after this DB standard. [Task 321](321-authentication-capability-recipe-standard.md) defines docs/auth.md for compatible Basic/Website/Game source. Authentication needs DB first and an explicit Accounts capability; Task 320's enable operation remains blocked until separately approved. This DB recipe does not imply auth is supported for non-App Projects.
+
+## Implementation evidence — 2026-10-08
+
+- Durable recipe doc: [generated-app-database-recipe.md](../docs/generated-app-database-recipe.md)
+  owns all twelve ordered sections, exact package/binding/config shapes, actual
+  feature schema design, migration review/immutability, Working/Live ownership,
+  server validation/local-D1 test pattern and the final checklist.
+- Runtime recipes: Basic uses `src/server/env.ts` / `drizzle(c.env.DB)`;
+  Game names its authored Env/endpoint and uses the same Hono boundary;
+  Website uses server-only Astro 6 `cloudflare:workers` / `drizzle(env.DB)` and
+  on-demand endpoints. Website pins and actual endpoint/type tests remain owned
+  by its source task; no unimplemented Website support is claimed here.
+- Drizzle pins/research: registry queries confirmed 0.45.3 / 0.31.11 installable;
+  ORM latest is now 0.45.4, so the standard explicitly retains the selected
+  compatible pin. Official Drizzle D1/generate, Wrangler configuration and Astro 6
+  Cloudflare migration guidance are linked in the durable research record.
+  Upstream RC/remote quickstart instructions do not override local stable source.
+- Canonical binding/config: one `DB`, `remote=false`, local placeholders,
+  `migrations_dir=migrations`; credential-free SQLite Drizzle config. Production
+  migration policy mirrors current app-standard limits and same-migration indexes.
+- AGENTS/README: short Database capability section and one recipe link defined;
+  no recipe duplication or default database source. Tasks 287/291/293 already
+  required these; each now links the durable standard directly. No starter source
+  or immutable artifacts changed.
+- MCP/recovery: description, canonical discovery manifest, model-visible success
+  and canonical `project.database_not_enabled` detail point conditionally to
+  `docs/database.md`. Existing ProjectResource schemas, scope, consequence,
+  retry and machine next action remain unchanged. No file-existence inspection.
+- Engineering evidence: authoritative ProjectsService/PostgreSQL conditional
+  enablement path reused unchanged; modern/legacy real PostgreSQL tests verify
+  authorization, concurrent convergence, unchanged source/runtime generation,
+  zero Sandbox calls, provider fetches, DB/checkpoint/deployment effects.
+  Customer recipe text remains untrusted source, never runtime authority.
+  No new config, provider resources or cleanup paths.
+- Focused tests: docs and architecture passed; 13 contract error tests and
+  47 MCP/REST tests passed. Corrected discovery/enablement integration passed
+  3 selected cases (14 unselected). Scoped Biome and diff whitespace checks passed.
+- First failure: initial restricted integration attempt could not access Docker;
+  the unchanged approved local-runtime run passed. Initial full gate then rejected
+  the stale database-enable manifest description (450 integration cases passed,
+  one failed); updated its authoritative manifest wording and focused discovery
+  passed before the required fresh full rerun. No assertions, coverage, runtime
+  bounds or retry policy were weakened. First failure retained in
+  `/private/tmp/vibeeasy-311-check.log`; focused final evidence in
+  `/private/tmp/vibeeasy-311-integration-final.log`.
+- Full gate: fresh `corepack pnpm check` passed 27/27 tasks, zero cached,
+  1,777 tests in 2m51.354s. Evidence: `/private/tmp/vibeeasy-311-check-final.log`.
+  Existing repository Biome warnings remain non-fatal; changed TypeScript passed
+  scoped Biome without diagnostics.
+- Provider/cloud/AX: no hosted/provider mutation required or executed; existing
+  real SDK modern/legacy discovery guard and enablement cases provide local AX
+  contract proof. No optional-auth enablement or starter implementation included.
+- Docs impact: new recipe owner; docs index, app-standard and agent-interface
+  updated and linked; docs checker includes the new active document. Starter-task
+  wiring updated in the same change.
+- Debug residues: no temporary probes/bypasses/config changes or scratch files
+  in the worktree. Private local validation logs intentionally retained as evidence;
+  test-owned resources used existing teardown. Final tracked/untracked audit
+  contains only the intended implementation, regression tests, docs and task edits;
+  no owned resource cleanup remains unresolved. Final docs/diff checks passed
+  after completion bookkeeping; no product/test changes followed the full gate.

@@ -159,6 +159,8 @@ const presentation = {
       "database_enabled: true",
       "workspace tools",
       "no Live DB created",
+      "No source files were changed",
+      "If this Project contains docs/database.md, read it before",
     ],
   },
   "projects.rename": {

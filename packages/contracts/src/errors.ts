@@ -124,7 +124,7 @@ export const errors = {
     cause: "forbidden",
     title: "Project database is not enabled",
     detail:
-      "Call projects.database.enable with project_id before using database-backed source.",
+      "Call projects.database.enable with project_id before using database-backed source. Enablement changes permission only, not source. If this Project contains docs/database.md, read it before adding the DB binding, schema and migrations.",
     status: 409,
     retry: "after_user_action",
     reporting: "expected",

@@ -249,6 +249,8 @@ Use existing VibeEasy browser tooling for browser acceptance; do not install a c
 ## README / AGENTS / database recipe
 
 Task 311 is authoritative.
+Follow the durable [database recipe standard](../docs/generated-app-database-recipe.md)
+for all twelve sections, exact pins, runtime access, AGENTS guidance and README link.
 
 This starter MUST ship:
 ```text

@@ -235,6 +235,8 @@ Do not install Playwright inside every generated Website solely for this task.
 ## README / AGENTS / database recipe
 
 Task 311 is authoritative.
+Follow the durable [database recipe standard](../docs/generated-app-database-recipe.md)
+for all twelve sections, exact pins, runtime access, AGENTS guidance and README link.
 
 This starter MUST ship:
 ```text

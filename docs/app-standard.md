@@ -262,6 +262,11 @@ build, collection/storage and owned cleanup.
 
 ## Production migration contract
 
+DB-less starter authors follow the
+[database recipe standard](generated-app-database-recipe.md) for opt-in source
+integration and concise agent discovery. It does not provision resources or
+change existing immutable templates.
+
 Source-only release checkpoints require no `migrations/` directory and carry an empty migration manifest. Database and migrate remain visible as skipped steps. DB-backed checkpoints require the canonical migration directory even for an empty manifest.
 
 Production schema migrations use only the release's exact ready checkpoint and

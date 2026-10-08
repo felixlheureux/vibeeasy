@@ -13,6 +13,20 @@ import {
 } from "../src/index.js";
 
 describe("public error registry and schemas", () => {
+  it("guides database enablement and conditional recipe discovery without changing retry semantics", () => {
+    const definition = errors["project.database_not_enabled"];
+    expect(definition).toMatchObject({
+      status: 409,
+      retry: "after_user_action",
+      next_action: "enable_project_database",
+    });
+    expect(definition.detail).toContain("projects.database.enable");
+    expect(definition.detail).toContain("permission only, not source");
+    expect(definition.detail).toContain(
+      "If this Project contains docs/database.md, read it before",
+    );
+  });
+
   it("has one complete definition per code", () => {
     const codes = Object.keys(errors);
     expect(new Set(codes).size).toBe(codes.length);

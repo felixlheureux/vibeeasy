@@ -391,6 +391,9 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             Object.keys(tool.inputSchema.properties),
         ).toEqual(["project_id"]);
         expect(tool?.inputSchema.required).toEqual(["project_id"]);
+        expect(tool?.description).toContain(
+          "If docs/database.md exists, read it before",
+        );
         expect(tool?.annotations).toEqual({
           readOnlyHint: false,
           destructiveHint: false,
@@ -471,6 +474,10 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         expect(text).toContain("database_enabled: true");
         expect(text).toContain("workspace tools");
         expect(text).toContain("no Live DB created");
+        expect(text).toContain("No source files were changed");
+        expect(text).toContain(
+          "If this Project contains docs/database.md, read it before",
+        );
         expect(
           await service.enableDatabase({ userId: actorId }, publicId),
         ).toEqual(results[0]);

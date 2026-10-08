@@ -176,6 +176,8 @@ Do not install Playwright inside generated Basic solely for this task; use focus
 ## README / AGENTS / database recipe
 
 Task 311 is authoritative for the generated database-capability recipe.
+Follow the durable [database recipe standard](../docs/generated-app-database-recipe.md)
+for all twelve sections, exact pins, runtime access, AGENTS guidance and README link.
 
 This starter MUST ship:
 ```text
