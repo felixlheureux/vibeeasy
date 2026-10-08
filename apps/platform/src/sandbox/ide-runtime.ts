@@ -14,10 +14,6 @@ import type {
   WorkspaceSource,
   WorkspaceSourceRuntime,
 } from "../ide/runtime.js";
-import {
-  accountVerifier,
-  workingAccountRuntimeIdentity,
-} from "../project-accounts/protocol.js";
 import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure } from "./errors.js";
@@ -80,18 +76,14 @@ export class CloudflareWorkspaceRuntime
       "working",
     );
     const origin = `https://${buildPreviewHost(formatProjectId(internalId), this.env.PREVIEW_BASE_HOST ?? "", this.env.PREVIEW_HOST_PREFIX)}`;
-    const verifier = await accountVerifier(root, {
-      projectId: internalId,
-      target: "working",
-      origin,
-    });
-    // Detect auth/verifier/origin changes without persisting any secret.
-    const identity = await workingAccountRuntimeIdentity(
-      secret,
-      origin,
-      verifier,
-    );
-    return { secret, origin, identity, verifier };
+    // Versioned identity fences obsolete roles without persisting secret bytes.
+    const identity = Buffer.from(
+      await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(`working-v3\0${origin}\0${secret}`),
+      ),
+    ).toString("hex");
+    return { secret, origin, identity };
   }
 
   private restore(projectId: string) {

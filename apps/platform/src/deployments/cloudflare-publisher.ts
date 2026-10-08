@@ -214,8 +214,12 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
         await this.json(await this.request(`${path}/settings`, signal), signal),
       );
     if (!settings.success) return { status: "mismatch" as const };
+    let authBindingCount: number;
     try {
-      verifyCloudflareProductionAuthBindings(input.auth, settings.data);
+      authBindingCount = await verifyCloudflareProductionAuthBindings(
+        input.auth,
+        settings.data,
+      );
       verifyCloudflareProductionDatabaseBinding(
         input.database,
         this.accountId,
@@ -229,9 +233,7 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       JSON.stringify([...settings.data.compatibility_flags].sort()) !==
         JSON.stringify([...input.payload.compatibilityFlags].sort()) ||
       settings.data.bindings.length !==
-        1 +
-          (input.database ? 1 : 0) +
-          (input.auth ? (input.auth.verifier ? 3 : 2) : 0) ||
+        1 + (input.database ? 1 : 0) + authBindingCount ||
       !settings.data.bindings.some(
         (b) => b.name === "ASSETS" && b.type === "assets",
       )

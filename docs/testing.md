@@ -1046,39 +1046,42 @@ The historical tests and completed Tasks 314–318 record real local D1 admissio
 foreign-key stale-owner fencing, nonce replay, expiry and recovery for the retained
 App v1 artifact. Task 347 retires those source-only implementations/tests with the
 feature; ordinary hash/privacy, ownership and error proofs migrate to signup tests.
-The legacy immutable artifact/native/cloud fixtures remain unchanged until the
-separate publication/acceptance tasks. These historical results do not certify
+The legacy immutable artifact and cloud journey remain historical until the
+separate publication/acceptance tasks; native runtime proofs retain ordinary auth
+startup/lifecycle while retiring signed invocation. These historical results do not certify
 current authoring source or new hosted behavior.
 
-## Project App Accounts proof
+## Retired Platform App account proof
 
-Focused Platform integration tests use real PostgreSQL ProjectsService membership,
-capabilities, archive and candidate publication state with narrow App invocation
-ports. They prove admission reauthorization, no runtime contact for ineligible
-Projects, exact current target selection and same-target inspect-first response
-loss without credential replay. Actual workerd verifies Platform signatures against
-the retained App v1 verifier, loaded from the immutable artifact through a narrow
-test-only virtual module and the existing esbuild compiler. Its historical
-workerd/D1 results own nonce/fence
-and recovery evidence; current authoring tests own ordinary signup and sessions.
+Actual Platform Hono composition denies old Working/Live status, first-user and
+reset routes for stale human-session, bearer and anonymous callers with canonical
+not-found responses, zero provider/Auth/database/coordinator invocation and no
+credential reflection. Feature-only service, signer, invocation, replay and target
+selection tests were removed with the unreachable feature. Project authorization,
+maintenance/dirty activity, checkpoint quiescence, native writer fencing, preview
+cookie filtering and deployment inspect-first proofs remain in their existing owners.
 
-The existing offline native managed-auth role fixture additionally proves public
-verifier projection, signed origin reconstruction through Vite/workerd, fixed-port
-receiver invocation and stale role rejection. Its independent status-only verifier
-is transport/crypto proof, not App account/D1 acceptance. Unit adapter tests bound
-stalled/late/oversized/malformed responses and assert no cookie, redirect or target
-fallback. Hosted Working/Live dashboard acceptance remains Task 310; these tests
-neither deploy nor prove WfP propagation.
+The native managed-auth fixture retains real Vite/workerd startup, session-secret
+and origin projection, absence of obsolete verifier/process-only bindings, secret
+privacy, warm-role reuse, changed-root retirement, checkpoint resume and disabled
+Accounts isolation. Signed receiver/status tests were removed with that transport.
+Unchanged workerd HKDF vectors prove ordinary Working/Live session continuity.
 
+Publisher integration uses actual PostgreSQL artifact/DB provenance and the current
+adapter to prove new uploads omit verifier bindings, exact historical settings
+remain inspectable, altered/duplicate/unknown bindings are rejected and no second
+PUT occurs. A workerd vector checks the read-only historical expectation; it grants
+no signer or runtime invocation. Hosted inventory/rollout and App-owned signup/login
+acceptance remain Tasks 350/310, with no deployment performed by these tests.
 
 Dashboard retirement tests execute actual Worker dispatch for old Working/Live status,
 creation and reset URLs, with a narrow Platform invocation counter: all return
 no-store 404, without forwarding, cookie/password echo, redirect or asset fallback.
 Settings UI tests prove Database remains and no App-account requests/controls or
 credential storage appear across navigation and focus/reconnect. Tests exclusive
-to removed credential Forms/API helpers were removed with that feature. The
-retained Platform PostgreSQL test now calls Hono → Accounts service → PostgreSQL
-directly, retaining membership denial and canonical input proof until Task 349.
+to removed credential Forms/API helpers were removed with that feature. Platform
+route-denial tests replace the retired Accounts service proof; retained
+Project membership and human Account/Security proofs remain in their normal owners.
 
 `node --import tsx tests/local/project-accounts-ui.ts` reviews Settings in actual
 local Chromium at desktop/mobile light/dark sizes, keyboard focus, navigation/reload,

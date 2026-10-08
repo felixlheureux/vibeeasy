@@ -1,6 +1,6 @@
 # Task 349 — Retire Platform App-Account Provisioning, Keep Auth Runtime Inputs
 
-**Status:** Queued
+**Status:** Complete — source validated; not deployed (2026-10-08)
 **Priority:** P0
 **Parent:** [346](346-app-owned-authentication-simplification-plan.md).
 **Depends on:** [347](347-app-owned-better-auth-source.md), [348](348-retire-dashboard-app-account-management.md).
@@ -113,12 +113,12 @@ During diagnosis use specific existing/new files/titles for route denial, genera
 
 ## Acceptance criteria
 
-- [ ] Platform App-user status/create/reset routes and service cannot be called and no replacement admin proxy/tool exists;
-- [ ] obsolete signing/invocation/new-runtime verifier plumbing and dead contract consumers are removed;
-- [ ] session root, exact Working/Live derivation, origin/DB support and human/Project/preview security remain unchanged;
-- [ ] no replay or weakening of exact legacy candidate inspection is introduced;
-- [ ] retained generic assertions are mapped into current tests, with real HTTP absence and runtime proofs;
-- [ ] focused/affected/fresh gates, active docs and residue inventory are complete.
+- [x] Platform App-user status/create/reset routes and service cannot be called and no replacement admin proxy/tool exists;
+- [x] obsolete signing/invocation/new-runtime verifier plumbing and dead contract consumers are removed;
+- [x] session root, exact Working/Live derivation, origin/DB support and human/Project/preview security remain unchanged;
+- [x] no replay or weakening of exact legacy candidate inspection is introduced;
+- [x] retained generic assertions are mapped into current tests, with real HTTP absence and runtime proofs;
+- [x] focused/affected/fresh gates, active docs and residue inventory are complete.
 
 ## Stop condition / non-goals
 
@@ -143,3 +143,130 @@ Deviations from task:
 Follow-ups intentionally not done:
 Debug residues: removed / retained with reason and owner / unresolved:
 ```
+
+## Implementation and validation record — 2026-10-08
+
+Authoritative path: retire the existing API/service/native-effect graph; canonical
+not-found middleware owns stale requests. PostgreSQL Project/candidate truth,
+ProjectCoordinator/native fencing, generic preview dirty activity and checkpoint
+quiescence retain their existing owners. Session HKDF bytes/root validation are
+unchanged. No provider mutation, user migration, root rotation or deployment occurs.
+Docs impact: architecture.md, code-architecture.md, configuration.md, testing.md.
+
+Research: pinned Sandbox 1.0.0, Vite plugin 1.57.0, Wrangler 4.147.0 and Vitest
+plugin 1.3.6; inspected current binding builders/settings parser and installed
+Vite source. Official [WfP binding metadata](https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/bindings/),
+[Vite config API](https://developers.cloudflare.com/workers/vite-plugin/reference/api/)
+and [Workers practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/)
+confirm explicit upload metadata and narrow runtime projection. No pins changed.
+Provider observations from prior candidate inspection remain unchanged evidence;
+this task does not claim fresh hosted proof.
+
+Legacy exception: Deployment owns `legacy-live-account-verifier.ts` and the deferred
+`LiveAppAuth.legacyVerifier` read-only expectation, used only when inspecting an
+existing historical binding. New upload/runtime paths never consume it. Exact
+value/type/count, DB, secret type, origin, tags, modules and receipts remain checked.
+Retire it only after Task 350 inventories and settles all retained old candidates;
+no account signer, envelope or invocation remains.
+
+Proof ledger:
+
+- Remove-with-feature: account service/targets/HTTP/DTOs, Ed25519 request signer,
+  private native status/mutation RPC and their dedicated replay/credential tests.
+- Migrate: real Platform route denial to `retired-project-accounts.runtime.test.ts`;
+  old settings inspection to publisher integration and exact workerd public-key vector.
+- Retain: native Working startup/session/origin/privacy/warm reuse/root-change/
+  checkpoint resume/disabled capability; unchanged session-secret workerd vectors;
+  Project authorization, preview trust, maintenance dirty epochs, checkpoint fencing,
+  cancellation, publication unknown effects and prior-active serving tests.
+- Retained text: immutable App v1 artifact and obsolete hosted auth harness remain
+  historical until Tasks 350/310; neither is an active provisioning implementation.
+
+Costly-run checkpoint: focused PostgreSQL publisher and workerd HTTP/secret/
+maintenance proofs answer whether deletion preserves actual dispatch/provenance,
+not merely type compatibility. Native selection is the existing managed Better Auth
+startup test only, using existing local image
+`sha256:2c8c25f16a18a6a53fe7f05783e12e6d7c5bff0c6315ee2b7b4cb5749d212d7a`.
+A unit fake cannot prove Vite/workerd secret/origin projection or native lifecycle.
+Targets are owned local Testcontainers/native fixtures; existing teardown removes
+exact containers/images/storage. All other native cases and hosted acceptance are
+omitted from this focused run. Fresh full repository gate follows a credible clean
+candidate; its normal lane/resource cleanup owns teardown.
+
+First environment failures: sandbox denied Docker socket access and workerd
+loopback listen (`EPERM`), before tests executed. Retry only with authorized local
+execution permissions; no test/runtime timeout or retry policy changes. Platform
+typecheck and focused upload/legacy-binding unit proof passed before broader runs.
+
+Focused results: upload/legacy-binding unit 1/1; real PostgreSQL publisher 3/3
+(including an existing legacy candidate inspected with GETs only); actual workerd
+route/secret/legacy vector/HTTP/maintenance 25/25. Native managed Better Auth test
+passed (99.67s test, 102.84s run); its four unrelated selected-file cases were
+excluded by the title selector, not waived. Native cleanup verified three owned
+creations and zero residue. Architecture and documentation checks passed.
+
+Final-gate checkpoint: the coherent clean source graph and all material focused
+boundaries now pass. Run fresh `corepack pnpm check` with the repository's uncached
+normal task graph to detect cross-package contract/config/lane regressions;
+smaller tests cannot establish that no dead contract/type consumer remains.
+Local deterministic suites, Testcontainers, workerd, dashboard build and local
+starter D1 fixture only; no deployment, cloud/provider writes or hosted acceptance.
+Existing fixture teardown owns each resource. Temporary edit/context scripts
+have been removed; retained diagnostics are bounded local test output only.
+
+First full gate failed at one retained test consumer:
+`deployment-publisher.integration.test.ts:361` compared complete Live auth objects,
+including the newly deferred callback's function identity. All other 450 Platform
+integration tests passed; 18/25 full tasks completed, zero cache hits. Hypothesis:
+ordinary secret/origin and historical verifier bytes remain stable, while closures
+are intentionally fresh. Focused correction compares those actual values, preserving
+all original root/origin/target isolation and fail-closed assertions. No product patch,
+timeout/retry change or weakened behavior is justified by function identity.
+
+Focused diagnosis confirmed stable values: both publication integration files
+passed 22/22 after the assertion migration. Fresh full-gate repeat is warranted
+by this new evidence and completed correction; same uncached local scope and
+owned cleanup, no broadened provider access or changed execution policy.
+
+
+## Completion report
+
+Implemented: retired Platform App-user routes/service/DTOs, request signer and
+account-only native forwarding; new Working and Live runtime bindings contain no
+provisioning verifier. Ordinary session root/derivation/origin, Project capabilities,
+preview filtering, generic mutable activity and exact deployment truth are preserved.
+Engineering evidence: canonical not-found dispatch and existing runtime/publication
+owners, unchanged PostgreSQL/coordinator/native race and unknown-outcome models;
+no replacement proxy, direct password writer, auth framework or provider retry.
+Config ownership: existing auth-root validation and HKDF inputs unchanged; Working
+role identity alone advances to `working-v3` to retire obsolete projections.
+
+Research: current official WfP bindings/settings API, Vite config API, Workers
+practices and [required-secrets changelog](https://developers.cloudflare.com/changelog/post/2026-03-24-secrets-config-property/)
+checked against pinned adapter/plugin source. Required secrets still restrict
+process-environment projection. No dependency/configuration upgrade was introduced.
+
+Tests: final fresh `corepack pnpm check` passed **27/27 tasks, 0 cached**, 2m46.369s.
+Included Platform typecheck, unit **587**, PostgreSQL integration **451**, Worker
+**68**, Worker CLI **8**, root **308**, retained Auth/dashboard/contracts/config/DB/
+dispatch suites, build/tooling checks, local starter D1 coherence, architecture,
+docs, configuration scan and Sandbox parity. Focused native Working auth passed
+with three owned creations and zero residue; unrelated native cases were not run.
+Focused publication regression passed 22/22 after migrating the callback consumer.
+Failure/recovery evidence: old routes deny every target/method/caller combination
+with no capability invocation/reflection; missing session root fails before compute;
+exact historical candidate inspection uses GET only, while changed/extra bindings
+fail closed. Session vectors, root/target isolation and publication no-replay proofs pass.
+Provider/cloud/AX evidence: no hosted/provider writes or deployment; 350 owns read-only
+rollout inventory and coherent publication, 310 owns hosted signup/login acceptance.
+Docs impact: updated architecture.md, code-architecture.md, configuration.md and
+testing.md to describe the implemented retirement and narrow historical observation.
+Deviations: no scope expansion. The task-authorized read-only legacy observation is
+retained under Deployment until 350 inventories/settles every old candidate.
+Follow-ups intentionally not done: immutable source publication, legacy Project
+transition, root rotation, hosted deployment/acceptance; next executable is 350.
+Debug residues: temporary edit/context scripts and owned test-output logs removed;
+redacted first-failure diagnosis retained above as task evidence. No temporary
+product logging, bypass, timeout override or scratch fixture remains. Native owned
+cleanup is verified; no unresolved owned resource or cloud operation was created.
+Tracked/untracked diff audit contains only intentional implementation/tests/docs.

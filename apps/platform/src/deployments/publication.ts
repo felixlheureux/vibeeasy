@@ -30,7 +30,8 @@ export function userWorkerCandidateName(
 export interface LiveAppAuth {
   secret: string;
   origin: string;
-  verifier?: string;
+  /** Read-only legacy settings expectation; never serialized or uploaded. */
+  legacyVerifier?: () => Promise<string>;
 }
 export type LiveAppAuthResolver = (projectId: string) => Promise<LiveAppAuth>;
 

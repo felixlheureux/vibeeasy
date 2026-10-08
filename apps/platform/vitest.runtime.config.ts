@@ -1,42 +1,12 @@
 import { readFileSync } from "node:fs";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
-import { transform } from "esbuild";
 import { defineConfig, mergeConfig } from "vitest/config";
 import workerConfig from "../../vitest.worker.shared.js";
-import retainedAppV1 from "./src/projects/templates/app-v1.json" with {
-  type: "json",
-};
 
 export default mergeConfig(
   workerConfig,
   defineConfig({
     plugins: [
-      // Platform provisioning remains live until Task 349. Prove its verifier
-      // against retained App v1, never the evolving authoring source or a copy.
-      {
-        name: "retained-app-v1-account-proof",
-        resolveId(id) {
-          if (
-            id === "virtual:retained-app-v1/protocol.ts" ||
-            id === "virtual:retained-app-v1/auth.ts"
-          )
-            return `\0${id}`;
-        },
-        async load(id) {
-          const source =
-            id === "\0virtual:retained-app-v1/protocol.ts"
-              ? retainedAppV1["src/server/accounts/protocol.ts"].replace(
-                  '"../../shared/contracts/auth"',
-                  '"virtual:retained-app-v1/auth.ts"',
-                )
-              : id === "\0virtual:retained-app-v1/auth.ts"
-                ? retainedAppV1["src/shared/contracts/auth.ts"]
-                : undefined;
-          if (source !== undefined)
-            return (await transform(source, { loader: "ts", format: "esm" }))
-              .code;
-        },
-      },
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {

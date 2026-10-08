@@ -548,37 +548,23 @@ browser-safe signup/credential contracts inside `templates/app`. Application
 users and their D1 sessions are separate from Platform Principals, ownership
 Workspaces and VibeEasy login. Notes handlers resolve the server user before
 querying and assign ownership themselves; browser user IDs cannot grant access.
-The admin plugin remains a trusted server API primitive with closed HTTP routes.
+Current authoring uses ordinary Better Auth registration with no admin plugin or
+privileged provisioning endpoint; retained App v1 remains immutable.
 Native Drizzle relations and provider error propagation keep raw exceptions out
 of fallback logs; one Hono error handler supplies fixed safe responses. The
 session provider gates private routes, and user-keyed Queries plus cancellation
 and cache clearing prevent previous accounts' data from being reused. Generated
 source imports no private Platform/auth/database package or control-plane secret.
 
-App internal first-user HTTP framing/signature validation calls one App-owned
-accounts service, then the existing Better Auth factory. Its server-only protocol
-has no private monorepo imports. D1 owns singleton claim/nonce records and
-restricted user-to-claim fencing; internal tokens never enter auth/session DTOs.
-The verifier projection contains only public key, Project/target/origin identity;
-private signing authority never enters customer code. Do not replace this with a
-session-secret HMAC, public setup flow, PostgreSQL account marker or independent
-password writer. Partial credential writes require inspection, never claim release.
+Platform has no App-user administration domain or credential DTOs. Removed private
+control-panel URLs reach canonical not-found middleware. The Sandbox native-effect
+allowlist contains no account forwarding operation; generic preview activity and
+Project writer fencing remain unchanged.
 
-## Project App Accounts service
-
-`project-accounts/` retains a human-session-only first-user application service pending Task 349 retirement. Dashboard UI/BFF forwarding has been removed; the service is not accessible through dashboard App-account URLs.
-Its authorized target capability uses independent short PostgreSQL scopes and
-ProjectsService membership/archive semantics; App D1 owns identity/credentials.
-Provider composition supplies only warm Working observation/invocation and exact
-candidate dispatch ports. Credential-bearing provider/JSON exceptions are consumed
-at that boundary, never attached as telemetry causes. Safe contracts omit App user
-IDs, provider coordinates, signing/verifier values and passwords.
-
-The private signer implements the standalone App's versioned protocol; it is not
-a generated-application SDK or public contract. The App remains independently
-buildable and owns its verifier, replay and credential semantics. Interoperability
-is proved against actual App verifier code in workerd. Only public verifier material
-is projected; private signing authority never enters source, builds or App runtime.
-Passive status has no mutation admission; credential writes reuse authoritative
-Project/native fencing with post-admission authorization. No new account ledger,
-provider framework, business path in Hono/BFF or MCP bootstrap tool is introduced.
+Deployment alone owns a deferred read-only legacy public-verifier expectation for
+immutable candidates published before retirement. The resolver exposes no signer,
+envelope or invocation capability, and upload metadata never consumes the legacy
+expectation. Inspection checks its exact value/type alongside unchanged DB/auth,
+provenance, artifact and total binding checks. Remove this observation only after
+Task 350 accounts for every retained legacy candidate; unrelated extra bindings
+remain rejected. New runtime inputs contain only session secret and origin.

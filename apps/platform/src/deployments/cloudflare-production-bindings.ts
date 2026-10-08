@@ -55,15 +55,6 @@ export function cloudflareProductionUploadMetadata(
               name: "VIBEEASY_APP_ORIGIN",
               text: auth.origin,
             },
-            ...(auth.verifier
-              ? [
-                  {
-                    type: "plain_text" as const,
-                    name: "VIBEEASY_INTERNAL_ACCOUNTS",
-                    text: auth.verifier,
-                  },
-                ]
-              : []),
           ]
         : []),
     ],
@@ -107,10 +98,10 @@ export function verifyCloudflareProductionDatabaseBinding(
 }
 
 /** Inspect secret identity/type only. Never access a secret value from provider settings. */
-export function verifyCloudflareProductionAuthBindings(
+export async function verifyCloudflareProductionAuthBindings(
   auth: LiveAppAuth | undefined,
   settings: { bindings: { name: string; type: string; text?: string }[] },
-): void {
+): Promise<number> {
   const bindings = settings.bindings.filter(
     (b) =>
       b.name === "BETTER_AUTH_SECRET" ||
@@ -124,12 +115,12 @@ export function verifyCloudflareProductionAuthBindings(
   );
   if (
     auth
-      ? bindings.length !== (auth.verifier ? 3 : 2) ||
-        (auth.verifier
-          ? verifier.length !== 1 ||
+      ? bindings.length !== 2 + verifier.length ||
+        verifier.length > 1 ||
+        (verifier.length === 1 &&
+          (!auth.legacyVerifier ||
             verifier[0]?.type !== "plain_text" ||
-            verifier[0]?.text !== auth.verifier
-          : verifier.length !== 0) ||
+            verifier[0]?.text !== (await auth.legacyVerifier()))) ||
         secret.length !== 1 ||
         secret[0]?.type !== "secret_text" ||
         origin.length !== 1 ||
@@ -138,4 +129,5 @@ export function verifyCloudflareProductionAuthBindings(
       : bindings.length !== 0
   )
     throw publicationFailure("publication_auth_settings_mismatch", "never");
+  return bindings.length;
 }

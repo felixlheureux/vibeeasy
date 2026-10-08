@@ -231,9 +231,12 @@ secret values; disabled candidates reject either auth binding. Normal candidate
 replacement retains the same Project/root Live key. Lost upload responses retain
 the existing single-admission inspection path. The retained immutable App catalog
 implements Better Auth login/session, per-user Notes, closed signup and signed
-internal first-user/recovery primitives backed by App D1. Platform signing/runtime
-projection and its human-session-only Accounts service remain until Task 349;
-dashboard forwarding and credential presentation have been retired under Task 348.
+internal first-user/recovery primitives backed by App D1. Platform App-user
+status/create/reset, signing and private runtime invocation have been retired. New Working/Live runtimes receive only session secret/origin.
+Read-only Live candidate inspection retains an exact historical public-verifier
+expectation, derived only when an existing settings response contains that binding;
+it grants no signing, dispatch or upload capability. All candidate provenance,
+binding counts, module hashes and no-replay admission remain enforced.
 App authoring source instead supports ordinary signup/login without privileged
 bootstrap machinery (Task 347). Task 350 publishes this as a new immutable version;
 existing Project selections/source/data are preserved. Revised Task 310 owns hosted
@@ -914,44 +917,21 @@ Vite retains update/reconnection authority; dashboard messages never reload the
 iframe. The plugin applies only to development serving and is absent from
 production artifacts. Starter v1 and existing Project source remain immutable.
 
-## Retained Platform first App account boundary
+## App-owned authentication and retired administration
 
-Platform's `ProjectAccountsService` owns status/create/reset through
-`/v1/control-panel/projects/:projectId/accounts/:target`, with `working` or `live`.
-GET inspects status; POST `/first-user` and `/reset-password` accept the canonical
-bounded contracts. These endpoints independently verify a Better Auth human
-cookie session, ignore bearer/ambient MCP identity, enforce dashboard Origin on
-writes, and return no-store safe DTOs. There is no MCP registration or ordinary
-public account-management API. The dashboard no longer maps these routes or renders App-user controls/status queries. Old same-origin App-account URLs return no-store 404 with zero Platform invocation. The remaining Platform protocol is removed separately by Task 349; no intermediate mixed-version deployment is authorized. Human Account/Security and Project Database Settings remain available.
+Platform has no App-user status/create/reset routes, service, signer, MCP tool or
+private Sandbox account invocation. Stale private control-panel URLs return the
+canonical not-found response without Auth, PostgreSQL, coordinator or runtime work.
+Human Account/Security, Project membership, preview isolation, mutable D1 activity,
+checkpoint fencing and ordinary session-secret derivation remain their existing owners.
 
-PostgreSQL membership, archive and Accounts/database capability are checked before
-runtime access and again before each invocation. Passive status never enters
-mutation admission or lease recovery. Writes hold Project coordination, close
-pre-admission DB scopes and reauthorize after admission. Working selects only an
-already-running managed dev role with the current auth/verifier identity; its
-receiver checks the exact process/generation under native effect admission for
-writes and records mutable D1 activity before dispatch, preserving checkpoint-first
-retirement even when source SHA is unchanged. Status uses a separate fixed, status-only warm transport. Neither path
-starts compute, installs source or provisions D1. Physical ingress remains port
-5173; signed canonical origin is preserved in Vite's Host/protocol projection.
-
-Live selects the PostgreSQL-confirmed succeeded active deployment and its ready,
-owned immutable candidate, artifact fingerprint and persistent database identity.
-No KV route, caller origin, latest fallback or ensure/provision action participates.
-A fresh selection must match the admitted target before dispatch; an in-flight
-release does not redirect that operation to another candidate. Provider calls
-never hold PostgreSQL transactions. Direct WfP invocation sends only the signed
-body, no control-plane cookies, credentials or routing props.
-
-Platform derives a separate per-Project/target Ed25519 signing seed from its
-existing private root. Only verification material enters managed App bindings;
-App session secrets grant no Platform caller authority. App D1 remains the only
-user/admission/password truth. Platform stores no account identity or credential
-intent. A lost mutation response triggers at most one fresh status inspection of
-the same exact target and remains unknown: email presence or ready reset version
-cannot prove the submitted password. Credentials are never automatically resent.
-Target replacement/unauthorized/unavailable inspection preserves uncertainty.
-The retained App v1 catalog includes these internal account primitives, Better
-Auth login/session/logout, source-owned closed signup and user-owned Notes.
-The human dashboard owns first-user creation/reset separately for Working and
-Live. Historical starter artifacts and existing Project source remain unchanged.
+New managed Working runtimes and Live candidates receive only the supported
+`BETTER_AUTH_SECRET` and `VIBEEASY_APP_ORIGIN` auth inputs. A versioned Working
+role identity forces ordinary retirement/readiness when these inputs change.
+The publisher never uploads the retired verifier binding. Existing immutable Live
+candidates can still be inspected with an exact, deferred read-only legacy public
+verifier expectation; unexpected, duplicate or altered bindings fail closed.
+Deployment owns this narrow observation until Task 350 inventories and settles
+all retained legacy candidates. No automatic reupload, user/data migration or
+root rotation occurs. Immutable App v1 source remains retained; source publication
+and coherent rollout belong to Task 350, hosted acceptance to Task 310.

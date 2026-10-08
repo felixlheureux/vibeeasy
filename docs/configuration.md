@@ -408,8 +408,9 @@ contract. No new origin configuration or request-host inference exists.
 The managed dev process receives both values without broad process-environment
 import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
 and projects `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
-Retained App v1 additionally projects its public `VIBEEASY_INTERNAL_ACCOUNTS`
-verifier; current authoring source has no verifier/provisioning input.
+New managed runtimes project no `VIBEEASY_INTERNAL_ACCOUNTS` verifier; retained
+App v1 source can consume its historical optional binding, but Platform supplies
+no provisioning authority. Current authoring has no verifier/provisioning input.
 App authoring requires the origin only during Vite serve; production builds
 receive no auth input and the publisher supplies Live runtime bindings. Source
 owns `PUBLIC_SIGNUP_ENABLED=true` for current authoring, while retained App v1
@@ -419,18 +420,11 @@ explicitly, including local development. App auth ingress uses a fixed 4 KiB
 body cap; browser credential validation follows the provider's 128-character
 password ceiling. These generated-application policies are independent of
 Platform RuntimeConfig and VibeEasy human authentication.
-Retained App v1’s internal account API optionally consumes
-`VIBEEASY_INTERNAL_ACCOUNTS`: one versioned JSON projection containing public
-Ed25519 verification material, canonical Project public ID, Working/Live target
-and exact App origin. It contains no private key and is separate from the App
-session secret. Missing projection disables internal provisioning. Platform owns signing and projects the verifier through the managed Working/Live
-binding builders; no additional Doppler key or broad environment import is used. App-owned protocol
-security constants are fixed: 4 KiB envelope bytes, 512-byte stored credential-hash verification inputs,
-60-second signature and empty
-claim admission lifetimes, canonical signature/digest encodings and zero future
-clock allowance. Claim expiry alone never releases a committed user. The
-[internal protocol](archive/app-internal-accounts-v1.md) owns signer bytes
-and D1 recovery semantics; these are independent of Platform RuntimeConfig.
+Retained App v1 protocol constants and D1 semantics are historical and described
+in the [internal protocol](archive/app-internal-accounts-v1.md); the immutable
+artifact is unchanged. Platform has retired signing/invocation and supplies no
+new verifier binding. Ordinary App session derivation and root validation are
+unchanged; deleting or rotating that root would still invalidate App sessions.
 Platform never writes `.env`/`.dev.vars` files or enables
 `CLOUDFLARE_INCLUDE_PROCESS_ENV`. Ordinary commands keep the existing explicit
 environment. Auth-disabled dev roles omit both auth values.
@@ -559,30 +553,19 @@ Project HTTP adapter, enforced before JSON collection. The operation accepts no
 product options; this is a transport allocation bound, with no environment knob
 or database quota. MCP retains its shared selector-only input schema.
 
-## App account invocation configuration
+## Retired App account provisioning inputs
 
-The existing Platform-only `VIBEEASY_APP_AUTH_ROOT_SECRET` also owns the internal
-account signing authority. Independent HKDF-SHA-256 salt
-`vibeeasy-internal-accounts-signing-v1`, the same canonical target/Project UUID
-info and 256-bit output derive an Ed25519 seed. RFC 8410 PKCS8 import creates a
-non-extractable Web Crypto signing key; Node-compatible crypto derives the raw
-public verifier. Domain separation prevents a customer-readable App session
-secret from authenticating account operations. Root rotation remains unsupported
-and changes both sessions and verifiers; no extra root/environment setting exists.
+New Working roles hash version `working-v3`, exact origin and the Working session
+secret, without persisting secret bytes. Obsolete roles retire through normal
+readiness fencing. Live uploads contain no `VIBEEASY_INTERNAL_ACCOUNTS` binding.
+Build compute and artifacts receive no runtime auth inputs; Accounts-disabled
+roles/candidates receive neither session secret nor origin.
 
-Working role identity hashes version `working-v2`, exact origin, Working session
-secret and serialized public verifier. Accounts invocation checks this identity,
-and source readiness retires obsolete roles through the established path. Live
-upload adds `VIBEEASY_INTERNAL_ACCOUNTS` as an exact `plain_text` verifier binding;
-settings inspection validates its complete value/type, never private key bytes.
-Build compute and artifacts receive no auth/verifier runtime inputs. Disabled
-managed roles/candidates receive no auth or verifier bindings.
-
-Canonical dashboard credential request framing is 4 KiB in contracts, with
-8–128-character exact passwords, normalized email capped at 254 characters and
-trimmed control-free names capped at 100. The internal App protocol independently
-owns its 4 KiB envelope/response allocation and 60-second signature validity.
-Each runtime selection/request/body wait uses the existing operation deadline;
-there is no credential retry, added timeout setting or provider coordinate.
-
-The dashboard no longer generates App-user credentials or subscribes to App-account status. Remaining account wire bounds belong to Platform contracts pending its separate retirement; runtime/session-secret configuration is unchanged. Human Account/Security continues to use the canonical contracts and query policy.
+Deployment keeps only deferred read-only inspection of an existing immutable
+Live candidate's historical `plain_text` verifier. Its exact public value uses
+the original independent HKDF domain and canonical Project/target/origin bytes;
+no Web Crypto signing key, signed request or dispatch path exists. This temporary
+observation belongs to Deployment until Task 350 inventories and settles retained
+legacy candidates. It adds no flag, secret, timeout, environment projection or
+relaxed binding validation. Platform credential DTOs and their allocation constants
+have been deleted with the retired routes. Human Account/Security is unchanged.

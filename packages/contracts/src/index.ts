@@ -137,7 +137,6 @@ export {
   productionRouteKey,
   projectIdFromProductionHost,
 } from "./production.js";
-export * from "./project-accounts.js";
 export {
   type ArchiveProjectInput,
   ArchiveProjectInputSchema,

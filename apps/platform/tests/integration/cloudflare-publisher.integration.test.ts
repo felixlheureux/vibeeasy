@@ -5,6 +5,7 @@ import {
 } from "@vibeeasy/contracts";
 import { expect, inject, it, vi } from "vitest";
 import { CloudflareProductionPublisher } from "../../src/deployments/cloudflare-publisher.js";
+import { liveAppAuthResolver } from "../../src/deployments/live-app-auth.js";
 import { ProductionDatabaseBindingResolver } from "../../src/deployments/production-database-binding.js";
 import {
   candidateAssetManifest,
@@ -28,13 +29,10 @@ it.each([
         payload: f.payload,
         ...(accountsEnabled
           ? {
-              auth: {
-                secret: "s".repeat(43),
-                ...(verifierEnabled
-                  ? { verifier: "fixture-public-verifier" }
-                  : {}),
-                origin: `https://prj-${formatProjectId(f.projectId).slice(4)}.apps.vibeeasy.dev`,
-              },
+              auth: await liveAppAuthResolver(
+                "0123456789abcdef0123456789abcdef",
+                "apps.vibeeasy.dev",
+              )(f.projectId),
             }
           : {}),
         database: await new ProductionDatabaseBindingResolver(
@@ -50,7 +48,7 @@ it.each([
       const hashes = Object.values(manifest).map((entry) => entry.hash);
       const name = userWorkerCandidateName(f.projectId, f.deploymentId);
       const path = `/workers/dispatch/namespaces/${f.provider.namespace}/scripts/${name}`;
-      let ready = false;
+      let ready = verifierEnabled;
       let missingHttp404 = false;
       let codeMismatch = false;
       let tagMismatch = false;
@@ -60,7 +58,9 @@ it.each([
         | "type"
         | "origin"
         | "duplicate"
-        | "unexpected" = "none";
+        | "unexpected"
+        | "verifier"
+        | "extra" = "none";
       let bucketIndex = 0;
       let failAsset = false;
       let reuseAssets = false;
@@ -129,15 +129,6 @@ it.each([
                       name: "VIBEEASY_APP_ORIGIN",
                       text: input.auth.origin,
                     },
-                    ...(input.auth.verifier
-                      ? [
-                          {
-                            type: "plain_text",
-                            name: "VIBEEASY_INTERNAL_ACCOUNTS",
-                            text: input.auth.verifier,
-                          },
-                        ]
-                      : []),
                   ]
                 : []),
               { type: "assets", name: "ASSETS" },
@@ -201,12 +192,15 @@ it.each([
                           ? "https://wrong.example"
                           : input.auth.origin,
                     },
-                    ...(input.auth.verifier
+                    ...(verifierEnabled
                       ? [
                           {
                             type: "plain_text",
                             name: "VIBEEASY_INTERNAL_ACCOUNTS",
-                            text: input.auth.verifier,
+                            text:
+                              authMismatch === "verifier"
+                                ? "wrong"
+                                : await input.auth.legacyVerifier?.(),
                           },
                         ]
                       : []),
@@ -214,6 +208,9 @@ it.each([
                 : []),
               ...(authMismatch === "duplicate" || authMismatch === "unexpected"
                 ? [{ name: "BETTER_AUTH_SECRET", type: "secret_text" }]
+                : []),
+              ...(authMismatch === "extra"
+                ? [{ name: "UNEXPECTED", type: "plain_text", text: "extra" }]
                 : []),
               { type: "assets", name: "ASSETS" },
             ],
@@ -249,22 +246,38 @@ it.each([
         fetcher,
       );
       const signal = AbortSignal.timeout(30_000);
-      expect(await provider.inspect(input, signal)).toEqual({
-        status: "missing",
-      });
-      missingHttp404 = true;
-      expect(await provider.inspect(input, signal)).toEqual({
-        status: "missing",
-      });
-      const completion = await provider.prepare(input, signal);
-      await provider.upload(input, completion, signal);
+      let completion = "unused-for-existing-candidate";
+      if (verifierEnabled) {
+        // A retained candidate after a lost acknowledgement is read-only: no PUT.
+        expect(await provider.inspect(input, signal)).toEqual({
+          status: "ready",
+          receipt: { tag: "provider-immutable-tag", etag: "content-etag" },
+        });
+        expect(
+          fetcher.mock.calls.every(
+            (call) => (call[1]?.method ?? "GET") === "GET",
+          ),
+        ).toBe(true);
+      } else {
+        expect(await provider.inspect(input, signal)).toEqual({
+          status: "missing",
+        });
+        missingHttp404 = true;
+        expect(await provider.inspect(input, signal)).toEqual({
+          status: "missing",
+        });
+        completion = await provider.prepare(input, signal);
+        await provider.upload(input, completion, signal);
+      }
       expect(await provider.inspect(input, signal)).toEqual({
         status: "ready",
         receipt: { tag: "provider-immutable-tag", etag: "content-etag" },
       });
       for (const kind of accountsEnabled
-        ? (["type", "origin", "duplicate"] as const)
-        : (["unexpected"] as const)) {
+        ? verifierEnabled
+          ? (["type", "origin", "duplicate", "verifier", "extra"] as const)
+          : (["type", "origin", "duplicate", "extra"] as const)
+        : (["unexpected", "extra"] as const)) {
         authMismatch = kind;
         expect(await provider.inspect(input, signal)).toEqual({
           status: "mismatch",
@@ -302,7 +315,7 @@ it.each([
       expect(fetcher.mock.calls).toHaveLength(calls);
       expect(
         fetcher.mock.calls.filter((call) => call[1]?.method === "PUT"),
-      ).toHaveLength(1);
+      ).toHaveLength(verifierEnabled ? 0 : 1);
       if (input.auth) {
         for (const transportFailure of [false, true]) {
           const rejected = new CloudflareProductionPublisher(

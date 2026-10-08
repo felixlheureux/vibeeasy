@@ -358,7 +358,12 @@ it("Live composition requires a valid root, uses the canonical origin and a stab
     const root = "0123456789abcdef0123456789abcdef";
     const resolve = liveAppAuthResolver(root, "apps.vibeeasy.dev");
     const first = await resolve(f.projectId);
-    expect(await resolve(f.projectId)).toEqual(first);
+    const next = await resolve(f.projectId);
+    expect({ secret: next.secret, origin: next.origin }).toEqual({
+      secret: first.secret,
+      origin: first.origin,
+    });
+    expect(await next.legacyVerifier?.()).toBe(await first.legacyVerifier?.());
     expect(first.origin).toBe(
       `https://prj-${formatProjectId(f.projectId).slice(4)}.apps.vibeeasy.dev`,
     );
