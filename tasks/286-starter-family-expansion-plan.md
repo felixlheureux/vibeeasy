@@ -20,6 +20,7 @@ Do not design or implement Cron in this parent.
 ## Children
 
 0. [311 — Database capability recipe standard for DB-less starters](311-database-capability-recipe-standard.md)
+0a. [319 — Optional Authentication Recipe Plan](319-optional-authentication-recipe-plan.md) — proposed parent; Tasks 320/321 before starter source only if optional Accounts policy approved, otherwise do not advertise non-App support.
 1. [287 — Basic starter source](287-basic-starter-source.md)
 2. [288 — Basic template catalog and Working/Live acceptance](288-basic-template-catalog-acceptance.md)
 3. [289 — Supported Astro production build profile](289-astro-production-build-profile.md)
@@ -231,3 +232,7 @@ App regression:
 Deferred multiplayer:
 Next: Task 37
 ~~~
+
+## Optional authentication recipe addendum — 2026-10-07
+
+Task 311 remains the first prerequisite and Task 321 specifies a matching optional `docs/auth.md` authoring standard. Task 320's proposed `projects.accounts.enable` is a **human-decision-gated expansion** beyond Task 303's original App-only policy. Until approved/implemented, all new Basic/Website/Game starters remain without Accounts and must not advertise usable opt-in auth. If approved, follow 311 → 320 → 321 before source tasks 287/291/293, and run conditional [322](322-optional-starter-authentication-acceptance.md) after catalogs/Working/Live proof. Never turn optional auth into default dependencies or a generic starter framework.

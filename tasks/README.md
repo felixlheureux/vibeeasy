@@ -679,6 +679,7 @@ Required order:
 285
 → 303 → 304 → 305 → 306 → 314 → 315 → 316 → 317 → 318 → 309 → 319 → rerun 310
 → 311
+→ optional Accounts decision: 320 (if approved) → 321
 → 287 → 288
 → 289 → 290 → 291 → 292
 → 293 → 294
@@ -750,3 +751,13 @@ Parent: [164 — Launch assistant integrations and installation](164-launch-assi
 4. [ ] [168 — Launch assistant onboarding](168-launch-assistant-onboarding.md), after verified host installation paths exist.
 
 Completed Tasks 157–158 remain closed. Preparation/submission is not publication or observed interoperability. Task 164 stays pending until all three production installation/development journeys pass; reuse Task 35 for broader acceptance. This launch requirement does not interrupt unrelated in-flight development work.
+
+## Proposed optional authentication capability and recipe
+
+[319 — Optional Authentication Recipe Plan](319-optional-authentication-recipe-plan.md) — a parent, not executable. It complements [311](311-database-capability-recipe-standard.md) without modifying the completed App auth baseline.
+
+1. [320 — Project Accounts Enablement](320-project-accounts-enable-api.md) — **BLOCKED on explicit human approval** to expand the original App-only Accounts policy; proposed provider-free, idempotent opt-in after database enablement.
+2. [321 — Authentication Recipe Standard](321-authentication-capability-recipe-standard.md) — documentation/executable authoring task after Task 311, framework-specific `docs/auth.md`, exact App signed first-user protocol, no auth packages by default.
+3. [322 — Optional Starter Authentication Acceptance](322-optional-starter-authentication-acceptance.md) — conditional after Basic/Website/Game catalog tasks 287–294 and approved Task 320. Real Working/Live proof; not a bundled implementation.
+
+If Task 320 is declined, Basic/Website/Game remain without Accounts and agent messaging must recommend the existing App starter; no unimplemented MCP tool may be advertised. Preserve current Task 310 → 311 execution before revisiting the scope gate.

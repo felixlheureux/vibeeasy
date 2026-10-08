@@ -669,6 +669,9 @@ Then execute the closed-beta product queue:
 50. `309-app-v1-auth-artifact-cutover.md`
 51. `310-app-authentication-acceptance.md`
 52. `311-database-capability-recipe-standard.md`
+52a. `319-optional-authentication-recipe-plan.md` — proposed parent; do not assign directly
+52b. `320-project-accounts-enable-api.md` — BLOCKED on human approval of expanded Accounts policy
+52c. `321-authentication-capability-recipe-standard.md` — conditional/authored alongside DB recipe, no default auth source
 47. `286-starter-family-expansion-plan.md` — parent plan; execute children, not this file
 48. `287-basic-starter-source.md`
 49. `288-basic-template-catalog-acceptance.md`
@@ -818,3 +821,7 @@ Custom/developer connector paths are sufficient for the closed beta when they ex
 The beta is ready when every task in the required sequence above—including Tasks 38/40/39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, architecture import/normalized-contract checks are green, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry/cancellation plumbing, trust boundaries, or editing protocol to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
+
+## Optional Accounts expansion proposal
+
+[Task 319](319-optional-authentication-recipe-plan.md) records the requested matching auth recipe. Task 320 is **blocked** because the current beta deliberately has App-only Accounts. If approved, Task 321 follows Task 311 and the minimal light starter authorship adds only optional auth recipe docs (not default auth dependencies); [Task 322](322-optional-starter-authentication-acceptance.md) provides real post-starter Working/Live acceptance. Until then, no agent-visible optional Accounts enable tool or non-App auth claim is active.

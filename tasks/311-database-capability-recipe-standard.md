@@ -4,7 +4,7 @@
 **Priority:** P0
 **Parent:** [286 — Basic, Website, and Game Starter Expansion Plan](286-starter-family-expansion-plan.md)
 **Depends on:** completed optional-database foundation Tasks 280–285 and authenticated App baseline Tasks 303–310.
-**Successor:** [287 — Basic Starter Source](287-basic-starter-source.md)
+**Successor:** [319 — Optional Authentication Recipe Parent](319-optional-authentication-recipe-plan.md) and conditional Task 320/Task 321 before Basic Starter 287, if human-approved.
 
 ## Task-size gate
 ```text
@@ -564,3 +564,6 @@ Tests:
 Full gate:
 Deviations:
 ```
+## Related optional authentication recipe
+
+[Task 319](319-optional-authentication-recipe-plan.md) coordinates an optional auth recipe after this DB standard. [Task 321](321-authentication-capability-recipe-standard.md) defines docs/auth.md for compatible Basic/Website/Game source. Authentication needs DB first and an explicit Accounts capability; Task 320's enable operation remains blocked until separately approved. This DB recipe does not imply auth is supported for non-App Projects.
