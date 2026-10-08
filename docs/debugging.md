@@ -75,14 +75,14 @@ Distinguish three identities/paths:
 
 ```text
 VibeEasy human login: browser → dashboard/Auth
-Initial App user: dashboard → BFF → Platform → signed App provisioning → Better Auth/D1
+App registration: browser → Working/Live App signup → Better Auth/D1
 App sign-in: browser → Working/Live App ingress → Better Auth/D1
              → cookie → next session/protected request → UI
 ```
 
 Inspect in order: exact **serving** App version and target; page and required JavaScript loading; real form submission; request arrival at correct handler; safe auth status/first failing D1 call; `Set-Cookie` presence/attributes (never value); browser acceptance; cookie presence on next appropriate request; server session resolution; protected data response; then client navigation/state. A timeout waiting for Notes does not identify the auth failure. If no request was sent, don't modify server auth. If the cookie was sent, inspect lookup before changing cookie flags. If the serving version is stale, don't patch unrelated source.
 
-Build a **login-sized** reproduction using the legitimate first-user setup, one disposable App target, a fresh browser context, login and one protected request. Keep checkpoint/release/physical reset only if they are required to reproduce the observed failure. The complete Task 310 journey remains mandatory for its own final acceptance. No forged sessions, public signup bypass, manually inserted password hashes or shared browser state.
+Build a **login-sized** reproduction using ordinary App signup, one disposable App target, a fresh browser context, login and one protected request. Keep checkpoint/release/physical reset only if they are required to reproduce the observed failure. The complete Task 310 journey remains mandatory for its own final acceptance. No forged sessions, signup-policy bypass, manually inserted password hashes or shared browser state.
 
 ## Resource, failure and evidence discipline
 

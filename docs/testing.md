@@ -1093,33 +1093,35 @@ Neither fixture establishes hosted App signup/login; revised Task 310 owns that.
 
 ## Hosted authenticated App acceptance
 
-The managed-account journey described below is retained historical harness evidence,
-not a runnable acceptance instruction after dashboard retirement. Do not start its
-old dashboard credential loop. [Task 310](../tasks/310-app-authentication-acceptance.md)
-owns the App-owned signup/login rewrite after Tasks 349–350; existing Projects and
-unresolved operations require exact ownership/settlement before rollout.
-
-The sign-in helper checks the actual HTTP outcome. An observed 429 must render
-the rate-limit message and supply a valid `Retry-After` within the pinned ten-second
-sign-in window; only then does the harness wait that declared backoff and simulate
-one explicit resubmission. A second rejection fails. No credentials are logged,
-and no other rejection, timeout or unknown mutation is replayed. App rate limiting
-and all readiness/assertion deadlines remain enabled and unchanged.
+The App-owned journey uses ordinary App signup/login against Task 350's exact
+published App v1. Each scenario creates its own human OAuth identity, Project and
+users, with exact receipt cleanup. The independently selectable `ordinary signup
+and keyboard login independently` scenario proves registration, logout, signin,
+protected Notes, session/cookie, representative origin and disposable closed-signup
+checks. The separate
+`App-owned Working/Live isolation, recovery and release continuity` test retains
+second-user isolation, populated source/D1 physical recovery, independent Live
+registration, two exact releases, secret metadata and retired-route probes.
 
 Run `corepack pnpm test:cloud tests/cloud/app-authentication.cloud.test.ts --silent=false --reporter=verbose`
-after matching development Platform/dashboard publication and the App catalog
-migration. This replaces the older unauthenticated App case in the optional
-DB suite. It uses fresh receipt-owned Projects and the real dashboard session,
-BFF, Platform, managed Working App, D1 and exact Live releases. Browser transport
-faults either prevent delivery or hide a real bodyless acknowledgement; they do
-not fabricate product success. Credentials remain transient in the private
-browser harness, outside MCP/source/traces/screenshots and diagnostics. Failures
-emit only phase, safe IDs and canonical error evidence before owned cleanup. Both dashboard tabs are admitted before
-generating pending credentials: initial cross-tab identity admission intentionally
-clears credentials in existing tabs. The concurrent-write fault barrier runs
-only after both forms are ready, without disabling session checks.
-The second-user browser context receives only the exact reserved preview cookie;
-it never inherits the Working application's authentication session.
+after matching development publication and catalog migration. The unfiltered file
+runs both scenarios. During diagnosis, append `-t "ordinary signup and keyboard
+login independently"` to select the independent reproduction; that partial run
+never substitutes for full lifecycle acceptance.
+
+The sign-in helper checks the actual HTTP outcome. Pinned Better Auth 1.7.7 sends
+`X-Retry-After`; a confirmed 429 must render the rate-limit message and provide a
+positive integer within its ten-second signin window before one explicit
+resubmission. A second rejection fails. No other rejection, timeout or unknown
+mutation is replayed. Rate limits and all deadlines remain unchanged.
+
+Synthetic credentials remain transient, outside MCP/source/traces/screenshots and
+diagnostics. Failure reporting exposes only phase, safe IDs and canonical evidence
+before cleanup. Each second-user context receives only the reserved preview
+capability cookie, and Live uses its own clean context. Neither inherits an App
+session or VibeEasy human cookies. Privileged first-user/reset fault cases were
+retired with the feature; exhaustive ordinary auth negatives remain in workerd,
+with deployed absence checks in the full hosted journey.
 
 Native checkpoint recovery also exercises the exact retained App schema with
 synthetic users, credential accounts, sessions, owned notes and an insert trigger.

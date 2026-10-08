@@ -34,21 +34,81 @@ const convergenceMs = 150_000;
 // Test credentials exist only transiently in this private browser harness. Never
 // place them in MCP, source, screenshots, traces, assertions or diagnostic output.
 type Credential = { email: string; password: string };
-async function credential(
-  page: Page,
-  target: "working" | "live",
-  email: string,
-): Promise<Credential> {
-  const password = await page
-    .getByRole("region", {
-      name: target === "working" ? "Working · Private" : "Live · Public",
-    })
-    .locator("code")
-    .textContent();
+function credential(email: string): Credential {
+  return { email, password: randomBytes(24).toString("base64url") };
+}
+async function signup(page: Page, input: Credential) {
+  await page.getByRole("link", { name: "Create account", exact: true }).click();
+  await browserExpect(
+    page.getByRole("heading", { name: "Create account", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill("Ordinary user");
+  await page.getByLabel("Email", { exact: true }).fill(input.email);
+  await page.getByLabel("Password", { exact: true }).fill(input.password);
+  await page
+    .getByLabel("Confirm password", { exact: true })
+    .fill(input.password);
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/auth/sign-up/email" &&
+        response.request().method() === "POST",
+      { timeout: browserTimeoutMs },
+    ),
+    page.getByRole("button", { name: "Create account", exact: true }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  // Compare booleans only: failed assertions must never render a token/body.
+  const body = await response.json();
   expect(
-    typeof password === "string" && /^[A-Za-z0-9_-]{32}$/.test(password),
+    Boolean(
+      body.user &&
+        body.user.emailVerified === false &&
+        !("role" in body.user) &&
+        !("project_id" in body.user) &&
+        !("bootstrapClaim" in body.user),
+    ),
   ).toBe(true);
-  return { email, password: password ?? "" };
+  await browserExpect(
+    page.getByRole("heading", { name: "Notes", exact: true }),
+  ).toBeVisible();
+  return sessionProof(page, input);
+}
+async function sessionProof(page: Page, input: Credential) {
+  const result = await page.evaluate(async (email) => {
+    const response = await fetch("/api/auth/get-session");
+    const body = await response.json();
+    return {
+      status: response.status,
+      matches: body?.user?.email === email,
+      ordinary:
+        body?.user?.emailVerified === false && !("role" in (body?.user ?? {})),
+      id: body?.user?.id,
+    };
+  }, input.email);
+  expect(result.status).toBe(200);
+  expect(
+    result.matches && result.ordinary && typeof result.id === "string",
+  ).toBe(true);
+  return result.id as string;
+}
+async function openSignup(page: Page) {
+  await browserExpect(
+    page.getByRole("heading", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await browserExpect(
+    page.getByRole("link", { name: "Create account", exact: true }),
+  ).toBeVisible();
+  const statuses = await page.evaluate(async () => {
+    const health = await fetch("/health");
+    const notes = await fetch("/api/notes");
+    return {
+      health: health.status,
+      healthy: JSON.stringify(await health.json()) === '{"status":"ok"}',
+      notes: notes.status,
+    };
+  });
+  expect(statuses).toEqual({ health: 200, healthy: true, notes: 401 });
 }
 // A 429 is a known pre-auth rejection, never an uncertain credential mutation.
 // Simulate one explicit user resubmission after the provider-declared backoff.
@@ -70,7 +130,7 @@ async function submitSignIn(page: Page, keyboard: boolean) {
   };
   let response = await submit();
   if (response.status() === 429) {
-    const retryAfter = Number(response.headers()["retry-after"]);
+    const retryAfter = Number(response.headers()["x-retry-after"]);
     // Pinned Better Auth's sign-in rule is three requests per ten seconds.
     expect(
       Number.isSafeInteger(retryAfter) && retryAfter > 0 && retryAfter <= 10,
@@ -186,400 +246,303 @@ async function closed(page: Page) {
   expect(statuses.internal >= 400).toBe(true);
 }
 
-// Acceptance-only browser fault: reject before delivery or hide a real response.
-// Callback errors are recorded and the intercepted request always settles; raw
-// Playwright call logs never escape asynchronously into credential diagnostics.
-async function loseReply(
-  page: Page,
-  url: string,
-  delivered: boolean,
-  before?: () => Promise<void>,
-) {
-  let requests = 0;
-  let valid = true;
-  const statuses: number[] = [];
-  await page.route(url, async (route) => {
-    requests++;
-    try {
-      if (delivered) {
-        await before?.();
-        const response = await route.fetch({
-          timeout: 60_000,
-          maxRedirects: 0,
-          maxRetries: 0,
-        });
-        try {
-          const status = response.status();
-          statuses.push(status);
-          if (!(before ? [200, 204, 409].includes(status) : status === 204))
-            valid = false;
-          if ((await response.body()).byteLength > (status === 204 ? 0 : 4096))
-            valid = false;
-        } finally {
-          await response.dispose();
-        }
-      }
-    } catch {
-      valid = false;
-    } finally {
-      try {
-        await route.abort("failed");
-      } catch {
-        valid = false;
-      }
-    }
-  });
-  return {
-    count: () => requests,
-    valid: () => valid,
-    statuses,
-    remove: () => page.unroute(url),
-  };
-}
-
-describe("hosted authenticated App v1", () => {
-  it("proves dashboard Working/Live accounts, uncertainty, recovery and release continuity", async () => {
-    const runId = `e2e-${randomBytes(6).toString("hex")}`;
-    const release = new ProductionReleaseFixture(config);
-    const candidateFixture = new OptionalDatabaseFixture(release, runId);
-    const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
-      config,
-      runId,
-      (id) => release.cleanupProject(id, world.cloudflare),
+// Each selectable test creates its own human, Project and App users. The full
+// lifecycle remains an explicit unfiltered test, never an environment shortcut.
+let unresolvedOwnership = false;
+async function authenticationJourney(scope: "login" | "lifecycle") {
+  if (unresolvedOwnership)
+    throw new Error(
+      "CLEANUP: previous App scenario ownership unresolved; refusing new fixture",
     );
-    const projects: { id: string; internalId: string }[] = [];
-    let creationUnknown = false;
-    let phase = "preflight";
-    let primary: unknown;
-    let cleanupFailures: unknown[] = [];
-    const secrets: string[] = [];
-    const consoleMessages: string[] = [];
-    const report = (value: string) => {
-      phase = value;
-      console.info(
-        "APP_AUTH_PHASE",
-        JSON.stringify({ runId, phase, projectId: projects[0]?.id }),
+  const runId = `e2e-${randomBytes(6).toString("hex")}`;
+  const release = new ProductionReleaseFixture(config);
+  const candidateFixture = new OptionalDatabaseFixture(release, runId);
+  const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
+    config,
+    runId,
+    (id) => release.cleanupProject(id, world.cloudflare),
+  );
+  const projects: { id: string; internalId: string }[] = [];
+  let creationUnknown = false;
+  let phase = "preflight";
+  let primary: unknown;
+  const cleanupFailures: unknown[] = [];
+  const secrets: string[] = [];
+  const isolatedContexts: import("@playwright/test").BrowserContext[] = [];
+  const consoleMessages: string[] = [];
+  const report = (value: string) => {
+    phase = value;
+    console.info(
+      "APP_AUTH_PHASE",
+      JSON.stringify({ runId, phase, projectId: projects[0]?.id }),
+    );
+  };
+  try {
+    await release.preflight();
+    const catalog = await release.db.query.projectTemplateVersions.findFirst({
+      where: eq(schema.projectTemplateVersions.id, APP_VERSION_ID),
+    });
+    expect(catalog?.sourceRef).toBe(APP_SOURCE_REF);
+    await world.cloudflare.verifyNativeTarget();
+    report("public fresh App create");
+    const oauth = await CloudOAuthFlow.create(
+      config.authUrl,
+      runId,
+      world.postgres,
+      (email) => {
+        world.userEmail = email;
+      },
+    );
+    world.workspaceId = (
+      await world.postgres.personalWorkspace(oauth.email)
+    ).internalId;
+    world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
+    const client = world.client;
+    expect(
+      (await client.listTools()).some((tool) => tool.name.includes("accounts")),
+    ).toBe(false);
+    creationUnknown = true;
+    const resource = ProjectResourceSchema.parse(
+      await client.callTool("projects.create", {
+        name: `Authentication ${runId}`,
+        template: "app",
+      }),
+    );
+    const project = {
+      id: resource.id,
+      internalId: parseId("project", resource.id),
+    };
+    projects.push(project);
+    creationUnknown = false;
+    world.projectId = project.internalId;
+    await release.recordProjects([project.internalId]);
+    const call = (name: string, args: Record<string, unknown> = {}) =>
+      client.callTool(name, { project_id: project.id, ...args });
+    const read = async (path: string) => {
+      const result = await call("workspace.read", { path });
+      if (typeof result.content !== "string")
+        throw new Error("PRODUCT: missing source");
+      return result.content;
+    };
+    const write = (path: string, content: string) =>
+      call("workspace.write", { path, content });
+    const production = async () =>
+      ProductionResourceSchema.parse(await call("production.inspect"));
+    const save = async () => {
+      await call("workspace.checkpoint", {
+        message: `App authentication ${runId}`,
+      });
+      const desired = (await production()).desired;
+      if (!desired)
+        throw new Error("PRODUCT: checkpoint did not request release");
+      return desired.id;
+    };
+    const waitRelease = async (id: string) => {
+      const inspect = async () =>
+        DeploymentResourceSchema.parse(
+          await call("deployments.inspect", { deployment_id: id }),
+        );
+      await expect
+        .poll(async () => (await inspect()).status, {
+          timeout: releaseMs,
+          interval: 1000,
+        })
+        .toMatch(/^(succeeded|failed|cancelled|superseded|reconciling)$/);
+      const result = await inspect();
+      expect(result.status).toBe("succeeded");
+      expect((await production()).current?.id).toBe(id);
+      return candidateFixture.candidate(
+        project.internalId,
+        parseId("deployment", id),
       );
     };
-    try {
-      await release.preflight();
-      const catalog = await release.db.query.projectTemplateVersions.findFirst({
-        where: eq(schema.projectTemplateVersions.id, APP_VERSION_ID),
-      });
-      expect(catalog?.sourceRef).toBe(APP_SOURCE_REF);
-      await world.cloudflare.verifyNativeTarget();
-      report("public fresh App create");
-      const oauth = await CloudOAuthFlow.create(
-        config.authUrl,
-        runId,
-        world.postgres,
-        (email) => {
-          world.userEmail = email;
-        },
-      );
-      world.workspaceId = (
-        await world.postgres.personalWorkspace(oauth.email)
-      ).internalId;
-      world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
-      const client = world.client;
+    report("dashboard passive Settings before compute/release");
+    const context = await world.browser.getContext();
+    context.setDefaultTimeout(60_000);
+    context.setDefaultNavigationTimeout(60_000);
+    const dash = await world.browser.newPage();
+    dash.on("console", (message) => {
+      if (consoleMessages.length < 100)
+        consoleMessages.push(message.text().slice(0, 1024));
+    });
+    await dash.goto(dashboard);
+    const human = oauth.identity();
+    await dash.getByLabel("Email", { exact: true }).fill(human.email);
+    await dash.getByLabel("Password", { exact: true }).fill(human.password);
+    await dash.getByRole("button", { name: "Login", exact: true }).click();
+    await browserExpect(
+      dash.getByRole("heading", { name: "Projects", exact: true }),
+    ).toBeVisible();
+    const settings = `${dashboard}/projects/${project.id}/settings`;
+    await dash.goto(settings);
+    await browserExpect(
+      dash.getByRole("heading", { name: "Database", exact: true }),
+    ).toBeVisible();
+    await browserExpect(
+      dash.getByRole("button", {
+        name: /Create first.*user|Reset first user password/,
+      }),
+    ).toHaveCount(0);
+    expect(
+      (await release.inventory(project.internalId)).databases,
+    ).toHaveLength(0);
+    report("fresh Working ordinary signup and public health");
+    const ensured = await call("workspace.ensure");
+    report("fresh Working exact retained source revision");
+    const git = await call("workspace.exec", {
+      argv: ["git", "rev-parse", "HEAD"],
+    });
+    expect(
+      typeof git.stdout === "string" && git.stdout.trim() === APP_INITIAL_SHA,
+    ).toBe(true);
+    expect(typeof ensured.preview_url).toBe("string");
+    const working = await world.browser.newPage();
+    report("fresh Working browser navigation");
+    await working.goto(String(ensured.preview_url), {
+      waitUntil: "domcontentloaded",
+      timeout: 60_000,
+    });
+    report("fresh Working ordinary signup and public health assertions");
+    await openSignup(working);
+    const workingOrigin = new URL(working.url()).origin;
+    for (const width of [1280, 375, 320]) {
+      await working.setViewportSize({ width, height: 812 });
       expect(
-        (await client.listTools()).some((tool) =>
-          tool.name.includes("accounts"),
+        await working.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
         ),
-      ).toBe(false);
-      creationUnknown = true;
-      const resource = ProjectResourceSchema.parse(
-        await client.callTool("projects.create", {
-          name: `Authentication ${runId}`,
-          template: "app",
-        }),
-      );
-      const project = {
-        id: resource.id,
-        internalId: parseId("project", resource.id),
-      };
-      projects.push(project);
-      creationUnknown = false;
-      world.projectId = project.internalId;
-      await release.recordProjects([project.internalId]);
-      const call = (name: string, args: Record<string, unknown> = {}) =>
-        client.callTool(name, { project_id: project.id, ...args });
-      const read = async (path: string) => {
-        const result = await call("workspace.read", { path });
-        if (typeof result.content !== "string")
-          throw new Error("PRODUCT: missing source");
-        return result.content;
-      };
-      const write = (path: string, content: string) =>
-        call("workspace.write", { path, content });
-      const production = async () =>
-        ProductionResourceSchema.parse(await call("production.inspect"));
-      const save = async () => {
-        await call("workspace.checkpoint", {
-          message: `App authentication ${runId}`,
-        });
-        const desired = (await production()).desired;
-        if (!desired)
-          throw new Error("PRODUCT: checkpoint did not request release");
-        return desired.id;
-      };
-      const waitRelease = async (id: string) => {
-        const inspect = async () =>
-          DeploymentResourceSchema.parse(
-            await call("deployments.inspect", { deployment_id: id }),
-          );
-        await expect
-          .poll(async () => (await inspect()).status, {
-            timeout: releaseMs,
-            interval: 1000,
-          })
-          .toMatch(/^(succeeded|failed|cancelled|superseded|reconciling)$/);
-        const result = await inspect();
-        expect(result.status).toBe("succeeded");
-        expect((await production()).current?.id).toBe(id);
-        return candidateFixture.candidate(
-          project.internalId,
-          parseId("deployment", id),
-        );
-      };
-      report("dashboard passive Settings before compute/release");
-      const context = await world.browser.getContext();
-      context.setDefaultTimeout(60_000);
-      context.setDefaultNavigationTimeout(60_000);
-      const dash = await world.browser.newPage();
-      dash.on("console", (message) => {
-        if (consoleMessages.length < 100)
-          consoleMessages.push(message.text().slice(0, 1024));
-      });
-      await dash.goto(dashboard);
-      const human = oauth.identity();
-      await dash.getByLabel("Email", { exact: true }).fill(human.email);
-      await dash.getByLabel("Password", { exact: true }).fill(human.password);
-      await dash.getByRole("button", { name: "Login", exact: true }).click();
-      await browserExpect(
-        dash.getByRole("heading", { name: "Projects", exact: true }),
-      ).toBeVisible();
-      const settings = `${dashboard}/projects/${project.id}/settings`;
-      await dash.goto(settings);
-      const workingRegion = dash.getByRole("region", {
-        name: "Working · Private",
-      });
-      const liveRegion = dash.getByRole("region", { name: "Live · Public" });
-      await browserExpect(
-        liveRegion.getByText("No Live app has been released yet."),
-      ).toBeVisible();
-      await browserExpect(
-        liveRegion.getByRole("button", { name: "Create first Live user" }),
-      ).toBeDisabled();
-      expect(
-        (await release.inventory(project.internalId)).databases,
-      ).toHaveLength(0);
-      report("fresh Working closed signup and public health");
-      const ensured = await call("workspace.ensure");
-      report("fresh Working exact retained source revision");
-      const git = await call("workspace.exec", {
-        argv: ["git", "rev-parse", "HEAD"],
-      });
-      expect(
-        typeof git.stdout === "string" && git.stdout.trim() === APP_INITIAL_SHA,
       ).toBe(true);
-      expect(typeof ensured.preview_url).toBe("string");
-      const working = await world.browser.newPage();
-      report("fresh Working browser navigation");
-      await working.goto(String(ensured.preview_url), {
+    }
+    const workingCredential = credential(`working-${runId}@example.invalid`);
+    secrets.push(workingCredential.password);
+    const workingUserId = await signup(working, workingCredential);
+    await cookieProof(working);
+    await logout(working);
+    const forged = await working.request.post(
+      `${workingOrigin}/api/auth/sign-in/email`,
+      {
+        headers: { Origin: "https://untrusted.example.invalid" },
+        data: {
+          email: workingCredential.email,
+          password: "invalid-fixture-password",
+        },
+      },
+    );
+    expect(forged.status()).toBe(403);
+    await forged.dispose();
+    await working.goto(
+      `${workingOrigin}/login?redirect=https%3A%2F%2Funtrusted.example.invalid`,
+      { waitUntil: "domcontentloaded" },
+    );
+    await login(working, workingCredential);
+    expect(new URL(working.url()).origin).toBe(workingOrigin);
+    expect(await sessionProof(working, workingCredential)).toBe(workingUserId);
+    await cookieProof(working);
+    const workingNote = `Working owned note ${runId}`;
+    await note(working, workingNote);
+    const verifyClosedSignup = async (
+      existing: Credential,
+      ownNote: string,
+      userId: string,
+    ) => {
+      report("Working disposable closed signup policy");
+      const policy = await read("src/shared/auth-policy.ts");
+      expect(policy.includes("PUBLIC_SIGNUP_ENABLED: boolean = true")).toBe(
+        true,
+      );
+      const fresh = await context.browser()?.newContext();
+      if (!fresh) throw new Error("FIXTURE: browser missing");
+      isolatedContexts.push(fresh);
+      const capability = (
+        await working.context().cookies(workingOrigin)
+      ).filter((cookie) => cookie.name === "__Host-ve_preview");
+      expect(capability).toHaveLength(1);
+      const privateHealth = await fresh.request.get(`${workingOrigin}/health`, {
+        timeout: 60_000,
+        maxRedirects: 0,
+      });
+      expect(privateHealth.status()).toBe(404);
+      await privateHealth.dispose();
+      await fresh.addCookies(capability);
+      await write(
+        "src/shared/auth-policy.ts",
+        policy.replace(
+          "PUBLIC_SIGNUP_ENABLED: boolean = true",
+          "PUBLIC_SIGNUP_ENABLED: boolean = false",
+        ),
+      );
+      await call("workspace.ensure");
+      // Checkpoint/source edits can restart Working compute. A fresh page
+      // observes the configured policy without relying on an old tab's HMR state.
+      const page = await fresh.newPage();
+      await page.goto(`${workingOrigin}/login`, {
         waitUntil: "domcontentloaded",
         timeout: 60_000,
       });
-      report("fresh Working closed signup and public health assertions");
-      await closed(working);
-      const workingOrigin = new URL(working.url()).origin;
-      report("dashboard Working account readiness after ensure");
-      await dash.reload();
+      await closed(page);
+      await login(page, existing);
+      expect(await sessionProof(page, existing)).toBe(userId);
       await browserExpect(
-        workingRegion.getByRole("button", { name: "Create first user" }),
-      ).toBeEnabled();
-      for (const width of [1280, 375, 320]) {
-        await dash.setViewportSize({ width, height: 812 });
-        expect(
-          await dash.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        ).toBe(true);
-        await working.setViewportSize({ width, height: 812 });
-        expect(
-          await working.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        ).toBe(true);
-      }
-      let workingEmail = `working-${runId}@example.invalid`;
-      const createUrl = `${dashboard}/api/projects/${project.id}/accounts/working/first-user`;
-      // Opening a dashboard tab broadcasts identity admission and deliberately
-      // clears credentials in existing tabs. Admit both tabs before generating
-      // either pending password, then race their real account writes.
-      const competitor = await world.browser.newPage();
-      await competitor.goto(settings);
-      const competitorRegion = competitor.getByRole("region", {
-        name: "Working · Private",
+        page.getByRole("listitem").filter({ hasText: ownNote }),
+      ).toBeVisible();
+      await fresh.close();
+      await write("src/shared/auth-policy.ts", policy);
+      await call("workspace.ensure");
+      // On an uncertain operation or failed assertion, discard this disposable
+      // Project through receipt cleanup; never issue speculative restoration.
+    };
+    if (scope === "login") {
+      await verifyClosedSignup(workingCredential, workingNote, workingUserId);
+      await privacy(working, secrets);
+      report("independent ordinary login passed");
+    } else {
+      report("Working ordinary second user in isolated context");
+      const isolated = await context.browser()?.newContext();
+      if (!isolated) throw new Error("FIXTURE: browser missing");
+      isolatedContexts.push(isolated);
+      const previewCookies = (
+        await working.context().cookies(workingOrigin)
+      ).filter((cookie) => cookie.name === "__Host-ve_preview");
+      expect(previewCookies).toHaveLength(1);
+      await isolated.addCookies(previewCookies);
+      const secondUser = await isolated.newPage();
+      await secondUser.goto(`${workingOrigin}/login`, {
+        waitUntil: "domcontentloaded",
+        timeout: 60_000,
       });
-      await competitorRegion
-        .getByRole("button", { name: "Create first user", exact: true })
-        .click();
-      await competitorRegion
-        .getByLabel("Name", { exact: true })
-        .fill("Competing first user");
-      const competitorEmail = `competitor-${runId}@example.invalid`;
-      await competitorRegion
-        .getByLabel("Email", { exact: true })
-        .fill(competitorEmail);
-      report("undelivered create and explicit exact-password retry");
-      const undelivered = await loseReply(dash, createUrl, false);
-      await workingRegion
-        .getByRole("button", { name: "Create first user", exact: true })
-        .click();
-      await workingRegion
-        .getByLabel("Name", { exact: true })
-        .fill("Working first user");
-      await workingRegion
-        .getByLabel("Email", { exact: true })
-        .fill(workingEmail);
-      await workingRegion
-        .getByRole("button", { name: "Create account", exact: true })
-        .click();
+      await openSignup(secondUser);
+      const secondCredential = credential(`second-${runId}@example.invalid`);
+      secrets.push(secondCredential.password);
+      const secondUserId = await signup(secondUser, secondCredential);
+      expect(secondUserId !== workingUserId).toBe(true);
       await browserExpect(
-        workingRegion.getByRole("button", { name: "Retry same credentials" }),
-      ).toBeVisible();
-      expect(undelivered.count()).toBe(1);
-      expect(undelivered.valid()).toBe(true);
-      await undelivered.remove();
-      report("concurrent different first users with committed response loss");
-      let arrivals = 0;
-      const barrier = async () => {
-        arrivals++;
-        await expect
-          .poll(() => arrivals, { timeout: 40_000, interval: 50 })
-          .toBe(2);
-      };
-      const delivered = await loseReply(dash, createUrl, true, barrier);
-      const competitorReply = await loseReply(
-        competitor,
-        createUrl,
-        true,
-        barrier,
-      );
-      await Promise.all([
-        workingRegion
-          .getByRole("button", { name: "Retry same credentials" })
-          .click(),
-        competitorRegion
-          .getByRole("button", { name: "Create account", exact: true })
-          .click(),
-      ]);
-      await browserExpect(
-        workingRegion.getByText(/Account status cannot confirm this password/),
-      ).toBeVisible();
-      await browserExpect(
-        competitorRegion.getByText(
-          /Account status cannot confirm this password/,
-        ),
-      ).toBeVisible();
-      expect(
-        [...delivered.statuses, ...competitorReply.statuses].filter(
-          (status) => status === 204,
-        ),
-      ).toHaveLength(1);
-      const primaryCredential = await credential(dash, "working", workingEmail);
-      const competitorCredential = await credential(
-        competitor,
-        "working",
-        competitorEmail,
-      );
-      secrets.push(primaryCredential.password, competitorCredential.password);
-      const workingCredential =
-        delivered.statuses[0] === 204
-          ? primaryCredential
-          : competitorCredential;
-      const rejectedCredential =
-        delivered.statuses[0] === 204
-          ? competitorCredential
-          : primaryCredential;
-      workingEmail = workingCredential.email;
-      await workingRegion
-        .getByRole("button", { name: "Check account status" })
-        .click();
-      expect(delivered.count()).toBe(1);
-      expect(delivered.valid()).toBe(true);
-      expect(competitorReply.valid()).toBe(true);
-      expect(competitorReply.count()).toBe(1);
-      await rejectedLogin(working, rejectedCredential);
-      const forged = await working.request.post(
-        `${workingOrigin}/api/auth/sign-in/email`,
-        {
-          headers: { Origin: "https://untrusted.example.invalid" },
-          data: { email: workingEmail, password: "invalid-fixture-password" },
-        },
-      );
-      expect(forged.status()).toBe(403);
-      await forged.dispose();
-      await working.goto(
-        `${workingOrigin}/login?redirect=https%3A%2F%2Funtrusted.example.invalid`,
-        { waitUntil: "domcontentloaded" },
-      );
-      await login(working, workingCredential);
-      expect(new URL(working.url()).origin).toBe(workingOrigin);
-      report("Working keyboard sign-in, cookie and origin proof");
-      await cookieProof(working);
-      await workingRegion
-        .getByRole("button", {
-          name: "I verified in the app; discard pending password",
-        })
-        .click();
-      await delivered.remove();
-      await competitorReply.remove();
-      await competitor.close();
-      await dash.reload();
-      await browserExpect(
-        workingRegion.getByText(`First account: ${workingEmail}`, {
-          exact: true,
-        }),
-      ).toBeVisible();
-      await browserExpect(workingRegion.locator("code")).toHaveCount(0);
-      report("Working reset: preserved session and new-login password proof");
-      const workingNote = `Working owned note ${runId}`;
-      await note(working, workingNote);
-      await workingRegion
-        .getByRole("button", { name: "Reset first user password" })
-        .click();
-      await workingRegion.getByRole("checkbox").check();
-      await workingRegion
-        .getByRole("button", { name: "Reset password", exact: true })
-        .click();
-      await browserExpect(
-        workingRegion.getByText(/Password reset\. Save this password/),
-      ).toBeVisible();
-      const resetWorking = await credential(dash, "working", workingEmail);
-      secrets.push(resetWorking.password);
-      expect(resetWorking.password !== workingCredential.password).toBe(true);
+        secondUser.getByRole("listitem").filter({ hasText: workingNote }),
+      ).toHaveCount(0);
+      const secondNote = `Second private ${runId}`;
+      await note(secondUser, secondNote);
+      const forgedOwnership = await secondUser.evaluate(async (userId) => {
+        const response = await fetch("/api/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: "forged owner", user_id: userId }),
+        });
+        return response.status;
+      }, workingUserId);
+      expect(forgedOwnership).toBe(400);
       await working.reload();
       await browserExpect(
-        working.getByRole("listitem").filter({ hasText: workingNote }),
-      ).toBeVisible();
-      await logout(working);
-      await rejectedLogin(working, workingCredential);
-      await login(working, resetWorking);
-      await workingRegion
-        .getByRole("button", { name: "Dismiss credentials" })
-        .click();
-      await privacy(dash, secrets);
+        working.getByRole("listitem").filter({ hasText: secondNote }),
+      ).toHaveCount(0);
       report("source+user+owned note checkpoint and physical replacement");
       const firstId = await save();
       const checkpoint = await world.postgres.currentDevelopmentCheckpoint(
         project.internalId,
       );
       expect(checkpoint.checkpoint.snapshotId !== null).toBe(true);
+      const savedPolicy = await read("src/shared/auth-policy.ts");
       await world.cloudflare.destroyPhysicalState(project.internalId);
-      await call("workspace.ensure");
-      await working.goto(String((await call("workspace.ensure")).preview_url), {
+      const recovered = await call("workspace.ensure");
+      await working.goto(String(recovered.preview_url), {
         waitUntil: "domcontentloaded",
         timeout: 60_000,
       });
@@ -588,15 +551,45 @@ describe("hosted authenticated App v1", () => {
           .getByRole("heading", { name: "Sign in", exact: true })
           .isVisible()
       )
-        await login(working, resetWorking);
+        await login(working, workingCredential);
       await browserExpect(
         working.getByRole("listitem").filter({ hasText: workingNote }),
       ).toBeVisible();
+      expect(await sessionProof(working, workingCredential)).toBe(
+        workingUserId,
+      );
+      const restoredGit = await call("workspace.exec", {
+        argv: ["git", "rev-parse", "HEAD"],
+      });
+      expect(
+        typeof restoredGit.stdout === "string" &&
+          restoredGit.stdout.trim() === checkpoint.source.commitSha,
+      ).toBe(true);
+      expect(await read("src/shared/auth-policy.ts")).toBe(savedPolicy);
+      await secondUser.reload();
+      if (
+        await secondUser
+          .getByRole("heading", { name: "Sign in", exact: true })
+          .isVisible()
+      )
+        await login(secondUser, secondCredential);
+      expect(await sessionProof(secondUser, secondCredential)).toBe(
+        secondUserId,
+      );
+      await browserExpect(
+        secondUser.getByRole("listitem").filter({ hasText: secondNote }),
+      ).toBeVisible();
+      await browserExpect(
+        secondUser.getByRole("listitem").filter({ hasText: workingNote }),
+      ).toHaveCount(0);
       report("first exact Live release and secret metadata");
       const first = await waitRelease(firstId);
       const liveUrl = (await production()).production_url;
       if (!liveUrl) throw new Error("PRODUCT: Live URL absent");
-      const live = await world.browser.newPage();
+      const liveContext = await context.browser()?.newContext();
+      if (!liveContext) throw new Error("FIXTURE: browser missing");
+      isolatedContexts.push(liveContext);
+      const live = await liveContext.newPage();
       await expect
         .poll(
           async () => {
@@ -614,8 +607,8 @@ describe("hosted authenticated App v1", () => {
         waitUntil: "domcontentloaded",
         timeout: 60_000,
       });
-      await closed(live);
-      await rejectedLogin(live, resetWorking);
+      await openSignup(live);
+      await rejectedLogin(live, workingCredential);
       const inspectBindings = async (candidate: typeof first) => {
         const response = (await release.request(
           `/workers/dispatch/namespaces/${candidate.namespace}/scripts/${candidate.scriptName}/settings`,
@@ -644,91 +637,28 @@ describe("hosted authenticated App v1", () => {
         ).toBe(false);
       };
       await inspectBindings(first);
-      report("dashboard separate Live first user and password");
-      await dash.reload();
-      await browserExpect(
-        liveRegion.getByRole("button", { name: "Create first Live user" }),
-      ).toBeEnabled();
-      const liveEmail = workingEmail;
-      await liveRegion
-        .getByRole("button", { name: "Create first Live user" })
-        .click();
-      await liveRegion
-        .getByLabel("Name", { exact: true })
-        .fill("Live first user");
-      await liveRegion.getByLabel("Email", { exact: true }).fill(liveEmail);
-      await liveRegion
-        .getByRole("button", { name: "Create account", exact: true })
-        .click();
-      await browserExpect(
-        liveRegion.getByText(/Account created\. Save this password/),
-      ).toBeVisible();
-      const liveCredential = await credential(dash, "live", liveEmail);
+      report("independent Live ordinary signup");
+      expect(first.databaseId).toBeTruthy();
+      const liveCredential = credential(`live-${runId}@example.invalid`);
       secrets.push(liveCredential.password);
-      expect(liveCredential.password !== resetWorking.password).toBe(true);
-      await dash
-        .context()
-        .grantPermissions(["clipboard-read", "clipboard-write"], {
-          origin: dashboard,
-        });
-      await liveRegion
-        .getByRole("button", { name: "Copy credentials" })
-        .click();
-      expect(
-        await dash.evaluate(
-          async (input) =>
-            (await navigator.clipboard.readText()) ===
-            `Email: ${input.email}\nPassword: ${input.password}`,
-          liveCredential,
-        ),
-      ).toBe(true);
-      await dash.evaluate(() => navigator.clipboard.writeText(""));
-      await login(live, liveCredential);
+      const liveUserId = await signup(live, liveCredential);
       await cookieProof(live);
+      expect(liveUserId !== workingUserId && liveUserId !== secondUserId).toBe(
+        true,
+      );
       await browserExpect(
         live.getByRole("listitem").filter({ hasText: workingNote }),
       ).toHaveCount(0);
+      await browserExpect(
+        live.getByRole("listitem").filter({ hasText: secondNote }),
+      ).toHaveCount(0);
       const liveNote = `Live owned note ${runId}`;
       await note(live, liveNote);
+      await logout(live);
+      await login(live, liveCredential);
       await browserExpect(
         working.getByRole("listitem").filter({ hasText: liveNote }),
       ).toHaveCount(0);
-      await liveRegion
-        .getByRole("button", { name: "Dismiss credentials" })
-        .click();
-      report("committed Live reset reply loss remains unknown");
-      const resetUrl = `${dashboard}/api/projects/${project.id}/accounts/live/reset-password`;
-      const lostReset = await loseReply(dash, resetUrl, true);
-      await liveRegion
-        .getByRole("button", { name: "Reset first user password" })
-        .click();
-      await liveRegion.getByRole("checkbox").check();
-      await liveRegion
-        .getByRole("button", { name: "Reset password", exact: true })
-        .click();
-      await browserExpect(
-        liveRegion.getByText(/Account status cannot confirm this password/),
-      ).toBeVisible();
-      const resetLive = await credential(dash, "live", liveEmail);
-      secrets.push(resetLive.password);
-      await liveRegion
-        .getByRole("button", { name: "Check account status" })
-        .click();
-      expect(lostReset.count()).toBe(1);
-      expect(lostReset.valid()).toBe(true);
-      await live.reload();
-      await browserExpect(
-        live.getByRole("listitem").filter({ hasText: liveNote }),
-      ).toBeVisible();
-      await logout(live);
-      await rejectedLogin(live, liveCredential);
-      await login(live, resetLive);
-      await liveRegion
-        .getByRole("button", {
-          name: "I verified in the app; discard pending password",
-        })
-        .click();
-      await lostReset.remove();
       report("code-only release keeps Live D1/session/users/note");
       const server = await read("src/server/index.ts");
       await write(
@@ -739,7 +669,10 @@ describe("hosted authenticated App v1", () => {
 app.use("*", async (c, next) => { await next(); c.header("X-Acceptance-Revision", "${runId}"); });`,
         ),
       );
+      expect(server.includes("app.onError(appErrorHandler);")).toBe(true);
       const second = await waitRelease(await save());
+      const secondCheckpoint =
+        await world.postgres.currentDevelopmentCheckpoint(project.internalId);
       expect(second.databaseId).toBe(first.databaseId);
       await inspectBindings(second);
       await expect
@@ -760,84 +693,78 @@ app.use("*", async (c, next) => { await next(); c.header("X-Acceptance-Revision"
         live.getByRole("listitem").filter({ hasText: liveNote }),
       ).toBeVisible();
       await logout(live);
-      await login(live, resetLive);
-      report("Working disposable source signup policy and two-user isolation");
-      const policy = await read("src/shared/auth-policy.ts");
-      expect(policy.includes("PUBLIC_SIGNUP_ENABLED: boolean = false")).toBe(
-        true,
-      );
-      await write(
-        "src/shared/auth-policy.ts",
-        policy.replace(
-          "PUBLIC_SIGNUP_ENABLED: boolean = false",
-          "PUBLIC_SIGNUP_ENABLED: boolean = true",
-        ),
-      );
-      await call("workspace.ensure");
-      // Another isolated browser context avoids inheriting Working's user cookie.
-      const isolated = await (await world.browser.getContext())
-        .browser()
-        ?.newContext();
-      if (!isolated) throw new Error("FIXTURE: browser missing");
-      try {
-        // Public preview capability grants Project preview access only; transfer
-        // the reserved preview cookie, never an application or human session.
-        const previewCookies = (
-          await working.context().cookies(workingOrigin)
-        ).filter((cookie) => cookie.name === "__Host-ve_preview");
-        expect(previewCookies).toHaveLength(1);
-        await isolated.addCookies(previewCookies);
-        const secondUser = await isolated.newPage();
-        await secondUser.goto(`${workingOrigin}/signup`, {
-          waitUntil: "domcontentloaded",
-          timeout: 60_000,
-        });
-        await browserExpect(
-          secondUser.getByRole("heading", {
-            name: "Create account",
-            exact: true,
-          }),
-        ).toBeVisible();
-        const secondPassword = await secondUser.evaluate(() => {
-          const bytes = crypto.getRandomValues(new Uint8Array(24));
-          return btoa(String.fromCharCode(...bytes))
-            .replaceAll("+", "-")
-            .replaceAll("/", "_");
-        });
-        secrets.push(secondPassword);
-        await secondUser
-          .getByLabel("Name", { exact: true })
-          .fill("Second user");
-        await secondUser
-          .getByLabel("Email", { exact: true })
-          .fill(`second-${runId}@example.invalid`);
-        await secondUser
-          .getByLabel("Password", { exact: true })
-          .fill(secondPassword);
-        await secondUser
-          .getByLabel("Confirm password", { exact: true })
-          .fill(secondPassword);
-        await secondUser
-          .getByRole("button", { name: "Create account", exact: true })
-          .click();
-        await browserExpect(
-          secondUser.getByRole("heading", { name: "Notes", exact: true }),
-        ).toBeVisible();
-        await browserExpect(
-          secondUser.getByRole("listitem").filter({ hasText: workingNote }),
-        ).toHaveCount(0);
-        await note(secondUser, `Second private ${runId}`);
-        await working.reload();
-        await browserExpect(
-          working
-            .getByRole("listitem")
-            .filter({ hasText: `Second private ${runId}` }),
-        ).toHaveCount(0);
-      } finally {
-        await isolated.close();
-        await write("src/shared/auth-policy.ts", policy);
-        await call("workspace.ensure");
+      await login(live, liveCredential);
+      expect(await sessionProof(live, liveCredential)).toBe(liveUserId);
+      await verifyClosedSignup(secondCredential, secondNote, secondUserId);
+      report("retired dashboard and Platform endpoints");
+      for (const origin of [dashboard, config.platformUrl]) {
+        const base =
+          origin === dashboard ? "/api/projects" : "/v1/control-panel/projects";
+        for (const target of ["working", "live"]) {
+          for (const suffix of ["", "/first-user", "/reset-password"]) {
+            const response = await dash.request.fetch(
+              `${origin}${base}/${project.id}/accounts/${target}${suffix}`,
+              {
+                method: suffix ? "POST" : "GET",
+                ...(suffix
+                  ? {
+                      data: {
+                        email: "retired-route@example.invalid",
+                        password: "retired-route-fixture-password",
+                        expected_version: 0,
+                      },
+                    }
+                  : {}),
+                maxRedirects: 0,
+              },
+            );
+            expect(response.status()).toBe(404);
+            expect(response.headers()["set-cookie"]).toBeUndefined();
+            expect(response.headers().location).toBeUndefined();
+            const body = await response.text();
+            expect(
+              secrets.every((value) => !body.includes(value)) &&
+                !body.includes("retired-route-fixture-password"),
+            ).toBe(true);
+            if (origin === config.platformUrl)
+              expect(JSON.parse(body)).toMatchObject({
+                code: "request.not_found",
+                retry: "never",
+              });
+            await response.dispose();
+          }
+        }
       }
+      for (const page of [working, live]) {
+        for (const suffix of ["first-user", "status", "reset"]) {
+          const status = await page.evaluate(
+            async (path) =>
+              (
+                await fetch(`/api/internal/accounts/${path}`, {
+                  method: path === "status" ? "GET" : "POST",
+                  headers: { "Content-Type": "application/json" },
+                  ...(path === "status" ? {} : { body: "{}" }),
+                })
+              ).status,
+            suffix,
+          );
+          expect(status).toBe(404);
+        }
+      }
+      await dash.goto(`${dashboard}/account/security`);
+      await browserExpect(
+        dash.getByLabel("Current password", { exact: true }),
+      ).toBeVisible();
+      await dash.goto(settings);
+      await browserExpect(
+        dash.getByRole("heading", { name: "Database", exact: true }),
+      ).toBeVisible();
+      expect(await sessionProof(working, workingCredential)).toBe(
+        workingUserId,
+      );
+      expect(await sessionProof(live, liveCredential)).toBe(liveUserId);
+      await privacy(working, secrets);
+      await privacy(live, secrets);
       await privacy(dash, secrets);
       expect(
         consoleMessages.every((message) =>
@@ -854,38 +781,59 @@ app.use("*", async (c, next) => { await next(); c.header("X-Acceptance-Revision"
           runId,
           projectId: project.id,
           deploymentId: second.deploymentId,
+          sourceRef: APP_SOURCE_REF,
+          firstDeploymentId: first.deploymentId,
+          firstCheckpointId: checkpoint.checkpoint.id,
+          firstSourceSha: checkpoint.source.commitSha,
+          secondCheckpointId: secondCheckpoint.checkpoint.id,
+          secondSourceSha: secondCheckpoint.source.commitSha,
+          databaseId: second.databaseId,
           passed: true,
         }),
       );
-    } catch (error) {
-      primary = error;
-      console.error(
-        "APP_AUTH_FAILURE",
-        JSON.stringify({
-          runId,
-          phase,
-          projectId: projects[0]?.id,
-          ...failureEvidence(error),
-        }),
-      );
-    } finally {
-      cleanupFailures = await cleanupAcceptance(
-        world,
-        release,
-        projects,
-        creationUnknown,
-      );
     }
-    if (cleanupFailures.length)
-      throw new AggregateError(
-        cleanupFailures,
-        "CLEANUP: App authentication ownership unresolved",
-      );
-    // Suppress Playwright/Vitest raw error rendering: it may include credentials
-    // in locator call logs or comparisons. Only fixed phase/IDs go to diagnostics.
-    if (primary)
-      throw new Error(
-        `APP_AUTH: failed at ${phase}; private error details withheld`,
-      );
-  });
+  } catch (error) {
+    primary = error;
+    console.error(
+      "APP_AUTH_FAILURE",
+      JSON.stringify({
+        runId,
+        phase,
+        projectId: projects[0]?.id,
+        ...failureEvidence(error),
+      }),
+    );
+  } finally {
+    for (const isolated of isolatedContexts) {
+      try {
+        await isolated.close();
+      } catch {
+        cleanupFailures.push(
+          new Error("CLEANUP: isolated App context unresolved"),
+        );
+      }
+    }
+    cleanupFailures.push(
+      ...(await cleanupAcceptance(world, release, projects, creationUnknown)),
+    );
+  }
+  if (cleanupFailures.length) {
+    unresolvedOwnership = true;
+    throw new AggregateError(
+      cleanupFailures,
+      "CLEANUP: App authentication ownership unresolved",
+    );
+  }
+  // Suppress Playwright/Vitest raw error rendering: it may include credentials
+  // in locator call logs or comparisons. Only fixed phase/IDs go to diagnostics.
+  if (primary)
+    throw new Error(
+      `APP_AUTH: failed at ${phase}; private error details withheld`,
+    );
+}
+describe("hosted authenticated App v1", () => {
+  it("proves ordinary signup and keyboard login independently", () =>
+    authenticationJourney("login"));
+  it("proves App-owned Working/Live isolation, recovery and release continuity", () =>
+    authenticationJourney("lifecycle"));
 });

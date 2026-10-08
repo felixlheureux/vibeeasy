@@ -2,9 +2,33 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Status:** In progress — Tasks 303–306 complete on 2026-10-07; Task 307 historical/reset and Task 308 cancelled. Next executable Task 314 (plan 313). Task 304 closed by human acceptance of focused proofs with aggregate native gate waived. Remaining children and acceptance are open.
+**Status:** Complete for the current App-owned scope on 2026-10-08 — runtime/source foundations, Tasks 347–350 and revised [310](310-app-authentication-acceptance.md#final-acceptance-evidence--2026-10-08) passed. [346](346-app-owned-authentication-simplification-plan.md) supersedes the historical managed-first-user scope below. Task 311 follows. Historical waived gates remain waived, not retroactive passes.
 
 **Priority:** P0
+
+## Current product contract
+
+New App v1 Projects use ordinary application-owned Better Auth signup/login,
+logout and protected per-user Notes. Signup is enabled by default; first
+registration grants no privileged role, Project ownership or verified-email
+claim. Source can close future signup while retaining existing users' signin.
+VibeEasy retains runtime binding/secret/origin isolation, exact source/D1 recovery
+and Live releases. Dashboard/Platform App-user creation/reset and internal
+privileged provisioning are retired, with deployed absence proof owned by 310.
+
+Tasks 347–350 implemented and published this scope. Task 310 proved Working ordinary
+signup/signin, two-user isolation, physical source/D1 recovery, independent Live
+registration and compatible release continuity with exact cleanup. Task 350's
+explicit development-only v1 replacement/old-Project cleanup authorization does
+not authorize broad resets in acceptance. Existing completed child evidence and
+waived gates remain historical facts, never retroactive passes.
+
+## Historical managed-account plan — superseded by 346
+
+The remainder records the original plan and earlier blocker history. Its closed
+signup, singleton first-user, dashboard password protocol and sequence are not
+current implementation instructions. Use the current contract above, 346 and
+revised 310 for remaining work.
 
 ## Outcome
 

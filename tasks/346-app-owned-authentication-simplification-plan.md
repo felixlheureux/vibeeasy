@@ -1,11 +1,11 @@
 # Task 346 — Simplify Beta Authentication to an App-Owned Building Block
 
 **Type:** Parent Plan — assign one child, not this file as a large implementation.
-**Status:** Queued by human direction on 2026-10-08; execute before resuming Task 310.
+**Status:** Complete 2026-10-08 — children 347–350 and revised Task 310 passed; exact acceptance cleanup verified.
 **Priority:** P0 auth prerequisite; preserve unrelated in-flight work and the separate testing-performance queue.
 **Parent:** [278 — App Authentication](278-app-authentication-recipe.md).
 **Inspected baseline:** `main` at `81fb8dac77e4a8c158c74d9ca15acf67b7589483`.
-**First executable:** [347](347-app-owned-better-auth-source.md).
+**Next auth executable:** [311](311-database-capability-recipe-standard.md).
 **Final acceptance:** revised [310](310-app-authentication-acceptance.md), after children 347–350.
 
 ## Human decision — supersedes managed first-user product scope
@@ -96,3 +96,7 @@ Docs/queue/future recipe alignment:
 Debug residues removed / retained with owner / unresolved:
 Remaining narrow follow-ups:
 ```
+
+## Parent closure — 2026-10-08
+
+[Task 310 final evidence](310-app-authentication-acceptance.md#final-acceptance-evidence--2026-10-08) closes the current scope: fresh 27-task/1,776-test deterministic gate, complete two-test hosted file, ordinary signup/login, two-user isolation, populated physical source/D1 recovery, independent Live registration and two-release continuity, closed-policy and deployed retirement checks, exact cleanup. Tasks 347–350 retain their source/publication/old-resource evidence. Root/target secrets were not rotated and no existing customer policy/data was rewritten by acceptance. Original historical waived gates remain labelled as waived. No task-owned provider/debug residue remains. Task 311 follows; optional capability decisions and unrelated performance/cloud work retain their independent scopes.

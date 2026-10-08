@@ -662,7 +662,7 @@ confirmed active deployment and its owned immutable candidate.
 
 ## Hosted authenticated App acceptance
 
-[Task 310](../tasks/310-app-authentication-acceptance.md) owns adapting and running
+[Task 310](../tasks/310-app-authentication-acceptance.md) owns running
 `tests/cloud/app-authentication.cloud.test.ts` against Task 350's published App v1
 and matching development Platform/dashboard revisions. The old dashboard
 credential loop is historical and must not be run. New App users register through
