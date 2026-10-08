@@ -1,6 +1,6 @@
 # Task 319 — Resolve Fresh App Cold-Start Acceptance Blocker
 
-**Status:** In progress — cache/readiness correction passed cold startup; human-authorized additional timeout/CPU headroom and hosted preview verification are underway.
+**Status:** In progress — fresh hosted App startup passed after publication; full Task 310 recovery/Live proof remains pending.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 **Evidence:** [310 — App Authentication Working/Live Acceptance](310-app-authentication-acceptance.md#execution-evidence--2026-10-07)

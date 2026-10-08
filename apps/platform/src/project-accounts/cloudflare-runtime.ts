@@ -34,24 +34,31 @@ async function reply(pending: Promise<Response>, signal: AbortSignal) {
       signal,
     );
     try {
+      if (response.status !== 200)
+        throw new Error(`accounts_response_http_${response.status}`);
       if (
-        response.status !== 200 ||
         response.headers.get("content-type")?.split(";", 1)[0]?.trim() !==
-          "application/json"
+        "application/json"
       )
-        throw new Error("Account response unavailable");
+        throw new Error("accounts_response_content_type");
       const bytes = await publicationBytes(
         response.body,
         ACCOUNT_WIRE_BYTES,
         signal,
       );
-      return AppAccountReplySchema.parse(
-        JSON.parse(
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(
           new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
             bytes,
           ),
-        ),
-      );
+        );
+      } catch {
+        throw new Error("accounts_response_decode");
+      }
+      const result = AppAccountReplySchema.safeParse(parsed);
+      if (!result.success) throw new Error("accounts_response_schema");
+      return result.data;
     } finally {
       void response.body?.cancel().catch(() => {});
     }

@@ -42,6 +42,32 @@ const INSPECT_SQL = `
   input.on('error', () => process.exit(1));
   input.on('end', () => process.stdout.write(JSON.stringify({ sizeBytes: stat.size, sha256: hash.digest('hex') })));
 `;
+const COMBINE_EXPORT = `
+  const fs = require('node:fs');
+  const { pipeline } = require('node:stream/promises');
+  const { Readable } = require('node:stream');
+  const { unstable_splitSqlQuery } = require('/workspace/project/node_modules/wrangler');
+  const [schema, data, target, maximum] = process.argv.slice(1);
+  const sizes = [schema, data].map(file => {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile()) throw Error('snapshot_export_file_invalid');
+    return stat.size;
+  });
+  if (sizes[0] + sizes[1] + 1 > Number(maximum)) throw Error('snapshot_export_size_invalid');
+  const statements = unstable_splitSqlQuery(fs.readFileSync(schema, 'utf8'));
+  const late = statement => /^CREATE\\s+(?:TRIGGER|VIEW)\\b/i.test(statement);
+  const early = statements.filter(statement => !late(statement)).join(';\\n') + ';\\n';
+  const deferred = '\\n' + statements.filter(late).join(';\\n') + ';\\n';
+  if (Buffer.byteLength(early) + sizes[1] + Buffer.byteLength(deferred) > Number(maximum)) throw Error('snapshot_export_size_invalid');
+  (async () => {
+    const output = fs.createWriteStream(target, { flags: 'wx', mode: 0o600 });
+    try {
+      await pipeline(Readable.from([early]), output, { end: false });
+      await pipeline(fs.createReadStream(data), output, { end: false });
+      await pipeline(Readable.from([deferred]), output);
+    } catch (error) { output.destroy(); throw error; }
+  })().catch(() => process.exit(1));
+`;
 const CLEANUP_CONTEXT = `
   const fs = require('node:fs');
   const path = require('node:path');
@@ -251,33 +277,68 @@ export class SandboxDevelopmentDbSnapshotRuntime
         });
       }
       deadline?.ensureHeadroom();
-      const result = await runCommand(
+      // Preserve provider data SQL; create every table before data insertion.
+      // The checkpoint holds writer quiescence across both export commands.
+      for (const [flag, name] of [
+        ["--no-data", "schema.sql"],
+        ["--no-schema", "data.sql"],
+      ] as const) {
+        const result = await runCommand(
+          sandbox,
+          [
+            "pnpm",
+            "exec",
+            "wrangler",
+            "d1",
+            "export",
+            "DB",
+            "--local",
+            `--config=${dir}/wrangler.jsonc`,
+            flag,
+            `--output=${dir}/${name}`,
+          ],
+          {
+            cwd: PROJECT_DIR,
+            env: { CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
+            timeoutMs:
+              deadline?.remainingMs(
+                this.config.snapshots.snapshotExportTimeoutMs,
+              ) ?? this.config.snapshots.snapshotExportTimeoutMs,
+            deadline,
+            maxOutputBytes: 256,
+          },
+        );
+        requireCommandCompletion(result);
+        if (result.exit_code !== 0)
+          throw failure("workspace.unavailable", "snapshot_export_failed");
+      }
+      const combined = await runCommand(
         sandbox,
         [
-          "pnpm",
-          "exec",
-          "wrangler",
-          "d1",
-          "export",
-          "DB",
-          "--local",
-          `--config=${dir}/wrangler.jsonc`,
-          `--output=${path}`,
+          "node",
+          "-e",
+          COMBINE_EXPORT,
+          `${dir}/schema.sql`,
+          `${dir}/data.sql`,
+          path,
+          String(maxBytes),
         ],
         {
           cwd: PROJECT_DIR,
-          env: { CI: "true", CLOUDFLARE_SEND_METRICS: "false" },
+          deadline,
           timeoutMs:
             deadline?.remainingMs(
               this.config.snapshots.snapshotExportTimeoutMs,
             ) ?? this.config.snapshots.snapshotExportTimeoutMs,
-          deadline,
-          maxOutputBytes: 256,
+          maxOutputBytes: 128,
         },
       );
-      requireCommandCompletion(result);
-      if (result.exit_code !== 0)
-        throw failure("workspace.unavailable", "snapshot_export_failed");
+      requireCommandCompletion(combined);
+      if (combined.exit_code !== 0)
+        throw failure(
+          "workspace.unavailable",
+          "snapshot_export_combine_failed",
+        );
       const expected = await this.inspect(sandbox, path, maxBytes, deadline);
       deadline?.ensureHeadroom();
       const file = await sandbox.readArtifact(

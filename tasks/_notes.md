@@ -38,3 +38,5 @@ No tests have been removed by this planning change. The full gate, fresh accepta
 trust-boundary proofs and coverage policies remain intact. Resume the existing
 product queue after this workstream; this request does not approve blocked Task 320
 or other unrelated product changes.
+
+Change logo icon and favicon for the new V.

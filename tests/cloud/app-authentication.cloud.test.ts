@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { setTimeout as waitForRetryAfter } from "node:timers/promises";
 import { type Page, expect as playwrightExpect } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
@@ -25,7 +26,8 @@ import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
 
 const config = cloudTestConfig();
 const dashboard = getEnvironmentConfig("development").dashboardUrl;
-const browserExpect = playwrightExpect.configure({ timeout: 35_000 });
+const browserTimeoutMs = 35_000;
+const browserExpect = playwrightExpect.configure({ timeout: browserTimeoutMs });
 const releaseMs = 630_000;
 const convergenceMs = 150_000;
 
@@ -48,13 +50,51 @@ async function credential(
   ).toBe(true);
   return { email, password: password ?? "" };
 }
+// A 429 is a known pre-auth rejection, never an uncertain credential mutation.
+// Simulate one explicit user resubmission after the provider-declared backoff.
+async function submitSignIn(page: Page, keyboard: boolean) {
+  const submit = async () => {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).origin === new URL(page.url()).origin &&
+          new URL(response.url()).pathname === "/api/auth/sign-in/email" &&
+          response.request().method() === "POST",
+        { timeout: browserTimeoutMs },
+      ),
+      keyboard
+        ? page.getByLabel("Password", { exact: true }).press("Enter")
+        : page.getByRole("button", { name: "Sign in", exact: true }).click(),
+    ]);
+    return response;
+  };
+  let response = await submit();
+  if (response.status() === 429) {
+    const retryAfter = Number(response.headers()["retry-after"]);
+    // Pinned Better Auth's sign-in rule is three requests per ten seconds.
+    expect(
+      Number.isSafeInteger(retryAfter) && retryAfter > 0 && retryAfter <= 10,
+    ).toBe(true);
+    await browserExpect(page.getByRole("alert")).toHaveText(
+      "Too many attempts. Try again later.",
+    );
+    console.info(
+      "APP_AUTH_RATE_LIMIT",
+      JSON.stringify({ status: 429, retryAfter }),
+    );
+    // This is protocol backoff from an observed response, not a readiness sleep.
+    await waitForRetryAfter(retryAfter * 1000);
+    response = await submit();
+  }
+  return response.status();
+}
 async function login(page: Page, input: Credential) {
   await browserExpect(
     page.getByRole("heading", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(input.email);
   await page.getByLabel("Password", { exact: true }).fill(input.password);
-  await page.getByLabel("Password", { exact: true }).press("Enter");
+  expect(await submitSignIn(page, true)).toBe(200);
   await browserExpect(
     page.getByRole("heading", { name: "Notes", exact: true }),
   ).toBeVisible();
@@ -62,7 +102,7 @@ async function login(page: Page, input: Credential) {
 async function rejectedLogin(page: Page, input: Credential) {
   await page.getByLabel("Email", { exact: true }).fill(input.email);
   await page.getByLabel("Password", { exact: true }).fill(input.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  expect(await submitSignIn(page, false)).toBe(401);
   await browserExpect(page.getByRole("alert")).toHaveText(
     "Email or password is incorrect.",
   );
@@ -179,8 +219,20 @@ async function loseReply(
           await response.dispose();
         }
       }
-    } catch {
+    } catch (error) {
       valid = false;
+      console.info(
+        "APP_FAULT_INJECTION_DIAGNOSTIC",
+        JSON.stringify({
+          statuses,
+          transport:
+            error instanceof Error && /ECONNRESET/.test(error.message)
+              ? "ECONNRESET"
+              : error instanceof Error && /Timeout|timeout/.test(error.message)
+                ? "timeout"
+                : "request_failed",
+        }),
+      );
     } finally {
       try {
         await route.abort("failed");
@@ -336,6 +388,7 @@ describe("hosted authenticated App v1", () => {
       ).toHaveLength(0);
       report("fresh Working closed signup and public health");
       const ensured = await call("workspace.ensure");
+      report("fresh Working exact retained source revision");
       const git = await call("workspace.exec", {
         argv: ["git", "rev-parse", "HEAD"],
       });
@@ -344,12 +397,15 @@ describe("hosted authenticated App v1", () => {
       ).toBe(true);
       expect(typeof ensured.preview_url).toBe("string");
       const working = await world.browser.newPage();
+      report("fresh Working browser navigation");
       await working.goto(String(ensured.preview_url), {
         waitUntil: "domcontentloaded",
         timeout: 60_000,
       });
+      report("fresh Working closed signup and public health assertions");
       await closed(working);
       const workingOrigin = new URL(working.url()).origin;
+      report("dashboard Working account readiness after ensure");
       await dash.reload();
       await browserExpect(
         workingRegion.getByRole("button", { name: "Create first user" }),
@@ -671,6 +727,11 @@ describe("hosted authenticated App v1", () => {
         .getByRole("button", { name: "Check account status" })
         .click();
       expect(lostReset.count()).toBe(1);
+      if (!lostReset.valid())
+        console.info(
+          "APP_RESET_ACK_DIAGNOSTIC",
+          JSON.stringify({ statuses: lostReset.statuses }),
+        );
       expect(lostReset.valid()).toBe(true);
       await live.reload();
       await browserExpect(
@@ -740,7 +801,8 @@ app.use("*", async (c, next) => { await next(); c.header("X-Acceptance-Revision"
         // the reserved preview cookie, never an application or human session.
         const previewCookies = (
           await working.context().cookies(workingOrigin)
-        ).filter((cookie) => !cookie.name.includes("better-auth"));
+        ).filter((cookie) => cookie.name === "__Host-ve_preview");
+        expect(previewCookies).toHaveLength(1);
         await isolated.addCookies(previewCookies);
         const secondUser = await isolated.newPage();
         await secondUser.goto(`${workingOrigin}/signup`, {

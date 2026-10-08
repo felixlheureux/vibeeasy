@@ -172,7 +172,6 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
       .update(schema.deployments)
       .set({
         status: "succeeded",
-        workerName: (await f.candidate())?.scriptName,
       })
       .where(eq(schema.deployments.id, f.deploymentId));
     await f.db
@@ -227,7 +226,6 @@ describe("Project Accounts with real PostgreSQL authorization and current releas
       .update(schema.deployments)
       .set({
         status: "succeeded",
-        workerName: (await f.candidate())?.scriptName,
       })
       .where(eq(schema.deployments.id, f.deploymentId));
     await f.db

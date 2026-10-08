@@ -1,6 +1,8 @@
 import { createDatabaseScope } from "../database-scope.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import { VibeEasyError } from "../errors.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
+import { requestTelemetry } from "../observability.js";
 import { getProjectSandbox } from "../sandbox/runtime.js";
 import { CloudflareAccountRuntime } from "./cloudflare-runtime.js";
 import { ProjectAccountsService } from "./service.js";
@@ -39,5 +41,22 @@ export function createProjectAccountsService(
       retain,
     ),
     signal,
+    (phase, error, projectId) => {
+      const classified =
+        error instanceof Error &&
+        /^accounts_response_(?:http_[0-9]{3}|content_type|decode|schema)$/.test(
+          error.message,
+        )
+          ? error.message
+          : `accounts_${phase}_failed`;
+      requestTelemetry(env)
+        .child({ project_id: projectId })
+        .capture(
+          new VibeEasyError("workspace.unavailable", {
+            cause: new Error(classified),
+            diagnostic: { phase: `project_accounts.${phase}` },
+          }),
+        );
+    },
   );
 }

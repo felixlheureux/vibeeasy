@@ -11,6 +11,8 @@ import { R2DevelopmentDbSnapshotStore } from "../../../src/development-db-snapsh
 import { accountRequest } from "../../../src/project-accounts/protocol.js";
 import { deriveGeneratedAppAuthSecret } from "../../../src/projects/generated-app-auth-secret.js";
 import {
+  APP_SOURCE_REF,
+  APP_VERSION_ID,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
   STARTER_SOURCE_REF,
@@ -38,9 +40,13 @@ import {
 import { nativePhase } from "./phase-fixture.js";
 
 describe("native starter D1 snapshot integration", () => {
-  it.each([false, true])(
-    "manual checkpoint recovers exact saved source and optional D1 after physical retirement (DB=%s)",
-    async (databaseUsed) => {
+  it.each([
+    { databaseUsed: false, authenticated: false },
+    { databaseUsed: true, authenticated: false },
+    { databaseUsed: true, authenticated: true },
+  ])(
+    "manual checkpoint recovers exact saved source and optional D1 after physical retirement (DB=$databaseUsed, App=$authenticated)",
+    async ({ databaseUsed, authenticated }) => {
       const id = newUuidV7();
       await leasedNativeSandbox(id);
       const resolve = () => currentNativeSandbox(id);
@@ -49,14 +55,18 @@ describe("native starter D1 snapshot integration", () => {
       const source = {
         branch: "vibeeasy/dev",
         databaseEnabled: databaseUsed,
-        accountsEnabled: false,
+        accountsEnabled: authenticated,
         template: {
-          versionId: databaseUsed
-            ? STARTER_VERSION_ID
-            : SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-          sourceRef: databaseUsed
-            ? STARTER_SOURCE_REF
-            : SOURCE_ONLY_ACCEPTANCE_REF,
+          versionId: authenticated
+            ? APP_VERSION_ID
+            : databaseUsed
+              ? STARTER_VERSION_ID
+              : SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+          sourceRef: authenticated
+            ? APP_SOURCE_REF
+            : databaseUsed
+              ? STARTER_SOURCE_REF
+              : SOURCE_ONLY_ACCEPTANCE_REF,
           bootstrapAllowed: true,
         },
       };
@@ -93,7 +103,11 @@ describe("native starter D1 snapshot integration", () => {
           new TextEncoder().encode("saved source"),
           deadline.deadlineMs,
         );
-        if (databaseUsed)
+        if (authenticated) {
+          await sql(
+            "INSERT INTO user (id,name,email,created_at,updated_at) VALUES ('fixture-user','Fixture','fixture@example.invalid',1,1); INSERT INTO account (id,account_id,provider_id,user_id,password,created_at,updated_at) VALUES ('fixture-account','fixture-user','credential','fixture-user','synthetic-hash',1,1); INSERT INTO session (id,expires_at,token,created_at,updated_at,user_id) VALUES ('fixture-session',9999999999999,'synthetic-token',1,1,'fixture-user'); CREATE TABLE note_audit (text TEXT NOT NULL); CREATE TRIGGER note_written AFTER INSERT ON notes BEGIN INSERT INTO note_audit (text) VALUES (NEW.text); END; INSERT INTO notes (user_id,text) VALUES ('fixture-user','saved row')",
+          );
+        } else if (databaseUsed)
           await sql("INSERT INTO notes (text) VALUES ('saved row')");
         const warm = await manager.prepareLocalCheckpoint(
           resolve(),
@@ -137,7 +151,11 @@ describe("native starter D1 snapshot integration", () => {
           } finally {
             await artifact.cleanup();
           }
-          await sql("INSERT INTO notes (text) VALUES ('discard row')");
+          await sql(
+            authenticated
+              ? "INSERT INTO notes (user_id,text) VALUES ('fixture-user','discard row')"
+              : "INSERT INTO notes (text) VALUES ('discard row')",
+          );
         }
         await resolve().writeSource(
           `${PROJECT_DIR}/retained.txt`,
@@ -195,6 +213,15 @@ describe("native starter D1 snapshot integration", () => {
           const rows = await sql("SELECT text FROM notes ORDER BY id");
           expect(rows.stdout).toContain("saved row");
           expect(rows.stdout).not.toContain("discard row");
+          if (authenticated) {
+            const identity = await sql(
+              "SELECT (SELECT count(*) FROM user) AS users, (SELECT count(*) FROM account WHERE user_id='fixture-user' AND password='synthetic-hash') AS accounts, (SELECT count(*) FROM session WHERE user_id='fixture-user' AND token='synthetic-token') AS sessions, (SELECT count(*) FROM note_audit) AS audits",
+            );
+            expect(identity.stdout).toContain('"users": 1');
+            expect(identity.stdout).toContain('"accounts": 1');
+            expect(identity.stdout).toContain('"sessions": 1');
+            expect(identity.stdout).toContain('"audits": 1');
+          }
         }
       } finally {
         if (sourceKey) await env.DEVELOPMENT_SOURCE_BACKUPS.delete(sourceKey);

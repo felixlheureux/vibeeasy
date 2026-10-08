@@ -645,6 +645,11 @@ Activation tests use real PostgreSQL for durable intent, desired/cancel fences, 
 
 Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; active ACM coverage includes both apps and preview wildcards. `deploy:development` publishes Auth → Platform → Dispatch → preview ingress and dashboard; `--platform-only` publishes Platform → Dispatch → preview ingress. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
 
+Migration `0019_slimy_marrow` removes the unused `deployments.worker_name` column.
+Publish the Platform version that no longer selects this column before applying
+the migration to an existing hosted database. Live account selection uses the
+confirmed active deployment and its owned immutable candidate.
+
 ## Hosted authenticated App acceptance
 
 Run `corepack pnpm test:cloud tests/cloud/app-authentication.cloud.test.ts --silent=false --reporter=verbose`

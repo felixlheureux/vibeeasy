@@ -598,7 +598,7 @@ it.each(["modern", "legacy"] as const)(
       expect(invalid.isError).toBe(true);
       const restRetry = await app.request(
         `${path}/retry`,
-        { method: "POST" },
+        { method: "POST", body: "" },
         env,
       );
       expect(restRetry.status).toBe(200);
@@ -610,7 +610,7 @@ it.each(["modern", "legacy"] as const)(
       expect(f.control.restartFrom).toHaveBeenCalledTimes(1);
       const restCancel = await app.request(
         `${path}/cancel`,
-        { method: "POST" },
+        { method: "POST", body: "" },
         env,
       );
       expect(restCancel.status).toBe(200);

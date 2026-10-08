@@ -1075,6 +1075,13 @@ Dashboard Accounts UI tests prove shared-schema rejection before POST, single pe
 
 ## Hosted authenticated App acceptance
 
+The sign-in helper checks the actual HTTP outcome. An observed 429 must render
+the rate-limit message and supply a valid `Retry-After` within the pinned ten-second
+sign-in window; only then does the harness wait that declared backoff and simulate
+one explicit resubmission. A second rejection fails. No credentials are logged,
+and no other rejection, timeout or unknown mutation is replayed. App rate limiting
+and all readiness/assertion deadlines remain enabled and unchanged.
+
 Run `corepack pnpm test:cloud tests/cloud/app-authentication.cloud.test.ts --silent=false --reporter=verbose`
 after matching development Platform/dashboard publication and the App catalog
 migration. This replaces the older unauthenticated App case in the optional
@@ -1087,6 +1094,16 @@ emit only phase, safe IDs and canonical error evidence before owned cleanup. Bot
 generating pending credentials: initial cross-tab identity admission intentionally
 clears credentials in existing tabs. The concurrent-write fault barrier runs
 only after both forms are ready, without disabling session checks.
+The second-user browser context receives only the exact reserved preview cookie;
+it never inherits the Working application's authentication session.
+
+Native checkpoint recovery also exercises the exact retained App schema with
+synthetic users, credential accounts, sessions, owned notes and an insert trigger.
+It proves foreign-key recovery and that restore does not replay triggers, alongside
+historical starter and source-only recovery. This is local D1 proof; hosted account
+and Live deployment acceptance remain separate. Deployment-control PostgreSQL
+integration covers an empty HTTP body stream as bodyless framing, while rejecting
+any nonempty control body before application-service invocation.
 
 The journey covers passive Settings before compute/Live D1, closed signup,
 first-user create/reset, unknown outcomes and explicit same-input retry,

@@ -13,9 +13,13 @@ import {
 } from "../../src/deployments/publication.js";
 import { publicationFixture } from "./support/publication-fixture.js";
 
-it.each([false, true])(
-  "maps exact assets/modules, DB and Accounts=%s, isolates credentials and verifies downloaded modules",
-  async (accountsEnabled) => {
+it.each([
+  { accountsEnabled: false, verifierEnabled: false },
+  { accountsEnabled: true, verifierEnabled: false },
+  { accountsEnabled: true, verifierEnabled: true },
+])(
+  "maps exact assets/modules, DB, Accounts=$accountsEnabled and verifier=$verifierEnabled, isolates credentials and verifies downloaded modules",
+  async ({ accountsEnabled, verifierEnabled }) => {
     const f = await publicationFixture(inject("databaseUrl"));
     try {
       const input = {
@@ -26,6 +30,9 @@ it.each([false, true])(
           ? {
               auth: {
                 secret: "s".repeat(43),
+                ...(verifierEnabled
+                  ? { verifier: "fixture-public-verifier" }
+                  : {}),
                 origin: `https://prj-${formatProjectId(f.projectId).slice(4)}.apps.vibeeasy.dev`,
               },
             }
@@ -122,6 +129,15 @@ it.each([false, true])(
                       name: "VIBEEASY_APP_ORIGIN",
                       text: input.auth.origin,
                     },
+                    ...(input.auth.verifier
+                      ? [
+                          {
+                            type: "plain_text",
+                            name: "VIBEEASY_INTERNAL_ACCOUNTS",
+                            text: input.auth.verifier,
+                          },
+                        ]
+                      : []),
                   ]
                 : []),
               { type: "assets", name: "ASSETS" },
@@ -185,6 +201,15 @@ it.each([false, true])(
                           ? "https://wrong.example"
                           : input.auth.origin,
                     },
+                    ...(input.auth.verifier
+                      ? [
+                          {
+                            type: "plain_text",
+                            name: "VIBEEASY_INTERNAL_ACCOUNTS",
+                            text: input.auth.verifier,
+                          },
+                        ]
+                      : []),
                   ]
                 : []),
               ...(authMismatch === "duplicate" || authMismatch === "unexpected"

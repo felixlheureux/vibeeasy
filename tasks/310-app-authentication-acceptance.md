@@ -1,6 +1,6 @@
 # Task 310 — App Authentication Working/Live Acceptance
 
-**Status:** In progress — Task 319 cold-start correction and fresh hosted readiness passed; full corrected account/recovery/Live acceptance is running.
+**Status:** In progress — hosted Working authentication and physical source/authentication-D1 recovery passed; first Live deployment succeeded. Live account target selection corrected; final hosted journey remains required.
 **Priority:** P0
 **Parent:** [278 — App Authentication Beta Plan](278-app-authentication-recipe.md)
 **Depends on:** completed Tasks 303–306, new Tasks 314–318, and cutover Task 309.
@@ -247,3 +247,228 @@ The human subsequently explicitly authorized +30 seconds on runtime/acceptance
 timeouts and 1-CPU compute. Current budgets and instance ownership are documented
 in `docs/configuration.md`. The final hosted proof is still pending. All temporary
 browser/process diagnostic instrumentation has been removed from repository code.
+
+## Resumed inspection — 2026-10-08
+
+The handoff changes are committed in `2a3dc33`; the resumed checkout is `f83bf28`.
+Read-only inspection found the latest Platform deployment is secret-change version
+`6530ade7-b470-413a-9d4f-bb87327dfd0b`, with no completed code publication after
+`6cf57953-8ada-4c56-90bc-606a40f8828d`. Authenticated exact registry HEAD inspection
+returned 200 for Project image
+`sha256:8676f8c70f723ec46b0679a9821373c31f1ab160c1054170f75fa9feaa78a859`
+and 404 for build image
+`sha256:09ed5d5163d067538bad03376c380ce0715b6a7f3b713df47239dca8c5b9790a`.
+Evidence: `/private/tmp/task310-resume-deployments.log`,
+`/private/tmp/task310-resume-images.json`, and
+`/private/tmp/task310-resume-manifests.log`. Registry credentials stayed in memory.
+
+Both resumed publication attempts stopped before upload while reading OpenTofu
+state: system DNS returns `ENOTFOUND` for the account's R2 hostname, while public
+DNS resolves it. Cloudflare API/registry system DNS succeeds. Evidence:
+`/private/tmp/task310-resume-publication.log` and
+`/private/tmp/task310-resume-publication-2.log`. No hosted test or new fixture
+started. Matching development publication and the full journey remain required.
+
+Source review caught a harness regression from the App cookie-prefix correction:
+the second-user context's old negative `better-auth` filter also copied the renamed
+App session. The harness now copies only `__Host-ve_preview` and asserts exactly
+one cookie. This preserves genuine independent-user admission and isolation.
+Tooling typecheck, focused Biome and documentation checks passed. The full
+deterministic gate passed 27/27 tasks with no cache in 2m51.654s;
+evidence: `/private/tmp/task310-resume-check.log`.
+No product clock or assertion was weakened. A final system-DNS check still
+returned `ENOTFOUND`; the tasks remain open and hosted acceptance has not started.
+
+
+## Network recovery and hosted regression — 2026-10-08
+
+After the network change, matching development publication completed:
+Platform `c13fc42f-0a42-4781-bf38-401211f2207b`, Dispatch
+`8bcc4516-f512-47e9-b937-7bb5d7ccbe92`, Preview
+`69430b72-75be-4236-bc25-f38110c2e2c2`.
+Evidence: `/private/tmp/task310-network-publication.log`.
+
+Run `e2e-f6e32a1a0686` lost its client connection during ensure; server telemetry
+records successful ensure in 106,857 ms. No mutation replay was attempted, and
+owned cleanup verified zero residue. This does not establish the connection
+failure's cause. Evidence: `/private/tmp/task310-network-cloud.log` and
+`/private/tmp/task310-network-diagnostics.json`.
+
+Fresh run `e2e-2befc1d6c24d` passed fresh Working startup, closed signup, health,
+passive Accounts Settings, first-user concurrency/lost-response verification,
+Working login/origin/cookies and password reset. Checkpoint capture succeeded,
+but recovery after physical destruction failed with
+`snapshot_restore_import_failed` in `workspace_ensure.development_db_restore`.
+The operation retained 195,231 ms of budget; this is an import defect rather than
+an exhausted clock. Evidence: `/private/tmp/task310-network-cloud-reproduction.log`
+and `/private/tmp/task310-recovery-error.json`.
+
+Pinned Miniflare's combined export creates each table and inserts its rows before
+creating later tables. Populated App authentication data therefore references a
+parent table before its creation. The native App regression reproduced the same
+failure. Export now captures schema and data separately under the existing writer
+quiescence, creates all tables and indexes before data, and defers triggers/views
+until after data to prevent trigger replay. Final SQL remains bounded and hashed.
+The native regression includes populated user/account/session/Notes data and an
+audit trigger. The corrected focused native test passed in 148,046 ms; owned
+cleanup verified four creations and zero residue. Evidence:
+`/private/tmp/task310-app-trigger-index-native-final.log`. No runtime clock increased.
+
+The failed hosted run retains exact Project ownership because a production publish
+outcome is unresolved. Cleanup must reconcile it through the canonical deployment
+cancel/inspection path before deleting the owner. Empty HTTP request framing also
+exposed a REST control defect: retry/cancel now accept an empty stream while
+rejecting the first nonempty chunk. All 24 deployment-control PostgreSQL integration
+tests passed (`/private/tmp/task310-empty-control-integration.log`). Snapshot
+failure-path unit tests passed 11/11 (`/private/tmp/task310-schema-export-unit-final.log`).
+Full corrected publication, retained cleanup, and hosted acceptance remain required.
+
+The synthetic diagnostic identified an additional ordering invariant: App `user`
+references `first_user_claim` through its unique token index. Deferring indexes
+caused a foreign-key mismatch. Tables and indexes now precede rows; only triggers
+and views are deferred. The final native proof retains the trigger assertion and
+original 180-second bound. Temporary synthetic diagnostics were removed.
+
+The corrected full deterministic gate passed all 27 tasks without cache in
+2m47.319s (`/private/tmp/task310-recovery-check-final.log`). Tooling typecheck and
+focused formatting passed. Development publication of the corrections is underway;
+full hosted proof and retained deployment cleanup remain pending.
+
+
+The D1 and empty-framing correction was published as Platform
+`bf6b572e-2cf4-4c97-94ae-6172d08d35a4`, Dispatch
+`a043f18a-9608-4a88-9857-008eba4023e1`, Preview
+`da7b11fa-dcd6-4ebb-bfea-75811c662266`
+(`/private/tmp/task310-recovery-publication-final.log`). Canonical cancellation
+accepted the retained deployment, but exact inspection remained unresolved.
+Safe provider metadata shows the exact candidate exists with matching tags and
+five bindings: assets, D1, auth secret, origin and internal Accounts verifier.
+Publisher inspection still counted only two auth bindings, rejecting the correct
+third verifier binding. The count now follows verifier presence. The PostgreSQL
+publisher integration suite passed 3/3, covering accounts disabled, auth without
+verifier and auth with verifier (`/private/tmp/task310-publisher-verifier-integration.log`).
+No candidate upload was repeated. Final gate/publication and cleanup are pending.
+
+The final verifier correction gate passed all 27 tasks with no cache in
+2m43.754s (`/private/tmp/task310-verifier-check-final.log`). Development publication
+is underway before retained candidate reconciliation and fresh full acceptance.
+
+
+Final development publication completed: Platform
+`438d86e9-fa6f-439f-ad43-b0984abf39da`, Dispatch
+`1e7765ed-a03a-4231-a740-4a0c3fe21945`, Preview
+`83314758-70e5-4fb9-9a87-193058057412`
+(`/private/tmp/task310-verifier-publication-final.log`). The final gate covered
+1,815 tests. Inspection confirmed the existing candidate without another upload;
+canonical cancellation reached `cancelled`. After an initial unresolved cleanup
+attempt, ordered compute/provider/Project/user cleanup passed on the exact
+receipt-owned Project (`/private/tmp/task310-verifier-owned-cleanup-diagnostic.log`).
+A fresh full hosted acceptance is running
+(`/private/tmp/task310-full-hosted-corrected.log`).
+
+Fresh corrected run `e2e-46bcd51f0047` passed ensure/exact source/browser navigation,
+but failed the initial closed-signup/public-health assertion before account
+creation. Owned cleanup verified zero failures. Evidence:
+`/private/tmp/task310-full-hosted-corrected.log`. This does not invalidate the
+native D1 proof or establish a shared cause with prior browser failures. A fresh
+unchanged-clock reproduction captures only pre-credential screenshots and bounded
+status/DOM booleans; immediate phase output uses Vitest's supported console option.
+
+
+The first two corrected-browser failures were subsequently located precisely:
+`e2e-46bcd51f0047` and `e2e-055371c83c05` passed the App sign-in/closed-signup/health
+checks, then failed the Dashboard Working first-user readiness assertion after
+reload. The shared phase label had covered both checks. The harness now reports
+the dashboard check separately. The failures' cause is still unknown, and the
+assertions/timeouts remain unchanged; both exact owned cleanup barriers passed.
+
+Run `e2e-513cfcc153e8` passed Dashboard Working readiness and all Working account,
+concurrency, response-loss and reset checks. It proved actual source+authentication
+D1 recovery after physical destruction, then successful first exact Live release,
+public Live health, closed signup, Working/Live login isolation and secret-type/
+root-isolation metadata. It failed the Dashboard Live first-user readiness assertion
+before Live account creation. Cleanup verified zero failures and removed the SQL
+snapshot. Evidence: `/private/tmp/task310-hosted-working-settings-diagnostic.log`.
+A fresh same-clock run diagnoses the exact Live status boundary; no business
+mutation is replayed on an uncertain outcome.
+
+Run `e2e-fff68f9793d0` reproduced Working readiness failure. The independent passive
+BFF read returned HTTP 200 with `state=unknown`, `reason=outcome_unknown`,
+`capability=true`: the UI correctly withheld mutation admission. The private
+pre-credential screenshot shows the matching unknown message. Cleanup passed.
+Evidence: `/private/tmp/task310-hosted-live-settings-diagnostic.log`.
+
+Account failure diagnostics now capture one classified semantic infrastructure
+error at the composed service boundary, with a canonical Project ID and fixed
+selection/invocation phase. Runtime response classifications include status,
+content type, decoding and contract validation; raw App/SQL/provider errors and
+credentials are excluded. Focused Platform typecheck, six runtime unit tests and
+13 real PostgreSQL integration tests passed. Diagnostics were published before a
+fresh same-clock run (`/private/tmp/task310-account-diagnostic-publication.log`,
+`/private/tmp/task310-hosted-account-rpc-diagnostic.log`). No mutation retries,
+UI polling or timeout changes were introduced.
+
+## Live selection correction and obsolete field removal — 2026-10-08
+
+Run `e2e-8ea17d36471e` passed Working accounts, concurrency, reset and physical
+source/authentication-D1 recovery, then successfully published the first Live
+release. The passive Live status returned HTTP 200 with `state=unavailable`,
+`reason=target_mismatch`. Live selection incorrectly required the unused
+`deployments.worker_name` field to match the owned candidate, while real
+deployment orchestration never populated it. Fixtures had populated that field
+and concealed the defect. The regression failed twice before removing the
+predicate and passed all 12 account integration cases afterward.
+
+The human requested removal of the obsolete field. It is removed from the Drizzle
+schema and database fixtures; generated migration `0019_slimy_marrow` drops the
+column without rewriting applied migration history. Contract tests rejecting
+provider-shaped public fields remain. All 20 focused PostgreSQL account/observation
+tests and the migration contract test passed. The final deterministic gate passed
+all 27 tasks without cache in 2m41.33s
+(`/private/tmp/task310-remove-worker-name-check-final.log`).
+
+Compatible code was published before the hosted migration: Platform
+`81ac667f-a3a0-4553-a99e-a0f23632cfb9`, Dispatch
+`c3c5c2ed-e5ab-4089-83d8-759b3c19fe1f`, Preview
+`45ab1ea7-b9db-468d-9747-cf30c6d426e0`
+(`/private/tmp/task310-remove-worker-name-publication.log`). Read-only development
+preflight found seven deployments and zero populated legacy values. Migration
+verified column removal and preservation of all seven records
+(`/private/tmp/task310-remove-worker-name-development-migration.log`). Local
+PostgreSQL migration also passed. The fresh full hosted journey is running
+(`/private/tmp/task310-hosted-no-legacy-field.log`); Tasks 310 and 319 remain open
+until that required proof completes.
+
+
+## Sign-in rate-limit diagnosis and known transport loss — 2026-10-08
+
+Run `e2e-f3d8b3c0c0f9` passed physical recovery, first Live release, Live first-user
+creation/sign-in and reset admission. It failed the subsequent new-password
+sign-in assertion (`/private/tmp/task310-hosted-no-legacy-field.log`). The
+unchanged-clock diagnostic run `e2e-ee071f806263` reproduced the exact sign-in
+response: HTTP 429 with `Retry-After: 10`
+(`/private/tmp/task310-hosted-login-status-diagnostic.log`). Both cleanup barriers
+passed. Pinned Better Auth 1.7.7 implements a three-request/ten-second sign-in rule
+before endpoint execution; App preserves its backoff header and already has real
+D1 rate-limit proof. Official [rate-limit options](https://better-auth.com/docs/reference/options)
+and upstream [security skill](https://github.com/better-auth/skills/blob/main/security/SKILL.md)
+were checked. This is an observed rate-limit rejection, not a failed password reset.
+
+The browser sign-in helper now checks HTTP 200/401 directly. An observed 429 must
+render the rate-limit message and supply a valid one-to-ten-second `Retry-After`;
+only then does it honor that provider-declared backoff and simulate one explicit
+resubmission. A second rejection fails. Other errors, timeouts and unknown effects
+are never replayed. No App policy, runtime clock, assertion clock or source
+artifact changed. Temporary screenshot/status diagnostics were removed; tooling
+typecheck, formatting and documentation checks passed.
+
+The first corrected run `e2e-50f7bc7c4cc1` hit client `ECONNRESET` during physical
+recovery, before Live. Read-only canonical telemetry independently proves
+`workspace.ensure` operation `3282a69a-5688-4fa1-a15b-3681c324483b` succeeded and
+reached `workspace.ready` in 43.8 seconds. Exact cleanup removed the Project and
+snapshot with zero failures. Evidence:
+`/private/tmp/task310-hosted-provider-backoff-final.log`,
+`/private/tmp/task310-provider-backoff-transport-events.json`. Its lost-response
+mutation was not replayed. A fresh complete owned fixture is running
+(`/private/tmp/task310-hosted-backoff-clean-fixture.log`). Required final hosted
+acceptance remains pending.

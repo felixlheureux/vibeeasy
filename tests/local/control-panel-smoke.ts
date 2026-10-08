@@ -463,7 +463,6 @@ async function reviewDeployments(page: Page, projectId: string) {
               ? ("failed" as const)
               : ("superseded" as const),
         createdAt: new Date(now + index * 1000),
-        workerName: "private-read-fixture",
         errorCode: "private-provider-diagnostic",
       })),
     );

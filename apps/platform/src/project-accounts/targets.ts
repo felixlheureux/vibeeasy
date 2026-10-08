@@ -140,7 +140,6 @@ export class AuthorizedAccountTargets implements AccountTargets {
           );
           if (
             row.candidate.scriptName !== expected ||
-            row.deployment.workerName !== expected ||
             row.candidate.accountId !== this.production.accountId ||
             row.candidate.namespace !== this.production.namespace ||
             row.candidate.artifactFingerprint !== row.artifact.fingerprint ||

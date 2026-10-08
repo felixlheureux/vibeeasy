@@ -81,7 +81,14 @@ describe("Sandbox development D1 snapshot export", () => {
     expect(calls.some((argv) => argv[2]?.includes("fs.rmSync(dir"))).toBe(true);
   });
 
-  it.each(["context", "portability", "export", "inspection"])(
+  it.each([
+    "context",
+    "portability",
+    "export",
+    "data_export",
+    "combine",
+    "inspection",
+  ])(
     "retains evidence and cannot verify an exit-zero unknown %s",
     async (phase) => {
       const { runtime, calls } = sandbox();
@@ -95,8 +102,12 @@ describe("Sandbox development D1 snapshot export", () => {
             : phase === "portability"
               ? input.argv.includes("--json")
               : phase === "export"
-                ? input.argv.includes("export")
-                : input.argv[2]?.includes("snapshot_size_invalid");
+                ? input.argv.includes("--no-data")
+                : phase === "data_export"
+                  ? input.argv.includes("--no-schema")
+                  : phase === "combine"
+                    ? input.argv[2]?.includes("snapshot_export_file_invalid")
+                    : input.argv[2]?.includes("snapshot_size_invalid");
         return {
           ...result,
           execution_outcome: target ? "unknown" : "completed",

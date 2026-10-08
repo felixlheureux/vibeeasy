@@ -71,7 +71,6 @@ async function observationFixture() {
         sourceCheckpointId: checkpointId,
         status,
         createdAt,
-        workerName: "private-script",
         url: "https://provider.invalid/private",
         errorCode: "private SQL and token",
       });

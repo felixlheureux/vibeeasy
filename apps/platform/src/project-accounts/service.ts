@@ -42,6 +42,11 @@ export class ProjectAccountsService {
     private readonly targets: AccountTargets,
     private readonly coordinator: WorkspaceCoordinator,
     private readonly requestSignal: AbortSignal = new AbortController().signal,
+    private readonly reportFailure?: (
+      phase: "selection" | "invocation",
+      error: unknown,
+      projectId: string,
+    ) => void,
   ) {}
 
   private unavailable(
@@ -114,7 +119,8 @@ export class ProjectAccountsService {
       let selected: AccountSelection;
       try {
         selected = await this.targets.select(current, target, signal);
-      } catch {
+      } catch (error) {
+        this.reportFailure?.("selection", error, publicId);
         return {
           state: "unknown",
           status: this.unavailable(target, current, "outcome_unknown"),
@@ -143,7 +149,8 @@ export class ProjectAccountsService {
       let reply: AppAccountReply;
       try {
         reply = await invoke(operation, body);
-      } catch {
+      } catch (error) {
+        this.reportFailure?.("invocation", error, publicId);
         // Status contains identity only. Even matching email or a ready reset
         // version cannot attest to this request's exact password. Never resend it.
         let observed = this.unavailable(target, current, "outcome_unknown");

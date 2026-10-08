@@ -229,7 +229,9 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       JSON.stringify([...settings.data.compatibility_flags].sort()) !==
         JSON.stringify([...input.payload.compatibilityFlags].sort()) ||
       settings.data.bindings.length !==
-        1 + (input.database ? 1 : 0) + (input.auth ? 2 : 0) ||
+        1 +
+          (input.database ? 1 : 0) +
+          (input.auth ? (input.auth.verifier ? 3 : 2) : 0) ||
       !settings.data.bindings.some(
         (b) => b.name === "ASSETS" && b.type === "assets",
       )

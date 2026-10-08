@@ -15,8 +15,18 @@ export function createDeploymentsHttp() {
     app.post(`/:projectId/deployments/:deploymentId/${action}`, async (c) => {
       // Bodyless controls accept only resource selectors, never step/rollback plumbing.
       if (c.req.raw.body) {
-        await c.req.raw.body.cancel();
-        throw new VibeEasyError("request.validation_failed");
+        const reader = c.req.raw.body.getReader();
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value.byteLength)
+              throw new VibeEasyError("request.validation_failed");
+          }
+        } finally {
+          await reader.cancel();
+          reader.releaseLock();
+        }
       }
       const parsed = InspectDeploymentInputSchema.safeParse({
         project_id: c.req.param("projectId"),

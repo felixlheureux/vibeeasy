@@ -34,7 +34,6 @@ export const deployments = pgTable(
       .references((): AnyPgColumn => projects.id, { onDelete: "cascade" }),
     sourceCheckpointId: uuid("source_checkpoint_id").notNull(),
     status: deploymentStatus("status").notNull().default("queued"),
-    workerName: text("worker_name"),
     url: text("url"),
     errorCode: text("error_code"),
     createdAt: timestamp("created_at", { withTimezone: true })
