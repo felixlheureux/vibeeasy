@@ -49,6 +49,23 @@ A fresh coding agent should read, in order:
 
 Historical migration/design material is not an implementation contract. The [documentation contract](docs/README.md) defines what is authoritative and how documentation drift is handled.
 
+## Priority validation-performance workstream
+
+The requested coverage-preserving performance work is queued under
+[Task 323](tasks/323-test-performance-without-coverage-loss-plan.md). Preserve any
+already-running task, then start with [Task 324 — baseline and proof inventory](tasks/324-test-performance-baseline-and-proof-inventory.md)
+before additional feature work. Task 323 is the ordered index for Tasks 324–337;
+execute one child at a time, not the parent as one large implementation.
+
+This explicitly prioritized workstream takes precedence over older next-feature
+pointers in the product queue until it is resolved. The existing product queue and
+historical completion evidence remain intact; resume that queue afterward.
+
+These are planned improvements, not implemented speedups. Every consolidation
+requires a retained assertion/path map; complete validation and fresh acceptance
+remain mandatory. No tests, coverage thresholds or runtime policies are changed
+by this planning update.
+
 ## Local development
 
 Use Node.js 24 LTS (24.21.0), Corepack, and pnpm 12.5.1. Docker is required for PostgreSQL integration tests and Sandbox-image builds.

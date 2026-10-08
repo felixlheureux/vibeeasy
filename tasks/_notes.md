@@ -23,3 +23,18 @@ In app secrets for external services.
 Download source code button in the dashboard.
 
 The preview button for open full size is ambiguous since its clickable when the preview is not available. It should be disabled when the preview is not available. And its not clear what it does. is it really necessary?
+
+## Prioritized test-performance follow-up — 2026-10-08
+
+The human explicitly requested performance remediation without coverage reduction.
+[Task 323](323-test-performance-without-coverage-loss-plan.md) is the authoritative
+parent/ordered index for Tasks 324–337. Preserve already-running work, then start
+[Task 324](324-test-performance-baseline-and-proof-inventory.md) before additional
+feature tasks. This priority takes precedence over older next-feature pointers;
+the product queue and historical evidence remain unchanged. Each child is one
+scoped implementation or evidence unit; do not execute the parent as an epic.
+
+No tests have been removed by this planning change. The full gate, fresh acceptance,
+trust-boundary proofs and coverage policies remain intact. Resume the existing
+product queue after this workstream; this request does not approve blocked Task 320
+or other unrelated product changes.
