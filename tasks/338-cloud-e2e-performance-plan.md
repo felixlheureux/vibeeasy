@@ -1,8 +1,9 @@
 # Task 338 — Cloud E2E Performance Without Coverage Loss
 
 **Type:** Parent Plan / Cloud Harness + Acceptance — execute children, never this file as one implementation.
-**Status:** Queued by human direction on 2026-10-08; Task 339 is the first cloud executable.
-**Priority:** P0 — complementary to the local-validation performance workstream.
+**Status:** Queued after Sentry integration by human direction on 2026-10-08. Task 339 is the first executable in this workstream once Tasks 111–113 are complete.
+**Priority:** P0 within the post-Sentry test-improvement queue; do not start this workstream before Sentry integration is complete.
+**Queue prerequisite:** completed [111](111-sentry-defect-capture-and-source-maps.md), [112](112-control-panel-observability-and-privacy.md) and [113](113-beta-observability-alerts-and-runbook.md). This sequencing applies to every child; technical dependencies below remain unchanged.
 **Related parent:** [323 — Test Performance Without Coverage Loss](323-test-performance-without-coverage-loss-plan.md).
 **Authoring baseline:** `main` at `5d64fb4682af1df18db0802ff949a814a8e20964`.
 

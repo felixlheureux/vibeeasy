@@ -1,9 +1,9 @@
 # Task 324 — Test Performance Baseline and Proof Inventory
 
 **Type:** Bounded measurement/audit task; no optimization implementation.
-**Status:** Queued — next executable in [parent 323](323-test-performance-without-coverage-loss-plan.md).
+**Status:** Queued after Sentry integration Tasks 111–113; first executable in parent 323 when that queue prerequisite is complete.
 **Priority:** P0
-**Depends on:** no new feature; inspect current checkout and preserve ongoing work.
+**Depends on:** completed Sentry integration Tasks 111–113 for queue admission; no new feature; inspect current checkout and preserve ongoing work.
 **Successor:** [325](325-reuse-immutable-workflow-test-bundles.md); this evidence also gates all later children.
 
 ## Task-size gate

@@ -1,9 +1,9 @@
 # Task 339 — Cloud E2E Baseline and Proof Inventory
 
 **Type:** Bounded inventory/measurement audit; not a harness implementation.
-**Status:** Queued — first executable of [cloud parent 338](338-cloud-e2e-performance-plan.md).
+**Status:** Queued after Sentry integration Tasks 111–113; first executable in parent 338 when that queue prerequisite is complete.
 **Priority:** P0
-**Depends on:** no local-cache/concurrency rollout; reuse Task 324 environment evidence when still applicable.
+**Depends on:** completed Sentry integration Tasks 111–113 for queue admission; no local-cache/concurrency rollout; reuse Task 324 environment evidence when still applicable.
 **Successor:** [340](340-cloud-preview-readiness-without-networkidle.md).
 
 ## Task-size gate and goal
