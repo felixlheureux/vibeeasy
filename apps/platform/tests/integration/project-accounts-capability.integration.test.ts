@@ -17,6 +17,7 @@ import { expect, inject, it } from "vitest";
 import { WorkspaceSourceService } from "../../src/ide/workspace-source.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
+  APP_SOURCE_REF,
   APP_VERSION_ID,
   STARTER_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
@@ -81,7 +82,22 @@ it("backfills old Projects false and copies immutable Accounts capability only o
         ],
       );
     }
-    await migrate(db, { migrationsFolder });
+    // Prove the Task-303 upgrade independently of the later pre-use cutover.
+    const currentJournal = JSON.parse(
+      await readFile(join(migrationsFolder, "meta/_journal.json"), "utf8"),
+    );
+    currentJournal.entries = currentJournal.entries.filter(
+      (entry: { idx: number }) => entry.idx <= 16,
+    );
+    await copyFile(
+      join(migrationsFolder, "0016_nosy_sabretooth.sql"),
+      join(oldMigrations, "0016_nosy_sabretooth.sql"),
+    );
+    await writeFile(
+      join(oldMigrations, "meta/_journal.json"),
+      JSON.stringify(currentJournal),
+    );
+    await migrate(db, { migrationsFolder: oldMigrations });
     expect(
       (await db.select().from(schema.projects)).map(
         (row) => row.accountsEnabled,
@@ -97,6 +113,51 @@ it("backfills old Projects false and copies immutable Accounts capability only o
       ["starter", "1", false],
       ["starter", "2", false],
     ]);
+    // Active and archived references both veto artifact mutation. A rejected
+    // migrator transaction must leave catalog bytes and immutability intact.
+    const oldSourceRef =
+      "app/1/sha256:fdbfd91b23f1fc8d019131310a4bf1b9414bcd6890f47d79bdf450170c8a4f76";
+    const cutoverDb = db;
+    const rejectCutover = async () => {
+      await expect(migrate(cutoverDb, { migrationsFolder })).rejects.toThrow(
+        /zero Project references/,
+      );
+      expect(
+        (
+          await cutoverDb
+            .select()
+            .from(schema.projectTemplateVersions)
+            .where(eq(schema.projectTemplateVersions.id, APP_VERSION_ID))
+        )[0]?.sourceRef,
+      ).toBe(oldSourceRef);
+      await expect(
+        cutoverDb
+          .update(schema.projectTemplateVersions)
+          .set({ sourceRef: "unexpected" })
+          .where(eq(schema.projectTemplateVersions.id, APP_VERSION_ID)),
+      ).rejects.toMatchObject({
+        cause: { message: "Template versions are immutable" },
+      });
+    };
+    await rejectCutover();
+    await db.$client.query(
+      "delete from projects where workspace_id = $1 and archived_at is null",
+      [workspaceId],
+    );
+    await rejectCutover();
+    await db
+      .delete(schema.projects)
+      .where(eq(schema.projects.workspaceId, workspaceId));
+    await migrate(db, { migrationsFolder });
+    await migrate(db, { migrationsFolder }); // applied history is safe to rerun
+    expect(
+      (
+        await db
+          .select()
+          .from(schema.projectTemplateVersions)
+          .where(eq(schema.projectTemplateVersions.id, APP_VERSION_ID))
+      )[0],
+    ).toMatchObject({ sourceRef: APP_SOURCE_REF, accountsEnabled: true });
     const service = new ProjectsService(db);
     const input = {
       name: "New accounts App",

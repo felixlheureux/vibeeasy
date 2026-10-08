@@ -24,7 +24,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(17);
+    expect(migrations.rows[0]?.count).toBe(18);
     const expectedTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((table) => getTableConfig(table));
@@ -120,16 +120,17 @@ it("applies the committed baseline and production database/migration, release-in
       active_index: "projects_workspace_active_activity_idx",
     });
     const app = await db.execute(
-      sql`select t.key, v.id, v.version, v.source_ref from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'app'`,
+      sql`select t.key, v.id, v.version, v.source_ref, v.accounts_enabled from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'app'`,
     );
     expect(app.rows[0]).toMatchObject({
       key: "app",
       id: APP_VERSION_ID,
       version: "1",
       source_ref: APP_SOURCE_REF,
+      accounts_enabled: true,
     });
     const starter = await db.execute(
-      sql`select t.key, v.version, v.source_ref from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
+      sql`select t.key, v.version, v.source_ref, v.accounts_enabled from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
     );
     expect(starter.rows[0]).toMatchObject({
       key: "starter",

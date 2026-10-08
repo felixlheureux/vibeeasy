@@ -129,10 +129,14 @@ Public signup is closed by `PUBLIC_SIGNUP_ENABLED=false` in
 `src/shared/auth-policy.ts`. Change and release that source constant to enable signup;
 there is no environment override. `/signup` shows the closed state by default and
 direct signup requests are rejected by Better Auth. There is no `/setup` page.
-A signed internal first-user create/status primitive is documented in
-[docs/internal-accounts.md](docs/internal-accounts.md). It requires a verifier-only
-runtime projection; Platform/dashboard integration is separate. No password reset
-or verification-email flow is provided.
+In VibeEasy, the Project dashboard Accounts panel creates the first user and
+resets that user's password separately for Working and Live. Credentials stay in
+the human browser; agents receive neither passwords nor setup codes. Unknown
+write outcomes require inspection or manual sign-in, never automatic replay.
+Standalone account administration uses the signed internal create/status/reset
+protocol in [docs/internal-accounts.md](docs/internal-accounts.md), with a
+verifier-only runtime projection. There is no public self-service password reset
+or verification-email flow.
 
 VibeEasy supplies `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` only to
 the managed development runtime and independently to Live publication. Standalone

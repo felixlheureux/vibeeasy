@@ -938,5 +938,7 @@ intent. A lost mutation response triggers at most one fresh status inspection of
 the same exact target and remains unknown: email presence or ready reset version
 cannot prove the submitted password. Credentials are never automatically resent.
 Target replacement/unauthorized/unavailable inspection preserves uncertainty.
-The immutable catalog still needs its separate authentication cutover; authoring
-and transport proof do not upgrade existing Project source.
+The retained App v1 catalog includes these internal account primitives, Better
+Auth login/session/logout, source-owned closed signup and user-owned Notes.
+The human dashboard owns first-user creation/reset separately for Working and
+Live. Historical starter artifacts and existing Project source remain unchanged.

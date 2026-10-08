@@ -42,8 +42,9 @@ There is no separate frontend/backend deployment unit in the v1 starter.
 App authoring includes TanStack Router/Query/Form, Zod, Tailwind v4, source-owned
 shadcn/Base UI primitives and Better Auth email/password authentication. Hono RPC,
 `@vibeeasy/sdk`, SSR, React Server Components and a platform DSL are not included.
-The retained immutable App v1 artifact still has the earlier unauthenticated
-source; the authentication catalog cutover remains a separate task.
+Retained App v1 includes Better Auth Accounts, closed public signup by default,
+dashboard-managed first-user creation/password reset and user-owned Notes.
+Working and Live keep separate users, databases, sessions and keys.
 
 ## App authoring foundation
 
@@ -132,7 +133,8 @@ first-user create/status/reset with Ed25519 verification-only runtime material a
 D1-owned singleton admission, foreign-key fencing and replay records. Better Auth
 owns user/password writes; partial credential insertion remains unknown. See the
 [App internal protocol](../templates/app/docs/internal-accounts.md). Platform transport/key projection and its human-session-only service are implemented;
-dashboard BFF/UI integration remain separate. Reset
+the human-session-only dashboard BFF and Accounts panel own credential entry
+and first-user creation/reset separately for Working and Live. Reset
 uses D1 version admission and a non-expiring writer fence; unknown writes require
 manual sign-in/operator recovery, never blind replay. Existing sessions remain
 valid after reset; old credentials fail for new sign-ins.
@@ -336,10 +338,11 @@ build/deployment assumptions
 
 Future design ideas belong in `dicussions/` or a task until the executable starter supports them.
 
-## Dashboard account provisioning roadmap
+## Dashboard account provisioning
 
 Tasks [313–318](../tasks/313-dashboard-managed-app-accounts-plan.md) replace discarded Tasks 307/308 with per-environment **dashboard-only** first-user create/reset. Credentials are generated via Web Crypto in the browser, shown once, never processed by MCP/LLM or persisted in Platform. App authoring now owns the trusted first-user primitive through Better Auth and
 D1 admission/fencing; user and credential writes remain separate and partial
 insertion fails closed. Working/Live users remain independent; Live needs a real release before account creation. Managed verifier projection and the session-only Platform service are implemented.
-Dashboard workflow, immutable catalog cutover and Task 310 hosted acceptance remain
-separate. No current Project source is implicitly upgraded.
+The dashboard Accounts panel and retained App v1 implement this workflow.
+Task 310 owns hosted Working/Live acceptance. No existing Project source is
+implicitly upgraded.

@@ -56,11 +56,28 @@ describe("immutable bundled template source", () => {
       "src/client/routeTree.gen.ts",
       "src/shared/contracts/notes.ts",
       "migrations/meta/_journal.json",
+      "src/server/auth.ts",
+      "src/server/accounts/first-user.ts",
+      "src/client/routes/login.tsx",
+      "src/shared/auth-policy.ts",
+      "docs/internal-accounts.md",
     ])
       expect(files).toHaveProperty(path);
     expect(JSON.parse(files["package.json"] ?? "").scripts.check).toContain(
       "pnpm test",
     );
+    expect(APP_VERSION_ID).toBe("01995b6f-0000-7000-8000-000000000004");
+    expect(files["src/shared/auth-policy.ts"]).toContain(
+      "PUBLIC_SIGNUP_ENABLED: boolean = false",
+    );
+    expect(files["src/server/db/schema.ts"]).toContain("userId");
+    expect(files).not.toHaveProperty("src/client/routes/setup.tsx");
+    expect(() =>
+      templateSource(
+        APP_VERSION_ID,
+        "app/1/sha256:fdbfd91b23f1fc8d019131310a4bf1b9414bcd6890f47d79bdf450170c8a4f76",
+      ),
+    ).toThrow(expect.objectContaining({ code: "project.provisioning" }));
     for (const [id, ref] of [
       [APP_VERSION_ID, STARTER_SOURCE_REF],
       [STARTER_VERSION_ID, APP_SOURCE_REF],

@@ -31,6 +31,11 @@ The Platform Worker owns Project development operations through the headless-IDE
 
 See [architecture](docs/architecture.md), [Project vocabulary](docs/project-vocabulary.md), and [infrastructure ownership](docs/platform-infrastructure.md).
 
+New Projects default to retained App v1 with Better Auth Accounts and user-owned
+Notes. Public signup is closed by default; the human dashboard creates the first
+user and resets passwords independently for Working and Live. Application users
+and sessions are separate from VibeEasy login.
+
 ## Agent onboarding
 
 A fresh coding agent should read, in order:
