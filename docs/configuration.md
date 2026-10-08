@@ -407,17 +407,19 @@ dev launch and derives only the Working key. `VIBEEASY_APP_ORIGIN` uses
 contract. No new origin configuration or request-host inference exists.
 The managed dev process receives both values without broad process-environment
 import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
-and projects `VIBEEASY_APP_ORIGIN` plus the optional public
-`VIBEEASY_INTERNAL_ACCOUNTS` verifier through Vite Cloudflare `config.vars`.
+and projects `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
+Retained App v1 additionally projects its public `VIBEEASY_INTERNAL_ACCOUNTS`
+verifier; current authoring source has no verifier/provisioning input.
 App authoring requires the origin only during Vite serve; production builds
 receive no auth input and the publisher supplies Live runtime bindings. Source
-owns `PUBLIC_SIGNUP_ENABLED=false`, with no environment override. Better Auth
+owns `PUBLIC_SIGNUP_ENABLED=true` for current authoring, while retained App v1
+keeps its closed policy. Neither has an environment override. Better Auth
 owns default password/session/rate-limit policy; database rate limiting is enabled
 explicitly, including local development. App auth ingress uses a fixed 4 KiB
 body cap; browser credential validation follows the provider's 128-character
 password ceiling. These generated-application policies are independent of
 Platform RuntimeConfig and VibeEasy human authentication.
-App authoring's internal account API optionally consumes
+Retained App v1’s internal account API optionally consumes
 `VIBEEASY_INTERNAL_ACCOUNTS`: one versioned JSON projection containing public
 Ed25519 verification material, canonical Project public ID, Working/Live target
 and exact App origin. It contains no private key and is separate from the App
@@ -427,7 +429,7 @@ security constants are fixed: 4 KiB envelope bytes, 512-byte stored credential-h
 60-second signature and empty
 claim admission lifetimes, canonical signature/digest encodings and zero future
 clock allowance. Claim expiry alone never releases a committed user. The
-[internal protocol](../templates/app/docs/internal-accounts.md) owns signer bytes
+[internal protocol](archive/app-internal-accounts-v1.md) owns signer bytes
 and D1 recovery semantics; these are independent of Platform RuntimeConfig.
 Platform never writes `.env`/`.dev.vars` files or enables
 `CLOUDFLARE_INCLUDE_PROCESS_ENV`. Ordinary commands keep the existing explicit

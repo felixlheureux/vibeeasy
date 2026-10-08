@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -85,17 +85,6 @@ try {
           ["node_modules", "dist", ".wrangler", ".vite"].includes(part),
         ),
   });
-  const entry = join(checkout, "src/server/index.ts");
-  const source = await readFile(entry, "utf8");
-  await writeFile(
-    entry,
-    `import { createAuth } from "./auth";\n${source}`.replace(
-      "export default app;",
-      `
-app.post("/api/proof/account", async (c) => { await createAuth(c.env).api.createUser({ body: { name: "Fixture", email: "fixture@app.test", password: "fixture-password-123" } }); return c.json({ ok: true }); });
-export default app;`,
-    ),
-  );
   await command(["install", "--frozen-lockfile"]);
   await command(["check"]);
   await command([
@@ -132,7 +121,7 @@ export default app;`,
     page.getByRole("textbox", { name: "What’s on your mind?" }),
   ).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Create account" })).toHaveCount(
-    0,
+    1,
   );
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
@@ -143,27 +132,26 @@ export default app;`,
       ),
     );
     await page.screenshot({
-      path: `/tmp/task306-login-${colorScheme}.png`,
+      path: join(fixture, `login-${colorScheme}.png`),
       fullPage: true,
     });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("http://127.0.0.1:5173/signup");
+  await page.getByRole("link", { name: "Create account" }).click();
   await expect(
-    page.getByRole("heading", { name: "Public signup is closed" }),
+    page.getByRole("heading", { name: "Create account" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Back to sign in" }).click();
-  assert.equal(
-    (
-      await page.request.post("http://127.0.0.1:5173/api/proof/account")
-    ).status(),
-    200,
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Enter a valid email address.",
   );
+  await page.getByLabel("Name", { exact: true }).fill("Fixture");
   await page.getByLabel("Email", { exact: true }).fill("fixture@app.test");
   await page
     .getByLabel("Password", { exact: true })
     .fill("fixture-password-123");
-  await page.getByLabel("Password", { exact: true }).press("Enter");
+  await page.getByLabel("Confirm password").fill("fixture-password-123");
+  await page.getByLabel("Confirm password").press("Enter");
   await expect(page.getByRole("status")).toHaveText("Loading notes…");
   releaseRead?.();
   await expect(page.getByText("No notes yet.", { exact: false })).toBeVisible();
@@ -287,7 +275,7 @@ export default app;`,
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
   await page.screenshot({
-    path: "/tmp/task306-notes-mobile.png",
+    path: join(fixture, "notes-mobile.png"),
     fullPage: true,
   });
   await stop();
@@ -298,11 +286,35 @@ export default app;`,
   );
   await expect(page.getByRole("listitem")).toHaveCount(2);
   await page.goto("http://127.0.0.1:5173/signup");
-  await expect(
-    page.getByRole("heading", { name: "Public signup is closed" }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Back to sign in" }).click();
+  await expect(page).toHaveURL("http://127.0.0.1:5173/");
   await expect(page.getByRole("listitem")).toHaveCount(2);
+  const secondContext = await browser.newContext();
+  try {
+    const second = await secondContext.newPage();
+    await second.goto("http://127.0.0.1:5173/signup");
+    await second.getByLabel("Name", { exact: true }).fill("Second");
+    await second.getByLabel("Email", { exact: true }).fill("second@app.test");
+    await second
+      .getByLabel("Password", { exact: true })
+      .fill("second-password-123");
+    await second.getByLabel("Confirm password").fill("second-password-123");
+    await second.getByLabel("Confirm password").press("Enter");
+    await expect(
+      second.getByText("No notes yet.", { exact: false }),
+    ).toBeVisible();
+    await second
+      .getByRole("textbox", { name: "What’s on your mind?" })
+      .fill("Second user private note");
+    await second.getByRole("button", { name: "Add note", exact: true }).click();
+    await expect(second.getByRole("listitem")).toHaveText(
+      "Second user private note",
+    );
+    await page.getByRole("button", { name: "Refresh notes" }).click();
+    await expect(page.getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByText("Second user private note")).toHaveCount(0);
+  } finally {
+    await secondContext.close();
+  }
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL("http://127.0.0.1:5173/login");
   await expect(page.getByRole("listitem")).toHaveCount(0);
@@ -318,12 +330,11 @@ export default app;`,
   await expect(page.getByRole("listitem")).toHaveCount(2);
   assert.deepEqual(failures, []);
   console.log(
-    "Standalone frozen install/pnpm check; real browser login/session/closed signup/logout, authenticated Notes/API/D1/Query, pending/duplicate/validation/error/unknown outcomes, mobile themes and D1 restart passed.",
+    "Standalone frozen install/pnpm check; real browser signup/login/session/logout and two-user isolation, authenticated Notes/API/D1/Query, pending/duplicate/validation/error/unknown outcomes, mobile themes and D1 restart passed.",
   );
 } finally {
   await browser?.close();
   await stop();
-  await writeFile("/tmp/task306-vite.log", output);
   await rm(fixture, { recursive: true, force: true });
   console.log("Owned browser, Vite and temporary source/D1 cleaned up.");
 }

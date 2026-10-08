@@ -1,9 +1,9 @@
-import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
-import { expect, it } from "vitest";
 import {
   EnvelopeSchema,
   verifyEnvelope,
-} from "../../../../templates/app/src/server/accounts/protocol.js";
+} from "virtual:retained-app-v1/protocol.ts";
+import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
+import { expect, it } from "vitest";
 import {
   accountRequest,
   accountVerifier,
@@ -13,7 +13,7 @@ const root = "0123456789abcdef0123456789abcdef";
 const projectId = parseProjectId(
   formatProjectId("01995b6f-0000-7000-8000-000000000004"),
 );
-it("signs the exact standalone App protocol in actual workerd using only public target verification material", async () => {
+it("signs the exact retained App v1 protocol in actual workerd using only public target verification material", async () => {
   const address = {
     projectId,
     target: "working" as const,

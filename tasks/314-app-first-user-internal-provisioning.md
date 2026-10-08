@@ -117,7 +117,7 @@ Validation:
 - Initial full root gate: all 27 tasks passed (`/tmp/task314-root-check.log`). Final root gate passed all **27 tasks / 1,766 tests** (`/tmp/task314-root-check-final.log`); no hosted acceptance claimed.
 - Docs check, narrow App typecheck, stable Drizzle generation and diff whitespace checks passed.
 
-Docs impact: updated architecture/code boundaries, App standard, configuration ownership, testing/local-development guidance, App README/AGENTS and the narrow [internal signer/protocol contract](../templates/app/docs/internal-accounts.md). No public MCP/REST change; no AX tool change.
+Docs impact: updated architecture/code boundaries, App standard, configuration ownership, testing/local-development guidance, App README/AGENTS and the narrow [internal signer/protocol contract](../docs/archive/app-internal-accounts-v1.md). No public MCP/REST change; no AX tool change.
 
 Deviations: verification-only key projection is specified but not deployed here because Platform transport belongs to Task 316. The task’s atomic guarantee applies to first-user admission, fencing and account cardinality; pinned Better Auth’s separate writes are explicitly reconciled rather than falsely described as one transaction.
 

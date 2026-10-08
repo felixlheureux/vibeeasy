@@ -1022,33 +1022,33 @@ cleanup verifies exact ownership and absence. Ordinary checks never call WfP.
 
 ## App authentication source proof
 
-App-owned Worker tests apply the committed initial migration to actual local D1
-and exercise pinned Better Auth signup refusal, login/session/logout, exact-origin
-checks, database rate limiting and two-user Notes isolation. Account fixtures use
-only the trusted server `createUser` API. Client tests control the narrow owned
-auth client, including subscription updates, and prove session gating, closed
-signup, pending/duplicate submission and fixed errors. The standalone
-`tests/app-reference-flow.ts` journey additionally proves actual Chromium login,
-private Notes, logout/relogin and session/data persistence through Vite restart.
-Its temporary source adds a fixture-only account-creation endpoint; no such
-endpoint exists in the App. `tests/app-live-d1.ts` uses the same trusted creation
-primitive before proving authenticated D1 coherence. Both own and remove their
-source/runtime/database fixtures. Hosted catalog/Working/Live auth acceptance
-remains separate from these local source proofs.
+App-owned Worker tests apply the fresh committed authoring migration to actual
+local D1 and exercise pinned Better Auth ordinary signup, duplicate email, exact
+password bytes/hash privacy, login/session/logout, exact-origin checks, request
+bounds, database rate limiting and two-user Notes isolation. Signup grants no role,
+bootstrap field or verified email. Retired internal/admin endpoints return 404
+without credential/session writes. An intentionally closed source policy is
+verified through direct registration and the client form.
 
+Client tests control the narrow auth client and subscription updates to prove
+session gating, signup validation/submission, pending/duplicate handling, fixed
+errors, logout and credential-free persistent storage. The standalone
+`tests/app-reference-flow.ts` additionally proves actual Chromium registration,
+independent users, private Notes, logout/relogin and session/data persistence
+through Vite restart. `tests/app-live-d1.ts` uses standard signup before proving
+real migration/restart D1 coherence. Neither creates a privileged fixture endpoint.
+Both own and remove source/runtime/database/browser fixtures and transient images.
+Hosted catalog/Working/Live acceptance remains separate from local source proof.
 
-## App internal first-user proof
+## Retained App v1 internal first-user evidence
 
-App Worker tests exercise actual local D1 admission, foreign-key stale-owner
-fencing, same/different concurrent submissions, nonce replay and database-clock
-expiry. Better Auth creates/hashes credentials on the real path; partial account
-insertion remains unknown and identical submission reconciliation verifies its
-existing hash. Source-policy substitution proves open signup prevents admission,
-without replacing database behavior. Fresh factories/status prove durable marker
-inspection; corruption and bounded output failures stay closed. Independent
-Ed25519 signer projection exercises workerd verification and target/body binding.
-Standalone/browser gates retain login/Notes and restart proof; they do not prove
-hosted ingress, managed key projection, or dashboard account creation.
+The historical tests and completed Tasks 314–318 record real local D1 admission,
+foreign-key stale-owner fencing, nonce replay, expiry and recovery for the retained
+App v1 artifact. Task 347 retires those source-only implementations/tests with the
+feature; ordinary hash/privacy, ownership and error proofs migrate to signup tests.
+The legacy immutable artifact/native/cloud fixtures remain unchanged until the
+separate publication/acceptance tasks. These historical results do not certify
+current authoring source or new hosted behavior.
 
 ## Project App Accounts proof
 
@@ -1057,8 +1057,10 @@ capabilities, archive and candidate publication state with narrow App invocation
 ports. They prove admission reauthorization, no runtime contact for ineligible
 Projects, exact current target selection and same-target inspect-first response
 loss without credential replay. Actual workerd verifies Platform signatures against
-the standalone App verifier; App's own workerd/D1 suite owns SQLite account races,
-nonce/fences and password hashing/recovery proof.
+the retained App v1 verifier, loaded from the immutable artifact through a narrow
+test-only virtual module and the existing esbuild compiler. Its historical
+workerd/D1 results own nonce/fence
+and recovery evidence; current authoring tests own ordinary signup and sessions.
 
 The existing offline native managed-auth role fixture additionally proves public
 verifier projection, signed origin reconstruction through Vite/workerd, fixed-port

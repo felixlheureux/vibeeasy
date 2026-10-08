@@ -17,23 +17,6 @@ CREATE TABLE `account` (
 --> statement-breakpoint
 CREATE INDEX `account_user_idx` ON `account` (`user_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `account_provider_user_unique` ON `account` (`provider_id`,`user_id`);--> statement-breakpoint
-CREATE TABLE `first_user_claim` (
-	`slot` integer PRIMARY KEY NOT NULL,
-	`token` text NOT NULL,
-	`email` text NOT NULL,
-	`name` text NOT NULL,
-	`expires_at` integer NOT NULL,
-	`completed` integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "first_user_singleton" CHECK("first_user_claim"."slot" = 1),
-	CONSTRAINT "first_user_completed" CHECK("first_user_claim"."completed" IN (0, 1))
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `first_user_claim_token_unique` ON `first_user_claim` (`token`);--> statement-breakpoint
-CREATE TABLE `internal_account_nonce` (
-	`nonce` text PRIMARY KEY NOT NULL,
-	`expires_at` integer NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE `notes` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`user_id` text NOT NULL,
@@ -59,7 +42,6 @@ CREATE TABLE `session` (
 	`ip_address` text,
 	`user_agent` text,
 	`user_id` text NOT NULL,
-	`impersonated_by` text,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
@@ -69,20 +51,13 @@ CREATE TABLE `user` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`email` text NOT NULL,
-	`bootstrap_claim` text,
 	`email_verified` integer DEFAULT false NOT NULL,
 	`image` text,
 	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL,
-	`role` text,
-	`banned` integer DEFAULT false,
-	`ban_reason` text,
-	`ban_expires` integer,
-	FOREIGN KEY (`bootstrap_claim`) REFERENCES `first_user_claim`(`token`) ON UPDATE restrict ON DELETE restrict
+	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `user_email_unique` ON `user` (`email`);--> statement-breakpoint
-CREATE UNIQUE INDEX `user_bootstrap_claim_unique` ON `user` (`bootstrap_claim`);--> statement-breakpoint
 CREATE TABLE `verification` (
 	`id` text PRIMARY KEY NOT NULL,
 	`identifier` text NOT NULL,

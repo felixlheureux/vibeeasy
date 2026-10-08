@@ -122,21 +122,22 @@ D1/Drizzle schema in `src/server/db/schema.ts`. The React client/session owner i
 `/login` signs in existing accounts; `/` renders Notes only after session resolution.
 Notes reads and writes use the server session's user, never browser-supplied ownership.
 Logout clears private caches. Auth failures use fixed wording; never log passwords,
-cookies or raw provider errors. Public admin HTTP endpoints are closed; the admin
-plugin is available only through trusted server API calls.
+cookies or raw provider errors.
 
-Public signup is closed by `PUBLIC_SIGNUP_ENABLED=false` in
-`src/shared/auth-policy.ts`. Change and release that source constant to enable signup;
-there is no environment override. `/signup` shows the closed state by default and
-direct signup requests are rejected by Better Auth. There is no `/setup` page.
-In VibeEasy, the Project dashboard Accounts panel creates the first user and
-resets that user's password separately for Working and Live. Credentials stay in
-the human browser; agents receive neither passwords nor setup codes. Unknown
-write outcomes require inspection or manual sign-in, never automatic replay.
-Standalone account administration uses the signed internal create/status/reset
-protocol in [docs/internal-accounts.md](docs/internal-accounts.md), with a
-verifier-only runtime projection. There is no public self-service password reset
-or verification-email flow.
+Public signup is enabled by `PUBLIC_SIGNUP_ENABLED=true` in
+`src/shared/auth-policy.ts`. Anyone who reaches `/signup` can register an ordinary
+user with private Notes. The first registrant receives no administrator role,
+Project ownership or verified-email claim. Set that source constant to `false`
+and release to close registration; both the form and direct API enforce it, and
+existing users can still sign in. There is no setup or account-administration flow.
+
+This authoring baseline is for new databases. It does not update existing Projects,
+retained template versions, applied migrations, users, data or secrets. Upgrading an
+existing application requires a separately reviewed data-preserving migration.
+Email addresses are not verified by this baseline. Better Auth supports optional
+email verification and password recovery when you configure a delivery integration;
+neither delivery nor a recovery UI is configured here. Add application authorization
+for your product rather than treating an unverified email as elevated authority.
 
 VibeEasy supplies `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` only to
 the managed development runtime and independently to Live publication. Standalone
@@ -145,3 +146,5 @@ characters. Wrangler loads the declared required secret; Vite explicitly project
 only the public origin. Do not enable broad environment imports or commit secret
 files. Build/check require no auth secret or origin; runtime bindings come from
 publication. Working and Live sessions/data are separate.
+
+See the [application authentication responsibilities](https://github.com/vibeeasy/platform/blob/main/docs/app-standard.md#authentication-responsibilities) for platform versus application ownership.

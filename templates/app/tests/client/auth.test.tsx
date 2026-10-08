@@ -92,16 +92,38 @@ it("validates login, guards pending duplicates and hides raw auth failures", asy
   expect(screen.queryByText(/private database/)).not.toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "Create account" }),
-  ).not.toBeInTheDocument();
+  ).toBeInTheDocument();
 });
-it("renders closed signup with no signup form or request", async () => {
-  auth.session.data = { user: { id: "existing-user" } };
-  mount("/signup");
-  expect(
-    await screen.findByRole("heading", { name: "Public signup is closed" }),
-  ).toBeVisible();
-  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+it("validates signup and submits through the library without retaining credentials", async () => {
+  auth.signUp.mockResolvedValue({ error: null });
+  const { user, history } = mount("/signup");
+  await screen.findByRole("heading", { name: "Create account" });
+  await user.type(screen.getByLabelText("Name"), "  Ordinary  ");
+  await user.type(screen.getByLabelText("Email"), "ordinary@app.test");
+  await user.type(
+    screen.getByLabelText("Password", { exact: true }),
+    "password123",
+  );
+  await user.type(screen.getByLabelText("Confirm password"), "mismatch");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Passwords must match.",
+  );
   expect(auth.signUp).not.toHaveBeenCalled();
+  await user.clear(screen.getByLabelText("Confirm password"));
+  await user.type(screen.getByLabelText("Confirm password"), "password123");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() =>
+    expect(auth.signUp).toHaveBeenCalledExactlyOnceWith({
+      name: "Ordinary",
+      email: "ordinary@app.test",
+      password: "password123",
+    }),
+  );
+  await waitFor(() => expect(history.location.pathname).toBe("/login"));
+  expect(auth.session.refetch).toHaveBeenCalledTimes(1);
+  expect(localStorage.length).toBe(0);
+  expect(sessionStorage.length).toBe(0);
 });
 it("resolves sessions before protected content and replaces unauthenticated navigation", async () => {
   auth.session.isPending = true;

@@ -100,15 +100,13 @@ Inside an independent generated App checkout, use `corepack pnpm install
 serve process environment (at least 32 characters); its strict port
 is shared with local dashboard development, so run these separately. The App
 retains `VIBEEASY_D1_PERSIST_PATH`, local `DB`, and the existing migration workflow.
-The authoring source includes Better Auth application login and user-owned Notes,
-closed signup and a signed internal first-user primitive; the retained App artifact remains
-unchanged until catalog cutover. Build/check need no auth input. Platform-managed
-Working dev roles receive the narrow derived bindings automatically; standalone
-serve requires developer-supplied inputs and initialized application accounts.
-Internal account calls additionally require the verifier-only runtime projection
-specified by the [App internal protocol](../templates/app/docs/internal-accounts.md).
-It is not yet projected by managed Working/Live runtime composition. There is no
-`/setup` page or setup code; dashboard integration is a later task.
+The authoring source includes Better Auth application login, ordinary public signup
+and user-owned Notes. The retained App artifact remains unchanged until the
+separate immutable catalog publication. Build/check need no auth input.
+Platform-managed Working dev roles receive narrow derived bindings; standalone
+serve requires developer-supplied inputs and applied fresh migrations, then users
+register through `/signup`. No setup or privileged provisioning is present in the
+new authoring source. See the [App authentication source/version contract](app-standard.md#application-authentication-source-and-retained-versions).
 Its standalone lockfile supports frozen installs outside the monorepo; update it
 with `corepack pnpm install --ignore-workspace --lockfile-only` from `templates/app`
 when dependencies change, then update the root workspace lockfile separately.
@@ -673,7 +671,7 @@ The journey covers passive Settings before compute/Live D1, closed signup,
 first-user create/reset, unknown outcomes and explicit same-input retry,
 Working checkpoint/physical recovery, Working/Live isolation, candidate secret
 metadata, later-release session/data continuity, and a disposable Working
-signup-policy edit. App workerd/D1 tests separately prove simultaneous admission,
+signup-policy edit. Historical App v1 workerd/D1 evidence separately proves simultaneous admission,
 claim expiry/recovery, nonce replay, signed target rejection and stale-writer
 fencing; hosted browser response loss does not claim a provider-internal dropped
 RPC or D1 failure. No production signup policy is opened to create test users.

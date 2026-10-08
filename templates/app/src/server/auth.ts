@@ -1,19 +1,13 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
-import { admin } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/d1";
 import { PUBLIC_SIGNUP_ENABLED } from "../shared/auth-policy";
-import { recoveryPlugin } from "./accounts/recovery-plugin";
 import * as schema from "./db/schema";
 import type { AppBindings } from "./env";
 
 const MIN_AUTH_SECRET_BYTES = 32;
 
-export function createAuth(
-  env: AppBindings,
-  bootstrapToken?: string,
-  recoveryUserId?: string,
-) {
+export function createAuth(env: AppBindings) {
   // Fail closed rather than letting Better Auth infer runtime inputs from a host
   // or a broader process environment when the narrow binding contract is absent.
   const origin = new URL(env.VIBEEASY_APP_ORIGIN);
@@ -34,42 +28,6 @@ export function createAuth(
       provider: "sqlite",
       schema,
     }),
-    user: {
-      additionalFields: {
-        bootstrapClaim: {
-          type: "string",
-          required: false,
-          input: false,
-          returned: false,
-        },
-      },
-    },
-    databaseHooks: bootstrapToken
-      ? {
-          user: {
-            create: {
-              before: async (user) => {
-                if (PUBLIC_SIGNUP_ENABLED)
-                  throw new Error("First user unavailable.");
-                return {
-                  data: {
-                    ...user,
-                    id: bootstrapToken,
-                    bootstrapClaim: bootstrapToken,
-                  },
-                };
-              },
-              after: async () => {
-                await env.DB.prepare(
-                  "UPDATE first_user_claim SET completed = 1 WHERE token = ?",
-                )
-                  .bind(bootstrapToken)
-                  .run();
-              },
-            },
-          },
-        }
-      : undefined,
     emailAndPassword: {
       enabled: true,
       disableSignUp: !PUBLIC_SIGNUP_ENABLED,
@@ -85,7 +43,6 @@ export function createAuth(
       database: { joins: true },
     },
     rateLimit: { enabled: true, storage: "database" },
-    plugins: [admin(), recoveryPlugin(recoveryUserId)],
     // Provider failures must not print database details or credential material.
     logger: { disabled: true },
     // Better Call logs non-API exceptions even when Better Auth's logger is off.

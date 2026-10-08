@@ -43,6 +43,11 @@ Use the existing stack instead of adding competing frameworks without a concrete
   assign Notes ownership. Never accept user IDs from browser writes.
 - Required secret and exact runtime origin use the narrow Wrangler/Vite contract;
   builds receive neither. Never log credentials or raw provider errors.
-- Internal first-user trust/fencing belongs to `src/server/accounts/`; see
-  [docs/internal-accounts.md](docs/internal-accounts.md). Preserve verifier-only
-  keys, D1 fences and unknown outcomes; never expose a public setup/admin flow.
+- Signup is enabled for ordinary users; no first-user privilege or Project ownership.
+  Set the source policy to false to close signup, retaining existing sign-in.
+- This fresh schema is not a migration for existing Projects. Preserve their source,
+  applied migrations, data and secrets; upgrades require a separate reviewed path.
+- Emails are unverified. Verification/recovery need a configured Better Auth delivery
+  integration; do not advertise an unavailable reset flow or elevate by email alone.
+
+See the [application authentication responsibilities](https://github.com/vibeeasy/platform/blob/main/docs/app-standard.md#authentication-responsibilities) for platform versus application ownership.

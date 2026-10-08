@@ -1,7 +1,6 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { createAuth } from "../../src/server/auth";
 import app from "../../src/server/index";
 
 beforeAll(async () => {
@@ -29,36 +28,47 @@ const request = (
     }),
   );
 async function account(email: string) {
-  const created = await createAuth(env).api.createUser({
-    body: { email, name: email, password: "test-password-123" },
-  });
-  const response = await request("/api/auth/sign-in/email", {
+  const response = await request("/api/auth/sign-up/email", {
     email,
+    name: email,
     password: "test-password-123",
+    role: "admin",
+    bootstrapClaim: "untrusted",
+    emailVerified: true,
   });
+  const created = (await response.clone().json()) as { user: { id: string } };
   expect(response.status).toBe(200);
   const setCookie = response.headers.get("Set-Cookie") ?? "";
   expect(setCookie).toMatch(/^__Secure-vibeeasy-app\.session_token=/);
   expect(setCookie).toContain("HttpOnly");
   expect(setCookie).toContain("Secure");
   expect(setCookie).not.toMatch(/Domain=/i);
+  expect(created.user).not.toHaveProperty("role");
+  expect(created.user).not.toHaveProperty("bootstrapClaim");
+  expect(created.user).toHaveProperty("emailVerified", false);
   return { id: created.user.id, cookie: setCookie.split(";")[0] };
 }
-it("closes direct signup and the admin HTTP surface, and protects unauthenticated Notes", async () => {
-  const signup = await request("/api/auth/sign-up/email", {
-    name: "private",
-    email: "private@app.test",
-    password: "private-password",
-  });
-  expect(signup.status).toBe(400);
-  expect(await signup.json()).toEqual({ error: { code: "signup_closed" } });
+it("closes retired internal/admin surfaces and protects unauthenticated Notes", async () => {
+  for (const path of [
+    "/api/internal/accounts",
+    "/api/internal/accounts/create",
+    "/api/internal/accounts/first-user",
+    "/api/internal/accounts/status",
+    "/api/internal/accounts/reset",
+    "/api/auth/admin/create-user",
+    "/api/auth/admin/set-user-password",
+    "/api/auth/first-user-recovery",
+  ]) {
+    const response = await request(path, {
+      email: "x@app.test",
+      password: "private-password",
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+  }
   expect(
     await env.DB.prepare("SELECT count(*) AS count FROM user").first(),
   ).toEqual({ count: 0 });
-  expect(
-    (await request("/api/auth/admin/create-user", { email: "x@app.test" }))
-      .status,
-  ).toBe(404);
   for (const body of [undefined, { text: "private" }]) {
     const response = await request("/api/notes", body);
     expect(response.status).toBe(401);
@@ -92,6 +102,11 @@ it("isolates two users, assigns ownership on the server and revokes logged-out s
       .bind("B private note")
       .first(),
   ).toEqual({ user_id: b.id });
+  const login = await request("/api/auth/sign-in/email", {
+    email: "a@app.test",
+    password: "test-password-123",
+  });
+  expect(login.status).toBe(200);
   const session = await request("/api/auth/get-session", undefined, a.cookie);
   expect(await session.json()).toMatchObject({ user: { id: a.id } });
   expect((await request("/api/auth/sign-out", {}, a.cookie)).status).toBe(200);
@@ -187,4 +202,92 @@ it("fails closed when exact runtime auth inputs are absent", async () => {
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: { code: "server_error" } });
   }
+});
+
+it.each([
+  null,
+  { name: "A", email: "invalid", password: "password123" },
+  { name: "A", email: "a@app.test", password: "short" },
+  { name: "A", email: "a@app.test", password: "x".repeat(129) },
+])(
+  "rejects invalid signup input %# without creating an account",
+  async (body) => {
+    const response = await request("/api/auth/sign-up/email", body);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: { code: "auth_failed" } });
+    expect(
+      await env.DB.prepare("SELECT count(*) AS count FROM user").first(),
+    ).toEqual({ count: 0 });
+    expect(
+      await env.DB.prepare("SELECT count(*) AS count FROM account").first(),
+    ).toEqual({ count: 0 });
+  },
+);
+it("rejects malformed and oversized signup bodies without writing credentials", async () => {
+  const malformed = await exports.default.fetch(
+    new Request("https://app.test/api/auth/sign-up/email", {
+      method: "POST",
+      headers: {
+        Origin: "https://app.test",
+        "Content-Type": "application/json",
+      },
+      body: "{",
+    }),
+  );
+  expect(malformed.status).toBe(400);
+  const oversized = await request("/api/auth/sign-up/email", {
+    padding: "x".repeat(4096),
+  });
+  expect(oversized.status).toBe(413);
+  expect(await oversized.json()).toEqual({ error: { code: "invalid_input" } });
+  expect(
+    await env.DB.prepare("SELECT count(*) AS count FROM user").first(),
+  ).toEqual({ count: 0 });
+  expect(
+    await env.DB.prepare("SELECT count(*) AS count FROM account").first(),
+  ).toEqual({ count: 0 });
+});
+
+it("keeps same-email uniqueness and exact password bytes with library-owned hashing", async () => {
+  const password = "  exact-password-123  ";
+  const signup = await request("/api/auth/sign-up/email", {
+    name: "Ordinary",
+    email: "ordinary@app.test",
+    password,
+  });
+  expect(signup.status).toBe(200);
+  const stored = await env.DB.prepare("SELECT password FROM account").first<{
+    password: string;
+  }>();
+  expect(stored?.password).toBeTruthy();
+  expect(stored?.password).not.toBe(password);
+  const duplicate = await request("/api/auth/sign-up/email", {
+    name: "Duplicate",
+    email: "ordinary@app.test",
+    password: "different-password",
+  });
+  expect(duplicate.status).toBe(422);
+  expect(await duplicate.json()).toEqual({ error: { code: "auth_failed" } });
+  expect(
+    await env.DB.prepare("SELECT count(*) AS count FROM user").first(),
+  ).toEqual({ count: 1 });
+  expect(
+    await env.DB.prepare("SELECT count(*) AS count FROM account").first(),
+  ).toEqual({ count: 1 });
+  expect(
+    (
+      await request("/api/auth/sign-in/email", {
+        email: "ordinary@app.test",
+        password: password.trim(),
+      })
+    ).status,
+  ).toBe(401);
+  expect(
+    (
+      await request("/api/auth/sign-in/email", {
+        email: "ordinary@app.test",
+        password,
+      })
+    ).status,
+  ).toBe(200);
 });

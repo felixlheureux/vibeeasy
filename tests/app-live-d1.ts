@@ -107,10 +107,9 @@ try {
   const source = await readFile(entry, "utf8");
   await writeFile(
     entry,
-    `import { createAuth } from "./auth";\n${source}`.replace(
+    source.replace(
       "export default app;",
       `
-app.post("/api/proof/account", async (c) => { await createAuth(c.env).api.createUser({ body: { name: "Fixture", email: "fixture@app.test", password: "fixture-password-123" } }); return c.json({ ok: true }); });
 app.get("/api/proof/v2", async (c) => {
   const notes = await c.env.DB.prepare("SELECT count(*) AS count FROM notes").first<{ count: number }>();
   const migrated = await c.env.DB.prepare("SELECT count(*) AS count FROM migrated").first<{ count: number }>();
@@ -121,14 +120,14 @@ export default app;`,
   );
   await migrate();
   await start();
-  await request("/api/proof/account", { method: "POST" });
-  const login = await request("/api/auth/sign-in/email", {
+  const login = await request("/api/auth/sign-up/email", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Origin: "http://127.0.0.1:5173",
     },
     body: JSON.stringify({
+      name: "Fixture",
       email: "fixture@app.test",
       password: "fixture-password-123",
     }),

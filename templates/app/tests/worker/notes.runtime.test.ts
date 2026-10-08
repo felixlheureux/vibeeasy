@@ -1,7 +1,6 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, expect, it } from "vitest";
-import { createAuth } from "../../src/server/auth";
 import {
   CreateNoteResponseSchema,
   NotesResponseSchema,
@@ -15,24 +14,23 @@ let userId = "";
 beforeEach(async () => {
   for (const table of ["notes", "session", "account", "user", "rate_limit"])
     await env.DB.prepare(`DELETE FROM ${table}`).run();
-  const created = await createAuth(env).api.createUser({
-    body: { name: "A", email: "a@app.test", password: "test-password-123" },
-  });
-  userId = created.user.id;
   const response = await exports.default.fetch(
-    new Request("https://app.test/api/auth/sign-in/email", {
+    new Request("https://app.test/api/auth/sign-up/email", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Origin: "https://app.test",
       },
       body: JSON.stringify({
+        name: "A",
         email: "a@app.test",
         password: "test-password-123",
       }),
     }),
   );
   expect(response.status).toBe(200);
+  userId = ((await response.clone().json()) as { user: { id: string } }).user
+    .id;
   cookie = (response.headers.get("Set-Cookie") ?? "").split(";")[0];
 });
 const request = (path = "/api/notes", init?: RequestInit) =>

@@ -19,7 +19,7 @@ authRoutes.use(
     onError: (c) => c.json({ error: { code: "invalid_input" } }, 413),
   }),
 );
-// The admin plugin is a server API primitive, never an application admin surface.
+// Retired privileged endpoints stay unavailable under the wildcard auth mount.
 authRoutes.all("/admin/*", (c) =>
   c.json({ error: { code: "not_found" } }, 404),
 );

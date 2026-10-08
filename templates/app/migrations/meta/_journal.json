@@ -5,15 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1791416038896,
-      "tag": "0000_minor_firebrand",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1791416993000,
-      "tag": "0001_adorable_shadowcat",
+      "when": 1791486213520,
+      "tag": "0000_amused_chronomancer",
       "breakpoints": true
     }
   ]

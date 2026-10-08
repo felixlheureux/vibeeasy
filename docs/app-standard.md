@@ -113,32 +113,20 @@ it never imports private monorepo UI or platform packages.
 ## Application-user authentication
 
 App source pins Better Auth 1.7.7 and its Drizzle adapter 1.7.6. One server
-`createAuth(env)` factory uses Drizzle SQLite over DB with native relations, the exact injected origin
-as base URL and sole trusted origin, database-backed rate limiting and the admin
-plugin solely for trusted server-side account creation, plus a server-only
-first-user recovery extension delegating password writes to Better Auth. Public admin HTTP routes
-are closed. Better Auth owns passwords and host-only HttpOnly sessions; Working
-and Live have separate users, databases and keys. Provider logging and telemetry
-are disabled; native Drizzle joins avoid the pinned fallback path's unconditional
-exception logger, and router exceptions propagate to one safe Hono error owner; auth errors are replaced with fixed application-owned codes and UI
-wording, without credential/provider details. Auth ingress has a 4 KiB body cap.
+`createAuth(env)` factory uses Drizzle SQLite over DB with native relations, the
+exact injected origin as base URL and sole trusted origin, and database-backed
+rate limiting. Better Auth owns passwords and host-only HttpOnly sessions;
+Working and Live have separate users, databases and keys. Provider logging and
+telemetry are disabled; native joins avoid the pinned fallback exception logger.
+Exceptions propagate to one safe Hono error owner; auth errors use fixed codes
+and UI wording without credential/provider details. Auth ingress has a 4 KiB cap.
 
-`src/shared/auth-policy.ts` owns `PUBLIC_SIGNUP_ENABLED=false`. Editing and
-releasing source is the only signup-policy change path. The default hides the
-signup link, renders a closed state at `/signup` and disables direct signup in
-Better Auth. `/login` supplies email/password login, `/` waits for session truth
-before rendering private Notes or replacing navigation with `/login`, and the
-shell exposes logout to authenticated users. Auth mutations do not retry. The `/setup` placeholder is removed. App authoring implements signed internal
-first-user create/status/reset with Ed25519 verification-only runtime material and
-D1-owned singleton admission, foreign-key fencing and replay records. Better Auth
-owns user/password writes; partial credential insertion remains unknown. See the
-[App internal protocol](../templates/app/docs/internal-accounts.md). Platform transport/key projection and its human-session-only service are implemented;
-the human-session-only dashboard BFF and Accounts panel own credential entry
-and first-user creation/reset separately for Working and Live. Reset
-uses D1 version admission and a non-expiring writer fence; unknown writes require
-manual sign-in/operator recovery, never blind replay. Existing sessions remain
-valid after reset; old credentials fail for new sign-ins.
-No setup codes, public admin route, automatic account creation, or MCP bootstrap.
+`/login` supplies email/password login; `/` waits for session truth before private
+Notes or navigation to `/login`. The shell exposes logout. Auth mutations do not
+retry. The [source/version distinction](#application-authentication-source-and-retained-versions)
+records current ordinary signup and the retained App v1 managed protocol.
+The latter's [historical protocol](archive/app-internal-accounts-v1.md) remains
+reference material for still-serving legacy source, not authoring instructions.
 
 Wrangler declares only `BETTER_AUTH_SECRET` in `secrets.required`. During Vite
 serve, `VIBEEASY_APP_ORIGIN` is required and projected explicitly through
@@ -338,11 +326,30 @@ build/deployment assumptions
 
 Future design ideas belong in `dicussions/` or a task until the executable starter supports them.
 
-## Dashboard account provisioning
+## Application authentication source and retained versions
 
-Tasks [313–318](../tasks/313-dashboard-managed-app-accounts-plan.md) replace discarded Tasks 307/308 with per-environment **dashboard-only** first-user create/reset. Credentials are generated via Web Crypto in the browser, shown once, never processed by MCP/LLM or persisted in Platform. App authoring now owns the trusted first-user primitive through Better Auth and
-D1 admission/fencing; user and credential writes remain separate and partial
-insertion fails closed. Working/Live users remain independent; Live needs a real release before account creation. Managed verifier projection and the session-only Platform service are implemented.
-The dashboard Accounts panel and retained App v1 implement this workflow.
-Task 310 owns hosted Working/Live acceptance. No existing Project source is
-implicitly upgraded.
+The current `templates/app` authoring source enables ordinary Better Auth
+email/password signup through the source-owned `PUBLIC_SIGNUP_ENABLED` policy.
+The first registrant has no administrator role, Project ownership or verified-email
+claim. Session-protected Notes are owned by each user; logout clears private client
+caches. Setting the policy to false closes both the signup form and direct API while
+retaining existing sign-in. The App cookie namespace, exact runtime origin/secret,
+CSRF protections, database rate limiting and safe error boundaries remain required.
+Email verification and password recovery are optional Better Auth extensions that
+require an application delivery integration; the baseline configures neither.
+
+This source has a fresh database baseline without custom first-user/recovery tables,
+internal provisioning endpoints or the admin plugin. It must not be applied as an
+upgrade to an existing database. Retained immutable App v1 artifacts still contain
+the dashboard-managed account protocol implemented in Tasks 313–318. Existing
+Projects, selections, source, registration policy, applied SQL, secrets and data are
+unchanged. Task 350 owns publication of the next immutable version; Tasks 348–349
+own dashboard/Platform retirement, and revised Task 310 owns hosted acceptance.
+
+### Authentication responsibilities
+
+VibeEasy owns the shipped authentication foundation, runtime isolation, stable
+per-environment secret/origin projection, source/database persistence and exact
+releases. Application owners and their agents own source modifications, business
+authorization, registration policy, dependency maintenance and optional verification
+or recovery delivery. Keep the tested safeguards when customizing the application.

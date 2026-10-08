@@ -166,7 +166,9 @@ describe("test resource lane ownership", () => {
       retry: 0,
     });
     expect(workerPolicy.test).not.toHaveProperty("pool");
-    expect(platformWorker.plugins).toHaveLength(1);
+    expect(
+      platformWorker.plugins?.map((plugin: { name: string }) => plugin.name),
+    ).toEqual(["retained-app-v1-account-proof", "@cloudflare/vitest-plugin"]);
     expect(platformUnit.plugins ?? []).toEqual([]);
     expect(platformIntegration.plugins ?? []).toEqual([]);
     expect(platformWorkerCli.plugins ?? []).toEqual([]);

@@ -27,12 +27,6 @@ export default defineConfig(({ command }) => {
           ? {
               vars: {
                 VIBEEASY_APP_ORIGIN: appOrigin,
-                ...(process.env.VIBEEASY_INTERNAL_ACCOUNTS
-                  ? {
-                      VIBEEASY_INTERNAL_ACCOUNTS:
-                        process.env.VIBEEASY_INTERNAL_ACCOUNTS,
-                    }
-                  : {}),
               },
             }
           : undefined,

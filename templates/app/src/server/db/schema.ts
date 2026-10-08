@@ -1,6 +1,5 @@
-import { relations, sql } from "drizzle-orm";
+import { relations } from "drizzle-orm";
 import {
-  check,
   index,
   integer,
   sqliteTable,
@@ -17,59 +16,15 @@ const timestamps = () => ({
     .$defaultFn(() => new Date())
     .$onUpdate(() => new Date()),
 });
-// App-owned durable admission; a user FK prevents replacement after insertion.
-export const firstUserClaim = sqliteTable(
-  "first_user_claim",
-  {
-    slot: integer("slot").primaryKey(),
-    token: text("token").notNull().unique(),
-    email: text("email").notNull(),
-    name: text("name").notNull(),
-    expiresAt: integer("expires_at").notNull(),
-    completed: integer("completed").notNull().default(0),
-  },
-  (t) => [
-    check("first_user_singleton", sql`${t.slot} = 1`),
-    check("first_user_completed", sql`${t.completed} IN (0, 1)`),
-  ],
-);
-export const firstUserRecovery = sqliteTable(
-  "first_user_recovery",
-  {
-    slot: integer("slot")
-      .primaryKey()
-      .references(() => firstUserClaim.slot),
-    version: integer("version").notNull().default(0),
-    token: text("token"),
-  },
-  (t) => [
-    check("first_user_recovery_singleton", sql`${t.slot} = 1`),
-    check("first_user_recovery_version", sql`${t.version} >= 0`),
-  ],
-);
-export const internalAccountNonce = sqliteTable("internal_account_nonce", {
-  nonce: text("nonce").primaryKey(),
-  expiresAt: integer("expires_at").notNull(),
-});
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
-  bootstrapClaim: text("bootstrap_claim")
-    .unique()
-    .references(() => firstUserClaim.token, {
-      onDelete: "restrict",
-      onUpdate: "restrict",
-    }),
   emailVerified: integer("email_verified", { mode: "boolean" })
     .notNull()
     .default(false),
   image: text("image"),
   ...timestamps(),
-  role: text("role"),
-  banned: integer("banned", { mode: "boolean" }).default(false),
-  banReason: text("ban_reason"),
-  banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
 });
 export const session = sqliteTable(
   "session",
@@ -83,7 +38,6 @@ export const session = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    impersonatedBy: text("impersonated_by"),
   },
   (t) => [index("session_user_idx").on(t.userId)],
 );
