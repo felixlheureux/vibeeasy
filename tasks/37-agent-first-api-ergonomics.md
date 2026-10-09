@@ -4,7 +4,7 @@
 
 > **Parent audit — do not assign this file as one implementation task.**
 >
-> The final beta surface spans Apps, Workspace, Browser, Code, Production, errors, retries, trust boundaries, cancellation, and context cost. This audit deliberately spans them to find contract drift, but every independently actionable finding becomes a small executable task using `tasks/TEMPLATE.md`. Do not fix the whole API in one audit PR.
+> The final beta surface spans Projects, Workspace, Browser, Code, Production, errors, retries, trust boundaries, cancellation, and context cost. This audit deliberately spans them to find contract drift, but every independently actionable finding becomes a small executable task using `tasks/TEMPLATE.md`. Do not fix the whole API in one audit PR.
 
 ## Goal
 
@@ -24,7 +24,8 @@ Task 286 starter-family expansion parent closed through Tasks 287–294
 Task 296 dashboard-only Project creation parent closed through Tasks 297–302
 projects.create absent from MCP/general bearer creation surface
 projects.database.enable present in the normalized REST/MCP surface
-projects.accounts.bootstrap present with password impossible in its schema
+App-owned authentication cleanup 346–350 complete; retired account bootstrap absent
+First-Project experience 360 complete through integrated acceptance 368
 Basic / Website / Game template selectors present alongside App
 ```
 

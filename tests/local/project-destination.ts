@@ -48,9 +48,7 @@ export async function reviewProjectDestination(
   await expect(
     page.getByRole("link", { name: "Open Project", exact: true }),
   ).toHaveCount(0);
-  await expect(
-    page.getByText(/I want to build Synthetic private idea/),
-  ).toBeVisible();
+  await expect(page.getByText(/Synthetic private idea/)).toBeVisible();
   expect(bodies.join()).not.toContain(idea);
   expect(
     await page.evaluate(() => JSON.stringify(history.state)),
@@ -67,16 +65,15 @@ export async function reviewProjectDestination(
   await contextClipboard();
   await page.getByRole("button", { name: "Copy prompt" }).click();
   await expect(
-    page.getByText("Copied. Paste it in your assistant."),
+    page.getByText("Copied—paste it into your assistant."),
   ).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    idea,
-  );
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(JSON.stringify(idea));
+  expect(copied).toContain(project.id);
+  expect(copied).toContain(JSON.stringify(project.name));
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 812 });
-    await expect(
-      page.getByText(/I want to build Synthetic private idea/),
-    ).toBeVisible();
+    await expect(page.getByText(/Synthetic private idea/)).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -88,14 +85,10 @@ export async function reviewProjectDestination(
     fullPage: true,
   });
   await page.getByRole("link", { name: "Live · Public" }).click();
-  await expect(
-    page.getByText(/I want to build Synthetic private idea/),
-  ).toBeVisible();
+  await expect(page.getByText(/Synthetic private idea/)).toHaveCount(0);
   await page.getByRole("link", { name: "Working · Private" }).click();
   await page.getByRole("button", { name: "Refresh Project" }).click();
-  await expect(
-    page.getByText(/I want to build Synthetic private idea/),
-  ).toBeVisible();
+  await expect(page.getByText(/Synthetic private idea/)).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Copy prompt" })).toBeVisible();
   await expect(page.getByText(/Synthetic private idea/)).toHaveCount(0);
@@ -108,7 +101,9 @@ export async function reviewProjectDestination(
   await expect(
     page.getByText("Project created. Continue with your assistant."),
   ).toHaveCount(0);
-  await page.getByRole("link", { name: "Guide", exact: true }).first().click();
+  await page
+    .getByRole("link", { name: "Guide and troubleshooting", exact: true })
+    .click();
   await page.goBack();
   await expect(page).toHaveURL(path);
   await page.goForward();
@@ -119,6 +114,7 @@ export async function reviewProjectDestination(
   console.log(
     "Real-local destination proof passed: one BFF/PostgreSQL create, canonical Project URL/focus/announcement, private prompt, same-Project tabs/revalidation, refresh/legacy/Back/Forward, 320px reflow; no compute mutations. Owned cleanup follows.",
   );
+  return project;
 
   async function contextClipboard() {
     await page

@@ -1,10 +1,10 @@
 # Task 360 — First Project to First Agent Session
 
 **Type:** Parent plan; do not assign as one implementation task.
-**Status:** In progress — 361–367 complete; 368 remains, after Task 359.
+**Status:** Complete 2026-10-09 — 361–368 implemented and locally accepted; hosted rollout is not claimed.
 **Priority:** P0 within the post-359 UX workstream.
 **Baseline:** `531931640eac7dcba79c7146e6b80c9fffad5408`; 353 complete, remaining design-system work separate.
-**First executable:** [361](361-first-project-flow-and-rendered-design-review.md).
+**Initial review child:** [361](361-first-project-flow-and-rendered-design-review.md).
 **Final acceptance:** [368](368-first-project-experience-acceptance.md).
 
 ## Approved outcome
@@ -81,3 +81,18 @@ Local/backend/browser/full-gate evidence and limitations:
 Docs/queue and debug-residue status:
 Narrow follow-ups intentionally not absorbed:
 ```
+
+
+## Completion record
+
+Children 361–367 and integrated [368](368-first-project-experience-acceptance.md)
+are complete. The final product source is `1210989` plus 368's explicit local
+acceptance/test/docs changes: verified zero entry, one canonical creation,
+private transient exact-Project prompt, real PostgreSQL admission history and
+stage-aware returning workspace. Final actual local session/BFF/DB journey,
+controlled admitted source inspection, compiled Chromium failure/privacy/Form/
+iframe/reflow matrix and representative inspected visuals passed. Fresh final
+repository gate passed 32/32 tasks, zero cached, 1,901 tests. Exact owned cleanup
+completed; hosted rollout/recovery/provider installation remains unclaimed and
+independent suites remain intact. No onboarding service or redesign beyond the
+approved shared components was added. Next is late Task 37's bounded API audit.

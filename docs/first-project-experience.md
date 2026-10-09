@@ -1,6 +1,6 @@
 # First Project and agent-start experience
 
-**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) creation presentation (364) and direct Project destination (365) are implemented; concise setup (366) is implemented; stage-aware workspace composition (367) is implemented; integrated acceptance remains queued in 368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
+**Implemented journey; rendered baseline review and integrated local acceptance complete (361–368), after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
 
 ## 1. Desired journey
 
@@ -144,7 +144,7 @@ A completed first-use experience must transition into a useful workspace, not a 
 
 Remove redundant headings, duplicate success summaries and competing equal-weight actions within this journey; preserve the established rail, Project identity, contextual tabs and verified links. Use actual data rather than dashboard metrics or fake output. Other pages—Projects, Deployments, Database, Account and Guide—are reviewed for journey continuity, but independently shippable unrelated redesigns become separate findings rather than expanding this workstream silently.
 
-Task 361 records before captures on actual post-359 screens and exact defects; Task 368 compares the same states after implementation. At minimum review 1440px desktop, 375px mobile, 320px reflow, light/dark, long names, keyboard/zoom and short-height actions. Inspect pages, not just DOM assertions. Record how hierarchy, next-action clarity, density, alignment and starter differentiation improved. Automated accessibility alone does not prove visual quality; an unreviewed screenshot is not evidence.
+Task 361 records before captures on actual post-359 screens and exact defects; Task 368 records inspected final captures against the same state inventory and recorded baseline findings. At minimum review 1440px desktop, 375px mobile, 320px reflow, light/dark, long names, keyboard/zoom and short-height actions. Inspect pages, not just DOM assertions. Record how hierarchy, next-action clarity, density, alignment and starter differentiation improved. Automated accessibility alone does not prove visual quality; an unreviewed screenshot is not evidence.
 
 ## 9. Validation, safety and maintenance
 

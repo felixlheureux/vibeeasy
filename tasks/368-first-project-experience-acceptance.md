@@ -1,7 +1,7 @@
 # Task 368 — First-Project Experience and Visual-Quality Acceptance
 
 **Type:** Integrated acceptance/review; no broad implementation.
-**Status:** Queued
+**Status:** Complete 2026-10-09
 **Priority:** P0
 **Parent:** [360](360-first-project-experience-plan.md).
 **Depends on:** 361–367, with actual post-359 baseline and current code evidence.
@@ -98,12 +98,12 @@ Also record exact real PostgreSQL history/admission tests and the actual local b
 
 ## Acceptance criteria
 
-- [ ] complete intended journey has no empty-list or success-interstitial detour and retains safe exit/deep-link/history behavior;
-- [ ] real creation/catalog/Form/unknown outcome and account-scoped destination behavior remain correct with no extra side effects;
-- [ ] history accurately separates new, started/sleeping and unknown without a tracking platform or false connection claims;
-- [ ] concise actual Project setup, clipboard fallback and current guide sources are useful and private;
-- [ ] rendered before/after review establishes concrete visual/interaction improvements across representative themes/viewports/states;
-- [ ] retained security/preview/data behavior, fresh gates, current docs/queue and owned-residue cleanup are proven; unavailable external evidence is explicit.
+- [x] complete intended journey has no empty-list or success-interstitial detour and retains safe exit/deep-link/history behavior;
+- [x] real creation/catalog/Form/unknown outcome and account-scoped destination behavior remain correct with no extra side effects;
+- [x] history accurately separates new, started/sleeping and unknown without a tracking platform or false connection claims;
+- [x] concise actual Project setup, clipboard fallback and current guide sources are useful and private;
+- [x] rendered before/after review establishes concrete visual/interaction improvements across representative themes/viewports/states;
+- [x] retained security/preview/data behavior, fresh gates, current docs/queue and owned-residue cleanup are proven; unavailable external evidence is explicit.
 
 ## Stop / completion report
 
@@ -122,3 +122,184 @@ Current docs/successor queue:
 Debug residues removed / retained with owner / unresolved:
 Remaining narrow findings and limitations:
 ```
+
+## Execution record
+
+Effective starting revision: `1210989` (367), clean worktree. Docs impact:
+testing.md + first-project-experience.md + control-panel-frontend.md, plus parent/queue.
+Authoritative paths reviewed: scoped SessionView/Query/Router/Form, memory-only
+handoff, ProjectSelection/WorkingApp/PreviewOpen, canonical ProjectResourceSchema,
+ProjectsService and HeadlessIdeService admission. PostgreSQL alone owns history;
+unknown create uses inspection; setup has no provider/connection detector or history
+mutation. Existing iframe/capability and account fences stay authoritative.
+
+Costly-run checkpoint: combined source and child records establish the candidate;
+the missing proof is the integrated real-local session/BFF/create -> admitted
+development history -> returning-cold browser journey and final compiled visual
+matrix. Component tests cannot prove browser rendering or real session/database
+behavior. Use existing loopback local services/database and explicit Chromium
+owners; retain negative/privacy/security coverage and independent cloud/native
+suites. No deployment/shared migration/physical reset is authorized or required.
+Owned synthetic users/Workspace/Projects, browsers/listeners and temporary safe
+captures/logs use exact cleanup. Final full fresh gate follows focused proof and
+listener cleanup; it cannot share port 5173 with local development.
+
+### Candidate review and focused proof
+
+Product source remains `1210989` (367); this change adds integrated acceptance,
+repairs stale explicit browser assertions and reconciles active documentation.
+Combined implementation reviewed against post-359 `932ea16`: actual Form/Router/
+Query/private handoff components, canonical schema and additive history migration,
+service admission and unchanged viewer owner. No new backend idea field, browser
+completion flag, provider detector, lifecycle service, API duplicate, theme values,
+runtime clocks or production UI fixture graph. The nullable checked history
+column preserves legacy unknown, defaults only future Projects and conditionally
+advances once; membership/archive admission is rechecked before runtime. Project
+list projection adds no per-row provider/read query.
+
+Local source/schema/build identity: ordinary launcher, local Worker release
+`local`, 27 applied migrations through `0026_tidy_terrax.sql` (journal timestamp
+`1791578123252`); migration SHA-256
+`73fedb5152370f0d9f3816b4d91f4b5012612ad4aa53e43d931452c0ea2776c1`.
+Normal dashboard build passed, CSS `index-D9pT_1s3.css`, SHA-256
+`b69dd21882ecc8cfdb15a266b19f577b8913982c0f12f68b982915ff49086e21`;
+main JS `index-B8RZRmbQ.js`. Native Auth asset/reference exclusion uses the existing
+compiled owner. No remote serving Worker/schema identity was inspected or changed;
+local compatibility is proven, hosted rollout remains unclaimed. Old-server
+omission -> unknown remains covered by canonical contract tests.
+
+| Requirement | Actual owner/proof | Observed boundary |
+| --- | --- | --- |
+| Empty/default versus archived/nonempty/filter/error/pending and safe exits | `first-project-routing.test.tsx`, compiled creation/surface fixture; real-local `--first-project` | Real human session/BFF/PostgreSQL empty and archived reads, repeated replacement/Back/Guide/Account and retained mobile Form; filtered/error/cache/account cases are HTTP fixtures |
+| Catalog, four starters, Form multiline/Edit/policy and final submit | Real-local create/catalog, `new-project-page.test.tsx`, `project-creation-ui.ts`, compiled creation owner | Four current starter choices; App required Database/Accounts and optional other policy; textarea newline, same dirty Form, one exact final payload, validation and keyboard focus |
+| Pending/conflict/quota/unknown/destination failures | Existing route/Form tests and compiled pending/unknown/conflict matrix; real PostgreSQL creation/catalog suites | No fake success/blind replay, preserved choices, name inspection and known-ID navigation recovery; fault seams remain explicitly controlled |
+| Canonical destination/refresh/back/legacy | Real-local `--first-project-experience` reuses destination owner; account/navigation races remain route tests | One 201 create, actual Project/focus/live receipt, no receipt/idea after refresh, authorized legacy redirect, Back/Forward and no extra create |
+| Durable new/started/unknown history and query cost | `project-development-state.integration.test.ts`, `ide-admission.integration.test.ts`; new integrated local helper | Real migration/concurrency/authorization and admission; integrated controlled source read sees started through actual BFF before runtime, later passive cold read retains it; no direct history update or Sandbox |
+| Exact setup/private idea/clipboard/provider restrictions | Setup/creation component tests, `project-agent-setup-browser.ts`, real-local destination | Canonical authorized ID/name and JSON-escaped synthetic idea copied; idea absent from transport/history/storage, disappears on reload/account/Project teardown; denied clipboard/manual selection and documented restrictions; no connection verification |
+| Active setup/returning workspace/iframe/account isolation | Overview tests, compiled shell/surface owner, integrated local helper | Focused setup survives observed started; reload shows ordinary resting canvas; unchanged iframe node/input and request count through help/theme/resize; explicit Live stays Live, prior confirmed Live retained on failed next release |
+
+Executed four selected PostgreSQL files with the actual integration config:
+`project-development-state`, `ide-admission`, `control-panel-project-creation`,
+`project-creation-catalog`: **4 files / 31 tests passed**, no empty selection.
+Full control-panel: **16 files / 241 tests passed**. Explicit build, Platform
+typecheck, tooling typecheck, docs:check and check:architecture passed.
+Real-local `test:dashboard:local --first-project-experience` and `--first-project`
+passed. Retained standalone Chromium `tests/local/project-creation-ui.ts` passed
+24 starter/viewport/theme combinations. Existing `test:design-system` passed the
+clean compiled consumer/focus/reflow/reference exclusion/Form/frame/clipboard
+and failure matrix. Independent native/cloud/auth/reset/release suites were
+preserved, not executed or relabelled as new hosted proof.
+
+### First failures and corrections
+
+The old destination helper expected pre-366 `I want to build …` and clipboard
+feedback, always-visible setup on Live, and a desktop-only exact Guide link while
+at 320px. Last good boundary: real 201 creation and canonical destination with
+current escaped prompt. First bad boundaries: obsolete text assertions, then the
+inaccessible mobile locator (Playwright action clock expired, not a server clock).
+Reviewed actual prompt/copy/Working-Live owners before changing assertions. Current
+idea text and exact copied JSON context/ID/name are verified; Live hides help,
+Working restores the private context; the visible contextual Guide link exercises
+Back/Forward. No product timeout/retry/security change, replay or provider action.
+The fixture creation matrix also now declares real newly-created not_started
+history and uses the same current copy contract.
+
+A new integrated assertion initially demanded the resting canvas be absent from
+the DOM. A later focused run observed the intentionally retained hidden viewer
+once its passive query completed. Corrected to assert hidden presentation, matching
+the frame-lifetime contract; after admission/reload it must be visible. Focused
+clean final local rerun passed. No product correction or speculative patch.
+
+### Inspected final visuals and comparison limits
+
+Captured actual compiled Router/Form/components under the existing asset CSP,
+using existing synthetic HTTP DTO/catalog-copy fixtures at 1440/375/320px in
+light/dark; 720x450 creation is 200%-equivalent reflow and 360px short-height
+review actions were keyboard reached. Workspace owner additionally covers
+640px reflow and the shell 1024x240 short-height. Reviewed representative images,
+not a claim that every automated duplicate was manually inspected. The main
+capture inventory contained 59 creation states and 96 Project surface states;
+selected ready-frame review added four desktop/mobile/light/dark captures. Real
+local created-Project 320px capture was opened too. Raw synthetic captures and
+scratch runners are removed. Task 361's original raw images were already removed
+by its owner; comparison uses its recorded actual baseline/state inventory, not
+newly invented before screenshots.
+
+Concrete observed improvements against 361: empty entry immediately presents the
+starter question; desktop creation uses a decision/context composition instead
+of the floating narrow form. Starter icons, capabilities, native radio/check and
+outline distinguish selection; mobile cards follow one document column. Name/idea
+has clear selected-starter context, native multiline editing and privacy hint.
+Review groups the real required policy and editable answers with one final create
+button; unknown outcome retains inspection as the next action. Actual created
+Project carries one short receipt and useful choose/connect/exact-prompt groups,
+without another Open Project screen or competing resting alarm. Returning/unknown
+views have ordinary canvas and compact optional help; ready application frame
+remains primary and unthemed. Current shell/theme/typography are coherent; long
+names/IDs/errors wrap without horizontal document clipping. The sixfold long-name
+stress fixture necessarily scrolls before actions on mobile, but actions remain
+reachable. No conversion/usability measurement, full WCAG certification, native
+browser-menu zoom or provider installation is claimed.
+
+Initial ready screenshots captured in-progress color transitions after manual
+class switching. Rejected those transient frames; screenshot-only finite animation
+completion produced settled dark controls, which were opened and inspected. No
+product theme, timeout or motion behavior changed.
+
+### Clean final acceptance checkpoint
+
+All affected owners and actual browser/DB boundaries pass on the effective test
+candidate. Scratch capture scripts/images removed; owned browser/context/ephemeral
+servers closed through finally. Exact launcher PID was stopped through its normal
+SIGINT handler; ports 5173/5174/8787/8788 are free before the repository gate.
+Synthetic local identities/Workspaces/Projects and integration databases/scopes
+use the existing exact-owned teardown. Existing persistent local PostgreSQL and
+normal build/cache outputs remain repository tooling, not disposable debug data.
+Question for the one required fresh gate: do all deterministic owners still pass
+on this cleaned final candidate? Focused tests cannot cover the full retained
+Worker/PostgreSQL/starter/static graph. Scope `corepack pnpm check --force`;
+existing deterministic owned fixtures only, no remote rollout/reset, normal
+fixture cleanup. Full gate result is recorded below after execution.
+
+
+### Final result and stop
+
+Fresh `corepack pnpm check --force` passed **32/32 tasks, zero cached, 1,901
+Vitest tests**, in **3m26.604s**. This includes required package tests/builds/type
+checks, real local PostgreSQL, pinned Worker/D1, root/AX and complete deterministic
+static gates. Normal informational chunk-size/local binding/fixture-secret notices
+remain; expected negative-fixture Worker exceptions are not failed assertions.
+No acceptance was skipped or weakened. The clean final explicit local/browser
+proof above passed after all harness corrections and strengthened ID/context copy
+checks. Final docs/queue-only reconciliation is checked separately below; no
+product source changed after the fresh gate.
+
+Docs impact: testing.md documents the real integrated helper and controlled
+compute/coordination seams; first-project-experience.md, frontend/README and the
+local AGENTS contract now describe implemented truth. Parent 360 and the current
+queue close this workstream; Task 37's next audit prerequisites no longer require
+retired managed-account bootstrap. Completed 300/302/359 and child evidence remain
+historical records, not rewritten passes. Next: late **Task 37 API audit** and its
+small release-blocking findings; no successor implementation started here.
+
+Debug residues: temporary capture runners/copies/images and task command logs
+removed after recording bounded failure/success evidence; exact-owned local
+launcher log directory removed. Browser contexts/listeners and test-owned
+PostgreSQL clients/databases/rows settled through existing finally teardown.
+No provider resources, trace/HAR, probes, bypasses, instrumentation or unresolved
+owned cleanup. Normal repository build/Turbo/Wrangler diagnostics and Docker
+image caches remain tooling-owned outputs; the pre-existing persistent local
+PostgreSQL service/data and supported offline reference remain intentional.
+Final worktree inspection contains only intended test/documentation/task changes.
+
+Remaining limitations: no hosted rollout/migration/physical Sandbox recovery,
+assistant installation/interoperability, native browser-menu zoom, full WCAG or
+measured conversion claim. Independent real-cloud/native acceptance suites remain
+unchanged. No new product finding requires a follow-up from this review.
+
+Final reconciliation checks: docs:check passed (12 active / 345 task docs),
+`git diff --check` passed, changed TypeScript Biome check passed with only the
+pre-existing local smoke `DATABASE_URL`/Turbo metadata warning. No cache/CI policy
+was changed for an explicit local-only command. Final listener audit found none
+on owned ports; Docker audit found only the pre-existing healthy
+`vibeeasy-postgres` service. Normal generated assets remain unchanged in Git.

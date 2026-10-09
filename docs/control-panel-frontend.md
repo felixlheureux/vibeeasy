@@ -44,7 +44,7 @@ Projects use a feature-local read-only Table with Project name/slug, Active or A
 
 The selected Project route owns one wider workspace shell with identity/lifecycle
 and URL-owned Overview / Deployments navigation. `/projects/:projectId` remains
-Overview, centered on one “Your app” surface. Its validated Router search state
+Overview, with the stage-aware Working canvas. Its validated Router search state
 selects Working · Private (`?app=working`, the default) or Live · Public
 (`?app=live`); refresh and browser history retain selection, and server changes
 never switch the view. Working uses the existing warm-only embedded viewer and

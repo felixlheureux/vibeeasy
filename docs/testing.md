@@ -1440,3 +1440,17 @@ The existing compiled Project-surfaces Chromium fixture also reviews first-use,
 returning and unknown composition with focused history transition in desktop/
 mobile/reflow light/dark. Its synthetic HTTP DTOs prove presentation and browser
 interaction only; they do not establish hosted development reliability.
+
+
+Task 368 adds `test:dashboard:local --first-project-experience` using the same
+ordinary human login and exact-owned cleanup. `tests/local/first-project-experience.ts`
+composes the existing real session/BFF/PostgreSQL creation/destination proof with
+`HeadlessIdeService` and independent real database scopes. Only coordinator/maintenance capabilities and
+the source-runtime read are controlled through the admission suite's narrow seams;
+there is no test endpoint or direct history update. It verifies passive setup
+retains not_started, developer admission persists started before source access,
+focused setup survives the Project refetch, and reload returns to the ordinary
+cold workspace with monotonic passive history. This proves the integrated durable
+scalar/UI behavior, not physical Sandbox recovery, hosted routing or provider
+installation. The separate compiled browser owners retain failure, clipboard,
+account isolation, dirty Form/loaded-frame lifetime and reference-exclusion proof.

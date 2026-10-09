@@ -37,6 +37,7 @@ try {
         name: input.name,
         slug: "browser-fixture",
         database_enabled: input.database_enabled,
+        development_state: "not_started",
         created_at: "2026-10-09T00:00:00Z",
         updated_at: "2026-10-09T00:00:00Z",
         last_activity_at: "2026-10-09T00:00:00Z",
@@ -144,7 +145,7 @@ try {
         expect(new URL(page.url()).search).toBe("");
         expect(new URL(page.url()).search).not.toContain("idea");
         await expect(
-          page.getByText("I want to build Transient browser idea.", {
+          page.getByText("Transient browser idea", {
             exact: false,
           }),
         ).toBeVisible();
@@ -162,11 +163,14 @@ try {
         await page.getByRole("button", { name: "Copy prompt" }).focus();
         await page.keyboard.press("Enter");
         await expect(
-          page.getByText("Copied. Paste it in your assistant."),
+          page.getByText("Copied—paste it into your assistant."),
         ).toBeVisible();
-        expect(
-          await page.evaluate(() => navigator.clipboard.readText()),
-        ).toContain("I want to build Transient browser idea.");
+        const copied = await page.evaluate(() =>
+          navigator.clipboard.readText(),
+        );
+        expect(copied).toContain(JSON.stringify("Transient browser idea"));
+        expect(copied).toContain(String(durableProject?.id));
+        expect(copied).toContain(JSON.stringify(durableProject?.name));
         await page.reload();
         await page.evaluate(
           (enabled) =>

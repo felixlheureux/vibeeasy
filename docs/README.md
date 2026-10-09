@@ -34,7 +34,7 @@ For platform UI, theme, primitive or navigation changes, read [design-system.md]
 
 ## First-Project experience entry point
 
-[First-project-experience.md](first-project-experience.md) owns the separately approved **post-359** journey: verified empty default landing directly into creation, confirmed creation into the actual Project, and concise Project-specific agent setup before development starts. [Parent 360](../tasks/360-first-project-experience-plan.md) schedules a rendered/flow review and scoped implementation after the current design-system work; it does not expand 354–359 or rewrite completed acceptance. The new document labels source findings, planned interaction rules and still-unverified visual work separately. Existing implementation descriptions remain current until their owning child changes code and reconciles them.
+[First-project-experience.md](first-project-experience.md) owns the implemented **post-359** journey: verified empty default landing directly into creation, confirmed creation into the actual Project, and concise Project-specific agent setup before development starts. [Parent 360](../tasks/360-first-project-experience-plan.md) records the rendered review, scoped implementation and integrated local acceptance. PostgreSQL owns truthful first-development history; sleeping/legacy Projects retain ordinary workspace presentation. These records do not certify a cloud rollout or provider installation and do not reopen completed design-system acceptance.
 
 ## Authoritative active docs
 

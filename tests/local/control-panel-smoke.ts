@@ -19,6 +19,7 @@ import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
 import { PostgresFixture } from "../cloud/providers/postgres.ts";
 import { reviewAccountSecurity } from "./account-security.js";
 import { reviewDashboardUx } from "./dashboard-ux-acceptance.js";
+import { reviewFirstProjectExperience } from "./first-project-experience.js";
 import { reviewProjectDatabaseSettings } from "./project-database-settings.js";
 import { reviewProjectDestination } from "./project-destination.js";
 import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
@@ -1075,7 +1076,16 @@ try {
     throw new Error(
       "Local session cookie crossed into the cloud-backed loopback host",
     );
-  if (process.argv.includes("--creation-destination")) {
+  if (process.argv.includes("--first-project-experience")) {
+    await reviewFirstProjectExperience(
+      page,
+      dashboardUrl,
+      databaseUrl,
+      email,
+      (id) => ownedProjectIds.push(id),
+    );
+    await context.close();
+  } else if (process.argv.includes("--creation-destination")) {
     await reviewProjectDestination(page, dashboardUrl, (id) =>
       ownedProjectIds.push(id),
     );
