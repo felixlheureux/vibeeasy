@@ -1,6 +1,6 @@
 # First Project and agent-start experience
 
-**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) creation presentation (364) and direct Project destination (365) are implemented; concise setup/transition work remains queued in 366–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
+**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) creation presentation (364) and direct Project destination (365) are implemented; concise setup (366) is implemented; transition/integrated acceptance remains queued in 367–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
 
 ## 1. Desired journey
 
@@ -76,8 +76,8 @@ optional Database remains the actual checkbox. Narrow review rows stack so long
 names remain readable. Loading/error/empty catalog states retain the page heading
 and safe exit. The summary reads the live Form and selected catalog entry;
 removed selections or newly required Database cannot submit without correction.
-Task 365 places the existing prompt/Guide handoff in the canonical Project overview.
-Concise contextual setup remains Task 366.
+Task 365 places the authorized prompt/Guide handoff in the canonical Project overview.
+Task 366 replaces this handoff with the concise contextual setup described below.
 
 ## 5. Creation lands inside the actual Project
 
@@ -125,6 +125,19 @@ Use `guides.ts`, `AssistantConnection`, `CopyBlock` and `buildProjectPrompt` as 
 Keep MCP internals, eligibility detail and troubleshooting in progressive disclosure/Guide. Do not bury a required permission or prerequisite. The default screen should communicate its next action without requiring a long manual. Existing customers starting another Project can use Already connected immediately. Guide/setup remains reachable later; closing instructions never destroys the Project, marks development successful or changes backend state.
 
 When actual development begins, retain useful setup context while the user is interacting; announce progress without stealing focus. Ordinary startup/preview/recovery becomes primary, with compact reconnect/help access. A ready frame is not replaced because a guide is expanded or dismissed. Long copy, errors, unavailable clipboard, popup restrictions and external-app return must all remain usable.
+
+Task 366 implements the three groups in a reusable ProjectAgentSetup, also shown
+with synthetic identity/context in the offline design reference. Native radios
+replace the tall provider cards in shared setup. Prompt copying works without
+choosing a provider, including Other and Already connected. The public ID from
+authorized Project data disambiguates duplicate names and renames; names and idea
+are JSON-escaped text. Already connected only hides explanations and focuses the
+prompt. Provider restrictions stay visible, official links and technical details
+remain disclosed, and denied/unavailable clipboard leaves selectable manual copy.
+Local state resets on account/Project teardown; prompt/guide replacement and unmount
+fence delayed clipboard feedback. No connection state, API probe, runtime action,
+credential input or automatic prompt transfer exists. Stage-aware display remains
+Task 367; setup is currently present on the overview regardless of development history.
 
 ## 8. Returning workspace and visual review
 

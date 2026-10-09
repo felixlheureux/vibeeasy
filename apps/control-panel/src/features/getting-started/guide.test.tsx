@@ -68,9 +68,7 @@ it("keeps copy failures inline and clears feedback on assistant replacement", as
   const clipboard = vi
     .spyOn(navigator.clipboard, "writeText")
     .mockRejectedValueOnce(new Error("denied"));
-  await user.click(
-    screen.getByRole("button", { name: "ChatGPT", exact: true }),
-  );
+  await user.click(screen.getByRole("radio", { name: "ChatGPT", exact: true }));
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   await screen.findByText(/Could not copy/);
   let finish: (() => void) | undefined;
@@ -81,7 +79,7 @@ it("keeps copy failures inline and clears feedback on assistant replacement", as
       }),
   );
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
-  await user.click(screen.getByRole("button", { name: "Claude", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
   finish?.();
   await waitFor(() =>
     expect(
@@ -90,7 +88,7 @@ it("keeps copy failures inline and clears feedback on assistant replacement", as
   );
   for (const guide of assistantGuides) {
     await user.click(
-      screen.getByRole("button", { name: guide.name, exact: true }),
+      screen.getByRole("radio", { name: guide.name, exact: true }),
     );
     expect(screen.getByText(guide.availability)).toBeTruthy();
     await user.click(

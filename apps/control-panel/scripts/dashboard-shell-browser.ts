@@ -333,7 +333,7 @@ export async function reviewDashboardShell(page: Page, origin: string) {
           await disclosure.focus();
           await page.keyboard.press("Enter");
           await expect(
-            page.getByRole("button", { name: "ChatGPT", exact: true }),
+            page.getByRole("radio", { name: "ChatGPT", exact: true }),
           ).toBeVisible();
           await expect
             .poll(() =>

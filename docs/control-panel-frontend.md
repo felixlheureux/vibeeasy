@@ -167,7 +167,19 @@ The authenticated shell keeps Guide discoverable on every Project page. New Proj
 
 Project appearance comes only from the existing scoped, cancellable query with normal focus/reconnect/manual refresh. There is no onboarding polling, optimistic Project, localStorage completion flag or client authorization inference.
 
-The setup sequence connects an assistant, creates a Project in the dashboard, copies the handoff prompt and reviews Working. Assistant choices use the typed guide catalog, substantial responsive controls and a visible Selected state with `aria-pressed`; keep only the selected guide prominent. Connection URL and starter prompt have adjacent copy actions with local announced feedback, reset with guide replacement. Keep setup instructions and eligibility visible, technical/source metadata secondary, and an explicit return-to-Projects action. Step numbers describe order, never completion.
+Creation comes first. The authorized Project destination reuses a feature-local
+`ProjectAgentSetup`: compact native single-selection radios, only the selected
+provider's connection instructions, and an always-available exact Project prompt.
+The same choices/instructions power Guide. Already connected hides explanations
+and focuses the prompt; Show connection steps reopens them. Neither records
+connection or development truth. Public Project ID and JSON-escaped name identify
+the existing Project; optional JSON-escaped idea is explicitly user context, never
+authorization. Generic Guide recipes remain name-based. The scoped memory handoff
+is the only idea owner. Account/Project keys reset local selection and pending
+copy feedback; prompt changes reset prompt feedback. Copy failure leaves readable,
+selectable text and an announced manual fallback. No provider probe or runtime
+mutation runs from setup. Official external links are fixed URLs with safe new-tab
+attributes; opening one never transfers the idea or prompt.
 
 ## Product and trust boundary
 

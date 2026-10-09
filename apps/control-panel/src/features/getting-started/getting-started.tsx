@@ -1,6 +1,6 @@
-import { Check, ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { assistantConnectionUrl } from "@/lib/env";
 import { CopyBlock } from "./copy-block";
 import { assistantGuides } from "./guides";
@@ -28,50 +28,49 @@ export function SetupDetails({
   );
 }
 
-export function AssistantConnection() {
-  const [selected, setSelected] = useState<string | null>(null);
-  const guideId = useId();
-  const guide = assistantGuides.find((item) => item.id === selected);
-  const choices = (
+export function AssistantChoices({
+  selected,
+  onSelect,
+}: {
+  selected: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const name = useId();
+  return (
     <fieldset
-      className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+      className="flex min-w-0 flex-wrap gap-2"
       aria-label="AI assistant"
     >
       {assistantGuides.map((item) => (
-        <Button
+        <label
           key={item.id}
-          type="button"
-          variant="outline"
-          aria-label={item.name}
-          aria-pressed={selected === item.id}
-          aria-controls={guideId}
-          className="h-auto min-h-16 w-full justify-between gap-3 px-4 py-3 text-left aria-pressed:border-foreground aria-pressed:bg-muted sm:min-h-24 sm:flex-col sm:items-start"
-          onClick={() => setSelected(item.id)}
+          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-foreground has-[:checked]:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
         >
-          <span className="font-semibold">{item.name}</span>
-          <span
-            aria-hidden="true"
-            className="flex items-center gap-1 text-xs text-muted-foreground"
-          >
-            {selected === item.id ? (
-              <>
-                <Check className="size-3" /> Selected
-              </>
-            ) : (
-              "Choose"
-            )}
-          </span>
-        </Button>
+          <input
+            type="radio"
+            name={name}
+            value={item.id}
+            checked={selected === item.id}
+            onChange={() => onSelect(item.id)}
+            className="accent-primary"
+          />
+          {item.name}
+        </label>
       ))}
     </fieldset>
   );
-  const setup = (
-    <div id={guideId}>
+}
+
+export function AssistantInstructions({
+  selected,
+}: {
+  selected: string | null;
+}) {
+  const guide = assistantGuides.find((item) => item.id === selected);
+  return (
+    <div>
       {guide ? (
-        <div
-          key={guide.id}
-          className="min-w-0 space-y-5 rounded-xl border p-4 sm:p-5"
-        >
+        <div key={guide.id} className="min-w-0 space-y-3">
           <div className="space-y-2">
             <h4 className="font-semibold">Set up {guide.name}</h4>
             <p className="text-sm leading-relaxed">{guide.intro}</p>
@@ -108,8 +107,8 @@ export function AssistantConnection() {
           </p>
           <SetupDetails title="Advanced details and official setup guide">
             <p>
-              VibeEasy uses remote MCP with sign-in and read/write tools. No API
-              key or local terminal is needed for these hosted connections.
+              VibeEasy uses remote MCP with sign-in and read/write tools. Use
+              the provider’s sign-in flow; never paste credentials into a chat.
             </p>
             <a
               className="inline-flex items-center gap-1 underline underline-offset-4"
@@ -133,10 +132,14 @@ export function AssistantConnection() {
       )}
     </div>
   );
+}
+
+export function AssistantConnection() {
+  const [selected, setSelected] = useState<string | null>(null);
   return (
     <div className="space-y-4">
-      {choices}
-      {setup}
+      <AssistantChoices selected={selected} onSelect={setSelected} />
+      <AssistantInstructions selected={selected} />
     </div>
   );
 }

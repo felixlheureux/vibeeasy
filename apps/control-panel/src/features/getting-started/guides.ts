@@ -17,16 +17,16 @@ export const assistantGuides: readonly AssistantGuide[] = [
     name: "ChatGPT",
     intro: "Add VibeEasy to the tools ChatGPT can use.",
     availability:
-      "Requires access to developer mode. Availability depends on your account and workspace policy. If it is unavailable, try Claude or another assistant below.",
+      "Use ChatGPT on the web. Account and workspace policies apply to custom MCP servers. If Add custom MCP server is unavailable, choose another assistant.",
     steps: [
-      "In ChatGPT on the web, open Settings → Security and login and enable Developer mode.",
-      "Open Plugins, select the plus button, and name the connection VibeEasy. Under Connection, enter the connection URL below.",
-      "Create the connection, sign in to VibeEasy (or sign up with your admitted email) when asked, and review the requested permissions.",
+      "Open Plugins in ChatGPT on the web. Select the plus button → Add custom MCP server.",
+      "Name it VibeEasy, add a description and enter the URL below under Connection.",
+      "Configure sign-in, review the warning and permissions, and choose Create as a plugin. Authorize with your VibeEasy account.",
       "Install the connection as a plugin, start a new chat, type @ and select VibeEasy before sending your prompt.",
     ],
     openUrl: "https://chatgpt.com/plugins",
     source: "https://developers.openai.com/plugins/deploy/connect-chatgpt",
-    reviewedAt: "2026-10-06",
+    reviewedAt: "2026-10-09",
   },
   {
     id: "claude",
@@ -43,7 +43,7 @@ export const assistantGuides: readonly AssistantGuide[] = [
     openUrl: "https://claude.ai",
     source:
       "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
-    reviewedAt: "2026-10-06",
+    reviewedAt: "2026-10-09",
   },
   {
     id: "gemini",
@@ -59,7 +59,7 @@ export const assistantGuides: readonly AssistantGuide[] = [
     ],
     openUrl: "https://gemini.google.com",
     source: "https://support.google.com/gemini/answer/17209137",
-    reviewedAt: "2026-10-06",
+    reviewedAt: "2026-10-09",
   },
   {
     id: "other",
@@ -74,7 +74,7 @@ export const assistantGuides: readonly AssistantGuide[] = [
     ],
     source:
       "https://modelcontextprotocol.io/specification/2025-11-25/basic/transports",
-    reviewedAt: "2026-10-06",
+    reviewedAt: "2026-10-09",
   },
 ];
 

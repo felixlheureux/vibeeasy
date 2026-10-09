@@ -6,6 +6,7 @@ import {
 } from "@vibeeasy/contracts";
 import { PROJECT_CREATION_PRESENTATION } from "../../platform/src/projects/creation-catalog.js";
 import { creationCatalogFixture } from "../src/features/project-creation/catalog-fixture.js";
+import { reviewProjectAgentSetup } from "./project-agent-setup-browser.js";
 
 /** Compiled presentation only: synthetic public DTOs, no provider resources. */
 export async function reviewProjectSurfaces(page: Page, origin: string) {
@@ -20,6 +21,7 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
     updated_at: "2026-10-09T00:00:00Z",
     last_activity_at: "2026-10-09T00:00:00Z",
   };
+  let observedProject = project;
   const release = (
     status: DeploymentResource["status"],
     current = false,
@@ -74,14 +76,12 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
         "name",
         "template",
       ]);
-      return route.fulfill({
-        status: 201,
-        json: {
-          ...project,
-          name: input.name,
-          database_enabled: input.database_enabled,
-        },
-      });
+      observedProject = {
+        ...project,
+        name: input.name,
+        database_enabled: input.database_enabled,
+      };
+      return route.fulfill({ status: 201, json: observedProject });
     }
     if (path === "/api/projects") {
       if (collection === "failed")
@@ -97,7 +97,9 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
       });
     }
     if (path === `/api/projects/${projectId}`)
-      return route.fulfill({ json: project });
+      return route.fulfill({ json: observedProject });
+    if (path === `/api/projects/${projectId}/workspace`)
+      return route.fulfill({ json: { workspace: { status: "cold" } } });
     if (path === `/api/projects/${projectId}/production`)
       return route.fulfill({
         json: {
@@ -135,6 +137,7 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
   for (const width of [1440, 375, 320, 640]) {
     await page.setViewportSize({ width, height: 900 });
     for (const dark of [false, true]) {
+      observedProject = project;
       await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
       await page.goto(origin);
       await expect(
@@ -190,6 +193,7 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
       await reflow();
 
       await page.goto(`${origin}/projects/${projectId}?app=live`);
+      await reviewProjectAgentSetup(page);
       await expect(
         page.getByRole("link", { name: "Open live app" }),
       ).toHaveAttribute("href", liveUrl);
@@ -245,8 +249,12 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
         .focus();
       await page.keyboard.press("Enter");
       await expect(
-        page.getByRole("heading", { name: "Project created" }),
+        page.getByRole("heading", { name: "Synthetic creation", exact: true }),
       ).toBeFocused();
+      await expect(
+        page.getByText("Project created. Continue with your assistant."),
+      ).toBeVisible();
+      await expect(page).toHaveURL(`${origin}/projects/${projectId}`);
       expect(writes).toBe(before + 1);
       await reflow();
     }

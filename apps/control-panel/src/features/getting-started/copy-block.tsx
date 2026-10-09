@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Each keyed guide owns its copy feedback, including pending clipboard work. */
@@ -16,6 +16,13 @@ export function CopyBlock({
     "idle" | "copying" | "copied" | "failed"
   >("idle");
   const statusId = useId();
+  const live = useRef(false);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   return (
     <div className="min-w-0 rounded-lg border bg-muted/30">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
@@ -32,9 +39,9 @@ export function CopyBlock({
             setStatus("copying");
             try {
               await navigator.clipboard.writeText(value);
-              setStatus("copied");
+              if (live.current) setStatus("copied");
             } catch {
-              setStatus("failed");
+              if (live.current) setStatus("failed");
             }
           }}
         >
@@ -59,7 +66,7 @@ export function CopyBlock({
         className="px-3 py-2 text-sm leading-relaxed text-muted-foreground"
       >
         {status === "copied"
-          ? "Copied. Paste it in your assistant."
+          ? "Copied—paste it into your assistant."
           : status === "failed"
             ? "Could not copy. Select the text above and copy it manually."
             : null}

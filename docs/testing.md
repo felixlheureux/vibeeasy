@@ -1308,7 +1308,7 @@ Playwright Chromium. First run the normal dashboard build and Auth `ui:build`;
 missing outputs fail. The command starts the isolated reference on loopback
 5174 (strict port), checks 1440/375/320px and 640px reflow in light/dark, local
 TanStack Form invalid/Enter/reset behavior, actions and real Menu/Sheet Escape
-focus return. Interception rejects external and application API/auth requests;
+focus return. Interception rejects unsolicited external and application API/auth requests;
 page errors and persisted cookies/storage fail the proof. Owned browsers and
 listeners close in `finally`. Stop a manual reference before running it.
 
@@ -1422,3 +1422,13 @@ boundaries, same-Project tabs/revalidation, refresh/legacy/Back/Forward and 320p
 reflow without compute mutations. The fixture cleans its exact owned identities,
 Workspace and Project. HTTP-fixture creation UI proof remains separately labelled;
 it does not establish backend admission.
+
+The offline reference and compiled Project overview also exercise the actual
+ProjectAgentSetup through `scripts/project-agent-setup-browser.ts`: native radio
+keyboard selection, visible provider restrictions, denied/unavailable clipboard
+fallback, native clipboard copy, explanation skip/reopen and focus, and responsive
+long Project identity/context. A fixed, synthetic external destination proves
+new-tab opening/return without sending prompt/context or contacting a provider.
+It is a popup fixture, not hosted assistant interoperability. Component tests
+cover exact canonical ID/escaped context, no fetch, and delayed clipboard teardown
+across Project replacement; scoped creation tests retain account/idea privacy.

@@ -204,3 +204,10 @@ panel recipes. Its content h1 replaces the small shell h1 with a breadcrumb.
 Input and native Textarea share one field/focus/invalid/forced-colors style recipe;
 Textarea keeps native line breaks and vertical resizing. The offline Fields
 reference exposes the same Textarea, without importing product behavior.
+
+The offline reference includes the actual feature-local Project agent setup with
+synthetic public identity and multiline context. It uses shared copy/guide controls
+and the local profile's canonical public MCP URL; it never connects or sends data.
+Compact native radio choices are shared with Guide; provider eligibility and copy
+failure text remain visible. These are platform setup controls, not generated-app
+presentation or connection-status indicators.

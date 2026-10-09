@@ -6,6 +6,7 @@
 @source "../src/components/ui/table.tsx";
 @source "../src/components/shell";
 @source "./main.tsx";
+@source "../src/features/getting-started";
 
 :root {
   color-scheme: light;

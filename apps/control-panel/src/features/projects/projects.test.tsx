@@ -251,13 +251,13 @@ it("teaches each client and exposes its advanced guidance", async () => {
   await screen.findByRole("heading", { name: "Guide", exact: true });
   await user.click(screen.getByText("Connect your AI assistant"));
   for (const guide of assistantGuides) {
-    const choice = screen.getByRole("button", {
+    const choice = screen.getByRole("radio", {
       name: guide.name,
       exact: true,
     });
     choice.focus();
-    await user.keyboard("{Enter}");
-    expect(choice.getAttribute("aria-pressed")).toBe("true");
+    await user.keyboard(" ");
+    expect((choice as HTMLInputElement).checked).toBe(true);
     expect(document.activeElement).toBe(choice);
     expect(screen.getByText(guide.intro)).toBeTruthy();
     for (const other of assistantGuides.filter(
@@ -265,10 +265,13 @@ it("teaches each client and exposes its advanced guidance", async () => {
     )) {
       expect(screen.queryByText(other.intro)).toBeNull();
       expect(
-        screen
-          .getByRole("button", { name: other.name, exact: true })
-          .getAttribute("aria-pressed"),
-      ).toBe("false");
+        (
+          screen.getByRole("radio", {
+            name: other.name,
+            exact: true,
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(false);
     }
     expect(screen.queryAllByRole("link", { name: /^Open / })).toHaveLength(
       guide.openUrl ? 1 : 0,
@@ -292,7 +295,7 @@ it("teaches each client and exposes its advanced guidance", async () => {
     expect(screen.getByText("Connection URL")).toBeTruthy();
     expect(screen.queryByText(/^Connected$|^Complete$/)).toBeNull();
   }
-  await user.click(screen.getByRole("button", { name: "Gemini", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Gemini", exact: true }));
   expect(
     screen.getByText(/Work and school accounts are unavailable/),
   ).toBeTruthy();
@@ -316,7 +319,7 @@ it("copies only text, recovers clipboard failures and ignores replaced-guide com
     .mockResolvedValue();
   await screen.findByRole("heading", { name: "Guide", exact: true });
   await user.click(screen.getByText("Connect your AI assistant"));
-  await user.click(screen.getByRole("button", { name: "Gemini", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Gemini", exact: true }));
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   expect(clipboard).toHaveBeenLastCalledWith(
     "https://api-dev.vibeeasy.dev/mcp",
@@ -335,7 +338,7 @@ it("copies only text, recovers clipboard failures and ignores replaced-guide com
       }),
   );
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
-  await user.click(screen.getByRole("button", { name: "Claude", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
   releaseCopy?.();
   await waitFor(() =>
     expect(
@@ -365,7 +368,7 @@ it("observes a new Project and keeps getting-started navigation discoverable", a
   await user.click(screen.getByRole("link", { name: "Guide" }));
   await screen.findByRole("heading", { name: "Guide" });
   await user.click(screen.getByText("Connect your AI assistant"));
-  await user.click(screen.getByRole("button", { name: "Claude", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
   expect(
     screen.getByText(/Automatic saves before Working rests are for recovery/),
   ).toBeTruthy();

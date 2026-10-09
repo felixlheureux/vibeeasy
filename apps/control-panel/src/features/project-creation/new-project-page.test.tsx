@@ -19,6 +19,7 @@ import { setupServer } from "msw/node";
 import { StrictMode } from "react";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { buildProjectPrompt } from "@/features/getting-started/project-prompt";
 import { queryKeys } from "@/lib/query/keys";
 import { routeTree } from "@/routeTree.gen";
 import { creationCatalogFixture } from "./catalog-fixture";
@@ -456,14 +457,17 @@ it("hands off exact transient idea, accessible copy feedback and navigation; ref
   ).toBe(true);
   await user.click(screen.getByRole("button", { name: "Copy prompt" }));
   await screen.findByText(/Could not copy/);
-  const exact =
-    'Continue working on my VibeEasy Project "My Project".\nThe Project already exists.\n\nI want to build <script>raw idea</script>.\n\nInspect the Project and current starter first.\nAsk only the questions needed for the first useful version,\nthen build it and show me the Working app.';
+  const exact = buildProjectPrompt({
+    name: project.name,
+    projectId: project.id,
+    idea: "<script>raw idea</script>",
+  });
   expect(clipboard).toHaveBeenLastCalledWith(exact);
   clipboard.mockResolvedValue();
   await user.click(screen.getByRole("button", { name: "Copy prompt" }));
-  await screen.findByText("Copied. Paste it in your assistant.");
+  await screen.findByText("Copied—paste it into your assistant.");
   expect(
-    screen.getByText(/I want to build/).querySelector("script"),
+    screen.getByText(/User-provided idea/).querySelector("script"),
   ).toBeNull();
   expect(window.location.search).not.toMatch(/idea|script/);
   cleanup();
@@ -476,7 +480,7 @@ it("hands off exact transient idea, accessible copy feedback and navigation; ref
   expect(screen.queryByText(/raw idea/)).toBeNull();
   await user.click(screen.getByRole("button", { name: "Copy prompt" }));
   expect(clipboard).toHaveBeenLastCalledWith(
-    'Continue working on my VibeEasy Project "My Project".\nThe Project already exists.\n\nInspect the Project and current starter first.\nAsk me what I want to build, then ask only the questions\nneeded for the first useful version.\nBuild it and show me the Working app.',
+    buildProjectPrompt({ name: project.name, projectId: project.id }),
   );
   expect(writes).toBe(1);
   expect(window.localStorage.length).toBe(0);
@@ -711,7 +715,7 @@ it.each(["rejected", "cancelled"])(
     await userEvent.click(
       screen.getByRole("link", { name: "Open My Project" }),
     );
-    await screen.findByText(/I want to build Private route failure idea/);
+    await screen.findByText(/Private route failure idea/);
     expect(router.state.location.pathname).toBe(`/projects/${project.id}`);
     expect(writes).toBe(1);
     cleanup();

@@ -1,6 +1,6 @@
 # Task 366 — Concise Project-Specific Agent Setup
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09
 **Priority:** P0
 **Parent:** [360](360-first-project-experience-plan.md).
 **Depends on:** 361's composition review, 365's safe destination/handoff, current post-359 UI.
@@ -101,12 +101,12 @@ No real provider account sign-in/LLM spend or hosted setup certification is requ
 
 ## Acceptance criteria
 
-- [ ] one concise actual-component choose/connect/prompt panel replaces duplicated destination instructions;
-- [ ] existing canonical guide/config/copy/prompt owners are reused with current primary-source guidance;
-- [ ] prompt selects the exact existing public Project and optional private context never leaves approved transient boundaries;
-- [ ] copy/open/Already connected never fabricate connection, development, creation or runtime success;
-- [ ] keyboard/mobile/clipboard/restriction/long-content states were actually reviewed and tested;
-- [ ] no new service, provider polling, credential input or global state framework; docs/final gates/residues complete.
+- [x] one concise actual-component choose/connect/prompt panel replaces duplicated destination instructions;
+- [x] existing canonical guide/config/copy/prompt owners are reused with current primary-source guidance;
+- [x] prompt selects the exact existing public Project and optional private context never leaves approved transient boundaries;
+- [x] copy/open/Already connected never fabricate connection, development, creation or runtime success;
+- [x] keyboard/mobile/clipboard/restriction/long-content states were actually reviewed and tested;
+- [x] no new service, provider polling, credential input or global state framework; docs/final gates/residues complete.
 
 ## Stop / completion report
 
@@ -121,3 +121,31 @@ No API/provisioning/false-connection evidence:
 Focused and complete checks, docs:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Execution notes — 2026-10-09
+
+Docs impact: first-project-experience.md + control-panel-frontend.md + design-system.md; same feature/state/transport ownership, new presentation and exact prompt copy.
+
+Authoritative path: authorized Project Query → account/Project-keyed ProjectAgentSetup; shared guides/config/prompt/CopyBlock. No durable mutation, race or retry semantics added. User context is untrusted memory-only text. Clipboard completion is fenced by mounted ownership and keyed replacement.
+
+Research: reviewed all existing official guide links on 2026-10-09. OpenAI's current connect/test documentation uses Plugins → Add custom MCP server, so the older developer-mode menu step was removed. Claude documents Free/Pro/Max/Team/Enterprise with Free one-connector and organization administration restrictions. Gemini still documents web-only creation, personal US/18+/English/Keep Activity restrictions. Other uses the existing MCP transport specification; these are documented instructions, not observed hosted VibeEasy interoperability. Pinned React 19/Base UI 1.8 APIs and existing native copy/link behavior reused; no dependencies added.
+
+First failure: focused panel fixture accidentally used literal backslash-n in JSX, and lacked explicit jest-dom matchers; corrected the fixture/import, no product change. Full control-panel tests then exposed three old provider-button assertions after native radio conversion. Hypothesis: test selectors/keyboard action describe the retired control; update to radio checked state/Space without dropping assertions. Focused Guide/creation/panel proof already passed.
+
+Costly-run checkpoint: final package/full deterministic gates answer whether the cleaned candidate preserves all repository owners; focused tests cannot cover unaffected package/type/build/static owners. Local browser review answers actual native radio/focus/reflow/copy behavior in desktop/mobile light/dark and compiled consumer; jsdom cannot prove rendering. Targets are local synthetic fixtures only, no hosted account or provider resources; owned browsers/Vite servers use finally teardown and temporary captures are inspected then removed. No deployment/reset/LLM spend.
+
+Browser first failures were in the presentation harness: esbuild injected a `__name` helper into a nested clipboard fake serialized into Chromium; replaced it with actual native clipboard permissions and an unavailable-API fallback. The broader current design reference then reached a stale pre-365 receipt fixture (unexpected passive workspace GET after creation); updated its authorized GET identity and cold workspace response, asserting direct canonical destination/Project-heading focus and confirmation rather than the retired receipt. No product timeout, retry or auth changes. Each failure returned to its owning fixture boundary.
+
+Rendered review: inspected actual-component captures at 1440px and 375px in both themes using the same long synthetic name, quotes/Unicode and multiline context. Compact single-row/wrapping radios replace tall choices; separators establish three groups, only one provider expands, short viewport actions use document scroll and prompt wraps without horizontal clipping. No new palette or generated-application presentation. The full explicit reference/compiled browser matrix passed at 1440/375/320/640px in light/dark, including Project destination, keyboard skip/reopen/focus, native copy/fallback and inherited Form/iframe/Live/account regressions. Captures and temporary entry script are removed after inspection; no provider resources.
+
+## Completion evidence
+
+- Reused guides.ts, canonical assistantConnectionUrl, buildProjectPrompt and CopyBlock; extracted shared native AssistantChoices/AssistantInstructions and composed ProjectAgentSetup. Removed the destination's duplicated prompt/Guide markup and the tall choice-button grid. Exact public ID, escaped name and optional private context come from the existing authorized Query/scoped handoff; generic Guide recipes still work.
+- Official source fields/review dates are in guides.ts (2026-10-09): [OpenAI](https://developers.openai.com/plugins/deploy/connect-chatgpt), [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), [Gemini](https://support.google.com/gemini/answer/17209137), [MCP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). Only local guide/copy/link behavior was tested; hosted provider account sign-in, publication and LLM interoperability were not executed and remain independent task owners.
+- Selected Guide/creation proof: 32/32; panel identity/escaping/no-fetch/manual fallback/replacement proof: 3/3; affected Projects/Guide tests: 14/14. Full control-panel suite: 16 files, 233 tests. Typecheck and normal build passed.
+- Explicit design-reference Chromium command passed at 1440/375/320/640px in both themes, actual panel plus compiled Project overview/creation/Guide/shell/Form/iframe/Live regression and production-reference exclusion. Separately added popup/return assertions passed focused with a synthetic external response; no real provider was contacted. Inspected four actual panel captures (desktop/mobile light/dark). Existing scoped creation tests cover refresh identity-only, private idea clearing, account replacement and lost-response/route recovery.
+- Fresh `corepack pnpm check --force`: 32/32 tasks successful, zero cached, 1,893 Vitest tests, 3m6.5s. Includes affected package tests/type/build, real local PostgreSQL, Worker runtimes and deterministic static gates. Explicit docs:check and check:architecture also passed; no acceptance waived. Existing build chunk-size notice remains informational.
+- Docs impact: updated first-project-experience.md, control-panel-frontend.md, design-system.md and testing.md to describe current setup and its explicit browser boundaries. Parent remains open for 367–368.
+- Debug residues: temporary screenshot/review scripts and captures removed; owned browser contexts/Vite listeners closed in finally; no hosted resources, credentials, instrumentation, bypasses or unresolved cleanup. Bounded redacted first-failure evidence is preserved above; temporary command logs removed after recording results. Final tracked/untracked audit contains only intended product/test/docs/task changes.
+
+Next executable: 367. No provider installation or stage tracking implemented.

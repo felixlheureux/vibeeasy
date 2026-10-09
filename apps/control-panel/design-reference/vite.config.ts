@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
+import { getDerivedCoordinates, getEnvironmentConfig } from "@vibeeasy/config";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -7,6 +8,17 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: fileURLToPath(new URL("./", import.meta.url)),
   publicDir: false,
+  define: {
+    __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
+      getEnvironmentConfig("local").previewDomain,
+    ),
+    __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
+      getEnvironmentConfig("local").previewHostPrefix,
+    ),
+    __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
+      getDerivedCoordinates(getEnvironmentConfig("local")).mcpResourceUrl,
+    ),
+  },
   envDir: false,
   cacheDir: "../node_modules/.vite-design-reference",
   plugins: [tailwindcss(), react()],

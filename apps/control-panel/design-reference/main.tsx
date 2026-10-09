@@ -42,6 +42,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ProjectAgentSetup } from "@/features/getting-started/project-agent-setup";
 import "./style.css";
 
 const localSchema = z.object({
@@ -68,6 +69,7 @@ const sections = [
   "Statuses",
   "Surfaces",
   "Overlays",
+  "Agent setup",
 ] as const;
 
 function LocalForm() {
@@ -451,6 +453,13 @@ function Reference() {
                 </Table>
               </CardContent>
             </Card>
+          </section>
+          <section id="agent-setup" className="space-y-4">
+            <ProjectAgentSetup
+              projectId="prj_01arz3ndektsv4rrffq69g5fav"
+              name={'Synthetic Project "長い名前" 🦊 '.repeat(4)}
+              idea={"A private synthetic idea\nwith multiline context."}
+            />
           </section>
           <section
             id="overlays"

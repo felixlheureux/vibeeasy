@@ -1,9 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
-import { CopyBlock } from "@/features/getting-started/copy-block";
-import { buildProjectPrompt } from "@/features/getting-started/project-prompt";
+import { ProjectAgentSetup } from "@/features/getting-started/project-agent-setup";
 import { ReadError } from "@/features/projects/components/read-error";
 import { projectQuery } from "@/features/projects/queries";
 import { useAccountScope } from "@/lib/query/scope";
@@ -16,27 +14,17 @@ export function ProjectHandoff({ projectId }: { projectId: string }) {
   const handoff = useProjectHandoff().read(projectId);
   if (!project.isSuccess) return null;
   return (
-    <section className="space-y-4" aria-label="Assistant handoff">
+    <div className="space-y-4">
       {handoff && (
         <p role="status">Project created. Continue with your assistant.</p>
       )}
-      <h2 className="text-lg font-semibold">Build with your assistant</h2>
-      <p className="text-sm text-muted-foreground">
-        Paste this prompt into your connected assistant to start building. Your
-        assistant will inspect the existing Project and starter first.
-      </p>
-      <CopyBlock
-        value={buildProjectPrompt({
-          name: project.data.name,
-          idea: handoff?.idea,
-        })}
-        title="Assistant handoff prompt"
-        label="Copy prompt"
+      <ProjectAgentSetup
+        key={`${scope.accountScope}:${projectId}`}
+        projectId={project.data.id}
+        name={project.data.name}
+        idea={handoff?.idea}
       />
-      <Link to="/guide" className={buttonVariants({ variant: "outline" })}>
-        Guide
-      </Link>
-    </section>
+    </div>
   );
 }
 

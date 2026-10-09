@@ -10,6 +10,7 @@ import {
   reviewCompiledTheme,
   reviewElementTokens,
 } from "./design-accessibility-browser.js";
+import { reviewProjectAgentSetup } from "./project-agent-setup-browser.js";
 import { reviewProjectCreation } from "./project-creation-browser.js";
 import { reviewProjectSurfaces } from "./project-surfaces-browser.js";
 
@@ -90,6 +91,7 @@ try {
       ).toBeVisible();
       await expect(primary).toBeFocused();
       await expect(primary).toHaveCSS("background-image", "none");
+      await reviewProjectAgentSetup(page);
       await reviewCompiledTheme(page);
       await reviewElementTokens(primary, "primary", "primary-foreground");
       await primary.hover();
