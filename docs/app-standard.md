@@ -2,8 +2,7 @@
 
 This document describes the customer application shape **actually supported today**.
 New Projects default to immutable App v1, authored from [`../templates/app`](../templates/app)
-and retained independently in the Platform registry. Historical starter v1/v2 artifacts
-remain exact and resolvable; explicit `starter` creation selects historical v2.
+and retained independently in the Platform registry. Supported template families are App, Basic, Website and Game.
 Task 350 replaced the unused App v1 descriptor after authorized development Project cleanup; future authoring changes never alter an existing Project's selected source.
 
 ## Goals
@@ -131,7 +130,7 @@ Cloudflare `config.vars`. No broad process environment import or managed secret
 files are used. Build requires neither auth input and never embeds a Working
 origin; the Live publisher supplies exact runtime bindings. The initial authoring
 migration includes auth/plugin/rate-limit tables and user-owned Notes. Its
-pre-use regeneration exception does not apply to historical starter migrations.
+pre-use regeneration exception never authorizes rewriting applied migration history.
 
 ## Current project structure
 
@@ -154,7 +153,7 @@ app/
 ```
 
 `src/client/main.tsx` owns browser startup; `src/client/app/app.tsx` composes
-Router/Query. Historical starter source retains its original entry conventions.
+Router/Query.
 
 ## Development runtime contract
 
@@ -168,14 +167,13 @@ port = 5173
 
 The starter's Vite config uses React plus Cloudflare's Vite plugin, binds to `0.0.0.0:5173`, and requires that exact port. Vite owns HMR. VibeEasy edits files and proxies the development server; it does not implement its own HMR protocol.
 
-App v1 and starter v2's `working-app-bridge.ts` Vite plugin injects one virtual client module
+App, Basic and Game's `working-app-bridge.ts` Vite plugin injects one virtual client module
 only when serving development with the platform-supplied
 `VIBEEASY_DASHBOARD_ORIGIN`. This non-secret origin derives from `DASHBOARD_URL`;
 it is never inferred from browser input. The guarded `import.meta.hot` listeners
 report only fixed connection/update/reconnect/error states through exact-origin
 postMessage, with no customer/error content or extra dependency. The plugin does
-not participate in production builds. Retained starter v1 has no bridge, and
-existing Project source is not automatically modified.
+not participate in production builds. Existing Project source is not automatically modified.
 
 ## Worker and asset contract
 
@@ -342,7 +340,7 @@ require an application delivery integration; the baseline configures neither.
 
 This source has a fresh database baseline without custom first-user/recovery tables,
 internal provisioning endpoints or the admin plugin. It must not be applied as an
-upgrade to an existing database. By explicit human direction, Task 350 keeps App at v1, removes old development Projects and their owned resources, and replaces the obsolete App artifact through a zero-reference guarded additive catalog migration. Applied migration history and the auth root remain unchanged. Historical starter artifacts still support the explicit starter path. Tasks 348–349 retired dashboard/Platform administration; Task 350 also removes unused legacy candidate-verifier inspection after cleanup. Revised Task 310 owns hosted signup/login and persistence acceptance.
+upgrade to an existing database. By explicit human direction, Task 350 keeps App at v1, removes old development Projects and their owned resources, and replaces the obsolete App artifact through a zero-reference guarded additive catalog migration. Applied migration history and the auth root remain unchanged. Tasks 348–349 retired dashboard/Platform administration; Task 350 also removes unused legacy candidate-verifier inspection after cleanup. Revised Task 310 owns hosted signup/login and persistence acceptance.
 
 ### Authentication responsibilities
 

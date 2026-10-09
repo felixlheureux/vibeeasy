@@ -1,6 +1,7 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/contracts/src/index.js";
+import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
@@ -57,12 +58,13 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
 
       // 2. Create Project A
       const createdA = await client.callTool("projects.create", {
-        // This regression fixture intentionally exercises retained historical source.
-        template: "starter",
+        // Supported Basic; the explicit observation/recovery application is authored below.
+        template: "basic",
         name: `Preview HMR Test A ${runId}`,
       });
       const projectIdA = stringField(createdA, "id");
       world.projectId = parseId("project", projectIdA);
+      await prepareBasicTestApplication(client, projectIdA);
 
       // 3. Ensure Project A workspace runtime
       const ensuredA = await client.callTool("workspace.ensure", {
@@ -108,8 +110,8 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       const viteClientText = await viteClientRes.text();
       expect(viteClientText).toContain("createHotContext");
 
-      // Verify application assets resolve (e.g. /src/main.tsx)
-      const assetUrl = new URL("/src/main.tsx", pageA.url()).toString();
+      // Verify application assets resolve (e.g. /src/client/main.tsx)
+      const assetUrl = new URL("/src/client/main.tsx", pageA.url()).toString();
       const assetRes = await pageA.request.get(assetUrl);
       expect(assetRes.status()).toBe(200);
 
@@ -225,7 +227,7 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
         .toBe(true);
       expect(uninterrupted).toBe(true);
       expect(checkpointCount).toBe(0);
-      for (const path of ["/", "/@vite/client", "/src/main.tsx"]) {
+      for (const path of ["/", "/@vite/client", "/src/client/main.tsx"]) {
         expect(
           (
             await pageA.request.get(new URL(path, pageA.url()).toString())
@@ -328,13 +330,14 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
         config,
         async (second) => {
           const createdB = await client.callTool("projects.create", {
-            // This regression fixture intentionally exercises retained historical source.
-            template: "starter",
+            // Supported Basic; the explicit observation/recovery application is authored below.
+            template: "basic",
             name: `Preview HMR Test B ${runId}`,
           });
           const projectIdB = stringField(createdB, "id");
           const projectInternalIdB = parseId("project", projectIdB);
           second.projectId = projectInternalIdB;
+          await prepareBasicTestApplication(client, projectIdB);
 
           const ensuredB = await client.callTool("workspace.ensure", {
             project_id: projectIdB,
@@ -386,7 +389,7 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
           expect(socketsB).toEqual([previewOriginB.replace(/^http/, "ws")]);
           for (const path of [
             "/@vite/client",
-            "/src/main.tsx",
+            "/src/client/main.tsx",
             "/dashboard/settings",
           ]) {
             expect(

@@ -37,7 +37,6 @@
         "@vibeeasy/contracts#typecheck",
         "@vibeeasy/db#typecheck",
         "@vibeeasy/ui#typecheck",
-        "vibeeasy-starter#typecheck",
         "vibeeasy-app#typecheck",
         "vibeeasy-basic#typecheck",
         "vibeeasy-website#typecheck",

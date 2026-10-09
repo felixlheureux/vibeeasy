@@ -185,8 +185,11 @@ describe("native Project network boundary", () => {
     "delivers actual Vite HMR through the authenticated native bridge, then closes when the upstream stops",
     () =>
       owned(async (stub, id) => {
-        const starterFiles = inject("starterFiles") as Record<string, string>;
-        for (const [name, text] of Object.entries(starterFiles))
+        const dependencyFiles = inject("dependencyFiles") as Record<
+          string,
+          string
+        >;
+        for (const [name, text] of Object.entries(dependencyFiles))
           await write(stub, name, text);
         await write(
           stub,

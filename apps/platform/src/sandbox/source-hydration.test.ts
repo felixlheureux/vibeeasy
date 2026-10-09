@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { WorkspaceSource } from "../ide/runtime.js";
 import {
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
 } from "../projects/templates/registry.js";
 import { GitManager } from "./git.js";
 
@@ -12,8 +12,8 @@ const source: WorkspaceSource = {
   accountsEnabled: false,
   branch: "vibeeasy/dev",
   template: {
-    versionId: STARTER_VERSION_ID,
-    sourceRef: STARTER_SOURCE_REF,
+    versionId: BASIC_VERSION_ID,
+    sourceRef: BASIC_SOURCE_REF,
     bootstrapAllowed: false,
   },
   checkpoint: {

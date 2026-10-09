@@ -12,10 +12,10 @@ import { deriveGeneratedAppAuthSecret } from "../../../src/projects/generated-ap
 import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
 } from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
 import { SandboxDevelopmentDbImporter } from "../../../src/sandbox/development-db-import.js";
@@ -30,6 +30,10 @@ import {
   startDevServer,
 } from "../../../src/sandbox/processes.js";
 import { WorkspaceManager } from "../../../src/sandbox/workspace.js";
+import {
+  testDatabaseConfig,
+  testDatabaseMigration,
+} from "../../support/basic-application.js";
 import { expectCompletedCommandResult } from "../native-command-result.js";
 import {
   currentNativeSandbox,
@@ -38,7 +42,7 @@ import {
 } from "./lease-fixture.js";
 import { nativePhase } from "./phase-fixture.js";
 
-describe("native starter D1 snapshot integration", () => {
+describe("native supported-application D1 snapshot integration", () => {
   it.each([
     { databaseUsed: false, authenticated: false },
     { databaseUsed: true, authenticated: false },
@@ -59,12 +63,12 @@ describe("native starter D1 snapshot integration", () => {
           versionId: authenticated
             ? APP_VERSION_ID
             : databaseUsed
-              ? STARTER_VERSION_ID
+              ? BASIC_VERSION_ID
               : SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
           sourceRef: authenticated
             ? APP_SOURCE_REF
             : databaseUsed
-              ? STARTER_SOURCE_REF
+              ? BASIC_SOURCE_REF
               : SOURCE_ONLY_ACCEPTANCE_REF,
           bootstrapAllowed: true,
         },
@@ -97,6 +101,18 @@ describe("native starter D1 snapshot integration", () => {
           dependencies: true,
           deadline,
         });
+        if (databaseUsed && !authenticated) {
+          for (const [path, text] of Object.entries({
+            "wrangler.jsonc": JSON.stringify(testDatabaseConfig),
+            "migrations/0000_notes.sql": testDatabaseMigration,
+          }))
+            await resolve().writeSource(
+              `${PROJECT_DIR}/${path}`,
+              new TextEncoder().encode(text),
+              deadline.deadlineMs,
+            );
+          await applyLocalD1Migrations(resolve(), deadline);
+        }
         await resolve().writeSource(
           `${PROJECT_DIR}/retained.txt`,
           new TextEncoder().encode("saved source"),
@@ -272,7 +288,7 @@ describe("native starter D1 snapshot integration", () => {
     try {
       await sandbox.mkdir(PROJECT_DIR);
       for (const [name, content] of Object.entries(
-        inject("starterApplication") as Record<string, string>,
+        inject("testApplication") as Record<string, string>,
       )) {
         await sandbox.writeSource(
           `${PROJECT_DIR}/${name}`,

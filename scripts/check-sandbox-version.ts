@@ -25,7 +25,7 @@ type CheckOptions = {
  * 2. apps/platform/Dockerfile cloudflare/sandbox container binary
  * 3. Root package.json engines.node and Dockerfile base image
  * 4. Root package.json packageManager and Dockerfile pnpm activation
- * 5. Starter and retained App/Basic dependency cache inputs
+ * 5. Retained App/Basic/Website/Game dependency cache inputs
  * 6. Tini subreaper + long-lived native bootstrap + process-control utilities
  */
 export function checkSandboxVersionParity(options: CheckOptions = {}) {
@@ -196,30 +196,6 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
     }
   }
 
-  // 5. Check starter lockfile prefetch inputs in Dockerfile & on filesystem
-  if (!dockerfileContent.includes("COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml")) {
-    errors.push('apps/platform/Dockerfile must copy "templates/starter/pnpm-lock.yaml" for dependency prefetching');
-  }
-  if (!dockerfileContent.includes("COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml")) {
-    errors.push('apps/platform/Dockerfile must copy "templates/starter/pnpm-workspace.yaml" for dependency prefetching');
-  }
-
-  if (!options.skipFileExistenceChecks) {
-    const starterLockPath = resolve(rootDir, "templates/starter/pnpm-lock.yaml");
-    if (!existsSync(starterLockPath)) {
-      errors.push("Missing required starter lockfile: templates/starter/pnpm-lock.yaml");
-    } else if (statSync(starterLockPath).size === 0) {
-      errors.push("Starter lockfile is empty: templates/starter/pnpm-lock.yaml");
-    }
-
-    const starterWorkspacePath = resolve(rootDir, "templates/starter/pnpm-workspace.yaml");
-    if (!existsSync(starterWorkspacePath)) {
-      errors.push("Missing required starter workspace file: templates/starter/pnpm-workspace.yaml");
-    } else if (statSync(starterWorkspacePath).size === 0) {
-      errors.push("Starter workspace file is empty: templates/starter/pnpm-workspace.yaml");
-    }
-  }
-
   // Both disposable runtime targets must cache the immutable App and Basic, including
   // pnpm's registry policy metadata. Authoring source is not the cache authority.
   const appInputs = [
@@ -274,7 +250,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   console.log(`  ✅ Node Base Image: node:${result.details.nodeImageTag}`);
   console.log(`  ✅ Corepack pnpm: ${result.details.dockerPnpmVersion}`);
   console.log("  ✅ Native main process and process-control bootstrap verified.");
-  console.log("  ✅ Starter and retained App/Basic prefetch inputs verified.");
+  console.log("  ✅ Retained App/Basic/Website/Game prefetch inputs verified.");
   console.log("\n✅ All Sandbox version parity & reproducibility checks passed.\n");
   process.exit(0);
 }

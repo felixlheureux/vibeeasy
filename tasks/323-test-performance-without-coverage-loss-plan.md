@@ -76,7 +76,7 @@ A smaller number of `it` blocks is acceptable only with mapped retained behavior
 
 ## Full-gate and environment boundaries
 
-`corepack pnpm check` keeps its complete deterministic validation scope, including App and retained starter tests, applicable Worker/CLI tests, builds/types/static checks, and the Vite/D1 restart journey. Focused commands are explicitly partial, for iteration. Once caching exists, final acceptance uses a verified force-fresh path, with actual execution evidence for nested commands too.
+`corepack pnpm check` keeps its complete deterministic validation scope, including App and Basic/Website/Game tests, applicable Worker/CLI tests, builds/types/static checks, and the Vite/D1 restart journey. Focused commands are explicitly partial, for iteration. Once caching exists, final acceptance uses a verified force-fresh path, with actual execution evidence for nested commands too.
 
 Native Docker, provider, hosted browser/OAuth and LLM acceptance retain their current explicit commands, preflights, ownership and uncached policy. Do not pull them into ordinary checks, nor remove them from their dedicated lanes. CI stays manual-only (`workflow_dispatch`); this work does not activate push/PR triggers, shared caches or hosted deployments.
 

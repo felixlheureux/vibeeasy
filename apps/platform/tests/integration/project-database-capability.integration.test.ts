@@ -19,7 +19,6 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
-import { STARTER_VERSION_ID } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 it("upgrades historical Projects and copies immutable template capability once through Project admission", async () => {
@@ -80,13 +79,30 @@ it("upgrades historical Projects and copies immutable template capability once t
         [id, workspaceId, `historical-${index}`, index ? new Date() : null],
       );
     }
-    await migrate(db, { migrationsFolder });
+    const preRetirementJournal = JSON.parse(
+      await readFile(join(migrationsFolder, "meta/_journal.json"), "utf8"),
+    );
+    preRetirementJournal.entries = preRetirementJournal.entries.filter(
+      (entry: { idx: number }) => entry.idx < 24,
+    );
+    for (const { tag } of preRetirementJournal.entries)
+      await copyFile(
+        join(migrationsFolder, `${tag}.sql`),
+        join(oldMigrations, `${tag}.sql`),
+      );
+    await writeFile(
+      join(oldMigrations, "meta/_journal.json"),
+      JSON.stringify(preRetirementJournal),
+    );
+    await migrate(db, { migrationsFolder: oldMigrations });
     const historical = await db.select().from(schema.projects);
     expect(historical).toHaveLength(2);
     for (const row of historical) {
       expect(row.databaseEnabled).toBe(true);
       expect(row.databaseEnabledAt).toBeNull();
-      expect(row.templateVersionId).toBe(STARTER_VERSION_ID);
+      expect(row.templateVersionId).toBe(
+        "01995b6f-0000-7000-8000-000000000001",
+      );
     }
     const retained = await db.select().from(schema.projectTemplateVersions);
     expect(
@@ -101,6 +117,10 @@ it("upgrades historical Projects and copies immutable template capability once t
       ["starter", "2", true],
       ["website", "1", false],
     ]);
+    await db
+      .delete(schema.projects)
+      .where(eq(schema.projects.workspaceId, workspaceId));
+    await migrate(db, { migrationsFolder });
     const instance = new ProjectsService(db);
     const input = { name: "New App", idempotency_key: "capability-intent" };
     const created = await instance.create(actor, input);
@@ -131,56 +151,56 @@ it("upgrades historical Projects and copies immutable template capability once t
       (await instance.getAuthorizedProject(actor, created.id)).databaseEnabled,
     ).toBe(true);
 
-    // Fixture-owned catalog: reinsert the unused supported starter v2 descriptor
-    // with false to prove that admission copies data rather than template names.
-    // Existing immutable versions are never UPDATEd and historical v1 is retained.
+    // Fixture-owned catalog: reinsert the unused supported Basic descriptor
+    // with true (opposite its normal default) to prove admission copies data, not template names.
+    // Existing immutable versions are never UPDATEd and other template records are retained.
     const version = retained.find(
-      (entry) => entry.templateKey === "starter" && entry.version === "2",
+      (entry) => entry.templateKey === "basic" && entry.version === "1",
     );
-    if (!version) throw new Error("Missing retained starter v2");
+    if (!version) throw new Error("Missing Basic v1");
     await db
       .update(schema.projectTemplates)
       .set({ activeVersionId: null })
-      .where(eq(schema.projectTemplates.key, "starter"));
+      .where(eq(schema.projectTemplates.key, "basic"));
     await db
       .delete(schema.projectTemplateVersions)
       .where(eq(schema.projectTemplateVersions.id, version.id));
     await db
       .insert(schema.projectTemplateVersions)
-      .values({ ...version, databaseEnabled: false });
+      .values({ ...version, databaseEnabled: true });
     await db
       .update(schema.projectTemplates)
       .set({ activeVersionId: version.id })
-      .where(eq(schema.projectTemplates.key, "starter"));
+      .where(eq(schema.projectTemplates.key, "basic"));
     const disabled = await instance.create(actor, {
-      name: "Disabled fixture",
-      template: "starter",
+      name: "Catalog override",
+      template: "basic",
     });
-    expect(disabled.database_enabled).toBe(false);
+    expect(disabled.database_enabled).toBe(true);
     const [disabledRow] = await db
       .select()
       .from(schema.projects)
       .where(eq(schema.projects.id, parseProjectId(disabled.id)));
-    expect(disabledRow?.databaseEnabledAt).toBeNull();
+    expect(disabledRow?.databaseEnabledAt).toBeInstanceOf(Date);
     expect(
       (await instance.getAuthorizedActiveProject(actor, disabled.id))
         .databaseEnabled,
-    ).toBe(false);
+    ).toBe(true);
     await db
       .update(schema.projectTemplates)
-      .set({ activeVersionId: STARTER_VERSION_ID })
-      .where(eq(schema.projectTemplates.key, "starter"));
+      .set({ activeVersionId: null })
+      .where(eq(schema.projectTemplates.key, "basic"));
     expect(
       await instance.create(actor, {
-        name: "Disabled fixture",
-        template: "starter",
+        name: "Catalog override",
+        template: "basic",
       }),
     ).toEqual(disabled);
     expect(
       (
         await instance.create(actor, {
           name: "Enabled fixture",
-          template: "starter",
+          template: "app",
         })
       ).database_enabled,
     ).toBe(true);
@@ -191,13 +211,13 @@ it("upgrades historical Projects and copies immutable template capability once t
       ),
     ).toBe(true);
     expect(
-      (await instance.search(actor, { query: "Disabled" })).projects[0]
+      (await instance.search(actor, { query: "Catalog override" })).projects[0]
         ?.database_enabled,
-    ).toBe(false);
+    ).toBe(true);
     await expect(
       db
         .update(schema.projectTemplateVersions)
-        .set({ databaseEnabled: true })
+        .set({ databaseEnabled: false })
         .where(eq(schema.projectTemplateVersions.id, version.id)),
     ).rejects.toThrow();
   } finally {

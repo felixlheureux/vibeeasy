@@ -13,7 +13,6 @@ import {
   APP_VERSION_ID,
   BASIC_VERSION_ID,
   GAME_VERSION_ID,
-  STARTER_V2_VERSION_ID,
   WEBSITE_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
@@ -226,13 +225,12 @@ describe("projects service with PostgreSQL", () => {
     );
   });
 
-  it("honors explicit App, Basic, Website, Game and historical starter selectors without aliasing", async () => {
+  it("honors explicit App, Basic, Website, Game selectors without aliasing", async () => {
     for (const [template, versionId] of [
       ["app", APP_VERSION_ID],
       ["basic", BASIC_VERSION_ID],
       ["website", WEBSITE_VERSION_ID],
       ["game", GAME_VERSION_ID],
-      ["starter", STARTER_V2_VERSION_ID],
     ] as const) {
       const input = { name: `Selector ${template} ${newUuidV7()}`, template };
       const created = await service.create({ userId: actorId }, input);
@@ -241,19 +239,15 @@ describe("projects service with PostgreSQL", () => {
         where: eq(schema.projects.id, parseId("project", created.id)),
       });
       expect(selected?.templateVersionId).toBe(versionId);
-      expect(selected?.databaseEnabled).toBe(
-        template === "app" || template === "starter",
-      );
-      expect(created.database_enabled).toBe(
-        template === "app" || template === "starter",
-      );
+      expect(selected?.databaseEnabled).toBe(template === "app");
+      expect(created.database_enabled).toBe(template === "app");
       expect(selected?.accountsEnabled).toBe(template === "app");
       expect(created).not.toHaveProperty("template_version_id");
       expect(created).not.toHaveProperty("source_ref");
       await expect(
         service.create(
           { userId: actorId },
-          { ...input, template: template === "app" ? "starter" : "app" },
+          { ...input, template: template === "app" ? "basic" : "app" },
         ),
       ).rejects.toMatchObject({ code: "project.slug_conflict" });
     }

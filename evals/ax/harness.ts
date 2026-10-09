@@ -17,8 +17,8 @@ import { createMcpToolRunner } from "../../apps/platform/src/mcp/runner.js";
 import type { Principal } from "../../apps/platform/src/principal.js";
 import { registerProjectsMcpTools } from "../../apps/platform/src/projects/mcp.js";
 import {
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
 } from "../../apps/platform/src/projects/templates/registry.js";
 import { ScriptedAxAgent } from "./client.js";
 import { DEFAULT_FIXTURE_FILES, FixtureWorkspaceRuntime } from "./fixtures.js";
@@ -251,8 +251,8 @@ export class AxHarness {
                   branch: "vibeeasy/dev",
                   databaseEnabled: true,
                   template: {
-                    versionId: STARTER_VERSION_ID,
-                    sourceRef: STARTER_SOURCE_REF,
+                    versionId: BASIC_VERSION_ID,
+                    sourceRef: BASIC_SOURCE_REF,
                     bootstrapAllowed: false,
                   },
                 }),

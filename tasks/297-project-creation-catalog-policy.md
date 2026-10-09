@@ -1,6 +1,6 @@
 # Task 297 — Project Creation Catalog and Template Capability Policy
 
-**Status:** Queued — execute after Task 294 and before Task 298.
+**Status:** Queued — execute after Tasks 294 and 351 and before Task 298.
 **Priority:** P0
 **Parent:** [296 — Dashboard Project Creation and Human/Agent Boundary Plan](296-dashboard-project-creation-plan.md)
 **Successor:** [298 — Dashboard-Session-Only Atomic Project Creation API](298-dashboard-project-creation-api.md)
@@ -25,7 +25,7 @@ project_templates
 → ProjectsService.create(template key)
 → immutable registry source
 ```
-Historical starter versions remain resolvable. There is currently no durable distinction between retained/resolvable historical template and available-for-new-creation.
+Task 351 retires legacy Starter entirely. There is currently no durable distinction between a registered template and one approved for new creation.
 
 ## Locked catalog
 Selectable after Tasks 287–294:
@@ -35,7 +35,7 @@ basic
 website
 game
 ```
-Historical `starter` remains resolvable for existing Projects but is not selectable for new creation. Do not filter it by UI string comparison.
+Legacy `starter` must be absent from the executable registry and local/development catalog after Task 351. Eligibility is durable policy, not UI string filtering.
 
 ## Durable template policy
 Add the smallest schema needed to represent creation eligibility and DB policy without inventing a generic capability engine.
@@ -58,7 +58,6 @@ App:      required=true,  default=true
 Basic:    required=false, default=false
 Website:  required=false, default=false
 Game:     required=false, default=false
-Starter:  create_enabled=false
 ```
 
 Do not implement a generic arbitrary capability list in PostgreSQL. Reassess only when a second real capability is implemented.
@@ -95,7 +94,7 @@ App:
   accounts.available = true
   accounts.required = true
   accounts.default_enabled = true
-  accounts.public_signup_default = "closed"
+  accounts.public_signup_default = "open"
 
 Basic / Website / Game:
   accounts.available = false
@@ -142,7 +141,7 @@ Use ordinary additive migration(s). Do not rewrite baseline/history. Existing Pr
 Real PostgreSQL proof:
 ```text
 catalog returns exactly App/Basic/Website/Game
-starter omitted but still registry-resolvable
+retired starter absent and rejected
 App DB required/on
 Basic/Website/Game DB optional/off default
 coming-later metadata limited to approved entries
@@ -155,7 +154,7 @@ Basic/Website/Game database=false/true accepted
 ## Acceptance criteria
 - [ ] retained and create-selectable templates are distinct server-side;
 - [ ] catalog exposes exactly App/Basic/Website/Game;
-- [ ] historical starter remains resolvable but not selectable;
+- [ ] retired starter remains absent and rejected;
 - [ ] database required/default policy is authoritative server-side;
 - [ ] friendly descriptions are typed presentation metadata, not DB bloat;
 - [ ] coming-later entries are unpersistable presentation-only data;
@@ -184,7 +183,7 @@ Database policy:
 Catalog contract:
 Presentation metadata:
 Coming-later metadata:
-Historical starter proof:
+Retired Starter absence proof:
 Forgery/server-validation proof:
 Tests:
 Full gate:

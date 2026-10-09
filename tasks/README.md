@@ -60,6 +60,10 @@ After revised 310 and [311](311-database-capability-recipe-standard.md), follow 
 
 [295 — Multiplayer rooms](295-game-multiplayer-rooms.md) remains deferred/non-blocking. No other optional capability is approved by the App-auth cleanup.
 
+## Human-directed prerequisite — legacy Starter retirement
+
+- [x] [`351-retire-legacy-starter.md`](351-retire-legacy-starter.md) — **Complete 2026-10-09.** Legacy source, executable artifacts/cache inputs and local/development catalog retired; development rollout/postflight verified. Full deterministic gate and focused native proofs passed; aggregate timing limits and deferred broad cloud journeys are recorded. Applied history preserved. **Next executable: 297.**
+
 ## Dashboard-only Project creation — after starter expansion, before late API audit
 
 Parent: [296](296-dashboard-project-creation-plan.md), not executable directly. Preserve existing ordering; future App copy must describe application-owned registration and no VibeEasy dashboard password administration.

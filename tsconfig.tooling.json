@@ -41,7 +41,6 @@
     "packages/config/vitest.config.ts",
     "packages/db/vitest.config.ts",
     "vitest.worker.shared.ts",
-    "vitest.starter.config.ts",
     "apps/platform/vitest.runtime.config.ts",
     "apps/platform/vitest.worker-cli.config.ts",
     "tests/test-lanes.test.ts",

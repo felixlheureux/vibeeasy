@@ -19,7 +19,6 @@ import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
-  STARTER_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
@@ -253,36 +252,36 @@ it("backfills old Projects false and copies immutable Accounts capability only o
     expect(appRow?.accountsEnabled).toBe(true);
     expect(created).not.toHaveProperty("accounts_enabled");
     expect(JSON.stringify(created)).not.toMatch(/secret|derivation/i);
-    const starter = await service.create(actor, {
-      name: "No Accounts starter",
-      template: "starter",
+    const basicCreated = await service.create(actor, {
+      name: "No Accounts Basic",
+      template: "basic",
     });
-    const [starterRow] = await db
+    const [basicRow] = await db
       .select()
       .from(schema.projects)
-      .where(eq(schema.projects.id, parseProjectId(starter.id)));
-    expect(starterRow?.accountsEnabled).toBe(false);
+      .where(eq(schema.projects.id, parseProjectId(basicCreated.id)));
+    expect(basicRow?.accountsEnabled).toBe(false);
     const sources = new WorkspaceSourceService(db);
     expect(
       (await sources.template(parseProjectId(created.id))).accountsEnabled,
     ).toBe(true);
     expect(
-      (await sources.template(parseProjectId(starter.id))).accountsEnabled,
+      (await sources.template(parseProjectId(basicCreated.id))).accountsEnabled,
     ).toBe(false);
     // Catalog pointer changes cannot recopy capability onto an admitted Project.
     await db
       .update(schema.projectTemplates)
-      .set({ activeVersionId: STARTER_VERSION_ID })
-      .where(eq(schema.projectTemplates.key, "starter"));
+      .set({ activeVersionId: null })
+      .where(eq(schema.projectTemplates.key, "basic"));
     expect((await service.create(actor, input)).id).toBe(created.id);
     expect(
       (
         await service.create(actor, {
-          name: "No Accounts starter",
-          template: "starter",
+          name: "No Accounts Basic",
+          template: "basic",
         })
       ).id,
-    ).toBe(starter.id);
+    ).toBe(basicCreated.id);
     await expect(
       db
         .update(schema.projectTemplateVersions)

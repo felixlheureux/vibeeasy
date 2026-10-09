@@ -618,7 +618,10 @@ packages/
 └── contracts/     # truly shared cross-runtime public contracts/primitives
 
 templates/
-└── starter/       # canonical generated/customer application starter
+├── app/           # default application starter
+├── basic/         # lightweight application starter
+├── website/       # public website starter
+└── game/          # browser game starter
 
 infra/             # long-lived OpenTofu infrastructure
 docs/              # active architecture/operational docs

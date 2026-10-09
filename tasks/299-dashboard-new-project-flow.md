@@ -21,7 +21,7 @@ Three compact steps:
 ## Step 1 — starter
 Render exactly the selectable catalog returned by Task 297.
 Cards show name, short description, best-for copy, and optional Technical details disclosure.
-Primary copy is non-technical. Historical starter must never render.
+Primary copy is non-technical. Legacy Starter is retired by Task 351 and must never render.
 
 ## Step 2 — name + idea
 `name` uses canonical shared validation through TanStack Form.

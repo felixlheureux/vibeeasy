@@ -97,7 +97,7 @@ Best for arcade, platformer, top-down and puzzle games.
 
 A secondary Technical details disclosure may name React/Astro/Phaser and relevant baseline libraries.
 
-Historical retained starter versions must remain resolvable for existing Projects but never appear as a new-Project choice.
+Task 351 retires legacy Starter before 297; only App, Basic, Website and Game remain selectable/resolvable.
 
 ## Initial capabilities
 
@@ -116,7 +116,7 @@ Expected policy:
 App
   Database required/on
   Accounts required/on
-  Public signup closed by default in App source; not a dashboard toggle
+  Public signup open by default in App source; not a dashboard toggle
 
 Basic
   Database optional/off by default
@@ -156,8 +156,8 @@ For App creation, show:
 ✓ User accounts
   Included with App
 
-Public signup is closed by default.
-You can ask your assistant to enable public signup later.
+Users register and sign in through the application.
+Registration policy is application-owned; baseline signup is open.
 ~~~
 
 For Basic/Website, do not invent named future capabilities merely to fill the UI. A quiet generic message is sufficient.

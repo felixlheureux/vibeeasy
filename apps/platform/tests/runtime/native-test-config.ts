@@ -1,12 +1,15 @@
-import { readFileSync } from "node:fs";
 import { buildSync } from "esbuild";
 import type { ViteUserConfig } from "vitest/config";
+import {
+  basicDependencyFiles,
+  basicTestApplication,
+} from "../support/basic-application.js";
 import { nativeContainerFixture } from "./native-config.js";
 
 declare module "vitest" {
   export interface ProvidedContext {
-    starterApplication: Record<string, string>;
-    starterFiles: Record<string, string>;
+    testApplication: Record<string, string>;
+    dependencyFiles: Record<string, string>;
     workingAuthWorker: string;
   }
 }
@@ -44,45 +47,8 @@ export function nativeTestConfig(): ViteUserConfig {
       provide: {
         nativeImage,
         workingAuthWorker,
-        starterApplication: Object.fromEntries(
-          [
-            "package.json",
-            "pnpm-lock.yaml",
-            "pnpm-workspace.yaml",
-            "vite.config.ts",
-            "working-app-bridge.ts",
-            "wrangler.jsonc",
-            "tsconfig.json",
-            "index.html",
-            "src/App.tsx",
-            "src/client/App.tsx",
-            "src/client/main.tsx",
-            "src/client/index.css",
-            "src/server/index.ts",
-            "src/server/db/schema.ts",
-            "migrations/0000_right_captain_britain.sql",
-          ].map((name) => [
-            name,
-            readFileSync(
-              new URL(`../../../../templates/starter/${name}`, import.meta.url),
-              "utf8",
-            ),
-          ]),
-        ),
-        starterFiles: Object.fromEntries(
-          ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"].map(
-            (name) => [
-              name,
-              readFileSync(
-                new URL(
-                  `../../../../templates/starter/${name}`,
-                  import.meta.url,
-                ),
-                "utf8",
-              ),
-            ],
-          ),
-        ),
+        testApplication: basicTestApplication,
+        dependencyFiles: basicDependencyFiles,
       },
       fileParallelism: false,
       testTimeout: 30_000,

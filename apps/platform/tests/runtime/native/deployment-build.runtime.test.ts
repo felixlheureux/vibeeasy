@@ -18,13 +18,17 @@ import {
   SourceBackupRecordSchema,
 } from "../../../src/development-source-backups/record.js";
 import {
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
   GAME_SOURCE_REF,
   GAME_VERSION_ID,
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
   templateSource,
 } from "../../../src/projects/templates/registry.js";
 import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
+import {
+  testDatabaseConfig,
+  testDatabaseMigration,
+} from "../../support/basic-application.js";
 
 it.each([
   { profile: "vite", databaseRequired: true },
@@ -47,8 +51,8 @@ it.each([
             )
           : {
               ...templateSource(
-                profile === "game" ? GAME_VERSION_ID : STARTER_VERSION_ID,
-                profile === "game" ? GAME_SOURCE_REF : STARTER_SOURCE_REF,
+                profile === "game" ? GAME_VERSION_ID : BASIC_VERSION_ID,
+                profile === "game" ? GAME_SOURCE_REF : BASIC_SOURCE_REF,
               ).files,
             };
       if (profile === "astro") {
@@ -57,6 +61,10 @@ it.each([
           "node -e \"throw Error('fixture_install_hook')\"";
         pkg.scripts.postinstall = pkg.scripts.preinstall;
         files["package.json"] = JSON.stringify(pkg);
+      }
+      if (databaseRequired && profile === "vite") {
+        files["wrangler.jsonc"] = JSON.stringify(testDatabaseConfig);
+        files["migrations/0000_notes.sql"] = testDatabaseMigration;
       }
       if (!databaseRequired && profile === "vite") {
         for (const name of Object.keys(files))

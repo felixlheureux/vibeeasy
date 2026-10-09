@@ -117,8 +117,8 @@ describe("test resource lane ownership", () => {
     const base = read("apps/platform/tests/runtime/native-config.ts");
     for (const source of [egress, base]) {
       expect(source).not.toContain("integration-setup");
-      expect(source).not.toContain("starterApplication");
-      expect(source).not.toContain("starterFiles");
+      expect(source).not.toContain("testApplication");
+      expect(source).not.toContain("dependencyFiles");
     }
     const { tasks } = JSON.parse(read("turbo.json"));
     for (const lane of ["test:runtime:sandbox", "test:runtime:sandbox:egress"])

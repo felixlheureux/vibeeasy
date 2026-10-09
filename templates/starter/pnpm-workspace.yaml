@@ -1,6 +1,0 @@
-minimumReleaseAge: 60
-
-allowBuilds:
-  esbuild: true
-  sharp: true
-  workerd: true

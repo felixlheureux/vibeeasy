@@ -1,8 +1,6 @@
 FROM node:24.21.0-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates tini && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml templates/starter/pnpm-workspace.yaml /tmp/starter/
-RUN cd /tmp/starter && pnpm fetch --store-dir /pnpm/store && rm -rf /tmp/starter
 COPY tests/fixtures/astro-cloudflare/package.json tests/fixtures/astro-cloudflare/pnpm-lock.yaml tests/fixtures/astro-cloudflare/pnpm-workspace.yaml /tmp/astro/
 RUN cd /tmp/astro && pnpm fetch --store-dir /pnpm/store && rm -rf /tmp/astro
 COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json

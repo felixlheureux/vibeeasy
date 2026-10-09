@@ -21,8 +21,8 @@ import { DevelopmentCheckpointService } from "../../../src/ide/development-check
 import { DevelopmentCheckpointLedger } from "../../../src/ide/development-checkpoints.js";
 import { WorkspaceSourceService } from "../../../src/ide/workspace-source.js";
 import {
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
+  BASIC_SOURCE_REF,
+  BASIC_VERSION_ID,
 } from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
 import {
@@ -304,6 +304,7 @@ it("serializes late source capture and PostgreSQL finalization, including a comm
       slug: `fence-${workspaceId}`,
     });
     await db.insert(schema.projects).values({
+      templateVersionId: BASIC_VERSION_ID,
       databaseEnabled: true,
       accountsEnabled: false,
       id,
@@ -447,6 +448,7 @@ it.each([
         slug: `checkpoint-${workspaceId}`,
       });
       await db.insert(schema.projects).values({
+        templateVersionId: BASIC_VERSION_ID,
         databaseEnabled,
         id,
         workspaceId,
@@ -457,7 +459,7 @@ it.each([
         const sandbox = getProjectSandbox(env, id);
         await sandbox.mkdir("/workspace/project", deadline.deadlineMs);
         for (const [name, content] of Object.entries(
-          inject("starterApplication"),
+          inject("testApplication"),
         )) {
           await sandbox.writeSource(
             `/workspace/project/${name}`,
@@ -467,7 +469,7 @@ it.each([
         }
         if (!databaseUsed) {
           const config = JSON.parse(
-            inject("starterApplication")["wrangler.jsonc"] ?? "",
+            inject("testApplication")["wrangler.jsonc"] ?? "",
           );
           delete config.d1_databases;
           await sandbox.writeSource(
@@ -546,8 +548,8 @@ export default app;
               ),
               schema_version: PREPARED_STATE_SCHEMA_VERSION,
               runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-              template_source_ref: STARTER_SOURCE_REF,
-              template_version_id: STARTER_VERSION_ID,
+              template_source_ref: BASIC_SOURCE_REF,
+              template_version_id: BASIC_VERSION_ID,
               branch: "vibeeasy/dev",
               dependencies: true,
             }),

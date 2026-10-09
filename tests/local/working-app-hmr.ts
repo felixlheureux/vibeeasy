@@ -15,6 +15,7 @@ import { promisify } from "node:util";
 import { expect, type Page } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import { buildPreviewHost } from "@vibeeasy/contracts";
+import { testApplicationMarker } from "../../apps/platform/tests/support/basic-application.js";
 
 const exec = promisify(execFile);
 
@@ -118,10 +119,14 @@ export async function reviewWorkingAppHmr(page: Page, projectId: string) {
         );
       });
     });
-    await cp(resolve("templates/starter"), checkout, {
+    await cp(resolve("templates/basic"), checkout, {
       recursive: true,
       filter: (path) => !/\/(node_modules|dist|\.wrangler)(\/|$)/.test(path),
     });
+    await writeFile(
+      join(checkout, "src/client/App.tsx"),
+      testApplicationMarker,
+    );
     receipt = await docker(
       "run",
       "--detach",
@@ -252,7 +257,7 @@ export async function reviewWorkingAppHmr(page: Page, projectId: string) {
     // Initial ws:connect can precede bridge module registration. Independently
     // observe the real socket and retain Task-263 document readiness as baseline.
     await expect.poll(() => browserEvidence.has("server_connected")).toBe(true);
-    const entry = join(checkout, "src/App.tsx");
+    const entry = join(checkout, "src/client/App.tsx");
     const source = await readFile(entry, "utf8");
     await writeFile(
       entry,

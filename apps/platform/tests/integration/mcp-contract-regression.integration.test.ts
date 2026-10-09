@@ -29,8 +29,8 @@ import {
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
+  APP_SOURCE_REF,
+  APP_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 import {
   PREPARED_STATE_SCHEMA_VERSION,
@@ -69,8 +69,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         runtime_generation: "fixture-generation",
         schema_version: PREPARED_STATE_SCHEMA_VERSION,
         runtime_compatibility_version: RUNTIME_COMPATIBILITY_VERSION,
-        template_source_ref: STARTER_SOURCE_REF,
-        template_version_id: STARTER_VERSION_ID,
+        template_source_ref: APP_SOURCE_REF,
+        template_version_id: APP_VERSION_ID,
         branch: "vibeeasy/dev",
         dependencies: true,
         dependency_fingerprint: "",

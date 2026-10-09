@@ -81,7 +81,7 @@ Compare numerical statement/branch/function/line coverage only where Task 324 es
 
 Reconcile every baseline test owner to final discovery. A consolidated title may replace multiple duplicate executions only with the assertion map. No uncovered TSX file, lost parameterized case, missing runtime/native selector, ignored test suffix or no-tests-success flag. Verify nested shell/Turbo commands as well as the outer graph.
 
-The complete deterministic gate still includes the App client/worker suites, retained starter, package tests/types, applicable direct Worker/CLI proof, static checks, builds and Vite/D1 restart. Explicit native/provider/cloud/OAuth/LLM lanes remain discoverable and retain their original safety/preflight policy; unchanged hosted lanes need not be rerun solely for docs/fixture optimizations, but must not be reported as freshly passed when not run.
+The complete deterministic gate still includes the App client/worker suites, Basic/Website/Game, package tests/types, applicable direct Worker/CLI proof, static checks, builds and Vite/D1 restart. Explicit native/provider/cloud/OAuth/LLM lanes remain discoverable and retain their original safety/preflight policy; unchanged hosted lanes need not be rerun solely for docs/fixture optimizations, but must not be reported as freshly passed when not run.
 
 ### 3. Cache and focused-run honesty
 

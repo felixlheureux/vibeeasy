@@ -51,7 +51,7 @@ Audited helpers and behavior:
 Retain the case `exports the explicit state, round-trips SQL, and isolates Projects` and all its obligations:
 
 ```text
-A schema initialized from the current retained starter migration
+A schema initialized from the explicit supported-application D1 fixture migration
 A seeded marker belongs to A's explicit --persist-to state
 export without --persist-to uses the export-context symlink and finds A's marker
 B export before import lacks A's marker

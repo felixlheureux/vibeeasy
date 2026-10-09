@@ -50,7 +50,7 @@ export async function assertSemanticRestart(stub: Stub, id: string) {
   // Use the canonical lock/policy receipt prefetched into this image.
   // A synthetic one-package lock has no offline pnpm 12 policy metadata.
   for (const [name, content] of Object.entries(
-    inject("starterFiles") as Record<string, string>,
+    inject("dependencyFiles") as Record<string, string>,
   ))
     await write(name, content);
   await write(

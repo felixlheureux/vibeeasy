@@ -15,10 +15,6 @@ import {
   BASIC_VERSION_ID,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-  STARTER_SOURCE_REF,
-  STARTER_V2_SOURCE_REF,
-  STARTER_V2_VERSION_ID,
-  STARTER_VERSION_ID,
   templateSource,
 } from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
@@ -330,8 +326,8 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
             databaseEnabled: true,
             accountsEnabled: false,
             template: {
-              versionId: STARTER_VERSION_ID,
-              sourceRef: STARTER_SOURCE_REF,
+              versionId: BASIC_VERSION_ID,
+              sourceRef: BASIC_SOURCE_REF,
               bootstrapAllowed: false,
             },
             checkpoint: { record: first.record, commitSha: first.commit_sha },
@@ -563,8 +559,8 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
             databaseEnabled: true,
             accountsEnabled: false,
             template: {
-              versionId: STARTER_VERSION_ID,
-              sourceRef: STARTER_SOURCE_REF,
+              versionId: BASIC_VERSION_ID,
+              sourceRef: BASIC_SOURCE_REF,
               bootstrapAllowed: false,
             },
             checkpoint: {
@@ -1183,8 +1179,8 @@ describe("immutable template bootstrap with real native Git", () => {
     databaseEnabled: true,
     accountsEnabled: false,
     template: {
-      versionId: STARTER_VERSION_ID,
-      sourceRef: STARTER_SOURCE_REF,
+      versionId: BASIC_VERSION_ID,
+      sourceRef: BASIC_SOURCE_REF,
       bootstrapAllowed: true,
     },
   };
@@ -1321,14 +1317,14 @@ describe("immutable template bootstrap with real native Git", () => {
       expect(
         new TextDecoder().decode(
           (await stub.readSource(
-            "/workspace/project/src/App.tsx",
+            "/workspace/project/src/client/App.tsx",
             8192,
             Date.now() + 10_000,
           )) ?? undefined,
         ),
       ).toBe(
-        templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files[
-          "src/App.tsx"
+        templateSource(BASIC_VERSION_ID, BASIC_SOURCE_REF).files[
+          "src/client/App.tsx"
         ],
       );
     }));
@@ -1375,8 +1371,6 @@ describe("immutable template bootstrap with real native Git", () => {
     }));
 
   for (const [versionId, sourceRef, testTimeout] of [
-    [STARTER_VERSION_ID, STARTER_SOURCE_REF, 30_000],
-    [STARTER_V2_VERSION_ID, STARTER_V2_SOURCE_REF, 60_000],
     [APP_VERSION_ID, APP_SOURCE_REF, 60_000],
     [BASIC_VERSION_ID, BASIC_SOURCE_REF, 60_000],
     [SOURCE_ONLY_ACCEPTANCE_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF, 60_000],
@@ -1440,8 +1434,7 @@ describe("immutable template bootstrap with real native Git", () => {
           expect(noGitHub).not.toHaveBeenCalled();
         }),
       // Two complete materializations retain independent 30s operation bounds.
-      // v2's measured serial file/Git latency requires a wider outer fixture
-      // clock; see Task 264's evidence. The retained v1 clock is unchanged.
+      // Each supported template retains its existing materialization bounds.
       testTimeout,
     );
   }
@@ -1554,7 +1547,7 @@ describe("immutable template bootstrap with real native Git", () => {
           "HEAD",
         ]),
       ).toMatchObject({
-        stdout: `${templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).initialSha}\n`,
+        stdout: `${templateSource(BASIC_VERSION_ID, BASIC_SOURCE_REF).initialSha}\n`,
       });
       loseCommit = false;
       await bootstrapTemplate(
@@ -1574,7 +1567,7 @@ describe("immutable template bootstrap with real native Git", () => {
           "HEAD",
         ]),
       ).toMatchObject({
-        stdout: `${templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).initialSha}\n`,
+        stdout: `${templateSource(BASIC_VERSION_ID, BASIC_SOURCE_REF).initialSha}\n`,
       });
     }));
 

@@ -76,8 +76,6 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
@@ -102,8 +100,6 @@ ENTRYPOINT ["/sandbox"]
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
@@ -137,8 +133,6 @@ ENTRYPOINT ["/sandbox"]
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
@@ -164,8 +158,6 @@ ENTRYPOINT ["/sandbox"]
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 ENTRYPOINT ["/sandbox"]
 `,
@@ -191,8 +183,6 @@ ENTRYPOINT ["/sandbox"]
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 ENTRYPOINT ["/bin/bash"]
 `,
       skipFileExistenceChecks: true,
@@ -217,8 +207,6 @@ ENTRYPOINT ["/bin/bash"]
       },
       dockerfileContent: `FROM node:24-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
@@ -239,8 +227,6 @@ COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476
       },
       dockerfileContent: `FROM node:24.21.0-alpine
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
@@ -265,8 +251,6 @@ COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
@@ -291,8 +275,6 @@ COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476
       },
       dockerfileContent: `FROM node:24.21.0-bookworm-slim
 RUN corepack enable && corepack prepare pnpm@12.4.0 --activate
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
 COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
 `,
       skipFileExistenceChecks: true,
@@ -306,28 +288,5 @@ COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476
     );
   });
 
-  it("fails when Dockerfile does not copy starter lockfile prefetch inputs", () => {
-    const result = checkSandboxVersionParity({
-      platformPkgJson: {
-        dependencies: { "@cloudflare/sandbox": "1.0.0" },
-      },
-      rootPkgJson: {
-        packageManager: "pnpm@12.5.1",
-        engines: { node: "24.x" },
-      },
-      dockerfileContent: `FROM node:24.21.0-bookworm-slim
-RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
-COPY --from=docker.io/cloudflare/sandbox:1.0.0@sha256:5bc187515bad0d9d486a4f1476f7d8ad39fe97c57965f044e4b0a0dcc93eac06 /usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim
-`,
-      skipFileExistenceChecks: true,
-    });
 
-    expect(result.ok).toBe(false);
-    expect(result.errors).toContainEqual(
-      'apps/platform/Dockerfile must copy "templates/starter/pnpm-lock.yaml" for dependency prefetching',
-    );
-    expect(result.errors).toContainEqual(
-      'apps/platform/Dockerfile must copy "templates/starter/pnpm-workspace.yaml" for dependency prefetching',
-    );
-  });
 });

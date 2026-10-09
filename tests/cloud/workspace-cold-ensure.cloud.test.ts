@@ -28,7 +28,7 @@ describe("real-cloud cold Project workspace ensure", () => {
 
           const created = await world.client.callTool("projects.create", {
             name: `Cold ensure ${runId}`,
-            template: "starter",
+            template: "basic",
             idempotency_key: crypto.randomUUID(),
           });
           const projectId = created.id;

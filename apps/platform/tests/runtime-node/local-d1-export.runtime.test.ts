@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { testDatabaseMigration } from "../support/basic-application.js";
 
 const root = mkdtempSync(join(tmpdir(), "vibeeasy-d1-export-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -72,10 +73,6 @@ describe("pinned Wrangler local D1 export compatibility", () => {
   it("exports the explicit state, round-trips SQL, and isolates Projects", () => {
     const a = project("a");
     const b = project("b");
-    const starterMigration = resolve(
-      import.meta.dirname,
-      "../../../../templates/starter/migrations/0000_right_captain_britain.sql",
-    );
     run([
       "d1",
       "execute",
@@ -83,7 +80,7 @@ describe("pinned Wrangler local D1 export compatibility", () => {
       "--local",
       `--persist-to=${a.state}`,
       `--config=${a.configPath}`,
-      `--file=${starterMigration}`,
+      `--command=${testDatabaseMigration}`,
     ]);
     run([
       "d1",

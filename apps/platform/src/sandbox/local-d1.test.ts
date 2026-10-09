@@ -94,10 +94,7 @@ describe("Project local D1 preparation", () => {
       // Valid no-binding source needs neither Vite config nor migrations, even
       // when database-related dependencies happen to be installed.
       await symlink(
-        resolve(
-          import.meta.dirname,
-          "../../../../templates/starter/node_modules",
-        ),
+        resolve(import.meta.dirname, "../../../../templates/app/node_modules"),
         join(checkout, "node_modules"),
         "dir",
       );

@@ -9,9 +9,6 @@ import {
   BASIC_VERSION_ID,
   GAME_SOURCE_REF,
   GAME_VERSION_ID,
-  STARTER_SOURCE_REF,
-  STARTER_V2_SOURCE_REF,
-  STARTER_VERSION_ID,
   WEBSITE_SOURCE_REF,
   WEBSITE_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
@@ -30,7 +27,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(24);
+    expect(migrations.rows[0]?.count).toBe(25);
     const legacyColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'deployments' and column_name = 'worker_name'`,
     );
@@ -178,18 +175,17 @@ it("applies the committed baseline and production database/migration, release-in
         accounts_enabled: false,
       },
     ]);
-    const starter = await db.execute(
-      sql`select t.key, v.version, v.source_ref, v.accounts_enabled from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'starter'`,
+    const retired = await db.execute(
+      sql`SELECT key FROM project_templates WHERE key = 'starter'`,
     );
-    expect(starter.rows[0]).toMatchObject({
-      key: "starter",
-      version: "2",
-      source_ref: STARTER_V2_SOURCE_REF,
-    });
-    const retained = await db.execute(
-      sql`SELECT source_ref FROM project_template_versions WHERE id = ${STARTER_VERSION_ID}`,
-    );
-    expect(retained.rows[0]?.source_ref).toBe(STARTER_SOURCE_REF);
+    expect(retired.rows).toEqual([]);
+    expect(
+      (
+        await db.execute(
+          sql`SELECT id FROM project_template_versions WHERE template_key = 'starter'`,
+        )
+      ).rows,
+    ).toEqual([]);
     const bootstrapColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'projects' and column_name = 'workspace_bootstrap_claimed_at'`,
     );

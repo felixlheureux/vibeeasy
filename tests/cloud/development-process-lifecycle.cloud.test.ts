@@ -4,6 +4,7 @@ import {
   CodeOutlineResultSchema,
   parseId,
 } from "../../packages/contracts/src/index.js";
+import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
@@ -119,8 +120,8 @@ describe("real-development process lifecycle", () => {
         projectCreateAttempted = true;
         const projectId = field(
           await client.callTool("projects.create", {
-            // This regression fixture intentionally exercises retained historical source.
-            template: "starter",
+            // Supported Basic; the explicit observation/recovery application is authored below.
+            template: "basic",
             name: `Process lifecycle ${runId}`,
           }),
           "id",
@@ -174,16 +175,13 @@ describe("real-development process lifecycle", () => {
             }),
             "content",
           );
-        const ensure = async () => {
+        const ensure = async (marker = "Temperature studio") => {
           const result = await client.callTool("workspace.ensure", {
             project_id: projectId,
           });
           expect(result).toMatchObject({ workspace: { status: "ready" } });
           await exec(["node", "-e", roleScript("dev")]);
-          await world.browser.open(
-            field(result, "preview_url"),
-            "VIBEEASY_E2E_INITIAL",
-          );
+          await world.browser.open(field(result, "preview_url"), marker);
           await world.browser.close();
         };
         expect(
@@ -203,6 +201,10 @@ describe("real-development process lifecycle", () => {
           "/proc/sys/kernel/random/boot_id",
         ]);
         expect(bootAfter).not.toBe(bootBefore);
+        await timed("author database observation application", async () => {
+          await prepareBasicTestApplication(client, projectId);
+          await ensure("VIBEEASY_E2E_INITIAL");
+        });
         const source = await read("src/App.tsx");
         const outline = async () => {
           const result = CodeOutlineResultSchema.parse(

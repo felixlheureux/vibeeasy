@@ -15,13 +15,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN corepack enable \
     && corepack prepare pnpm@12.5.1 --activate
 
-# Pre-cache canonical starter dependencies into explicit /pnpm/store
-COPY templates/starter/pnpm-lock.yaml /tmp/starter/pnpm-lock.yaml
-COPY templates/starter/pnpm-workspace.yaml /tmp/starter/pnpm-workspace.yaml
-RUN cd /tmp/starter \
-    && corepack pnpm fetch --store-dir /pnpm/store \
-    && rm -rf /tmp/starter
-
 # Cache the exact retained App, Basic, Website and Game packages and pnpm supply-chain policy metadata.
 COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json
 COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json

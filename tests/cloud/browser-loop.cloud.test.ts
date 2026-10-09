@@ -4,6 +4,7 @@ import {
   BROWSER_INSPECT_LIMITS,
   parseId,
 } from "../../packages/contracts/src/index.js";
+import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
@@ -30,12 +31,13 @@ describe("real Browser Run product loop", () => {
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const client = world.client;
       const created = await client.callTool("projects.create", {
-        // This regression fixture intentionally exercises retained historical source.
-        template: "starter",
+        // Supported Basic; the explicit observation/recovery application is authored below.
+        template: "basic",
         name: `Browser loop ${runId}`,
       });
       const projectId = String(created.id);
       world.projectId = parseId("project", projectId);
+      await prepareBasicTestApplication(client, projectId);
 
       // browser.open owns cold preparation; no public ensure prerequisite.
       await client.callTool("browser.open", { project_id: projectId });
@@ -66,9 +68,7 @@ describe("real Browser Run product loop", () => {
         const healthy = await client.callTool("browser.inspect", {
           project_id: projectId,
         });
-        expect(JSON.stringify(healthy)).toContain(
-          "VibeEasy Sandbox Application",
-        );
+        expect(JSON.stringify(healthy)).toContain("VibeEasy Test Application");
         const observerEpoch = String(healthy.next_cursor).split(":")[0];
         await client.callTool("workspace.edit", {
           project_id: projectId,

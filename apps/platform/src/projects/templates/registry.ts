@@ -5,22 +5,8 @@ import sourceOnlyAcceptance from "./acceptance-source-only-v1.json" with {
 import appV1 from "./app-v1.json" with { type: "json" };
 import basicV1 from "./basic-v1.json" with { type: "json" };
 import gameV1 from "./game-v1.json" with { type: "json" };
-import starterV1 from "./starter-v1.json" with { type: "json" };
-import starterV2 from "./starter-v2.json" with { type: "json" };
 import websiteV1 from "./website-v1.json" with { type: "json" };
 
-// Retain this artifact when templates/starter evolves. New versions need new artifacts.
-export const STARTER_VERSION_ID = "01995b6f-0000-7000-8000-000000000001";
-export const STARTER_SOURCE_REF =
-  "starter/1/sha256:a753c8c903138da3a04fbbe83ccf379dc496856207e987b1de8489491568babd";
-export const STARTER_INITIAL_SHA = "ef4037dd1e9017d6ced17055872046e622c95103";
-Object.freeze(starterV1);
-export const STARTER_V2_VERSION_ID = "01995b6f-0000-7000-8000-000000000002";
-export const STARTER_V2_SOURCE_REF =
-  "starter/2/sha256:3aed49d8b8ca05d52ef3de9cec7f442a01632beb6844d27646550fa2f6695c73";
-export const STARTER_V2_INITIAL_SHA =
-  "26db7e5818b5fffd1b36b30b610d524326c25e96";
-Object.freeze(starterV2);
 export const APP_VERSION_ID = "01995b6f-0000-7000-8000-000000000004";
 export const APP_SOURCE_REF =
   "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0";
@@ -43,13 +29,13 @@ export const GAME_SOURCE_REF =
 export const GAME_INITIAL_SHA = "add450628a6fe78a6e080e29568cf1979cb2d9e8";
 Object.freeze(gameV1);
 // Acceptance-only descriptor: no migration/default catalog activation. The cloud
-// fixture registers and removes its own catalog rows without altering App/starter.
+// fixture registers and removes its own catalog rows without altering public templates.
 export const SOURCE_ONLY_ACCEPTANCE_VERSION_ID =
   "01995b6f-0000-7000-8000-000000000005";
 export const SOURCE_ONLY_ACCEPTANCE_REF =
-  "acceptance-source-only/1/sha256:53701b64131ebf5366fa1e095603dad260b9736f6c3a20b53b991806a9004302";
+  "acceptance-source-only/1/sha256:a939eda0eef180d237640f8be218771638a34f4e8e38c895fea1177ed5ad5e7d";
 export const SOURCE_ONLY_ACCEPTANCE_SHA =
-  "cd033783d92e5296b579dd52cabe99a66156aed5";
+  "58eb3ecb0119d425d8aecd3fb806010ca4e0f593";
 Object.freeze(sourceOnlyAcceptance);
 
 // Exact retained artifacts only; authoring directories are never runtime inputs.
@@ -82,20 +68,6 @@ const versions = [
     sourceRef: SOURCE_ONLY_ACCEPTANCE_REF,
     files: sourceOnlyAcceptance,
     initialSha: SOURCE_ONLY_ACCEPTANCE_SHA,
-  },
-  {
-    versionId: STARTER_VERSION_ID,
-    templateKey: "starter",
-    sourceRef: STARTER_SOURCE_REF,
-    files: starterV1,
-    initialSha: STARTER_INITIAL_SHA,
-  },
-  {
-    versionId: STARTER_V2_VERSION_ID,
-    templateKey: "starter",
-    sourceRef: STARTER_V2_SOURCE_REF,
-    files: starterV2,
-    initialSha: STARTER_V2_INITIAL_SHA,
   },
   {
     versionId: APP_VERSION_ID,

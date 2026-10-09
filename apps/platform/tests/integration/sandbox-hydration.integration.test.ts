@@ -23,8 +23,8 @@ import { projectOperations } from "../../src/ide/project-operation.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
-  STARTER_SOURCE_REF,
-  STARTER_VERSION_ID,
+  APP_SOURCE_REF,
+  APP_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 import {
   acquireLease,
@@ -520,8 +520,8 @@ describe("sandbox hydration semantics", () => {
           expect.anything(),
           expect.objectContaining({
             template: {
-              versionId: STARTER_VERSION_ID,
-              sourceRef: STARTER_SOURCE_REF,
+              versionId: APP_VERSION_ID,
+              sourceRef: APP_SOURCE_REF,
               bootstrapAllowed: false,
             },
             branch: "vibeeasy/dev",
@@ -536,8 +536,8 @@ describe("sandbox hydration semantics", () => {
           expect.anything(),
           expect.objectContaining({
             template: {
-              versionId: STARTER_VERSION_ID,
-              sourceRef: STARTER_SOURCE_REF,
+              versionId: APP_VERSION_ID,
+              sourceRef: APP_SOURCE_REF,
               bootstrapAllowed: true,
             },
             branch: "vibeeasy/dev",
@@ -662,7 +662,7 @@ describe("sandbox hydration semantics", () => {
       expect.anything(),
       expect.objectContaining({
         template: expect.objectContaining({
-          versionId: "01995b6f-0000-7000-8000-000000000001",
+          versionId: APP_VERSION_ID,
         }),
       }),
       expect.anything(),

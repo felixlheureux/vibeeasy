@@ -83,14 +83,13 @@ corepack pnpm --filter @vibeeasy/platform test:integration
 corepack pnpm test:root
 corepack pnpm test:conventions
 corepack pnpm test:starter
-corepack pnpm --filter vibeeasy-starter build
+corepack pnpm --filter vibeeasy-app build
 ```
 
 Use the actual current `package.json` scripts if names change; do not copy stale commands from historical notes.
 
 Develop the canonical App authoring source in `templates/app`. New Projects default
-to retained immutable App v1; explicit `starter` selection and existing historical
-Project versions keep their retained starter bytes. Validate the App with
+to retained immutable App v1. App, Basic, Website and Game are the supported templates. Validate the App with
 `corepack pnpm --filter vibeeasy-app check` (typecheck → tests → build).
 Inside an independent generated App checkout, use `corepack pnpm install
 --frozen-lockfile` then `corepack pnpm check`; individual `typecheck`, `test`,
@@ -298,9 +297,9 @@ The executable is still correctly called the generated/preview application. The 
 
 The Sandbox image also bakes `typescript-language-server` 6.0.1 under `/opt/vibeeasy-code-intelligence`. `code.outline` starts its local bridge on port 5174 on first use and requires the Project checkout's installed `typescript` package. The bridge uses that checkout's `tsserver.js`, checks the reported version/source, and waits for TypeScript project-load progress. Missing or mismatched TypeScript makes semantic queries unavailable until the Project dependencies or image are repaired. No per-request package download or global TypeScript fallback occurs.
 
-The custom Project Sandbox image copies the version- and digest-pinned 1.0.0 `/usr/local/bin/sandbox-shim` helper. Its main process is `sleep infinity` beneath Tini with subreaper support (`tini -s --`). Native exec supplies explicit cwd/environment; the image retains Node, pnpm, Git, curl, CA certificates, procps, starter and retained App caches, and semantic tooling, and installs coreutils/util-linux for `timeout` and `setsid`. `pnpm sandbox:check` validates package/shim identity and bootstrap inputs; The image includes the bounded command/role supervisor and source descriptor helper under `/opt/vibeeasy-runtime`; the native fixture proves process-group cleanup.
+The custom Project Sandbox image copies the version- and digest-pinned 1.0.0 `/usr/local/bin/sandbox-shim` helper. Its main process is `sleep infinity` beneath Tini with subreaper support (`tini -s --`). Native exec supplies explicit cwd/environment; the image retains Node, pnpm, Git, curl, CA certificates, procps, retained supported-template caches, and semantic tooling, and installs coreutils/util-linux for `timeout` and `setsid`. `pnpm sandbox:check` validates package/shim identity and bootstrap inputs; The image includes the bounded command/role supervisor and source descriptor helper under `/opt/vibeeasy-runtime`; the native fixture proves process-group cleanup.
 
-The Project and clean deployment images prefetch dependencies into `/pnpm/store` using the lockfile and pnpm policy from retained `app-v1.json` and `basic-v1.json`, alongside historical starter dependencies. Image preparation retains registry policy metadata (including the build user’s cache) so frozen App and Basic installs can complete with Internet disabled. Cache tooling is build-only and does not change the selected template or Project source.
+The Project and clean deployment images prefetch dependencies into `/pnpm/store` using the lockfile and pnpm policy from retained `app-v1.json` and `basic-v1.json`, plus Website and Game artifacts. Image preparation retains registry policy metadata (including the build user’s cache) so frozen App and Basic installs can complete with Internet disabled. Cache tooling is build-only and does not change the selected template or Project source.
 
 Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and PostgreSQL own durability. No GitHub credentials are required for Platform config generation or cloud acceptance.
 
@@ -605,11 +604,11 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:egress
 
 The image creates `/workspace`, but never `/workspace/project`. Project source is created or restored at runtime; DirectoryBackup cannot atomically replace an image-layer directory under local Docker (EXDEV). Rebuild the image after Dockerfile changes before running native acceptance.
 
-The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter and exact retained App and Basic dependencies using frozen lockfiles from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
+The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs exact retained App and Basic dependencies using frozen lockfiles from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 
-The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and lease recycle proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
+The native fixture includes complete supported-application/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and lease recycle proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 

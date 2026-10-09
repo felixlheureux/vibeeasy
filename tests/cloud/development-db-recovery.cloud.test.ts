@@ -4,6 +4,7 @@ import {
   parseId,
   WorkspaceListResultSchema,
 } from "../../packages/contracts/src/index.js";
+import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
@@ -50,12 +51,13 @@ describe("real-cloud Project development DB recovery", () => {
             "workspace.exec",
           );
           const created = await client.callTool("projects.create", {
-            // This regression fixture intentionally exercises retained historical source.
-            template: "starter",
+            // Supported Basic; the explicit observation/recovery application is authored below.
+            template: "basic",
             name: `D1 recovery ${runId}`,
           });
           const projectId = field(created, "id");
           world.projectId = parseId("project", projectId);
+          await prepareBasicTestApplication(client, projectId);
 
           const exec = async (argv: string[]) => {
             const result = await client.callTool("workspace.exec", {

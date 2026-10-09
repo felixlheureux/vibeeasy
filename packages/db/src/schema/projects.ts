@@ -29,7 +29,7 @@ export const projects = pgTable(
     databaseEnabledAt: timestamp("database_enabled_at", { withTimezone: true }),
     templateVersionId: uuid("template_version_id")
       .notNull()
-      .default("01995b6f-0000-7000-8000-000000000001")
+      .default("01995b6f-0000-7000-8000-000000000004")
       .references(() => projectTemplateVersions.id),
     desiredDeploymentId: uuid("desired_deployment_id"),
     activeDeploymentId: uuid("active_deployment_id"),

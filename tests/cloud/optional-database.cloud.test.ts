@@ -195,6 +195,16 @@ describe("hosted optional database lifecycle", () => {
         SOURCE_ONLY_ACCEPTANCE_SHA,
       );
       const originalConfig = await read("wrangler.jsonc");
+      // Author the observation endpoint on the exact supported Basic source.
+      await write(
+        "src/server/index.ts",
+        `import { Hono } from "hono";
+const app = new Hono();
+app.get("/health", c => c.json({ status: "ok" }));
+app.get("/api/acceptance", c => c.json({ marker: "source-only-v1", database: false }));
+export default app;
+`,
+      );
       const originalServer = await read("src/server/index.ts");
       const page = await world.browser.newPage();
       const preview = field(ensured, "preview_url");
@@ -204,7 +214,7 @@ describe("hosted optional database lifecycle", () => {
       });
       await browserExpect(
         page.getByRole("heading", {
-          name: "VibeEasy Sandbox Application",
+          name: "Temperature studio",
           exact: true,
         }),
       ).toBeVisible({ timeout: 10_000 });
@@ -244,7 +254,7 @@ describe("hosted optional database lifecycle", () => {
       });
       await browserExpect(
         sourceOnlyLive.getByRole("heading", {
-          name: "VibeEasy Sandbox Application",
+          name: "Temperature studio",
           exact: true,
         }),
       ).toBeVisible({ timeout: 10_000 });

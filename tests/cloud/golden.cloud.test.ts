@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/contracts/src/index.js";
+import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
@@ -66,8 +67,8 @@ describe("real-cloud golden development loop", () => {
       );
 
       const created = await client.callTool("projects.create", {
-        // This regression fixture intentionally exercises retained historical source.
-        template: "starter",
+        // Supported Basic; the explicit observation/recovery application is authored below.
+        template: "basic",
         name: `Cloud acceptance ${runId}`,
         idempotency_key: crypto.randomUUID(),
       });
@@ -78,6 +79,7 @@ describe("real-cloud golden development loop", () => {
         client.callTool("workspace.ensure", { project_id: projectId }),
         client.callTool("workspace.ensure", { project_id: projectId }),
       ]);
+      await prepareBasicTestApplication(client, projectId);
       const originalHead = await client.callTool("workspace.exec", {
         project_id: projectId,
         argv: ["git", "rev-parse", "HEAD"],

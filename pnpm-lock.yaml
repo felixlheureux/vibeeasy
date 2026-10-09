@@ -792,48 +792,6 @@ importers:
         specifier: 4.136.0
         version: 4.136.0(@cloudflare/workers-types@5.20260921.1)(@types/node@24.13.6)
 
-  templates/starter:
-    dependencies:
-      drizzle-orm:
-        specifier: ^0.44.0
-        version: 0.44.7(@cloudflare/workers-types@5.20260921.1)(@types/pg@8.23.1)(gel@2.2.1(supports-color@10.2.2))(kysely@0.29.6)(pg@8.23.0)
-      hono:
-        specifier: ^4.10.0
-        version: 4.13.8
-      react:
-        specifier: ^19.0.0
-        version: 19.3.0
-      react-dom:
-        specifier: ^19.0.0
-        version: 19.3.0(react@19.3.0)
-    devDependencies:
-      '@cloudflare/vite-plugin':
-        specifier: ^1.57.0
-        version: 1.57.0(@types/node@24.13.6)(vite@6.4.3(@types/node@24.13.6)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1))(wrangler@4.136.0(@cloudflare/workers-types@5.20260921.1)(@types/node@24.13.6))
-      '@cloudflare/workers-types':
-        specifier: ^5.20260917.1
-        version: 5.20260921.1
-      '@types/react':
-        specifier: ^19.0.2
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: ^19.0.2
-        version: 19.3.0(@types/react@19.3.0)
-      '@vitejs/plugin-react':
-        specifier: ^4.3.4
-        version: 4.3.4(supports-color@10.2.2)(vite@6.4.3(@types/node@24.13.6)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1))
-      drizzle-kit:
-        specifier: ^0.31.0
-        version: 0.31.11
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-      vite:
-        specifier: ^6.0.7
-        version: 6.4.3(@types/node@24.13.6)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1)
-      wrangler:
-        specifier: ^4.136.0
-        version: 4.136.0(@cloudflare/workers-types@5.20260921.1)(@types/node@24.13.6)
 
   tests/fixtures/astro-cloudflare:
     dependencies:

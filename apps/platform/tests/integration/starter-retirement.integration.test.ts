@@ -1,0 +1,157 @@
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { newUuidV7 } from "@vibeeasy/contracts";
+import { createDb, schema } from "@vibeeasy/db";
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { expect, inject, it } from "vitest";
+import { ProjectsService } from "../../src/projects/service.js";
+import {
+  APP_VERSION_ID,
+  templateSource,
+} from "../../src/projects/templates/registry.js";
+import { createIsolatedDatabase } from "./support/isolated-database.js";
+
+it("retires Starter only after active and archived ownership is removed, preserves other catalog/source and changes the default", async () => {
+  const folder = fileURLToPath(
+    new URL("../../../../packages/db/migrations", import.meta.url),
+  );
+  const previous = await mkdtemp(
+    join(tmpdir(), "vibeeasy-retirement-migrations-"),
+  );
+  let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
+  let db: ReturnType<typeof createDb> | undefined;
+  try {
+    const journal = JSON.parse(
+      await readFile(join(folder, "meta/_journal.json"), "utf8"),
+    );
+    journal.entries = journal.entries.filter(
+      (entry: { idx: number }) => entry.idx < 24,
+    );
+    await mkdir(join(previous, "meta"));
+    await writeFile(
+      join(previous, "meta/_journal.json"),
+      JSON.stringify(journal),
+    );
+    await Promise.all(
+      journal.entries.map(({ tag }: { tag: string }) =>
+        copyFile(join(folder, `${tag}.sql`), join(previous, `${tag}.sql`)),
+      ),
+    );
+    fixture = await createIsolatedDatabase(inject("databaseUrl"), previous);
+    db = createDb(fixture.databaseUrl);
+    const workspaceId = newUuidV7();
+    const actor = { userId: newUuidV7() };
+    await db.insert(schema.user).values({
+      id: actor.userId,
+      name: "Retirement actor",
+      email: `${actor.userId}@example.invalid`,
+    });
+    await db.insert(schema.workspaces).values({
+      id: workspaceId,
+      name: "Retirement fixture",
+      slug: workspaceId,
+    });
+    await db
+      .insert(schema.workspaceMembers)
+      .values({ workspaceId, userId: actor.userId, role: "owner" });
+    const oldIds = [newUuidV7(), newUuidV7()];
+    for (const [index, id] of oldIds.entries()) {
+      await db.$client.query(
+        "INSERT INTO projects (id,workspace_id,name,slug,database_enabled,template_version_id,archived_at) VALUES ($1,$2,$3,$3,true,$4,$5)",
+        [
+          id,
+          workspaceId,
+          `old-${index}`,
+          `01995b6f-0000-7000-8000-00000000000${index + 1}`,
+          index ? new Date() : null,
+        ],
+      );
+    }
+    const surviving = await new ProjectsService(db).create(actor, {
+      name: "Surviving App",
+    });
+    const before = await db.query.projectTemplateVersions.findMany({
+      where: eq(schema.projectTemplateVersions.templateKey, "app"),
+    });
+    for (const id of oldIds) {
+      await expect(migrate(db, { migrationsFolder: folder })).rejects.toThrow(
+        /Starter retirement requires zero Project references/,
+      );
+      expect(
+        (
+          await db.$client.query(
+            "SELECT count(*)::int AS n FROM project_template_versions WHERE template_key='starter'",
+          )
+        ).rows[0].n,
+      ).toBe(2);
+      expect(
+        (
+          await db.$client.query(
+            "SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations",
+          )
+        ).rows[0].n,
+      ).toBe(24);
+      await db.delete(schema.projects).where(eq(schema.projects.id, id));
+    }
+    await migrate(db, { migrationsFolder: folder });
+    await migrate(db, { migrationsFolder: folder });
+    expect(
+      (
+        await db
+          .select({ key: schema.projectTemplates.key })
+          .from(schema.projectTemplates)
+      )
+        .map((row) => row.key)
+        .sort(),
+    ).toEqual(["app", "basic", "game", "website"]);
+    expect(
+      await db.query.projectTemplateVersions.findMany({
+        where: eq(schema.projectTemplateVersions.templateKey, "app"),
+      }),
+    ).toEqual(before);
+    expect(await new ProjectsService(db).get(actor, surviving.id)).toEqual(
+      surviving,
+    );
+    await expect(
+      new ProjectsService(db).create(actor, {
+        name: "Forbidden source",
+        template: "starter",
+      }),
+    ).rejects.toMatchObject({ code: "request.validation_failed" });
+    const [defaultProject] = await db
+      .insert(schema.projects)
+      .values({
+        id: newUuidV7(),
+        workspaceId,
+        name: "Default",
+        slug: "default",
+        databaseEnabled: true,
+      })
+      .returning();
+    expect(defaultProject?.templateVersionId).toBe(APP_VERSION_ID);
+    for (const row of await db.select().from(schema.projectTemplateVersions))
+      expect(templateSource(row.id, row.sourceRef)).toBeDefined();
+    await expect(
+      db
+        .update(schema.projectTemplateVersions)
+        .set({ sourceRef: "altered" })
+        .where(eq(schema.projectTemplateVersions.id, APP_VERSION_ID)),
+    ).rejects.toMatchObject({
+      cause: { message: "Template versions are immutable" },
+    });
+  } finally {
+    await db?.$client.end();
+    await fixture?.dispose();
+    await rm(previous, { recursive: true, force: true });
+  }
+});

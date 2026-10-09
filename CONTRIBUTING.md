@@ -28,15 +28,17 @@ The complete rules live in [`AGENTS.md`](AGENTS.md).
 ## Current repository ownership
 
 ```text
-apps/platform       REST + MCP + Better Auth + GitHub + Sandbox + preview
+apps/auth           Better Auth identity/session/OAuth authorization server
+apps/platform       REST + MCP control plane and headless IDE
+apps/preview        development preview ingress
 apps/dispatch       production hostname → Workers for Platforms routing
 packages/db         PostgreSQL / Drizzle schema and migrations
 packages/contracts   shared public-ID and production naming primitives
-templates/starter   canonical customer application template
+templates/          retained App, Basic, Website and Game source
 infra               OpenTofu long-lived platform infrastructure
 docs                active architecture and operational docs
 tasks               scoped unfinished work queue
-dicussions          historical/design context; non-authoritative
+discussions         historical/design context; non-authoritative
 ```
 
 ## Documentation drift is a correctness issue

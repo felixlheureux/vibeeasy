@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/contracts/src/index.js";
+import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
@@ -43,7 +44,7 @@ describe("real-cloud Git workspace recovery", () => {
           phase = "create Project";
           const created = await client.callTool("projects.create", {
             name: `Git recovery ${runId}`,
-            template: "starter",
+            template: "basic",
             idempotency_key: crypto.randomUUID(),
           });
           const projectId = field(created, "id");
@@ -78,6 +79,7 @@ describe("real-cloud Git workspace recovery", () => {
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
           expect(field(first, "preview_url")).toMatch(/^https:\/\//);
+          await prepareBasicTestApplication(client, projectId);
           const initialSha = await git(["rev-parse", "HEAD"]);
           expect(initialSha).toMatch(/^[0-9a-f]{40}$/);
           expect(await git(["remote"])).toBe("");

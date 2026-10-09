@@ -529,7 +529,7 @@ The source runtime captures/inspects completed native receipts; immutable source
 
 ## Immutable template bootstrap boundary
 
-Architecture checks reject the retired `scripts/sync-starter.ts` and `starter:sync` command. Starter source remains internal to `templates/starter` and the retained bundled registry; no GitHub publication path is supported.
+Architecture checks reject the retired `scripts/sync-starter.ts` and `starter:sync` command. Only App, Basic, Website and Game source is retained in the executable registry; legacy Starter was retired with a zero-reference guarded migration. No GitHub publication path is supported.
 
 ProjectsService admits new Projects using PostgreSQL only; REST and MCP composition supply no repository provisioner. The Projects-owned registry binds an immutable version ID and source descriptor to a retained bundled file manifest and exact initial Git revision. Sandbox bootstrap consumes that internal descriptor under the Project mutation lease, writes only reserved staging, verifies local source identity, and promotes without overwriting a target. Template lookup has no network/provider dependency. Prepared state records template provenance separately from legacy repository provenance. Legacy hydration remains until the next migration boundary; a recorded checkpoint never authorizes template fallback. Template eligibility is refreshed from PostgreSQL after acquiring the Project lease, so a caller waiting behind checkpoint finalization cannot act on stale absence.
 

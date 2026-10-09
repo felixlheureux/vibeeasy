@@ -169,6 +169,13 @@
       "when": 1791480000003,
       "tag": "0023_game_template",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1791551014242,
+      "tag": "0024_retire_legacy_starter",
+      "breakpoints": true
     }
   ]
 }

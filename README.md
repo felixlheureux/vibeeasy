@@ -21,7 +21,6 @@ Project development source root = /workspace/project
 | `packages/db` | PostgreSQL/Drizzle schema and migrations |
 | `packages/contracts` | Canonical public IDs, schemas, errors, and shared production naming |
 | `templates/app` | Canonical App authoring source; immutable App v1 is the new Project default |
-| `templates/starter` | Retained historical starter authoring source |
 | `infra` | OpenTofu for long-lived Neon and Cloudflare resources |
 | `docs` | Active architecture and operational documentation |
 | `tasks` | Scoped execution queue for unfinished work |
