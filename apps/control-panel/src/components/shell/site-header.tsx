@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { MenuIcon, UserRoundIcon } from "lucide-react";
 import {
   type ReactNode,
@@ -7,7 +6,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -38,16 +36,19 @@ function finishRouteFocus(
 }
 
 export function SiteHeader({
+  home,
   navigation,
   accountActions,
   pathname,
 }: {
+  home: ReactNode;
   navigation: ReactNode;
   accountActions: ReactNode;
   pathname: string;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const homeContainer = useRef<HTMLDivElement | null>(null);
   const accountTrigger = useRef<HTMLButtonElement | null>(null);
   const accountPopup = useRef<HTMLDivElement | null>(null);
   const mobileTrigger = useRef<HTMLButtonElement | null>(null);
@@ -67,23 +68,16 @@ export function SiteHeader({
     setAccountOpen(false);
   }, [pathname]);
   return (
-    <header className="shrink-0 border-b bg-background">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-4 lg:px-6">
-        <Link
-          to="/"
-          search={{}}
-          aria-label="VibeEasy Projects"
-          className="shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <Brand />
-        </Link>
+    <header className="shrink-0 border-b bg-sidebar text-sidebar-foreground md:fixed md:inset-y-0 md:left-0 md:z-40 md:w-(--dashboard-rail-width) md:overflow-y-auto md:border-r md:border-b-0">
+      <div className="flex h-14 items-center gap-2 px-4 md:h-auto md:min-h-full md:flex-col md:gap-4 md:px-2 md:py-3">
+        <div ref={homeContainer}>{home}</div>
         <nav
           aria-label="Global navigation"
-          className="hidden items-center gap-1 md:flex"
+          className="hidden w-full flex-col gap-2 md:flex"
         >
           {navigation}
         </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1 md:mt-auto md:ml-0">
           <Sheet
             open={mobileOpen}
             onOpenChangeComplete={(open) => {
@@ -101,7 +95,7 @@ export function SiteHeader({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="md:hidden"
+                  className="size-11 md:hidden"
                   aria-label="Open navigation"
                 />
               }
@@ -111,7 +105,15 @@ export function SiteHeader({
             <SheetContent
               ref={mobilePopup}
               side="top"
-              finalFocus={() => mobileRoute.current === currentPath.current}
+              className="max-h-dvh overflow-y-auto"
+              finalFocus={() => {
+                if (mobileRoute.current !== currentPath.current) return false;
+                // An already-open Sheet may span a resize. Return to a visible
+                // home link when its mobile trigger is now hidden by CSS.
+                return mobileTrigger.current?.getClientRects().length
+                  ? mobileTrigger.current
+                  : homeContainer.current?.querySelector("a");
+              }}
             >
               <SheetHeader>
                 <SheetTitle>Navigation</SheetTitle>
@@ -137,15 +139,22 @@ export function SiteHeader({
           >
             <DropdownMenuTrigger
               ref={accountTrigger}
-              render={<Button variant="ghost" size="sm" />}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label="Account"
+                />
+              }
             >
-              <UserRoundIcon aria-hidden="true" />
-              Account
+              <UserRoundIcon aria-hidden="true" className="size-5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               ref={accountPopup}
               // Preserve pending/unknown sign-out state when utilities close.
               keepMounted
+              side="right"
               align="end"
               className="w-48"
               finalFocus={() =>

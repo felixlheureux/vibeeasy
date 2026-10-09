@@ -1,7 +1,9 @@
 import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
+import { BookOpenIcon, FolderOpenIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { Brand } from "@/components/brand";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
-import { buttonVariants } from "@/components/ui/button";
+import { shellNavigationLinkClass } from "@/components/shell/navigation";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -28,26 +30,49 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     Boolean(matchRoute({ to: "/projects/$projectId", fuzzy: true }));
   const help = Boolean(matchRoute({ to: "/guide" }));
   const projectsActive = creating || detail || Boolean(matchRoute({ to: "/" }));
-  // One route/label/order definition for both visible desktop and mobile links.
-  const linkClass = `${buttonVariants({ variant: "ghost", size: "sm" })} justify-start border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold`;
-  const navigation = (
-    <>
-      <Link
-        to="/"
-        search={{}}
-        className={linkClass}
-        aria-current={projectsActive ? "page" : undefined}
-      >
-        Projects
-      </Link>
-      <Link
-        to="/guide"
-        className={linkClass}
-        aria-current={help ? "page" : undefined}
-      >
-        Guide
-      </Link>
-    </>
+  // Router owns matching; both presenters consume this one typed definition.
+  const destinations = [
+    {
+      to: "/",
+      label: "Projects",
+      icon: FolderOpenIcon,
+      current: projectsActive,
+    },
+    { to: "/guide", label: "Guide", icon: BookOpenIcon, current: help },
+  ] as const;
+  const navigation = destinations.map(({ to, label, icon: Icon, current }) => (
+    <Link
+      key={to}
+      to={to}
+      search={{}}
+      preload={false}
+      activeOptions={{ exact: true, includeSearch: false }}
+      className={shellNavigationLinkClass}
+      aria-current={current ? "page" : undefined}
+    >
+      <Icon aria-hidden="true" className="size-5 shrink-0" />
+      <span className="break-words text-center">{label}</span>
+    </Link>
+  ));
+  const home = (
+    <Link
+      to="/"
+      search={{}}
+      preload={false}
+      aria-label="VibeEasy Projects"
+      className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <span className="md:hidden">
+        <Brand />
+      </span>
+      <img
+        src="/vibeeasy-logo.webp"
+        alt=""
+        width={192}
+        height={142}
+        className="hidden h-auto w-8 md:block"
+      />
+    </Link>
   );
   const accountActions = (
     <>
@@ -96,6 +121,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   );
   return (
     <DashboardShell
+      home={home}
       navigation={navigation}
       accountActions={accountActions}
       header={header}

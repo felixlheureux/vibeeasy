@@ -1,7 +1,5 @@
 # AGENT MUST NEVER DELETE THIS FILE
 
-We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid.
-
 We need to rework provider MCP connection, for example chagpt changed how to add a custom MCP server this week.
 
 We need to keep track of which llm had MCP connection and be able to manage that in the dashboard.
@@ -16,13 +14,17 @@ add cron job starter.
 
 Add logo and favicon input in the dashboard.
 
+In app secrets for external services.
+
+## Before BETA?
+
 Agent upload image MCP.
 
-In app secrets for external services.
+The preview button for open full size is ambiguous since its clickable when the preview is not available. It should be disabled when the preview is not available. And its not clear what it does. is it really necessary?
 
 Download source code button in the dashboard.
 
-The preview button for open full size is ambiguous since its clickable when the preview is not available. It should be disabled when the preview is not available. And its not clear what it does. is it really necessary?
+We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid.
 
 ## Prioritized test-performance follow-up — 2026-10-08
 

@@ -1311,3 +1311,15 @@ normal product build additionally rejects any reference-directory module in its
 import graph. This is asset/presentation evidence, not a Worker/auth/provider
 integration claim. Ordinary unit tests do not launch this browser server.
 Reference TSX and config are included in dashboard typechecking and Biome.
+
+The offline-reference command also reviews the actual compiled dashboard shell
+through `apps/control-panel/scripts/dashboard-shell-browser.ts`, with synthetic
+HTTP responses and an owned intercepted preview document. It checks desktop,
+320/375px, 640px zoom-equivalent reflow and short-height light/dark geometry,
+labelled links, menu viewport bounds, Escape/route focus, mobile Sheet resize,
+deep links/history, retained dirty Form and exact iframe/trigger DOM identity.
+Responsive/theme/menu changes must add no requests or compute ensure. Pending Sign out survives close/resize; failed identity inspection hides private
+UI and recovers without replay. The focused DashboardShell component test proves
+retained unknown Sign out state across closure and inspection.
+These are browser presentation/lifetime fixtures; session/BFF/PostgreSQL and
+provider acceptance retain their separate owners.

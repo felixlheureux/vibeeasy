@@ -11,9 +11,12 @@ import {
 } from "@vibeeasy/ui/field";
 import { Input } from "@vibeeasy/ui/input";
 import { StatusBadge } from "@vibeeasy/ui/status-badge";
+import { BookOpenIcon, FolderOpenIcon } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
+import { DashboardShell } from "@/components/shell/dashboard-shell";
+import { shellNavigationLinkClass } from "@/components/shell/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -138,280 +141,333 @@ function Reference() {
   const [dark, setDark] = useState(false);
   const [feedback, setFeedback] = useState("No local action selected.");
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 text-sm">
-      <a href="#main" className="sr-only focus:not-sr-only">
-        Skip to reference
-      </a>
-      <header className="space-y-4">
-        <h1 className="text-2xl font-semibold">Offline design reference</h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Actual VibeEasy components, synthetic states. This page has no
-          account, Project or API connection. Edit paired colors in
-          packages/ui/theme.css; inspect both appearances and keyboard focus.
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          aria-pressed={dark}
-          onClick={() => {
-            const next = !dark;
-            document.documentElement.classList.toggle("dark", next);
-            setDark(next);
-          }}
+    <DashboardShell
+      home={
+        <a
+          href="#actions"
+          aria-label="Reference home"
+          className="flex size-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         >
-          Dark preview
-        </Button>
-        <nav
-          aria-label="Reference sections"
-          className="flex flex-wrap gap-x-4 gap-y-2"
+          <img
+            src={
+              new URL(
+                "../../../packages/ui/assets/vibeeasy-logo.webp",
+                import.meta.url,
+              ).href
+            }
+            alt=""
+            className="w-8"
+          />
+        </a>
+      }
+      navigation={
+        <>
+          <a
+            href="#actions"
+            aria-current="page"
+            className={shellNavigationLinkClass}
+          >
+            <FolderOpenIcon aria-hidden="true" className="size-5" />
+            <span>Samples</span>
+          </a>
+          <a href="#overlays" className={shellNavigationLinkClass}>
+            <BookOpenIcon aria-hidden="true" className="size-5" />
+            <span>Overlays</span>
+          </a>
+        </>
+      }
+      accountActions={
+        <DropdownMenuItem
+          onClick={() => setFeedback("Local utility selected.")}
         >
-          {sections.map((section) => (
-            <a
-              key={section}
-              href={`#${section.toLowerCase()}`}
-              className="underline underline-offset-4"
-            >
-              {section}
-            </a>
-          ))}
-        </nav>
-      </header>
-      <main id="main" className="space-y-8">
-        <section
-          id="actions"
-          aria-labelledby="actions-title"
-          className="space-y-4"
-        >
-          <h2 id="actions-title" className="text-base font-semibold">
-            Actions
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            {variants.map((variant) => (
-              <Button
-                key={variant}
-                type="button"
-                variant={variant}
-                onClick={() => setFeedback(`Local ${variant} action selected.`)}
-              >
-                {variant === "default" ? "Primary action" : variant}
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" disabled>
-              Disabled action
-            </Button>
-            <Button type="button" disabled aria-busy="true">
-              Saving sample…
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto max-w-full whitespace-normal text-left"
-              onClick={() => setFeedback("Local long-label action selected.")}
-            >
-              A longer synthetic action label that wraps on a narrow viewport
-            </Button>
-          </div>
-          <p role="status" className="text-muted-foreground">
-            {feedback}
+          Local utility
+        </DropdownMenuItem>
+      }
+      header={<span className="text-sm">Local shell composition</span>}
+      pathname="/"
+      navigationEffects={null}
+    >
+      <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 text-sm">
+        <header className="space-y-4">
+          <h1 className="text-2xl font-semibold">Offline design reference</h1>
+          <p className="max-w-2xl text-muted-foreground">
+            Actual VibeEasy components, synthetic states. This page has no
+            account, Project or API connection. Edit paired colors in
+            packages/ui/theme.css; inspect both appearances and keyboard focus.
           </p>
-        </section>
-        <section
-          id="fields"
-          aria-labelledby="fields-title"
-          className="space-y-4"
-        >
-          <h2 id="fields-title" className="text-base font-semibold">
-            Fields
-          </h2>
-          <Card className="max-w-lg">
-            <CardHeader>
-              <CardTitle>Local Form interaction</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <LocalForm />
-            </CardContent>
-          </Card>
-          <Field data-invalid="true" className="max-w-lg">
-            <FieldLabel htmlFor="invalid-sample">
-              Invalid field sample
-            </FieldLabel>
-            <Input
-              id="invalid-sample"
-              defaultValue="Synthetic invalid value"
-              aria-invalid="true"
-              aria-describedby="invalid-error"
-            />
-            <FieldError id="invalid-error">
-              Synthetic error: review this sample value.
-            </FieldError>
-          </Field>
-          <Field data-disabled="true" className="max-w-lg">
-            <FieldLabel htmlFor="pending-sample">
-              Pending field sample
-            </FieldLabel>
-            <Input
-              id="pending-sample"
-              value="Synthetic pending value"
-              disabled
-              aria-busy="true"
-            />
-          </Field>
-        </section>
-        <section
-          id="statuses"
-          aria-labelledby="statuses-title"
-          className="space-y-4"
-        >
-          <h2 id="statuses-title" className="text-base font-semibold">
-            Statuses
-          </h2>
-          <div className="flex flex-wrap gap-3">
-            {tones.map((tone) => (
-              <StatusBadge key={tone} tone={tone} label={`${tone} sample`} />
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={dark}
+            onClick={() => {
+              const next = !dark;
+              document.documentElement.classList.toggle("dark", next);
+              setDark(next);
+            }}
+          >
+            Dark preview
+          </Button>
+          <nav
+            aria-label="Reference sections"
+            className="flex flex-wrap gap-x-4 gap-y-2"
+          >
+            {sections.map((section) => (
+              <a
+                key={section}
+                href={`#${section.toLowerCase()}`}
+                className="underline underline-offset-4"
+              >
+                {section}
+              </a>
             ))}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {(["default", "secondary", "outline", "destructive"] as const).map(
-              (variant) => (
+          </nav>
+        </header>
+        <div className="space-y-8">
+          <section
+            id="actions"
+            aria-labelledby="actions-title"
+            className="space-y-4"
+          >
+            <h2 id="actions-title" className="text-base font-semibold">
+              Actions
+            </h2>
+            <div className="flex flex-wrap gap-3">
+              {variants.map((variant) => (
+                <Button
+                  key={variant}
+                  type="button"
+                  variant={variant}
+                  onClick={() =>
+                    setFeedback(`Local ${variant} action selected.`)
+                  }
+                >
+                  {variant === "default" ? "Primary action" : variant}
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" disabled>
+                Disabled action
+              </Button>
+              <Button type="button" disabled aria-busy="true">
+                Saving sample…
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto max-w-full whitespace-normal text-left"
+                onClick={() => setFeedback("Local long-label action selected.")}
+              >
+                A longer synthetic action label that wraps on a narrow viewport
+              </Button>
+            </div>
+            <p role="status" className="text-muted-foreground">
+              {feedback}
+            </p>
+          </section>
+          <section
+            id="fields"
+            aria-labelledby="fields-title"
+            className="space-y-4"
+          >
+            <h2 id="fields-title" className="text-base font-semibold">
+              Fields
+            </h2>
+            <Card className="max-w-lg">
+              <CardHeader>
+                <CardTitle>Local Form interaction</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <LocalForm />
+              </CardContent>
+            </Card>
+            <Field data-invalid="true" className="max-w-lg">
+              <FieldLabel htmlFor="invalid-sample">
+                Invalid field sample
+              </FieldLabel>
+              <Input
+                id="invalid-sample"
+                defaultValue="Synthetic invalid value"
+                aria-invalid="true"
+                aria-describedby="invalid-error"
+              />
+              <FieldError id="invalid-error">
+                Synthetic error: review this sample value.
+              </FieldError>
+            </Field>
+            <Field data-disabled="true" className="max-w-lg">
+              <FieldLabel htmlFor="pending-sample">
+                Pending field sample
+              </FieldLabel>
+              <Input
+                id="pending-sample"
+                value="Synthetic pending value"
+                disabled
+                aria-busy="true"
+              />
+            </Field>
+          </section>
+          <section
+            id="statuses"
+            aria-labelledby="statuses-title"
+            className="space-y-4"
+          >
+            <h2 id="statuses-title" className="text-base font-semibold">
+              Statuses
+            </h2>
+            <div className="flex flex-wrap gap-3">
+              {tones.map((tone) => (
+                <StatusBadge key={tone} tone={tone} label={`${tone} sample`} />
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {(
+                ["default", "secondary", "outline", "destructive"] as const
+              ).map((variant) => (
                 <Badge key={variant} variant={variant}>
                   {variant} badge
                 </Badge>
-              ),
-            )}
-          </div>
-          <Alert>
-            <AlertTitle>Synthetic information</AlertTitle>
-            <AlertDescription>
-              This is an offline presentation sample.
-            </AlertDescription>
-          </Alert>
-          <Alert variant="destructive">
-            <AlertTitle>Synthetic unknown outcome</AlertTitle>
-            <AlertDescription>
-              Acknowledgement unavailable. Inspect before repeating. No real
-              operation occurred here.
-            </AlertDescription>
-          </Alert>
-        </section>
-        <section
-          id="surfaces"
-          aria-labelledby="surfaces-title"
-          className="space-y-4"
-        >
-          <h2 id="surfaces-title" className="text-base font-semibold">
-            Surfaces
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+              ))}
+            </div>
+            <Alert>
+              <AlertTitle>Synthetic information</AlertTitle>
+              <AlertDescription>
+                This is an offline presentation sample.
+              </AlertDescription>
+            </Alert>
+            <Alert variant="destructive">
+              <AlertTitle>Synthetic unknown outcome</AlertTitle>
+              <AlertDescription>
+                Acknowledgement unavailable. Inspect before repeating. No real
+                operation occurred here.
+              </AlertDescription>
+            </Alert>
+          </section>
+          <section
+            id="surfaces"
+            aria-labelledby="surfaces-title"
+            className="space-y-4"
+          >
+            <h2 id="surfaces-title" className="text-base font-semibold">
+              Surfaces
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Synthetic empty state</CardTitle>
+                </CardHeader>
+                <CardContent>No samples to display.</CardContent>
+              </Card>
+              <Card aria-busy="true">
+                <CardHeader>
+                  <CardTitle>Synthetic initial loading</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <span className="sr-only">Loading sample</span>
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </CardContent>
+              </Card>
+            </div>
             <Card>
               <CardHeader>
-                <CardTitle>Synthetic empty state</CardTitle>
-              </CardHeader>
-              <CardContent>No samples to display.</CardContent>
-            </Card>
-            <Card aria-busy="true">
-              <CardHeader>
-                <CardTitle>Synthetic initial loading</CardTitle>
+                <CardTitle>Synthetic table composition</CardTitle>
+                <p className="text-muted-foreground" role="status">
+                  Refreshing sample… existing rows stay visible.
+                </p>
               </CardHeader>
               <CardContent>
-                <span className="sr-only">Loading sample</span>
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
+                <Table>
+                  <TableCaption>
+                    Local table primitives; these rows are not Projects.
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope="col">Sample label</TableHead>
+                      <TableHead scope="col">State</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell className="whitespace-normal break-words">
+                        Short label
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge tone="neutral" label="Idle sample" />
+                      </TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="whitespace-normal break-words">
+                        A much longer synthetic label demonstrating responsive
+                        text wrapping 長い 🦊
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <StatusBadge
+                          tone="warning"
+                          label="Needs review sample"
+                        />
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
               </CardContent>
             </Card>
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Synthetic table composition</CardTitle>
-              <p className="text-muted-foreground" role="status">
-                Refreshing sample… existing rows stay visible.
-              </p>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableCaption>
-                  Local table primitives; these rows are not Projects.
-                </TableCaption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Sample label</TableHead>
-                    <TableHead scope="col">State</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell className="whitespace-normal break-words">
-                      Short label
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge tone="neutral" label="Idle sample" />
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="whitespace-normal break-words">
-                      A much longer synthetic label demonstrating responsive
-                      text wrapping 長い 🦊
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      <StatusBadge tone="warning" label="Needs review sample" />
-                    </TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </section>
-        <section
-          id="overlays"
-          aria-labelledby="overlays-title"
-          className="space-y-4"
-        >
-          <h2 id="overlays-title" className="text-base font-semibold">
-            Overlays
-          </h2>
-          <p className="text-muted-foreground">
-            Real menu and Sheet portals. Try keyboard navigation and Escape
-            focus return in both themes.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button type="button" variant="outline" />}
-              >
-                Sample menu
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem
-                  onClick={() => setFeedback("Local menu action selected.")}
+          </section>
+          <section
+            id="overlays"
+            aria-labelledby="overlays-title"
+            className="space-y-4"
+          >
+            <h2 id="overlays-title" className="text-base font-semibold">
+              Overlays
+            </h2>
+            <p className="text-muted-foreground">
+              Real menu and Sheet portals. Try keyboard navigation and Escape
+              focus return in both themes.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button type="button" variant="outline" />}
                 >
-                  Local menu action
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled>Unavailable sample</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Sheet>
-              <SheetTrigger render={<Button type="button" variant="outline" />}>
-                Sample Sheet
-              </SheetTrigger>
-              <SheetContent>
-                <SheetHeader>
-                  <SheetTitle>Offline Sheet sample</SheetTitle>
-                  <SheetDescription>
-                    Synthetic dialog content. Escape closes and restores trigger
-                    focus.
-                  </SheetDescription>
-                </SheetHeader>
-              </SheetContent>
-            </Sheet>
-          </div>
-          <p className="text-muted-foreground">
-            The sidebar palette remains in the canonical theme owner; the actual
-            rail arrives in Task 356.
-          </p>
-        </section>
-      </main>
-    </div>
+                  Sample menu
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem
+                    onClick={() => setFeedback("Local menu action selected.")}
+                  >
+                    Local menu action
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled>
+                    Unavailable sample
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Sheet>
+                <SheetTrigger
+                  render={<Button type="button" variant="outline" />}
+                >
+                  Sample Sheet
+                </SheetTrigger>
+                <SheetContent>
+                  <SheetHeader>
+                    <SheetTitle>Offline Sheet sample</SheetTitle>
+                    <SheetDescription>
+                      Synthetic dialog content. Escape closes and restores
+                      trigger focus.
+                    </SheetDescription>
+                  </SheetHeader>
+                </SheetContent>
+              </Sheet>
+            </div>
+            <p className="text-muted-foreground">
+              The actual shell above uses synthetic navigation and account
+              slots. No private feature, session or API is connected.
+            </p>
+          </section>
+        </div>
+      </div>
+    </DashboardShell>
   );
 }
 

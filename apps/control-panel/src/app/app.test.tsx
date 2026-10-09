@@ -17,11 +17,7 @@ import {
   it,
   vi,
 } from "vitest";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DashboardShell } from "@/components/shell/dashboard-shell";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { App } from "./app";
 
@@ -251,6 +247,11 @@ it("keeps global navigation, route focus and private account utilities scoped to
   expect(
     screen.getByRole("link", { name: "Guide" }).getAttribute("aria-current"),
   ).toBe("page");
+  expect(
+    screen
+      .getByRole("link", { name: "Projects", exact: true })
+      .getAttribute("aria-current"),
+  ).toBeNull();
   expect(document.activeElement).toBe(document.getElementById("main"));
   await user.click(
     screen.getByRole("button", { name: "Account", exact: true }),
@@ -507,12 +508,16 @@ it("keeps logout recovery inspection-only across closing and reopening account u
   try {
     render(
       <QueryClientProvider client={client}>
-        <DropdownMenu>
-          <DropdownMenuTrigger>Account</DropdownMenuTrigger>
-          <DropdownMenuContent keepMounted>
-            <SignOutButton menu />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <DashboardShell
+          home={<a href="/">Home</a>}
+          navigation={<a href="/guide">Guide</a>}
+          accountActions={<SignOutButton menu />}
+          header="Projects"
+          pathname="/"
+          navigationEffects={null}
+        >
+          <input aria-label="Retained content" defaultValue="Unsaved" />
+        </DashboardShell>
       </QueryClientProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Account" }));
@@ -520,7 +525,13 @@ it("keeps logout recovery inspection-only across closing and reopening account u
       await screen.findByRole("menuitem", { name: "Sign out" }),
     );
     await screen.findByRole("menuitem", { name: "Check session" });
+    const trigger = screen.getByRole("button", { name: "Account" });
+    const content = screen.getByLabelText("Retained content");
     await userEvent.keyboard("{Escape}");
+    window.dispatchEvent(new Event("resize"));
+    document.documentElement.classList.add("dark");
+    expect(screen.getByRole("button", { name: "Account" })).toBe(trigger);
+    expect(screen.getByLabelText("Retained content")).toBe(content);
     await userEvent.click(screen.getByRole("button", { name: "Account" }));
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Check session" }),

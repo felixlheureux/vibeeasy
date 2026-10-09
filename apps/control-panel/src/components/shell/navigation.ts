@@ -1,0 +1,3 @@
+// Shared presentation for real Router links and synthetic reference links.
+export const shellNavigationLinkClass =
+  "flex min-h-16 min-w-0 items-center gap-2 rounded-md border-l-2 border-transparent px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring aria-[current=page]:border-sidebar-primary aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground md:flex-col md:justify-center md:gap-1 md:px-1 md:text-xs";

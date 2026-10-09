@@ -16,6 +16,8 @@ import {
   WorkspacePreviewInputSchema,
 } from "@vibeeasy/contracts";
 
+import { dashboardAssetContentSecurityPolicy } from "./asset-policy.js";
+
 const noStore = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -435,7 +437,7 @@ export async function handleControlPanel(
   const headers = new Headers(asset.headers);
   headers.set(
     "Content-Security-Policy",
-    `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://*.${env.PREVIEW_BASE_HOST}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+    dashboardAssetContentSecurityPolicy(env.PREVIEW_BASE_HOST),
   );
   headers.set("Referrer-Policy", "same-origin");
   headers.set("X-Content-Type-Options", "nosniff");

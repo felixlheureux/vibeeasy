@@ -1,8 +1,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { chromium, expect } from "@playwright/test";
+import { getEnvironmentConfig } from "@vibeeasy/config";
 import { createServer, preview } from "vite";
 import referenceConfig from "../design-reference/vite.config.js";
+import { dashboardAssetContentSecurityPolicy } from "../src/asset-policy.js";
+import { reviewDashboardShell } from "./dashboard-shell-browser.js";
 
 // Explicit presentation proof. Never started by ordinary unit tests.
 // Build the dashboard and Auth before running this command.
@@ -135,11 +138,20 @@ try {
   await context.close();
 
   // Serve actual normal-build SPA files. A fallback 200 must still be product HTML.
+  // Exercise the compiled consumer under the actual Worker's asset CSP.
+  const assetPolicy = dashboardAssetContentSecurityPolicy(
+    getEnvironmentConfig("local").previewDomain,
+  );
   product = await preview({
     configFile: false,
     root: panel,
     build: { outDir: "dist/client" },
-    preview: { host: "127.0.0.1", port: 0, strictPort: true },
+    preview: {
+      host: "127.0.0.1",
+      port: 0,
+      strictPort: true,
+      headers: { "Content-Security-Policy": assetPolicy },
+    },
   });
   const productOrigin = product.resolvedUrls?.local[0];
   if (!productOrigin) throw new Error("Missing owned product preview address");
@@ -157,9 +169,10 @@ try {
       productPage.getByRole("heading", { name: "Offline design reference" }),
     ).toHaveCount(0);
   }
+  await reviewDashboardShell(productPage, new URL(productOrigin).origin);
   await productContext.close();
   console.log(
-    "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion and product fallback paths.",
+    "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion product fallback paths and compiled shell navigation/iframe/Form/account lifetime under actual asset CSP.",
   );
 } finally {
   await browser?.close();

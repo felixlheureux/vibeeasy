@@ -4,6 +4,7 @@
 @source "../src/components/ui/sheet.tsx";
 @source "../src/components/ui/skeleton.tsx";
 @source "../src/components/ui/table.tsx";
+@source "../src/components/shell";
 @source "./main.tsx";
 
 :root {

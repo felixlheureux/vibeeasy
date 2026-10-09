@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { SiteHeader } from "./site-header";
 
 export function DashboardShell(props: {
+  home: ReactNode;
   navigation: ReactNode;
   accountActions: ReactNode;
   header: ReactNode;
@@ -10,7 +11,7 @@ export function DashboardShell(props: {
   navigationEffects: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh min-w-0 flex-col bg-card">
+    <div className="flex min-h-dvh min-w-0 flex-col bg-card [--dashboard-rail-width:5rem] md:pl-(--dashboard-rail-width)">
       {props.navigationEffects}
       <a
         href="#main"
@@ -19,6 +20,7 @@ export function DashboardShell(props: {
         Skip to content
       </a>
       <SiteHeader
+        home={props.home}
         navigation={props.navigation}
         accountActions={props.accountActions}
         pathname={props.pathname}

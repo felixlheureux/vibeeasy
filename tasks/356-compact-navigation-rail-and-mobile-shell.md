@@ -1,6 +1,6 @@
 # Task 356 — Compact Icon-and-Label Rail With Safe Mobile Navigation
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Depends on:** Tasks 353–355, and the completed 302 route/workflow contract.
@@ -97,12 +97,12 @@ Run real compiled-browser keyboard/mobile/appearance/nav proof via existing owne
 
 ## Acceptance criteria
 
-- [ ] approved narrow desktop icon-above-label rail and bottom utilities are implemented with no extra product destinations;
-- [ ] desktop/mobile use one typed navigation model and one correct interactive account lifetime;
-- [ ] route/deep-link/search/Working-Live selection, focus/Escape and account teardown remain correct;
-- [ ] mobile/zoom/short-height controls are reachable, labelled and non-color-dependent;
-- [ ] theme/resize/refresh causes no child/iframe remount, extra capability/ensure or feature-state reset;
-- [ ] actual browser, focused/build/fresh gates and implementation docs pass with clean residues.
+- [x] approved narrow desktop icon-above-label rail and bottom utilities are implemented with no extra product destinations;
+- [x] desktop/mobile use one typed navigation model and one correct interactive account lifetime;
+- [x] route/deep-link/search/Working-Live selection, focus/Escape and account teardown remain correct;
+- [x] mobile/zoom/short-height controls are reachable, labelled and non-color-dependent;
+- [x] theme/resize/refresh causes no child/iframe remount, extra capability/ensure or feature-state reset;
+- [x] actual browser, focused/build/fresh gates and implementation docs pass with clean residues.
 
 ## Stop / non-goals
 
@@ -121,3 +121,127 @@ Docs impact:
 Deviations / unchanged behavior:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Execution notes — 2026-10-09
+
+Docs impact: frontend/design-system, dashboard AGENTS, docs index and local
+reference testing/workflow descriptions. Presentation only; no API/runtime change.
+Authoritative path: DashboardLayout supplies Router-owned matching and typed
+navigation slots; DashboardShell/SiteHeader own geometry and overlays inside the
+existing SessionView identity lifetime. CSS owns responsiveness. One retained
+Account popup preserves SignOutButton state; no new persistence or I/O.
+
+Research: installed Base UI 1.8.0 and TanStack React Router 1.170.41; official
+Dialog/Menu docs and Base UI 1.8.0 release notes reviewed along with navigation
+Link docs and installed MenuPopup finalFocus types. Existing keepMounted,
+completion callbacks and explicit finalFocus remain supported. Navigation links
+explicitly disable preload; no dependency upgrade.
+
+Browser experiment: compiled SPA on temporary loopback preview, synthetic HTTP
+fixtures and existing offline-reference runner; no hosted resources or backend
+claims. Question: do responsive geometry, keyboard popup teardown and retained
+iframe/Form/account state work in an actual browser? jsdom cannot establish CSS
+visibility, viewport bounds or actual frame identity. Owned browser/listeners close
+in finally; temporary logs/screenshots are removed after redacted evidence.
+First run stopped before browser at sandbox listen EPERM; authorized loopback run
+used execution escalation. First browser boundary: Project/source/readiness
+rendered, but iframe absent. Fixture used prj- while compiled local configuration
+uses project-. Product failed closed correctly. Hypothesis: use exact configured
+prefix to admit the owned fixture, without changing product trust. Next experiment:
+same browser proof with configured prefix. No timeout change or product fix.
+
+
+Configured-prefix experiment confirmed: full viewport/theme matrix, real frame
+identity, no extra API requests, Form retention and pending sign-out passed.
+The remaining assertion incorrectly expected a private unknown-action menu after
+an identity outage. Current SessionView hides private rendering on failed identity
+inspection, confirmed by its source and browser Connection unavailable state.
+Preserved that fail-closed behavior; compiled browser now proves pending closure/
+resize plus outage/recovery without replay. Existing inspection-only unit coverage
+now mounts the actual DashboardShell presenter to prove retained unknown state.
+21 focused app tests passed, alongside earlier full control-panel 201/201,
+control-panel typecheck/build, architecture and documentation checks.
+
+Pinned Link source sets aria-current automatically for fuzzy ancestor matching.
+Explicit exact/includeSearch:false options prevent Projects appearing current on
+Guide or Account while manual Project-family selection remains Router-owned.
+Added focused negative assertion. Next browser experiment adds actual Worker
+asset CSP, stable popup teardown before screenshots and late-close user focus.
+No provider resources; prior listeners/browser closed. Visual evidence is synthetic
+and temporary, inspected then removed before final acceptance.
+
+
+Final candidate browser passed all checks under actual asset CSP, including late
+close preserving a focused Security field, Guide navigation/back, full-size app
+and direct account/deployment/Live links. Synthetic desktop/mobile light/dark
+screens inspected: 80px mark/Projects/Guide rail with bottom Account, visible
+selected border and distinct outline; compact mobile header and wrapping long
+Project identity. Temporary capture calls and four screenshots removed. CSP string
+extracted unchanged into asset-policy.ts so the existing Worker and browser proof
+share one policy without pulling Worker global types into tooling. Typecheck passed.
+
+Fresh gate question: does the cleaned final shell integrate with all deterministic
+repository owners? New evidence: actual CSP/geometry/lifetime proof and focused
+app regression pass; remaining cross-owner acceptance cannot be answered by those
+focused tests. Target: local repository only, normal uncached pnpm check including
+PostgreSQL/workerd fixtures, no cloud deployment/reset; fixture-owned cleanup and
+finally blocks retained. Logs stay temporary outside repository and redacted
+results are recorded here before removal. No unowned resources touched.
+
+
+## Completion — 2026-10-09
+
+Implemented: fixed 5rem icon-above-label desktop rail with V mark/home, Projects
+and Guide, bottom 44px Account trigger; compact mobile header and existing Sheet.
+One context strip/main/skip target, native document scroll and bounded rail/Sheet
+overflow. No new destinations, preference, package or product request.
+
+Engineering evidence: DashboardLayout owns the typed Router definition and exact
+matching; presenters receive slots and import no Router/features/network code.
+One CSS-responsive Account owner retains popup/action state; route completion
+callbacks respect moved focus. A Sheet spanning resize remains one modal until
+closed, returning Escape focus to visible home when its trigger is hidden.
+SessionView/AccountScope/Query and Working/Live/full-size behavior remain intact.
+The shell owns the rail dimension; existing semantic sidebar pairs own colors.
+
+Research/pins: [Base UI Dialog](https://base-ui.com/react/components/dialog),
+[Menu](https://base-ui.com/react/components/menu),
+[1.8.0 release notes](https://base-ui.com/react/overview/releases/v1-8-0) and
+[TanStack navigation](https://tanstack.com/router/latest/docs/guide/navigation)
+checked against installed Base UI 1.8.0 / React Router 1.170.41 and pinned Link /
+MenuPopup source/types. Explicit exact matching prevents automatic ancestor
+aria-current; keepMounted/finalFocus/completion APIs are retained.
+
+Tests and screen/state review: control-panel 201/201; cleaned focused app/Worker
+63/63; typecheck/build, architecture/docs checks passed. Final clean compiled
+Chromium/reference proof passed light/dark at 1440, 375, 320, 640 reflow and
+1024x240 short height, under the unchanged code-owned asset CSP. Keyboard/Escape,
+menu bounds, Sheet resize, main/late-close focus, direct Account/deployment/Live/
+full-size links, history and dirty creation Form verified. Desktop/mobile synthetic
+screens inspected; long Unicode Project names wrap without horizontal overflow.
+Fresh full `corepack pnpm check`: **32/32 tasks, zero cached, 1,850 tests passed,
+3m23.431s**, including starter-D1 and all static checks.
+
+No-extra-request / iframe identity: exact iframe and Account-trigger DOM handles
+and in-frame input survive theme/resize/overlay changes; captured API calls remain
+unchanged. No ensure requests; main links disable preload. Browser proves pending
+sign-out survives closure/resize, identity outage hides private content and recovers
+without replay. Actual-shell unit proves unknown inspection-only closure/reopen;
+existing identity-replacement and private-cache tests pass.
+
+Docs impact: updated frontend/design-system, docs index, dashboard AGENTS and
+reference workflow/testing descriptions; queue/parent advance to 357. No runtime,
+auth, public API, provider or generated-application contract changed.
+
+Deviations: open Sheet persists through resize until explicit dismissal; CSS owns
+ordinary visibility, avoiding a breakpoint state mirror. Unknown identity fails
+closed as before. No hosted mutation/provider suite was required or executed.
+
+Debug residues: removed temporary screenshot calls, four screenshots and owned
+scratch logs after recording redacted evidence. Browser/listeners and test fixtures
+closed through existing finally/teardown. Worktree/diff audit contains intentional
+product/test/docs changes only; normal generated build/cache outputs remain.
+No unresolved owned resources or diagnostic residues.
+
+Concurrent edits to `tasks/_notes.md` appeared during final audit; preserved
+unchanged and excluded from this task's implementation/evidence.

@@ -722,3 +722,9 @@ your manual reference first. It verifies presentation and production exclusion;
 it does not establish session/BFF, provider, preview or deployment correctness.
 Neither reference source nor its HTML/fixtures belongs in production routes or
 public assets. The product build rejects imports from the reference directory.
+
+The offline reference includes the real rail/mobile shell with synthetic slots.
+Its explicit `test:design-system` command additionally serves compiled dashboard
+assets on a temporary owned loopback listener to verify shell navigation and
+iframe/Form/account lifetime with HTTP fixtures. It does not need local Auth,
+PostgreSQL or provider startup; normal dashboard/Auth outputs must already exist.
