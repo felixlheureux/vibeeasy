@@ -1,4 +1,5 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { formatProjectId, productionApplicationUrl } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterEach, expect, inject, it, vi } from "vitest";
@@ -56,13 +57,25 @@ async function fixture(databaseRequired = true) {
       ? { status: "ready" as const, artifact }
       : { status: "retry_safe" as const },
   );
+  let appsDomain = "apps.example.com";
   const builder = new DeploymentBuilder(
     f.db,
     { build, inspect },
     DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
+    (projectId) =>
+      productionApplicationUrl(formatProjectId(projectId), appsDomain),
   );
   const service = new DeploymentService(f.db, { build: builder });
-  return { ...f, build, inspect, builder, service };
+  return {
+    ...f,
+    build,
+    inspect,
+    builder,
+    service,
+    changeDomain: () => {
+      appsDomain = "apps.changed.example.com";
+    },
+  };
 }
 it("builds only the deployment checkpoint and persists immutable PostgreSQL provenance", async () => {
   const f = await fixture();
@@ -79,6 +92,10 @@ it("builds only the deployment checkpoint and persists immutable PostgreSQL prov
     sourceBackupId: f.sourceBackupId,
     gitCommitSha: "a".repeat(40),
     backupSha256: "b".repeat(64),
+    publicUrl: productionApplicationUrl(
+      formatProjectId(f.projectId),
+      "apps.example.com",
+    ),
   });
   const [artifact] = await f.db
     .select()
@@ -207,4 +224,33 @@ it("source-only build receives exact checkpoint applicability with canonical emp
       checkpointId: f.checkpointId,
     }),
   ).toBe("succeeded");
+});
+
+it("lost-response reconciliation rejects public-origin drift without accepting or rebuilding bytes", async () => {
+  const f = await fixture(false);
+  const original = f.build.getMockImplementation();
+  if (!original) throw new Error("Missing fixture builder");
+  f.build.mockImplementation(async (identity) => {
+    await original(identity);
+    throw new Error("lost response");
+  });
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("reconciling");
+  f.changeDomain();
+  await expect(
+    f.builder.reconcile({
+      deploymentId: f.deploymentId,
+      projectId: f.projectId,
+      checkpointId: f.checkpointId,
+    }),
+  ).rejects.toMatchObject({
+    outcome: "never",
+    cause: new Error("build_provenance_drift"),
+  });
+  expect(f.build).toHaveBeenCalledTimes(1);
+  expect(
+    await f.db
+      .select()
+      .from(schema.deploymentBuildArtifacts)
+      .where(eq(schema.deploymentBuildArtifacts.deploymentId, f.deploymentId)),
+  ).toHaveLength(0);
 });

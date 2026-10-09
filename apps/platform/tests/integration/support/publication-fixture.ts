@@ -80,6 +80,7 @@ export async function publicationFixture(
       sourceBackupId: f.sourceBackupId,
       backupSha256: "b".repeat(64),
       gitCommitSha: "a".repeat(40),
+      publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
       payloadSha256: digest(bytes),
       sizeBytes: bytes.length,
       migrationManifest: run?.manifest ?? [],

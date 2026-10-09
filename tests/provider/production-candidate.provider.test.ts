@@ -354,6 +354,7 @@ it("publishes exact candidates, healths and cuts over real KV routing after lost
       sourceBackupId: f.sourceBackupId,
       backupSha256: f.artifact.backupSha256,
       gitCommitSha: f.artifact.gitCommitSha,
+      publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
       payloadSha256: digest(nextBytes),
       sizeBytes: nextBytes.length,
       migrationManifest: [],

@@ -29,6 +29,7 @@ function artifact() {
     checkpointId: newUuidV7(),
     sourceBackupId: newUuidV7(),
     gitCommitSha: "a".repeat(40),
+    publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
     backupSha256: "b".repeat(64),
     payloadSha256: digest(bytes),
     sizeBytes: bytes.length,

@@ -563,3 +563,23 @@ observation belongs to Deployment until Task 350 inventories and settles retaine
 legacy candidates. It adds no flag, secret, timeout, environment projection or
 relaxed binding validation. Platform credential DTOs and their allocation constants
 have been deleted with the retired routes. Human Account/Security is unchanged.
+
+## Generated-application public build origin
+
+`VIBEEASY_PUBLIC_URL` is a derived, public-safe production build coordinate,
+computed by trusted deployment composition from the authorized Project public ID
+and existing `EnvironmentConfig.appsDomain` through `productionApplicationUrl`.
+It is not an operator setting, RuntimeConfig field, secret or customer env API.
+The narrow build identity/input projects it only into the fixed customer build
+command environment. Platform bindings, credentials, provider IDs and signed
+Working URLs are never inherited. Package scripts cannot supply an override;
+framework .env loading respects the already-set process value. Customer code can
+choose its output but cannot alter trusted provenance. Local/Working source must
+handle absence by omitting public canonical metadata; no Live URL is injected there.
+
+The exact value participates in the durable runner receipt, artifact descriptor
+and fingerprint. Domain/config drift under the same admitted deployment identity
+fails verification or remains unknown during receipt inspection; it never silently
+relabels old bytes or permits execution replay. No schema migration or additional
+build identity is introduced: the existing immutable JSON descriptor owns this
+provenance. Historical descriptors without the coordinate fail closed.

@@ -181,6 +181,7 @@ export async function command(
   maxOutputBytes,
   owner,
   offline,
+  publicUrl,
 ) {
   if (deadlineMs <= Date.now()) fail();
   const child = spawn(argv[0], argv.slice(1), {
@@ -197,6 +198,7 @@ export async function command(
       WRANGLER_LOG_PATH: "/tmp/build-wrangler.log",
       npm_config_store_dir: "/pnpm/store",
       ...(offline ? { npm_config_offline: "true" } : {}),
+      ...(publicUrl === undefined ? {} : { VIBEEASY_PUBLIC_URL: publicUrl }),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -425,6 +427,7 @@ export async function build(input) {
     input.maxOutputBytes,
     1000,
     input.offline,
+    input.publicUrl,
   );
   buildStage = "collect";
   return {

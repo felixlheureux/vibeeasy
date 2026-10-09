@@ -57,13 +57,16 @@ it.each([
         delete config.d1_databases;
         files["wrangler.jsonc"] = JSON.stringify(config);
       }
+      files[".env.production"] =
+        "VIBEEASY_PUBLIC_URL=https://customer-override.invalid";
       const configFile =
         profile === "astro" ? "astro.config.mjs" : "vite.config.ts";
       files[configFile] =
         `import { accessSync, existsSync, constants as fsConstants } from "node:fs";
+if (process.env.VIBEEASY_PUBLIC_URL !== "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com") throw new Error("fixture_public_url");
 if (process.getuid?.() !== 1000) throw new Error("fixture_build_user");
 if (existsSync("/workspace/project") || existsSync("/workspace/build/.git")) throw new Error("fixture_source_metadata");
-for (const key of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "PRODUCTION_D1_API_TOKEN", "SANDBOX_ACCESS_SECRET", "BETTER_AUTH_SECRET"]) if (process.env[key]) throw new Error("fixture_build_credentials");
+for (const key of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "PRODUCTION_D1_API_TOKEN", "PRODUCTION_WFP_API_TOKEN", "DATABASE_URL", "SANDBOX_ACCESS_SECRET", "BETTER_AUTH_SECRET", "PREVIEW_URL"]) if (process.env[key]) throw new Error("fixture_build_credentials");
 let toolingWritable = true; try { accessSync("/opt/build-tooling/runner.mjs", fsConstants.W_OK); } catch { toolingWritable = false; }
 if (toolingWritable) throw new Error("fixture_tooling_mutable");
 accessSync("/opt/build-tooling/astro-profile.mjs", fsConstants.R_OK);
@@ -127,6 +130,7 @@ ${files[configFile]}`;
         sourceBackupId: crypto.randomUUID(),
         backupSha256: backup.sha256,
         gitCommitSha: capture.sha,
+        publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
       };
       const source = backup;
       await runInDurableObject(runner, async (instance) => {
@@ -160,6 +164,7 @@ ${files[configFile]}`;
       if (observation.status !== "ready")
         throw new Error("Completed upload did not reconcile");
       const artifact = observation.artifact;
+      expect(artifact.publicUrl).toBe(identity.publicUrl);
       const object = await env.DEPLOYMENT_ARTIFACTS.get(artifact.objectKey);
       expect(object).not.toBeNull();
       if (!object) throw new Error("Missing fixture artifact");
@@ -176,6 +181,11 @@ ${files[configFile]}`;
         true,
       );
       if (profile === "astro") {
+        const html = atob(
+          payload.assets.find((file) => file.path === "index.html")?.bytes ??
+            "",
+        );
+        expect(html).toContain(`rel="canonical" href="${identity.publicUrl}"`);
         expect(payload.modules.some((file) => file.path === "entry.mjs")).toBe(
           true,
         );
@@ -209,6 +219,21 @@ ${files[configFile]}`;
           databaseRequired,
         ),
       ).toEqual(artifact);
+      const drift = {
+        ...identity,
+        publicUrl: "https://different.apps.example.com",
+      };
+      expect(await runner.inspect(drift, Date.now() + 10_000)).toEqual({
+        status: "unknown",
+      });
+      await expect(
+        deploymentBuildRuntime(runner).build(
+          drift,
+          source,
+          Date.now() + 10_000,
+          databaseRequired,
+        ),
+      ).rejects.toMatchObject({ outcome: "never" });
       const runtime = deploymentBuildRuntime(runner);
       await expect(
         runtime.build(
@@ -262,6 +287,7 @@ it.each([
       sourceBackupId: crypto.randomUUID(),
       backupSha256: "a".repeat(64),
       gitCommitSha: "b".repeat(40),
+      publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
     };
     const payload = new TextEncoder().encode(
       JSON.stringify({
@@ -356,6 +382,7 @@ it.each(["missing", "corrupt"])(
       sourceBackupId: crypto.randomUUID(),
       backupSha256: "a".repeat(64),
       gitCommitSha: "b".repeat(40),
+      publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
     };
     const record = {
       id: backupId,

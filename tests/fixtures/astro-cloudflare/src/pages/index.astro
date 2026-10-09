@@ -1,2 +1,5 @@
+---
+const publicUrl = process.env.VIBEEASY_PUBLIC_URL;
+---
 <!doctype html>
-<html lang="en"><head><title>Exact Astro fixture</title></head><body><h1>Checkpointed static page</h1></body></html>
+<html lang="en"><head><title>Exact Astro fixture</title>{publicUrl && <link rel="canonical" href={publicUrl} />}</head><body><h1>Checkpointed static page</h1></body></html>

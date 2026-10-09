@@ -736,7 +736,10 @@ bytes and invokes its health endpoint in local workerd. Fixture dependencies
 come from the root install; its standalone frozen lockfile also feeds the
 explicit native build image. The native build lane proves both Vite and Astro
 through real DirectoryBackup restore, offline frozen installation, unprivileged
-execution, immutable tooling, absent credentials and physical cleanup.
+execution, immutable tooling, absent credentials and physical cleanup. The public
+build-coordinate proof includes actual static canonical output despite conflicting
+source env, URL-bound fingerprints, PostgreSQL lost-response rejection and native
+receipt drift fencing; it never substitutes a hosted preview URL.
 
 Publication integration tests use real PostgreSQL and the actual Workflow in workerd
 with local R2 artifact bytes. Only deployment compute and external HTTP capabilities

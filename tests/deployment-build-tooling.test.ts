@@ -58,9 +58,24 @@ it("builds exact Astro mixed static/on-demand source into the existing artifact"
     "-m",
     "astro checkpoint",
   );
-  const sha = git("rev-parse", "HEAD").trim();
+  writeFileSync(
+    join(f.root, ".env.production"),
+    "VIBEEASY_PUBLIC_URL=https://customer-override.invalid",
+  );
+  git("add", ".env.production");
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=f@example.invalid",
+    "commit",
+    "-m",
+    "source env",
+  );
+  const exactSha = git("rev-parse", "HEAD").trim();
+  const publicUrl = "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com";
   const deadline = Date.now() + 20_000;
-  const profile = materialize(f.root, f.target, sha, limits, deadline);
+  const profile = materialize(f.root, f.target, exactSha, limits, deadline);
   expect(profile).toBe("astro-cloudflare-v1");
   writeFileSync(join(f.root, "src/pages/index.astro"), "dirty later source");
   expect(readFileSync(join(f.target, "pnpm-lock.yaml"), "utf8")).toBe(
@@ -91,6 +106,7 @@ it("builds exact Astro mixed static/on-demand source into the existing artifact"
         CI: "true",
         ASTRO_TELEMETRY_DISABLED: "1",
         WRANGLER_SEND_METRICS: "false",
+        VIBEEASY_PUBLIC_URL: publicUrl,
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -102,6 +118,12 @@ it("builds exact Astro mixed static/on-demand source into the existing artifact"
       "base64",
     ).toString(),
   ).toContain("Checkpointed static page");
+  const html = Buffer.from(
+    payload.assets.find((file) => file.path === "index.html")?.bytes ?? "",
+    "base64",
+  ).toString();
+  expect(html).toContain(`rel="canonical" href="${publicUrl}"`);
+  expect(html).not.toContain("customer-override.invalid");
   expect(payload.modules.some((file) => file.path === "entry.mjs")).toBe(true);
   expect(
     payload.modules.some((file) =>
@@ -320,4 +342,48 @@ it("source-only build accepts absent migrations while DB-backed input remains st
   expect(() =>
     readBuildMigrations(f.root, { ...input, databaseRequired: true }),
   ).toThrow();
+});
+
+it("projects only the trusted public coordinate into a real child process", async () => {
+  const f = fixture();
+  const publicUrl = "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com";
+  const secrets = [
+    "CLOUDFLARE_API_TOKEN",
+    "PRODUCTION_D1_API_TOKEN",
+    "PRODUCTION_WFP_API_TOKEN",
+    "DATABASE_URL",
+    "SANDBOX_ACCESS_SECRET",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "PREVIEW_URL",
+  ];
+  const previous = new Map(secrets.map((key) => [key, process.env[key]]));
+  try {
+    for (const key of secrets) process.env[key] = "must-not-forward";
+    await command(
+      [
+        process.execPath,
+        "-e",
+        `require('fs').writeFileSync('environment.json', JSON.stringify(process.env))`,
+      ],
+      f.root,
+      Date.now() + 5000,
+      1024,
+      undefined,
+      false,
+      publicUrl,
+    );
+    const received = JSON.parse(
+      readFileSync(join(f.root, "environment.json"), "utf8"),
+    );
+    expect(received.VIBEEASY_PUBLIC_URL).toBe(publicUrl);
+    for (const key of secrets) expect(received[key]).toBeUndefined();
+    expect(
+      Object.keys(received).filter((key) => key.startsWith("VIBEEASY_")),
+    ).toEqual(["VIBEEASY_PUBLIC_URL"]);
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });

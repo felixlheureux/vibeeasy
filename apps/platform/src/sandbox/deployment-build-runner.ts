@@ -221,6 +221,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
         new TextEncoder().encode(
           JSON.stringify({
             sha: identity.gitCommitSha,
+            publicUrl: identity.publicUrl,
             deadlineMs: workDeadlineMs,
             limits: quota.deployments,
             migrationLimits: MIGRATION_LIMITS,

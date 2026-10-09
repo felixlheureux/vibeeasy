@@ -698,6 +698,15 @@ files into a separate build directory, then runs the fixed frozen pnpm install
 and a fixed production build as an unprivileged user. Committed source selects
 exactly `vite-worker-v1` (`vite build`) or `astro-cloudflare-v1` (`astro build`);
 package scripts are never executed. Frozen installation disables lifecycle hooks.
+Trusted deployment composition derives `VIBEEASY_PUBLIC_URL` using the canonical
+Project public ID and committed applications domain. Only the fixed production
+build process receives this public origin, alongside the existing safe process
+environment; Working compute and runtime bindings receive no such coordinate.
+The pre-execution durable runner identity and immutable artifact descriptor/
+fingerprint include the exact URL. A configuration change cannot reuse or rebuild
+an admitted deployment under another URL: reconciliation remains fenced by the
+recorded identity. Publication verifies and consumes the stored build provenance.
+Descriptors lacking the coordinate fail verification rather than being relabeled.
 The Astro profile pins Astro 6.4.8, Cloudflare adapter 13.7.0 and Wrangler
 4.147.0, validates the Cloudflare adapter and static output through immutable
 build tooling, and requires the standard mixed static/on-demand output.

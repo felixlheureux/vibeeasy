@@ -49,6 +49,7 @@ export interface BuildProvenance {
   sourceBackupId: string;
   backupSha256: string;
   gitCommitSha: string;
+  publicUrl: string;
 }
 export const BuildArtifactSchema = z.strictObject({
   version: z.literal(1),
@@ -57,6 +58,13 @@ export const BuildArtifactSchema = z.strictObject({
   sourceBackupId: z.uuid(),
   backupSha256: hash,
   gitCommitSha: z.string().regex(/^[0-9a-f]{40}$/),
+  publicUrl: z
+    .url()
+    .max(261)
+    .refine((value) => {
+      const url = new URL(value);
+      return url.protocol === "https:" && value === url.origin;
+    }),
   payloadSha256: hash,
   fingerprint: hash,
   sizeBytes: z.number().int().positive(),
@@ -127,6 +135,7 @@ export function verifyArtifact(
     "sourceBackupId",
     "backupSha256",
     "gitCommitSha",
+    "publicUrl",
   ] as const)
     if (value[key] !== provenance[key])
       throw buildFailure("build_provenance_drift");

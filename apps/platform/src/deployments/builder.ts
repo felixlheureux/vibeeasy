@@ -32,6 +32,7 @@ export class DeploymentBuilder implements DeploymentPhase {
     private readonly db: Database,
     private readonly runtime: DeploymentBuildRuntime,
     private readonly timeoutMs: number,
+    private readonly publicUrl: (projectId: string) => string,
   ) {}
   private async source(context: DeploymentPhaseContext) {
     const [value] = await this.db
@@ -90,6 +91,7 @@ export class DeploymentBuilder implements DeploymentPhase {
         sourceBackupId: value.backup.id,
         backupSha256: value.backup.sha256,
         gitCommitSha: value.backup.gitCommitSha,
+        publicUrl: this.publicUrl(value.deployment.projectId),
       },
       record: SourceBackupRecordSchema.parse({
         id: value.backup.providerBackupId,

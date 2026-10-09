@@ -1,3 +1,5 @@
+import { getEnvironmentConfig } from "@vibeeasy/config";
+import { formatProjectId, productionApplicationUrl } from "@vibeeasy/contracts";
 import type { Database } from "@vibeeasy/db";
 import { type Env, getRuntimeConfig } from "../env.js";
 import { DeploymentBuilder, type DeploymentBuildRuntime } from "./builder.js";
@@ -40,9 +42,12 @@ export function createDeploymentBuilder(
   deploymentId: string,
 ) {
   const runtime = env.DEPLOYMENT_BUILD_RUNNER.getByName(deploymentId);
+  const appsDomain = getEnvironmentConfig(env.VIBEEASY_ENVIRONMENT).appsDomain;
   return new DeploymentBuilder(
     db,
     deploymentBuildRuntime(runtime),
     getRuntimeConfig(env).deployments.deploymentTimeoutMs,
+    (projectId) =>
+      productionApplicationUrl(formatProjectId(projectId), appsDomain),
   );
 }

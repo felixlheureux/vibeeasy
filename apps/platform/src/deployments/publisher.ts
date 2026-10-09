@@ -1,7 +1,7 @@
 import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, isNull, or } from "drizzle-orm";
-import { verifyArtifact } from "./build-artifact.js";
+import { BuildArtifactSchema, verifyArtifact } from "./build-artifact.js";
 import { ProductionDatabaseBindingResolver } from "./production-database-binding.js";
 import {
   type CandidateReceipt,
@@ -89,6 +89,8 @@ export class DeploymentPublisher implements DeploymentPhase {
       sourceBackupId: value.backup.id,
       backupSha256: value.backup.sha256,
       gitCommitSha: value.backup.gitCommitSha,
+      // Publication consumes the immutable build coordinate, never recomputes it.
+      publicUrl: BuildArtifactSchema.parse(value.artifact.descriptor).publicUrl,
     });
     if (
       artifact.fingerprint !== value.artifact.fingerprint ||

@@ -15,6 +15,7 @@ const provenance = {
   sourceBackupId: crypto.randomUUID(),
   backupSha256: "a".repeat(64),
   gitCommitSha: "b".repeat(40),
+  publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
 };
 const payload = () => ({
   version: 1 as const,
@@ -68,8 +69,23 @@ it("binds artifact fingerprint to checkpoint, backup, build bytes and migration 
     fingerprint: artifactFingerprint(content),
   };
   expect(verifyArtifact(artifact, provenance)).toEqual(artifact);
+  const changedUrl = {
+    ...content,
+    publicUrl: "https://different.apps.example.com",
+  };
+  expect(artifactFingerprint(changedUrl)).not.toBe(artifact.fingerprint);
+  expect(() =>
+    verifyArtifact(artifact, {
+      ...provenance,
+      publicUrl: changedUrl.publicUrl,
+    }),
+  ).toThrow();
+  expect(() =>
+    verifyArtifact({ ...artifact, publicUrl: undefined }, provenance),
+  ).toThrow();
   for (const changed of [
     { checkpointId: crypto.randomUUID() },
+    { publicUrl: "https://different.apps.example.com" },
     { backupSha256: "c".repeat(64) },
     { payloadSha256: "d".repeat(64) },
     { migrationManifestSha256: "e".repeat(64) },
