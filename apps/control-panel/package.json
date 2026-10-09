@@ -7,8 +7,10 @@
     "dev:cloud": "node --import tsx scripts/wrangler-config.ts cloud && vite",
     "build": "vite build",
     "types": "wrangler types --config wrangler.jsonc --strict-vars=false",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.tooling.json",
-    "test": "vitest run --config vitest.config.ts"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.tooling.json && tsc -p design-reference/tsconfig.json",
+    "test": "vitest run --config vitest.config.ts",
+    "dev:design-system": "vite --config design-reference/vite.config.ts",
+    "test:design-system": "node --import tsx scripts/design-reference-browser.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

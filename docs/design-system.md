@@ -1,6 +1,6 @@
 # VibeEasy design-system contract
 
-**Status: semantic theme and shared control coherence implemented; rail and local-reference work remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard still uses the compact top bar; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
+**Status: semantic theme and shared control coherence implemented; the offline reference is implemented and rail work remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard still uses the compact top bar; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
 
 This document owns visual intent, token/component reuse and acceptance expectations for **VibeEasy's dashboard and shared human-authentication presentation**. [Frontend architecture](control-panel-frontend.md) owns application state, Form/Query/Router, BFF and security behavior; [configuration](configuration.md) owns operational settings. Neither is replaced by a styling system. The human explicitly approved replacing the existing desktop top-navigation layout after 302; older top-bar/no-sidebar prose remains a description of the current implementation, not a veto on that scheduled change.
 
@@ -58,7 +58,7 @@ The normal Button treatment uses `bg-primary text-primary-foreground`, not `text
 ### Human editing workflow
 
 1. Edit the relevant **background/foreground and interaction-state pairs** in `packages/ui/theme.css`, in both light/dark sections. Ordinary primary actions use `primary`, `primary-foreground` and `primary-hover` without a React edit. Navigation may have an independent selected role.
-2. Open the local reference from Task 355 and inspect primary/secondary controls, focus, popovers, statuses and representative composed pages. Its command is documented when implemented, not advertised as available today.
+2. Run `corepack pnpm --filter @vibeeasy/control-panel dev:design-system` and open `http://127.0.0.1:5174`. Inspect primary/secondary controls, focus, popovers, statuses and composed samples; use Dark preview to check both appearances. See [the local workflow](local-development.md#offline-design-reference) for shutdown and port conflicts.
 3. Verify contrast and keyboard states, then run `corepack pnpm --filter @vibeeasy/auth ui:build`, `corepack pnpm --filter @vibeeasy/auth ui:check` and `corepack pnpm --filter @vibeeasy/control-panel build`. Auth generation also embeds the shared theme in script-free loading documents. A palette edit does not itself justify cloud provisioning or recovery tests.
 
 The shipped palette must be accessible. Arbitrary later human edits are not automatically guaranteed accessible; document exactly which pairs need rechecking. Do not build a runtime color picker or persist arbitrary color input in product storage for beta.
@@ -124,7 +124,9 @@ Use canonical existing `StatusBadge`; features own domain-state-to-label/tone ma
 
 ## 8. Local reference and validation
 
-Task 355 supplies a small local-only reference using actual components, synthetic text and explicit state controls. It is not a deployed `/design-system` route, an authentication bypass or another dashboard implementation. The production entry graph/assets must exclude its code, fixture data and debug controls. Do not merely hide its link. No external calls, DB, customer Project, real credentials or cloud startup should be needed to review a button palette.
+`apps/control-panel/design-reference/` supplies a small local-only reference using actual shared exports, dashboard Table/Menu/Sheet/Skeleton presenters, synthetic text and a local TanStack Form. Its separate Vite config has no Cloudflare/Router plugin, public asset directory or environment-file loading. Theme preview toggles the existing root `.dark` class without persisting a preference. It is not a deployed `/design-system` route, an authentication bypass or another dashboard implementation. The production entry graph/assets must exclude its code, fixture data and debug controls. Do not merely hide its link. No external calls, DB, customer Project, real credentials or cloud startup should be needed to review a button palette.
+
+The normal dashboard build rejects modules from the reference directory. Its own CSS registers only shared UI, dashboard primitives and its entry; the product scanner is unchanged. The explicit `test:design-system` command reviews emitted dashboard/Auth assets and actual product SPA fallback paths after normal builds.
 
 The reference covers changed variants/states and representative compositions; it grows with real shared additions, not every upstream library prop. Product data/behavior stays in feature code, and reference components are not imported by production. Use existing Vite/React/Playwright tooling, with a separate owned local entry/config only if needed; no new test framework or provider service.
 

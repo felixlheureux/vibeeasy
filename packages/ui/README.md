@@ -31,4 +31,13 @@ Auth's existing generator compiles its actual CSS entry and embeds `theme.css`
 plus `loading.css` into script-free loading documents. Never edit `.gen.ts`
 files by hand. Auth typechecking checks these outputs for staleness. Dashboard
 Vite resolves the same imports directly. Recheck light/dark surfaces, statuses,
-overlays and contrast after edits; the local reference remains queued in Task 355.
+overlays and contrast after edits; use the [offline design reference](../../docs/local-development.md#offline-design-reference).
+
+Run `corepack pnpm --filter @vibeeasy/control-panel dev:design-system` from the
+repository root and open `http://127.0.0.1:5174`. Dark preview changes the root
+`.dark` class only for this page; no preference or arbitrary color is stored.
+Inspect primary background/text/hover together, invalid-field focus, statuses
+and real Menu/Sheet portal surfaces. The reference consumes these actual exports
+and presentation primitives; it has no account, API or provider connection.
+Stop it with Ctrl-C. Port conflicts fail visibly. Follow the linked workflow for
+compiled Auth/dashboard checks and explicit Chromium production-exclusion proof.

@@ -1,6 +1,6 @@
 # Task 355 — Local-Only Actual-Component Design Reference
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Depends on:** [353](353-editable-semantic-theme-foundation.md), [354](354-shared-ui-variant-and-state-coherence.md).
@@ -83,16 +83,16 @@ corepack pnpm check:architecture
 corepack pnpm check
 ```
 
-The dev command is proposed until implemented; execute only after it exists. Browser checks run explicitly via existing Playwright ownership against the local fixture, not a new test runner. No cloud credentials, API calls, provider tests or deployment required. Use focused iteration and final fresh validation on cleaned source.
+The dev command is implemented. Browser checks run explicitly with `corepack pnpm --filter @vibeeasy/control-panel test:design-system` via existing Playwright ownership against the local fixture, not a new test runner. No cloud credentials, API calls, provider tests or deployment required. Use focused iteration and final fresh validation on cleaned source.
 
 ## Acceptance criteria
 
-- [ ] one documented loopback reference launches without Auth/DB/cloud resources;
-- [ ] actual shared components/theme, bounded synthetic states and accessible interactions are used without copies;
-- [ ] canonical color edits propagate without React edits or persistent arbitrary theme state;
-- [ ] no product API/network/data access and normal production routes/assets exclude the reference;
-- [ ] test/type/build ownership and human editing docs are clear and verified;
-- [ ] no leftover private artifacts/processes and required focused/fresh gates pass.
+- [x] one documented loopback reference launches without Auth/DB/cloud resources;
+- [x] actual shared components/theme, bounded synthetic states and accessible interactions are used without copies;
+- [x] canonical color edits propagate without React edits or persistent arbitrary theme state;
+- [x] no product API/network/data access and normal production routes/assets exclude the reference;
+- [x] test/type/build ownership and human editing docs are clear and verified;
+- [x] no leftover private artifacts/processes and required focused/fresh gates pass.
 
 ## Stop / non-goals
 
@@ -111,3 +111,63 @@ Docs impact:
 Deviations / deferred unavailable compositions:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Execution evidence — 2026-10-09
+
+- Entry: `apps/control-panel/design-reference/`; implemented loopback-only
+  `dev:design-system` on strict port 5174. No Cloudflare/Router/session bootstrap,
+  public assets or environment-file loading. Actual shared exports and existing
+  Table/Menu/Sheet/Skeleton presenters; synthetic local state and TanStack Form.
+- Research: installed Vite 6.4.3, Tailwind 4.3.3, Base UI 1.8.0 and TanStack Form
+  1.33.5; reviewed [Vite 6 root/publicDir](https://v6.vite.dev/config/shared-options),
+  [server/strictPort](https://v6.vite.dev/config/server-options),
+  [pinned changelog](https://github.com/vitejs/vite/blob/v6.4.3/packages/vite/CHANGELOG.md),
+  [Tailwind explicit source registration](https://tailwindcss.com/docs/detecting-classes-in-source-files)
+  and [Base UI dialog](https://base-ui.com/react/components/dialog). No upgrade;
+  separate entry uses supported installed configuration and retained portal APIs.
+- Browser proof: actual Chromium at 1440/375/320/640px, light/dark; invalid/Enter/
+  reset Form, actions, keyboard Menu/Sheet Escape focus return, no horizontal
+  overflow, no external/API requests, page errors, cookies or persisted storage.
+  Ordinary unit tests do not launch the new explicit `test:design-system` proof.
+- Actual canonical primary/text/hover edit propagated via CSS HMR in both themes;
+  original values restored and verified. Desktop light/mobile dark inspected.
+  Sidebar composition remains Task 356; no speculative shell was added.
+- Production proof: normal dashboard build rejects reference module imports;
+  emitted dashboard/Worker files, Auth generated assets, public assets and route
+  tree exclude reference markers. Actual compiled SPA asset fallback requests to
+  reference directory/HTML/module paths do not render the gallery (not a hosted
+  Worker/auth integration claim). Auth `ui:build`/typecheck and dashboard
+  typecheck/build passed; docs/architecture checks passed.
+- Failure evidence: initial sandbox blocked loopback listen (EPERM); same command
+  passed with reviewed local-process escalation. Second launcher failed clearly
+  with occupied-port error and left the owned first listener intact. Review found
+  the synthetic long-label button's `shrink-0` exceeded mobile available width;
+  added local `max-w-full` and reflow passed. Initial diagnostic restoration check
+  measured a color mid-transition; stable token measurement fixed that harness,
+  and unchanged theme/edit/restore behavior passed. No timeout increased.
+- Final-gate question: does the cleaned candidate preserve every deterministic
+  repository owner? New evidence: focused Chromium, normal builds/types and
+  docs/architecture passed. Cheaper checks cannot cover all required Task-355
+  acceptance owners. Scope: fresh `corepack pnpm check`, local test/build/DB
+  resources only; no provider/cloud suite/deployment. Existing suite cleanup owns
+  its fixtures; reference listeners/browsers already closed. Temporary review
+  scripts/screenshots and diagnostic context removed; theme diff is empty.
+
+Docs impact: updated design-system, local-development, testing and shared UI
+README for actual command, ownership, editing and production-exclusion proof.
+
+### Final acceptance
+
+Fresh `corepack pnpm check` passed: **32/32 tasks, zero cached, 1,850 tests**
+(3m18s). Final dashboard typecheck and explicit Chromium proof passed again
+against fresh gate outputs. Browser origin derives from Vite's resolved address,
+so the port has one config owner. Final docs/static link and diff checks passed.
+No cloud/provider test or deployment was required or performed.
+
+Debug residues: removed temporary review script, screenshots, diagnostic context
+and gate log after preserving bounded evidence here; reference Vite dependency
+cache removed. Theme/generated Auth/loading diffs are empty. Owned browser
+contexts, manual reference and proof listeners closed; port 5174 is free.
+No intentionally retained debug residue or unresolved owned resource.
+
+Next executable: [356](356-compact-navigation-rail-and-mobile-shell.md).

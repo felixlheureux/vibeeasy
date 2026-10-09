@@ -20,6 +20,7 @@
       "apps/platform/package.json",
       "apps/platform/tsconfig.json",
       "apps/platform/wrangler.jsonc",
+      "apps/control-panel/design-reference/**",
       "apps/control-panel/src/**",
       "!!apps/control-panel/src/routeTree.gen.ts",
       "apps/control-panel/scripts/**",

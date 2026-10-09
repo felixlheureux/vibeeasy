@@ -1289,3 +1289,25 @@ tool workflow, not inference-model choices or a completed persistence feature.
 Exact synthetic identity ownership scopes cleanup, including lost responses.
 Run with `corepack pnpm test:cloud tests/cloud/dashboard-project-creation.cloud.test.ts`;
 the separate Chromium UI matrix retains full starter/width/theme presentation proof.
+
+## Offline design-reference proof
+
+`corepack pnpm --filter @vibeeasy/control-panel test:design-system` explicitly
+runs `apps/control-panel/scripts/design-reference-browser.ts` using installed
+Playwright Chromium. First run the normal dashboard build and Auth `ui:build`;
+missing outputs fail. The command starts the isolated reference on loopback
+5174 (strict port), checks 1440/375/320px and 640px reflow in light/dark, local
+TanStack Form invalid/Enter/reset behavior, actions and real Menu/Sheet Escape
+focus return. Interception rejects external and application API/auth requests;
+page errors and persisted cookies/storage fail the proof. Owned browsers and
+listeners close in `finally`. Stop a manual reference before running it.
+
+The same script inspects normal dashboard emitted files, generated Auth UI,
+public assets and the generated route tree for reference code/fixture markers.
+It serves the actual compiled dashboard SPA assets on an owned temporary
+loopback port and attempts the reference directory, HTML and module paths;
+fallback HTML must not render the gallery even when the response is 200. The
+normal product build additionally rejects any reference-directory module in its
+import graph. This is asset/presentation evidence, not a Worker/auth/provider
+integration claim. Ordinary unit tests do not launch this browser server.
+Reference TSX and config are included in dashboard typechecking and Biome.

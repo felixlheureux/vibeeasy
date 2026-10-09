@@ -684,3 +684,41 @@ Website source (types, isolated build/local workerd proofs and production build)
 Astro with a strict port. The authoring source is not yet published in the catalog.
 Its README documents standalone frozen installation and the optional build-only
 public URL; no hosted credential or database is needed.
+
+## Offline design reference
+
+From the repository root, after the normal frozen workspace install:
+
+```bash
+corepack pnpm --filter @vibeeasy/control-panel dev:design-system
+```
+
+Open `http://127.0.0.1:5174`. Stop the owned server with Ctrl-C. This separate
+Vite/React/Tailwind entry under `apps/control-panel/design-reference/` needs no
+Auth, PostgreSQL, Docker, cloud credentials or dashboard configuration. It binds
+loopback only and fails on an occupied port; stop your own conflicting listener
+or choose another time to run it. Do not kill an unrelated process. It does not
+choose another port or fall back to cloud bindings.
+
+Edit `packages/ui/theme.css`, the canonical values file. Check paired primary /
+primary-foreground / primary-hover in both `:root` and `.dark`; review keyboard
+focus, text, hover and portal surfaces using Dark preview. Vite updates CSS
+without React edits. Preview appearance and local interactions are memory-only;
+reload resets them and Reset form clears the Form example. Do not enter private
+information into synthetic samples. There is no token editor or storage write.
+
+After a real theme edit, regenerate/check native Auth and build the dashboard:
+
+```bash
+corepack pnpm --filter @vibeeasy/auth ui:build
+corepack pnpm --filter @vibeeasy/auth ui:check
+corepack pnpm --filter @vibeeasy/control-panel build
+corepack pnpm --filter @vibeeasy/control-panel test:design-system
+```
+
+The last command uses the installed Playwright Chromium, starts/closes its own
+reference listener on 5174 and a temporary loopback product-asset preview. Stop
+your manual reference first. It verifies presentation and production exclusion;
+it does not establish session/BFF, provider, preview or deployment correctness.
+Neither reference source nor its HTML/fixtures belongs in production routes or
+public assets. The product build rejects imports from the reference directory.

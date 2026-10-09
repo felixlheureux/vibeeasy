@@ -66,6 +66,17 @@ export default defineConfig(({ command }) => {
         }
       : {}),
     plugins: [
+      {
+        name: "exclude-offline-design-reference",
+        apply: "build",
+        load(id) {
+          if (id.replaceAll("\\", "/").includes("/design-reference/")) {
+            this.error(
+              "Offline design reference must not enter a product build",
+            );
+          }
+        },
+      },
       tanstackRouter({ target: "react", autoCodeSplitting: true }),
       tailwindcss(),
       react(),
