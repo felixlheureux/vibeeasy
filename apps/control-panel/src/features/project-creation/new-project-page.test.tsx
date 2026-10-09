@@ -1,10 +1,25 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { newId } from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { queryKeys } from "@/lib/query/keys";
+import { routeTree } from "@/routeTree.gen";
 import { creationCatalogFixture } from "./catalog-fixture";
 
 const project = {
@@ -120,10 +135,8 @@ it("rejects an invalid name without a request, then sends once by Enter without 
   await userEvent.clear(screen.getByLabelText("Project name"));
   await userEvent.type(screen.getByLabelText("Project name"), " My Project ");
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect((screen.getByRole("checkbox") as HTMLInputElement).disabled).toBe(
-    true,
-  );
-  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByText("Database — included and required")).toBeTruthy();
   expect(screen.getByText(/Public signup starts open/)).toBeTruthy();
   screen.getByRole("button", { name: "Create Project" }).focus();
   await userEvent.keyboard("{Enter}{Enter}");
@@ -334,10 +347,8 @@ it("uses the returned required policy rather than inferring Database from the st
   );
   open();
   await choose("Basic");
-  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
-  expect((screen.getByRole("checkbox") as HTMLInputElement).disabled).toBe(
-    true,
-  );
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByText("Database — included and required")).toBeTruthy();
 });
 
 it("requires inspection for an acknowledgement with the wrong name or capability", async () => {
@@ -462,4 +473,187 @@ it("hands off exact transient idea, accessible copy feedback and navigation; ref
   expect(writes).toBe(1);
   expect(window.localStorage.length).toBe(0);
   expect(window.sessionStorage.length).toBe(0);
+});
+
+it("keeps multiline Enter native and preserves values through review Edit actions", async () => {
+  let writes = 0;
+  server.use(
+    http.post("/api/projects", () => {
+      writes++;
+      return HttpResponse.json(project);
+    }),
+  );
+  open();
+  await userEvent.click(
+    await screen.findByRole("radio", { name: "Basic", exact: true }),
+  );
+  expect(
+    screen.getByRole("heading", { name: "Choose a starter" }),
+  ).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.type(screen.getByLabelText("Project name"), "My Project");
+  const idea = screen.getByLabelText(
+    /What do you want to build/,
+  ) as HTMLTextAreaElement;
+  expect(idea.tagName).toBe("TEXTAREA");
+  await userEvent.type(idea, "First line{Enter}Second line");
+  expect(idea.value).toBe("First line\nSecond line");
+  expect(
+    screen.getByRole("heading", { name: "Name your Project" }),
+  ).toBeTruthy();
+  expect(writes).toBe(0);
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Edit name and idea" }),
+  );
+  expect(
+    (screen.getByLabelText(/What do you want to build/) as HTMLTextAreaElement)
+      .value,
+  ).toBe("First line\nSecond line");
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.click(screen.getByRole("button", { name: "Edit starter" }));
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: "Choose a starter" }),
+  );
+  expect(
+    (
+      screen.getByRole("radio", {
+        name: "Basic",
+        exact: true,
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(
+    (screen.getByLabelText("Project name") as HTMLInputElement).value,
+  ).toBe("My Project");
+  expect(writes).toBe(0);
+});
+
+it.each(["removed", "required"])(
+  "preserves dirty input but blocks a %s starter policy after catalog refresh",
+  async (change) => {
+    let removed = false;
+    let reads = 0;
+    let writes = 0;
+    server.use(
+      http.get("/api/project-creation", () => {
+        reads++;
+        return HttpResponse.json({
+          templates: creationCatalogFixture.templates
+            .filter(
+              (entry) =>
+                !removed || change !== "removed" || entry.key !== "basic",
+            )
+            .map((entry) =>
+              removed && change === "required" && entry.key === "basic"
+                ? {
+                    ...entry,
+                    database: {
+                      ...entry.database,
+                      required: true,
+                      default_enabled: true,
+                    },
+                  }
+                : entry,
+            ),
+        });
+      }),
+      http.post("/api/projects", () => {
+        writes++;
+        return HttpResponse.json(project);
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/projects/new"] }),
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await choose("Basic", "My Project", "Keep my idea");
+    removed = true;
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: queryKeys.projectCreation("a".repeat(64)),
+      });
+    });
+    await waitFor(() => expect(reads).toBe(2));
+    await screen.findByText(
+      change === "removed"
+        ? /This starter is no longer available/
+        : /database policy changed/,
+    );
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Create Project",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(
+      (screen.getByLabelText("Project name") as HTMLInputElement).value,
+    ).toBe("My Project");
+    expect(
+      (
+        screen.getByLabelText(
+          /What do you want to build/,
+        ) as HTMLTextAreaElement
+      ).value,
+    ).toBe("Keep my idea");
+    expect(writes).toBe(0);
+    if (change === "required") {
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(
+        (
+          screen.getByRole("radio", {
+            name: "Basic",
+            exact: true,
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true);
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(
+        (
+          screen.getByRole("button", {
+            name: "Create Project",
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+    }
+    cleanup();
+    client.clear();
+  },
+);
+
+it("rejects an over-limit idea before review and sends no creation request", async () => {
+  let writes = 0;
+  server.use(
+    http.post("/api/projects", () => {
+      writes++;
+      return HttpResponse.json(project);
+    }),
+  );
+  open();
+  await userEvent.click(
+    await screen.findByRole("radio", { name: "Basic", exact: true }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.type(screen.getByLabelText("Project name"), "My Project");
+  // Model an oversized field event as well as native maxlength enforcement.
+  fireEvent.change(screen.getByLabelText(/What do you want to build/), {
+    target: { value: "x".repeat(2001) },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByText("Keep your idea to 2,000 characters or fewer.");
+  expect(document.activeElement?.id).toBe("project-idea");
+  expect(screen.queryByRole("button", { name: "Create Project" })).toBeNull();
+  expect(writes).toBe(0);
 });

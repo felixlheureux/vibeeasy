@@ -1348,6 +1348,17 @@ across theme/resize under the actual asset CSP. These fixtures establish
 presentation/lifetime, not provider or backend capability truth; Task 302's
 unchanged BFF/PostgreSQL/cloud admission evidence remains separate.
 
+The same explicit compiled-browser owner calls
+`apps/control-panel/scripts/project-creation-browser.ts` for native radio-arrow
+selection, separate disclosure targets, multiline Enter, Edit preservation,
+long-name/short-height reflow, pending/unknown/conflict and catalog recovery.
+Synthetic catalog eligibility is composed with current server presentation copy
+only in the Node harness; backend code never enters the browser graph. The matrix
+covers 1440/375/320 and 720x450 zoom-equivalent light/dark viewports, the verified
+first-entry heading and one explicit inspection before retry. Optional private
+captures supplement actual image inspection; no screenshots enter product builds.
+These fixtures prove UI behavior, not server eligibility or creation persistence.
+
 The integrated design-system browser owner additionally checks canonical color
 readback, selected semantic text/focus contrast, actual primary hover and portal/
 rail colors, forced colors and reduced motion. The compiled shell repeats

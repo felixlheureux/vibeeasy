@@ -89,7 +89,22 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       <SignOutButton menu />
     </>
   );
-  const header = detail ? (
+  const header = creating ? (
+    <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+      <Link
+        aria-label="Projects home"
+        to="/"
+        search={{}}
+        className="underline-offset-4 hover:underline focus-visible:outline-2"
+      >
+        Projects
+      </Link>
+      <span aria-hidden="true" className="mx-2">
+        /
+      </span>
+      <span aria-current="page">New Project</span>
+    </nav>
+  ) : detail ? (
     <nav
       aria-label="Breadcrumb"
       className="flex min-w-0 items-center gap-2 text-sm"
@@ -106,17 +121,15 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     </nav>
   ) : (
     <h1 id="page-title" className="text-base font-medium">
-      {creating
-        ? "New Project"
-        : pathname === "/account/appearance"
-          ? "Appearance"
-          : pathname === "/account/security"
-            ? "Security"
-            : pathname === "/account"
-              ? "Account"
-              : help
-                ? "Guide"
-                : "Projects"}
+      {pathname === "/account/appearance"
+        ? "Appearance"
+        : pathname === "/account/security"
+          ? "Security"
+          : pathname === "/account"
+            ? "Account"
+            : help
+              ? "Guide"
+              : "Projects"}
     </h1>
   );
   return (

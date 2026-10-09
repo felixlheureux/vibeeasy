@@ -196,3 +196,10 @@ supplement rendered/keyboard review; they are not a whole-page WCAG certificate.
 Light muted text and the rail focus outline use stronger neutral values to meet
 contrast against their actual backgrounds. Recheck these roles when editing the
 palette, alongside primary/hover pairs, input/focus and each status pair.
+
+Project creation uses feature-local controlled starter/context presenters and a
+single 72rem/19rem responsive layout owner, with the existing SectionHeader and
+panel recipes. Its content h1 replaces the small shell h1 with a breadcrumb.
+Input and native Textarea share one field/focus/invalid/forced-colors style recipe;
+Textarea keeps native line breaks and vertical resizing. The offline Fields
+reference exposes the same Textarea, without importing product behavior.

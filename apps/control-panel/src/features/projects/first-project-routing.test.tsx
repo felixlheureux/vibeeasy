@@ -87,7 +87,7 @@ it("replaces only the default landing, reuses one read, and Back / Not now exit 
   const { router } = open();
   await screen.findByRole("heading", { name: "Create your first Project" });
   expect(router.state.location.pathname).toBe("/projects/new");
-  expect(screen.getAllByRole("radio")).toHaveLength(4);
+  expect(await screen.findAllByRole("radio")).toHaveLength(4);
   expect(screen.queryByLabelText("Search Projects")).toBeNull();
   expect(reads).toBe(1);
   await userEvent.click(

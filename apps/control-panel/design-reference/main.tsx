@@ -9,7 +9,7 @@ import {
   FieldError,
   FieldLabel,
 } from "@vibeeasy/ui/field";
-import { Input } from "@vibeeasy/ui/input";
+import { Input, Textarea } from "@vibeeasy/ui/input";
 import { StatusBadge } from "@vibeeasy/ui/status-badge";
 import { BookOpenIcon, FolderOpenIcon } from "lucide-react";
 import { useState } from "react";
@@ -279,10 +279,22 @@ function Reference() {
                 <LocalForm />
               </CardContent>
             </Card>
+            <Field>
+              <FieldLabel htmlFor="sample-multiline">
+                Multiline context
+              </FieldLabel>
+              <Textarea
+                id="sample-multiline"
+                placeholder="A local-only multiline sample"
+                rows={4}
+              />
+              <FieldDescription>Enter inserts a line break.</FieldDescription>
+            </Field>
             <Field data-invalid="true" className="max-w-lg">
               <FieldLabel htmlFor="invalid-sample">
                 Invalid field sample
               </FieldLabel>
+
               <Input
                 id="invalid-sample"
                 defaultValue="Synthetic invalid value"

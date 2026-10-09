@@ -119,7 +119,18 @@ before retrying. Optional idea text stays browser-local and is rejected by this
 contract. `GET /api/project-creation` maps exactly to the session-only catalog, forwarding
 only Accept and the human session cookie with no-store responses.
 
-`/projects/new` is a dedicated three-step Starter → Name/idea → Capabilities flow.
+`/projects/new` is a dedicated three-step Starter → Name/idea → Review flow.
+One content heading and informational progress sit above a bounded decision panel
+and quiet responsive context column. Pure feature presenters receive catalog and
+Form values; they own no mirrored selection/policy state. Native radio-card labels
+exclude the separate Technical details disclosure. The optional idea uses native
+multiline Enter behavior and the shared Input/Textarea semantic recipe. Review Edit
+actions return to the same Form; included Database is explanatory text and only
+optional Database is actionable. Catalog refresh preserves dirty inputs and blocks
+removed choices/newly required Database until corrected. Explicit Continue from
+Starter accepts its displayed required Database policy; a refetch alone does not
+reset choices. Loading/error/empty
+catalog states keep the heading and safe exit.
 TanStack Query owns the scoped server catalog and creation mutation; TanStack Form
 owns editable choices and shared name validation. Only catalog-selectable starters
 render. Database defaults/required locking come from the selected catalog entry;

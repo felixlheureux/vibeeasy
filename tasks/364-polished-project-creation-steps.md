@@ -1,6 +1,6 @@
 # Task 364 — A Polished, Coherent Three-Step Project Creation Experience
 
-**Status:** Queued
+**Status:** Complete 2026-10-09 — local implementation and rendered acceptance.
 **Priority:** P0
 **Parent:** [360](360-first-project-experience-plan.md).
 **Depends on:** 361's actual rendered review, 363's first-entry behavior, and completed 359 components.
@@ -108,12 +108,12 @@ No provider provisioning, full hosted auth/recovery or deployment. Existing data
 
 ## Acceptance criteria
 
-- [ ] page/progress/starter/summary hierarchy meets the actual reviewed composition, not a default stacked form with cosmetic borders;
-- [ ] accessible differentiated catalog choices and optional multiline idea work on desktop/mobile;
-- [ ] one Form and existing three-stage validation/back/submission/unknown semantics remain;
-- [ ] policy summary and actual payload share authoritative data; no fake capability/build state or private-field leak;
-- [ ] before/after light/dark/long-content/keyboard/reflow evidence was actually inspected;
-- [ ] meaningful tests, current docs, final validation and debug-residue cleanup are complete.
+- [x] page/progress/starter/summary hierarchy meets the actual reviewed composition, not a default stacked form with cosmetic borders;
+- [x] accessible differentiated catalog choices and optional multiline idea work on desktop/mobile;
+- [x] one Form and existing three-stage validation/back/submission/unknown semantics remain;
+- [x] policy summary and actual payload share authoritative data; no fake capability/build state or private-field leak;
+- [x] before/after light/dark/long-content/keyboard/reflow evidence was actually inspected;
+- [x] meaningful tests, current docs, final validation and debug-residue cleanup are complete.
 
 ## Stop / completion report
 
@@ -128,3 +128,106 @@ Focused tests / real local browser / final gates:
 Failures and deliberately unchanged behavior:
 Docs and debug residues removed / retained / unresolved:
 ```
+
+
+## Implementation and rendered evidence — 2026-10-09
+
+Starting revision: `69557a6417b6c09d42d8a3d4b8a1017bd0d842b0`, initially clean.
+Authoritative path remains NewProjectPage's single TanStack Form, canonical Zod
+creation schema, scoped catalog Query, explicit three-field mutation and existing
+inspection-only controller. PostgreSQL creation admission and success routing are
+unchanged. Pure StarterChoices/ProjectContext receive live values; the static icon
+lookup determines no policy, availability or ordering. SectionHeader/panel,
+Field/Input/Button, semantic tokens and compact shell are reused.
+
+Composition: one content h1 with the small shell breadcrumb; bounded 72rem frame,
+19rem wide-screen context column, compact numbered/text/current-step indicator;
+catalog radio cards show recognizable icons, purpose and real capability summary.
+Whole label selects; its technical disclosure stays outside. Required Database
+is explanatory included text, optional Database keeps the actual checkbox.
+Name has starter context; the optional 2,000-character native Textarea shares the
+existing Input style recipe and preserves native Enter. Review Edit returns to
+existing stages, and pending/unknown locks include both new Edit actions. Removed
+catalog selection/newly required Database shows correction without resetting input
+or admitting an invalid create. The explicit request continues to exclude idea.
+The existing handoff h1 now owns the heading after the shell changes to breadcrumb;
+its destination and transient state remain Task 365's starting point.
+
+Research checked current official [TanStack Form concepts/subscriptions](https://tanstack.com/form/latest/docs/framework/react/guides/basic-concepts)
+and [native textarea behavior](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/textarea)
+against installed Form 1.33.5 source and existing Field/Subscribe composition.
+No dependencies or provider behavior changed. Native arrow-radio, disclosure and
+multiline behavior were observed in Chromium, not inferred from JSDOM.
+
+Question before local builds/browser: does actual compiled layout support the
+approved hierarchy and native controls under asset CSP? Source/JSDOM cannot prove
+layout/focus/scroll; provider compute adds no relevant evidence. Target: owned
+loopback Vite preview of normal dist/client, installed Chromium, current server
+presentation copy composed with synthetic catalog eligibility in Node only.
+Cleanup: close browser/listeners in finally and remove owned scratch/captures.
+The full gate asks whether this cleaned candidate preserves all deterministic
+repository owners; focused creation and browser results cannot answer that.
+No deploy, provider provisioning, remote bindings or customer data were used.
+
+Before captures at 1440/320 light/dark show the narrow 624px column, single-line
+idea and absent context/Edit. After proof covers 1440/375/320/720 light/dark, long
+Unicode names, native keyboard/focus and 360px short-height actions. 720x450 is
+zoom-equivalent reflow, not native browser-menu zoom. Representative original
+images were opened for starter/name/review, required policy, first-entry,
+validation, catalog error and unknown states. Capturing every combination is not
+claimed as individual manual inspection. The reviewed result gives the decision
+more usable width, distinguishes starters, makes context visible and keeps the
+main action/recovery readable in normal document scroll.
+
+Visual correction: the first mobile review gave Edit labels too much column width,
+squeezing the name; review rows now stack below sm and long values wrap. Initial
+loopback EPERM was rerun with authorized local execution. A refresh test's online
+event did not refetch a still-fresh Query; the test now explicitly invalidates the
+real scoped Query without changing freshness or clocks. Required-checkbox tests
+now assert included text/no fake toggle. The added breadcrumb received a distinct
+accessible name to retain unambiguous global navigation. First-entry proof now
+awaits catalog radios independently of the heading, which intentionally appears
+while catalog loading. Shared-source compilation made Auth CSS stale; regenerated
+its canonical asset and passed ui:check. No test/security/clock bypass was added.
+
+Focused UI: 37/37 across creation (21) and first-entry (16), including invalid name,
+oversized idea/no write, multiline Enter, Back/Edit, four policy choices, changed
+catalog policy, safe error, response-loss inspection, duplicate prevention and
+explicit idea-free payload. Focused compiled creation matrix passed, including
+pending/unknown/conflict, error/loading recovery and verified first-entry wording.
+The persistent browser owner is integrated with test:design-system; server copy
+is imported only by Node browser harnesses, never product/reference browser code.
+
+First fresh full gate passed 32/32 tasks, zero cached. Final keyboard review then
+reproduced the new Edit starter focus loss in one selected unchanged test:
+the removed Edit button left body focused because the old effect excluded step 1.
+The focus owner now observes actual step transitions (including return to Starter)
+without focusing initial entry. The same regression is asserted in UI and compiled
+Chromium. This new failure evidence justifies focused regression/build/browser
+and one fresh final gate; the first gate is not final acceptance for that correction.
+The required-policy recovery follow-up also reproduced a checked-native-radio
+trap: selecting it again cannot emit onChange, so the old false Database value
+kept create blocked. Explicit Continue from Starter now accepts the displayed
+required policy, with no refetch effect or dirty name/idea reset. The focused
+changed-policy test proves this recovery. No provider or clock change is involved.
+Final acceptance: cleaned-source `corepack pnpm --filter @vibeeasy/control-panel
+test` passed 221/221, typecheck and build passed; final `test:design-system`
+Chromium passed (including restored Starter focus). Fresh final `corepack pnpm
+check --summarize` passed 32/32 tasks, zero cached, 1,881 tests in 3m14.898s.
+This includes final architecture, docs/static, generated Auth parity and all
+required deterministic owners. Separate focused docs/architecture/Biome and
+`git diff --check` also passed. No provider/cloud suite or deployment was required
+or run by this presentation task. Existing bundler/binding/controlled-runtime
+warnings were unchanged; no final failure or waived gate remains.
+Docs impact: updated first-project-experience, control-panel-frontend,
+design-system and testing for the implemented composition and explicit browser
+proof. Provider/cloud tests are excluded by this presentation task, not waived
+server acceptance. Success destination/setup work remains in 365–368.
+Debug residues: scratch runner and 95 owned private synthetic captures removed;
+first failures are preserved above as bounded redacted observations. All 18 owned
+intermediate logs are removed after preserving their findings here. Normal ignored build outputs, Turbo summaries and default Wrangler logs are
+intentionally retained as workflow-owned outputs; no custom probes, bypasses,
+configuration overrides or unresolved owned resources remain. No provider
+resource was created.
+
+Next executable: **365**.

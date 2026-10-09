@@ -4,6 +4,7 @@ import {
   deploymentStepKeys,
   newId,
 } from "@vibeeasy/contracts";
+import { PROJECT_CREATION_PRESENTATION } from "../../platform/src/projects/creation-catalog.js";
 import { creationCatalogFixture } from "../src/features/project-creation/catalog-fixture.js";
 
 /** Compiled presentation only: synthetic public DTOs, no provider resources. */
@@ -57,7 +58,14 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
         json: { authenticated: true, accountScope: "a".repeat(64) },
       });
     if (path === "/api/project-creation")
-      return route.fulfill({ json: creationCatalogFixture });
+      return route.fulfill({
+        json: {
+          templates: creationCatalogFixture.templates.map((entry) => ({
+            ...entry,
+            ...PROJECT_CREATION_PRESENTATION[entry.key],
+          })),
+        },
+      });
     if (path === "/api/projects" && request.method() === "POST") {
       writes++;
       const input = request.postDataJSON();

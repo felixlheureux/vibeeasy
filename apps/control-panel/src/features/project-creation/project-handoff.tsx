@@ -25,13 +25,14 @@ export function ProjectHandoff({
   }, []);
   return (
     <section className={contentVariants({ width: "form" })}>
-      <h2
+      <h1
+        id="page-title"
         ref={heading}
         tabIndex={-1}
         className="text-lg font-semibold outline-none"
       >
         Project created
-      </h2>
+      </h1>
       <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-lg border p-4 text-sm">
         <dt>Project</dt>
         <dd className="break-words">{project.name}</dd>

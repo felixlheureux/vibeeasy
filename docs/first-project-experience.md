@@ -1,6 +1,6 @@
 # First Project and agent-start experience
 
-**Approved target; rendered baseline review complete, durable history implemented in 362 and empty-account entry implemented in 363; remaining presentation queued in 364–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
+**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) and creation presentation (364) are implemented; destination/setup work remains queued in 365–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
 
 ## 1. Desired journey
 
@@ -28,7 +28,7 @@ At `531931640eac7dcba79c7146e6b80c9fffad5408`, source inspection found:
 | Project overview route and `working-app.tsx` | Always compose app version navigation/Working preview wrapper; repeated Your app/Working headings; no dedicated untouched-Project guide in these owners | Stage-appropriate new workspace, reduced repeated headings, ordinary preview/recovery for previously used Projects |
 | `projects/service.ts`, database schema | General activity timestamps also change for rename/archive/database enablement; public Project projection has no explicit development-start field | Do not infer never-used from these timestamps or current process state |
 
-That initial inspection was a code/flow review. [Task 361](../tasks/361-first-project-flow-and-rendered-design-review.md) separately records the actual compiled post-359 rendered baseline, synthetic fixture limits, inspected defects, preserved strengths and the accepting child for each change. It confirms the empty-account/tutorial and receipt detours, narrow creation composition and repeated workspace headings. Existing catalog copy already differentiates starter outcomes; the remaining starter composition change is a design judgment. At that baseline first-development history was unavailable; Task 362 now supplies the durable/public contract described below. Keep what 353–359 already improve; implementation and after-state acceptance remain queued.
+That initial inspection was a code/flow review. [Task 361](../tasks/361-first-project-flow-and-rendered-design-review.md) separately records the actual compiled post-359 rendered baseline, synthetic fixture limits, inspected defects, preserved strengths and the accepting child for each change. It confirms the empty-account/tutorial and receipt detours, narrow creation composition and repeated workspace headings. Existing catalog copy already differentiates starter outcomes; the requested starter composition change was a design judgment. At that baseline first-development history was unavailable; Task 362 now supplies the durable/public contract described below. Keep what 353–359 already improve; creation presentation is now implemented in 364, while destination/setup and integrated after-state acceptance remain queued.
 
 ## 3. Empty-account navigation rules
 
@@ -66,6 +66,17 @@ At desktop, use a centered content region of roughly 68–72rem when space permi
 **Step 3 — Review and create.** Compact real summary, editable previous answers, correct included/optional capabilities, one Create Project button and a Back action. App Accounts/DB are included/required per actual catalog; other starter DB choice remains explicit. Coming-later features are not fake toggles. State that creation prepares the Project; the assistant builds it next. Pending means Creating Project, not deploying/building. No artificial progress animation.
 
 Click and Enter use the existing Form submit path. Back preserves values. Responsive/theme changes do not remount the form. Final creation is the same one atomic authorized command; disabled/pending, validation, conflict, quota and unknown-outcome paths remain. Unknown creation never navigates as a fabricated success or allows blind retry. A matching existing name is not proof that this request created that Project; keep authorized inspection and honest wording.
+
+Task 364 implements this creation composition: one content h1 with the shell's
+small breadcrumb, a bounded 72rem frame and 19rem contextual column at wide
+sizes, native icon-bearing catalog radios with separate technical disclosures,
+and a native multiline idea sharing the Input focus/error recipe. Review offers
+Edit name and idea / Edit starter; required Database is included text, while
+optional Database remains the actual checkbox. Narrow review rows stack so long
+names remain readable. Loading/error/empty catalog states retain the page heading
+and safe exit. The summary reads the live Form and selected catalog entry;
+removed selections or newly required Database cannot submit without correction.
+The existing handoff destination remains until Task 365.
 
 ## 5. Creation lands inside the actual Project
 
