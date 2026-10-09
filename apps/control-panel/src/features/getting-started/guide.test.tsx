@@ -47,6 +47,12 @@ it("redirects old bookmarks to the canonical Guide and exposes recurring prompts
     );
     await user.click(screen.getByText(recipe.title, { selector: "summary" }));
   }
+  expect(
+    screen.getByRole("link", { name: "New Project" }).getAttribute("href"),
+  ).toBe("/projects/new");
+  expect(document.body.textContent).not.toMatch(
+    /assistant creates|Create a new VibeEasy app/,
+  );
   expect(screen.getByText(/Saving queues an update/)).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Help", exact: true }));
   await waitFor(() => expect(window.location.hash).toBe("#help"));

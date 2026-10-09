@@ -1,6 +1,6 @@
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ControlPanelCreateProjectInputSchema,
   type ProjectCreationTemplateKey,
@@ -28,6 +28,7 @@ import { useAccountScope } from "@/lib/query/scope";
 import { readProjects } from "../projects/api";
 import { ReadError } from "../projects/components/read-error";
 import { createProject } from "./api";
+import { ProjectHandoff, RefreshedProjectHandoff } from "./project-handoff";
 import { creationCatalogQuery } from "./queries";
 
 // Client-only handoff context; never passed to a mutation, cache, URL or storage.
@@ -39,10 +40,20 @@ const formSchema = ControlPanelCreateProjectInputSchema.extend({
   idea: ideaSchema,
 });
 
-export function NewProjectPage() {
+export function NewProjectPage({
+  projectId,
+}: {
+  projectId?: string | undefined;
+}) {
+  const navigate = useNavigate();
+  const [handoffIdea, setHandoffIdea] = useState<string>();
+  const [starterName, setStarterName] = useState<string>();
   const scope = useAccountScope();
   const client = useQueryClient();
-  const catalog = useQuery(creationCatalogQuery(scope.accountScope));
+  const catalog = useQuery({
+    ...creationCatalogQuery(scope.accountScope),
+    enabled: !projectId,
+  });
   const [step, setStep] = useState(1);
   const heading = useRef<HTMLHeadingElement>(null);
   const controller = useRef<AbortController | null>(null);
@@ -125,7 +136,14 @@ export function NewProjectPage() {
         void client.invalidateQueries({
           queryKey: queryKeys.projectsLists(scope.accountScope),
         });
+        setHandoffIdea(value.idea);
+        setStarterName(selected.name);
         setCreated(result);
+        void navigate({
+          to: "/projects/new",
+          search: { project_id: result.id },
+          replace: true,
+        });
         form.resetField("idea");
       } catch (error) {
         if (request.signal.aborted || !scope.isCurrent()) return;
@@ -184,11 +202,13 @@ export function NewProjectPage() {
 
   if (created)
     return (
-      <section className="mx-auto max-w-2xl space-y-3 px-4" role="status">
-        <h2 className="text-lg font-semibold">Project created</h2>
-        <p className="break-words">{created.name} is ready.</p>
-      </section>
+      <ProjectHandoff
+        project={created}
+        starter={starterName}
+        idea={handoffIdea}
+      />
     );
+  if (projectId) return <RefreshedProjectHandoff projectId={projectId} />;
   if (catalog.isPending)
     return (
       <p role="status" className="px-4">

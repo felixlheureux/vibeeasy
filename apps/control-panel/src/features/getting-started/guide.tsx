@@ -47,7 +47,10 @@ export function Guide() {
           How VibeEasy works
         </h2>
         <ol className="grid list-inside list-decimal gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-          <li>Talk to your AI assistant.</li>
+          <li>
+            Create a Project in the dashboard, then paste its handoff prompt
+            into your assistant.
+          </li>
           <li>Watch the Working app change.</li>
           <li>Ask to save and release stable work.</li>
           <li>Check Live, then share your app.</li>
@@ -64,10 +67,13 @@ export function Guide() {
         <SetupDetails title="Connect your AI assistant">
           <p>
             Choose your assistant for setup steps. Connecting does not create a
-            Project; tell your assistant what you want to build after setup.
+            Project; create it in the dashboard, then paste its handoff prompt.
           </p>
           <AssistantConnection />
         </SetupDetails>
+        <Link to="/projects/new" className={buttonVariants()}>
+          New Project
+        </Link>
         <Recipes category="start" />
       </section>
       <section

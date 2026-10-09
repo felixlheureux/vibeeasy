@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { newId } from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 import { creationCatalogFixture } from "./catalog-fixture";
 
@@ -34,6 +34,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   server.resetHandlers();
   window.history.replaceState({}, "", "/");
 });
@@ -136,7 +137,7 @@ it("rejects an invalid name without a request, then sends once by Enter without 
   ).toBe(true);
   release();
   await screen.findByRole("heading", { name: "Project created" });
-  expect(window.location.search).toBe("");
+  expect(window.location.search).toContain(project.id);
   expect(window.localStorage.length).toBe(0);
   expect(window.sessionStorage.length).toBe(0);
 });
@@ -408,4 +409,57 @@ it("rechecks identity when the catalog discovers an expired human session", asyn
   open();
   await screen.findByRole("button", { name: "Login", exact: true });
   expect(screen.queryByRole("radio")).toBeNull();
+});
+
+it("hands off exact transient idea, accessible copy feedback and navigation; refresh uses durable identity only", async () => {
+  const user = userEvent.setup();
+  const clipboard = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockRejectedValueOnce(new Error("denied"));
+  let writes = 0;
+  server.use(
+    http.post("/api/projects", () => {
+      writes++;
+      return HttpResponse.json(project);
+    }),
+    http.get(`/api/projects/${project.id}`, () => HttpResponse.json(project)),
+  );
+  open();
+  await choose("App", "My Project", "<script>raw idea</script>");
+  await user.click(screen.getByRole("button", { name: "Create Project" }));
+  const heading = await screen.findByRole("heading", {
+    name: "Project created",
+  });
+  expect(document.activeElement).toBe(heading);
+  expect(
+    screen.getByRole("link", { name: "Open Project" }).getAttribute("href"),
+  ).toBe(`/projects/${project.id}`);
+  expect(
+    screen
+      .getAllByRole("link", { name: "Guide", exact: true })
+      .some((link) => link.getAttribute("href") === "/guide"),
+  ).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+  await screen.findByText(/Could not copy/);
+  const exact =
+    'Continue working on my VibeEasy Project "My Project".\nThe Project already exists.\n\nI want to build <script>raw idea</script>.\n\nInspect the Project and current starter first.\nAsk only the questions needed for the first useful version,\nthen build it and show me the Working app.';
+  expect(clipboard).toHaveBeenLastCalledWith(exact);
+  clipboard.mockResolvedValue();
+  await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+  await screen.findByText("Copied. Paste it in your assistant.");
+  expect(
+    screen.getByText(/I want to build/).querySelector("script"),
+  ).toBeNull();
+  expect(window.location.search).not.toMatch(/idea|script/);
+  cleanup();
+  render(<App />);
+  await screen.findByRole("heading", { name: "Project created" });
+  expect(screen.queryByText(/raw idea/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+  expect(clipboard).toHaveBeenLastCalledWith(
+    'Continue working on my VibeEasy Project "My Project".\nThe Project already exists.\n\nInspect the Project and current starter first.\nAsk me what I want to build, then ask only the questions\nneeded for the first useful version.\nBuild it and show me the Working app.',
+  );
+  expect(writes).toBe(1);
+  expect(window.localStorage.length).toBe(0);
+  expect(window.sessionStorage.length).toBe(0);
 });

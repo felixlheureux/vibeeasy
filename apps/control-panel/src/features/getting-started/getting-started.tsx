@@ -83,6 +83,16 @@ export function GettingStarted({ welcome = false }: { welcome?: boolean }) {
           coding setup required.
         </p>
       </header>
+      {welcome && (
+        <div className="flex flex-wrap gap-2">
+          <Link to="/projects/new" className={buttonVariants()}>
+            New Project
+          </Link>
+          <Link to="/guide" className={buttonVariants({ variant: "outline" })}>
+            Guide
+          </Link>
+        </div>
+      )}
       <ol
         aria-label="Steps to start a Project"
         className="relative isolate before:absolute before:top-4 before:bottom-6 before:left-4 before:-z-10 before:border-l"
@@ -90,27 +100,27 @@ export function GettingStarted({ welcome = false }: { welcome?: boolean }) {
         <AssistantConnection onboarding />
         <OnboardingStep
           number={3}
-          title="Tell it what to build"
-          description="Once you have enabled VibeEasy in your assistant, paste this prompt to get started."
+          title="Create your Project in the dashboard"
+          description="Choose a starter and name your Project, then copy its handoff prompt into your connected assistant."
         >
+          {!welcome && (
+            <Link to="/projects/new" className={buttonVariants()}>
+              New Project
+            </Link>
+          )}
           <CopyBlock
             value={entryPrompt}
             title="Starter prompt"
             label="Copy starter prompt"
           />
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Replace &lt;idea&gt; with your own idea before pasting. Try:{" "}
-            <span className="text-foreground">
-              “Build a new VibeEasy app to track my reading list.”
-            </span>{" "}
-            To continue, name your existing Project.
+            Replace &lt;name&gt; with your existing Project name to continue.
           </p>
         </OnboardingStep>
-        <OnboardingStep number={4} title="Your Project appears here">
+        <OnboardingStep number={4} title="Build and review Working">
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Your assistant creates the Project in VibeEasy. Return to Projects
-            to see it; the list refreshes when you return or reconnect. You can
-            also choose Refresh Projects.
+            Your assistant continues the Project you created. Return to Projects
+            to review Working and check Live after a release.
           </p>
           <Link to="/" className={buttonVariants({ variant: "default" })}>
             View Projects <ArrowRight aria-hidden="true" className="size-4" />

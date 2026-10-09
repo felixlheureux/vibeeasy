@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GettingStarted } from "@/features/getting-started/getting-started";
 import { useAccountScope } from "@/lib/query/scope";
@@ -43,6 +44,14 @@ export function ProjectsPage(props: ProjectsPageProps) {
       <p className="text-sm text-muted-foreground">
         Find your recent work and continue with your AI assistant.
       </p>
+      {!accountEmpty && (
+        <Link
+          to="/projects/new"
+          className={buttonVariants({ className: "self-start" })}
+        >
+          New Project
+        </Link>
+      )}
       <ProjectsToolbar
         query={props.query}
         archived={props.archived}

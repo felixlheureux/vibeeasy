@@ -102,6 +102,9 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
   render(<App />);
   const user = userEvent.setup();
   await screen.findByRole("link", { name: project.name });
+  expect(
+    screen.getByRole("link", { name: "New Project" }).getAttribute("href"),
+  ).toBe("/projects/new");
   await user.click(screen.getByRole("button", { name: "Load more Projects" }));
   await screen.findByRole("alert");
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -244,6 +247,9 @@ it("teaches each client and exposes its advanced guidance", async () => {
   render(<App />);
   const user = userEvent.setup();
   await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
+  expect(
+    screen.getByRole("link", { name: "New Project" }).getAttribute("href"),
+  ).toBe("/projects/new");
   const sequence = screen.getByRole("list", {
     name: "Steps to start a Project",
   });
@@ -254,8 +260,8 @@ it("teaches each client and exposes its advanced guidance", async () => {
   ).toEqual([
     "Choose your AI assistant",
     "Connect VibeEasy",
-    "Tell it what to build",
-    "Your Project appears here",
+    "Create your Project in the dashboard",
+    "Build and review Working",
   ]);
   expect(screen.queryByText("Connection URL")).toBeNull();
   for (const guide of assistantGuides) {

@@ -10,6 +10,7 @@ const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext();
 const page = await context.newPage();
 let writes = 0;
+let durableProject: Record<string, unknown> | undefined;
 try {
   await page.route(`${origin}/api/**`, async (route) => {
     const request = route.request();
@@ -30,20 +31,30 @@ try {
         "name",
         "template",
       ]);
+      durableProject = {
+        id: newId("project"),
+        object: "project",
+        name: input.name,
+        slug: "browser-fixture",
+        database_enabled: input.database_enabled,
+        created_at: "2026-10-09T00:00:00Z",
+        updated_at: "2026-10-09T00:00:00Z",
+        last_activity_at: "2026-10-09T00:00:00Z",
+      };
+      return route.fulfill({ status: 201, json: durableProject });
+    }
+    if (durableProject && path === `/api/projects/${durableProject.id}`)
+      return route.fulfill({ json: durableProject });
+    if (path === "/api/projects")
       return route.fulfill({
-        status: 201,
         json: {
-          id: newId("project"),
-          object: "project",
-          name: input.name,
-          slug: "browser-fixture",
-          database_enabled: input.database_enabled,
-          created_at: "2026-10-09T00:00:00Z",
-          updated_at: "2026-10-09T00:00:00Z",
-          last_activity_at: "2026-10-09T00:00:00Z",
+          object: "list",
+          url: "/v1/projects",
+          data: durableProject ? [durableProject] : [],
+          has_more: false,
+          next_cursor: null,
         },
       });
-    }
     throw new Error("Unexpected creation fixture request");
   });
   for (const dark of [false, true]) {
@@ -120,7 +131,46 @@ try {
           page.getByRole("heading", { name: "Project created" }),
         ).toBeVisible();
         expect(writes).toBe(before + 1);
-        expect(new URL(page.url()).search).toBe("");
+        expect(new URL(page.url()).searchParams.get("project_id")).toBe(
+          durableProject?.id,
+        );
+        expect(new URL(page.url()).search).not.toContain("idea");
+        await expect(
+          page.getByText("I want to build Transient browser idea.", {
+            exact: false,
+          }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Project created" }),
+        ).toBeFocused();
+        await expect(
+          page.getByRole("link", { name: "Open Project" }),
+        ).toHaveAttribute("href", `/projects/${durableProject?.id}`);
+        await checkReflow();
+        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+        await page.getByRole("button", { name: "Copy prompt" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(
+          page.getByText("Copied. Paste it in your assistant."),
+        ).toBeVisible();
+        expect(
+          await page.evaluate(() => navigator.clipboard.readText()),
+        ).toContain("I want to build Transient browser idea.");
+        await page.reload();
+        await page.evaluate(
+          (enabled) =>
+            document.documentElement.classList.toggle("dark", enabled),
+          dark,
+        );
+        await expect(
+          page.getByRole("button", { name: "Copy prompt" }),
+        ).toBeVisible();
+        await expect(page.getByText(/Transient browser idea/)).toHaveCount(0);
+        await expect(
+          page.getByText(/Ask me what I want to build/),
+        ).toBeVisible();
+        expect(writes).toBe(before + 1);
+        await checkReflow();
         expect(
           await page.evaluate(() => ({
             local: localStorage.length,
@@ -130,8 +180,28 @@ try {
       }
     }
   }
+  for (const empty of [true, false]) {
+    const saved = durableProject;
+    if (empty) durableProject = undefined;
+    await page.goto(origin);
+    await expect(
+      page.getByRole("link", { name: "New Project", exact: true }),
+    ).toHaveAttribute("href", "/projects/new");
+    if (empty)
+      await expect(
+        page.getByRole("heading", { name: "Welcome to VibeEasy" }),
+      ).toBeVisible();
+    durableProject = saved;
+  }
+  await page.goto(`${origin}/guide`);
+  await expect(
+    page.getByRole("link", { name: "New Project", exact: true }),
+  ).toHaveAttribute("href", "/projects/new");
+  expect(await page.locator("main").innerText()).not.toMatch(
+    /assistant creates|Create a new VibeEasy app/,
+  );
   console.log(
-    "Creation Chromium UI proof passed: four starters × desktop/375px/320px × light/dark; keyboard selection/focus, validation, summary, one exact request, idea privacy and reflow. HTTP fixtures only; no backend/provider claim.",
+    "Creation Chromium UI proof passed: four starters × desktop/375px/320px × light/dark; keyboard selection/focus, validation, summary, one exact request, idea privacy, generic refresh, clipboard handoff, entry links and reflow. HTTP fixtures only; no backend/provider claim.",
   );
 } finally {
   await context.close();

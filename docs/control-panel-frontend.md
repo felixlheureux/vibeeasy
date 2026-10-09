@@ -115,18 +115,23 @@ acknowledgements lock creation until explicit authoritative name search. A compl
 empty search permits an explicit retry; a match offers inspection of the existing
 Project without claiming creation success, and incomplete/failed searches remain
 unknown. Route/account teardown discards the form and fences late results. Confirmed
-server success stops this flow; handoff and landing/Guide integration remain separate.
-Current Guide/navigation stay as implemented below.
+server success displays Project identity, selected starter, Database state and an
+assistant handoff with Copy prompt, Open Project and Guide. One typed builder owns
+both handoff and compatible Guide/start copy. Idea stays verbatim in transient
+component state and is discarded on teardown. Only the canonical Project ID enters
+`/projects/new?project_id=…`; refresh reads the authorized durable Project and builds
+the generic prompt, without replaying creation. Selected starter copy is transient;
+refresh lets the assistant inspect the current starter instead of guessing it.
 
 ## Guide and assistant setup
 
-The authenticated shell keeps Guide discoverable on every Project page. Existing Projects remain primary; Start a Project links to the AI-first guide, without a dashboard-side creation request. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The Guide and empty Projects state share assistant setup and the first-app recipe. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
+The authenticated shell keeps Guide discoverable on every Project page. New Project links to dashboard creation in both populated and empty Projects views. Empty accounts prioritize creation with Guide secondary. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The Guide and empty Projects state share assistant setup and the existing-Project handoff recipe. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
 
 `features/getting-started/guides.ts` owns client-specific steps, documented availability, official source links and review dates. Verify official sources when updating this content; documented client capability is distinct from observed VibeEasy interoperability. Explain unavailable account/surface choices and offer another guide. Show the connection URL only after selecting a client; technical explanation and conceptual help use native disclosures. Copy actions handle failure inline and copy plain text only. Goal-oriented prompt recipes follow the shared [conversational playbook](agent-interface.md#conversational-start-save-and-handoff); connection is not creation intent, dashboard login is not assistant authorization, and preview, saved development and publication remain distinct.
 
 Project appearance comes only from the existing scoped, cancellable query with normal focus/reconnect/manual refresh. There is no onboarding polling, optimistic Project, localStorage completion flag or client authorization inference.
 
-Present onboarding as one semantic four-step sequence in both entry points. Assistant choices use the typed guide catalog, substantial responsive controls and a visible Selected state with `aria-pressed`; keep only the selected guide prominent. Connection URL and starter prompt have adjacent copy actions with local announced feedback, reset with guide replacement. Keep setup instructions and eligibility visible, technical/source metadata secondary, and an explicit return-to-Projects action. Step numbers describe order, never completion.
+The setup sequence connects an assistant, creates a Project in the dashboard, copies the handoff prompt and reviews Working. Assistant choices use the typed guide catalog, substantial responsive controls and a visible Selected state with `aria-pressed`; keep only the selected guide prominent. Connection URL and starter prompt have adjacent copy actions with local announced feedback, reset with guide replacement. Keep setup instructions and eligibility visible, technical/source metadata secondary, and an explicit return-to-Projects action. Step numbers describe order, never completion.
 
 ## Product and trust boundary
 

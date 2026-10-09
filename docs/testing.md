@@ -1258,3 +1258,10 @@ It proves keyboard selection/focus, validation, reflow and exact request/privacy
 behavior. Its HTTP fixtures create no real Project or provider resources and do not
 claim backend/hosted acceptance. Browser contexts close in finally. Task 302 owns
 the later integrated browser/MCP acceptance after creation/handoff cutover.
+
+Task-300 handoff proof extends the same UI/browser owner with exact verbatim idea
+and generic prompts, inline clipboard success/failure, identity-only refresh without
+creation replay, Open Project/Guide navigation and empty/populated New Project
+entry points. Chromium checks the handoff and refreshed generic prompt across the
+same four-starter, width and theme matrix, with keyboard copy and reflow. These
+HTTP fixtures prove presentation only; integrated hosted cutover remains Task 302.

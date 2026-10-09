@@ -1,3 +1,4 @@
+import { buildProjectPrompt } from "./project-prompt";
 export interface AssistantGuide {
   id: string;
   name: string;
@@ -65,7 +66,7 @@ export const assistantGuides: readonly AssistantGuide[] = [
     name: "Other",
     intro: "Use another AI assistant that can connect to online tools.",
     availability:
-      "It must support remote connections, VibeEasy sign-in, and tools that create and edit Projects. A search-only integration cannot build an app. If your assistant cannot do this, choose another guide.",
+      "It must support remote connections, VibeEasy sign-in, and tools that inspect and edit Projects. A search-only integration cannot build an app. If your assistant cannot do this, choose another guide.",
     steps: [
       "Find your assistant’s instructions for adding a remote tool connection.",
       "Add VibeEasy using the connection URL below and the assistant’s sign-in flow.",
@@ -87,8 +88,7 @@ export interface PromptRecipe {
 }
 
 /** Product copy only: copying a recipe never runs it or grants authorization. */
-const entryCreationPrompt =
-  "Create a new VibeEasy app for <idea>.\nAsk only the questions you need for the first useful version, then build it and show me the Working app.";
+const entryCreationPrompt = buildProjectPrompt({ name: "<name>" });
 
 export const promptRecipes = [
   {
@@ -96,7 +96,7 @@ export const promptRecipes = [
     category: "start",
     title: "Start your first app",
     description:
-      "Replace <idea> with what you want to build, then paste this into your connected assistant.",
+      "Create your Project in the dashboard, then copy its handoff prompt into your connected assistant. Replace <name> below to continue an existing Project.",
     prompt: entryCreationPrompt,
   },
   {
@@ -120,7 +120,8 @@ export const promptRecipes = [
     id: "new-project",
     category: "build",
     title: "Start a new Project",
-    description: "Replace <idea> with your new idea. It gets its own Project.",
+    description:
+      "Create it in the dashboard, copy the handoff prompt, then let your assistant continue the existing Project.",
     prompt: entryCreationPrompt,
   },
   {
