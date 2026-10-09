@@ -5,6 +5,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 
 const config = cloudTestConfig();
 
@@ -42,11 +43,14 @@ describe("real-cloud Git workspace recovery", () => {
           const client = world.client;
 
           phase = "create Project";
-          const created = await client.callTool("projects.create", {
-            name: `Git recovery ${runId}`,
-            template: "basic",
-            idempotency_key: crypto.randomUUID(),
-          });
+          const created = await createDashboardProject(
+            config.platformUrl,
+            oauth.identity().sessionCookie,
+            {
+              name: `Git recovery ${runId}`,
+              template: "basic",
+            },
+          );
           const projectId = field(created, "id");
           world.projectId = parseId("project", projectId);
           console.info(

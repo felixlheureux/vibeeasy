@@ -9,6 +9,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
 
 const config = cloudTestConfig();
@@ -30,11 +31,15 @@ describe("real Browser Run product loop", () => {
       world.workspaceId = workspace.internalId;
       world.client = await CloudMcpClient.authorize(config.platformUrl, oauth);
       const client = world.client;
-      const created = await client.callTool("projects.create", {
-        // Supported Basic; the explicit observation/recovery application is authored below.
-        template: "basic",
-        name: `Browser loop ${runId}`,
-      });
+      const created = await createDashboardProject(
+        config.platformUrl,
+        oauth.identity().sessionCookie,
+        {
+          // Supported Basic; the explicit observation/recovery application is authored below.
+          template: "basic",
+          name: `Browser loop ${runId}`,
+        },
+      );
       const projectId = String(created.id);
       world.projectId = parseId("project", projectId);
       await prepareBasicTestApplication(client, projectId);

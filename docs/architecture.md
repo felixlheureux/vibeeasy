@@ -181,8 +181,7 @@ Both mutation boundaries require their own origin and reject cross-site/same-sit
 fetch metadata. Workspace resolution and membership locking, source/policy selection,
 quota and Project admission share one PostgreSQL transaction in `ProjectsService`.
 Lost responses require list/search/name inspection; natural intent replay converges
-without caller idempotency controls. Existing machine creation contracts remain
-unchanged until their separately queued removal.
+without caller idempotency controls. General REST has no creation handler and MCP has no creation tool; OAuth/bearer delegation cannot create Projects. Agents discover/select existing Projects after human dashboard creation.
 Creation commits capability state with Project admission and causes no runtime or
 provider work. Recovering an existing intent preserves its selected source and current
 capability state, including when its template later becomes unavailable for creation.
@@ -220,9 +219,9 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 ## Project creation admission
 
-Only App, Basic, Website and Game have executable source artifacts. Legacy Starter source, cache inputs and catalog records are retired. The additive retirement migration holds table writer locks and rejects every active or archived Starter-backed Project; exact owned-resource cleanup precedes catalog deletion. Applied migration history is preserved. The Project template-column default is App, matching ProjectsService's public default.
+Only App, Basic, Website and Game have executable source artifacts. Legacy Starter source, cache inputs and catalog records are retired. The additive retirement migration holds table writer locks and rejects every active or archived Starter-backed Project; exact owned-resource cleanup precedes catalog deletion. Applied migration history is preserved. The Project template-column default is App, matching the internal admission default.
 
-Project creation accepts an optional stable template key and defaults to `app`.
+The internal admission command retains a default `app` template for domain callers; the public dashboard creation contract requires an explicit catalog starter and initial database choice.
 Explicit `basic` selects immutable Basic v1 with database and Accounts capabilities disabled. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
 
 PostgreSQL also owns `accounts_enabled` on immutable template versions and
@@ -294,12 +293,11 @@ lazily creates the persistent Live database.
 
 Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1, Basic v1, Website v1 and Game v1 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app`, `templates/basic`, `templates/website`, `templates/game` cannot silently change an existing version. Text manifests and explicitly base64-encoded binary assets share the same exact Git identity and leased staging/promotion path. PostgreSQL has no legacy repository/source-repository metadata.
 
-The registry also retains a source-only acceptance artifact derived from Basic
-v1. It has no ordinary catalog row or migration/default activation. The explicit
-optional-database cloud fixture temporarily registers its own immutable descriptor
-with capability disabled, creates Projects through the normal public service,
-and removes those exact catalog rows only after owned Project/provider cleanup.
-This fixture is not a public starter family and never changes public template versions.
+The registry retains a source-only acceptance artifact derived from Basic v1 for
+native runtime tests. It has no public catalog row or default activation. Cloud
+optional-database acceptance now creates published Basic through the dashboard
+session endpoint and authors observation source with workspace tools; it registers
+no private starter or alternate creation path.
 
 `templates/app` is the canonical App authoring source; the bundled immutable registry retains exact supported versions for Project bootstrap; retired `starter` selection is rejected. There is no GitHub starter mirror, starter sync/publish command, publication workflow or publication credential owner.
 

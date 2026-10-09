@@ -20,6 +20,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
 import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
@@ -256,7 +257,7 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
     );
   const runId = `e2e-${randomBytes(6).toString("hex")}`;
   const release = new ProductionReleaseFixture(config);
-  const candidateFixture = new OptionalDatabaseFixture(release, runId);
+  const candidateFixture = new OptionalDatabaseFixture(release);
   const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
     config,
     runId,
@@ -303,10 +304,14 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
     ).toBe(false);
     creationUnknown = true;
     const resource = ProjectResourceSchema.parse(
-      await client.callTool("projects.create", {
-        name: `Authentication ${runId}`,
-        template: "app",
-      }),
+      await createDashboardProject(
+        config.platformUrl,
+        oauth.identity().sessionCookie,
+        {
+          name: `Authentication ${runId}`,
+          template: "app",
+        },
+      ),
     );
     const project = {
       id: resource.id,

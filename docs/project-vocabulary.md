@@ -5,7 +5,7 @@ This document defines VibeEasy's canonical domain vocabulary for active code, pu
 ## Core distinction
 
 ```text
-Project = the VibeEasy-owned resource a user or agent creates, selects, edits, previews, deploys, and manages.
+Project = the VibeEasy-owned resource a human creates in the dashboard and humans/agents select, edit, preview, deploy, and manage.
 Application / app = executable/generated software produced or run by a Project.
 ```
 

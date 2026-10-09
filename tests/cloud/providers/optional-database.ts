@@ -1,90 +1,27 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { parseProjectId } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { productionD1Name } from "../../../apps/platform/src/deployments/production-database.js";
-import {
-  SOURCE_ONLY_ACCEPTANCE_REF,
-  SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-} from "../../../apps/platform/src/projects/templates/registry.js";
 import type { ProductionReleaseFixture } from "./production-release.js";
 
-/** Catalog setup only. All Project/source/checkpoint/DB mutations use MCP. */
+/** Read-only provider assertions for Projects created through the dashboard session path. */
 export class OptionalDatabaseFixture {
-  readonly key = "acceptance-source-only";
-  private registered = false;
-  private attempted = false;
-  private directory = "";
-  private readonly createdAt = new Date();
-  constructor(
-    private readonly release: ProductionReleaseFixture,
-    private readonly runId: string,
-  ) {}
+  constructor(private readonly release: ProductionReleaseFixture) {}
 
   async preflight() {
     await this.release.db.execute(
       sql`select database_enabled from projects limit 0`,
     );
-    const result = await this.release.db.execute(
-      sql`select is_nullable from information_schema.columns where table_name = 'development_checkpoints' and column_name = 'snapshot_id'`,
-    );
-    if (result.rows[0]?.is_nullable !== "YES")
-      throw new Error(
-        "PREFLIGHT: optional database migrations 0013–0015 required",
+    for (const [table, column] of [
+      ["development_checkpoints", "snapshot_id"],
+      ["deployment_candidates", "database_id"],
+    ]) {
+      const result = await this.release.db.execute(
+        sql`select is_nullable from information_schema.columns where table_name = ${table} and column_name = ${column}`,
       );
-    const candidates = await this.release.db.execute(
-      sql`select is_nullable from information_schema.columns where table_name = 'deployment_candidates' and column_name = 'database_id'`,
-    );
-    if (candidates.rows[0]?.is_nullable !== "YES")
-      throw new Error(
-        "PREFLIGHT: optional publication migration 0015 required",
-      );
-    if (
-      await this.release.db.query.projectTemplates.findFirst({
-        where: eq(schema.projectTemplates.key, this.key),
-      })
-    )
-      throw new Error(
-        "PREFLIGHT: acceptance catalog already exists; inspect prior ownership",
-      );
-  }
-
-  async register() {
-    this.directory = await mkdtemp(join(tmpdir(), "vibeeasy-optional-db-"));
-    await writeFile(
-      join(this.directory, "ownership.json"),
-      JSON.stringify({
-        runId: this.runId,
-        key: this.key,
-        versionId: SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-        sourceRef: SOURCE_ONLY_ACCEPTANCE_REF,
-        createdAt: this.createdAt.toISOString(),
-      }),
-      { mode: 0o600 },
-    );
-    this.attempted = true;
-    await this.release.db.transaction(async (tx) => {
-      await tx.insert(schema.projectTemplates).values({
-        key: this.key,
-        createEnabled: true,
-        createdAt: this.createdAt,
-      });
-      await tx.insert(schema.projectTemplateVersions).values({
-        id: SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-        templateKey: this.key,
-        version: "1",
-        sourceRef: SOURCE_ONLY_ACCEPTANCE_REF,
-        databaseEnabled: false,
-        createdAt: this.createdAt,
-      });
-      await tx
-        .update(schema.projectTemplates)
-        .set({ activeVersionId: SOURCE_ONLY_ACCEPTANCE_VERSION_ID })
-        .where(eq(schema.projectTemplates.key, this.key));
-    });
-    this.registered = true;
+      if (result.rows[0]?.is_nullable !== "YES")
+        throw new Error("PREFLIGHT: optional database migrations required");
+    }
   }
 
   async checkpoint(projectId: string) {
@@ -193,63 +130,6 @@ export class OptionalDatabaseFixture {
   }
 
   async cleanup() {
-    if (this.attempted && !this.registered)
-      throw new Error(
-        `CLEANUP: catalog commit unknown; receipt retained at ${this.directory}`,
-      );
-    if (!this.registered) return;
-    await this.release.db.transaction(async (tx) => {
-      const catalog = await tx.query.projectTemplates.findFirst({
-        where: eq(schema.projectTemplates.key, this.key),
-      });
-      const version = await tx.query.projectTemplateVersions.findFirst({
-        where: eq(
-          schema.projectTemplateVersions.id,
-          SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-        ),
-      });
-      if (
-        catalog?.createdAt.getTime() !== this.createdAt.getTime() ||
-        catalog.activeVersionId !== SOURCE_ONLY_ACCEPTANCE_VERSION_ID ||
-        version?.createdAt.getTime() !== this.createdAt.getTime() ||
-        version.sourceRef !== SOURCE_ONLY_ACCEPTANCE_REF ||
-        version.templateKey !== this.key ||
-        version.databaseEnabled !== false
-      )
-        throw new Error(
-          "CLEANUP: catalog receipt ownership mismatch; retained",
-        );
-      const remaining = await tx.query.projects.findFirst({
-        where: eq(
-          schema.projects.templateVersionId,
-          SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-        ),
-      });
-      if (remaining)
-        throw new Error(
-          "CLEANUP: acceptance catalog still referenced; retained",
-        );
-      await tx
-        .update(schema.projectTemplates)
-        .set({ activeVersionId: null })
-        .where(eq(schema.projectTemplates.key, this.key));
-      await tx
-        .delete(schema.projectTemplateVersions)
-        .where(
-          eq(
-            schema.projectTemplateVersions.id,
-            SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
-          ),
-        );
-      await tx
-        .delete(schema.projectTemplates)
-        .where(eq(schema.projectTemplates.key, this.key));
-    });
-    if (
-      await this.release.db.query.projectTemplates.findFirst({
-        where: eq(schema.projectTemplates.key, this.key),
-      })
-    )
-      throw new Error("CLEANUP: acceptance catalog remains");
+    // This fixture owns no catalog/provider mutations; Project cleanup belongs to release acceptance.
   }
 }

@@ -1,5 +1,3 @@
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { McpServer } from "@modelcontextprotocol/server";
 import {
   formatProjectId,
   formatWorkspaceId,
@@ -18,14 +16,10 @@ import {
   expect,
   inject,
   it,
-  vi,
 } from "vitest";
 import { mcpToolError, restError, VibeEasyError } from "../../src/errors.js";
 import type { AppBindings } from "../../src/http/context.js";
-import { createMcpToolRunner } from "../../src/mcp/runner.js";
-import { Telemetry } from "../../src/observability.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
-import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import { APP_VERSION_ID } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
@@ -105,30 +99,9 @@ describe("Project creation admission (PostgreSQL)", () => {
     });
     expect(await projects()).toHaveLength(2);
 
-    const app = new Hono<AppBindings>();
-    app.use("*", async (c, next) => {
-      c.set("actor" as never, actor as never);
-      await next();
-    });
-    app.onError((error) => restError(error));
-    app.route("/v1/projects", createProjectsHttp());
-    const response = await app.request(
-      "/v1/projects",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "REST denied" }),
-      },
-      {
-        HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl },
-        VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "2",
-      },
-    );
+    const response = restError(error);
     expect(response.status).toBe(409);
-    const { status, type, ...rest } = (await response.json()) as Record<
-      string,
-      unknown
-    >;
+    const { status, type, ...rest } = await response.json();
     expect(status).toBe(409);
     expect(type).toBe("https://vibeeasy.dev/problems/project.quota_exceeded");
     expect(rest).toEqual(
@@ -140,45 +113,6 @@ describe("Project creation admission (PostgreSQL)", () => {
       next_action: "use_existing_project",
     });
     expect(JSON.stringify(rest)).not.toContain(workspaceId);
-    const server = new McpServer({ name: "admission-test", version: "1.0.0" });
-    const client = new Client({ name: "admission-test", version: "1.0.0" });
-    registerProjectsMcpTools(
-      server,
-      service(),
-      actor,
-      createMcpToolRunner(
-        new Set(["projects:write"]),
-        new Telemetry(
-          {
-            service: "platform",
-            environment: "test",
-            release: "test",
-            trace_id: newUuidV7(),
-          },
-          {},
-          { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
-        ),
-      ),
-    );
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair();
-    try {
-      await server.connect(serverTransport);
-      await client.connect(clientTransport);
-      const result = await client.callTool({
-        name: "projects.create",
-        arguments: { name: "MCP denied" },
-      });
-      expect(result.isError).toBe(true);
-      const content = result.content as { type: string; text: string }[];
-      const { error_id: _errorId, ...mcp } = JSON.parse(
-        content[0]?.text ?? "null",
-      );
-      expect(mcp).toEqual(rest);
-    } finally {
-      await client.close();
-      await server.close();
-    }
   });
 
   it.each(["distinct", "same"])(
@@ -393,98 +327,34 @@ describe("Project creation admission (PostgreSQL)", () => {
     }
   });
 
-  it("REST rejects retired selectors before side effects and preserves name-only and idempotency header/body precedence", async () => {
-    const foreignWorkspaceId = newUuidV7();
-    const foreignActorId = newUuidV7();
-    await db.insert(schema.user).values({
-      id: foreignActorId,
-      name: "Foreign REST actor",
-      email: `${foreignActorId}@example.invalid`,
+  it("has no general REST creation route even with authenticated actor and idempotency inputs", async () => {
+    const app = new Hono<AppBindings>();
+    app.use("*", async (c, next) => {
+      c.set("actor" as never, actor as never);
+      await next();
     });
-    await db.insert(schema.workspaces).values({
-      id: foreignWorkspaceId,
-      name: "Foreign REST workspace",
-      slug: foreignWorkspaceId,
-    });
-    await db.insert(schema.workspaceMembers).values({
-      workspaceId: foreignWorkspaceId,
-      userId: foreignActorId,
-      role: "owner",
-    });
-    try {
-      const app = new Hono<AppBindings>();
-      app.use("*", async (c, next) => {
-        c.set("actor" as never, actor as never);
-        await next();
-      });
-      app.onError((error) => restError(error));
-      app.route("/v1/projects", createProjectsHttp());
-      const create = (body: Record<string, unknown>, key?: string) =>
-        app.request(
-          "/v1/projects",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(key ? { "Idempotency-Key": key } : {}),
-            },
-            body: JSON.stringify(body),
+    app.route("/v1/projects", createProjectsHttp());
+    for (const path of [
+      "/v1/projects",
+      "/v1/projects/",
+      "/v1/projects/create",
+    ]) {
+      const response = await app.request(
+        path,
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer oauth",
+            "Content-Type": "application/json",
+            "Idempotency-Key": "retired",
           },
-          { HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl } },
-        );
-      for (const workspace_id of [
-        formatWorkspaceId(workspaceId),
-        formatWorkspaceId(foreignWorkspaceId),
-        formatWorkspaceId(newUuidV7()),
-        "wsp_fabricated",
-        "",
-        null,
-      ]) {
-        const response = await create({
-          name: "Rejected project",
-          workspace_id,
-        });
-        expect(response.status).toBe(400);
-        expect(await response.json()).toMatchObject({
-          code: "request.validation_failed",
-          details: { fields: ["workspace_id"] },
-        });
-      }
-      expect(await projects()).toHaveLength(0);
-      const natural = await create({ name: "Natural REST project" });
-      expect(natural.status).toBe(201);
-      const named = await natural.json();
-      expect(named).toMatchObject({ name: "Natural REST project" });
-      const headerInput = { name: "Header REST project" };
-      const header = await create(headerInput, "header-intent");
-      expect(header.status).toBe(201);
-      expect(await (await create(headerInput, "header-intent")).json()).toEqual(
-        await header.json(),
+          body: JSON.stringify({ name: "Unavailable", template: "app" }),
+        },
+        { HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl } },
       );
-      const bodyInput = {
-        name: "Body REST project",
-        idempotency_key: "body-intent",
-      };
-      const body = await create(bodyInput, "header-intent");
-      expect(body.status).toBe(201);
-      expect(
-        await (await create(bodyInput, "different-header")).json(),
-      ).toEqual(await body.json());
-      const rows = await projects();
-      expect(rows).toHaveLength(3);
-      expect(rows.every((row) => row.workspaceId === workspaceId)).toBe(true);
-      expect(
-        await db
-          .select()
-          .from(schema.projects)
-          .where(eq(schema.projects.workspaceId, foreignWorkspaceId)),
-      ).toHaveLength(0);
-    } finally {
-      await db
-        .delete(schema.workspaces)
-        .where(eq(schema.workspaces.id, foreignWorkspaceId));
-      await db.delete(schema.user).where(eq(schema.user.id, foreignActorId));
+      expect(response.status).toBe(404);
     }
+    expect(await projects()).toHaveLength(0);
   });
 
   it("retains its exact source version when active template changes or deactivates", async () => {

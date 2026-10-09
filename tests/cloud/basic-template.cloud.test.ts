@@ -19,6 +19,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
 import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
@@ -35,7 +36,7 @@ describe("hosted immutable Basic starter", () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
     // Reuse read-only source/checkpoint/candidate/D1 assertions; no temporary catalog.
-    const inspection = new OptionalDatabaseFixture(release, runId);
+    const inspection = new OptionalDatabaseFixture(release);
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,
       runId,
@@ -85,10 +86,14 @@ describe("hosted immutable Basic starter", () => {
       const client = world.client;
       creationUnknown = true;
       const resource = ProjectResourceSchema.parse(
-        await client.callTool("projects.create", {
-          name: `Basic ${runId}`,
-          template: "basic",
-        }),
+        await createDashboardProject(
+          config.platformUrl,
+          oauth.identity().sessionCookie,
+          {
+            name: `Basic ${runId}`,
+            template: "basic",
+          },
+        ),
       );
       const project = {
         id: resource.id,

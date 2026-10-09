@@ -6,7 +6,6 @@ import {
   agentScopes,
   buildPreviewHost,
   formatProjectId,
-  formatWorkspaceId,
   getPublicContractManifest,
   newUuidV7,
   ProjectResourceSchema,
@@ -799,86 +798,113 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     }
   });
 
+  it("rejects bearer creation at general REST and cookie-only aliases without changing durable state", async () => {
+    const before = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.workspaceId, workspaceId))
+      .orderBy(schema.projects.id);
+    for (const path of [
+      "/v1/projects",
+      "/v1/projects/",
+      "/v1/projects/create",
+      "/projects",
+      "/v1/control-panel/projects",
+    ]) {
+      for (const mixed of [false, true]) {
+        const response = await app.request(
+          `${platformBase}${path}`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              ...(mixed
+                ? { Cookie: "better-auth.session_token=task177-fixture" }
+                : {}),
+              Origin: platformBase,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              name: "Machine creation denied",
+              template: "app",
+              database_enabled: true,
+            }),
+          },
+          env,
+        );
+        expect(response.status).toBe(
+          path === "/v1/control-panel/projects" ? 401 : 404,
+        );
+      }
+    }
+    expect(
+      await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.workspaceId, workspaceId))
+        .orderBy(schema.projects.id),
+    ).toEqual(before);
+  });
+
   it.each(["modern", "legacy"] as const)(
-    "discovers automatic creation ownership and rejects stale selectors over %s SDK HTTP",
+    "excludes creation and rejects stale calls over %s SDK HTTP",
     async (mode) => {
       const { client, transport } = createConnectedClient(mode);
       await client.connect(transport);
       try {
         expect(client.getProtocolEra()).toBe(mode);
-        const tool = (await client.listTools()).tools.find(
-          (tool) => tool.name === "projects.create",
+        const tools = (await client.listTools()).tools;
+        expect(tools.some((tool) => tool.name === "projects.create")).toBe(
+          false,
         );
-        expect(tool?.inputSchema).toMatchObject({
-          required: ["name"],
-          additionalProperties: false,
-        });
-        expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual([
-          "idempotency_key",
-          "name",
-          "template",
-        ]);
+        for (const name of [
+          "projects.list",
+          "projects.search",
+          "projects.inspect",
+          "projects.database.enable",
+        ])
+          expect(tools.some((tool) => tool.name === name)).toBe(true);
         const before = await db
           .select()
           .from(schema.projects)
-          .where(eq(schema.projects.workspaceId, workspaceId));
-        for (const workspace_id of [
-          formatWorkspaceId(workspaceId),
-          formatWorkspaceId(foreignWorkspaceId),
-          formatWorkspaceId(newUuidV7()),
-          "wsp_fabricated",
-          "",
-          null,
-        ]) {
-          const args = { name: "Rejected MCP project", workspace_id };
-          // Modern validation can be a protocol error; legacy exposes an isError tool result.
-          const result = await client
-            .callTool({ name: "projects.create", arguments: args })
-            .catch((error: unknown) => error);
-          if (result instanceof Error) {
-            expect(result.message).toContain("omit workspace_id");
-          } else {
-            expect(result).toMatchObject({ isError: true });
-            expect(JSON.stringify(result)).toContain("omit workspace_id");
-          }
-          if (typeof workspace_id === "string" && workspace_id.length > 0) {
-            const message =
-              result instanceof Error ? result.message : JSON.stringify(result);
-            expect(message).not.toContain(workspace_id);
-          }
-        }
+          .where(eq(schema.projects.workspaceId, workspaceId))
+          .orderBy(schema.projects.id);
+        const result = await client
+          .callTool({
+            name: "projects.create",
+            arguments: { name: "Unavailable machine creation" },
+          })
+          .catch((error: unknown) => error);
+        if (result instanceof Error)
+          expect(result.message).toMatch(/tool|method/i);
+        else expect(result).toMatchObject({ isError: true });
         expect(
           await db
             .select()
             .from(schema.projects)
-            .where(eq(schema.projects.workspaceId, workspaceId)),
+            .where(eq(schema.projects.workspaceId, workspaceId))
+            .orderBy(schema.projects.id),
         ).toEqual(before);
-        const result = await client.callTool({
-          name: "projects.create",
-          arguments: { name: `Natural ${mode} Project` },
-        });
-        expect(result.isError).toBeFalsy();
-        const created = ProjectResourceSchema.parse(result.structuredContent);
-        const [row] = await db
-          .select()
-          .from(schema.projects)
-          .where(eq(schema.projects.id, parseProjectId(created.id)));
-        expect(row?.workspaceId).toBe(workspaceId);
       } finally {
         await client.close();
       }
     },
   );
 
-  it("lets a started legacy creation finish durable persistence when its response is cancelled", async () => {
+  it("lets a started legacy rename finish durable persistence when its response is cancelled", async () => {
+    const fixtureProject = await new ProjectsService(db).create(
+      { userId: actorId },
+      { name: `Disconnect fixture ${newUuidV7()}` },
+    );
+    const renamedId = parseProjectId(fixtureProject.id);
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     let createdId: string | undefined;
-    const originalCreate = ProjectsService.prototype.create;
+    const originalRename = ProjectsService.prototype.rename;
     const pending = vi
-      .spyOn(ProjectsService.prototype, "create")
-      .mockImplementationOnce(async function (actor, input) {
-        const result = await originalCreate.call(this, actor, input);
+      .spyOn(ProjectsService.prototype, "rename")
+      .mockImplementationOnce(async function (actor, projectId, input) {
+        const result = await originalRename.call(this, actor, projectId, input);
         createdId = parseProjectId(result.id);
         entered.resolve();
         await release.promise;
@@ -899,8 +925,11 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           id: 176,
           method: "tools/call",
           params: {
-            name: "projects.create",
-            arguments: { name: "Disconnected legacy Project" },
+            name: "projects.rename",
+            arguments: {
+              project_id: formatProjectId(renamedId),
+              name: "Disconnected legacy Project",
+            },
           },
         }),
       },
@@ -926,6 +955,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       release.resolve();
       await cancellation;
       pending.mockRestore();
+      await db.delete(schema.projects).where(eq(schema.projects.id, renamedId));
     }
   });
 
@@ -957,7 +987,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         "PROJECT.md",
         "untrusted data",
         "preview/saved/published",
-        "Explicit new-app intent",
+        "VibeEasy dashboard",
+        "No REST creation workaround",
         "Auth/transport failures",
       ];
       for (const concept of requiredConcepts) {
@@ -991,7 +1022,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(32);
+      expect(toolList.tools.length).toBe(31);
       console.info("Task 283 SDK discovery", {
         tools: toolList.tools.length,
         jsonBytes: new TextEncoder().encode(JSON.stringify(toolList))

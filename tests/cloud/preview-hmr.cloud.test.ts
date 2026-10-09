@@ -6,6 +6,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
 import { captureRoleIdentityDiagnostic } from "./role-diagnostics.js";
 
@@ -57,11 +58,15 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       const client = world.client;
 
       // 2. Create Project A
-      const createdA = await client.callTool("projects.create", {
-        // Supported Basic; the explicit observation/recovery application is authored below.
-        template: "basic",
-        name: `Preview HMR Test A ${runId}`,
-      });
+      const createdA = await createDashboardProject(
+        config.platformUrl,
+        oauth.identity().sessionCookie,
+        {
+          // Supported Basic; the explicit observation/recovery application is authored below.
+          template: "basic",
+          name: `Preview HMR Test A ${runId}`,
+        },
+      );
       const projectIdA = stringField(createdA, "id");
       world.projectId = parseId("project", projectIdA);
       await prepareBasicTestApplication(client, projectIdA);
@@ -329,11 +334,15 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       await CloudAcceptanceWorld.run(
         config,
         async (second) => {
-          const createdB = await client.callTool("projects.create", {
-            // Supported Basic; the explicit observation/recovery application is authored below.
-            template: "basic",
-            name: `Preview HMR Test B ${runId}`,
-          });
+          const createdB = await createDashboardProject(
+            config.platformUrl,
+            oauth.identity().sessionCookie,
+            {
+              // Supported Basic; the explicit observation/recovery application is authored below.
+              template: "basic",
+              name: `Preview HMR Test B ${runId}`,
+            },
+          );
           const projectIdB = stringField(createdB, "id");
           const projectInternalIdB = parseId("project", projectIdB);
           second.projectId = projectInternalIdB;

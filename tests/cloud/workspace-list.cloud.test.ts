@@ -53,7 +53,12 @@ describe("real Sandbox shallow directory producer", () => {
         ): Promise<Record<string, unknown>> => {
           const response = await fetch(new URL(path, config.platformUrl), {
             method: body === undefined ? "GET" : "POST",
-            headers: { Cookie: cookie, "Content-Type": "application/json" },
+            headers: {
+              Cookie: cookie,
+              Origin: new URL(config.platformUrl).origin,
+              "Sec-Fetch-Site": "same-origin",
+              "Content-Type": "application/json",
+            },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           });
           if (!response.ok)
@@ -62,8 +67,10 @@ describe("real Sandbox shallow directory producer", () => {
             );
           return (await response.json()) as Record<string, unknown>;
         };
-        const created = await rest("/v1/projects", {
+        const created = await rest("/v1/control-panel/projects", {
           name: `Listing ${runId}`,
+          template: "app",
+          database_enabled: true,
         });
         if (typeof created.id !== "string")
           throw new Error("Project ID missing");

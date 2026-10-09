@@ -10,6 +10,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
 import { ToolResponseLoss } from "./response-loss.js";
 
@@ -124,9 +125,13 @@ describe("hosted automatic production release", () => {
       const create = async (name: string) => {
         projectCreationUnknown = true;
         const publicId = text(
-          await client.callTool("projects.create", {
-            name: `${name} ${runId}`,
-          }),
+          await createDashboardProject(
+            config.platformUrl,
+            oauth.identity().sessionCookie,
+            {
+              name: `${name} ${runId}`,
+            },
+          ),
           "id",
         );
         const owned = { publicId, internalId: parseId("project", publicId) };

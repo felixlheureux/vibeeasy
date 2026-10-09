@@ -40,11 +40,9 @@ describe("platform Worker HTTP boundary", () => {
   });
 
   it("rejects invalid API input with a safe error identifier", async () => {
-    const response = await fetchWorker("https://api.vibeeasy.dev/v1/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
+    const response = await fetchWorker(
+      "https://api.vibeeasy.dev/v1/projects?limit=0",
+    );
     expect(response.status).toBe(400);
     const problem = (await response.json()) as {
       error_id: string;
@@ -53,6 +51,28 @@ describe("platform Worker HTTP boundary", () => {
     expect(problem.code).toBe("request.validation_failed");
     expect(problem.error_id).not.toBe(response.headers.get("Request-Id"));
     expect(response.headers.get("Operation-Id")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("has no general Project creation handler in the actual Worker", async () => {
+    for (const headers of [
+      {},
+      { Authorization: "Bearer stale-machine-token" },
+      { Cookie: "better-auth.session_token=stale-session" },
+    ]) {
+      const response = await fetchWorker(
+        "https://api.vibeeasy.dev/v1/projects",
+        {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Retired creation", template: "app" }),
+        },
+      );
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        code: "request.not_found",
+        retry: "never",
+      });
+    }
   });
 
   it("keeps platform and preview routes on their own origins", async () => {

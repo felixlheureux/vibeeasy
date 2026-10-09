@@ -5,10 +5,10 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import type { RuntimeIdentity } from "./providers/cloudflare.js";
 
 const expectedTools = [
-  "projects.create",
   "workspace.status",
   "workspace.ensure",
   "workspace.read",
@@ -66,12 +66,15 @@ describe("real-cloud golden development loop", () => {
         expect.arrayContaining(expectedTools),
       );
 
-      const created = await client.callTool("projects.create", {
-        // Supported Basic; the explicit observation/recovery application is authored below.
-        template: "basic",
-        name: `Cloud acceptance ${runId}`,
-        idempotency_key: crypto.randomUUID(),
-      });
+      const created = await createDashboardProject(
+        config.platformUrl,
+        oauth.identity().sessionCookie,
+        {
+          // Supported Basic; the explicit observation/recovery application is authored below.
+          template: "basic",
+          name: `Cloud acceptance ${runId}`,
+        },
+      );
       const projectId = stringField(created, "id");
       world.projectId = parseId("project", projectId);
       // Concurrent workspace.ensure calls converge safely to a ready workspace

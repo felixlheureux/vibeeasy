@@ -1,6 +1,5 @@
 import {
   ArchiveProjectInputSchema,
-  CreateProjectInputSchema,
   EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
@@ -15,37 +14,6 @@ import { type AppBindings, withActor } from "../http/context.js";
 
 export function createProjectsHttp() {
   const app = new Hono<AppBindings>();
-
-  app.post("/", async (c) => {
-    const body: unknown = await c.req.json().catch(() => null);
-    const key = c.req.header("Idempotency-Key");
-    const parsed = CreateProjectInputSchema.safeParse(
-      typeof body === "object" && body !== null
-        ? {
-            ...body,
-            idempotency_key:
-              (body as { idempotency_key?: string }).idempotency_key ??
-              key ??
-              undefined,
-          }
-        : null,
-    );
-    if (!parsed.success) {
-      const unknownKeys = parsed.error.issues.find(
-        (issue) =>
-          issue.code === "unrecognized_keys" &&
-          issue.keys.includes("workspace_id"),
-      );
-      throw new VibeEasyError("request.validation_failed", {
-        ...(unknownKeys ? { details: { fields: ["workspace_id"] } } : {}),
-      });
-    }
-
-    const resource = await withActor(c, (_db, service, actor) =>
-      service.create(actor, parsed.data),
-    );
-    return c.json(resource, 201);
-  });
 
   app.get("/", async (c) => {
     const q = c.req.query("q") ?? c.req.query("query");

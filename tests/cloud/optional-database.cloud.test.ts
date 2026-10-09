@@ -4,16 +4,18 @@ import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
   DeploymentResourceSchema,
   ProductionResourceSchema,
+  type ProjectCreationTemplateKey,
   ProjectResourceSchema,
   parseId,
 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { publicationBytes } from "../../apps/platform/src/deployments/publication.js";
-import { SOURCE_ONLY_ACCEPTANCE_SHA } from "../../apps/platform/src/projects/templates/registry.js";
+import { BASIC_INITIAL_SHA } from "../../apps/platform/src/projects/templates/registry.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
 import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
@@ -31,7 +33,7 @@ describe("hosted optional database lifecycle", () => {
   it("recovers source-only, enables without provisioning, restores local D1, reuses Live D1 and retains it after DB removal", async () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
-    const fixture = new OptionalDatabaseFixture(release, runId);
+    const fixture = new OptionalDatabaseFixture(release);
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,
       runId,
@@ -53,7 +55,6 @@ describe("hosted optional database lifecycle", () => {
       await release.preflight();
       await fixture.preflight();
       await world.cloudflare.verifyNativeTarget();
-      await fixture.register();
       report("OAuth and public creation");
       const oauth = await CloudOAuthFlow.create(
         config.authUrl,
@@ -73,13 +74,20 @@ describe("hosted optional database lifecycle", () => {
           (tool) => tool.name === "projects.database.enable",
         ),
       ).toBe(true);
-      const create = async (name: string, template?: string) => {
+      const create = async (
+        name: string,
+        template?: ProjectCreationTemplateKey,
+      ) => {
         creationUnknown = true;
         const resource = ProjectResourceSchema.parse(
-          await client.callTool("projects.create", {
-            name: `${name} ${runId}`,
-            ...(template ? { template } : {}),
-          }),
+          await createDashboardProject(
+            config.platformUrl,
+            oauth.identity().sessionCookie,
+            {
+              name: `${name} ${runId}`,
+              ...(template ? { template } : {}),
+            },
+          ),
         );
         const project = {
           id: resource.id,
@@ -90,7 +98,7 @@ describe("hosted optional database lifecycle", () => {
         await release.recordProjects(projects.map((p) => p.internalId));
         return { ...project, resource };
       };
-      const project = await create("Optional database", fixture.key);
+      const project = await create("Optional database", "basic");
       world.projectId = project.internalId;
       expect(project.resource.database_enabled).toBe(false);
       const call = (
@@ -191,9 +199,7 @@ describe("hosted optional database lifecycle", () => {
       };
       report("A: never-DB hydration and Working");
       const ensured = await call("workspace.ensure");
-      expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
-        SOURCE_ONLY_ACCEPTANCE_SHA,
-      );
+      expect(await exec(["git", "rev-parse", "HEAD"])).toBe(BASIC_INITIAL_SHA);
       const originalConfig = await read("wrangler.jsonc");
       // Author the observation endpoint on the exact supported Basic source.
       await write(

@@ -9,6 +9,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { captureRoleIdentityDiagnostic } from "./role-diagnostics.js";
 
 const config = cloudTestConfig();
@@ -119,11 +120,15 @@ describe("real-development process lifecycle", () => {
         await client.listTools();
         projectCreateAttempted = true;
         const projectId = field(
-          await client.callTool("projects.create", {
-            // Supported Basic; the explicit observation/recovery application is authored below.
-            template: "basic",
-            name: `Process lifecycle ${runId}`,
-          }),
+          await createDashboardProject(
+            config.platformUrl,
+            oauth.identity().sessionCookie,
+            {
+              // Supported Basic; the explicit observation/recovery application is authored below.
+              template: "basic",
+              name: `Process lifecycle ${runId}`,
+            },
+          ),
           "id",
         );
         const internalProjectId = parseId("project", projectId);

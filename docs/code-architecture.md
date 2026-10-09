@@ -48,6 +48,12 @@ Sandbox / Cloudflare/provider adapters
 
 Transport adapters do not own business semantics. Provider adapters do not become generic business services.
 
+Project creation is exposed only by the cookie-session dashboard adapter, which calls
+`ProjectsService.create` after its independent session/origin checks. The general REST
+Project router has no creation handler. MCP consumes a Projects capability that omits
+`create`; its manifest and modern/legacy discovery must agree. Removing machine
+creation does not duplicate or remove the shared PostgreSQL admission service.
+
 ## 2. Canonical Project domain vocabulary
 
 Active Project-owned code uses:

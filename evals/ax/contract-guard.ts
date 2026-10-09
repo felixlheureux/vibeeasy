@@ -24,9 +24,10 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "untrusted data",
   "preview/saved/published",
   "Auth/transport failures",
-  "Explicit new-app intent",
-  "projects.create directly",
-  "without conversational reapproval",
+  "VibeEasy dashboard",
+  "zero matches",
+  "then list/search/select and continue",
+  "No REST creation workaround",
   "host policy remains authoritative",
   "browser.open directly",
   "no ensure preflight",
@@ -34,6 +35,7 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
 ] as const;
 
 export const FORBIDDEN_INSTRUCTION_TERMS = [
+  "projects.create",
   "vibeeasy/dev",
   "main branch",
   "Sandbox",
@@ -82,9 +84,9 @@ export const EXPECTED_BOUNDED_TOOLS = [
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-export const MAX_MANIFEST_CHARACTERS = 7100;
-export const MAX_MANIFEST_TOKENS = 1775;
-export const EXPECTED_TOOL_COUNT = 32;
+export const MAX_MANIFEST_CHARACTERS = 6800;
+export const MAX_MANIFEST_TOKENS = 1700;
+export const EXPECTED_TOOL_COUNT = 31;
 
 export interface RemoteToolSummary {
   readonly name: string;

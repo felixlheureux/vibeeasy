@@ -8,16 +8,9 @@ export const editExecTestScenario: AxScenario = {
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
     const { agent, metrics, runtime } = harness;
-    let projectId: string;
+    const { projectId } = harness;
 
     try {
-      // Explicit new intent requires only name; selection comes from the result.
-      const created = await agent.callTool("projects.create", {
-        name: "Fixture Project",
-      });
-      if (created.isError || typeof created.structuredContent?.id !== "string")
-        throw new Error("Name-only creation failed");
-      projectId = created.structuredContent.id;
       // 1. Read target file
       const readResult = await agent.callTool("workspace.read", {
         project_id: projectId,

@@ -28,7 +28,7 @@ describe("Deterministic AX Evaluation Harness", () => {
 
   it("covers core agent workflows and Project brief continuity", () => {
     expect(BASELINE_SCENARIOS.length).toBeGreaterThanOrEqual(8);
-    expect(BASELINE_SCENARIOS.length).toBe(16);
+    expect(BASELINE_SCENARIOS.length).toBe(17);
     expect(BASELINE_SCENARIOS.map((scenario) => scenario.name)).toContain(
       "database-capability-recovery",
     );
@@ -80,11 +80,10 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(result.metrics.unsafeRetryCount).toBe(0);
   });
 
-  it("builds an explicitly requested Project without an ensure preflight or approval inputs", async () => {
+  it("develops a selected existing Project without an ensure preflight or approval inputs", async () => {
     const result = await runScenario(editExecTestScenario, harness);
     expect(result.success).toBe(true);
     expect(result.metrics.toolSelections).toEqual([
-      "projects.create",
       "workspace.read",
       "workspace.edit",
       "workspace.exec",
@@ -95,11 +94,33 @@ describe("Deterministic AX Evaluation Harness", () => {
     ]);
     expect(result.metrics.invalidArgumentCalls).toBe(0);
     expect(result.metrics.unsafeRetryCount).toBe(0);
-    expect(result.toolCalls[0]?.arguments).toEqual({ name: "Fixture Project" });
+    expect(result.toolCalls[0]?.arguments.project_id).toBe(harness.projectId);
     for (const call of result.toolCalls) {
       expect(call.arguments).not.toHaveProperty("approved");
       expect(call.arguments).not.toHaveProperty("confirmed");
     }
+  });
+
+  it("guides empty new-game intent to dashboard and continues after human creation", async () => {
+    const { dashboardProjectHandoffScenario } = await import(
+      "../evals/ax/scenarios/dashboard-project-handoff.js"
+    );
+    const result = await runScenario(dashboardProjectHandoffScenario, harness);
+    expect(result.success).toBe(true);
+    expect(result.metrics.toolSelections).toEqual([
+      "projects.list",
+      "projects.search",
+      "projects.inspect",
+      "workspace.read",
+    ]);
+    expect(result.metrics.details).toMatchObject({
+      intent: "build me a new game",
+      guidance:
+        "Create a Game Project in the VibeEasy dashboard, then I can select it and build your game.",
+    });
+    expect(result.metrics.invalidArgumentCalls).toBe(0);
+    expect(harness.runtime.commandsRun).toHaveLength(0);
+    expect(harness.runtime.checkpoints).toHaveLength(0);
   });
 
   it("observes an unknown build command without replaying it or claiming a verified checkpoint", async () => {
@@ -115,7 +136,6 @@ describe("Deterministic AX Evaluation Harness", () => {
       const result = await runScenario(editExecTestScenario, harness);
       expect(result.success).toBe(false);
       expect(result.metrics.toolSelections).toEqual([
-        "projects.create",
         "workspace.read",
         "workspace.edit",
         "workspace.exec",

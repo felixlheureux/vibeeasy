@@ -4,6 +4,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 
 const config = cloudTestConfig();
 
@@ -26,11 +27,14 @@ describe("real-cloud cold Project workspace ensure", () => {
           );
           world.workspaceId = ownership.internalId;
 
-          const created = await world.client.callTool("projects.create", {
-            name: `Cold ensure ${runId}`,
-            template: "basic",
-            idempotency_key: crypto.randomUUID(),
-          });
+          const created = await createDashboardProject(
+            config.platformUrl,
+            oauth.identity().sessionCookie,
+            {
+              name: `Cold ensure ${runId}`,
+              template: "basic",
+            },
+          );
           const projectId = created.id;
           if (typeof projectId !== "string") {
             throw new Error("PRODUCT: Project creation returned no public ID");

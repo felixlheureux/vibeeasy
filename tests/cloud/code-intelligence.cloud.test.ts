@@ -13,6 +13,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
 
 const config = cloudTestConfig();
@@ -51,9 +52,13 @@ describe("real-cloud code intelligence", () => {
         ]),
       );
 
-      const created = await client.callTool("projects.create", {
-        name: `Code intelligence ${runId}`,
-      });
+      const created = await createDashboardProject(
+        config.platformUrl,
+        oauth.identity().sessionCookie,
+        {
+          name: `Code intelligence ${runId}`,
+        },
+      );
       const projectId = String(created.id);
       world.projectId = parseId("project", projectId);
 

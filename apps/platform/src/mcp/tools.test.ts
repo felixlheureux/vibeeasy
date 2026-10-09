@@ -146,11 +146,6 @@ const presentation = {
     fields: ["id", "name"],
     values: ["Project 1", "prj_1"],
   },
-  "projects.create": {
-    category: "identity",
-    fields: ["id", "name"],
-    values: ["Project 1", "prj_1"],
-  },
   "projects.database.enable": {
     category: "identity",
     fields: ["id", "database_enabled"],
@@ -693,7 +688,6 @@ describe("MCP domain adapters", () => {
           "deployments.retry",
           "production.inspect",
           "projects.archive",
-          "projects.create",
           "projects.database.enable",
           "projects.inspect",
           "projects.list",
@@ -970,7 +964,6 @@ describe("MCP domain adapters", () => {
           "deployments.list": { project_id: observationProjectId },
           "projects.list": {},
           "projects.search": { query: "Project" },
-          "projects.create": { name: "New Project" },
           "projects.inspect": selection,
           "projects.rename": { ...selection, name: "Renamed" },
           "projects.archive": selection,
@@ -1098,7 +1091,6 @@ describe("MCP domain adapters", () => {
         for (const [name, property, meaning] of [
           ["projects.inspect", "project_id", "returned by projects"],
           ["projects.list", "cursor", "Opaque next_cursor"],
-          ["projects.create", "template", "app"],
           ["workspace.list", "path", "root children"],
           ["workspace.exec", "argv", "Argument array"],
           ["workspace.edit", "old_text", "never fuzzy"],
@@ -1293,7 +1285,6 @@ describe("MCP domain adapters", () => {
         "code.outline",
         "code.references",
         "projects.archive",
-        "projects.create",
         "projects.database.enable",
         "projects.inspect",
         "projects.list",
@@ -1326,12 +1317,6 @@ describe("MCP domain adapters", () => {
     await tools
       .get("projects.inspect")
       ?.handler({ project_id: "prj_1" } as never);
-    await tools.get("projects.create")?.handler({
-      name: "Demo",
-    } as never);
-    expect(projects.create).toHaveBeenCalledWith(expect.anything(), {
-      name: "Demo",
-    });
     await tools.get("projects.rename")?.handler({
       project_id: "prj_1",
       name: "Renamed",
@@ -1387,7 +1372,6 @@ describe("MCP domain adapters", () => {
       "projects:read",
       "projects:read",
       "projects:read",
-      "projects:write",
       "projects:write",
       "projects:write",
       "projects:write",

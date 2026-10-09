@@ -242,8 +242,11 @@ it("maps real Auth RPC identity/scopes and preserves human REST sessions", async
 
 it("denies missing operation scope before mutation and denies foreign Project ownership", async () => {
   const denied = await mcp("tools/call", {
-    name: "projects.create",
-    arguments: { name: "Must not be created" },
+    name: "projects.rename",
+    arguments: {
+      project_id: formatProjectId(foreignId),
+      name: "Must not rename",
+    },
   });
   expect(denied.status).toBe(200);
   expect(await denied.json()).toMatchObject({

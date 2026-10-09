@@ -4,6 +4,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
 
 const config = cloudTestConfig();
@@ -31,9 +32,13 @@ describe("real-cloud layered workspace readiness", () => {
           oauth,
         );
         const client = world.client;
-        const created = await client.callTool("projects.create", {
-          name: `Readiness ${runId}`,
-        });
+        const created = await createDashboardProject(
+          config.platformUrl,
+          oauth.identity().sessionCookie,
+          {
+            name: `Readiness ${runId}`,
+          },
+        );
         const projectId = String(created.id);
         world.projectId = parseId("project", projectId);
         const selection = { project_id: projectId };

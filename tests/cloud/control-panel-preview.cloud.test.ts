@@ -25,6 +25,7 @@ import {
 } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
 
 const config = cloudTestConfig();
@@ -94,9 +95,13 @@ describe("dashboard canonical Project preview", () => {
         );
       const ownership = await world.postgres.personalWorkspace(identity.email);
       world.workspaceId = ownership.internalId;
-      const created = await world.client.callTool("projects.create", {
-        name: `Overview ${world.runId}`,
-      });
+      const created = await createDashboardProject(
+        config.platformUrl,
+        oauth.identity().sessionCookie,
+        {
+          name: `Overview ${world.runId}`,
+        },
+      );
       const projectId = String(created.id);
       world.projectId = parseProjectId(projectId);
       await release.recordProjects([world.projectId]);
@@ -105,9 +110,13 @@ describe("dashboard canonical Project preview", () => {
       });
       expect(selected?.templateVersionId).toBe(APP_VERSION_ID);
       expect(
-        await world.client.callTool("projects.create", {
-          name: `Overview ${world.runId}`,
-        }),
+        await createDashboardProject(
+          config.platformUrl,
+          oauth.identity().sessionCookie,
+          {
+            name: `Overview ${world.runId}`,
+          },
+        ),
       ).toEqual(created);
       const exec = async (argv: string[]) => {
         const started = Date.now();

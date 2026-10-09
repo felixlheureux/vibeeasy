@@ -28,8 +28,8 @@ export const GAME_SOURCE_REF =
   "game/1/sha256:95ecdca17c8a6222a4936c84e7dc442a5396f90f58291bcaf98e83ba7e6e1190";
 export const GAME_INITIAL_SHA = "add450628a6fe78a6e080e29568cf1979cb2d9e8";
 Object.freeze(gameV1);
-// Acceptance-only descriptor: no migration/default catalog activation. The cloud
-// fixture registers and removes its own catalog rows without altering public templates.
+// Native acceptance-only descriptor: no public catalog or default activation.
+// Cloud fixtures create published Basic through the dashboard session endpoint.
 export const SOURCE_ONLY_ACCEPTANCE_VERSION_ID =
   "01995b6f-0000-7000-8000-000000000005";
 export const SOURCE_ONLY_ACCEPTANCE_REF =

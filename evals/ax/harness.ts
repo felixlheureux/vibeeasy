@@ -48,6 +48,7 @@ export class AxHarness {
     client: Client,
     private readonly resetRelease: () => void,
     public readonly observeSourceOnlyRelease: () => void,
+    public readonly setProjectAvailable: (available: boolean) => void,
   ) {
     this.runtime = runtime;
     this.metrics = metrics;
@@ -62,6 +63,7 @@ export class AxHarness {
     const runtime = new FixtureWorkspaceRuntime(initialFiles);
     const metrics = new MetricCollector();
 
+    let projectAvailable = true;
     const mockProjects = {
       getAuthorizedProject: async (
         _principal: Principal,
@@ -96,34 +98,38 @@ export class AxHarness {
         last_activity_at: "2026-01-01T00:00:00.000Z",
       }),
       list: async () => ({
-        projects: [
-          {
-            database_enabled: true,
-            id: FIXTURE_PROJECT_ID,
-            object: "project" as const,
-            name: "Fixture Project",
-            slug: "fixture-project",
-            created_at: "2026-01-01T00:00:00.000Z",
-            updated_at: "2026-01-01T00:00:00.000Z",
-            last_activity_at: "2026-01-01T00:00:00.000Z",
-          },
-        ],
+        projects: projectAvailable
+          ? [
+              {
+                database_enabled: true,
+                id: FIXTURE_PROJECT_ID,
+                object: "project" as const,
+                name: "Fixture Project",
+                slug: "fixture-project",
+                created_at: "2026-01-01T00:00:00.000Z",
+                updated_at: "2026-01-01T00:00:00.000Z",
+                last_activity_at: "2026-01-01T00:00:00.000Z",
+              },
+            ]
+          : [],
         has_more: false,
         next_cursor: null,
       }),
       search: async () => ({
-        projects: [
-          {
-            database_enabled: true,
-            id: FIXTURE_PROJECT_ID,
-            object: "project" as const,
-            name: "Fixture Project",
-            slug: "fixture-project",
-            created_at: "2026-01-01T00:00:00.000Z",
-            updated_at: "2026-01-01T00:00:00.000Z",
-            last_activity_at: "2026-01-01T00:00:00.000Z",
-          },
-        ],
+        projects: projectAvailable
+          ? [
+              {
+                database_enabled: true,
+                id: FIXTURE_PROJECT_ID,
+                object: "project" as const,
+                name: "Fixture Project",
+                slug: "fixture-project",
+                created_at: "2026-01-01T00:00:00.000Z",
+                updated_at: "2026-01-01T00:00:00.000Z",
+                last_activity_at: "2026-01-01T00:00:00.000Z",
+              },
+            ]
+          : [],
         has_more: false,
         next_cursor: null,
       }),
@@ -139,16 +145,6 @@ export class AxHarness {
         created_at: "2026-01-01T00:00:00.000Z",
         updated_at: "2026-01-01T00:00:00.000Z",
         last_activity_at: "2026-01-01T00:00:00.000Z",
-      }),
-      create: async (_principal: Principal, input: { name: string }) => ({
-        database_enabled: true,
-        id: FIXTURE_PROJECT_ID,
-        object: "project" as const,
-        name: input.name,
-        slug: input.name.toLowerCase().replace(/\s+/g, "-"),
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        last_activity_at: new Date().toISOString(),
       }),
     };
 
@@ -391,6 +387,7 @@ export class AxHarness {
       client,
       () => {
         release = pendingRelease;
+        projectAvailable = true;
       },
       () => {
         release = {
@@ -406,6 +403,9 @@ export class AxHarness {
                   : "pending",
           })),
         };
+      },
+      (available) => {
+        projectAvailable = available;
       },
     );
   }

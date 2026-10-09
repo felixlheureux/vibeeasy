@@ -21,7 +21,7 @@ Do not create a second architectural pattern because it feels shorter locally. I
 Read [`docs/project-vocabulary.md`](docs/project-vocabulary.md) before changing Project-owned behavior.
 
 ```text
-Project = the VibeEasy-owned resource a user/agent creates, selects, edits, previews, deploys, and manages.
+Project = the VibeEasy-owned resource a human creates in the dashboard and humans/agents select, edit, preview, deploy, and manage.
 Application / app = executable/generated software produced or run by a Project.
 ```
 
@@ -131,7 +131,7 @@ VibeEasy Platform
 An agent should be able to:
 
 ```text
-create/select a Project
+discover/select an existing Project
 inspect source
 edit files
 run commands
@@ -686,7 +686,7 @@ Do not weaken a meaningful test just to get green.
 The final product path should prove at least:
 
 ```text
-create/select Project
+human dashboard creation → agent discovery/selection
 selected immutable template/source backup exists
 ensure real Project Sandbox workspace
 hydrate /workspace/project from internal source

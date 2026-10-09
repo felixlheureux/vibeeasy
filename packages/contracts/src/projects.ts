@@ -21,11 +21,6 @@ export const ProjectNameSchema = z
   .min(2, "Project name must be at least 2 characters")
   .max(80, "Project name must be at most 80 characters");
 
-export const IdempotencyKeySchema = z
-  .string()
-  .min(1, "Idempotency key is required")
-  .max(255, "Idempotency key must be at most 255 characters");
-
 export const ProjectResourceSchema = z.object({
   id: z.string(),
   object: z.literal("project"),
@@ -42,26 +37,6 @@ export type ProjectResource = z.infer<typeof ProjectResourceSchema>;
 
 export const ProjectSummarySchema = ProjectResourceSchema;
 export type ProjectSummary = ProjectResource;
-
-export const CreateProjectInputSchema = z.strictObject(
-  {
-    name: ProjectNameSchema,
-    template: z
-      .string()
-      .regex(/^[a-z][a-z0-9-]{0,63}$/)
-      .optional()
-      .describe("Template key; omitted uses app."),
-    idempotency_key: IdempotencyKeySchema.optional().describe(
-      "Optional retry compatibility key; no caller-generated key is required.",
-    ),
-  },
-  {
-    error:
-      "Ownership is automatic. Supply name and optional template/idempotency_key only; omit workspace_id.",
-  },
-);
-
-export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 
 export const ListProjectsInputSchema = z.object({
   cursor: z

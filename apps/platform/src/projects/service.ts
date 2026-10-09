@@ -1,6 +1,5 @@
 import { DEFAULT_QUOTA_POLICY, type ProjectQuota } from "@vibeeasy/config";
 import {
-  type CreateProjectInput,
   DEFAULT_PROJECT_TEMPLATE_KEY,
   decodeProjectsCursor,
   encodeProjectsCursor,
@@ -38,8 +37,11 @@ import { templateSource } from "./templates/registry.js";
 
 export type Actor = Principal;
 
-// Internal application command shared by machine and dashboard adapters.
-export type CreateProjectCommand = CreateProjectInput & {
+// Internal admission command; only the cookie-session dashboard adapter exposes creation.
+export type CreateProjectCommand = {
+  name: string;
+  template?: string;
+  idempotency_key?: string;
   database_enabled?: boolean;
 };
 

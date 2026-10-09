@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ArchiveProjectInputSchema,
-  CreateProjectInputSchema,
+  ControlPanelCreateProjectInputSchema,
   calculateManifestContextCost,
   decodeProjectsCursor,
   EnableProjectDatabaseInputSchema,
@@ -23,9 +23,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 32 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 31 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(32);
+    expect(manifest.length).toBe(31);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -44,7 +44,6 @@ describe("Public contract manifest and schemas", () => {
       "deployments.retry",
       "production.inspect",
       "projects.archive",
-      "projects.create",
       "projects.database.enable",
       "projects.inspect",
       "projects.list",
@@ -88,11 +87,11 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(32);
+    expect(cost.toolCount).toBe(31);
     expect(cost.totalCharacters).toBeGreaterThan(500);
-    expect(cost.totalCharacters).toBeLessThan(7100);
+    expect(cost.totalCharacters).toBeLessThan(6800);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
-    expect(cost.totalEstimatedTokens).toBeLessThan(1775);
+    expect(cost.totalEstimatedTokens).toBeLessThan(1700);
   });
 
   it("accepts only the Project selector for database enablement", () => {
@@ -120,49 +119,51 @@ describe("Public contract manifest and schemas", () => {
     "rejects retired creation selectors (%s) and unknown keys",
     (workspace_id) => {
       expect(
-        CreateProjectInputSchema.safeParse({ name: "My Project", workspace_id })
-          .success,
+        ControlPanelCreateProjectInputSchema.safeParse({
+          name: "My Project",
+          template: "basic",
+          database_enabled: false,
+          workspace_id,
+        }).success,
       ).toBe(false);
       expect(
-        CreateProjectInputSchema.safeParse({
+        ControlPanelCreateProjectInputSchema.safeParse({
           name: "My Project",
+          template: "basic",
+          database_enabled: false,
           user_id: "other",
         }).success,
       ).toBe(false);
     },
   );
 
-  it("validates project schemas correctly", () => {
+  it("validates dashboard admission and existing-Project schemas correctly", () => {
     expect(
-      CreateProjectInputSchema.safeParse({
+      ControlPanelCreateProjectInputSchema.safeParse({
         name: "My Project",
-        idempotency_key: "idem-1",
+        template: "basic",
+        database_enabled: false,
       }).success,
     ).toBe(true);
-
-    // Natural create (name only)
-    expect(
-      CreateProjectInputSchema.safeParse({
+    for (const input of [
+      { name: "My Project" },
+      {
         name: "My Project",
-      }).success,
-    ).toBe(true);
-
-    // Retired ownership selector
-    expect(
-      CreateProjectInputSchema.safeParse({
-        workspace_id: "usr_12345",
+        template: "basic",
+        database_enabled: false,
+        idempotency_key: "retired",
+      },
+      {
         name: "My Project",
-        idempotency_key: "idem-1",
-      }).success,
-    ).toBe(false);
-
-    // Invalid project name (too short)
-    expect(
-      CreateProjectInputSchema.safeParse({
-        name: "a",
-        idempotency_key: "idem-1",
-      }).success,
-    ).toBe(false);
+        template: "basic",
+        database_enabled: false,
+        workspace_id: "wsp_12345",
+      },
+      { name: "a", template: "basic", database_enabled: false },
+    ])
+      expect(
+        ControlPanelCreateProjectInputSchema.safeParse(input).success,
+      ).toBe(false);
 
     // Natural List projects query (no workspace_id)
     expect(ListProjectsInputSchema.safeParse({}).success).toBe(true);
@@ -405,12 +406,9 @@ describe("Public contract manifest and schemas", () => {
   it("enforces Task 65 tool contract invariants across manifest entries", () => {
     const manifest = getPublicContractManifest();
 
-    // 1. projects.create does not coach caller-generated idempotency keys or workspace_id
-    const createTool = manifest.find((t) => t.name === "projects.create");
-    expect(createTool).toBeDefined();
-    expect(createTool?.description).not.toContain("idempotency_key");
-    expect(createTool?.description).not.toContain("workspace_id");
-    expect(createTool?.retry).toBe("durable_intent");
+    expect(manifest.some((tool) => tool.name === "projects.create")).toBe(
+      false,
+    );
 
     // 2. projects.* outputSchemaKeys do not expose workspace_id
     const projectTools = manifest.filter((t) => t.name.startsWith("projects."));

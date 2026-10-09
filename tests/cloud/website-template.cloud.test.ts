@@ -19,6 +19,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { isEdgeAnalyticsScript } from "./providers/edge-analytics.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
@@ -39,7 +40,7 @@ describe("hosted immutable Website starter", () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
     // Reuse read-only source/checkpoint/candidate/D1 assertions; no temporary catalog.
-    const inspection = new OptionalDatabaseFixture(release, runId);
+    const inspection = new OptionalDatabaseFixture(release);
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,
       runId,
@@ -89,10 +90,14 @@ describe("hosted immutable Website starter", () => {
       const client = world.client;
       creationUnknown = true;
       const resource = ProjectResourceSchema.parse(
-        await client.callTool("projects.create", {
-          name: `Website ${runId}`,
-          template: "website",
-        }),
+        await createDashboardProject(
+          config.platformUrl,
+          oauth.identity().sessionCookie,
+          {
+            name: `Website ${runId}`,
+            template: "website",
+          },
+        ),
       );
       const project = {
         id: resource.id,

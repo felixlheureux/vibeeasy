@@ -128,7 +128,7 @@ describe("real-cloud auth and platform worker boundary", () => {
       // 5. Connect MCP client to Platform Worker using Auth Worker-minted access token
       const tools = await world.client.listTools();
       expect(tools.length).toBeGreaterThan(0);
-      expect(tools.some((t) => t.name === "projects.create")).toBe(true);
+      expect(tools.some((t) => t.name === "projects.create")).toBe(false);
 
       const listed = await world.client.callTool("projects.list", {});
       expect(Array.isArray(listed.projects)).toBe(true);

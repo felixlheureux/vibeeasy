@@ -9,6 +9,7 @@ import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
 import { captureRoleIdentityDiagnostic } from "./role-diagnostics.js";
 
@@ -50,11 +51,15 @@ describe("real-cloud Project development DB recovery", () => {
           expect((await client.listTools()).map((tool) => tool.name)).toContain(
             "workspace.exec",
           );
-          const created = await client.callTool("projects.create", {
-            // Supported Basic; the explicit observation/recovery application is authored below.
-            template: "basic",
-            name: `D1 recovery ${runId}`,
-          });
+          const created = await createDashboardProject(
+            config.platformUrl,
+            oauth.identity().sessionCookie,
+            {
+              // Supported Basic; the explicit observation/recovery application is authored below.
+              template: "basic",
+              name: `D1 recovery ${runId}`,
+            },
+          );
           const projectId = field(created, "id");
           world.projectId = parseId("project", projectId);
           await prepareBasicTestApplication(client, projectId);

@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
   ArchiveProjectInputSchema,
-  CreateProjectInputSchema,
   EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
@@ -37,7 +36,6 @@ export function registerProjectsMcpTools(
     | "list"
     | "search"
     | "get"
-    | "create"
     | "rename"
     | "archive"
     | "reopen"
@@ -125,31 +123,6 @@ export function registerProjectsMcpTools(
       summary: (project) =>
         modelRows(
           `Project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
-          [],
-          "Inspect the Project for full metadata.",
-        ),
-    },
-  );
-
-  registerVibeEasyTool(
-    server,
-    run,
-    {
-      name: "projects.create",
-      description:
-        "Create for explicit build intent with name; ownership automatic, app default. Same normalized name may recover existing intent; no idempotency key required.",
-      scope: "projects:write",
-      inputSchema: CreateProjectInputSchema,
-      outputSchema: ProjectResourceSchema,
-      consequence: "DURABLE_DEVELOPMENT_WRITE",
-      retry: "durable_intent",
-      bounded: false,
-    },
-    (input) => projects.create(actor, input),
-    {
-      summary: (project) =>
-        modelRows(
-          `Created project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
           [],
           "Inspect the Project for full metadata.",
         ),

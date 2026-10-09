@@ -437,7 +437,7 @@ The real-cloud harness is explicit and opt-in under `tests/cloud/` / the current
 The golden journey is Project-native:
 
 ```text
-create/select Project
+human dashboard creation → agent discovery/selection
 immutable selected template/source backup
 real Project Sandbox workspace
 hydrate /workspace/project
@@ -548,7 +548,7 @@ modes = ["default", "autoEdit"]
 
 [[rule]]
 mcpName = "your-vibeeasy-server"
-toolName = ["projects.create", "projects.rename", "projects.archive", "projects.reopen"]
+toolName = ["projects.rename", "projects.archive", "projects.reopen"]
 decision = "ask_user"
 priority = 300
 modes = ["default", "autoEdit"]
@@ -556,7 +556,7 @@ modes = ["default", "autoEdit"]
 
 These are static tool rules across authorized Projects, not a persisted per-Project approval state. Higher-priority user rules and administrator policy may override them. Plan mode retains its own policy; noninteractive `ask_user` denies the call. Use the user policy directory: current Gemini documentation reports workspace policy loading disabled. Keep whole-server trust and yolo disabled, and review existing “always allow” rules if lifecycle calls no longer prompt. Restart the CLI and inspect `/mcp` discovery after changes.
 
-Verify with explicit new-build intent: create prompts once under the configured host policy; the approved source/edit/exec/browser loop then proceeds. `browser.open` prepares preview itself; call `workspace.ensure` separately only when a preview URL/runtime is independently needed. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
+Verify with explicit new-build intent: the agent directs the human to dashboard Project creation, then discovers/selects the resulting Project and proceeds through the requested source/edit/exec/browser loop. `browser.open` prepares preview itself; call `workspace.ensure` separately only when a preview URL/runtime is independently needed. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
 
 ## Local LLM MCP acceptance
 
@@ -777,7 +777,8 @@ application build compute receives neither. The current bounded queue scenario
 requires the beta concurrency budget of one. Production environment coordinates
 are excluded.
 
-The fixture creates two Projects through public MCP and a disposable, receipt-owned
+The fixture creates two Projects through the cookie-session dashboard endpoint,
+then develops them through public MCP, and creates a disposable, receipt-owned
 build-control Worker. A Vite build plugin holds real build compute until a control
 condition changes; it does not emulate the Workflow queue with a local semaphore.
 Public explicit checkpoints trigger releases. A private maintenance RPC additionally
@@ -1265,3 +1266,13 @@ creation replay, Open Project/Guide navigation and empty/populated New Project
 entry points. Chromium checks the handoff and refreshed generic prompt across the
 same four-starter, width and theme matrix, with keyboard copy and reflow. These
 HTTP fixtures prove presentation only; integrated hosted cutover remains Task 302.
+
+## Project creation fixture boundary
+
+Cloud development journeys create owned Projects through the real cookie-session
+`POST /v1/control-panel/projects` path, separately from their bearer MCP developer
+client. They retain exact ownership receipts and inspect unknown admission outcomes
+before cleanup or replay. The optional-database journey starts from published Basic
+and authors its observation endpoint through ordinary workspace operations; it does
+not register a private machine-only template. Modern and legacy wire tests prove
+stale creation calls fail and existing-Project development remains available.

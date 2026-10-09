@@ -20,6 +20,7 @@ import { CloudAcceptanceWorld } from "./fixtures.js";
 import { observeGame, play, start, state } from "./game-browser.js";
 import { CloudMcpClient } from "./mcp.js";
 import { CloudOAuthFlow } from "./oauth.js";
+import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
 import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
@@ -36,7 +37,7 @@ describe("hosted immutable Game starter", () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
     // Reuse read-only source/checkpoint/candidate/D1 assertions; no temporary catalog.
-    const inspection = new OptionalDatabaseFixture(release, runId);
+    const inspection = new OptionalDatabaseFixture(release);
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,
       runId,
@@ -86,10 +87,14 @@ describe("hosted immutable Game starter", () => {
       const client = world.client;
       creationUnknown = true;
       const resource = ProjectResourceSchema.parse(
-        await client.callTool("projects.create", {
-          name: `Game ${runId}`,
-          template: "game",
-        }),
+        await createDashboardProject(
+          config.platformUrl,
+          oauth.identity().sessionCookie,
+          {
+            name: `Game ${runId}`,
+            template: "game",
+          },
+        ),
       );
       const project = {
         id: resource.id,

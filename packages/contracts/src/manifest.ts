@@ -90,33 +90,6 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     ],
   },
   {
-    name: "projects.create",
-    description:
-      "Create for explicit build intent with name; ownership automatic, app default. Same normalized name may recover existing intent; no idempotency key required.",
-    scope: "projects:write",
-    consequence: "DURABLE_DEVELOPMENT_WRITE",
-    retry: "durable_intent",
-    bounded: false,
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: true,
-    },
-    inputSchemaKeys: ["name", "template", "idempotency_key"],
-    outputSchemaKeys: [
-      "id",
-      "object",
-      "name",
-      "slug",
-      "database_enabled",
-      "created_at",
-      "updated_at",
-      "last_activity_at",
-      "archived_at",
-    ],
-  },
-  {
     name: "projects.database.enable",
     description:
       "Enable before adding canonical DB source to a database-disabled Project. Changes capability only; no source edits or Live DB creation. If docs/database.md exists, read it before adding DB config/schema/migrations with workspace tools; the first DB-using release creates the Live DB.",
