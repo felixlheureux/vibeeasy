@@ -1,0 +1,7 @@
+minimumReleaseAge: 60
+overrides:
+  '@astrojs/cloudflare>@cloudflare/vite-plugin': 1.57.0
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true

@@ -1,0 +1,21 @@
+---
+import { Image } from "astro:assets";
+import landscape from "../assets/landscape.png";
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Fieldwork — Room for good ideas" description="A quiet space for thoughtful work, fresh perspectives and ideas worth sharing.">
+  <section class="content-width intro" aria-labelledby="welcome">
+    <p class="eyebrow">An independent space</p>
+    <h1 id="welcome">Room for<br /><em>good ideas.</em></h1>
+    <p class="lead">Thoughtful work starts with a little space. To notice, to explore, and to make something that matters.</p>
+    <a class="text-link" href="/about/">Meet Fieldwork <span aria-hidden="true">↗</span></a>
+  </section>
+  <figure class="content-width landscape">
+    <Image src={landscape} alt="An abstract sun above layered green and terracotta hills" widths={[480, 800, 1200]} sizes="(max-width: 1200px) 92vw, 1120px" loading="lazy" />
+    <figcaption>A new perspective, a little closer to home.</figcaption>
+  </figure>
+  <section class="content-width note-grid" aria-labelledby="approach">
+    <h2 id="approach">Small beginnings.<br />Meaningful possibilities.</h2>
+    <div><p>Every idea deserves a clear place to start. This one is ours: a few words, an open door, and a curiosity about what comes next.</p><p>Take a look around. Make yourself at home.</p><a class="text-link" href="/contact/">Say hello <span aria-hidden="true">↗</span></a></div>
+  </section>
+</SiteLayout>

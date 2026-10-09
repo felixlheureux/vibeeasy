@@ -1,0 +1,13 @@
+---
+const links = [
+  { href: "/", label: "Home" },
+  { href: "/about/", label: "About" },
+  { href: "/contact/", label: "Contact" },
+];
+---
+<header class="site-header content-width">
+  <a class="wordmark" href="/" aria-label="Fieldwork home"><span aria-hidden="true">◒</span> Fieldwork</a>
+  <nav aria-label="Main navigation">
+    <ul>{links.map(({ href, label }) => <li><a href={href} aria-current={Astro.url.pathname === href ? "page" : undefined}>{label}</a></li>)}</ul>
+  </nav>
+</header>

@@ -403,3 +403,30 @@ Builds execute the trusted framework binary with an immutable config validator,
 never arbitrary package scripts, and frozen installation disables hooks.
 The [retained fixture](../tests/fixtures/astro-cloudflare/package.json) proves
 static assets and an on-demand health endpoint through the same artifact shape.
+
+## Website authoring source
+
+[`templates/website`](../templates/website) is a standalone static-first Astro 6
+source package. It is not yet a public catalog selection. Astro 6.4.8 and
+Cloudflare adapter 13.7.0 match the supported exact-source deployment build profile.
+Ordinary pages prerender; `/health` is the sole on-demand JSON endpoint. No React,
+Hono, authentication, D1 or Drizzle source is bundled. Tailwind v4 semantic tokens,
+script-free navigation and local compile-time Astro Image output form a replaceable
+public website foundation. Images and unused sessions require no production
+Images/KV binding.
+
+SiteLayout owns the document language/shell and Seo owns explicit per-page title,
+description, canonical and social metadata. Only the platform's build-time
+`VIBEEASY_PUBLIC_URL` supplies Astro.site. The official sitemap and prerendered
+robots endpoint use that same origin. Without it, canonical/absolute social URLs
+and sitemap are omitted, pages use noindex/nofollow and robots disallows crawling.
+These hints do not replace private Working authorization. There is no invented
+structured data or pretend contact form. Future persisted forms follow the
+[twelve-section database recipe](../templates/website/docs/database.md), using
+server-only on-demand Astro endpoints and direct `cloudflare:workers` environment
+imports. Database enablement does not modify source or provision Live D1.
+
+The package owns an independent frozen lockfile and `pnpm check`: Astro/type
+validation, Node tests of actual isolated static builds/local workerd health,
+and production build. Development uses strict port 5173 and Astro HMR. Published
+catalog and hosted Working/Live/SEO proof remain a separate acceptance task.

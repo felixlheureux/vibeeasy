@@ -70,3 +70,6 @@ vibeeasy-development-account.txt
 
 # Turbo logs, run summaries and task cache
 .turbo/
+
+# Astro generated route/types metadata
+.astro/

@@ -676,3 +676,12 @@ inspection rather than mutation replay. Hosted success is separate from local
 Worker/D1 and native offline bootstrap evidence. Task 350's old development
 Project/resource cleanup was explicitly authorized; it does not authorize broad
 resets during later acceptance.
+
+## Website authoring
+
+`corepack pnpm --filter vibeeasy-website check` validates the standalone Astro
+Website source (types, isolated build/local workerd proofs and production build).
+`corepack pnpm --filter vibeeasy-website dev --host 0.0.0.0 --port 5173` starts
+Astro with a strict port. The authoring source is not yet published in the catalog.
+Its README documents standalone frozen installation and the optional build-only
+public URL; no hosted credential or database is needed.

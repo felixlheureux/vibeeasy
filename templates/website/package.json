@@ -1,0 +1,31 @@
+{
+  "name": "vibeeasy-website",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0 --port 5173",
+    "build": "astro build",
+    "typecheck": "astro check",
+    "test": "node --test tests/node/*.test.mjs",
+    "check": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm build"
+  },
+  "dependencies": {
+    "astro": "6.4.8",
+    "@astrojs/cloudflare": "13.7.0",
+    "@astrojs/sitemap": "3.7.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.10",
+    "@cloudflare/workers-types": "5.20260921.1",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "24.13.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3",
+    "wrangler": "4.147.0"
+  }
+}

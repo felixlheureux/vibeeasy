@@ -124,7 +124,13 @@
       "templates/app/package.json",
       "templates/app/tsconfig.json",
       "templates/app/components.json",
-      "templates/app/wrangler.jsonc"
+      "templates/app/wrangler.jsonc",
+      "templates/website/tests/**",
+      "templates/website/*.mjs",
+      "templates/website/*.json",
+      "templates/website/wrangler.jsonc",
+      "templates/website/src/**/*.ts",
+      "templates/website/src/**/*.css"
     ]
   },
   "formatter": {

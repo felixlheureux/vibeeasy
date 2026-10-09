@@ -50,7 +50,7 @@ When investigating a failure, read [debugging.md](debugging.md) before editing o
 | [`../README.md`](../README.md) | Human-facing repository overview and quick start |
 
 `templates/app` owns current published generated/customer application conventions;
-`templates/basic` owns the lightweight Basic authoring source; `templates/starter` retains historical source; the Platform template registry retains immutable bundled versions used by Project bootstrap. `packages/db` migrations are the executable source of truth for the database schema. Tests are evidence for implemented behavior.
+`templates/basic` owns the lightweight Basic authoring source; `templates/website` owns the static-first Website authoring source (not yet catalog-published); `templates/starter` retains historical source; the Platform template registry retains immutable bundled versions used by Project bootstrap. `packages/db` migrations are the executable source of truth for the database schema. Tests are evidence for implemented behavior.
 
 If active documentation and code disagree, treat that as **documentation drift**, not permission to pick whichever version is convenient. Determine the intended contract from the current task + `AGENTS.md`, then reconcile code, tests, and docs in the same change.
 

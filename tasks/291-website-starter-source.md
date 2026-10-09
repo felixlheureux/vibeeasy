@@ -1,6 +1,6 @@
 # Task 291 — Website Starter Source
 
-**Status:** Queued — execute after Tasks 289–290.
+**Status:** Complete — 2026-10-08. Standalone source and fresh deterministic gate passed; catalog/hosted acceptance remains Task 292.
 **Priority:** P0
 **Parent:** [286 — Basic, Website, and Game Starter Expansion Plan](286-starter-family-expansion-plan.md)
 **Depends on:** optional DB foundation, App authentication Tasks 303–310, [311 — Database Capability Recipe Standard](311-database-capability-recipe-standard.md), Astro build profile, and canonical public site-origin build coordinate.
@@ -263,20 +263,20 @@ testing/check
 AGENTS stays short and tells agents to preserve static-first behavior unless a feature actually needs on-demand/client JS.
 
 ## Acceptance criteria
-- [ ] templates/website is a complete standalone Astro package;
-- [ ] ordinary pages are prerendered/static-first;
-- [ ] Cloudflare on-demand /health seam works;
-- [ ] no React/shadcn/Hono/D1/Drizzle baseline dependencies;
-- [ ] canonical/OG/social metadata has one owner;
-- [ ] production canonical/sitemap consume trusted VIBEEASY_PUBLIC_URL;
-- [ ] robots/favicon/replaceable OG asset exist;
-- [ ] local image pipeline follows current Astro guidance;
-- [ ] no fake form/persistence exists;
-- [ ] `docs/database.md` conforms to Task 311 exactly for Astro/Cloudflare;
-- [ ] AGENTS.md contains the short Task-311 Database capability section;
-- [ ] README links to `docs/database.md` for future persisted forms;
-- [ ] pnpm check passes standalone;
-- [ ] root deterministic gate passes.
+- [x] templates/website is a complete standalone Astro package;
+- [x] ordinary pages are prerendered/static-first;
+- [x] Cloudflare on-demand /health seam works;
+- [x] no React/shadcn/Hono/D1/Drizzle baseline dependencies;
+- [x] canonical/OG/social metadata has one owner;
+- [x] production canonical/sitemap consume trusted VIBEEASY_PUBLIC_URL;
+- [x] robots/favicon/replaceable OG asset exist;
+- [x] local image pipeline follows current Astro guidance;
+- [x] no fake form/persistence exists;
+- [x] `docs/database.md` conforms to Task 311 exactly for Astro/Cloudflare;
+- [x] AGENTS.md contains the short Task-311 Database capability section;
+- [x] README links to `docs/database.md` for future persisted forms;
+- [x] pnpm check passes standalone;
+- [x] root deterministic gate passes.
 
 ## Stop condition
 Stop when Website source is independently production-buildable through the supported Astro profile. Do not add public template catalog entry yet.
@@ -312,3 +312,117 @@ Deviations:
 ## Conditional optional authentication documentation (Task 321)
 
 If and only if Task 320 was explicitly approved and implemented **before authoring this starter**, require the auth-less starter's `docs/auth.md` to conform to [Task 321](321-authentication-capability-recipe-standard.md), add its short `AGENTS.md` Authentication capability pointer and a single README link. The recipe is documentation for *opt-in integration by agents*, not Better Auth libraries/UI/DB/schema in default source. Source and Project accounts_enabled remain off. Existing `docs/database.md` remains mandatory. If Task 320 remains blocked or unsupported, do not claim Accounts can be enabled, and do not ship a misleading actionable auth guide. No extra starter implementation or standalone auth acceptance is added to this task; Task 322 owns integration proof.
+
+## Execution record — 2026-10-08
+
+Docs impact: app-standard.md, README.md, testing.md, local-development.md and
+standalone Website README/AGENTS/database recipe; source authoring only, no catalog
+or public API change. PostgreSQL capability state and platform checkpoint/deployment
+remain authoritative. This source adds no stateful mutation, retry or provider
+resource. Source and endpoint inputs remain untrusted; tests own bounded build
+output, temporary directories and disposable local runtimes.
+
+Research: checked official Astro 6 configuration, on-demand, Cloudflare, sitemap,
+images and Tailwind docs, pinned Astro 6.4.8 release, adapter changelog and installed
+13.7.0 source. Retain the supported build profile's 6.4.8/13.7.0 rather than newer
+adapter generations. Registry confirmed sitemap 3.7.4/check 0.9.10. Compile images
+use build-time transforms and runtime passthrough; explicit memory session driver
+avoids unused KV. Sitemap needs a public site coordinate; omit it entirely when
+absent. Port behavior uses Vite strictPort through Astro's Vite config.
+
+Focused first failure: Astro check passed (13 files, zero diagnostics); Node test
+could not load Miniflare from the lexical Wrangler symlink path. Corrected to the
+real package path. Actual isolated builds then proved HTML/SEO/images, but the
+binding assertion rejected Wrangler's empty arrays/objects. Inspected the exact
+build: d1_databases=[], kv_namespaces=[], vars={}, images absent. Assert zero entries,
+not field absence; no product binding or production behavior change. All temporary
+builds were removed in finally. Sandbox npm DNS/install attempts were stopped;
+network-enabled installs completed. No timeout was changed.
+
+Standalone validation checkpoint: question is whether frozen installation and
+check work outside the monorepo, including its pinned Vite override/build approvals.
+Focused repository tests cannot prove that dependency/config isolation. Target is
+/tmp/vibeeasy-website-standalone.Q5tLMH; no credentials/provider resource; expected
+cost is one package install and two isolated builds/local workerd checks. Resolve
+the independent lockfile with its workspace settings, then frozen install/check.
+Copy back only the independently validated lockfile; remove exact owned directory.
+
+Final gate checkpoint (after focused/standalone proof): question is whether the
+new package, scripts and lockfile preserve all deterministic repository contracts.
+Prior full gates cannot cover this new source/package graph. Run fresh corepack
+pnpm check with default zero-cache policy on the final candidate; local test DBs
+and runtimes remain owned by existing teardown, no hosted provider mutation.
+
+Health boundary diagnosis: built Worker /health returned 500 without ASSETS while
+/health/ returned exact 200 JSON. The synthetic response identified asset fetch,
+not a failed health handler. The global trailingSlash=always diverted the exact
+platform health path. Use trailingSlash=ignore and normalize content canonical
+paths only in Seo. Keep tests for both /health and /health/; no weaker health
+contract, mock, timeout change or production routing patch.
+
+Focused corrected build proof passed 2/2 (Live coordinate and absent coordinate),
+with real built local workerd health and zero entries in DB/KV/Images/vars.
+Standalone frozen install/check passed. Actual local Chromium proved development
+/health JSON, source HMR and restored HMR, 320px reflow without horizontal overflow,
+and About navigation. Reviewed desktop/mobile renders of neutral source-owned
+illustration and responsive navigation. No browser/server or screenshot is retained
+as product source. Strengthened social metadata assertions to match each exact
+attribute/value and explicitly set CI in build-test children.
+
+Local image readiness additionally passed after scrolling its lazy-loaded element:
+actual Astro /_image response decoded at 1120x588. Final authoring build was admitted
+and collected by the unchanged astro-cloudflare-v1 deployment profile. Desktop/mobile
+screenshots, owned Chromium/server, scratch reference/lock copies and exact standalone
+fixture were removed. Clean source check passed with strengthened assertions. No
+catalog entry, hosted rollout, provider resource or optional Accounts recipe was added.
+
+## Completion report — 2026-10-08
+
+- Astro/Cloudflare: exact 6.4.8 / 13.7.0, sitemap 3.7.4, check 0.9.10,
+  Tailwind 4.3.3; standalone override retains Cloudflare Vite plugin 1.57.0.
+- Static/on-demand: Home/About/Contact and robots prerender. Exact `/health`
+  and `/health/` return 200 JSON in actual local workerd; no database requirement.
+- SEO: SiteLayout owns language/document, Seo owns explicit page metadata,
+  canonical/OG/social tags. Public identity uses only VIBEEASY_PUBLIC_URL.
+  Without it, omit canonical/absolute social URLs/sitemap and discourage indexing.
+- Sitemap/robots: official integration uses canonical Live origin; robots is a
+  prerendered endpoint so its discovery URL shares Astro.site. Neutral favicon/OG
+  assets exist. No invented JSON-LD or false contact success.
+- Images: local source-owned 1200x630 illustration, intrinsic dimensions, alt,
+  lazy loading and compiled WebP widths 480/800/1200. No runtime Images/KV binding.
+  Production content baseline has zero client scripts/hydration.
+- Future persistence: all twelve Task-311 guide sections with exact Drizzle pins,
+  local DB config/migration policy, server-only on-demand Astro env.DB access and
+  explicit rejection of obsolete Astro.locals.runtime.env. Short AGENTS section
+  and one README persistence link. Optional Accounts remains unsupported/absent.
+- Standalone: isolated dependency resolution and frozen install/check passed;
+  final source check passed with exact metadata assertions. All previous root
+  lockfile importers/packages/snapshots/settings were compared and preserved.
+- Local Chromium: actual strict-port dev startup, health, edit/restored HMR,
+  image decoding, 320px reflow and navigation passed. Unchanged deployment profile
+  admitted and collected the final authoring output.
+- Root gate: fresh corepack pnpm check passed **31/31 tasks, zero cached** in
+  2m59.596s, including the Website's two actual-build/local-workerd cases,
+  retained starter/runtime/PostgreSQL proofs and static/docs/config checks.
+- Provider tests: not executed; this source-only task authorizes no catalog or
+  hosted rollout. Task 292 owns public catalog and hosted SEO/Working/Live proof.
+- Deviations: Node's built-in runner is the smallest appropriate test tool;
+  robots.txt is generated as a static asset instead of a hard-coded public file.
+  These follow the task's supported-tooling/origin requirements.
+- Debug residues: removed. Owned standalone directory, Chromium, Astro server,
+  screenshots and scratch copies were removed; tests disposed local workerd and
+  temporary builds. Redacted failure evidence remains only in this task. Normal
+  ignored dependency/build/type outputs are development outputs, not debug probes.
+
+Research references: [Astro 6 configuration](https://v6.docs.astro.build/en/reference/configuration-reference/),
+[on-demand routes](https://v6.docs.astro.build/en/guides/on-demand-rendering/),
+[Cloudflare adapter/migration](https://v6.docs.astro.build/en/guides/integrations-guide/cloudflare/),
+[official sitemap](https://v6.docs.astro.build/en/guides/integrations-guide/sitemap/),
+[images](https://v6.docs.astro.build/en/guides/images/),
+[Tailwind](https://v6.docs.astro.build/en/guides/styling/#tailwind),
+[pinned Astro release](https://github.com/withastro/astro/releases/tag/astro%406.4.8).
+Documented upstream mechanisms were checked against installed pinned adapter
+source, independently installed standalone output and observed local workerd/browser
+behavior. Hosted behavior is not claimed.
+
+Next executable: [Task 292](292-website-template-catalog-acceptance.md).
