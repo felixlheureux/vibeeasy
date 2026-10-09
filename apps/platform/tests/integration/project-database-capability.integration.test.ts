@@ -96,6 +96,7 @@ it("upgrades historical Projects and copies immutable template capability once t
     ).toEqual([
       ["app", "1", true],
       ["basic", "1", false],
+      ["game", "1", false],
       ["starter", "1", true],
       ["starter", "2", true],
       ["website", "1", false],

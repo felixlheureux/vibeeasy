@@ -18,6 +18,8 @@ import {
   SourceBackupRecordSchema,
 } from "../../../src/development-source-backups/record.js";
 import {
+  GAME_SOURCE_REF,
+  GAME_VERSION_ID,
   STARTER_SOURCE_REF,
   STARTER_VERSION_ID,
   templateSource,
@@ -28,6 +30,7 @@ it.each([
   { profile: "vite", databaseRequired: true },
   { profile: "vite", databaseRequired: false },
   { profile: "astro", databaseRequired: false },
+  { profile: "game", databaseRequired: false },
 ])(
   "restores an exact real backup, builds offline with $profile and DB applicability $databaseRequired and recovers after eviction",
   async ({ profile, databaseRequired }) => {
@@ -42,7 +45,12 @@ it.each([
               (env as unknown as { ASTRO_BUILD_FIXTURE: string })
                 .ASTRO_BUILD_FIXTURE,
             )
-          : { ...templateSource(STARTER_VERSION_ID, STARTER_SOURCE_REF).files };
+          : {
+              ...templateSource(
+                profile === "game" ? GAME_VERSION_ID : STARTER_VERSION_ID,
+                profile === "game" ? GAME_SOURCE_REF : STARTER_SOURCE_REF,
+              ).files,
+            };
       if (profile === "astro") {
         const pkg = JSON.parse(files["package.json"] ?? "{}");
         pkg.scripts.preinstall =

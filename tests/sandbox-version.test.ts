@@ -27,7 +27,7 @@ describe("sandbox version parity and container bootstrap compatibility", () => {
   it("rejects either runtime image losing immutable Website dependency prefetch", () => {
     for (const name of ["Dockerfile", "Builds.Dockerfile"] as const) {
       const content = readFileSync(new URL(`../apps/platform/${name}`, import.meta.url), "utf8");
-      for (const input of ["COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json", "node /tmp/prefetch-app.mjs /tmp/website-v1.json"]) {
+      for (const input of ["COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json", "node /tmp/prefetch-app.mjs /tmp/website-v1.json", "COPY apps/platform/src/projects/templates/game-v1.json /tmp/game-v1.json", "node /tmp/prefetch-app.mjs /tmp/game-v1.json"]) {
         const changed = content.replace(input, "true");
         const result = checkSandboxVersionParity(name === "Dockerfile" ? { dockerfileContent: changed } : { buildsDockerfileContent: changed });
         expect(result.ok).toBe(false);

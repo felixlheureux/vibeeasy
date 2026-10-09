@@ -438,7 +438,7 @@ recovery, canonical Live SEO and no-D1 proof live in
 
 [`templates/game`](../templates/game) is standalone Phaser 4.2.1/TypeScript
 source using the existing Vite/Cloudflare profile and a DB-less Hono Worker.
-It is ready for catalog promotion; it has no public catalog entry yet. The
+Explicit `game` creation selects immutable Game v1 with database and Accounts disabled. The
 four-scene collect/dodge sample uses local generated textures and scene-local
 Arcade Physics. Pure rules/input remain testable outside scene glue. Keyboard
 arrows/WASD and simultaneous pointer buttons share normalized actions;
@@ -454,5 +454,5 @@ leaderboard/cloud-save persistence follows the
 [twelve-section Game database recipe](../templates/game/docs/database.md),
 with DB access through validated Worker endpoints rather than canvas code.
 The package owns a standalone frozen lockfile and `pnpm check` (types, pure
-rules/input, real local workerd tests and production build). Hosted catalog,
-Working/Live routing and recovery are the subsequent acceptance task.
+rules/input, real local workerd tests and production build). Hosted Working/Live gameplay, HMR, source-only recovery and no-D1 proof use
+[`game-template.cloud.test.ts`](../tests/cloud/game-template.cloud.test.ts).

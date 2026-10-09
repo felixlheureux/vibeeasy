@@ -262,7 +262,7 @@ timestamps. Enablement never provisions a database, wakes compute, edits source,
 checkpoints or releases. The first released checkpoint that actually uses DB
 lazily creates the persistent Live database.
 
-Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1, Basic v1, Website v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app`, `templates/basic`, `templates/website` or `templates/starter` cannot silently change an existing version. Text manifests and explicitly base64-encoded binary assets share the same exact Git identity and leased staging/promotion path. PostgreSQL has no legacy repository/source-repository metadata.
+Template versions reference immutable platform-owned source descriptors. The explicit registry bundles App v1, Basic v1, Website v1, Game v1 and retained starter v1/v2 file manifests and deterministic initial Git revisions; future versions require new retained artifacts. Editing `templates/app`, `templates/basic`, `templates/website`, `templates/game` or `templates/starter` cannot silently change an existing version. Text manifests and explicitly base64-encoded binary assets share the same exact Git identity and leased staging/promotion path. PostgreSQL has no legacy repository/source-repository metadata.
 
 The registry also retains a source-only acceptance artifact derived from starter
 v1. It has no ordinary catalog row or migration/default activation. The explicit

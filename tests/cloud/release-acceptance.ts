@@ -1,4 +1,4 @@
-import { ErrorCodeSchema } from "@vibeeasy/contracts";
+import { ErrorCodeSchema, formatDeploymentId } from "@vibeeasy/contracts";
 import { expect } from "vitest";
 import type { CloudAcceptanceWorld } from "./fixtures.js";
 import type { OptionalDatabaseFixture } from "./providers/optional-database.js";
@@ -11,7 +11,7 @@ export function failureEvidence(error: unknown) {
     (value) => ErrorCodeSchema.safeParse(value).success,
   );
   const location = error.stack?.match(
-    /(?:optional-database|app-authentication|basic-template|website-template)\.cloud\.test\.ts:\d+:\d+/,
+    /(?:optional-database|app-authentication|basic-template|website-template|game-template)\.cloud\.test\.ts:\d+:\d+/,
   )?.[0];
   const providerRead =
     /^PROVIDER_ASSERTION: GET (transport outcome unknown|HTTP [0-9]{3})$/.test(
@@ -57,13 +57,10 @@ export async function cleanupAcceptance(
     }
   };
   await attempt(() => world.browser.close());
-  await attempt(async () => {
-    await world.client?.close();
-  });
   for (const project of projects)
     await attempt(async () => {
       const inventory = await release.inventory(project.internalId);
-      for (const deployment of inventory.releases)
+      for (const deployment of inventory.releases) {
         await expect
           .poll(
             async () =>
@@ -71,9 +68,24 @@ export async function cleanupAcceptance(
             { timeout: releaseMs, interval: 1000 },
           )
           .toMatch(/^(complete|errored|terminated|absent)$/);
+        // A terminal Workflow can leave an unknown provider outcome. Keep the
+        // authenticated fixture client alive for canonical inspect-first
+        // cancellation; never rewrite status or replay the failed phase.
+        if (
+          world.client &&
+          ["building", "deploying", "reconciling"].includes(deployment.status)
+        )
+          await world.client.callTool("deployments.cancel", {
+            project_id: project.id,
+            deployment_id: formatDeploymentId(deployment.id),
+          });
+      }
       await world.cloudflare.cleanup(project.internalId);
       await world.postgres.cleanup({ projectId: project.internalId });
     });
+  await attempt(async () => {
+    await world.client?.close();
+  });
   if (creationUnknown)
     failures.push(
       new Error("CLEANUP: Project creation unknown; owner retained"),

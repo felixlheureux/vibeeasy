@@ -35,7 +35,9 @@ New Projects default to retained App v1 with Better Auth Accounts and user-owned
 Notes. Ordinary signup is application-owned; Working and Live users and sessions
 are separate from each other and from VibeEasy login. Explicit `basic` selection
 provides a lightweight interactive React/Vite/Hono starter without database or
-authentication. Shared persistence can be added later through Project database
+authentication. Explicit `website` selects the static-first Astro starter and
+`game` selects the Phaser collect/dodge starter, also without database or Accounts.
+Shared persistence can be added later through Project database
 enablement and the included source integration guide.
 
 ## Agent onboarding

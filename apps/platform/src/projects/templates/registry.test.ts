@@ -7,6 +7,9 @@ import {
   BASIC_INITIAL_SHA,
   BASIC_SOURCE_REF,
   BASIC_VERSION_ID,
+  GAME_INITIAL_SHA,
+  GAME_SOURCE_REF,
+  GAME_VERSION_ID,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_SHA,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
@@ -57,6 +60,49 @@ describe("immutable bundled template source", () => {
       [BASIC_VERSION_ID, WEBSITE_SOURCE_REF],
       [WEBSITE_VERSION_ID, null],
       ["missing", WEBSITE_SOURCE_REF],
+    ])
+      expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
+        expect.objectContaining({ code: "project.provisioning" }),
+      );
+  });
+  it("retains exact standalone Game v1 and rejects mismatched selectors", () => {
+    const { files, initialSha } = templateSource(
+      GAME_VERSION_ID,
+      GAME_SOURCE_REF,
+    );
+    expect(
+      `game/1/sha256:${createHash("sha256").update(JSON.stringify(files)).digest("hex")}`,
+    ).toBe(GAME_SOURCE_REF);
+    expect(initialSha).toBe(GAME_INITIAL_SHA);
+    expect(JSON.parse(files["wrangler.jsonc"] ?? "").compatibility_date).toBe(
+      "2026-09-18",
+    );
+    expect(Object.isFrozen(files)).toBe(true);
+    for (const path of [
+      ".gitignore",
+      "README.md",
+      "AGENTS.md",
+      "docs/database.md",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "tests/worker/server.runtime.test.ts",
+      "src/game/scenes/GameScene.ts",
+    ])
+      expect(files).toHaveProperty(path);
+    expect(JSON.parse(files["wrangler.jsonc"] ?? "")).not.toHaveProperty(
+      "d1_databases",
+    );
+    expect(
+      Object.keys(files).some((path) => path.startsWith("migrations/")),
+    ).toBe(false);
+    expect(files["AGENTS.md"]).toContain("## Database capability");
+    expect(files["README.md"]).toContain("docs/database.md");
+    for (const [id, ref] of [
+      [GAME_VERSION_ID, APP_SOURCE_REF],
+      [APP_VERSION_ID, GAME_SOURCE_REF],
+      [GAME_VERSION_ID, null],
+      [GAME_VERSION_ID, "game/2/missing"],
+      ["missing", GAME_SOURCE_REF],
     ])
       expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
         expect.objectContaining({ code: "project.provisioning" }),

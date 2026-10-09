@@ -1216,3 +1216,17 @@ existing Playwright installation, not a generated-Project dependency. It checks
 real Phaser scene start/restart, keyboard and simultaneous touch, resize,
 blur/visibility pause and HMR replacement/cleanup. Hosted catalog, checkpoint
 recovery and Working/Live provider behavior remain separate acceptance.
+
+## Immutable Game acceptance
+
+`tests/cloud/game-template.cloud.test.ts` uses the ordinary catalog, public OAuth/MCP,
+source checkpoint/recovery and release cleanup paths. Root Playwright Chromium
+observes actual Phaser instances via browser-only response instrumentation, with
+keyboard, simultaneous CDP touches, resize, real window-minimize/blur and frozen/active lifecycle and HMR
+teardown assertions. Source and deployment bytes remain unchanged. The native
+Game fixture proves exact offline hydration and DB-less managed Vite startup.
+The existing native deployment-build lane also builds actual retained Game source
+through the shared Vite profile, alongside Vite DB/no-DB and Astro cases. Release
+cleanup keeps OAuth alive through terminal Workflow inspection and canonical
+inspect-first cancellation of an uncertain owned deployment; unresolved provider
+outcomes still block deletion.

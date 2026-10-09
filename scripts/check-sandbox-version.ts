@@ -226,6 +226,8 @@ export function checkSandboxVersionParity(options: CheckOptions = {}) {
     "COPY apps/platform/src/projects/templates/app-v1.json /tmp/app-v1.json",
     "COPY apps/platform/src/projects/templates/basic-v1.json /tmp/basic-v1.json",
     "node /tmp/prefetch-app.mjs /tmp/basic-v1.json",
+    "COPY apps/platform/src/projects/templates/game-v1.json /tmp/game-v1.json",
+    "node /tmp/prefetch-app.mjs /tmp/game-v1.json",
     "COPY apps/platform/src/projects/templates/website-v1.json /tmp/website-v1.json",
     "node /tmp/prefetch-app.mjs /tmp/website-v1.json",
     "COPY apps/platform/image-tooling/prefetch-app.mjs /tmp/prefetch-app.mjs",
