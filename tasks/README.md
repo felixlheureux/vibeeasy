@@ -91,6 +91,7 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 ```text
 302 → 353 → 354 → 355 → 356 → 357 → 358 → 359
 → first-Project experience 361–368 (parent 360)
+→ remaining-view quality 370–382 (parent 369)
 → late Task 37 and its release-blocking findings
 → Sentry 111 → 112 → 113
 → existing test-performance work 323–345
@@ -98,7 +99,7 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 
 Only VibeEasy dashboard/shared human-auth presentation is in scope. Do not copy Sentry colors, create a wide secondary sidebar, invent navigation destinations, switch the UI stack, retheme generated applications or modify runtime/auth contracts. Each task names exact starting owners, limited milestones, failure cases and focused-to-full verification. No new theme/framework service, mandatory Storybook, giant snapshot suite or cloud/reset loop for visual edits. Preserve completed records and current Task-302 behavior; the parent must never be assigned as one implementation epic.
 
-After Task 359, follow parent 360 below. Tasks 361–368 are complete; next is the late Task 37 API audit. The later first-Project request does not expand 354–359 or reopen their completed evidence. Late Task 37 follows Task 368. Planning for later children does not authorize their implementation or deployment.
+After Task 359, follow parent 360 below. Tasks 361–368 are complete. The new human-directed remaining-view work under 369 starts at 370 immediately after 368, before late Task 37. Completed evidence and historical next pointers stay historical; this current queue owns execution. Planning does not implement the views or authorize deployment.
 
 ## First Project to first agent session — immediately after 359
 
@@ -121,15 +122,45 @@ Verified zero-Project default landing
 - [x] [`365-project-destination-creation-handoff.md`](365-project-destination-creation-handoff.md) — **Complete 2026-10-09.** Confirmed create replaces directly into the canonical Project; private account/Project memory, post-commit route recovery and authorized legacy redirects retained. Real local BFF/PostgreSQL creation and Chromium starter matrix passed; fresh gate 32/32 tasks, zero cached, 1,890 tests. Owned cleanup complete. **Next executable: 366.**
 - [x] [`366-concise-project-agent-setup.md`](366-concise-project-agent-setup.md) — **Complete 2026-10-09.** Shared compact native choices/selected connection/exact-public-ID prompt; scoped idea, honest skip/copy/manual fallback and current official guidance. Local Chromium desktop/mobile/light/dark and popup/return passed; fresh gate 32/32 tasks, zero cached, 1,893 tests. Owned cleanup complete. **Next executable: 367.**
 - [x] [`367-project-stage-aware-workspace-experience.md`](367-project-stage-aware-workspace-experience.md) — **Complete 2026-10-09.** Authorized history-aware setup/ordinary workspace, shared parent Query observation and concise headings; active guide focus, exact iframe/no-extra-request and explicit route lifetime retained. Compiled desktop/mobile/light/dark/reflow and fresh gate 32/32 tasks, zero cached, 1,901 tests passed. Owned cleanup complete. **Next executable: 368.**
-- [x] [`368-first-project-experience-acceptance.md`](368-first-project-experience-acceptance.md) — **Complete 2026-10-09.** Integrated real-local session/BFF/create/admitted-history/returning-cold journey, PostgreSQL negatives and compiled Chromium privacy/failure/Form/iframe/reflow proof passed; final visuals inspected against 361 records. Stale explicit-browser assertions and guidance reconciled. Fresh gate 32/32 tasks, zero cached, 1,901 tests; exact owned cleanup complete. **Parent 360 complete; next: late Task 37 API audit.**
+- [x] [`368-first-project-experience-acceptance.md`](368-first-project-experience-acceptance.md) — **Complete 2026-10-09.** Integrated real-local session/BFF/create/admitted-history/returning-cold journey, PostgreSQL negatives and compiled Chromium privacy/failure/Form/iframe/reflow proof passed; final visuals inspected against 361 records. Stale explicit-browser assertions and guidance reconciled. Fresh gate 32/32 tasks, zero cached, 1,901 tests; exact owned cleanup complete. **Parent 360 complete; next executable: 370 under parent 369 below, by subsequent human direction.**
 
-Required review order: **361 → 362 → 363 → 364 → 365 → 366 → 367 → 368**, respecting each child's technical dependencies. Then continue to late Task 37 and its findings, Sentry 111–113, and existing post-Sentry test-performance work. The approved 352–359 semantic theme and compact rail are reused, not replaced.
+Required review order: **361 → 362 → 363 → 364 → 365 → 366 → 367 → 368**, respecting each child's technical dependencies. Then follow 370–382 below before late Task 37 and its findings, Sentry 111–113, and the existing post-Sentry test-performance work. The approved 352–359 semantic theme and compact rail are reused, not replaced.
 
 No new onboarding platform, provider-connection detector, analytics event stream, generic wizard or persisted completion checklist is wanted. The minimal history signal denotes admitted development use, not successful edits or a verified provider connection; legacy uncertainty stays unknown. Creation still causes no compute/provider action. Optional idea text stays in scoped memory, never URL/history/storage/Query/telemetry. Existing session, Form, canonical contracts, unknown-outcome recovery, private preview and Working/Live semantics remain mandatory. Independent unrelated findings from the visual review get scoped follow-ups rather than silently expanding these tasks.
 
+## Remaining platform views — immediately after 368
+
+Human direction on 2026-10-09 extends the approved creation-flow quality to the remaining existing views. [docs/dashboard-view-design.md](../docs/dashboard-view-design.md) owns the researched page targets; [parent 369](369-dashboard-view-quality-plan.md) owns sequencing. This is a presentation/interaction refinement programme, not a new design system or new product functionality. Preserve completed 352–368 and the creation experience the human likes.
+
+- [ ] [`369-dashboard-view-quality-plan.md`](369-dashboard-view-quality-plan.md) — **Parent plan; not executable.** Coordinates all existing-view dispositions, shared design, no-drift rules and final proof.
+- [ ] [`370-remaining-view-review-and-composition-map.md`](370-remaining-view-review-and-composition-map.md) — **First executable after 368.** Reuse valid review evidence; inspect actual remaining routes/states against creation and name precise composition/reuse/proof owners.
+- [ ] [`371-project-library-view-refinement.md`](371-project-library-view-refinement.md) — Unify the real Projects toolbar/table/continuation, improve hierarchy/reflow and preserve scoped filters, cursors and the true-empty redirect.
+- [ ] [`372-working-live-workspace-view-refinement.md`](372-working-live-workspace-view-refinement.md) — Refine the canonical Working/Live canvas and **remove Open full size, not replace it**. Retire dead view-only code; keep a minimal authorized old-URL alias and migrate useful preview/security proof.
+- [ ] [`373-deployments-overview-and-history-refinement.md`](373-deployments-overview-and-history-refinement.md) — Make confirmed Live, distinct next attempt and bounded history immediately understandable, without new actions or fabricated release state.
+- [ ] [`374-deployment-detail-progress-refinement.md`](374-deployment-detail-progress-refinement.md) — Present the real six-step release inspection with clear status/metadata and truthful waiting/failure/reconciliation states.
+- [ ] [`375-database-capability-view-refinement.md`](375-database-capability-view-refinement.md) — Clear permanent-enable setting; unknown/loading/error is not Off, and enabled capability is not evidence of Live storage.
+- [ ] [`376-account-and-appearance-view-refinement.md`](376-account-and-appearance-view-refinement.md) — Polished real read-only identity and compact native Light/Dark/System preview choices, preserving the one theme owner.
+- [ ] [`377-security-settings-view-refinement.md`](377-security-settings-view-refinement.md) — Refine existing password/session groups and outcomes; preserve transient credentials, single submission and unknown-outcome restrictions.
+- [ ] [`378-guide-and-prompt-library-refinement.md`](378-guide-and-prompt-library-refinement.md) — Goal-oriented help and prompt discovery using existing anchors, provider instructions, exact/generic prompt boundaries and copy fallbacks.
+- [ ] [`379-human-authentication-view-refinement.md`](379-human-authentication-view-refinement.md) — Coherent shared human sign-in/signup across actual SPA/native consumers without changing transport, admission or security policy.
+- [ ] [`380-oauth-consent-view-refinement.md`](380-oauth-consent-view-refinement.md) — Clear requester/permissions/destination and equally reachable native Approve/Deny, retaining all unverified/loopback warnings.
+- [ ] [`381-dashboard-recovery-state-refinement.md`](381-dashboard-recovery-state-refinement.md) — Intentional existing loading/read/render/denied/session states and safe recovery, without collapsing failures into empty data or replaying writes.
+- [ ] [`382-dashboard-view-quality-acceptance.md`](382-dashboard-view-quality-acceptance.md) — **Integrated acceptance, not implementation.** Inspected visual/accessibility quality, retained behavior, full-size retirement, clean candidate and final evidence across actual views.
+
+```text
+368 → 370 → 371 → 372 → 373 → 374 → 375 → 376
+→ 377 → 378 → 379 → 380 → 381 → 382
+→ late API audit 37 and release-blocking findings
+→ Sentry 111–113 → existing test-performance work 323–345
+```
+
+**Open full size removal is locked.** No Expand/Fullscreen/icon-only replacement, popup or raw Working URL. Task 372 keeps the useful app canvas in canonical overview; old `/projects/:projectId/app` bookmarks replace to authorized Working without a duplicate viewer or back loop. Earlier full-size preservation statements are superseded only for this deliberate removal; existing preview isolation, frame lifetime, HMR and Live open/copy remain mandatory. Reconcile active descriptions when implementation lands, keeping completed history intact.
+
+No copied Sentry palette, new UI library, generic page/form engine, fake metrics/thumbnails/profile, provider connection detector or additional deployment/account functionality. Reuse semantic tokens and existing components/queries/forms. Every view has a changed/preserved/retired disposition with real inspected states; an unviewed screenshot is not a visual review. Use focused local iterations and required cleaned-candidate acceptance, not a full hosted recovery loop per CSS edit. If unrelated work is already running, preserve it and coordinate the next safe task boundary rather than overwriting another agent.
+
 ## Phase M — Sentry observability and beta release proof
 
-Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-system acceptance 359, first-Project acceptance 368 and late API-audit findings:
+Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-system acceptance 359, first-Project acceptance 368, remaining-view acceptance 382 and late API-audit findings:
 
 1. [ ] [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth/Platform defects and source maps with strict privacy.
 2. [ ] [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — Existing frontend reporting seam and source maps.
@@ -193,7 +224,7 @@ Completed 157–158 remain closed. Publication and observed interoperability are
 
 ## Preserved completed phases and prior queue evidence
 
-The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation, the human-directed post-302 design work and post-359 first-Project experience, and the post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
+The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation, the human-directed post-302 design work and post-359 first-Project experience, the post-368 remaining-view programme, and the post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
 
 | Existing phase/history                                            | Preserved entry point                                                                                                                                                                                                                                                                                    |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
