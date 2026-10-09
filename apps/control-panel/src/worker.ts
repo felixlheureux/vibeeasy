@@ -1,6 +1,7 @@
 import {
   ControlPanelAccountSchema,
   ControlPanelChangePasswordSchema,
+  ControlPanelCreateProjectInputSchema,
   ControlPanelIdentitySchema,
   ControlPanelRevokeOtherSessionsSchema,
   ControlPanelSignInSchema,
@@ -8,6 +9,7 @@ import {
   DeploymentIdSchema,
   EnableProjectDatabaseInputSchema,
   errors,
+  MAX_PROJECT_CREATION_REQUEST_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
   SessionSignOutSchema,
@@ -275,6 +277,46 @@ export async function handleControlPanel(
           ? "auth.outcome_unknown"
           : "auth.unavailable",
       );
+    }
+  }
+  if (incoming.pathname === "/api/projects" && request.method === "POST") {
+    if (!originMatches(request, dashboard))
+      return new Response("Forbidden", { status: 403, headers: noStore });
+    const cookie = request.headers.get("Cookie");
+    if (!cookie) return problem("auth.required");
+    const parsed = ControlPanelCreateProjectInputSchema.safeParse(
+      await credentialBody(request, MAX_PROJECT_CREATION_REQUEST_BYTES).catch(
+        () => null,
+      ),
+    );
+    if (!parsed.success || incoming.search)
+      return problem("request.validation_failed");
+    const headers = new Headers({
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Cookie: cookie,
+      Origin: new URL(env.PLATFORM_URL).origin,
+      "Sec-Fetch-Site": "same-origin",
+    });
+    try {
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(env, "/v1/control-panel/projects", {
+          method: "POST",
+          headers,
+          body: JSON.stringify(parsed.data),
+          signal: request.signal,
+        }),
+      );
+      const responseHeaders = new Headers(noStore);
+      const contentType = result.headers.get("Content-Type");
+      if (contentType) responseHeaders.set("Content-Type", contentType);
+      return new Response(result.body, {
+        status: result.status,
+        headers: responseHeaders,
+      });
+    } catch {
+      // The admission may have committed. Inspect Project list/name before retrying.
+      return problem("auth.outcome_unknown");
     }
   }
   const projectMatch =

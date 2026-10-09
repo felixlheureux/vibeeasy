@@ -152,7 +152,7 @@ describe("dashboard Projects read adapter", () => {
     expect(forwarded?.headers.has("Authorization")).toBe(false);
     expect(forwarded?.headers.has("X-Actor")).toBe(false);
   });
-  it("maps list filters and cursors, rejects malformed selectors and leaves mutations unmapped", async () => {
+  it("maps list filters and cursors, rejects malformed selectors and unauthorized creation", async () => {
     const { env, fetch } = environment(() => Response.json({}));
     await handleControlPanel(
       new Request(
@@ -172,7 +172,7 @@ describe("dashboard Projects read adapter", () => {
       ).status,
     ).toBe(400);
     expect((await handleControlPanel(post("/api/projects"), env)).status).toBe(
-      404,
+      401,
     );
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -786,4 +786,169 @@ describe("retired dashboard Project Accounts transport", () => {
       expect(env.ASSETS.fetch).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("dashboard Project creation BFF", () => {
+  function headerRecord(headers: Headers) {
+    const record: Record<string, string> = {};
+    headers.forEach((value, key) => {
+      record[key] = value;
+    });
+    return record;
+  }
+  const input = {
+    name: "My Basic",
+    template: "basic",
+    database_enabled: false,
+  };
+  function creation(
+    body: unknown = input,
+    headers: Record<string, string> = {},
+    search = "",
+  ) {
+    return new Request(`${dashboard}/api/projects${search}`, {
+      method: "POST",
+      headers: {
+        Origin: dashboard,
+        "Sec-Fetch-Site": "same-origin",
+        Cookie: "valid",
+        "Content-Type": "application/json",
+        ...headers,
+      },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+  }
+  it("maps one exact session creation path and discards delegation/provider headers", async () => {
+    const { env, fetch } = environment(async (request) => {
+      expect(request.url).toBe(
+        "https://api-dev.vibeeasy.dev/v1/control-panel/projects",
+      );
+      expect(request.method).toBe("POST");
+      expect(await request.json()).toEqual(input);
+      expect(headerRecord(request.headers)).toEqual({
+        accept: "application/json",
+        "content-type": "application/json",
+        cookie: "valid",
+        origin: "https://api-dev.vibeeasy.dev",
+        "sec-fetch-site": "same-origin",
+      });
+      return Response.json(
+        { id: "project-result" },
+        {
+          status: 201,
+          headers: {
+            "Set-Cookie": "provider=secret",
+            "X-Provider": "secret",
+            "Operation-Id": "internal",
+            Location: "https://provider.example",
+          },
+        },
+      );
+    });
+    const response = await handleControlPanel(
+      creation(input, {
+        Authorization: "Bearer oauth",
+        "Idempotency-Key": "ignored",
+        "X-Caller-Type": "human",
+      }),
+      env,
+    );
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ id: "project-result" });
+    expect(headerRecord(response.headers)).toEqual({
+      "cache-control": "no-store",
+      "content-type": "application/json",
+      "x-content-type-options": "nosniff",
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+  it("rejects cross-origin, same-site and missing-origin requests without forwarding", async () => {
+    const { env, fetch } = environment(() => Response.json({}));
+    for (const headers of [
+      { Origin: "https://attacker.example" },
+      { "Sec-Fetch-Site": "same-site" },
+      { "Sec-Fetch-Site": "cross-site" },
+      { Origin: "" },
+    ]) {
+      expect(
+        (await handleControlPanel(creation(input, headers), env)).status,
+      ).toBe(403);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("rejects bearer-only authority and invalid/extra/missing input before Platform", async () => {
+    const { env, fetch } = environment(() => Response.json({}));
+    expect(
+      (
+        await handleControlPanel(
+          creation(input, { Cookie: "", Authorization: "Bearer oauth" }),
+          env,
+        )
+      ).status,
+    ).toBe(401);
+    for (const body of [
+      { name: "Missing template", database_enabled: false },
+      { name: "Missing selection", template: "basic" },
+      { ...input, idea: "browser local" },
+      { ...input, idempotency_key: "no" },
+      { ...input, template: "starter" },
+      { ...input, accounts_enabled: true },
+      { ...input, database_enabled: "false" },
+      "{broken",
+      "a".repeat(4096),
+    ])
+      expect((await handleControlPanel(creation(body), env)).status).toBe(400);
+    expect(
+      (await handleControlPanel(creation(input, {}, "?idea=local"), env))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await handleControlPanel(
+          creation(input, { "Content-Type": "text/plain" }),
+          env,
+        )
+      ).status,
+    ).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("bounds a streamed body even with a misleading Content-Length", async () => {
+    const { env, fetch } = environment(() => Response.json({}));
+    const request = new Request(`${dashboard}/api/projects`, {
+      method: "POST",
+      headers: {
+        Origin: dashboard,
+        Cookie: "valid",
+        "Content-Type": "application/json",
+        "Content-Length": "1",
+      },
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              JSON.stringify({ ...input, padding: "a".repeat(4096) }),
+            ),
+          );
+          controller.close();
+        },
+      }),
+      duplex: "half",
+    } as RequestInit);
+    expect((await handleControlPanel(request, env)).status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("keeps failed and unknown admission distinct, without automatically retrying", async () => {
+    const denied = environment(() =>
+      Response.json({ code: "project.quota_exceeded" }, { status: 409 }),
+    );
+    const response = await handleControlPanel(creation(), denied.env);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ code: "project.quota_exceeded" });
+    const lost = environment(() => {
+      throw new Error("unknown commit");
+    });
+    const unknown = await handleControlPanel(creation(), lost.env);
+    expect(await unknown.json()).toMatchObject({ retry: "inspect_first" });
+    expect(lost.fetch).toHaveBeenCalledOnce();
+  });
 });

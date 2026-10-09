@@ -172,8 +172,17 @@ Immutable version `database_enabled` remains the creation default;
 required database and Accounts, with application-owned open signup; Basic, Website
 and Game default database off, permit initial opt-in and include no Accounts.
 Accounts truth always copies immutable `accounts_enabled`, with no creation toggle.
-Initial database selection is an internal application command until the dedicated
-dashboard creation transport lands. Existing machine creation contracts are unchanged.
+Dashboard creation uses cookie-session-only `POST /v1/control-panel/projects`
+through the exact same-origin dashboard `POST /api/projects` BFF mapping. Its strict
+shared input contains only name, required starter and required initial database
+selection. Platform rejects Authorization, including mixed cookie/bearer requests;
+the BFF forwards only the cookie and validated bounded JSON, discarding Authorization.
+Both mutation boundaries require their own origin and reject cross-site/same-site
+fetch metadata. Workspace resolution and membership locking, source/policy selection,
+quota and Project admission share one PostgreSQL transaction in `ProjectsService`.
+Lost responses require list/search/name inspection; natural intent replay converges
+without caller idempotency controls. Existing machine creation contracts remain
+unchanged until their separately queued removal.
 Creation commits capability state with Project admission and causes no runtime or
 provider work. Recovering an existing intent preserves its selected source and current
 capability state, including when its template later becomes unavailable for creation.

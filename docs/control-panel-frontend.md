@@ -89,6 +89,20 @@ Platform REST. It forwards session cookies and cancellation, streams bounded
 public results with no-store, and exposes no deployment mutation through this
 read-only surface. PostgreSQL and DeploymentService retain business authority.
 
+## Project creation backend
+
+The Worker exposes exact `POST /api/projects` to Platform's cookie-session-only
+`POST /v1/control-panel/projects`. It requires dashboard Origin and compatible
+same-origin fetch metadata, parses `ControlPanelCreateProjectInputSchema` within
+the shared byte ceiling and forwards only the session cookie and bounded JSON.
+Authorization and caller identity/idempotency headers are discarded. Response
+headers are limited to content type and BFF no-store/security headers; Platform
+independently verifies the session and owns atomic initial capability admission.
+A lost response is `inspect_first`: discover the existing Project by list/search/name
+before retrying. Optional idea text stays browser-local and is rejected by this
+contract. The New Project UI is separately queued; current Guide/navigation stay
+as implemented below.
+
 ## Guide and assistant setup
 
 The authenticated shell keeps Guide discoverable on every Project page. Existing Projects remain primary; Start a Project links to the AI-first guide, without a dashboard-side creation request. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The Guide and empty Projects state share assistant setup and the first-app recipe. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.

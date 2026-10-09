@@ -8,44 +8,8 @@ import {
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
+import { boundedJson } from "./bounded-json.js";
 import type { AppBindings } from "./context.js";
-
-async function boundedJson(
-  request: Request | Response,
-  maxBytes = MAX_SIGN_IN_REQUEST_BYTES,
-): Promise<unknown> {
-  if (
-    !request.headers.get("content-type")?.match(/^application\/json(?:\s*;|$)/i)
-  )
-    return null;
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const part of parts) {
-    bytes.set(part, offset);
-    offset += part.byteLength;
-  }
-  try {
-    return JSON.parse(
-      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),
-    );
-  } catch {
-    return null;
-  }
-}
 
 function copySetCookieHeaders(source: Response, target: Headers): void {
   if (
@@ -82,7 +46,10 @@ export function createSessionFacade() {
       c.header("Cache-Control", "no-store");
       if (!c.req.header("Origin") || !browserOriginAllowed(c.req.raw))
         return c.text("Forbidden", 403);
-      const body = await boundedJson(c.req.raw).catch(() => null);
+      const body = await boundedJson(
+        c.req.raw,
+        MAX_SIGN_IN_REQUEST_BYTES,
+      ).catch(() => null);
       const parsed = (
         operation === "change-password"
           ? ControlPanelChangePasswordSchema.transform((password) => ({
@@ -152,7 +119,9 @@ export function createSessionFacade() {
           : operation === "sign-up"
             ? ControlPanelSignUpSchema
             : SessionSignInSchema;
-      const parsed = schema.safeParse(await boundedJson(c.req.raw));
+      const parsed = schema.safeParse(
+        await boundedJson(c.req.raw, MAX_SIGN_IN_REQUEST_BYTES),
+      );
       if (!parsed.success)
         return c.json({ error: "Invalid credential request" }, 400);
       const input =

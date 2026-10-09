@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { ProjectNameSchema } from "./projects.js";
 
 export const ProjectCreationTemplateKeySchema = z.enum([
   "app",
@@ -39,4 +40,16 @@ export const ProjectCreationCatalogSchema = z.strictObject({
 });
 export type ProjectCreationCatalog = z.infer<
   typeof ProjectCreationCatalogSchema
+>;
+
+// Shared byte framing ceiling for the dashboard creation mutation.
+export const MAX_PROJECT_CREATION_REQUEST_BYTES = 2048;
+
+export const ControlPanelCreateProjectInputSchema = z.strictObject({
+  name: ProjectNameSchema,
+  template: ProjectCreationTemplateKeySchema,
+  database_enabled: z.boolean(),
+});
+export type ControlPanelCreateProjectInput = z.infer<
+  typeof ControlPanelCreateProjectInputSchema
 >;

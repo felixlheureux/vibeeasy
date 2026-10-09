@@ -591,3 +591,11 @@ presentation strings and at most one approved coming-later hint per starter.
 The service queries only those four presentation keys with a database LIMIT before
 collection. PostgreSQL owns creation eligibility and immutable database default/required
 policy; these are durable product policy, not RuntimeConfig or environment settings.
+
+## Dashboard creation request framing
+
+`MAX_PROJECT_CREATION_REQUEST_BYTES` in contracts owns the shared 2 KiB JSON
+framing ceiling at dashboard BFF and independently reachable Platform creation.
+Both count streamed bytes before parsing, including requests with misleading
+Content-Length. Name/starter/boolean semantic validation remains in the strict
+shared dashboard schema. This is a fixed public contract bound, with no env knob.

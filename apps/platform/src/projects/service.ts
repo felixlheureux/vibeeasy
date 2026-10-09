@@ -38,7 +38,7 @@ import { templateSource } from "./templates/registry.js";
 
 export type Actor = Principal;
 
-// Internal application command; the dashboard transport contract belongs to Task 298.
+// Internal application command shared by machine and dashboard adapters.
 export type CreateProjectCommand = CreateProjectInput & {
   database_enabled?: boolean;
 };
@@ -223,10 +223,6 @@ export class ProjectsService {
     input: CreateProjectCommand,
   ): Promise<ProjectResource> {
     const { name, slug } = normalizeProjectName(input.name);
-    const workspace = await resolveUserWorkspace(this.db, actor.userId);
-    if (!workspace) throw new VibeEasyError("workspace.not_found");
-    const workspaceId = workspace.id;
-
     const key = input.idempotency_key;
     if (key !== undefined && (key.length === 0 || key.length > 255)) {
       throw new VibeEasyError("request.validation_failed");
@@ -238,31 +234,13 @@ export class ProjectsService {
       typeof input.database_enabled !== "boolean"
     )
       throw new VibeEasyError("request.validation_failed");
-    const requestHash = await fingerprint({
-      workspaceId,
-      name,
-      templateKey,
-      databaseEnabled: input.database_enabled,
-    });
-    const scope = key
-      ? and(
-          eq(schema.idempotencyKeys.workspaceId, workspaceId),
-          eq(schema.idempotencyKeys.actorId, actor.userId),
-          eq(schema.idempotencyKeys.operation, "projects.create"),
-          eq(schema.idempotencyKeys.key, key),
-        )
-      : undefined;
-
     const intent = await this.claimProjectIntent({
-      workspaceId,
       actorId: actor.userId,
       name,
       slug,
       templateKey,
       databaseSelection: input.database_enabled,
       key,
-      requestHash,
-      scope,
     });
 
     const { projectId } = intent;
@@ -277,29 +255,42 @@ export class ProjectsService {
 
   /** Owns identity recovery and capacity admission in one durable critical section. */
   private async claimProjectIntent({
-    workspaceId,
     actorId,
     name,
     slug,
     templateKey,
     databaseSelection,
     key,
-    requestHash,
-    scope,
   }: {
-    workspaceId: string;
     actorId: string;
     name: string;
     slug: string;
     templateKey: string;
     databaseSelection: boolean | undefined;
     key: string | undefined;
-    requestHash: string;
-    scope: SQL | undefined;
   }): Promise<{ projectId: string }> {
     try {
       return await this.db.transaction(
         async (tx) => {
+          const resolvedWorkspace = await resolveUserWorkspace(tx, actorId);
+          if (!resolvedWorkspace)
+            throw new VibeEasyError("workspace.not_found");
+          const workspaceId = resolvedWorkspace.id;
+          const requestHash = await fingerprint({
+            workspaceId,
+            name,
+            templateKey,
+            databaseEnabled: databaseSelection,
+          });
+          const scope = key
+            ? and(
+                eq(schema.idempotencyKeys.workspaceId, workspaceId),
+                eq(schema.idempotencyKeys.actorId, actorId),
+                eq(schema.idempotencyKeys.operation, "projects.create"),
+                eq(schema.idempotencyKeys.key, key),
+              )
+            : undefined;
+
           // Serialize admission before reading capacity. NO KEY UPDATE also permits
           // foreign-key checks on this ownership row by unrelated operations.
           const [workspace] = await tx
@@ -308,6 +299,17 @@ export class ProjectsService {
             .where(eq(schema.workspaces.id, workspaceId))
             .for("no key update");
           if (!workspace) throw new VibeEasyError("workspace.not_found");
+          const [member] = await tx
+            .select({ userId: schema.workspaceMembers.userId })
+            .from(schema.workspaceMembers)
+            .where(
+              and(
+                eq(schema.workspaceMembers.workspaceId, workspaceId),
+                eq(schema.workspaceMembers.userId, actorId),
+              ),
+            )
+            .for("share");
+          if (!member) throw new VibeEasyError("workspace.not_found");
           if (key && scope) {
             const [prior] = await tx
               .select()
