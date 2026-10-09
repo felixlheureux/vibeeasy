@@ -55,7 +55,7 @@ After revised 310 and [311](311-database-capability-recipe-standard.md), follow 
 4. [x] [`290-public-site-origin-build-coordinate.md`](290-public-site-origin-build-coordinate.md) — **Complete 2026-10-08.** Canonical build-only `VIBEEASY_PUBLIC_URL`, durable receipt/artifact provenance and drift fencing; real Astro metadata/env-priority, secret exclusion and Vite regressions passed. Native 9/9 with zero residue; fresh gate 29/29 tasks, zero cached. **Next executable: 291.**
 5. [x] [`291-website-starter-source.md`](291-website-starter-source.md) — **Complete 2026-10-08.** Standalone Astro 6/Cloudflare Website with static SEO/sitemap/images, exact on-demand health and twelve-section database recipe. Frozen standalone check and local Chromium HMR/reflow passed; fresh gate 31/31 tasks, zero cached. Source only; catalog acceptance completed in Task 292.
 6. [x] [`292-website-template-catalog-acceptance.md`](292-website-template-catalog-acceptance.md) — **Complete 2026-10-08.** Immutable Website v1 published; hosted Working/HMR, source-only physical recovery, exact Astro Live deployment, SEO/assets/accessibility and no-D1 passed. Fresh gate 31/31, zero cached; owned cleanup verified. **Next executable: 293.**
-7. [x] [`293-game-starter-source.md`](293-game-starter-source.md) — **Complete 2026-10-08.** Standalone pinned Phaser 4.2.1/Vite/Hono collect/dodge Game, keyboard/multi-touch, responsive canvas, deliberate pause and serialized HMR teardown; twelve-section database recipe, no DB/auth/multiplayer baseline. Isolated frozen check and local Chromium proof passed; fresh root gate 33/33, zero cached. **Next executable: 294.**
+7. [x] [`293-game-starter-source.md`](293-game-starter-source.md) — **Complete 2026-10-08.** Standalone pinned Phaser 4.2.1/Vite/Hono collect/dodge Game, keyboard/multi-touch, responsive canvas, deliberate pause and serialized HMR teardown; twelve-section database recipe, no DB/auth/multiplayer baseline. Isolated frozen check and local Chromium HMR/reflow passed; fresh root gate 33/33, zero cached. **Next executable: 294.**
 8. [x] [`294-game-template-catalog-acceptance.md`](294-game-template-catalog-acceptance.md) — **Complete 2026-10-09 UTC.** Immutable Game v1 published; hosted real gameplay/touch/HMR, source-only physical recovery and exact Live/no-D1 release passed. Native exact-source Game build passed; fresh gate 33/33, zero cached, owned cleanup verified. **Parent 286 complete; next executable: 297.**
 
 [295 — Multiplayer rooms](295-game-multiplayer-rooms.md) remains deferred/non-blocking. No other optional capability is approved by the App-auth cleanup.
@@ -73,13 +73,35 @@ Parent: [296](296-dashboard-project-creation-plan.md), not executable directly. 
 3. [x] [`299-dashboard-new-project-flow.md`](299-dashboard-new-project-flow.md) — **Complete 2026-10-09.** Dedicated catalog-driven three-step flow with transient idea, server-owned Database policy, App-owned signup copy and inspect-first creation recovery. Focused UI/BFF and Chromium desktop/mobile light/dark passed; fresh gate 32/32 tasks, zero cached, 1,844 tests. **Next executable: 300.**
 4. [x] [`300-project-creation-handoff.md`](300-project-creation-handoff.md) — **Complete 2026-10-09.** Shared typed assistant prompt, transient idea and identity-only refresh handoff; dashboard-first Projects/Guide entry. Focused UI and Chromium keyboard/mobile/light/dark passed; fresh gate 32/32 tasks, zero cached. **Next executable: 301.**
 5. [ ] [`301-remove-agent-project-creation.md`](301-remove-agent-project-creation.md) — Remove agent/general-bearer creation while retaining existing-Project development.
-6. [ ] [`302-dashboard-project-creation-acceptance.md`](302-dashboard-project-creation-acceptance.md) — Browser/MCP/AX acceptance of those changes; no managed App-user ceremony.
+6. [ ] [`302-dashboard-project-creation-acceptance.md`](302-dashboard-project-creation-acceptance.md) — Browser/MCP/AX acceptance of those changes; no managed App-user ceremony. On completion, start Task 353 under the design-system parent below, not the late API audit yet.
 
-Continue to the existing late Task 37 API audit and its release-blocking findings, then Sentry Tasks 111–113, then test improvements Tasks 323–345. This task-authoring change does not implement or approve an early Project-creation cutover.
+## Design-system consolidation — immediately after 302
+
+Human direction on 2026-10-09 schedules this work **after Task 302 and before late Task 37**. [docs/design-system.md](../docs/design-system.md) owns the approved visual and reuse contract. The current top-bar layout remains the implementation until the shell task lands; do not start redesign inside another agent's 299–302 work. Sentry is a visual-structure reference, not a requested palette or an observability dependency.
+
+- [ ] [`352-vibeeasy-design-system-plan.md`](352-vibeeasy-design-system-plan.md) — **Parent plan; not executable.** Coordinates the editable platform theme, shared primitives, compact rail, current-page adoption and integrated proof.
+- [ ] [`353-editable-semantic-theme-foundation.md`](353-editable-semantic-theme-foundation.md) — **First design-system executable after 302.** One human-editable values file with semantic light/dark pairs; actual Tailwind and native Auth compilation without a duplicate palette.
+- [ ] [`354-shared-ui-variant-and-state-coherence.md`](354-shared-ui-variant-and-state-coherence.md) — Solid token-driven primary action and consistent accessible states in existing shared controls; preserve native/SPA form behavior and explicit brand assets.
+- [ ] [`355-local-design-system-reference.md`](355-local-design-system-reference.md) — Small offline reference using actual components, no Auth/DB/cloud requirement, and proven exclusion from production routes/assets.
+- [ ] [`356-compact-navigation-rail-and-mobile-shell.md`](356-compact-navigation-rail-and-mobile-shell.md) — Fixed narrow icon-above-label rail, small bottom profile/utilities and same-model mobile Sheet; preserve route/account/focus/iframe lifetime.
+- [ ] [`357-project-surfaces-design-system-adoption.md`](357-project-surfaces-design-system-adoption.md) — Reuse coherent page/header/panel/state presentation across actual post-302 Project, creation and workspace views without changing features, requests or readiness.
+- [ ] [`358-guide-and-account-design-system-adoption.md`](358-guide-and-account-design-system-adoption.md) — Consistent readable Guide and human Account/Security/Appearance surfaces; preserve completed handoff, Form privacy and unknown-outcome behavior.
+- [ ] [`359-design-system-accessibility-and-integration-acceptance.md`](359-design-system-accessibility-and-integration-acceptance.md) — **Integrated acceptance; not another redesign.** Prove one-file color editing in both compiled consumers, desktop/mobile accessibility, retained workflows and reference production exclusion.
+
+```text
+302 → 353 → 354 → 355 → 356 → 357 → 358 → 359
+→ late Task 37 and its release-blocking findings
+→ Sentry 111 → 112 → 113
+→ existing test-performance work 323–345
+```
+
+Only VibeEasy dashboard/shared human-auth presentation is in scope. Do not copy Sentry colors, create a wide secondary sidebar, invent navigation destinations, switch the UI stack, retheme generated applications or modify runtime/auth contracts. Each task names exact starting owners, limited milestones, failure cases and focused-to-full verification. No new theme/framework service, mandatory Storybook, giant snapshot suite or cloud/reset loop for visual edits. Preserve completed records and current Task-302 behavior; the parent must never be assigned as one implementation epic.
+
+Continue to late Task 37 only after Task 359. This task-authoring change does not implement the design or authorize an early Project-creation cutover or deployment.
 
 ## Phase M — Sentry observability and beta release proof
 
-Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302 and late API-audit findings:
+Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-system acceptance 359 and late API-audit findings:
 
 1. [ ] [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth/Platform defects and source maps with strict privacy.
 2. [ ] [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — Existing frontend reporting seam and source maps.
@@ -143,7 +165,7 @@ Completed 157–158 remain closed. Publication and observed interoperability are
 
 ## Preserved completed phases and prior queue evidence
 
-The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation and the human-directed post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
+The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation, the human-directed post-302 design work and the post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
 
 | Existing phase/history                                            | Preserved entry point                                                                                                                                                                                                                                                                                    |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
