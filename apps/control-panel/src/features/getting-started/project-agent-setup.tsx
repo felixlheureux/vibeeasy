@@ -9,10 +9,12 @@ export function ProjectAgentSetup({
   projectId,
   name,
   idea,
+  returning = false,
 }: {
   projectId: string;
   name: string;
   idea?: string | undefined;
+  returning?: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [showSetup, setShowSetup] = useState(true);
@@ -24,11 +26,12 @@ export function ProjectAgentSetup({
     >
       <div className="space-y-2">
         <h2 className="text-lg font-semibold">
-          Start building with your agent
+          {returning
+            ? "Continue in your agent"
+            : "Start building with your agent"}
         </h2>
         <p className="text-sm text-muted-foreground">
-          Your Project exists. Connect your assistant, then send the prompt so
-          it can build with you.
+          Select this Project in your assistant with the prompt below.
         </p>
       </div>
       {showSetup ? (

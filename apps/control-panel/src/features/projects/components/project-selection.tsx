@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { ProjectResource } from "@vibeeasy/contracts";
 import { RefreshCwIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -11,6 +12,14 @@ import { useAccountScope } from "@/lib/query/scope";
 import { projectQuery } from "../queries";
 import { projectLifecycleStates } from "../status";
 import { ReadError } from "./read-error";
+
+const SelectedProject = createContext<ProjectResource | null>(null);
+
+export function useSelectedProject() {
+  const project = useContext(SelectedProject);
+  if (!project) throw new Error("Selected Project required");
+  return project;
+}
 
 export function ProjectSelection({
   projectId,
@@ -77,7 +86,7 @@ export function ProjectSelection({
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Continue building your app with your connected AI assistant.
+              Build with your agent. Working is private; Live is public.
             </p>
             {result.isFetching && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -121,7 +130,9 @@ export function ProjectSelection({
               retry={() => void result.refetch()}
             />
           )}
-          {children}
+          <SelectedProject.Provider value={result.data}>
+            {children}
+          </SelectedProject.Provider>
         </>
       )}
     </div>

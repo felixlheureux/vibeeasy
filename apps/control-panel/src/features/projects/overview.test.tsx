@@ -790,3 +790,155 @@ it("clears a loaded frame after a malformed readiness response", async () => {
   expect(document.body.textContent).not.toContain("private provider payload");
   expect(requests).toBe(1);
 });
+
+function observeHistory(
+  development_state: "not_started" | "started" | "unknown",
+) {
+  server.use(
+    http.get(`/api/projects/${id}`, () =>
+      HttpResponse.json({
+        id,
+        object: "project",
+        name: "Overview Project",
+        slug: "test",
+        database_enabled: false,
+        development_state,
+        created_at: "now",
+        updated_at: "now",
+        last_activity_at: "now",
+      }),
+    ),
+  );
+}
+
+it("makes untouched setup primary without waking compute or claiming connection", async () => {
+  observeHistory("not_started");
+  mount();
+  await screen.findByRole("heading", {
+    name: "Start building with your agent",
+  });
+  expect(
+    screen.queryByRole("region", { name: "Working app canvas" }),
+  ).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Your app" })).toBeNull();
+  expect(
+    screen.queryByText("Project created. Continue with your assistant."),
+  ).toBeNull();
+  expect(requests).toBe(0);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Hide agent setup" }),
+  );
+  await screen.findByText("Your app is resting");
+  expect(requests).toBe(0);
+});
+
+it.each(["started", "unknown"] as const)(
+  "keeps %s cold Projects in the ordinary workspace with optional help",
+  async (history) => {
+    observeHistory(history);
+    mount();
+    await screen.findByText("Your app is resting");
+    expect(
+      screen.queryByRole("region", { name: "Assistant handoff" }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name:
+          history === "started"
+            ? "Continue in your agent"
+            : "Set up your agent",
+      }),
+    );
+    await screen.findByRole("region", { name: "Assistant handoff" });
+    expect(
+      screen.queryByRole("heading", { name: "Start building with your agent" }),
+    ).toBeNull();
+    expect(requests).toBe(0);
+  },
+);
+
+it("retains active guide focus and selection when development starts", async () => {
+  observeHistory("not_started");
+  mount();
+  const choice = await screen.findByRole("radio", { name: "Claude" });
+  await userEvent.click(choice);
+  choice.focus();
+  observeHistory("started");
+  fireEvent.click(screen.getByRole("button", { name: "Refresh Project" }));
+  await screen.findByText(
+    "Development has started. You can finish using these instructions.",
+  );
+  expect(screen.getByRole("radio", { name: "Claude" })).toBe(choice);
+  expect(document.activeElement).toBe(choice);
+  expect((choice as HTMLInputElement).checked).toBe(true);
+  expect(requests).toBe(0);
+});
+
+it("keeps a ready frame through stale fresh history, help and theme interactions", async () => {
+  observeHistory("started");
+  readiness = available;
+  mount();
+  const frame = await screen.findByTitle("Working app");
+  fireEvent.load(frame);
+  await screen.findByText("Ready", { exact: true });
+  const before = reads;
+  await userEvent.click(
+    screen.getByRole("button", { name: "Continue in your agent" }),
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Hide agent setup" }),
+  );
+  observeHistory("not_started");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Refresh Project" }),
+  );
+  await screen.findByRole("button", { name: "Continue in your agent" });
+  document.documentElement.classList.toggle("dark");
+  fireEvent(window, new Event("resize"));
+  expect(screen.getByTitle("Working app")).toBe(frame);
+  expect(requests).toBe(1);
+  expect(reads).toBe(before);
+});
+
+it("preserves explicit Live for untouched Projects", async () => {
+  observeHistory("not_started");
+  mount("?app=live");
+  await screen.findByText("Not published yet");
+  expect(
+    screen.queryByRole("region", { name: "Assistant handoff" }),
+  ).toBeNull();
+  expect(reads).toBe(0);
+  expect(requests).toBe(0);
+});
+
+it("moves untouched non-interacted setup to ordinary workspace on a fresh started read", async () => {
+  observeHistory("not_started");
+  mount();
+  await screen.findByRole("heading", {
+    name: "Start building with your agent",
+  });
+  observeHistory("started");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Refresh Project" }),
+  );
+  await screen.findByText("Your app is resting");
+  expect(
+    screen.queryByRole("region", { name: "Assistant handoff" }),
+  ).toBeNull();
+  expect(requests).toBe(0);
+});
+
+it("never substitutes first-use help for denied Project data", async () => {
+  server.use(
+    http.get(`/api/projects/${id}`, () =>
+      HttpResponse.json({}, { status: 403 }),
+    ),
+  );
+  mount();
+  await screen.findByRole("alert");
+  expect(
+    screen.queryByRole("region", { name: "Assistant handoff" }),
+  ).toBeNull();
+  expect(reads).toBe(0);
+  expect(requests).toBe(0);
+});

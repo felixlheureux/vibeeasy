@@ -102,7 +102,7 @@ function mount(suffix = "") {
 
 it("shows a neutral Overview and useful empty history with URL-owned navigation", async () => {
   mount();
-  await screen.findByRole("heading", { name: "Your app" });
+  await screen.findByRole("navigation", { name: "App versions" });
   await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
   await screen.findByText("Not published yet");
   expect(screen.queryByRole("button", { name: "Copy live link" })).toBeNull();
@@ -128,7 +128,7 @@ it("shows a neutral Overview and useful empty history with URL-owned navigation"
   await userEvent.click(
     screen.getByRole("link", { name: "Overview", exact: true }),
   );
-  await screen.findByRole("heading", { name: "Working" });
+  await screen.findByRole("region", { name: "Working", exact: true });
 });
 
 it.each(["running", "failed", "superseded", "reconciling"] as const)(

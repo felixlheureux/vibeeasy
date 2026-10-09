@@ -1,6 +1,6 @@
 # First Project and agent-start experience
 
-**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) creation presentation (364) and direct Project destination (365) are implemented; concise setup (366) is implemented; transition/integrated acceptance remains queued in 367–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
+**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) creation presentation (364) and direct Project destination (365) are implemented; concise setup (366) is implemented; stage-aware workspace composition (367) is implemented; integrated acceptance remains queued in 368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
 
 ## 1. Desired journey
 
@@ -28,7 +28,7 @@ At `531931640eac7dcba79c7146e6b80c9fffad5408`, source inspection found:
 | Project overview route and `working-app.tsx` | Always compose app version navigation/Working preview wrapper; repeated Your app/Working headings; no dedicated untouched-Project guide in these owners | Stage-appropriate new workspace, reduced repeated headings, ordinary preview/recovery for previously used Projects |
 | `projects/service.ts`, database schema | General activity timestamps also change for rename/archive/database enablement; public Project projection has no explicit development-start field | Do not infer never-used from these timestamps or current process state |
 
-That initial inspection was a code/flow review. [Task 361](../tasks/361-first-project-flow-and-rendered-design-review.md) separately records the actual compiled post-359 rendered baseline, synthetic fixture limits, inspected defects, preserved strengths and the accepting child for each change. It confirms the empty-account/tutorial and receipt detours, narrow creation composition and repeated workspace headings. Existing catalog copy already differentiates starter outcomes; the requested starter composition change was a design judgment. At that baseline first-development history was unavailable; Task 362 now supplies the durable/public contract described below. Keep what 353–359 already improve; creation presentation is now implemented in 364, while concise setup, workspace transition and integrated after-state acceptance remain queued.
+That initial inspection was a code/flow review. [Task 361](../tasks/361-first-project-flow-and-rendered-design-review.md) separately records the actual compiled post-359 rendered baseline, synthetic fixture limits, inspected defects, preserved strengths and the accepting child for each change. It confirms the empty-account/tutorial and receipt detours, narrow creation composition and repeated workspace headings. Existing catalog copy already differentiates starter outcomes; the requested starter composition change was a design judgment. At that baseline first-development history was unavailable; Task 362 now supplies the durable/public contract described below. Keep what 353–359 already improve; creation presentation, concise setup and stage-aware workspace are implemented in 364–367; integrated after-state acceptance remains queued in 368.
 
 ## 3. Empty-account navigation rules
 
@@ -136,8 +136,7 @@ prompt. Provider restrictions stay visible, official links and technical details
 remain disclosed, and denied/unavailable clipboard leaves selectable manual copy.
 Local state resets on account/Project teardown; prompt/guide replacement and unmount
 fence delayed clipboard feedback. No connection state, API probe, runtime action,
-credential input or automatic prompt transfer exists. Stage-aware display remains
-Task 367; setup is currently present on the overview regardless of development history.
+credential input or automatic prompt transfer exists. Setup is now stage-aware in the Working overview (Task 367).
 
 ## 8. Returning workspace and visual review
 
@@ -164,3 +163,23 @@ Reviewed 2026-10-09; verify installed APIs and provider source currency during i
 - [Tailwind source detection](https://tailwindcss.com/docs/detecting-classes-in-source-files): complete static class names and deliberate source registration.
 
 These principles do not establish conversion improvements or a measured usability result for VibeEasy. Record source-derived facts, design judgments and actual rendered/test observations separately.
+
+### Implemented stage-aware workspace
+
+The selected Project route exposes its existing authorized Project observation to
+Working composition; nested help does not fetch Project identity again. Untouched
+Projects show the concise setup panel as the primary canvas while no ready app is
+available. Used/resting and unknown Projects show the ordinary runtime canvas,
+with optional Continue in your agent or neutral Set up your agent access. Explicit
+Live, settings, deployment and full-size routes retain their destination.
+
+The preview viewer keeps its key, iframe position, capability admission and startup
+Query cadence. Help is a sibling; a ready frame takes precedence over stale fresh
+history. No setup action wakes compute, requests a capability or writes history.
+A started observation cannot regress within the mounted account/Project lifetime.
+Focus within setup retains its local disclosure through history/readiness updates;
+started history is announced without claiming connection or successful edits.
+Non-interacted setup naturally yields to the ordinary workspace on a started read;
+later route entry defaults to the ordinary workspace. Dismissal is reversible and
+local. Project history uses existing focus/reconnect/manual read controls, with no
+new polling. Only a real transient creation receipt announces creation.

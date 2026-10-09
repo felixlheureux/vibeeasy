@@ -1432,3 +1432,11 @@ new-tab opening/return without sending prompt/context or contacting a provider.
 It is a popup fixture, not hosted assistant interoperability. Component tests
 cover exact canonical ID/escaped context, no fetch, and delayed clipboard teardown
 across Project replacement; scoped creation tests retain account/idea privacy.
+
+Task-367 scoped overview regressions cover fresh/started/unknown history, read
+denial, non-interacted transition, active guide focus/selection, contradictory
+history with a loaded iframe, explicit Live and no extra capability/compute calls.
+The existing compiled Project-surfaces Chromium fixture also reviews first-use,
+returning and unknown composition with focused history transition in desktop/
+mobile/reflow light/dark. Its synthetic HTTP DTOs prove presentation and browser
+interaction only; they do not establish hosted development reliability.

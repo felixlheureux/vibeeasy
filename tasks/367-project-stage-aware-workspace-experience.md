@@ -1,6 +1,6 @@
 # Task 367 — Stage-Appropriate First-Use and Returning Project Workspace
 
-**Status:** Queued
+**Status:** Complete 2026-10-09
 **Priority:** P0
 **Parent:** [360](360-first-project-experience-plan.md).
 **Depends on:** 362's truthful first-development contract, 365's destination and 366's setup panel.
@@ -107,12 +107,12 @@ No complete physical-reset/cloud release matrix for composition alone. 368 valid
 
 ## Acceptance criteria
 
-- [ ] new Project has a polished concise actionable setup canvas; returning/sleeping and unknown Projects are not falsely treated as unused;
-- [ ] query errors/loading/permission and explicit route intent remain distinct and safe;
-- [ ] existing Working/Live/capability/no-wake and iframe identity survive guide/theme/viewport transitions;
-- [ ] actual history changes never claim successful edits/connection or interrupt active guide focus;
-- [ ] duplicate journey headings/actions are reduced with inspected desktop/mobile/light/dark evidence;
-- [ ] focused/integration/final proof, current docs, old-test preservation and residue cleanup complete.
+- [x] new Project has a polished concise actionable setup canvas; returning/sleeping and unknown Projects are not falsely treated as unused;
+- [x] query errors/loading/permission and explicit route intent remain distinct and safe;
+- [x] existing Working/Live/capability/no-wake and iframe identity survive guide/theme/viewport transitions;
+- [x] actual history changes never claim successful edits/connection or interrupt active guide focus;
+- [x] duplicate journey headings/actions are reduced with inspected desktop/mobile/light/dark evidence;
+- [x] focused/integration/final proof, current docs, old-test preservation and residue cleanup complete.
 
 ## Stop / completion report
 
@@ -127,3 +127,29 @@ Tests / no-extra-call / local evidence versus unverified cloud:
 Docs and final gates:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Implementation and validation record
+
+Docs impact: first-project-experience.md, control-panel-frontend.md, design-system.md and testing.md; workspace composition changes only, no runtime/provider/REST contract change.
+
+Authoritative path: ProjectSelection's authorized scoped Query supplies history and identity through a local context; WorkingApp composes setup, PreviewOpen retains runtime/readiness/capability and iframe ownership. PostgreSQL history remains truth; local disclosure and a monotonic observed-started guard are account/Project lifetime UI safety only. No mutations, provider calls, polling or timeout changes. Private idea remains in the existing handoff lifetime.
+
+Research: React 19.3.0 pinned; current official state identity guidance reviewed at https://react.dev/learn/preserving-and-resetting-state (2026-10-09). Same viewer/key and iframe position are retained; help is a sibling. No provider instruction, SDK, Router or Query API change.
+
+First failure: package test invocation with an extra `--` unexpectedly selected the whole package. 225/233 passed; eight failures concerned removed heading/always-visible setup assumptions in deployment/creation tests, not preview safety. Corrected fixtures to declare real not_started history; Live now hides setup while returning to Working preserves the same private idea. A focused rerun found one remaining obsolete Working heading expectation; changed it to the retained Working region. No test security/retry/privacy assertion removed.
+
+Costly-run checkpoint: focused component regressions and affected type/build establish a credible candidate. The explicit existing Chromium suite must establish actual compiled light/dark/reflow/focus and same-frame behavior; jsdom cannot prove rendering. Full fresh deterministic acceptance must establish all repository owners and required gates, beyond the changed frontend. Targets are owned loopback Vite/browser and existing deterministic local DB/runtime suites; no deployment, hosted reset or provider resources. Browser/context/server teardown uses existing finally; temporary synthetic screenshots/logs are inspected and removed before final validation.
+
+Focused proof: 97/97 overview/creation/deployment tests passed; full control-panel 241/241 passed. Typecheck, build, docs:check and check:architecture passed. The first Chromium start was sandbox-denied at loopback listen (EPERM); authorized unsandboxed run passed, then new explicit starting/error and loaded-frame help assertions were added and the updated suite passed. No timeout/retry/polling change. Captures inspected at desktop/mobile light/dark and 320px include fresh, used/resting, starting and application-unavailable. Unknown stays ordinary with neutral optional help. Long Unicode names and prompts wrap, sections stay reachable by document scroll; the sixfold long-name stress fixture necessarily pushes actions below the fold. Same iframe node and in-frame input survive actual help/theme/viewport interactions, with unchanged requests. HTTP runtime fixtures are presentation evidence only.
+
+Final gate checkpoint: all affected owners and compiled-browser assertions now pass; debug capture writes removed, clean focused overview 46/46 passed, diff/format audited. Fresh `corepack pnpm check --force` is required repository acceptance; cheaper selected runs cannot cover DB/runtime/starter/static owners. Existing deterministic local resources only; no cloud/reset/deployment. Exact owned browser/server finally teardown finished; remaining temporary captures/logs will be removed after bounded results are recorded.
+
+Final proof: fresh `corepack pnpm check --force` passed 32/32 tasks, zero cached, 1,901 Vitest tests, 3m11.377s. Includes required package test/type/build, local PostgreSQL, real Worker/D1 and all deterministic static gates; explicit earlier docs:check/check:architecture also passed. Updated compiled Chromium matrix passed with actual asset CSP; existing preview host/capability/security/unknown-outcome and account/navigation tests remain intact. Normal informational bundler notices remain unchanged. No hosted cloud/provider installation, reset or deployment was executed or claimed; composition does not require them and combined acceptance belongs to 368.
+
+History/runtime/route mapping: only validated not_started opens setup by default; started/unknown stays ordinary, runtime ready takes precedence, and explicit Live/settings/deployment/full-size destinations remain intact. A monotonic observed-started guard prevents a contradictory old response demoting the current Working view. Non-interacted help yields to observed started; focus within the guide holds local disclosure until dismissal, without changing Project history. Route/account/Project teardown resets the existing local lifetime.
+
+Actual composition/review: ProjectSelection shares its existing Query result via feature context, receipt feedback appears only for real transient creation, and Working composes the existing panel as the main fresh canvas or optional returning help. Your app and duplicate Overview Working headings/copy removed; the full-size Working heading remains. Compared with 361's resting fresh canvas/repeated-heading inventory, inspected desktop/mobile light/dark captures show the actionable three-group setup, distinct ordinary recovery, readable wrapping and existing startup/error surfaces. No palette/global shell/customer application change. Synthetic long-name stress uses six repeated Unicode phrases; safe wrapping/reachable document scroll is established, not a usability or provider reliability measurement.
+
+Docs impact: updated first-project-experience.md, control-panel-frontend.md, design-system.md and testing.md to describe actual stage composition and its proof boundaries. Queue/parent advance to 368; parent 360 remains open. React state identity research is linked above; no external behavior/dependency upgrade.
+
+Debug residues: temporary capture writes and images removed; clean focused overview 46/46 passed after capture-code removal, followed by fresh full acceptance. Owned browser/context/Vite listeners closed through finally; temporary logs/context copies removed after recording these bounded results. Final tracked/untracked audit contains only intentional product/test/docs/task changes. Normal repository-owned build outputs/caches remain; no custom instrumentation, bypasses, provider resources or unresolved owned cleanup. Next executable: **368**.

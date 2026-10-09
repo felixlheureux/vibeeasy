@@ -417,7 +417,13 @@ handoff and concise announced acknowledgement.
 Projects uses the shell title with concise feature context, a dominant search filter and secondary archive/refresh controls. Initial loading preserves table geometry with decorative skeletons and one status announcement; background refresh retains real rows and does not move focus. Search-empty and active-only-empty offer filter recovery; failed reads never render account onboarding. The loaded count describes retrieved rows, not an account total. The semantic table retains server order, real Project links and a keyboard-scrollable region on narrow screens.
 
 Selected Project identity shows name, slug and Active/Archived lifecycle together.
-Overview presents Your app with Working/Private and Live/Public version links.
+Overview presents Working/Private and Live/Public version links without repeated
+Your app/Working headings. The selected route shares its authorized Project query
+with Working composition through a feature-local context. Explicit not_started
+history makes setup primary until a ready app is available; started and unknown
+history retain the ordinary runtime view with optional reconnect/setup access.
+Local focused disclosure survives history updates; neither setup nor dismissal
+changes backend history. Preview remains mounted at its stable keyed owner.
 Working derives resting, starting, connecting, ready and unavailable presentation
 from the canonical scoped workspace query plus the iframe's local lifecycle.
 Cold/stopped workspaces rest without a timer, capability or compute start.

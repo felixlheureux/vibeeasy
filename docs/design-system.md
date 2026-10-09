@@ -211,3 +211,10 @@ and the local profile's canonical public MCP URL; it never connects or sends dat
 Compact native radio choices are shared with Guide; provider eligibility and copy
 failure text remain visible. These are platform setup controls, not generated-app
 presentation or connection-status indicators.
+
+Stage-aware Working composition uses the shared card/border/spacing roles for
+the bounded setup panel, with Project identity and version links above it. Used
+and unknown Projects retain the wide application canvas and compact optional
+agent help; Overview removes redundant Your app and Working headings. Full-size
+Working keeps its own heading. Setup remains a feature-local sibling of the
+viewer and never changes generated-application styling or runtime state.

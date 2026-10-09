@@ -1,31 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ProjectAgentSetup } from "@/features/getting-started/project-agent-setup";
 import { ReadError } from "@/features/projects/components/read-error";
 import { projectQuery } from "@/features/projects/queries";
 import { useAccountScope } from "@/lib/query/scope";
 import { useProjectHandoff } from "./handoff-scope";
 
-/** Product identity comes from the existing authorized Query, private text from memory. */
+/** Only a real in-memory creation receipt may acknowledge creation. */
 export function ProjectHandoff({ projectId }: { projectId: string }) {
-  const scope = useAccountScope();
-  const project = useQuery(projectQuery(scope.accountScope, projectId));
   const handoff = useProjectHandoff().read(projectId);
-  if (!project.isSuccess) return null;
-  return (
-    <div className="space-y-4">
-      {handoff && (
-        <p role="status">Project created. Continue with your assistant.</p>
-      )}
-      <ProjectAgentSetup
-        key={`${scope.accountScope}:${projectId}`}
-        projectId={project.data.id}
-        name={project.data.name}
-        idea={handoff?.idea}
-      />
-    </div>
-  );
+  return handoff ? (
+    <p role="status">Project created. Continue with your assistant.</p>
+  ) : null;
 }
 
 /** A legacy bookmark is only a selector: authorize before redirecting, never claim creation. */

@@ -134,6 +134,19 @@ export async function reviewDashboardShell(page: Page, origin: string) {
         .getByRole("button", { name: "Account", exact: true })
         .elementHandle();
       const before = [...calls];
+      await page.getByRole("button", { name: "Set up your agent" }).click();
+      await expect(
+        page.getByRole("region", { name: "Assistant handoff" }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Hide agent setup" }).click();
+      await expect(frame.getByLabel("In-frame state")).toHaveValue("retained");
+      expect(
+        await frameHandle?.evaluate(
+          (node) =>
+            node === document.querySelector('iframe[title="Working app"]'),
+        ),
+      ).toBe(true);
+      expect(calls).toEqual(before);
       await page.evaluate(
         (enabled) => document.documentElement.classList.toggle("dark", enabled),
         dark,

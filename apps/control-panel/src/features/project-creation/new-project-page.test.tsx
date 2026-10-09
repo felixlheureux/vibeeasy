@@ -30,6 +30,7 @@ const project = {
   name: "My Project",
   slug: "my-project",
   database_enabled: true,
+  development_state: "not_started",
   created_at: "2026-10-09T00:00:00Z",
   updated_at: "2026-10-09T00:00:00Z",
   last_activity_at: "2026-10-09T00:00:00Z",
@@ -743,6 +744,10 @@ it("preserves idempotent StrictMode reads through Project revalidation and tabs,
     screen.getByRole("button", { name: "Refresh Project" }),
   );
   await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+  expect(screen.queryByText(new RegExp(idea))).toBeNull();
+  await userEvent.click(
+    screen.getByRole("link", { name: "Working · Private" }),
+  );
   await screen.findByText(new RegExp(idea));
   await act(async () => {
     await router.invalidate();

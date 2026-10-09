@@ -19,7 +19,6 @@ export const Route = createFileRoute("/_dashboard/projects/$projectId/")({
     return (
       <section aria-label="Your app" className="min-w-0 space-y-6">
         <ProjectHandoff projectId={projectId} />
-        <h2 className="text-xl font-semibold">Your app</h2>
         <nav aria-label="App versions" className="flex flex-wrap gap-2">
           {(["working", "live"] as const).map((version) => (
             <Link

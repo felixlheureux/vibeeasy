@@ -34,9 +34,12 @@ function settledAccessFailure(error: unknown) {
   );
 }
 
+type AgentHelp = { fresh: boolean; started: boolean; content: ReactNode };
+
 export function PreviewOpen(props: {
   projectId: string;
   children?: ReactNode;
+  agentHelp?: AgentHelp | undefined;
 }) {
   const scope = useAccountScope();
   return (
@@ -50,11 +53,14 @@ export function PreviewOpen(props: {
 function WorkingAppViewer({
   projectId,
   children,
+  agentHelp,
 }: {
   projectId: string;
   children?: ReactNode;
+  agentHelp?: AgentHelp | undefined;
 }) {
   const scope = useAccountScope();
+  const [helpOpen, setHelpOpen] = useState<boolean | null>(null);
   const [source, setSource] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [connection, setConnection] = useState<WorkingAppConnection | null>(
@@ -197,155 +203,198 @@ function WorkingAppViewer({
     reconnecting: "Reconnecting…",
     error: "Needs attention",
   } as const;
+  const showHelp =
+    agentHelp && (helpOpen ?? (agentHelp.fresh && state !== "ready"));
+  const setupPrimary =
+    showHelp &&
+    agentHelp?.fresh &&
+    state !== "ready" &&
+    state !== "unavailable";
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge
-          label={
-            connectedView && connection
-              ? connectionLabels[connection]
-              : labels[state]
-          }
-          tone={
-            state === "unavailable" || (connectedView && connection === "error")
-              ? "danger"
-              : connectedView && (!connection || connection === "connected")
-                ? "success"
-                : "neutral"
-          }
-        />
-        <Button
-          type="button"
-          variant="outline"
-          aria-label="Refresh working app status"
-          disabled={result.isFetching}
-          onClick={() => void refresh()}
-        >
-          <RefreshCwIcon aria-hidden="true" />
-          {result.isFetching ? "Refreshing…" : "Refresh working app status"}
-        </Button>
-        {children}
-      </div>
-      {result.isFetching && !result.isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Refreshing working app status…
-        </p>
-      )}
-      <section
-        className="relative min-h-80 overflow-hidden rounded-md border bg-muted/30"
-        aria-label="Working app canvas"
-        aria-busy={waiting}
-      >
-        {source && state === "ready" && (
-          <iframe
-            ref={iframe}
-            title="Working app"
-            src={source}
-            sandbox="allow-scripts allow-same-origin allow-forms"
-            referrerPolicy="no-referrer"
-            allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'; payment 'none'; fullscreen 'none'"
-            className="h-[32rem] w-full bg-background"
-            onLoad={async (event) => {
-              if (loaded) {
-                // Vite may recover by loading a new document in this same
-                // iframe. Old transient hints no longer describe that document.
-                // Preserve a new document's already-reported compile error.
-                setConnection((current) =>
-                  current === "error" ? current : null,
-                );
-                return;
-              }
-              if (inspectingLoad.current) return;
-              inspectingLoad.current = true;
-              const frame = event.currentTarget;
-              try {
-                // Browsers also emit load for failed iframe navigations. Inspect
-                // the authoritative route before accepting this first load.
-                const inspection = await refetch();
-                if (!frame.isConnected || !scope.isCurrent()) return;
-                if (
-                  inspection.isSuccess &&
-                  workingAppState(inspection.data) === "ready"
-                ) {
-                  setLoaded(true);
-                } else {
-                  setSource(null);
-                  armed.current = true;
-                }
-              } finally {
-                inspectingLoad.current = false;
-              }
-            }}
-            onErrorCapture={() => {
-              setSource(null);
-              setLoaded(false);
-              armed.current = false;
-              setFailedNavigation(true);
-              void refetch();
-            }}
-          />
-        )}
-        {connectedView && connection === "error" && (
-          <p
-            role="status"
-            className="absolute inset-x-0 top-0 border-b bg-background/95 px-4 py-2 text-sm"
+      {agentHelp && (
+        <div className="space-y-4">
+          <Button
+            type="button"
+            variant="ghost"
+            aria-expanded={Boolean(showHelp)}
+            onClick={() => setHelpOpen(!showHelp)}
           >
-            Your latest changes need attention.
+            {showHelp
+              ? "Hide agent setup"
+              : agentHelp.started
+                ? "Continue in your agent"
+                : "Set up your agent"}
+          </Button>
+          {showHelp && (
+            <section
+              onFocusCapture={() => setHelpOpen(true)}
+              className="rounded-lg border bg-card p-4 sm:p-6"
+            >
+              {agentHelp.started && (
+                <p role="status" className="mb-4 text-sm text-muted-foreground">
+                  Development has started. You can finish using these
+                  instructions.
+                </p>
+              )}
+              {agentHelp.content}
+            </section>
+          )}
+        </div>
+      )}
+      <div hidden={Boolean(setupPrimary)} className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge
+            label={
+              connectedView && connection
+                ? connectionLabels[connection]
+                : labels[state]
+            }
+            tone={
+              state === "unavailable" ||
+              (connectedView && connection === "error")
+                ? "danger"
+                : connectedView && (!connection || connection === "connected")
+                  ? "success"
+                  : "neutral"
+            }
+          />
+          <Button
+            type="button"
+            variant="outline"
+            aria-label="Refresh working app status"
+            disabled={result.isFetching}
+            onClick={() => void refresh()}
+          >
+            <RefreshCwIcon aria-hidden="true" />
+            {result.isFetching ? "Refreshing…" : "Refresh working app status"}
+          </Button>
+          {children}
+        </div>
+        {result.isFetching && !result.isPending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Refreshing working app status…
           </p>
         )}
-        {!(loaded && state === "ready") && (
-          <div
-            className={`${source ? "absolute inset-0 bg-background/95" : "min-h-80"} flex flex-col items-center justify-center gap-5 p-6 text-center`}
-          >
-            {waiting && (
-              <div aria-hidden="true" className="w-full max-w-lg space-y-3">
-                <Skeleton className="h-8 w-1/3" />
-                <Skeleton className="h-24 w-full" />
-                <div className="flex gap-3">
-                  <Skeleton className="h-16 w-1/2" />
-                  <Skeleton className="h-16 w-1/2" />
-                </div>
-              </div>
-            )}
-            <div
-              role={
-                state === "unavailable" && !result.isError && error === null
-                  ? "alert"
-                  : "status"
-              }
-              className="space-y-2"
+        <section
+          className="relative min-h-80 overflow-hidden rounded-md border bg-muted/30"
+          aria-label="Working app canvas"
+          aria-busy={waiting}
+        >
+          {source && state === "ready" && (
+            <iframe
+              ref={iframe}
+              title="Working app"
+              src={source}
+              sandbox="allow-scripts allow-same-origin allow-forms"
+              referrerPolicy="no-referrer"
+              allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'; payment 'none'; fullscreen 'none'"
+              className="h-[32rem] w-full bg-background"
+              onLoad={async (event) => {
+                if (loaded) {
+                  // Vite may recover by loading a new document in this same
+                  // iframe. Old transient hints no longer describe that document.
+                  // Preserve a new document's already-reported compile error.
+                  setConnection((current) =>
+                    current === "error" ? current : null,
+                  );
+                  return;
+                }
+                if (inspectingLoad.current) return;
+                inspectingLoad.current = true;
+                const frame = event.currentTarget;
+                try {
+                  // Browsers also emit load for failed iframe navigations. Inspect
+                  // the authoritative route before accepting this first load.
+                  const inspection = await refetch();
+                  if (!frame.isConnected || !scope.isCurrent()) return;
+                  if (
+                    inspection.isSuccess &&
+                    workingAppState(inspection.data) === "ready"
+                  ) {
+                    setLoaded(true);
+                  } else {
+                    setSource(null);
+                    armed.current = true;
+                  }
+                } finally {
+                  inspectingLoad.current = false;
+                }
+              }}
+              onErrorCapture={() => {
+                setSource(null);
+                setLoaded(false);
+                armed.current = false;
+                setFailedNavigation(true);
+                void refetch();
+              }}
+            />
+          )}
+          {connectedView && connection === "error" && (
+            <p
+              role="status"
+              className="absolute inset-x-0 top-0 border-b bg-background/95 px-4 py-2 text-sm"
             >
-              <p className="font-medium">
-                {state === "resting"
-                  ? "Your app is resting"
-                  : state === "starting"
-                    ? "Starting your app…"
-                    : waiting
-                      ? "Connecting to your app…"
-                      : "The working app could not be reached."}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {state === "resting"
-                  ? "Continue building with your AI assistant to start it again."
-                  : state === "starting"
-                    ? "Preparing the latest changes."
-                    : state === "unavailable"
-                      ? "Refresh working app status or continue building with your assistant."
-                      : "Waiting for your app to become available."}
-              </p>
+              Your latest changes need attention.
+            </p>
+          )}
+          {!(loaded && state === "ready") && (
+            <div
+              className={`${source ? "absolute inset-0 bg-background/95" : "min-h-80"} flex flex-col items-center justify-center gap-5 p-6 text-center`}
+            >
+              {waiting && (
+                <div aria-hidden="true" className="w-full max-w-lg space-y-3">
+                  <Skeleton className="h-8 w-1/3" />
+                  <Skeleton className="h-24 w-full" />
+                  <div className="flex gap-3">
+                    <Skeleton className="h-16 w-1/2" />
+                    <Skeleton className="h-16 w-1/2" />
+                  </div>
+                </div>
+              )}
+              <div
+                role={
+                  state === "unavailable" && !result.isError && error === null
+                    ? "alert"
+                    : "status"
+                }
+                className="space-y-2"
+              >
+                <p className="font-medium">
+                  {state === "resting"
+                    ? "Your app is resting"
+                    : state === "starting"
+                      ? "Starting your app…"
+                      : waiting
+                        ? "Connecting to your app…"
+                        : "The working app could not be reached."}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {state === "resting"
+                    ? "Continue building with your AI assistant to start it again."
+                    : state === "starting"
+                      ? "Preparing the latest changes."
+                      : state === "unavailable"
+                        ? "Refresh working app status or continue building with your assistant."
+                        : "Waiting for your app to become available."}
+                </p>
+              </div>
+              {(result.isError || error !== null) && (
+                <ReadError
+                  resource="Working app"
+                  error={error ?? result.error}
+                />
+              )}
+              {error instanceof MutationOutcomeUnknown && (
+                <p className="text-sm">
+                  Working app access could not be confirmed. Refresh working app
+                  status before another attempt.
+                </p>
+              )}
             </div>
-            {(result.isError || error !== null) && (
-              <ReadError resource="Working app" error={error ?? result.error} />
-            )}
-            {error instanceof MutationOutcomeUnknown && (
-              <p className="text-sm">
-                Working app access could not be confirmed. Refresh working app
-                status before another attempt.
-              </p>
-            )}
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import {
   type DeploymentResource,
   deploymentStepKeys,
   newId,
+  type WorkspaceState,
 } from "@vibeeasy/contracts";
 import { PROJECT_CREATION_PRESENTATION } from "../../platform/src/projects/creation-catalog.js";
 import { creationCatalogFixture } from "../src/features/project-creation/catalog-fixture.js";
@@ -16,12 +17,14 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
     object: "project",
     name: "Long readable Project 長い 🦊 ".repeat(6),
     slug: "synthetic-project",
+    development_state: "not_started" as "not_started" | "started" | "unknown",
     database_enabled: false,
     created_at: "2026-10-09T00:00:00Z",
     updated_at: "2026-10-09T00:00:00Z",
     last_activity_at: "2026-10-09T00:00:00Z",
   };
   let observedProject = project;
+  let workspace: WorkspaceState = { workspace: { status: "cold" } };
   const release = (
     status: DeploymentResource["status"],
     current = false,
@@ -79,6 +82,7 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
       observedProject = {
         ...project,
         name: input.name,
+        development_state: "not_started",
         database_enabled: input.database_enabled,
       };
       return route.fulfill({ status: 201, json: observedProject });
@@ -99,7 +103,7 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
     if (path === `/api/projects/${projectId}`)
       return route.fulfill({ json: observedProject });
     if (path === `/api/projects/${projectId}/workspace`)
-      return route.fulfill({ json: { workspace: { status: "cold" } } });
+      return route.fulfill({ json: workspace });
     if (path === `/api/projects/${projectId}/production`)
       return route.fulfill({
         json: {
@@ -138,6 +142,7 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
     await page.setViewportSize({ width, height: 900 });
     for (const dark of [false, true]) {
       observedProject = project;
+      workspace = { workspace: { status: "cold" } };
       await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
       await page.goto(origin);
       await expect(
@@ -192,8 +197,70 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
       ).toHaveCount(6);
       await reflow();
 
-      await page.goto(`${origin}/projects/${projectId}?app=live`);
+      await page.goto(`${origin}/projects/${projectId}`);
+      await expect(
+        page.getByRole("heading", { name: "Start building with your agent" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Working app canvas" }),
+      ).toBeHidden();
+      await reflow();
       await reviewProjectAgentSetup(page);
+      const choice = page.getByRole("radio", { name: "Other" });
+      await choice.focus();
+      observedProject = { ...observedProject, development_state: "started" };
+      await page
+        .getByRole("button", { name: "Refresh Project", exact: true })
+        .evaluate((element: HTMLButtonElement) => element.click());
+      await expect(
+        page.getByText(
+          "Development has started. You can finish using these instructions.",
+        ),
+      ).toBeVisible();
+      await expect(choice).toBeFocused();
+      await expect(choice).toBeChecked();
+      await page.getByRole("button", { name: "Hide agent setup" }).click();
+      await expect(page.getByText("Your app is resting")).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByRole("region", { name: "Assistant handoff" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", {
+          name: "Continue in your agent",
+          exact: true,
+        }),
+      ).toBeVisible();
+      observedProject = { ...observedProject, development_state: "unknown" };
+      await page.reload();
+      await expect(page.getByText("Your app is resting")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Set up your agent" }),
+      ).toBeVisible();
+      await reflow();
+      observedProject = { ...observedProject, development_state: "started" };
+      workspace = { workspace: { status: "ready" } };
+      await page.reload();
+      await expect(page.getByText("Starting your app…")).toBeVisible();
+      await reflow();
+      workspace = {
+        workspace: { status: "ready" },
+        development_process: { status: "running" },
+        preview: { status: "unavailable", reason: "application_unavailable" },
+      };
+      await page
+        .getByRole("button", { name: "Refresh working app status" })
+        .click();
+      await expect(
+        page.getByText("The working app could not be reached."),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Assistant handoff" }),
+      ).toHaveCount(0);
+      await reflow();
+      workspace = { workspace: { status: "cold" } };
+
+      await page.getByRole("link", { name: "Live · Public" }).click();
       await expect(
         page.getByRole("link", { name: "Open live app" }),
       ).toHaveAttribute("href", liveUrl);
