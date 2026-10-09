@@ -184,13 +184,17 @@ try {
     const saved = durableProject;
     if (empty) durableProject = undefined;
     await page.goto(origin);
-    await expect(
-      page.getByRole("link", { name: "New Project", exact: true }),
-    ).toHaveAttribute("href", "/projects/new");
-    if (empty)
+    if (empty) {
+      await expect(page).toHaveURL(`${origin}/projects/new`);
       await expect(
-        page.getByRole("heading", { name: "Welcome to VibeEasy" }),
+        page.getByRole("heading", { name: "Create your first Project" }),
       ).toBeVisible();
+      await expect(page.getByRole("radio")).toHaveCount(4);
+    } else {
+      await expect(
+        page.getByRole("link", { name: "New Project", exact: true }),
+      ).toHaveAttribute("href", "/projects/new");
+    }
     durableProject = saved;
   }
   await page.goto(`${origin}/guide`);

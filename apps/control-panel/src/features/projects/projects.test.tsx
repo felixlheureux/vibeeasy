@@ -18,10 +18,8 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import {
-  assistantGuides,
-  entryPrompt,
-} from "@/features/getting-started/guides";
+import { assistantGuides } from "@/features/getting-started/guides";
+import { creationCatalogFixture } from "../project-creation/catalog-fixture";
 import { ProjectsTable } from "./components/projects-table";
 
 const project = {
@@ -42,6 +40,9 @@ const page = (data: unknown[], cursor: string | null = null) => ({
   url: "/v1/projects",
 });
 const server = setupServer(
+  http.get("/api/project-creation", () =>
+    HttpResponse.json(creationCatalogFixture),
+  ),
   http.get("/api/projects/:id/production", ({ params }) =>
     HttpResponse.json({
       object: "production",
@@ -244,26 +245,11 @@ it("teaches each client and exposes its advanced guidance", async () => {
       return HttpResponse.json(page([]));
     }),
   );
+  window.history.replaceState({}, "", "/guide");
   render(<App />);
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
-  expect(
-    screen.getByRole("link", { name: "New Project" }).getAttribute("href"),
-  ).toBe("/projects/new");
-  const sequence = screen.getByRole("list", {
-    name: "Steps to start a Project",
-  });
-  expect(
-    within(sequence)
-      .getAllByRole("heading", { level: 3 })
-      .map((heading) => heading.textContent),
-  ).toEqual([
-    "Choose your AI assistant",
-    "Connect VibeEasy",
-    "Create your Project in the dashboard",
-    "Build and review Working",
-  ]);
-  expect(screen.queryByText("Connection URL")).toBeNull();
+  await screen.findByRole("heading", { name: "Guide", exact: true });
+  await user.click(screen.getByText("Connect your AI assistant"));
   for (const guide of assistantGuides) {
     const choice = screen.getByRole("button", {
       name: guide.name,
@@ -311,7 +297,7 @@ it("teaches each client and exposes its advanced guidance", async () => {
     screen.getByText(/Work and school accounts are unavailable/),
   ).toBeTruthy();
   // Assistant selection and disclosure never create extra API reads.
-  expect(reads).toBe(1);
+  expect(reads).toBe(0);
 });
 
 it("copies only text, recovers clipboard failures and ignores replaced-guide completions", async () => {
@@ -322,23 +308,23 @@ it("copies only text, recovers clipboard failures and ignores replaced-guide com
       return HttpResponse.json(page([]));
     }),
   );
+  window.history.replaceState({}, "", "/guide");
   render(<App />);
   const user = userEvent.setup();
   const clipboard = vi
     .spyOn(navigator.clipboard, "writeText")
     .mockResolvedValue();
-  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
+  await screen.findByRole("heading", { name: "Guide", exact: true });
+  await user.click(screen.getByText("Connect your AI assistant"));
   await user.click(screen.getByRole("button", { name: "Gemini", exact: true }));
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   expect(clipboard).toHaveBeenLastCalledWith(
     "https://api-dev.vibeeasy.dev/mcp",
   );
-  await user.click(screen.getByRole("button", { name: "Copy starter prompt" }));
-  expect(clipboard).toHaveBeenLastCalledWith(entryPrompt);
   clipboard.mockRejectedValueOnce(new Error("clipboard denied"));
-  await user.click(screen.getByRole("button", { name: "Copy starter prompt" }));
+  await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   await screen.findByText(/Could not copy/);
-  await user.click(screen.getByRole("button", { name: "Copy starter prompt" }));
+  await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   expect(screen.queryByText(/Could not copy/)).toBeNull();
   // A clipboard completion from a replaced guide must not mark its successor.
   let releaseCopy: (() => void) | undefined;
@@ -357,7 +343,7 @@ it("copies only text, recovers clipboard failures and ignores replaced-guide com
     ).toBe("Copy"),
   );
   // Client choices/copying have no API effect or polling loop.
-  expect(reads).toBe(1);
+  expect(reads).toBe(0);
 });
 
 it("observes a new Project and keeps getting-started navigation discoverable", async () => {
@@ -369,12 +355,12 @@ it("observes a new Project and keeps getting-started navigation discoverable", a
   );
   render(<App />);
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
+  await screen.findByRole("heading", { name: "Create your first Project" });
   exists = true;
-  await user.click(screen.getByRole("button", { name: "Refresh Projects" }));
+  await user.click(screen.getByRole("link", { name: "Projects", exact: true }));
   await screen.findByRole("link", { name: project.name });
   expect(
-    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+    screen.queryByRole("heading", { name: "Create your first Project" }),
   ).toBeNull();
   await user.click(screen.getByRole("link", { name: "Guide" }));
   await screen.findByRole("heading", { name: "Guide" });
@@ -403,12 +389,12 @@ it("does not offer empty-account onboarding before a successful read or after an
   await screen.findByText("Loading Projects…");
   await waitFor(() => expect(release).toBeTypeOf("function"));
   expect(
-    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+    screen.queryByRole("heading", { name: "Create your first Project" }),
   ).toBeNull();
   release?.();
   await screen.findByRole("alert");
   expect(
-    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+    screen.queryByRole("heading", { name: "Create your first Project" }),
   ).toBeNull();
   expect(screen.getByRole("link", { name: "Guide" })).toBeTruthy();
 });
@@ -425,19 +411,21 @@ it("distinguishes genuine empty, search-empty and invalid responses without expo
     }),
   );
   render(<App />);
-  const user = userEvent.setup();
-  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
-  await user.type(screen.getByLabelText("Search Projects"), "missing");
+  await screen.findByRole("heading", { name: "Create your first Project" });
+  window.history.replaceState({}, "", "/?q=missing");
+  cleanup();
+  render(<App />);
   await screen.findByText(/No Projects match/);
   expect(
-    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+    screen.queryByRole("heading", { name: "Create your first Project" }),
   ).toBeNull();
-  await user.clear(screen.getByLabelText("Search Projects"));
-  await user.type(screen.getByLabelText("Search Projects"), "broken");
+  cleanup();
+  window.history.replaceState({}, "", "/?q=broken");
+  render(<App />);
   await screen.findByRole("alert");
   expect(screen.queryByText("private provider body")).toBeNull();
   expect(
-    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+    screen.queryByRole("heading", { name: "Create your first Project" }),
   ).toBeNull();
 });
 
@@ -464,12 +452,11 @@ it("removes account A Project data before account B reads and rechecks expired s
   account = "b";
   focusManager.setFocused(false);
   focusManager.setFocused(true);
-  await screen.findByRole("heading", { name: "Welcome to VibeEasy" });
+  await screen.findByRole("heading", { name: "Create your first Project" });
   expect(screen.queryByRole("link", { name: project.name })).toBeNull();
   expired = true;
-  await userEvent.click(
-    screen.getByRole("button", { name: "Refresh Projects" }),
-  );
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
   await screen.findByRole("heading", { name: "Welcome back" });
 });
 
@@ -499,7 +486,7 @@ it("keeps active-only empty distinct from a genuinely empty account and rejects 
   render(<App />);
   await screen.findByText(/No active Projects/);
   expect(
-    screen.queryByRole("heading", { name: "Welcome to VibeEasy" }),
+    screen.queryByRole("heading", { name: "Create your first Project" }),
   ).toBeNull();
   malformed = true;
   await userEvent.click(

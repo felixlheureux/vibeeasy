@@ -1,6 +1,6 @@
 # First Project and agent-start experience
 
-**Approved target; rendered baseline review complete, durable history implemented in 362; presentation queued in 363–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
+**Approved target; rendered baseline review complete, durable history implemented in 362 and empty-account entry implemented in 363; remaining presentation queued in 364–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
 
 ## 1. Desired journey
 
@@ -39,6 +39,19 @@ Apply automatic replacement navigation only at the normal default landing. Do no
 Use the existing Query/API/Router owners; do not count all pages or make a second dashboard summary backend merely to learn whether a first page is nonempty. A bounded existing list response with no data and no next page is sufficient only under its complete authorization/filter contract. On an already-successful response showing a Project, preserve list navigation. Refetch/account-switch races cannot redirect a new identity based on old cached emptiness or eject a user from an active form.
 
 Automatic landing uses history replacement to avoid an empty-page back loop. The creation page must still offer Guide and account/sign-out access. A first-user cancellation must not navigate straight back into a forced redirect loop: use an explicit exit to Guide or an explicit empty browse destination that does not auto-redirect. Do not invent a persistent onboarding-completed flag to solve navigation.
+
+Task 363 implements this landing rule in the mounted Projects view inside
+SessionView. Eligible entry revalidates the existing scoped first-page query;
+only successful post-mount, idle-fetch data can navigate while the Router is idle
+on `/` and the account scope is still current. The existing identity-query fetch
+subscription resumes this decision after same-account verification without another
+read. Preload alone cannot navigate.
+The obsolete root welcome interstitial is removed; Guide retains assistant setup.
+Creation observes the same query cache without fetching again, using the existing
+freshness policy for first-Project wording. An unknown direct entry uses New
+Project. Wording changes preserve the existing Form. Empty/unknown-account exits
+lead to Guide; an observed nonempty account offers Back to Projects. The current
+post-create handoff remains unchanged until Task 365.
 
 ## 4. Creation: deliberate visual composition
 

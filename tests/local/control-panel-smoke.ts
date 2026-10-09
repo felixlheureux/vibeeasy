@@ -86,9 +86,18 @@ async function reviewShellNavigation(page: Page) {
     fullPage: true,
   });
   await chooseAppearance(page, false);
+  await page
+    .locator("summary", { hasText: "Connect your AI assistant" })
+    .click();
+  await page.getByRole("button", { name: "Claude", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Connection URL", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("http://localhost:8787/mcp", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "View Projects" }).click();
   await expect(
-    page.getByRole("heading", { name: "Projects", exact: true }),
+    page.getByRole("heading", { name: "Create your first Project" }),
   ).toBeVisible();
   if (!(await mainHandle?.evaluate((element) => element.isConnected)))
     throw new Error("Private shell remounted across navigation");
@@ -102,12 +111,6 @@ async function reviewShellNavigation(page: Page) {
   await expect(
     page.getByRole("button", { name: "Account", exact: true }),
   ).toBeFocused();
-  await page.getByRole("button", { name: "Claude", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("Connection URL", { exact: true })).toBeVisible();
-  await expect(
-    page.getByText("http://localhost:8787/mcp", { exact: true }),
-  ).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Open navigation" }).click();
   await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
@@ -146,15 +149,9 @@ async function reviewShellNavigation(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
-// Both onboarding entries use the real dashboard; 640px represents 200%
+// Guide setup uses the real dashboard; 640px represents 200%
 // reflow of a 1280px viewport, and 320px represents 400% reflow.
-async function reviewOnboarding(page: Page, guide = false) {
-  if (!guide) {
-    const sequence = page.getByRole("list", {
-      name: "Steps to start a Project",
-    });
-    await expect(sequence.getByRole("heading", { level: 3 })).toHaveCount(4);
-  }
+async function reviewOnboarding(page: Page) {
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 375, height: 812 },
@@ -284,7 +281,7 @@ async function reviewGuide(page: Page) {
   });
   await setup.focus();
   await page.keyboard.press("Enter");
-  await reviewOnboarding(page, true);
+  await reviewOnboarding(page);
 }
 
 async function reviewSettingsContrast(page: Page) {
@@ -1027,10 +1024,12 @@ try {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Login", exact: true }).click();
   try {
-    await page.getByRole("heading", { name: "Projects", exact: true }).waitFor({
-      state: "visible",
-      timeout: 10_000,
-    });
+    await page
+      .getByRole("heading", { name: "Create your first Project" })
+      .waitFor({
+        state: "visible",
+        timeout: 10_000,
+      });
   } catch {
     const status = (
       await page.request.get(new URL("/api/identity", dashboardUrl).toString())
@@ -1075,11 +1074,93 @@ try {
     throw new Error(
       "Local session cookie crossed into the cloud-backed loopback host",
     );
-  if (process.argv.includes("--shell-navigation")) {
+  if (process.argv.includes("--first-project")) {
+    const effects: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/api/projects") && request.method() !== "GET")
+        effects.push(path);
+    });
+    await expect(page).toHaveURL(`${dashboardUrl}/projects/new`);
+    await expect(
+      page.getByRole("heading", { name: "Create your first Project" }),
+    ).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(4);
+    await page.screenshot({
+      path: "/tmp/task363-first-project-desktop.png",
+      fullPage: true,
+    });
+    await expect(page.getByLabel("Search Projects")).toHaveCount(0);
+    const observation = await page.request.get(
+      `${dashboardUrl}/api/projects?include_archived=true`,
+    );
+    expect(observation.status()).toBe(200);
+    expect((await observation.json()).data).toEqual([]);
+    for (let visit = 0; visit < 2; visit++) {
+      await page.goto(dashboardUrl);
+      await expect(
+        page.getByRole("heading", { name: "Create your first Project" }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: "Not now — visit Guide" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Guide", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: "Projects", exact: true }).click();
+      await expect(
+        page.getByRole("heading", { name: "Create your first Project" }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(
+        page.getByRole("heading", { name: "Guide", exact: true }),
+      ).toBeVisible();
+    }
+    await page.goto(`${dashboardUrl}/account`);
+    await expect(
+      page.getByRole("heading", { name: "Account", exact: true }),
+    ).toBeVisible();
+    await page.goto(`${dashboardUrl}/projects/new`);
+    await page.getByRole("radio", { name: "Basic", exact: true }).check();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Project name").fill("Unsaved choices");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByLabel("Project name")).toHaveValue(
+      "Unsaved choices",
+    );
+    await page.screenshot({
+      path: "/tmp/task363-first-project-mobile.png",
+      fullPage: true,
+    });
+    const fixtureUser = await db.query.user.findFirst({
+      where: eq(schema.user.email, email),
+    });
+    if (!fixtureUser) throw new Error("Owned local user missing");
+    const workspace = await resolveUserWorkspace(db, fixtureUser.id);
+    if (!workspace) throw new Error("Owned local Workspace missing");
+    const id = newUuidV7();
+    ownedProjectIds.push(id);
+    await db.insert(schema.projects).values({
+      id,
+      workspaceId: workspace.id,
+      name: "Archived landing fixture",
+      slug: `landing-${id}`,
+      databaseEnabled: false,
+      archivedAt: new Date(),
+    });
+    await page.goto(dashboardUrl);
+    await expect(
+      page.getByRole("link", { name: "Archived landing fixture" }),
+    ).toBeVisible();
+    await expect(page.getByText("Archived", { exact: true })).toBeVisible();
+    expect(effects).toEqual([]);
+    await context.close();
+    console.log(
+      "Real-local first-Project routing passed: session/BFF/PostgreSQL empty and archived reads, repeat replacement/Back/Guide/Account, retained mobile Form, zero provider mutations; owned cleanup follows.",
+    );
+  } else if (process.argv.includes("--shell-navigation")) {
     for (let sample = 0; sample < 3; sample++) {
       await page.goto(dashboardUrl);
       await expect(
-        page.getByRole("heading", { name: "Projects", exact: true }),
+        page.getByRole("heading", { name: "Create your first Project" }),
       ).toBeVisible();
       await reviewShellNavigation(page);
     }
@@ -1128,7 +1209,7 @@ try {
   } else {
     await expect(page.getByRole("main")).toHaveCount(1);
     await expect(
-      page.getByRole("heading", { name: "Welcome to VibeEasy" }),
+      page.getByRole("heading", { name: "Create your first Project" }),
     ).toBeVisible();
     await expect(page.getByText("Connection URL", { exact: true })).toHaveCount(
       0,
@@ -1136,6 +1217,8 @@ try {
     await reviewAccount(page, email);
     await reviewAccountSecurity(page, browser, dashboardUrl, email, password);
     await reviewDashboardAppearance(page);
+    await page.goto(`${dashboardUrl}/guide`);
+    await page.getByText("Connect your AI assistant", { exact: true }).click();
     await reviewOnboarding(page);
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
       origin: dashboardUrl,
@@ -1149,7 +1232,10 @@ try {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       "http://localhost:8787/mcp",
     );
-    await page.getByRole("button", { name: "Copy starter prompt" }).click();
+    await page.locator("summary", { hasText: "Start your first app" }).click();
+    await page
+      .getByRole("button", { name: "Copy prompt: Start your first app" })
+      .click();
     await expect(
       page
         .getByRole("status")
@@ -1158,6 +1244,10 @@ try {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       "show me the Working app",
     );
+    await page.goto(dashboardUrl);
+    await expect(
+      page.getByRole("heading", { name: "Create your first Project" }),
+    ).toBeVisible();
     await reviewShellNavigation(page);
     // Read-only fixture rows avoid compute provisioning; all browser reads still use
     // the real BFF, ProjectsService, authorization, cursor SQL and PostgreSQL.
@@ -1241,7 +1331,7 @@ try {
       projectsTable.getByRole("columnheader", { name: "Lifecycle" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Welcome to VibeEasy" }),
+      page.getByRole("heading", { name: "Create your first Project" }),
     ).toHaveCount(0);
     await page.getByRole("link", { name: "Guide" }).click();
     await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
@@ -1686,7 +1776,7 @@ try {
     await page.getByLabel("Password").fill(password);
     await page.getByLabel("Password").press("Enter");
     await expect(
-      page.getByRole("heading", { name: "Projects", exact: true }),
+      page.getByRole("heading", { name: "Create your first Project" }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Assistant added fixture" }),
@@ -1712,7 +1802,7 @@ try {
     const peer = await context.newPage();
     await peer.goto(dashboardUrl);
     await expect(
-      peer.getByRole("heading", { name: "Projects", exact: true }),
+      peer.getByRole("heading", { name: "Create your first Project" }),
     ).toBeVisible();
     let lostLogoutRequests = 0;
     await page.route("**/api/sign-out", async (route) => {
@@ -1755,7 +1845,7 @@ try {
     await page.getByLabel("Password").fill(password);
     await page.getByLabel("Password").press("Enter");
     await expect(
-      page.getByRole("heading", { name: "Projects", exact: true }),
+      page.getByRole("heading", { name: "Create your first Project" }),
     ).toBeVisible();
     if (lostLoginRequests !== 1) throw new Error("Unknown login was replayed");
     if (documents !== signupDocuments)

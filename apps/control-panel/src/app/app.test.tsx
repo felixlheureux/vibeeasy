@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { newId } from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { StrictMode } from "react";
@@ -21,11 +22,24 @@ import { DashboardShell } from "@/components/shell/dashboard-shell";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { App } from "./app";
 
+const shellProjectId = newId("project");
 const server = setupServer(
   http.get("/api/projects", () =>
     HttpResponse.json({
       object: "list",
-      data: [],
+      // Shell tests use a returning account; empty landing has its own route matrix.
+      data: [
+        {
+          id: shellProjectId,
+          object: "project",
+          name: "Shell fixture",
+          slug: "shell-fixture",
+          database_enabled: false,
+          created_at: "2026-10-09T00:00:00Z",
+          updated_at: "2026-10-09T00:00:00Z",
+          last_activity_at: "2026-10-09T00:00:00Z",
+        },
+      ],
       has_more: false,
       url: "/v1/projects",
     }),

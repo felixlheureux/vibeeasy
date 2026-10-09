@@ -1,6 +1,6 @@
 # Task 363 — Route a Truly Empty Account Directly Into Project Creation
 
-**Status:** Queued — after 359 and 361–362.
+**Status:** Complete — 2026-10-09.
 **Priority:** P0
 **Parent:** [360](360-first-project-experience-plan.md).
 **Depends on:** [361](361-first-project-flow-and-rendered-design-review.md); follow the parent's default sequence after 362.
@@ -98,12 +98,12 @@ No full cloud/reset suite or deployment is needed for this routing change. Use t
 
 ## Acceptance criteria
 
-- [ ] confirmed zero-Project default landing enters creation directly; the first step and first-project copy are usable;
-- [ ] error/loading/filter/archived/later-page states never masquerade as a new account;
-- [ ] deep links, safe login return, Guide/account access and non-looping Back/Cancel behavior remain;
-- [ ] old-scope/preload/refetch races cannot redirect unrelated or active-form routes;
-- [ ] existing read owners are reused with no count endpoint, duplicate mutation, provider call or persisted flag;
-- [ ] focused/real-local/fresh proof, current docs and residue cleanup are complete.
+- [x] confirmed zero-Project default landing enters creation directly; the first step and first-project copy are usable;
+- [x] error/loading/filter/archived/later-page states never masquerade as a new account;
+- [x] deep links, safe login return, Guide/account access and non-looping Back/Cancel behavior remain;
+- [x] old-scope/preload/refetch races cannot redirect unrelated or active-form routes;
+- [x] existing read owners are reused with no count endpoint, duplicate mutation, provider call or persisted flag;
+- [x] focused/real-local/fresh proof, current docs and residue cleanup are complete.
 
 ## Stop / completion report
 
@@ -118,3 +118,135 @@ Failures and account-race proof:
 Docs and final gates:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Task 363 implementation / validation record
+
+Docs impact: `first-project-experience.md`, `control-panel-frontend.md` and
+`testing.md`: implemented landing and cache-observation/exit semantics.
+
+Authoritative path: mounted ProjectsPage → existing scoped infinite Query / browser
+API → cookie BFF / authorized ProjectsService. PostgreSQL remains identity and
+Project truth; no backend/schema mutation or provider work is introduced. One
+mounted effect owns replacement navigation, gated by successful post-mount read,
+idle fetch/Router, exact default landing and current AccountScope. Cancellation
+uses the existing request signal; private observers remain inside SessionView.
+Only one complete first page with zero data and no continuation proves emptiness.
+Creation observes that cache without fetching; existing canonical productStaleMs
+classifies heading freshness. No new timing/flag/storage or Form identity exists.
+
+Research: Router 1.170.41, Query 5.104.0. Checked current official
+[Router navigation API](https://tanstack.com/router/latest/docs/framework/react/api/router/useNavigateHook),
+[Query observer API](https://tanstack.com/query/latest/docs/framework/react/reference/useQuery),
+and the Router release matching the pin. Inspected pinned Router imperative
+navigation implementation. Component navigation runs after mount; a preload does
+not mount ProjectsPage. Query post-mount fetch state distinguishes seeded cache
+from a completed read. No dependency upgrade.
+
+Costly-run checkpoint: question is whether the cleaned implementation works through
+actual local identity/session/BFF/PostgreSQL and whether unrelated owners still
+pass. New evidence: focused 46/46 and control-panel 216/216, typecheck/build passed.
+HTTP fixtures cannot certify session authorization; focused `--first-project`
+reuses the real-local smoke with disposable admitted identities and one exact-owned
+archived read fixture, no compute/deployment. Local launcher initially lacked current
+migrations; existing migrations were applied explicitly to designated local
+vibeeasy-postgres. Local services/Chromium are owned and stopped after proof; database
+and applied migrations are retained by the normal local-development contract.
+Full `pnpm check --summarize` is final acceptance, not an experiment after each edit.
+No full cloud/reset journey or deployment is required/authorized here.
+
+First focused failures were obsolete root-welcome expectations and an unintended
+creation list observer fetch colliding with inspect-first search fixtures. The
+retained correction uses a cache-only creation observer and moves Guide coverage
+to its actual destination. No test deadline/retry/security boundary was changed.
+
+Focused evidence: three selected files pass 46/46; new real-route matrix is 15/15.
+Control-panel suite passes 216/216; typecheck and production build pass. Architecture
+and docs checks pass. Real-local `--first-project` passes ordinary login,
+authorized zero/archived Project reads, repeat root replacement/Back/Guide/Account
+and mobile retained input, with no Project/workspace mutation. Existing exact-owned
+teardown completed with exit 0. The four-starter × three-width × light/dark Chromium
+creation/handoff/privacy/reflow fixture also passes. It is presentation evidence,
+not server authorization evidence. No hosted provider journey was run for this UI
+routing task.
+
+Local browser first failure: first replacement/exit/Back sequence passed; iteration
+2 attempted Not now from Guide. The harness now begins each explicit iteration at
+root; unchanged 30-second action deadline. The architecture first failure was
+`queryKey: accountOptions.queryKey` in the cache lookup; it now calls canonical
+queryKeys directly. No architecture rule was weakened.
+
+Rendered review: actual local 1280px entry shows the first-Project heading and
+starter step directly beside the existing rail, without table/search/tutorial.
+The 375px Form keeps its name and actions after resize. Removed a redundant generic
+New Project feature heading; the shell still owns that title for direct/returning
+entry. Wider wizard/starter polish remains exclusively Task 364. Reviewed temporary
+captures were removed; owned launcher/services/Chromium and fixture identities/read
+row are settled. Local PostgreSQL and applied migrations intentionally remain.
+
+First fresh full gate: 17 successful / 22 scheduled, zero cached; stopped at three
+shell tests expecting empty-account `/` to retain Projects. Earlier aggregate UI
+pass had observed that title transiently before replacement. Falsifiable hypothesis:
+shell-specific tests should use a returning account, while the new route matrix
+owns emptiness. Retained correction populates only the shell read fixture, preserving
+its original mounted-shell/focus/auth/navigation assertions; no deadline or assertion
+was weakened. Removed the now-unused root-only entryPrompt alias. All live Guide
+recipes remain. Next experiment: app shell + routing + Guide + creation owners;
+a second fresh full gate follows only if these pass.
+
+Affected shell/Guide/creation/routing rerun passes 55/55, confirming the corrected
+returning-account fixture without losing shell assertions. Second full-gate
+checkpoint: new evidence is the isolated shell/routing pass and removed unused alias;
+first full-gate failure is fully explained. Fresh final `pnpm check --summarize`
+rechecks all unchanged owners and current static/type/build/test inputs. Local
+listeners and fixture cleanup are already complete; no provider effects to replay.
+
+Final review found and reproduced an additional race at the smallest boundary:
+Project emptiness resolved while background identity verification was pending;
+verification returned structurally identical account data. SessionView correctly
+fenced the first attempt, but unchanged identity data did not retrigger the routing
+effect, leaving loading at `/`. The new unchanged-clock focused route case failed.
+Retained correction subscribes to the existing identity query's fetching count
+(no fetch or credential copy) and reevaluates only this mounted landing when it
+settles. Current-scope and idle-Router checks remain mandatory. A delayed different
+account still cannot use the old response. Focused routing + shell proof precedes
+another final gate; this is new reproduced evidence, not a repeated unexplained
+full-gate experiment.
+
+The reproduced same-account identity race now passes, as do all 68 selected
+shell/routing/list/creation cases (including 16 new routing cases). Second broad
+attempt independently encountered that exact newly added case before its correction;
+216 existing tests passed. Pinned useIsFetching source confirms it subscribes to
+Query cache changes and calls client.isFetching, without creating a query/fetch.
+Final candidate now observes that existing completion signal. Architecture/docs
+checks pass again. No further runtime edits are planned. The final local and full
+acceptance runs verify this correction; no deadline or concurrency policy changed.
+
+Final local startup failed before Platform readiness: Docker Hub OAuth-token
+metadata request returned HTTP 500 while resolving the unchanged pinned image.
+No browser/Project operation or fixture was started; launcher settled its children.
+This is a provider startup failure, not the routing boundary. One explicit startup
+retry is safe (no uncertain product mutation). No image/runtime configuration,
+security gate or deadline is changed; a second unchanged failure stops this method.
+
+
+Final acceptance: fresh `corepack pnpm check --summarize` passed 32/32 tasks,
+zero cached, 1,877 Vitest tests, in 3m10s. Summary receipt:
+`.turbo/runs/3KTTMmlMcFpPbVTUHbh3hucRJQv.json`. Control-panel final suite is
+217/217; the full gate includes fresh typecheck/build, architecture, docs/static,
+PostgreSQL and Worker owners. Final real-local `--first-project` passed with exit 0
+after the temporary Docker Hub failure cleared. Earlier 24-combination Chromium
+creation/handoff proof remains applicable; no creation transport/Form/handoff
+behavior changed with the final identity-fetch subscription. No full cloud/reset
+suite or deployment was run, as excluded by this task.
+
+Debug residues: removed reviewed desktop/mobile captures, temporary read copies,
+and the three exact-owned local launcher log directories. Launcher/Auth/Platform/
+dashboard processes and listeners, Chromium contexts and disposable identity/read
+fixtures are closed/removed. No temporary probe/bypass/configuration exists. Normal
+Turbo/build outputs and the designated local database/applied migrations are
+intentionally retained under their ordinary tooling owners. Redacted first-failure
+records above preserve shell-fixture, same-identity and Docker Hub evidence. No
+unresolved resources. Focused route/shell proof passed 37/37 after cleanup.
+
+Implemented the direct empty-account entry only. Task 364 owns wizard polish;
+Task 365 owns confirmed destination routing. Next executable: 364.

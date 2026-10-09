@@ -1,5 +1,10 @@
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ControlPanelCreateProjectInputSchema,
@@ -24,10 +29,12 @@ import {
   HttpFailure,
   MutationOutcomeUnknown,
 } from "@/lib/api/client";
+import { browserConfig } from "@/lib/env";
 import { queryKeys } from "@/lib/query/keys";
 import { useAccountScope } from "@/lib/query/scope";
 import { readProjects } from "../projects/api";
 import { ReadError } from "../projects/components/read-error";
+import { isEmptyAccount, projectsQuery } from "../projects/queries";
 import { createProject } from "./api";
 import { ProjectHandoff, RefreshedProjectHandoff } from "./project-handoff";
 import { creationCatalogQuery } from "./queries";
@@ -51,6 +58,21 @@ export function NewProjectPage({
   const [starterName, setStarterName] = useState<string>();
   const scope = useAccountScope();
   const client = useQueryClient();
+  const accountOptions = projectsQuery(scope.accountScope, "", true);
+  // Observe the landing's scoped read without fetching again or changing Form identity.
+  const account = useInfiniteQuery({ ...accountOptions, enabled: false });
+  const accountFresh =
+    client
+      .getQueryCache()
+      .find({
+        queryKey: queryKeys.projectsInfinite(scope.accountScope, "", true),
+      })
+      ?.isStaleByTime(browserConfig.productStaleMs) === false;
+  const firstProject =
+    account.isSuccess &&
+    accountFresh &&
+    account.fetchStatus === "idle" &&
+    isEmptyAccount(account.data);
   const catalog = useQuery({
     ...creationCatalogQuery(scope.accountScope),
     enabled: !projectId,
@@ -235,6 +257,21 @@ export function NewProjectPage({
 
   return (
     <section className={contentVariants({ width: "form" })}>
+      {firstProject && (
+        <h2 className="text-xl font-semibold">Create your first Project</h2>
+      )}
+      {account.isSuccess &&
+      accountFresh &&
+      account.fetchStatus === "idle" &&
+      account.data.pages.some((page) => page.data.length > 0) ? (
+        <Link to="/" search={{}} className="text-sm underline">
+          Back to Projects
+        </Link>
+      ) : (
+        <Link to="/guide" className="text-sm underline">
+          Not now — visit Guide
+        </Link>
+      )}
       <ol
         aria-label="Creation steps"
         className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground"

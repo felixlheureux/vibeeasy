@@ -1376,3 +1376,25 @@ source/read/ensure/edit admission and passive/metadata exclusions. Contract test
 prove new-client/old-server omission maps to unknown and reject invalid values.
 No provider network or physical hosted reset is needed for this PostgreSQL scalar;
 owned clients, databases and temporary migration copies are settled and removed.
+
+## Empty-account landing proof
+
+`first-project-routing.test.tsx` executes the real route tree, SessionView and
+scoped Query with controlled HTTP fixtures. It covers fresh zero/nonzero/archived
+and incomplete results, filtered/direct destinations, errors/denials, replacement
+history and safe Guide exit, unused preload, stale empty cache followed by a fresh
+nonempty read, delayed navigation/account-switch results, completion after
+same-account background identity verification and retained creation
+Form values through heading/cache changes. Creation observes cached account data
+without another list request; unexpected provider/mutation requests are rejected
+by the fixtures. Dedicated Guide behavior remains covered after removal of the
+obsolete root welcome interstitial.
+
+With `dev:local` running, `test:dashboard:local --first-project` runs ordinary human
+login and actual authorized session/BFF/PostgreSQL empty/archived reads. It checks
+repeat root/Back/Guide/Account navigation and mobile Form retention, without
+workspace/preview/create requests. One archived read fixture and both disposable
+admitted identities have exact-owned cleanup in the existing smoke teardown.
+Existing migrations must be applied first; the launcher never migrates implicitly.
+`tests/local/project-creation-ui.ts` retains its starter/theme/reflow matrix with
+updated direct-empty-entry assertions; those HTTP fixtures are presentation proof.

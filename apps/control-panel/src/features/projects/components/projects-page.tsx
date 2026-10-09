@@ -1,6 +1,6 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useInfiniteQuery, useIsFetching } from "@tanstack/react-query";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { useEffect, useMemo } from "react";
 import {
   contentVariants,
   panelVariants,
@@ -8,9 +8,9 @@ import {
 } from "@/components/shell/content";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GettingStarted } from "@/features/getting-started/getting-started";
+import { queryKeys } from "@/lib/query/keys";
 import { useAccountScope } from "@/lib/query/scope";
-import { projectsQuery } from "../queries";
+import { isEmptyAccount, projectsQuery } from "../queries";
 import { ProjectsFooter } from "./projects-footer";
 import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
@@ -25,9 +25,35 @@ type ProjectsPageProps = {
 
 export function ProjectsPage(props: ProjectsPageProps) {
   const scope = useAccountScope();
-  const result = useInfiniteQuery(
-    projectsQuery(scope.accountScope, props.query, props.archived),
-  );
+  const router = useRouter();
+  // Identity can refetch to the same value; subscribe to completion without a read.
+  const identityFetching = useIsFetching({ queryKey: queryKeys.identity() });
+  const eligible = !props.query.trim() && props.archived;
+  const routeIdle = useRouterState({
+    select: (state) => state.status === "idle",
+  });
+  const result = useInfiniteQuery({
+    ...projectsQuery(scope.accountScope, props.query, props.archived),
+    // Empty cache is never navigation evidence: revalidate each eligible entry.
+    ...(eligible ? { refetchOnMount: "always" as const } : {}),
+  });
+  const redirect =
+    eligible &&
+    result.isSuccess &&
+    result.isFetchedAfterMount &&
+    result.fetchStatus === "idle" &&
+    isEmptyAccount(result.data);
+  useEffect(() => {
+    if (!redirect || !routeIdle || identityFetching || !scope.isCurrent())
+      return;
+    // A completed read must not redirect a pending destination or an old account.
+    if (
+      router.state.status !== "idle" ||
+      router.state.location.pathname !== "/"
+    )
+      return;
+    void router.navigate({ to: "/projects/new", replace: true });
+  }, [redirect, routeIdle, identityFetching, scope, router]);
   const projects = useMemo(
     () => [
       ...new Map(
@@ -39,18 +65,29 @@ export function ProjectsPage(props: ProjectsPageProps) {
     [result.data?.pages],
   );
   const empty = result.isSuccess && projects.length === 0;
-  const accountEmpty = empty && !props.query.trim() && props.archived;
+  if (
+    eligible &&
+    !result.isError &&
+    projects.length === 0 &&
+    (result.isPending ||
+      result.isFetching ||
+      !result.isFetchedAfterMount ||
+      redirect)
+  )
+    return (
+      <p role="status" className={contentVariants()}>
+        Loading Projects…
+      </p>
+    );
 
   return (
     <section aria-label="Projects" className={contentVariants()}>
       <SectionHeader
         heading={<h2 className="text-xl font-semibold">Your Projects</h2>}
         actions={
-          !accountEmpty && (
-            <Link to="/projects/new" className={buttonVariants()}>
-              New Project
-            </Link>
-          )
+          <Link to="/projects/new" className={buttonVariants()}>
+            New Project
+          </Link>
         }
       >
         <p className="text-sm text-muted-foreground">
@@ -109,7 +146,7 @@ export function ProjectsPage(props: ProjectsPageProps) {
           }
         />
       )}
-      {accountEmpty && <GettingStarted welcome />}
+
       {empty && props.query.trim() && (
         <div className={panelVariants({ treatment: "empty" })}>
           <h2 className="break-words text-base font-semibold">

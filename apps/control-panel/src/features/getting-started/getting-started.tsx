@@ -1,46 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, ChevronDown, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, ExternalLink } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { assistantConnectionUrl } from "@/lib/env";
 import { CopyBlock } from "./copy-block";
-import { assistantGuides, entryPrompt } from "./guides";
-
-function OnboardingStep({
-  number,
-  title,
-  description,
-  id,
-  children,
-}: {
-  number: number;
-  title: string;
-  description?: string;
-  id?: string;
-  children: ReactNode;
-}) {
-  return (
-    <li id={id} className="relative min-w-0 pb-9 pl-11 last:pb-0 sm:pl-14">
-      <span
-        aria-hidden="true"
-        className="absolute top-0 left-0 flex size-8 items-center justify-center rounded-full border bg-background text-sm font-semibold"
-      >
-        {number}
-      </span>
-      <div className="min-w-0 space-y-4">
-        <div className="space-y-1 pt-1">
-          <h3 className="text-base font-semibold tracking-tight">{title}</h3>
-          {description && (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {description}
-            </p>
-          )}
-        </div>
-        {children}
-      </div>
-    </li>
-  );
-}
+import { assistantGuides } from "./guides";
 
 export function SetupDetails({
   title,
@@ -65,91 +28,7 @@ export function SetupDetails({
   );
 }
 
-export function GettingStarted({ welcome = false }: { welcome?: boolean }) {
-  return (
-    <section
-      aria-label="Getting started"
-      className="mx-auto w-full max-w-3xl space-y-8 pb-8"
-    >
-      <header className="space-y-3">
-        <p className="text-sm font-medium text-muted-foreground">
-          {welcome ? "Your first Project starts here" : "Start a Project"}
-        </p>
-        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {welcome ? "Welcome to VibeEasy" : "Build with your AI assistant"}
-        </h2>
-        <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
-          Build with the AI assistant you already use. Four simple steps, no
-          coding setup required.
-        </p>
-      </header>
-      {welcome && (
-        <div className="flex flex-wrap gap-2">
-          <Link to="/projects/new" className={buttonVariants()}>
-            New Project
-          </Link>
-          <Link to="/guide" className={buttonVariants({ variant: "outline" })}>
-            Guide
-          </Link>
-        </div>
-      )}
-      <ol
-        aria-label="Steps to start a Project"
-        className="relative isolate before:absolute before:top-4 before:bottom-6 before:left-4 before:-z-10 before:border-l"
-      >
-        <AssistantConnection onboarding />
-        <OnboardingStep
-          number={3}
-          title="Create your Project in the dashboard"
-          description="Choose a starter and name your Project, then copy its handoff prompt into your connected assistant."
-        >
-          {!welcome && (
-            <Link to="/projects/new" className={buttonVariants()}>
-              New Project
-            </Link>
-          )}
-          <CopyBlock
-            value={entryPrompt}
-            title="Starter prompt"
-            label="Copy starter prompt"
-          />
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Replace &lt;name&gt; with your existing Project name to continue.
-          </p>
-        </OnboardingStep>
-        <OnboardingStep number={4} title="Build and review Working">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Your assistant continues the Project you created. Return to Projects
-            to review Working and check Live after a release.
-          </p>
-          <Link to="/" className={buttonVariants({ variant: "default" })}>
-            View Projects <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
-        </OnboardingStep>
-      </ol>
-      <SetupDetails title="How VibeEasy works">
-        <p>
-          You describe what you want → your AI builds it with VibeEasy → you
-          review the Working app → ask to save and release it → share the Live
-          app.
-        </p>
-        <p>
-          Working shows work in progress. Ask your assistant to save and release
-          stable work when you are ready. Saving queues an update; check Live to
-          confirm it finished. Closing a chat does not save your latest changes.
-          Automatic saves before the Working app rests are for recovery and do
-          not publish updates.
-        </p>
-      </SetupDetails>
-    </section>
-  );
-}
-
-export function AssistantConnection({
-  onboarding = false,
-}: {
-  onboarding?: boolean;
-}) {
+export function AssistantConnection() {
   const [selected, setSelected] = useState<string | null>(null);
   const guideId = useId();
   const guide = assistantGuides.find((item) => item.id === selected);
@@ -254,24 +133,6 @@ export function AssistantConnection({
       )}
     </div>
   );
-  if (onboarding)
-    return (
-      <>
-        <OnboardingStep
-          number={1}
-          title="Choose your AI assistant"
-          description="Pick the assistant you want to build with. You can change this anytime."
-        >
-          {choices}
-        </OnboardingStep>
-        <OnboardingStep number={2} title="Connect VibeEasy">
-          {setup}
-          <p className="text-sm text-muted-foreground">
-            Connecting your assistant does not create a Project.
-          </p>
-        </OnboardingStep>
-      </>
-    );
   return (
     <div className="space-y-4">
       {choices}

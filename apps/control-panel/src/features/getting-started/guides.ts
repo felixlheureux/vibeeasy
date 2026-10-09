@@ -153,8 +153,6 @@ export const promptRecipes = [
   },
 ] as const satisfies readonly PromptRecipe[];
 
-export const entryPrompt = promptRecipes[0].prompt;
-
 export const guideHelp = [
   {
     id: "missing-project",

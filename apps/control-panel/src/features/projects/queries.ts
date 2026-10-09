@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  queryOptions,
+} from "@tanstack/react-query";
 import { dashboardQueryPolicy } from "@vibeeasy/config/browser";
 import { queryKeys } from "@/lib/query/keys";
 import { readProject, readProjects, readWorkspace } from "./api";
@@ -17,6 +21,20 @@ export function projectsQuery(scope: string, query: string, archived: boolean) {
     refetchOnReconnect: true,
   });
 }
+/** Only a complete unfiltered first page can establish account emptiness. */
+export function isEmptyAccount(
+  data: InfiniteData<Awaited<ReturnType<typeof readProjects>>> | undefined,
+) {
+  return (
+    data?.pages.length === 1 &&
+    data.pageParams.length === 1 &&
+    data.pageParams[0] === undefined &&
+    data.pages[0]?.data.length === 0 &&
+    data.pages[0].has_more === false &&
+    data.pages[0].next_cursor == null
+  );
+}
+
 export function projectQuery(scope: string, projectId: string) {
   return queryOptions({
     queryKey: queryKeys.project(scope, projectId),
