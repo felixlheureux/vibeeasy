@@ -323,6 +323,11 @@ export async function handleControlPanel(
     /^\/api\/projects\/([^/]+)(\/database\/enable|\/workspace(?:\/preview-url)?|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
       incoming.pathname,
     );
+  const creationCatalog = incoming.pathname === "/api/project-creation";
+  if (creationCatalog && request.method === "GET") {
+    if (incoming.search) return problem("request.validation_failed");
+    if (!request.headers.get("Cookie")) return problem("auth.required");
+  }
   const preview = projectMatch?.[2] === "/workspace/preview-url";
   const enableDatabase = projectMatch?.[2] === "/database/enable";
   if (
@@ -334,6 +339,7 @@ export async function handleControlPanel(
   if (
     (request.method === "GET" &&
       (incoming.pathname === "/api/projects" ||
+        creationCatalog ||
         (projectMatch && !preview && !enableDatabase))) ||
     (request.method === "POST" && (preview || enableDatabase))
   ) {
@@ -366,7 +372,9 @@ export async function handleControlPanel(
       const result = await env.PLATFORM.fetch(
         upstreamRequest(
           env,
-          `/v1${incoming.pathname.slice(4)}${incoming.search}`,
+          creationCatalog
+            ? "/v1/control-panel/project-creation"
+            : `/v1${incoming.pathname.slice(4)}${incoming.search}`,
           {
             method: preview || enableDatabase ? "POST" : "GET",
             headers,

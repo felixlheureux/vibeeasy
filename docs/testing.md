@@ -1239,3 +1239,22 @@ through the shared Vite profile, alongside Vite DB/no-DB and Astro cases. Releas
 cleanup keeps OAuth alive through terminal Workflow inspection and canonical
 inspect-first cancellation of an uncertain owned deployment; unresolved provider
 outcomes still block deletion.
+
+
+## Dashboard Project creation UI proof
+
+The New Project UI tests execute the real Router/Form/Query stack with bounded
+HTTP fixtures: catalog loading/failure/eligibility, canonical invalid-name rejection,
+required/optional Database policy, transient idea privacy, exact single submission,
+safe error preservation and inspect-first unknown acknowledgements. Partial searches
+and existing name matches never fabricate creation success. Teardown discards local
+values and late results. Worker tests independently exercise the exact cookie-only
+catalog BFF mapping and header/error isolation; PostgreSQL admission remains covered
+by the creation integration owner.
+
+With `dev:dashboard` running, `node --import tsx tests/local/project-creation-ui.ts`
+reviews all four starters in real Chromium at desktop, 375px and 320px in light/dark.
+It proves keyboard selection/focus, validation, reflow and exact request/privacy
+behavior. Its HTTP fixtures create no real Project or provider resources and do not
+claim backend/hosted acceptance. Browser contexts close in finally. Task 302 owns
+the later integrated browser/MCP acceptance after creation/handoff cutover.

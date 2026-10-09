@@ -952,3 +952,77 @@ describe("dashboard Project creation BFF", () => {
     expect(lost.fetch).toHaveBeenCalledOnce();
   });
 });
+
+describe("dashboard creation catalog BFF", () => {
+  it("maps only the exact session read, strips authority/provider headers and preserves no-store", async () => {
+    const { env, fetch } = environment((request) => {
+      expect(request.url).toBe(
+        "https://api-dev.vibeeasy.dev/v1/control-panel/project-creation",
+      );
+      expect(request.method).toBe("GET");
+      const headerNames: string[] = [];
+      request.headers.forEach((_, name) => {
+        headerNames.push(name);
+      });
+      expect(headerNames.sort()).toEqual(["accept", "cookie"]);
+      expect(request.headers.get("Cookie")).toBe("human-session");
+      return Response.json(
+        { templates: [] },
+        {
+          headers: { "Set-Cookie": "provider=secret", "X-Provider": "private" },
+        },
+      );
+    });
+    const result = await handleControlPanel(
+      new Request(`${dashboard}/api/project-creation`, {
+        headers: {
+          Cookie: "human-session",
+          Authorization: "Bearer ignored",
+          "X-Provider": "private",
+        },
+      }),
+      env,
+    );
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ templates: [] });
+    expect(result.headers.get("Cache-Control")).toBe("no-store");
+    expect(result.headers.get("Set-Cookie")).toBeNull();
+    expect(result.headers.get("X-Provider")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("rejects missing sessions and search framing before contacting Platform", async () => {
+    const { env, fetch } = environment(() => Response.json({ templates: [] }));
+    expect(
+      (
+        await handleControlPanel(
+          new Request(`${dashboard}/api/project-creation`),
+          env,
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await handleControlPanel(
+          new Request(`${dashboard}/api/project-creation?idea=private`, {
+            headers: { Cookie: "human" },
+          }),
+          env,
+        )
+      ).status,
+    ).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("retains safe provider failure without exposing its exception", async () => {
+    const { env } = environment(() => {
+      throw new Error("private provider failure");
+    });
+    const result = await handleControlPanel(
+      new Request(`${dashboard}/api/project-creation`, {
+        headers: { Cookie: "human" },
+      }),
+      env,
+    );
+    expect(result.status).toBe(503);
+    expect(await result.text()).not.toContain("private provider failure");
+  });
+});

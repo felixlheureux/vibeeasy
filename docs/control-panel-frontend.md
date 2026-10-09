@@ -100,8 +100,23 @@ headers are limited to content type and BFF no-store/security headers; Platform
 independently verifies the session and owns atomic initial capability admission.
 A lost response is `inspect_first`: discover the existing Project by list/search/name
 before retrying. Optional idea text stays browser-local and is rejected by this
-contract. The New Project UI is separately queued; current Guide/navigation stay
-as implemented below.
+contract. `GET /api/project-creation` maps exactly to the session-only catalog, forwarding
+only Accept and the human session cookie with no-store responses.
+
+`/projects/new` is a dedicated three-step Starter → Name/idea → Capabilities flow.
+TanStack Query owns the scoped server catalog and creation mutation; TanStack Form
+owns editable choices and shared name validation. Only catalog-selectable starters
+render. Database defaults/required locking come from the selected catalog entry;
+Accounts and Coming later entries are read-only copy, never request fields. App
+signup is application-owned and starts open. The optional idea is bounded local
+Form state, excluded from mutation variables, transport, storage, URLs and reporting.
+Pending creation blocks duplicate submission; safe errors preserve choices. Unknown
+acknowledgements lock creation until explicit authoritative name search. A complete
+empty search permits an explicit retry; a match offers inspection of the existing
+Project without claiming creation success, and incomplete/failed searches remain
+unknown. Route/account teardown discards the form and fences late results. Confirmed
+server success stops this flow; handoff and landing/Guide integration remain separate.
+Current Guide/navigation stay as implemented below.
 
 ## Guide and assistant setup
 

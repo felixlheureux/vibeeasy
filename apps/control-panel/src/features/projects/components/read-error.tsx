@@ -15,6 +15,7 @@ export function ReadError({
   retry?: (() => void) | undefined;
   resource?:
     | "Projects"
+    | "Starters"
     | "Working app status"
     | "Working app"
     | "Live app"
