@@ -20,21 +20,6 @@
   --status-neutral-foreground: oklch(0.38 0 0);
   --status-neutral-border: oklch(0.6 0 0);
 
-  /* Brand treatment; Task 354 owns ordinary primary-button styling. */
-  --button-brand-gradient: linear-gradient(
-    110deg in srgb,
-    #299fff 0%,
-    #9064f5 38%,
-    #f43eb4 70%,
-    #ffae63 100%
-  );
-  --button-brand-gradient-hover: linear-gradient(
-    110deg in srgb,
-    #36a5ff 0%,
-    #996ff7 38%,
-    #f64db9 70%,
-    #ffb771 100%
-  );
   /* Surfaces and interaction roles. */
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -42,6 +27,7 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
+  --primary-hover: oklch(0.3 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
@@ -51,8 +37,8 @@
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --input: oklch(0.6 0 0);
+  --ring: oklch(0.439 0 0);
   /* Retained chart compatibility roles. */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -73,7 +59,7 @@
 }
 
 .dark {
-  /* Dark roles. Brand gradients and radius intentionally inherit :root. */
+  /* Dark roles. Radius intentionally inherits :root. */
   --status-success: oklch(0.28 0.035 155);
   --status-success-foreground: oklch(0.88 0.09 155);
   --status-success-border: oklch(0.58 0.07 155);
@@ -98,6 +84,7 @@
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
+  --primary-hover: oklch(0.85 0 0);
   --primary-foreground: oklch(0.205 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
@@ -107,8 +94,8 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --input: oklch(0.6 0 0);
+  --ring: oklch(0.708 0 0);
   /* Retained chart compatibility roles. */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

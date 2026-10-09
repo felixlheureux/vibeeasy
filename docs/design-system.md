@@ -1,6 +1,6 @@
 # VibeEasy design-system contract
 
-**Status: semantic theme implemented; component, rail and local-reference work remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard still uses the compact top bar and gradient primary Button until their owning tasks land. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
+**Status: semantic theme and shared control coherence implemented; rail and local-reference work remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard still uses the compact top bar; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
 
 This document owns visual intent, token/component reuse and acceptance expectations for **VibeEasy's dashboard and shared human-authentication presentation**. [Frontend architecture](control-panel-frontend.md) owns application state, Form/Query/Router, BFF and security behavior; [configuration](configuration.md) owns operational settings. Neither is replaced by a styling system. The human explicitly approved replacing the existing desktop top-navigation layout after 302; older top-bar/no-sidebar prose remains a description of the current implementation, not a veto on that scheduled change.
 
@@ -53,11 +53,11 @@ Keep role values and their state colors together. Do not derive semantic success
 
 `style.css` imports values and maps them once using supported Tailwind v4 directives. Where utilities alias regular CSS custom properties, retain `@theme inline` semantics. Do not put `@theme` inside `.dark`, broadly reset all Tailwind namespaces, maintain matching color objects in TypeScript, or create an additional tailwind.config palette. Verify the installed version rather than copy an example from a different major.
 
-The approved normal Button treatment (Task 354, still queued) uses `bg-primary text-primary-foreground`, not `text-white` plus an implicit image overriding the token. A gradient is an explicit brand treatment only when an actual usage warrants it; preserve its asset/definition independently from primary action semantics. Do not scatter raw HEX/RGB/OKLCH values or `bg-blue-*` brand decisions through feature components.
+The normal Button treatment uses `bg-primary text-primary-foreground`, not `text-white` plus an implicit image overriding the token. No current action warrants a gradient variant; unused button-gradient values were removed while brand assets remain independent. Add an explicit brand treatment only for a justified actual usage. Do not scatter raw HEX/RGB/OKLCH values or `bg-blue-*` brand decisions through feature components.
 
 ### Human editing workflow
 
-1. Edit the relevant **background/foreground and interaction-state pairs** in `packages/ui/theme.css`, in both light/dark sections. Once Task 354 lands, changing the ordinary primary action will require no button React edit; its current gradient remains independent. Navigation may have an independent selected role.
+1. Edit the relevant **background/foreground and interaction-state pairs** in `packages/ui/theme.css`, in both light/dark sections. Ordinary primary actions use `primary`, `primary-foreground` and `primary-hover` without a React edit. Navigation may have an independent selected role.
 2. Open the local reference from Task 355 and inspect primary/secondary controls, focus, popovers, statuses and representative composed pages. Its command is documented when implemented, not advertised as available today.
 3. Verify contrast and keyboard states, then run `corepack pnpm --filter @vibeeasy/auth ui:build`, `corepack pnpm --filter @vibeeasy/auth ui:check` and `corepack pnpm --filter @vibeeasy/control-panel build`. Auth generation also embeds the shared theme in script-free loading documents. A palette edit does not itself justify cloud provisioning or recovery tests.
 

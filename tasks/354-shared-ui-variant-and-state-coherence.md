@@ -1,6 +1,6 @@
 # Task 354 — Coherent Token-Driven Shared UI Variants and States
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09. Next executable: Task 355.
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Depends on:** [353](353-editable-semantic-theme-foundation.md).
@@ -93,12 +93,12 @@ Verify package/script names first; this list describes final evidence, not every
 
 ## Acceptance criteria
 
-- [ ] primary action and states follow editable semantic pairs, with no implicit gradient/literal foreground override;
-- [ ] existing useful variant/element/props/ref behavior is preserved without a parallel component layer;
-- [ ] shared surfaces/fields/statuses are coherent in light/dark and accessible focus/disabled/error states;
-- [ ] native Auth and SPA Form/credential/privacy semantics remain, with actual compiled consumer proof;
-- [ ] only meaningful changed behavior gets focused tests; removed duplicate recipes and docs are reconciled;
-- [ ] fresh final validation and clean debug-residue evidence are recorded.
+- [x] primary action and states follow editable semantic pairs, with no implicit gradient/literal foreground override;
+- [x] existing useful variant/element/props/ref behavior is preserved without a parallel component layer;
+- [x] shared surfaces/fields/statuses are coherent in light/dark and accessible focus/disabled/error states;
+- [x] native Auth and SPA Form/credential/privacy semantics remain, with actual compiled consumer proof;
+- [x] only meaningful changed behavior gets focused tests; removed duplicate recipes and docs are reconciled;
+- [x] fresh final validation and clean debug-residue evidence are recorded.
 
 ## Stop / non-goals
 
@@ -117,3 +117,111 @@ Docs impact:
 Deviations / intentionally unchanged primitives:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Execution notes — 2026-10-09
+
+Authoritative path: shared CVA/semantic CSS -> dashboard Vite and native Auth
+ui:build. Presentation only; consumer Form/Router and application services keep
+state, submit, race, retry and unknown-outcome semantics. Trusted CSS stays in
+platform documents; no customer artifact or provider mutation. Cleanup owns only
+local review fixtures, screenshots, browsers and test-created PostgreSQL resources.
+Docs impact: design-system, frontend and shared UI editing guide (plus documentation
+index reflecting the now-solid default).
+
+Audit: primary/default is used by native Login/Create Account/Continue/Approve,
+SPA credential/security/creation actions, and Router handoff/creation links.
+Outline social/native Deny, secondary/ghost/link navigation and utility actions
+retain their roles. No current action justifies a brand-gradient variant; removed
+unused gradient values, with V assets untouched. StatusBadge already wraps long
+labels and leaves announcements with features; Field/Label association and auth
+presentation structure need no rewrite. Card now uses the semantic border role.
+Opaque rings and stronger input borders correct previously translucent/low-contrast
+control boundaries; destructive shared recipes reuse existing danger trios.
+
+Research: Base UI 1.8.0 Button types/source and current official composition docs
+(require DOM props/ref forwarding through render), CVA 0.7.1 variant types/docs,
+React 19.3.0 DOM props, Tailwind 4.3.3. Existing spread/render/ref composition is
+retained; no dependency or polymorphism change. Sources:
+https://base-ui.com/react/handbook/composition,
+https://cva.style/getting-started/variants/,
+https://react.dev/reference/react-dom/components/common.
+
+Focused evidence: 34 dashboard tests (credential invalid/no-request, valid click/
+Enter/single-submit, pending suppression, SignOutButton, security password teardown,
+status wrapping) and two root theme tests passed. UI typecheck and actual Auth
+ui:build/dashboard build passed. Sandboxed dashboard build reported a denied
+Wrangler log path despite successful compilation; normal permitted build passed.
+
+Native style regression first selected a social submit control; corrected to the
+accessible Login action. The next read caught an in-progress theme transition;
+condition-based polling now waits for the actual primary pair, without sleeps,
+longer timeouts or product patches. Existing real PostgreSQL/workerd Chromium
+native CIMD/public/confidential login/signup/consent/callback proof then passed
+(1 selected, 1 unselected). Native CSP/script-free transport remains tested.
+Temporary review harness compilation/static-server corrections affect no product
+code. Its color probes disable their own transitions for stable measurement.
+
+Final gate question: do the clean shared recipes/generated assets preserve all
+repository owners? Focused style/form proof cannot establish every compilation,
+DB/runtime and architecture invariant. Run one fresh uncached pnpm check after
+local review cleanup; existing harness owns exact resource teardown. No cloud,
+deployment, image build or physical Project reset is needed for this CSS change.
+
+Compiled Chromium review: actual dashboard SPA bundle and native Auth presentation,
+light/dark at 1280px, 375px and 320px, passed primary pair/hover readback, no image,
+keyboard focus, reflow, reduced motion and forced colors. Primary text contrast
+17.18:1 light / 14.23:1 dark; input border/effective fill 3.95:1 / 3.01:1; opaque
+ring/card 7.81:1 / 6.94:1. Screens reviewed with synthetic credentials only.
+SPA invalid/no-request, one Enter failure and password clearing also passed in
+Chromium (controlled transport fixture, not backend authentication proof).
+
+Forced-color review found outline width alone retained outline-style:none; added
+explicit solid outlines to Button/Input/Badge. Native browser regression covers
+that exact failure. Invalid-state translucent shadows could override the opaque
+focus color; removed those overrides while retaining destructive field borders,
+Field error text and caller-owned ARIA/errors. Actual compiled Input fixtures
+prove valid and invalid focus ring equality; native regression restores its
+style-only ARIA fixture before all real submissions.
+
+Reversible color edit: changed only theme.css primary/foreground/hover values to
+alternate high-contrast pairs, rebuilt both actual consumers and passed Chromium
+readback. Exact original theme restored in finally; regenerated Auth/dashboard
+and restored browser matrix passed. No palette override is retained.
+
+After scratch-harness removal: dashboard full owner 201/201 tests, root theme 2/2,
+UI and Auth typechecks (including ui:check/generated Worker types), and final real
+native browser selected regression passed. Native proof uses isolated PostgreSQL,
+workerd and ordinary signup/login/consent; owned listener/browser/database cleanup
+completed through the existing fixture. All shared roles keep original exports,
+variant/size APIs and props/ref/event composition. Label, auth layout/credentials
+and StatusBadge intentionally need no structure/state changes.
+
+First full gate stopped at tooling TypeScript after 22 successful/30 admitted tasks
+(zero cached), 1m24.088s: browser probe `document.body.append(HTMLSpanElement)`
+resolved to Cloudflare's HTMLRewriter Element overload in the mixed DOM/Worker
+ambient environment. This is the first failing boundary; consumer tests/builds
+had passed. Hypothesis: standard DOM appendChild avoids that overload collision
+without a cast or compiler weakening. Focused OAuth-browser tsc and unchanged
+native regression are the smallest sufficient verification. Replace append only;
+then rerun the required fresh complete gate, with no timeout/coverage change.
+
+Hypothesis confirmed: focused OAuth-browser TypeScript passed with appendChild;
+unchanged native browser regression passed again on the clean final assets.
+Repeat full gate justified by this concrete type correction and focused proof.
+
+
+Final acceptance: fresh `corepack pnpm check` passed 32/32 tasks, zero cached,
+3m1.741s, 1,850 Vitest tests plus existing Node/D1/static proofs, including all
+type/build/test owners, architecture/docs/formatting,
+configuration and generated-asset checks. Existing native browser selected proof
+passed separately; no hosted/deployment/cloud journey was needed or run.
+
+Docs impact: updated design-system, frontend component-role/button guidance,
+documentation index and shared UI editing guide; queue/parent advance to 355.
+No Form/Query/Router, native transport, CSP, runtime, provider or customer-source
+contract changed. No new component, dependency or optional brand/size API.
+Debug residues: removed temporary review source/bundle, palette edits, screenshots,
+color-edit driver and validation logs after summarizing redacted evidence here.
+Owned browser/loopback and PostgreSQL fixtures closed through finally/teardown;
+no unresolved owned residue. The durable browser assertions are retained with
+the existing native Auth proof, not as temporary diagnostic probes.

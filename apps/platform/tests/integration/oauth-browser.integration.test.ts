@@ -268,6 +268,82 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
             query.append("client_context", "two");
             await page.goto(`${base}/authorize?${query}`);
             expect(new URL(page.url()).pathname).toBe("/sign-in");
+            // The real script-free Auth build must honor editable primary pairs.
+            for (const dark of [false, true]) {
+              await expect
+                .poll(async () => {
+                  return page
+                    .getByRole("button", { name: "Login", exact: true })
+                    .evaluate((action, dark) => {
+                      document.documentElement.classList.toggle("dark", dark);
+                      const style = getComputedStyle(action);
+                      const probe = document.createElement("span");
+                      probe.style.backgroundColor = "var(--primary)";
+                      probe.style.color = "var(--primary-foreground)";
+                      document.body.appendChild(probe);
+                      const pair = getComputedStyle(probe);
+                      const matches = {
+                        image: style.backgroundImage,
+                        background:
+                          style.backgroundColor === pair.backgroundColor,
+                        foreground: style.color === pair.color,
+                      };
+                      probe.remove();
+                      return matches;
+                    }, dark);
+                })
+                .toEqual({ image: "none", background: true, foreground: true });
+            }
+            await page.evaluate(() =>
+              document.documentElement.classList.remove("dark"),
+            );
+            // Style-only invalid-state fixture on the actual shared Input. Keep
+            // a distinct opaque keyboard ring; restore before native submission.
+            const emailInput = page.getByLabel("Email");
+            await emailInput.focus();
+            const inputRing = await emailInput.evaluate(
+              (input) => getComputedStyle(input).boxShadow,
+            );
+            try {
+              await emailInput.evaluate((input) =>
+                input.setAttribute("aria-invalid", "true"),
+              );
+              await expect
+                .poll(() =>
+                  emailInput.evaluate(
+                    (input) => getComputedStyle(input).boxShadow,
+                  ),
+                )
+                .toBe(inputRing);
+            } finally {
+              await emailInput.evaluate((input) =>
+                input.setAttribute("aria-invalid", "false"),
+              );
+            }
+            await page.emulateMedia({
+              forcedColors: "active",
+              reducedMotion: "reduce",
+            });
+            await page.keyboard.press("Tab");
+            const login = page.getByRole("button", {
+              name: "Login",
+              exact: true,
+            });
+            await login.focus();
+            expect(
+              await login.evaluate(
+                (action) => getComputedStyle(action).outlineStyle,
+              ),
+            ).toBe("solid");
+            expect(
+              await login.evaluate(
+                (action) => getComputedStyle(action).outlineWidth,
+              ),
+            ).toBe("2px");
+            await page.emulateMedia({
+              forcedColors: "none",
+              reducedMotion: "no-preference",
+            });
             const continuation = await page
               .locator('input[name="oauth_query"]')
               .inputValue();

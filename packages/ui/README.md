@@ -8,9 +8,11 @@ defines dark values. Edit surface/text pairs together (`--background` /
 `--foreground`, `--card` / `--card-foreground`, `--popover` /
 `--popover-foreground`). Each `--status-*` role has a foreground and border;
 check all three for readable text and visible state boundaries in both themes.
-Input, border and ring values need keyboard/focus review too. Radius and brand
-gradients intentionally inherit into dark mode. The ordinary Button still uses
-its existing gradient until Task 354 implements semantic primary treatment.
+Input, border and opaque ring values need keyboard/focus review too. Radius
+intentionally inherits into dark mode. Ordinary Button uses `--primary`,
+`--primary-foreground` and `--primary-hover`; edit all three in both themes.
+Destructive Button/Badge/Alert reuse the status-danger trio. No action currently
+uses a brand gradient; V assets retain their independent brand colors.
 
 [style.css](style.css) imports the values once and maps them through top-level
 Tailwind `@theme inline`. Consumer CSS explicitly registers its own source and

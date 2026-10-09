@@ -1,10 +1,10 @@
 # Task 352 — VibeEasy Design-System Consolidation Plan
 
 **Type:** Parent Plan — execute one child, never this entire plan as one coding task.
-**Status:** In progress — Task 353 complete 2026-10-09; Task 354 is next. Human-directed sequence remains strictly after completed Task 302.
+**Status:** In progress — Tasks 353–354 complete 2026-10-09; Task 355 is next. Human-directed sequence remains strictly after completed Task 302.
 **Priority:** P0 presentation prerequisite before the late Task 37 audit and Sentry work.
 **Baseline inspected:** `c22dee8c2df12e2b530a88c7d0d4e326aa2cfffe` (298 complete; 299–302 unfinished).
-**First executable:** [353](353-editable-semantic-theme-foundation.md), complete. **Next:** [354](354-shared-ui-variant-and-state-coherence.md).
+**First executable:** [353](353-editable-semantic-theme-foundation.md), complete. **Next:** [355](355-local-design-system-reference.md).
 **Final acceptance:** [359](359-design-system-accessibility-and-integration-acceptance.md).
 
 ## Outcome and human decisions
