@@ -1,6 +1,6 @@
 # Task 353 — One Editable Semantic Theme for Dashboard and Auth
 
-**Status:** Queued — first design-system executable only after Task 302 completes.
+**Status:** Complete — 2026-10-09. Next executable: Task 354.
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Successor:** [354](354-shared-ui-variant-and-state-coherence.md).
@@ -92,12 +92,12 @@ Confirm the Auth package name/command before invocation and substitute the actua
 
 ## Acceptance criteria
 
-- [ ] one editable CSS values owner with complete deliberate light/dark semantic pairs and no duplicate JS palette;
-- [ ] Tailwind aliases/source discovery compile for actual dashboard/native Auth consumers;
-- [ ] representative surface/status/portal values and color-edit propagation are proven in rendered CSS;
-- [ ] no component behavior, theme preference/CSP, runtime or customer-source changes;
-- [ ] editing/build docs reflect implemented truth and temporary overrides are gone;
-- [ ] focused, generated/build and required fresh complete validation pass.
+- [x] one editable CSS values owner with complete deliberate light/dark semantic pairs and no duplicate JS palette;
+- [x] Tailwind aliases/source discovery compile for actual dashboard/native Auth consumers;
+- [x] representative surface/status/portal values and color-edit propagation are proven in rendered CSS;
+- [x] no component behavior, theme preference/CSP, runtime or customer-source changes;
+- [x] editing/build docs reflect implemented truth and temporary overrides are gone;
+- [x] focused, generated/build and required fresh complete validation pass.
 
 ## Stop condition / non-goals
 
@@ -116,3 +116,75 @@ Docs impact:
 Deviations and intentionally deferred work:
 Debug residues: removed / intentionally retained with owner / unresolved:
 ```
+
+## Execution evidence — 2026-10-09
+
+Authoritative path: editable UI CSS -> existing Tailwind aliases -> dashboard Vite /
+Auth ui:build. No mutable business state, provider action or theme-preference change.
+CSS cascade and inherited root appearance own resolution; no API retry/race change.
+Trusted repository values stay out of customer documents. Generated loading CSS
+now includes theme + loading rules through the existing generator.
+
+Inventory: 49 semantic values. Light background formerly came from loading.css
+(`oklch(0.9702 0 0)`); it moves unchanged. All color aliases have concrete light/dark
+values; radius and brand gradients deliberately inherit light values in dark mode.
+Surfaces/text -> body, Card and AuthLayout; input/ring -> shared Input and focus
+rules; status fill/text/border -> shared StatusBadge -> both source registrations;
+popover -> dashboard overlays; chart/sidebar aliases retained for compatibility
+(no current sidebar/chart utility consumer). Loading background -> auth-transition.
+No palette or contrast correction was needed.
+
+Research: pinned Tailwind and Vite plugin 4.3.3, shadcn 4.21.0, tw-animate-css 1.4.0.
+Current official theme/source-detection docs and 4.3.3 release checked: regular root
+values, top-level inline aliases, relative narrow @source with source(none) remain
+supported. No dependency change.
+
+Focused proof: two new token/loading-contract regressions passed. Formatting after
+generation first detected stale loading output (one extra blank line); regenerated
+through ui:build, unchanged regression then passed. Auth ui:check/UI typecheck/Auth
+typecheck and actual dashboard build passed. Sandboxed Chromium could not acquire
+macOS Mach ports; permitted local unsandboxed launch succeeded. Initial browser
+fixture compared percent/decimal OKLCH strings for portal values; corrected it to
+compare computed colors, with no product patch. Chromium then proved exact native
+Auth baseline equivalence in light/dark, all 49 nonempty values, dashboard/Auth
+body/card/input/status agreement and body-level portal/sidebar/ring inheritance.
+
+Next experiment: reversible background/foreground pair edit, real Auth generation
+and dashboard build, Chromium readback, then exact restoration and regeneration.
+Question: do both actual compilation paths follow only theme.css? Static/unit checks
+cannot prove native generation and bundled rendered propagation. Target: local build
+assets only, seconds of compute; no DB/cloud/deployment. Save exact CSS outside the
+repo, restore in finally/trap; close browser, delete owned fixture and backup.
+
+Final full gate question: does the clean candidate preserve all deterministic
+owners? Focused proof cannot cover cross-package generated/static/build regressions.
+Run one fresh uncached pnpm check after restoration and cleanup; preserve first
+failure logs, diagnose focused if needed. Existing gate owns fixture/container cleanup.
+
+Color-edit experiment passed: temporary light #ddeeff/#223344 and dark
+#112233/#eeddcc body pairs reached both compiled consumers and Chromium readback.
+The original values were restored byte-for-byte; ui:build, ui:check, focused tests
+and dashboard build passed again. Restored Chromium baseline/value/portal proof
+passed again. No source registrations, package exports, fonts, components, CSP,
+preference logic or customer artifacts changed.
+
+Completion: one editable values owner and both actual compiled consumers verified.
+Generated Auth/loading outputs updated only through ui:build. Color syntax remains
+human-editable (the regression checks concrete declarations, not an OKLCH-only
+format); the new test is included in existing Biome/tooling TypeScript ownership.
+Tooling typecheck caught an optional regex capture; guarded it, then focused
+typecheck/regression and the complete gate passed.
+
+Fresh full acceptance: `corepack pnpm check` passed 32/32 tasks, zero cached,
+1,850 Vitest tests plus existing Node/D1/static checks, 3m7.844s. UI/Auth typechecks,
+Auth generation/check, dashboard build, docs and architecture checks passed.
+Chromium compiled light/dark and alternate-pair proof passed; generated script-free
+loading backgrounds also matched the shared theme in both appearances.
+
+Docs impact: design-system, frontend and UI editing/build guide now identify the
+implemented theme owner; queue advances to 354. Ordinary primary styling, local
+reference, navigation rail and page adoption intentionally remain later tasks.
+No deployment/cloud test or customer artifact change was needed or performed.
+Debug residues: removed temporary fixture, CSS backup, overrides and build logs;
+browsers closed, no local listeners/provider resources created. Complete-gate log
+summarized here and removed after acceptance. No unresolved owned residue.
