@@ -36,7 +36,6 @@ scoped implementation or evidence unit; do not execute the parent as an epic.
 
 No tests have been removed by this planning change. The full gate, fresh acceptance,
 trust-boundary proofs and coverage policies remain intact. Resume the existing
-product queue after this workstream; this request does not approve blocked Task 320
-or other unrelated product changes.
+product queue after this workstream; this request does not approve unrelated product changes.
 
 Change logo icon and favicon for the new V.

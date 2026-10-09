@@ -2,7 +2,7 @@
 
 **Type:** Parent Plan / Architecture + Acceptance — assign children, not this file.
 
-**Status:** Complete — 2026-10-09 UTC. Required starter children are complete; optional Accounts and multiplayer remain deferred.
+**Status:** Complete — 2026-10-09 UTC. Required starter children are complete; multiplayer remains deferred and Accounts remain App-only.
 
 **Priority:** P0 — execute after App authentication Tasks 303–310 and Task 311, before the late Task 37 API audit.
 
@@ -22,7 +22,6 @@ Do not design or implement Cron in this parent.
 ## Children
 
 0. [311 — Database capability recipe standard for DB-less starters](311-database-capability-recipe-standard.md)
-0a. [319 — Optional Authentication Recipe Plan](319-optional-authentication-recipe-plan.md) — proposed parent; Tasks 320/321 before starter source only if optional Accounts policy approved, otherwise do not advertise non-App support.
 1. [287 — Basic starter source](287-basic-starter-source.md)
 2. [288 — Basic template catalog and Working/Live acceptance](288-basic-template-catalog-acceptance.md)
 3. [289 — Supported Astro production build profile](289-astro-production-build-profile.md)
@@ -236,12 +235,8 @@ Deferred multiplayer:
 Next: Task 297 (parent 296), then late Task 37 after 302
 ~~~
 
-## Optional authentication recipe addendum — 2026-10-07
-
-Task 311 remains the first prerequisite and Task 321 specifies a matching optional `docs/auth.md` authoring standard. Task 320's proposed `projects.accounts.enable` is a **human-decision-gated expansion** beyond Task 303's original App-only policy. Until approved/implemented, all new Basic/Website/Game starters remain without Accounts and must not advertise usable opt-in auth. If approved, follow 311 → 320 → 321 before source tasks 287/291/293, and run conditional [322](322-optional-starter-authentication-acceptance.md) after catalogs/Working/Live proof. Never turn optional auth into default dependencies or a generic starter framework.
-
 ## Completion evidence — 2026-10-09 UTC
 
 Basic v1 Working/Live/no-D1 proof is recorded in [288](288-basic-template-catalog-acceptance.md); canonical Astro build/site-origin and Website v1 SEO/Working/Live/no-D1 proof in [289](289-astro-production-build-profile.md), [290](290-public-site-origin-build-coordinate.md), and [292](292-website-template-catalog-acceptance.md). [294](294-game-template-catalog-acceptance.md) completes immutable Game v1 with real keyboard/touch gameplay, HMR teardown, physical source-only recovery, exact Live release and no D1. App remains default.
 
-Fresh final deterministic gate: 33/33, zero cached. Native exact-backup builds passed Vite DB/no-DB, Astro and actual Game; hosted Game passed with exact cleanup. No App redesign, default auth, shared starter framework or multiplayer added. The current queue proceeds to Task 297; proposed optional Accounts requires its separate human decision.
+Fresh final deterministic gate: 33/33, zero cached. Native exact-backup builds passed Vite DB/no-DB, Astro and actual Game; hosted Game passed with exact cleanup. No App redesign, default auth, shared starter framework or multiplayer added. The current queue proceeds to Task 297; Accounts remain App-only.

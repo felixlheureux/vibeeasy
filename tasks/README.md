@@ -38,7 +38,7 @@ The human subsequently authorized Task 350 to remove old development Projects an
 
 Completed 303–306, 309 and 314–318 retain their evidence. The managed-enrollment direction of [313](313-dashboard-managed-app-accounts-plan.md) is superseded for the new product by 346, not retroactively marked a failed implementation. The prior complete Task-310 specification and run history are in [managed-authentication acceptance history](app-authentication-managed-acceptance-history.md).
 
-There are two existing Task-319 filenames. Use the full path: [cold-start blocker](319-app-cold-start-acceptance-blocker.md) contains runtime/failure evidence to preserve; [optional authentication recipe plan](319-optional-authentication-recipe-plan.md) is a separate proposed feature plan. Neither is a new prerequisite to blindly rerun the old dashboard flow. Their current records are not renumbered or rewritten here.
+[Task 319 — Cold-start blocker](319-app-cold-start-acceptance-blocker.md) contains runtime/failure evidence to preserve; it is not a new prerequisite to rerun the old dashboard flow.
 
 ## App v1 authentication — next beta P0 before additional starters
 
@@ -46,9 +46,9 @@ This heading remains for existing queue links. The old managed-first-user implem
 
 ## Basic, Website, and Game starter expansion
 
-After revised 310 and [311](311-database-capability-recipe-standard.md), follow [286 — Starter-family expansion](286-starter-family-expansion-plan.md). `app` stays the default; lighter starter defaults remain unchanged. The queued optional-auth standard must be reconciled to App-owned auth before implementation; it must not reintroduce dashboard first-user protocols.
+After revised 310 and [311](311-database-capability-recipe-standard.md), follow [286 — Starter-family expansion](286-starter-family-expansion-plan.md). `app` stays the default; lighter starter defaults remain unchanged.
 
-0. [x] [`311-database-capability-recipe-standard.md`](311-database-capability-recipe-standard.md) — **Complete 2026-10-08.** Durable twelve-section database recipe standard, short AGENTS/README guidance and conditional MCP/recovery discovery. Modern/legacy PostgreSQL no-effect proof passed; fresh full gate 27/27 tasks, zero cached, 1,777 tests. **Next executable: 289**; optional Accounts enablement remains separately blocked.
+0. [x] [`311-database-capability-recipe-standard.md`](311-database-capability-recipe-standard.md) — **Complete 2026-10-08.** Durable twelve-section database recipe standard, short AGENTS/README guidance and conditional MCP/recovery discovery. Modern/legacy PostgreSQL no-effect proof passed; fresh full gate 27/27 tasks, zero cached, 1,777 tests. **Next executable: 289**.
 1. [x] [`287-basic-starter-source.md`](287-basic-starter-source.md) — **Complete 2026-10-08.** Standalone lightweight React/Vite/Hono source, accessible converter, stateless API and twelve-section opt-in database guide; no DB/auth baseline. Isolated frozen install/check passed; fresh root gate 29/29 tasks, zero cached. **Next executable: 289.**
 2. [x] [`288-basic-template-catalog-acceptance.md`](288-basic-template-catalog-acceptance.md) — **Complete 2026-10-08.** Basic v1 public catalog; exact Working/HMR, source-only checkpoint/physical recovery and Live/no-D1 hosted proof passed. Fresh gate 29/29 tasks, zero cached, 1,794 tests; owned cleanup verified. **Next executable: 289.**
 3. [x] [`289-astro-production-build-profile.md`](289-astro-production-build-profile.md) — **Complete 2026-10-08.** Strict pinned Astro/Cloudflare profile, exact source and bounded normalized artifact through the unchanged publisher. Actual mixed static/on-demand build and native recovery/isolation passed; fresh gate 29/29 tasks, zero cached. **Next executable: 290.**
@@ -59,16 +59,6 @@ After revised 310 and [311](311-database-capability-recipe-standard.md), follow 
 8. [x] [`294-game-template-catalog-acceptance.md`](294-game-template-catalog-acceptance.md) — **Complete 2026-10-09 UTC.** Immutable Game v1 published; hosted real gameplay/touch/HMR, source-only physical recovery and exact Live/no-D1 release passed. Native exact-source Game build passed; fresh gate 33/33, zero cached, owned cleanup verified. **Parent 286 complete; next executable: 297.**
 
 [295 — Multiplayer rooms](295-game-multiplayer-rooms.md) remains deferred/non-blocking. No other optional capability is approved by the App-auth cleanup.
-
-## Proposed optional authentication capability and recipe
-
-[319 — Optional Authentication Recipe Plan](319-optional-authentication-recipe-plan.md) remains separate from the identically numbered cold-start blocker. Its future recipe target must follow 346's ordinary App-owned auth instead of the superseded dashboard protocol.
-
-1. [ ] [`320-project-accounts-enable-api.md`](320-project-accounts-enable-api.md) — **Blocked on its separate human policy decision.** Provider-free Project capability opt-in is not approved by retiring account administration.
-2. [ ] [`321-authentication-capability-recipe-standard.md`](321-authentication-capability-recipe-standard.md) — After 311; reconcile the recipe to the implemented simplified App model before starter authoring. No phantom enable tool or default auth dependencies in lighter starters.
-3. [ ] [`322-optional-starter-authentication-acceptance.md`](322-optional-starter-authentication-acceptance.md) — Conditional on approved/implemented 320 and shipped starter families; real optional-auth proof, not a bundled implementation.
-
-When approved, preserve the existing sequence **311 → 320 → 321 → starter source/catalog tasks → 322**. Without approval, do not advertise non-App Accounts support. The new user-registration policy in the App starter is not the same decision as exposing this capability API.
 
 ## Dashboard-only Project creation — after starter expansion, before late API audit
 

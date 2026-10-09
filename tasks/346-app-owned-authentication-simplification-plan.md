@@ -30,7 +30,7 @@ Lock these decisions:
 - No managed forgot-password email, dashboard recovery, roles/invitations/social login/MFA or general user-admin UI in this cleanup. Standard Better Auth extension points may be documented; do not advertise configured email recovery when no delivery integration exists. App passwords never pass through MCP, LLM prompts, Platform account DTOs or diagnostics. Synthetic test credentials stay private to their fixture/browser.
 - Keep current Better Auth/adapter/runtime pins. Do not use an upgrade, new auth framework or product timeout change as the simplification.
 
-This specifically supersedes the closed-signup-plus-dashboard-enrollment target in parent 313 and Tasks 314–318. Their completed implementation/evidence remains historical fact, not work to reopen or erase. It does not approve optional Accounts enablement Task 320, authorize arbitrary production changes or declare an earlier failed cloud run passed.
+This specifically supersedes the closed-signup-plus-dashboard-enrollment target in parent 313 and Tasks 314–318. Their completed implementation/evidence remains historical fact, not work to reopen or erase. It does not change the App-only Accounts policy, authorize arbitrary production changes or declare an earlier failed cloud run passed.
 
 ## Why four executable children
 
@@ -50,7 +50,7 @@ Do not deploy intermediate steps against an active user environment. Green merge
 
 Every child records `feature/path -> retain | remove-with-feature | migrate`, affected tests and the negative proof that a retired privileged surface cannot still mutate data. Keep meaningful coverage for all retained behavior. Tests exclusive to deleted first-user/reset machinery may be removed **with the unreachable feature**, not merely skipped or weakened while its endpoint remains live. Do not keep dead implementations to satisfy obsolete test-count targets; do not report the smaller feature set as numerically identical coverage. Existing coverage thresholds/exclusions stay unchanged.
 
-Preserve real regressions already fixed during 310 and `319-app-cold-start-acceptance-blocker.md`: exact retained dependency prefetch for Project/build images; `vibeeasy-app` cookie namespace and Platform-cookie stripping; schema/tables/indexes before imported data with triggers/views handled safely; foreign-key/trigger portability; empty-body deployment-control framing; removal of unused `worker_name`; exact candidate/metadata reconciliation; observed rate-limit/transport uncertainty. Do not reset Git to Task 306 or reverse unrelated fixes. There are two existing files numbered 319; use their **full filenames**, not ambiguous numeric links.
+Preserve real regressions already fixed during 310 and `319-app-cold-start-acceptance-blocker.md`: exact retained dependency prefetch for Project/build images; `vibeeasy-app` cookie namespace and Platform-cookie stripping; schema/tables/indexes before imported data with triggers/views handled safely; foreign-key/trigger portability; empty-body deployment-control framing; removal of unused `worker_name`; exact candidate/metadata reconciliation; observed rate-limit/transport uncertainty. Do not reset Git to Task 306 or reverse unrelated fixes. Preserve the Task 319 cold-start blocker evidence.
 
 ## Data and compatibility boundary
 
@@ -75,7 +75,7 @@ Use a selected failing/new regression during diagnosis, affected checks after a 
 
 Each child updates active docs only when its implementation makes the old statement false. Distinguish still-serving legacy source from the new default. Use one concise shared-responsibility section in `docs/app-standard.md`, linked from generated README/AGENTS: VibeEasy owns the shipped foundation/platform isolation; the application owner and agent own modifications, business authorization, admission policy, dependency maintenance and optional verification/recovery. No generic 'agent makes it secure' disclaimer replaces a safe shipped example.
 
-Before closing 350, reconcile still-queued recipe/creation work (`319-optional-authentication-recipe-plan.md`, 320–322, 296/299/302) and test-performance tasks that name retired first-user proofs. They must follow App-owned auth and must not reintroduce the deleted protocol. Keep their independent original scope and blocked decisions; update references/retained-feature test maps, not their completion status. Do not repurpose these files into new large implementation tasks.
+Before closing 350, reconcile still-queued creation work (296/299/302) and test-performance tasks that name retired first-user proofs. They must follow App-owned auth and must not reintroduce the deleted protocol. Keep their independent original scope and blocked decisions; update references/retained-feature test maps, not their completion status. Do not repurpose these files into new large implementation tasks.
 
 ## Stop condition / parent acceptance
 

@@ -345,10 +345,6 @@ Root gate:
 Deviations:
 ```
 
-## Conditional optional authentication documentation (Task 321)
-
-If and only if Task 320 was explicitly approved and implemented **before authoring this starter**, require the auth-less starter's `docs/auth.md` to conform to [Task 321](321-authentication-capability-recipe-standard.md), add its short `AGENTS.md` Authentication capability pointer and a single README link. The recipe is documentation for *opt-in integration by agents*, not Better Auth libraries/UI/DB/schema in default source. Source and Project accounts_enabled remain off. Existing `docs/database.md` remains mandatory. If Task 320 remains blocked or unsupported, do not claim Accounts can be enabled, and do not ship a misleading actionable auth guide. No extra starter implementation or standalone auth acceptance is added to this task; Task 322 owns integration proof.
-
 ## Implementation record — 2026-10-08
 
 Authoritative path: standalone templates/game, reusing Basic's pinned Vite/Hono

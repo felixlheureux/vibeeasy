@@ -49,7 +49,7 @@ Required local order is **324 → 325 → 326 → 327 → 328 → 329 → 330 �
 
 Required cloud order is **339 → 340 → 341 → 342 → 343 → 344 → 345**, subject to each task's technical dependencies. Keep all hosted scenarios, fresh Projects/identities, three Projects × three physical cold-ensure resets, real OAuth/HMR/recovery/release checks, receipt-owned cleanup, serial/cloud-uncached policy, and no-filter full-cloud acceptance. Focused cloud runs are partial and must never replace Task 345.
 
-**After the prioritized testing work:** resume the existing beta product queue below at [Task 310 — App authentication acceptance](310-app-authentication-acceptance.md), followed by [Task 311 — Database capability recipe](311-database-capability-recipe-standard.md), then the starter/dashboard phases in their existing order. [Task 320 — optional Accounts enablement](320-project-accounts-enable-api.md) remains blocked on its separate human policy decision. This priority change does not grant approval for deployments, production resets or unrelated features.
+**After the prioritized testing work:** resume the existing beta product queue below at [Task 310 — App authentication acceptance](310-app-authentication-acceptance.md), followed by [Task 311 — Database capability recipe](311-database-capability-recipe-standard.md), then the starter/dashboard phases in their existing order. This priority change does not grant approval for deployments, production resets or unrelated features.
 
 ---
 
@@ -798,13 +798,3 @@ Parent: [164 — Launch assistant integrations and installation](164-launch-assi
 4. [ ] [168 — Launch assistant onboarding](168-launch-assistant-onboarding.md), after verified host installation paths exist.
 
 Completed Tasks 157–158 remain closed. Preparation/submission is not publication or observed interoperability. Task 164 stays pending until all three production installation/development journeys pass; reuse Task 35 for broader acceptance. This launch requirement does not interrupt unrelated in-flight development work.
-
-## Proposed optional authentication capability and recipe
-
-[319 — Optional Authentication Recipe Plan](319-optional-authentication-recipe-plan.md) — a parent, not executable. It complements [311](311-database-capability-recipe-standard.md) without modifying the completed App auth baseline.
-
-1. [320 — Project Accounts Enablement](320-project-accounts-enable-api.md) — **BLOCKED on explicit human approval** to expand the original App-only Accounts policy; proposed provider-free, idempotent opt-in after database enablement.
-2. [321 — Authentication Recipe Standard](321-authentication-capability-recipe-standard.md) — documentation/executable authoring task after Task 311, framework-specific `docs/auth.md`, exact App signed first-user protocol, no auth packages by default.
-3. [322 — Optional Starter Authentication Acceptance](322-optional-starter-authentication-acceptance.md) — conditional after Basic/Website/Game catalog tasks 287–294 and approved Task 320. Real Working/Live proof; not a bundled implementation.
-
-If Task 320 is declined, Basic/Website/Game remain without Accounts and agent messaging must recommend the existing App starter; no unimplemented MCP tool may be advertised. Preserve current Task 310 → 311 execution before revisiting the scope gate.

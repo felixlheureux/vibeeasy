@@ -12,7 +12,7 @@ Make validation faster **without reducing test coverage**. The approved work is 
 
 The source-level audit supplied in the conversation was selective, not an assertion-by-assertion certification of every repository test. Its process/scenario counts are observations of source, not measured durations. Tasks below carry those observations and exact starting paths so implementation needs no chat history. Task 324 establishes real baseline evidence; Task 337 checks the final result. Do not claim a percentage speedup before those measurements.
 
-Read `AGENTS.md`, `docs/task-authoring.md`, `tasks/TEMPLATE.md`, and relevant current testing/configuration documentation. Existing Tasks 175 and 201–206 contain historical reliability/scheduling evidence; keep their completion records and accepted limitations intact. This is a new follow-up, not reopening them. Task 310 and the recipe/starter queue remain independent product work. This parent does not approve blocked Task 320, change Accounts policy, or authorize any deployment.
+Read `AGENTS.md`, `docs/task-authoring.md`, `tasks/TEMPLATE.md`, and relevant current testing/configuration documentation. Existing Tasks 175 and 201–206 contain historical reliability/scheduling evidence; keep their completion records and accepted limitations intact. This is a new follow-up, not reopening them. Task 310 and the recipe/starter queue remain independent product work. This parent does not change Accounts policy or authorize any deployment.
 
 ## Queue and children
 
