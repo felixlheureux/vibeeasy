@@ -98,6 +98,7 @@ it("upgrades historical Projects and copies immutable template capability once t
       ["basic", "1", false],
       ["starter", "1", true],
       ["starter", "2", true],
+      ["website", "1", false],
     ]);
     const instance = new ProjectsService(db);
     const input = { name: "New App", idempotency_key: "capability-intent" };

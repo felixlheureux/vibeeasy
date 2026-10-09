@@ -29,7 +29,10 @@ export async function bootstrapTemplate(
   if (!spec.template || spec.branch !== "vibeeasy/dev")
     throw new VibeEasyError("project.provisioning", {});
   const { versionId, sourceRef, bootstrapAllowed } = spec.template;
-  const { files, initialSha } = templateSource(versionId, sourceRef);
+  const { files, binaryFiles, initialSha } = templateSource(
+    versionId,
+    sourceRef,
+  );
   const end = () =>
     deadline?.deadlineMs ?? Date.now() + timing.gitOperationTimeoutMs;
   const command = async (argv: [string, ...string[]], cwd = STAGING) => {
@@ -102,6 +105,17 @@ export async function bootstrapTemplate(
     await sandbox.writeFile(
       `${STAGING}/${path}`,
       new TextEncoder().encode(content),
+      end(),
+    );
+  }
+  // Binary assets are exact base64 bytes from the retained trusted manifest.
+  // They share the same staging, Git identity and promotion lease as text source.
+  for (const [path, base64] of Object.entries(binaryFiles)) {
+    const parent = path.slice(0, path.lastIndexOf("/"));
+    if (path.includes("/")) await sandbox.mkdir(`${STAGING}/${parent}`, end());
+    await sandbox.writeFile(
+      `${STAGING}/${path}`,
+      Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0)),
       end(),
     );
   }

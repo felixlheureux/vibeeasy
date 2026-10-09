@@ -5,7 +5,8 @@ import { join } from "node:path";
 
 // Image cache inputs come from the same immutable artifact as Project hydration.
 // This directory is build-only; it never becomes a Project source root.
-const files = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const artifact = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const files = artifact.files ?? artifact;
 const directory = mkdtempSync(join(tmpdir(), "vibeeasy-template-cache-"));
 try {
   for (const name of ["pnpm-lock.yaml", "pnpm-workspace.yaml"]) {

@@ -15,9 +15,53 @@ import {
   STARTER_V2_VERSION_ID,
   STARTER_VERSION_ID,
   templateSource,
+  WEBSITE_INITIAL_SHA,
+  WEBSITE_SOURCE_REF,
+  WEBSITE_VERSION_ID,
 } from "./registry.js";
 
 describe("immutable bundled template source", () => {
+  it("retains exact Website text and binary source with fail-closed selectors", () => {
+    const source = templateSource(WEBSITE_VERSION_ID, WEBSITE_SOURCE_REF);
+    expect(
+      `website/1/sha256:${createHash("sha256")
+        .update(
+          JSON.stringify({
+            files: source.files,
+            binaryFiles: source.binaryFiles,
+          }),
+        )
+        .digest("hex")}`,
+    ).toBe(WEBSITE_SOURCE_REF);
+    expect(source.initialSha).toBe(WEBSITE_INITIAL_SHA);
+    expect(Object.isFrozen(source.files)).toBe(true);
+    expect(Object.isFrozen(source.binaryFiles)).toBe(true);
+    expect(Object.keys(source.binaryFiles).sort()).toEqual([
+      "public/og-default.png",
+      "src/assets/landscape.png",
+    ]);
+    for (const bytes of Object.values(source.binaryFiles)) {
+      const decoded = Buffer.from(bytes, "base64");
+      expect(decoded.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect(decoded.readUInt32BE(16)).toBe(1200);
+      expect(decoded.readUInt32BE(20)).toBe(630);
+    }
+    expect(source.files[".gitignore"]).toContain(".astro/");
+    expect(source.files["astro.config.mjs"]).toContain("VIBEEASY_PUBLIC_URL");
+    expect(source.files["README.md"]).toContain("docs/database.md");
+    expect(JSON.parse(source.files["wrangler.jsonc"] ?? "")).not.toHaveProperty(
+      "d1_databases",
+    );
+    for (const [id, ref] of [
+      [WEBSITE_VERSION_ID, BASIC_SOURCE_REF],
+      [BASIC_VERSION_ID, WEBSITE_SOURCE_REF],
+      [WEBSITE_VERSION_ID, null],
+      ["missing", WEBSITE_SOURCE_REF],
+    ])
+      expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
+        expect.objectContaining({ code: "project.provisioning" }),
+      );
+  });
   it("retains exact standalone Basic v1 and rejects mismatched selectors", () => {
     const { files, initialSha } = templateSource(
       BASIC_VERSION_ID,

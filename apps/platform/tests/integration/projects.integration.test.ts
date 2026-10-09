@@ -13,6 +13,7 @@ import {
   APP_VERSION_ID,
   BASIC_VERSION_ID,
   STARTER_V2_VERSION_ID,
+  WEBSITE_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import type { ProjectSandboxStub } from "../../src/sandbox/runtime.js";
@@ -224,10 +225,11 @@ describe("projects service with PostgreSQL", () => {
     );
   });
 
-  it("honors explicit App, Basic and historical starter selectors without aliasing", async () => {
+  it("honors explicit App, Basic, Website and historical starter selectors without aliasing", async () => {
     for (const [template, versionId] of [
       ["app", APP_VERSION_ID],
       ["basic", BASIC_VERSION_ID],
+      ["website", WEBSITE_VERSION_ID],
       ["starter", STARTER_V2_VERSION_ID],
     ] as const) {
       const input = { name: `Selector ${template} ${newUuidV7()}`, template };
@@ -237,8 +239,12 @@ describe("projects service with PostgreSQL", () => {
         where: eq(schema.projects.id, parseId("project", created.id)),
       });
       expect(selected?.templateVersionId).toBe(versionId);
-      expect(selected?.databaseEnabled).toBe(template !== "basic");
-      expect(created.database_enabled).toBe(template !== "basic");
+      expect(selected?.databaseEnabled).toBe(
+        template === "app" || template === "starter",
+      );
+      expect(created.database_enabled).toBe(
+        template === "app" || template === "starter",
+      );
       expect(selected?.accountsEnabled).toBe(template === "app");
       expect(created).not.toHaveProperty("template_version_id");
       expect(created).not.toHaveProperty("source_ref");

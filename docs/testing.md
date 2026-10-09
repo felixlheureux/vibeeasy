@@ -1186,3 +1186,20 @@ public identity/sitemap and crawler exclusion. Dependencies are installed before
 tests; tests do not call providers. Root `test:starter` includes this proof and
 the fresh gate includes Website type validation and production build. Hosted
 catalog, HMR, Working/Live routing and recovery remain separate acceptance.
+
+Website catalog acceptance uses the standard public OAuth/MCP and exact-owned
+cleanup fixtures in [the hosted Website journey](../tests/cloud/website-template.cloud.test.ts).
+It compares every retained text line and binary digest, proves private Working
+SEO/HMR, source-only physical recovery, exact Live provenance, concrete metadata,
+static HTML/assets, keyboard/mobile behavior and provider no-D1 evidence.
+Standalone build proof requires zero application scripts. Hosted HTML rejects
+islands and all scripts except at most one strictly identified external Cloudflare
+analytics module with SRI; the edge can inject this beacon after deployment
+([provider documentation](https://developers.cloudflare.com/speed/observatory/rum-beacon/)).
+No inline or application script is allowed. The
+same file provides an independently selectable `Working browser and HMR` journey
+with the same real prerequisites and cleanup; `complete source-only recovery and
+Live` retains full acceptance. Safe failure evidence includes phase and source
+location, never raw external messages. The independently selectable native
+Website test verifies offline Astro startup through
+the same WorkspaceManager and retained image cache.

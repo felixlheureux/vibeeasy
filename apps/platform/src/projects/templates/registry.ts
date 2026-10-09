@@ -6,6 +6,7 @@ import appV1 from "./app-v1.json" with { type: "json" };
 import basicV1 from "./basic-v1.json" with { type: "json" };
 import starterV1 from "./starter-v1.json" with { type: "json" };
 import starterV2 from "./starter-v2.json" with { type: "json" };
+import websiteV1 from "./website-v1.json" with { type: "json" };
 
 // Retain this artifact when templates/starter evolves. New versions need new artifacts.
 export const STARTER_VERSION_ID = "01995b6f-0000-7000-8000-000000000001";
@@ -29,6 +30,12 @@ export const BASIC_SOURCE_REF =
   "basic/1/sha256:a939eda0eef180d237640f8be218771638a34f4e8e38c895fea1177ed5ad5e7d";
 export const BASIC_INITIAL_SHA = "486fdbc095ad57ecbc32d3a2e590e647ac6f2739";
 Object.freeze(basicV1);
+export const WEBSITE_VERSION_ID = "01995b6f-0000-7000-8000-000000000007";
+export const WEBSITE_SOURCE_REF =
+  "website/1/sha256:4289e1bf771afa0bc3979a5338f5a6a13aef3de4bddefd202f1e3ed87965b0c8";
+export const WEBSITE_INITIAL_SHA = "fd1aa90695332b1475b3ad53838e27f12092e2e9";
+Object.freeze(websiteV1.files);
+Object.freeze(websiteV1.binaryFiles);
 // Acceptance-only descriptor: no migration/default catalog activation. The cloud
 // fixture registers and removes its own catalog rows without altering App/starter.
 export const SOURCE_ONLY_ACCEPTANCE_VERSION_ID =
@@ -41,6 +48,14 @@ Object.freeze(sourceOnlyAcceptance);
 
 // Exact retained artifacts only; authoring directories are never runtime inputs.
 const versions = [
+  {
+    versionId: WEBSITE_VERSION_ID,
+    templateKey: "website",
+    sourceRef: WEBSITE_SOURCE_REF,
+    files: websiteV1.files,
+    binaryFiles: websiteV1.binaryFiles,
+    initialSha: WEBSITE_INITIAL_SHA,
+  },
   {
     versionId: BASIC_VERSION_ID,
     templateKey: "basic",
@@ -85,6 +100,9 @@ export function templateSource(versionId: string, sourceRef: string | null) {
   if (!version) throw new VibeEasyError("project.provisioning", {});
   return {
     files: version.files as Readonly<Record<string, string>>,
+    binaryFiles: ("binaryFiles" in version
+      ? version.binaryFiles
+      : {}) as Readonly<Record<string, string>>,
     initialSha: version.initialSha,
   };
 }

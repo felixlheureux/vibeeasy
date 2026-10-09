@@ -380,8 +380,8 @@ Hosted Working/HMR, physical recovery and Live proof lives in
 
 ## Supported Astro production source
 
-The production builder additionally supports `astro-cloudflare-v1`; this does
-not publish a Website starter or change the default App/Basic conventions.
+The production builder additionally supports `astro-cloudflare-v1`, used by
+Website v1. App remains the default and Basic retains the Vite profile.
 Source must commit a frozen lockfile, `packageManager: pnpm@12.5.1`, Node
 `24.x`, exact `build: astro build`, Astro 6.4.8, `@astrojs/cloudflare` 13.7.0
 and Wrangler 4.147.0. The adapter's Cloudflare Vite dependency is pinned to
@@ -407,7 +407,8 @@ static assets and an on-demand health endpoint through the same artifact shape.
 ## Website authoring source
 
 [`templates/website`](../templates/website) is a standalone static-first Astro 6
-source package. It is not yet a public catalog selection. Astro 6.4.8 and
+source package, retained as immutable Website v1. Explicit `website` creation
+selects it with database and Accounts capabilities disabled. Astro 6.4.8 and
 Cloudflare adapter 13.7.0 match the supported exact-source deployment build profile.
 Ordinary pages prerender; `/health` is the sole on-demand JSON endpoint. No React,
 Hono, authentication, D1 or Drizzle source is bundled. Tailwind v4 semantic tokens,
@@ -428,5 +429,7 @@ imports. Database enablement does not modify source or provision Live D1.
 
 The package owns an independent frozen lockfile and `pnpm check`: Astro/type
 validation, Node tests of actual isolated static builds/local workerd health,
-and production build. Development uses strict port 5173 and Astro HMR. Published
-catalog and hosted Working/Live/SEO proof remain a separate acceptance task.
+and production build. Development uses strict port 5173 and Astro HMR. The retained artifact includes exact text and binary image bytes and a standalone
+ignore policy for generated output. Hosted Working/HMR, source-only physical
+recovery, canonical Live SEO and no-D1 proof live in
+[`website-template.cloud.test.ts`](../tests/cloud/website-template.cloud.test.ts).

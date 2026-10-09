@@ -11,7 +11,7 @@ export function failureEvidence(error: unknown) {
     (value) => ErrorCodeSchema.safeParse(value).success,
   );
   const location = error.stack?.match(
-    /(?:optional-database|app-authentication|basic-template)\.cloud\.test\.ts:\d+:\d+/,
+    /(?:optional-database|app-authentication|basic-template|website-template)\.cloud\.test\.ts:\d+:\d+/,
   )?.[0];
   const providerRead =
     /^PROVIDER_ASSERTION: GET (transport outcome unknown|HTTP [0-9]{3})$/.test(
