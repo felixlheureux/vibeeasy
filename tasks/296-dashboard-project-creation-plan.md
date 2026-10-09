@@ -2,6 +2,8 @@
 
 **Type:** Parent Plan / Product Architecture + Acceptance — assign children, not this file.
 
+**Status:** Complete — 2026-10-09; children 297–302 implemented and integrated development acceptance passed.
+
 **Priority:** P0 — execute after Task 294 starter-family acceptance and before the late Task 37 API audit.
 
 ## Outcome
@@ -325,6 +327,7 @@ Existing continue/change/Working/Live recipes remain.
 → 300
 → 301
 → 302
+→ 353–359 design-system implementation/acceptance under parent 352
 → Task 37 late API audit
 → Sentry
 ~~~
@@ -385,9 +388,29 @@ General REST create removal:
 Agent empty-list behavior:
 No-compute/provider proof:
 Integrated browser/AX proof:
-Task 37 next:
+Design-system / Task 37 handoff:
 ~~~
 
 ## Account initialization clarification (2026-10-07)
 
 Creating an App Project includes authentication but creates no application user. Users register and sign in through the App itself after Working readiness or a confirmed Live release. Working and Live users remain separate. Registration policy is source-owned; baseline signup is open. No dashboard enrollment, agent-issued setup code or MCP credential tool.
+
+
+## Completion — 2026-10-09
+
+Children 297–302 complete. Humans create through the session-only dashboard
+Form/BFF/ProjectsService path with atomic immutable starter and supported Database
+policy; App Accounts/open signup is source-owned. Creation has no compute/provider
+effects. The success prompt preserves only transient idea context and guides the
+assistant to an existing Project. MCP/general bearer creation is unavailable;
+OAuth discovery, source development and Database enable remain functional.
+
+[Task 302](302-dashboard-project-creation-acceptance.md) records the fresh full
+gate (32/32 tasks, zero cached), real hosted four-starter matrix, committed-response
+loss inspection, existing-Project MCP continuation, Chromium accessibility/privacy
+matrix, development rollout/migration and verified exact cleanup. Its scripted
+agent proof does not claim inference-model behavior. Earlier rollout/schema
+failures remain preserved there.
+
+Next executable: Task 353 under parent 352, followed by 354–359; Task 37 follows
+design acceptance 359. No design implementation is included in this parent closure.

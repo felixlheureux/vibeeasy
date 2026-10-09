@@ -77,6 +77,10 @@ export class CloudMcpClient {
     return (await this.client.listTools()).tools;
   }
 
+  instructions(): string {
+    return this.client.getInstructions() ?? "";
+  }
+
   async callTool(name: string, args: JsonObject): Promise<JsonObject> {
     const result = await this.callToolResult(name, args);
     const value = result.structuredContent;

@@ -1276,3 +1276,16 @@ before cleanup or replay. The optional-database journey starts from published Ba
 and authors its observation endpoint through ordinary workspace operations; it does
 not register a private machine-only template. Modern and legacy wire tests prove
 stale creation calls fail and existing-Project development remains available.
+
+The explicit `tests/cloud/dashboard-project-creation.cloud.test.ts` journey uses
+the hosted dashboard BFF, ordinary human login, real PostgreSQL and OAuth MCP.
+It checks all four initial capability policies before any workspace access,
+provider/compute absence, and a committed Website creation whose acknowledgement
+is replaced with a failure. Recovery searches authoritative Projects without a
+second mutation. A scripted provider-neutral assistant consumes the copied Basic
+prompt, searches/selects the existing Project, inspects source/brief, enables its
+Database capability and continues optimistic edits. This proves the supported
+tool workflow, not inference-model choices or a completed persistence feature.
+Exact synthetic identity ownership scopes cleanup, including lost responses.
+Run with `corepack pnpm test:cloud tests/cloud/dashboard-project-creation.cloud.test.ts`;
+the separate Chromium UI matrix retains full starter/width/theme presentation proof.
