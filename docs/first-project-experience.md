@@ -1,0 +1,118 @@
+# First Project and agent-start experience
+
+**Approved target; implementation is queued after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
+
+## 1. Desired journey
+
+```text
+Authenticated default landing + confirmed zero Projects
+  -> /projects/new: Create your first Project; first creation step already visible
+  -> choose starter -> name/optional idea -> review capabilities and create
+  -> confirmed creation -> /projects/<canonical id>
+  -> concise, Project-specific agent setup in the Project workspace
+  -> actual development begins -> ordinary workspace/recovery experience
+```
+
+There is no preliminary empty Projects table, long mandatory setup tutorial, extra Start button or separate success page requiring Open Project. A confirmation belongs on the destination with a clear next action. New Project for an existing account uses the same form/transport with ordinary new-project copy. Guide, Account, Security, deep links and sign out remain accessible before a first Project exists.
+
+## 2. Reviewed baseline and limitations
+
+At `531931640eac7dcba79c7146e6b80c9fffad5408`, source inspection found:
+
+| Current owner | Source-supported observation | Requested correction |
+| --- | --- | --- |
+| `features/projects/components/projects-page.tsx` | Always composes Projects explanatory copy and toolbar; truly empty result renders `GettingStarted welcome` below them | Default empty landing goes directly to creation, no redundant browse UI |
+| `features/getting-started/getting-started.tsx` | Four-step guide places assistant choice/connection before Project creation and includes a generic name-placeholder prompt | Creation first; contextual setup after a Project exists |
+| `features/project-creation/new-project-page.tsx` | Three-step working Form, radio-card starter selection, single-line optional idea and independent pending/inspection handling | Preserve semantics; improve hierarchy, starter affordances, multiline idea and review/action composition |
+| `features/project-creation/project-handoff.tsx` | Separate confirmation/metadata/prompt page with Open Project and Guide; refresh supported via `?project_id=` | Confirm directly in the Project; old bookmark safely resolves without recreating |
+| Project overview route and `working-app.tsx` | Always compose app version navigation/Working preview wrapper; repeated Your app/Working headings; no dedicated untouched-Project guide in these owners | Stage-appropriate new workspace, reduced repeated headings, ordinary preview/recovery for previously used Projects |
+| `projects/service.ts`, database schema | General activity timestamps also change for rename/archive/database enablement; public Project projection has no explicit development-start field | Do not infer never-used from these timestamps or current process state |
+
+This was a code/flow review, **not a rendered audit of the post-359 design**. Task 361 must inspect actual completed screens before visual claims or changes. Keep what 353–359 already improve; do not repaint the whole product or claim a screenshot review without opening the page.
+
+## 3. Empty-account navigation rules
+
+Use server-verified identity and a successful, current-scope, unfiltered, first-page Project observation including archived Projects. Loading, an error, a missing workspace, stale cache, search-no-match, a later empty page and active-only-empty are not proof of zero Projects. Existing archived Projects count as Projects.
+
+Apply automatic replacement navigation only at the normal default landing. Do not install a global guard that traps every private route in creation. Preserve explicit nondefault search/filter intent, existing Project/deployment/settings/Guide links and valid post-login return routes. A denied Project deep link must remain a safe denial, not start a new Project.
+
+Use the existing Query/API/Router owners; do not count all pages or make a second dashboard summary backend merely to learn whether a first page is nonempty. A bounded existing list response with no data and no next page is sufficient only under its complete authorization/filter contract. On an already-successful response showing a Project, preserve list navigation. Refetch/account-switch races cannot redirect a new identity based on old cached emptiness or eject a user from an active form.
+
+Automatic landing uses history replacement to avoid an empty-page back loop. The creation page must still offer Guide and account/sign-out access. A first-user cancellation must not navigate straight back into a forced redirect loop: use an explicit exit to Guide or an explicit empty browse destination that does not auto-redirect. Do not invent a persistent onboarding-completed flag to solve navigation.
+
+## 4. Creation: deliberate visual composition
+
+This is an in-product workspace, not a marketing page or an unstyled administrative form. Reuse the post-359 rail, fonts, color tokens, fields and buttons. One dominant task heading, a short outcome sentence, a compact three-step indicator, one main decision panel and an understated contextual summary form the hierarchy.
+
+At desktop, use a centered content region of roughly 68–72rem when space permits, a main decision column and a quieter 18–20rem summary/help column. This is a local composition, not a second permanent sidebar. Collapse to one column on small screens, with the active question and action first. Keep normal page scroll; don't clip the wizard to a fixed height. Use existing spacing/type/radius tokens; exact CSS may adapt after rendered review. Large blank margins, repeated borders and decoration cannot substitute for a useful layout.
+
+**Step 1 — Choose your starting point.** A 2x2 grid of actual catalog options on desktop, one column on mobile. Each card uses one recognizable Lucide/owned visual, clear title, one concise outcome and a short capability summary. A restrained local schematic may explain a starter's structure; label it as an illustration, never pretend it is a running app or generated result. Use existing assets/components, not external screenshots or new image/animation libraries. Selection has a real radio input, visible border/check, keyboard support and a focus indicator. Technical details remain secondary. Policy, availability and canonical names come from the catalog, not a second hardcoded product definition. Do not auto-advance on selection or create an extra category quiz.
+
+**Step 2 — Name and idea.** Clear Project name, selected starter context and an optional multiline idea field. Explain in one sentence that the idea is only carried to the assistant in this browser flow, not saved into the Project. Preserve current bounds and server name policy. No account/password/API-key/model-plan questions, invented time-to-build promises, or source/LLM action.
+
+**Step 3 — Review and create.** Compact real summary, editable previous answers, correct included/optional capabilities, one Create Project button and a Back action. App Accounts/DB are included/required per actual catalog; other starter DB choice remains explicit. Coming-later features are not fake toggles. State that creation prepares the Project; the assistant builds it next. Pending means Creating Project, not deploying/building. No artificial progress animation.
+
+Click and Enter use the existing Form submit path. Back preserves values. Responsive/theme changes do not remount the form. Final creation is the same one atomic authorized command; disabled/pending, validation, conflict, quota and unknown-outcome paths remain. Unknown creation never navigates as a fabricated success or allows blind retry. A matching existing name is not proof that this request created that Project; keep authorized inspection and honest wording.
+
+## 5. Creation lands inside the actual Project
+
+On confirmed create, publish the authorized Project result into the existing scoped Query cache, invalidate list observations and replace the creation URL with its canonical Project overview. Show a brief Project created acknowledgement on the destination and put the next action there. No separate receipt interstitial or extra Open Project click.
+
+Preserve the optional idea only through a narrowly scoped **memory-only** React owner across this navigation, bound to account scope and canonical Project ID. Do not put it in URL/search/hash, browser history state, Query/mutation variables or cache, browser storage, telemetry or a new backend field. Reuse existing ephemeral ownership where possible; no global persisted onboarding store. Reset on logout/account replacement, unrelated Project transition and the defined end of the handoff lifetime. Refresh starts from authorized identity only and explains the idea was not saved without blocking setup.
+
+Preserve legacy `/projects/new?project_id=...` bookmarks through validation and authorized Project read, then a safe canonical redirect or error. Never recreate on refresh, and never announce Project created merely because a URL contains an ID. A navigation failure after a successful create offers a link to that known Project, not another create button. Destination loading is not part of the mutation's truth.
+
+## 6. When to show the first-development guide
+
+The presentation distinguishes **not started**, **started**, and **unknown** history. This is different from workspace resting/starting/ready/error and from assistant connection status.
+
+Preferred evidence is an existing durable, complete, monotonic first-development signal, if current code can prove one. Otherwise Task 362 adds the smallest Project-owned state: a single persisted discriminator, initially not_started for newly created Projects, legacy unknown, advanced monotonically at the authoritative admitted IDE boundary. It is an observation that a development session was entered, not successful edits, a working preview, a checkpoint, a connected model or an administrator role.
+
+An explicitly admitted developer operation through `HeadlessIdeService.admitted` counts as starting development, including source inspection/ensure that can enter runtime code. Passive Project/list/status/log/preview observations, selecting an assistant, copying/opening a link, rename/archive/database enablement and catalog/bootstrap publication do not. Record the distinction and verify actual current callers; do not widen a generic activity callback used elsewhere. Failure after admission may leave started plus a real error; it does not become not_started again.
+
+Unknown legacy history gets neutral optional setup help, not You have never worked on this Project. Sleeping/restarted previously used Projects keep started. No browser checkbox or URL can assert the server history. Do not introduce an analytics/onboarding event platform, provider polling, connection detection service, or synchronization dependency on logs. Merely viewing the guide must not wake compute or create preview credentials.
+
+## 7. Concise Project-specific agent setup
+
+For a not-started Project, the central overview content is a purposeful start workspace:
+
+**Heading:** Start building with your agent.
+**Supporting line:** Your Project is ready. Connect VibeEasy to your assistant, then send your first request.
+
+Use up to three short action groups, with only the chosen provider's necessary detail expanded:
+
+1. **Choose your assistant.** Compact accessible selection of actual maintained guide entries; no tall duplicated provider-card grid.
+2. **Connect VibeEasy.** The canonical public connection URL, copy control, selected provider action and concise instructions. An Already connected action hides explanatory setup only; it is a user assertion, not a green verified connection badge.
+3. **Send your Project prompt.** One copyable exact-Project prompt containing authorized identity/name and optional transient idea. It tells the agent to select/read the existing Project, not create another. After copying, clear feedback such as Copied—paste it into your assistant. Opening another app does not automatically send the prompt.
+
+Use `guides.ts`, `AssistantConnection`, `CopyBlock` and `buildProjectPrompt` as existing owners; adapt/reuse rather than build another provider registry, copy implementation or protocol. All instructions use current official per-provider sources and review dates; documented support is not observed interoperability. No provider eligibility/installation claim from memory. Unsupported/mobile-constrained providers get an actionable official route/fallback, not broken one-click setup promises. Launch installation Tasks 164–168 remain independently owned.
+
+Keep MCP internals, eligibility detail and troubleshooting in progressive disclosure/Guide. Do not bury a required permission or prerequisite. The default screen should communicate its next action without requiring a long manual. Existing customers starting another Project can use Already connected immediately. Guide/setup remains reachable later; closing instructions never destroys the Project, marks development successful or changes backend state.
+
+When actual development begins, retain useful setup context while the user is interacting; announce progress without stealing focus. Ordinary startup/preview/recovery becomes primary, with compact reconnect/help access. A ready frame is not replaced because a guide is expanded or dismissed. Long copy, errors, unavailable clipboard, popup restrictions and external-app return must all remain usable.
+
+## 8. Returning workspace and visual review
+
+A completed first-use experience must transition into a useful workspace, not a permanent tutorial. For started Projects, show the current working/live content and its real status. A sleeping app is not a virgin Project. Unknown/read failures get neutral/error presentation and recovery, never false onboarding.
+
+Remove redundant headings, duplicate success summaries and competing equal-weight actions within this journey; preserve the established rail, Project identity, contextual tabs and verified links. Use actual data rather than dashboard metrics or fake output. Other pages—Projects, Deployments, Database, Account and Guide—are reviewed for journey continuity, but independently shippable unrelated redesigns become separate findings rather than expanding this workstream silently.
+
+Task 361 records before captures on actual post-359 screens and exact defects; Task 368 compares the same states after implementation. At minimum review 1440px desktop, 375px mobile, 320px reflow, light/dark, long names, keyboard/zoom and short-height actions. Inspect pages, not just DOM assertions. Record how hierarchy, next-action clarity, density, alignment and starter differentiation improved. Automated accessibility alone does not prove visual quality; an unreviewed screenshot is not evidence.
+
+## 9. Validation, safety and maintenance
+
+Use current Form, Query, Router, Zod and component exports; no effect-based server fetch, duplicate palette, interpolated Tailwind class fragments or generic wizard framework. State-owning forms stay outside presentational step components. Changing layout or helper expansion does not reset inputs, replace the QueryClient or remount a loaded app frame. Reuse the existing local-only reference from 355 for synthetic states, and keep it excluded from production.
+
+Test the boundaries that changed: real zero/nonzero Project reads, atomic creation/no provider effects, authorization and scope changes, first-development transition, fresh versus resting history, exact redirect/back behavior, copy/guide interactions and real local browser integration. Preserve independent cloud/native proofs and existing repetitions; do not rerun all cloud recovery for every layout edit. Follow [debugging.md](debugging.md), including focused inner loops and final cleaned-candidate acceptance. No cloud deployment or customer-data reset is authorized by planning.
+
+## 10. Primary research and its limits
+
+Reviewed 2026-10-09; verify installed APIs and provider source currency during implementation.
+
+- [GOV.UK question pages](https://design-system.service.gov.uk/patterns/question-pages/): purposeful questions, explicit Back/Continue, preserved answers and clear headings. Applied to existing three stages, not a mandate to add pages or adopt GOV.UK styling.
+- [USWDS step indicator](https://designsystem.digital.gov/components/step-indicator/): compact progress information with separate navigation. Do not use a progress component as an inaccessible wizard router.
+- [GOV.UK confirmation pages](https://design-system.service.gov.uk/patterns/confirmation-pages/): confirmation and clear next steps; our Project destination carries that feedback rather than an extra interstitial. This integration is a VibeEasy product decision, not a universal source prescription.
+- [React state identity](https://react.dev/learn/preserving-and-resetting-state): preserve state at stable ownership boundaries and reset explicitly across account/Project identities.
+- [Tailwind source detection](https://tailwindcss.com/docs/detecting-classes-in-source-files): complete static class names and deliberate source registration.
+
+These principles do not establish conversion improvements or a measured usability result for VibeEasy. Record source-derived facts, design judgments and actual rendered/test observations separately.

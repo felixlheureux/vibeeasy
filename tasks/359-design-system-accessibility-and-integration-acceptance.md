@@ -5,7 +5,7 @@
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Depends on:** Tasks353–358 and the preserved completed302 behavior.
-**Successor:** late Task37 and its release-blocking findings, then Sentry111–113, then existing test-performance queue323–345.
+**Successor:** [361 — First-Project flow and rendered review](361-first-project-flow-and-rendered-design-review.md) under [parent 360](360-first-project-experience-plan.md), then 362–368 before late Task37. The later empty-account/create/destination/agent-setup changes are not acceptance requirements of this task; preserve its current scope. API findings, Sentry111–113 and test-performance323–345 follow in their existing relative order.
 
 ## Task-size gate / goal
 

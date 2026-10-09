@@ -6,6 +6,7 @@
 **Baseline inspected:** `c22dee8c2df12e2b530a88c7d0d4e326aa2cfffe` (298 complete; 299–302 unfinished).
 **First executable:** [353](353-editable-semantic-theme-foundation.md), complete. **Next:** [355](355-local-design-system-reference.md).
 **Final acceptance:** [359](359-design-system-accessibility-and-integration-acceptance.md).
+**After this workstream:** [361](361-first-project-flow-and-rendered-design-review.md) under [360](360-first-project-experience-plan.md), per the later human request. Do not absorb that new flow/state work into 353–359 or change their current acceptance scope.
 
 ## Outcome and human decisions
 
@@ -18,6 +19,7 @@ Scope is dashboard plus its existing shared Auth presentation. Customer template
 ```text
 299 → 300 → 301 → 302
 → 353 → 354 → 355 → 356 → 357 → 358 → 359
+→ separate first-Project experience 361–368 (parent 360)
 → Task 37 and its release-blocking findings
 → Sentry 111 → 112 → 113
 → existing post-Sentry test-performance work 323–345
@@ -87,7 +89,7 @@ Before final proof remove temporary CSS overrides, probes, test-only auth shortc
 
 ## Parent acceptance / stop condition
 
-Close only after the children pass: editing one values file updates both real UI consumers, compact navigation matches the approved arrangement, every existing post-302 workflow/negative state remains accessible, production excludes the reference, and documentation/current code agree. Record actual limitations, no invented visual/provider pass. Final API/Sentry/test-performance queues retain their order.
+Close only after the children pass: editing one values file updates both real UI consumers, compact navigation matches the approved arrangement, every existing post-302 workflow/negative state remains accessible, production excludes the reference, and documentation/current code agree. Record actual limitations, no invented visual/provider pass. The separately scheduled 360 first-Project work follows 359; final API/Sentry/test-performance queues retain their relative order.
 
 ## Completion report
 

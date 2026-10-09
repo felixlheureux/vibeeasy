@@ -86,10 +86,11 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 - [ ] [`356-compact-navigation-rail-and-mobile-shell.md`](356-compact-navigation-rail-and-mobile-shell.md) — Fixed narrow icon-above-label rail, small bottom profile/utilities and same-model mobile Sheet; preserve route/account/focus/iframe lifetime.
 - [ ] [`357-project-surfaces-design-system-adoption.md`](357-project-surfaces-design-system-adoption.md) — Reuse coherent page/header/panel/state presentation across actual post-302 Project, creation and workspace views without changing features, requests or readiness.
 - [ ] [`358-guide-and-account-design-system-adoption.md`](358-guide-and-account-design-system-adoption.md) — Consistent readable Guide and human Account/Security/Appearance surfaces; preserve completed handoff, Form privacy and unknown-outcome behavior.
-- [ ] [`359-design-system-accessibility-and-integration-acceptance.md`](359-design-system-accessibility-and-integration-acceptance.md) — **Integrated acceptance; not another redesign.** Prove one-file color editing in both compiled consumers, desktop/mobile accessibility, retained workflows and reference production exclusion.
+- [ ] [`359-design-system-accessibility-and-integration-acceptance.md`](359-design-system-accessibility-and-integration-acceptance.md) — **Integrated acceptance; not another redesign.** Prove one-file color editing in both compiled consumers, desktop/mobile accessibility, retained workflows and reference production exclusion. Its successor is Task 361 under the separate first-Project plan below.
 
 ```text
 302 → 353 → 354 → 355 → 356 → 357 → 358 → 359
+→ first-Project experience 361–368 (parent 360)
 → late Task 37 and its release-blocking findings
 → Sentry 111 → 112 → 113
 → existing test-performance work 323–345
@@ -97,11 +98,38 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 
 Only VibeEasy dashboard/shared human-auth presentation is in scope. Do not copy Sentry colors, create a wide secondary sidebar, invent navigation destinations, switch the UI stack, retheme generated applications or modify runtime/auth contracts. Each task names exact starting owners, limited milestones, failure cases and focused-to-full verification. No new theme/framework service, mandatory Storybook, giant snapshot suite or cloud/reset loop for visual edits. Preserve completed records and current Task-302 behavior; the parent must never be assigned as one implementation epic.
 
-Continue to late Task 37 only after Task 359. This task-authoring change does not implement the design or authorize an early Project-creation cutover or deployment.
+After Task 359, start Task 361 under parent 360 below. The later first-Project request does not expand 354–359 or reopen their completed evidence. Late Task 37 follows Task 368. This task-authoring change does not implement the design or authorize an early Project-creation cutover or deployment.
+
+## First Project to first agent session — immediately after 359
+
+Human direction on 2026-10-09 requests an improved first-use flow and an actual visual review, not another cosmetic pass over the same detours. [docs/first-project-experience.md](../docs/first-project-experience.md) owns the approved target. The source/flow review is recorded there; the actual rendered post-359 review belongs to Task 361 and is not claimed complete by these task files.
+
+```text
+Verified zero-Project default landing
+→ Create your first Project, with the first creation step already visible
+→ existing starter / name and optional idea / capabilities and review steps
+→ confirmed creation opens the actual Project directly
+→ concise Project-specific choose / connect / send-prompt help
+→ ordinary working/recovery view once development has begun
+```
+
+- [ ] [`360-first-project-experience-plan.md`](360-first-project-experience-plan.md) — **Parent plan; not executable.** Coordinates the direct first-entry flow, polished creation, truthful first-development state, contextual agent setup and final reviewed experience.
+- [ ] [`361-first-project-flow-and-rendered-design-review.md`](361-first-project-flow-and-rendered-design-review.md) — **First executable after 359.** Inspect actual completed screens and flows; record before captures, concrete defects and reusable composition owners without inventing a visual audit from JSX.
+- [ ] [`362-project-first-development-state.md`](362-project-first-development-state.md) — Reuse a proven durable signal or add one minimal Project-owned discriminator; distinguish not-started, started and unknown without treating cold state or generic activity timestamps as history.
+- [ ] [`363-empty-account-direct-project-entry.md`](363-empty-account-direct-project-entry.md) — Route only the verified truly empty default landing directly to creation, preserving error/filter/archived/deep-link/account-race and non-looping Back behavior.
+- [ ] [`364-polished-project-creation-steps.md`](364-polished-project-creation-steps.md) — Deliberate starter-card, name/multiline-idea and review/action composition using the existing three-step Form, shared theme and actual catalog policy.
+- [ ] [`365-project-destination-creation-handoff.md`](365-project-destination-creation-handoff.md) — Confirmed create enters its canonical Project, with no extra Open Project interstitial; preserve memory-only private handoff, legacy bookmarks and inspect-first unknown outcomes.
+- [ ] [`366-concise-project-agent-setup.md`](366-concise-project-agent-setup.md) — Compact choose/connect/prompt guidance using existing provider/copy/prompt owners and the exact existing Project identity; copy/open/Already connected never claim verified connection or development.
+- [ ] [`367-project-stage-aware-workspace-experience.md`](367-project-stage-aware-workspace-experience.md) — Inviting setup canvas for genuinely not-started Projects and appropriate ordinary workspace for used, sleeping or unknown history; preserve focus, no-wake policy and iframe lifetime.
+- [ ] [`368-first-project-experience-acceptance.md`](368-first-project-experience-acceptance.md) — **Integrated acceptance; not broad implementation.** Prove the actual local/backend/browser journey, privacy and failure cases, inspected before/after visual quality, current docs and cleanup.
+
+Required review order: **361 → 362 → 363 → 364 → 365 → 366 → 367 → 368**, respecting each child's technical dependencies. Then continue to late Task 37 and its findings, Sentry 111–113, and existing post-Sentry test-performance work. The approved 352–359 semantic theme and compact rail are reused, not replaced.
+
+No new onboarding platform, provider-connection detector, analytics event stream, generic wizard or persisted completion checklist is wanted. The minimal history signal denotes admitted development use, not successful edits or a verified provider connection; legacy uncertainty stays unknown. Creation still causes no compute/provider action. Optional idea text stays in scoped memory, never URL/history/storage/Query/telemetry. Existing session, Form, canonical contracts, unknown-outcome recovery, private preview and Working/Live semantics remain mandatory. Independent unrelated findings from the visual review get scoped follow-ups rather than silently expanding these tasks.
 
 ## Phase M — Sentry observability and beta release proof
 
-Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-system acceptance 359 and late API-audit findings:
+Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-system acceptance 359, first-Project acceptance 368 and late API-audit findings:
 
 1. [ ] [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth/Platform defects and source maps with strict privacy.
 2. [ ] [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — Existing frontend reporting seam and source maps.
@@ -165,7 +193,7 @@ Completed 157–158 remain closed. Publication and observed interoperability are
 
 ## Preserved completed phases and prior queue evidence
 
-The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation, the human-directed post-302 design work and the post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
+The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation, the human-directed post-302 design work and post-359 first-Project experience, and the post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
 
 | Existing phase/history                                            | Preserved entry point                                                                                                                                                                                                                                                                                    |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
