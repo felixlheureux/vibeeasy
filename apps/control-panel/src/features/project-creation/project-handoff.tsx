@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ProjectResource } from "@vibeeasy/contracts";
 import { useEffect, useRef } from "react";
+import { contentVariants } from "@/components/shell/content";
 import { buttonVariants } from "@/components/ui/button";
 import { CopyBlock } from "@/features/getting-started/copy-block";
 import { buildProjectPrompt } from "@/features/getting-started/project-prompt";
@@ -23,7 +24,7 @@ export function ProjectHandoff({
     heading.current?.focus();
   }, []);
   return (
-    <section className="mx-auto w-full max-w-2xl space-y-5 px-4">
+    <section className={contentVariants({ width: "form" })}>
       <h2
         ref={heading}
         tabIndex={-1}

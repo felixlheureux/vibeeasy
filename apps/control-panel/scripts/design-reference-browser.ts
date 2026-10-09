@@ -6,6 +6,7 @@ import { createServer, preview } from "vite";
 import referenceConfig from "../design-reference/vite.config.js";
 import { dashboardAssetContentSecurityPolicy } from "../src/asset-policy.js";
 import { reviewDashboardShell } from "./dashboard-shell-browser.js";
+import { reviewProjectSurfaces } from "./project-surfaces-browser.js";
 
 // Explicit presentation proof. Never started by ordinary unit tests.
 // Build the dashboard and Auth before running this command.
@@ -171,8 +172,14 @@ try {
   }
   await reviewDashboardShell(productPage, new URL(productOrigin).origin);
   await productContext.close();
+  const surfaces = await browser.newContext();
+  await reviewProjectSurfaces(
+    await surfaces.newPage(),
+    new URL(productOrigin).origin,
+  );
+  await surfaces.close();
   console.log(
-    "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion product fallback paths and compiled shell navigation/iframe/Form/account lifetime under actual asset CSP.",
+    "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion product fallback paths and compiled shell navigation/iframe/Form/account lifetime under actual asset CSP, plus Project collection/settings/deployment/Live/creation presentation and single-submit/reflow proof.",
   );
 } finally {
   await browser?.close();

@@ -1,6 +1,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
+import {
+  contentVariants,
+  panelVariants,
+  SectionHeader,
+} from "@/components/shell/content";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GettingStarted } from "@/features/getting-started/getting-started";
@@ -37,21 +42,21 @@ export function ProjectsPage(props: ProjectsPageProps) {
   const accountEmpty = empty && !props.query.trim() && props.archived;
 
   return (
-    <section
-      aria-label="Projects"
-      className="flex min-w-0 flex-col gap-4 px-4 lg:px-6"
-    >
-      <p className="text-sm text-muted-foreground">
-        Find your recent work and continue with your AI assistant.
-      </p>
-      {!accountEmpty && (
-        <Link
-          to="/projects/new"
-          className={buttonVariants({ className: "self-start" })}
-        >
-          New Project
-        </Link>
-      )}
+    <section aria-label="Projects" className={contentVariants()}>
+      <SectionHeader
+        heading={<h2 className="text-xl font-semibold">Your Projects</h2>}
+        actions={
+          !accountEmpty && (
+            <Link to="/projects/new" className={buttonVariants()}>
+              New Project
+            </Link>
+          )
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          Find your recent work and continue with your AI assistant.
+        </p>
+      </SectionHeader>
       <ProjectsToolbar
         query={props.query}
         archived={props.archived}
@@ -106,7 +111,7 @@ export function ProjectsPage(props: ProjectsPageProps) {
       )}
       {accountEmpty && <GettingStarted welcome />}
       {empty && props.query.trim() && (
-        <div className="space-y-3 rounded-lg border border-dashed px-4 py-8 text-center">
+        <div className={panelVariants({ treatment: "empty" })}>
           <h2 className="break-words text-base font-semibold">
             No Projects match “{props.query}”
           </h2>
@@ -116,7 +121,7 @@ export function ProjectsPage(props: ProjectsPageProps) {
         </div>
       )}
       {empty && !props.query.trim() && !props.archived && (
-        <div className="space-y-3 rounded-lg border border-dashed px-4 py-8 text-center">
+        <div className={panelVariants({ treatment: "empty" })}>
           <h2 className="text-base font-semibold">No active Projects</h2>
           <p className="text-sm text-muted-foreground">
             Archived Projects may still be available.

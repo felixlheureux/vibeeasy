@@ -9,6 +9,7 @@ import {
 } from "@vibeeasy/contracts";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { contentVariants } from "@/components/shell/content";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -211,27 +212,29 @@ export function NewProjectPage({
   if (projectId) return <RefreshedProjectHandoff projectId={projectId} />;
   if (catalog.isPending)
     return (
-      <p role="status" className="px-4">
+      <p role="status" className={contentVariants({ width: "form" })}>
         Loading starters…
       </p>
     );
   if (catalog.isError)
     return (
-      <ReadError
-        error={catalog.error}
-        resource="Starters"
-        retry={() => void catalog.refetch()}
-      />
+      <div className={contentVariants({ width: "form" })}>
+        <ReadError
+          error={catalog.error}
+          resource="Starters"
+          retry={() => void catalog.refetch()}
+        />
+      </div>
     );
   if (!catalog.data.templates.length)
     return (
-      <p role="status" className="px-4">
+      <p role="status" className={contentVariants({ width: "form" })}>
         No starters are currently available. Try again later.
       </p>
     );
 
   return (
-    <section className="mx-auto w-full max-w-2xl space-y-5 px-4">
+    <section className={contentVariants({ width: "form" })}>
       <ol
         aria-label="Creation steps"
         className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground"

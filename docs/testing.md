@@ -1323,3 +1323,17 @@ UI and recovers without replay. The focused DashboardShell component test proves
 retained unknown Sign out state across closure and inspection.
 These are browser presentation/lifetime fixtures; session/BFF/PostgreSQL and
 provider acceptance retain their separate owners.
+
+Task-357 Project presentation proof extends the existing explicit
+`test:design-system` compiled-browser owner with
+`apps/control-panel/scripts/project-surfaces-browser.ts`. Synthetic public HTTP
+DTOs exercise collection, Database settings, populated deployment history and
+six-step detail, confirmed Live through running/failed updates, and all creation
+steps/handoff at 1440/375/320/640px in light/dark. It checks reflow, semantic
+headings/keyboard table access, transient Form preservation across width/theme
+changes, invalid/no-write and valid single-Enter creation. Filtered empty,
+active-only empty and failed collection reads stay distinct. The retained shell
+fixture separately proves same-frame state and no extra API/capability calls
+across theme/resize under the actual asset CSP. These fixtures establish
+presentation/lifetime, not provider or backend capability truth; Task 302's
+unchanged BFF/PostgreSQL/cloud admission evidence remains separate.

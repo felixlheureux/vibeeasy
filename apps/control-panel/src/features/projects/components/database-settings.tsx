@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -110,16 +111,25 @@ export function ProjectDatabaseSettings({ projectId }: { projectId: string }) {
   });
   const enabled = project.data?.database_enabled === true;
   return (
-    <section aria-labelledby="database-heading" className="max-w-2xl space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="database-heading" className="text-lg font-semibold">
-          Database
-        </h2>
-        <StatusBadge
-          label={enabled ? "On" : "Off"}
-          tone={enabled ? "success" : "neutral"}
-        />
-      </div>
+    <section
+      aria-labelledby="database-heading"
+      className={panelVariants({
+        className: "w-full max-w-2xl",
+      })}
+    >
+      <SectionHeader
+        heading={
+          <h2 id="database-heading" className="text-lg font-semibold">
+            Database
+          </h2>
+        }
+        actions={
+          <StatusBadge
+            label={enabled ? "On" : "Off"}
+            tone={enabled ? "success" : "neutral"}
+          />
+        }
+      />
       {enabled ? (
         <p className="text-sm text-muted-foreground">
           Your app can use persistent data. A Live database is created only when

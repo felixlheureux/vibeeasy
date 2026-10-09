@@ -26,6 +26,8 @@ Download source code button in the dashboard.
 
 We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid.
 
+CHange Icon and Favicon to new V logo, we need to create favicon with minimal padding in the image without distortion.
+
 ## Prioritized test-performance follow-up — 2026-10-08
 
 The human explicitly requested performance remediation without coverage reduction.

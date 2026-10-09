@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -13,21 +14,20 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
   const scope = useAccountScope();
   const result = useQuery(productionQuery(scope.accountScope, projectId));
   return (
-    <section
-      aria-label="Production"
-      className="space-y-5 rounded-lg border p-4 sm:p-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Production</h2>
-        <Button
-          variant="ghost"
-          disabled={result.isFetching}
-          onClick={() => void result.refetch()}
-        >
-          <RefreshCwIcon aria-hidden="true" />
-          Refresh production
-        </Button>
-      </div>
+    <section aria-label="Production" className={panelVariants()}>
+      <SectionHeader
+        heading={<h2 className="text-lg font-semibold">Production</h2>}
+        actions={
+          <Button
+            variant="ghost"
+            disabled={result.isFetching}
+            onClick={() => void result.refetch()}
+          >
+            <RefreshCwIcon aria-hidden="true" />
+            Refresh production
+          </Button>
+        }
+      />
       {result.isPending && (
         <div role="status">
           <span className="sr-only">Loading production…</span>

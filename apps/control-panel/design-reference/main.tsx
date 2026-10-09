@@ -15,6 +15,7 @@ import { BookOpenIcon, FolderOpenIcon } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
 import { shellNavigationLinkClass } from "@/components/shell/navigation";
 import {
@@ -352,12 +353,10 @@ function Reference() {
               Surfaces
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Synthetic empty state</CardTitle>
-                </CardHeader>
-                <CardContent>No samples to display.</CardContent>
-              </Card>
+              <section className={panelVariants({ treatment: "empty" })}>
+                <h3 className="font-semibold">Synthetic empty state</h3>
+                <p>No samples to display.</p>
+              </section>
               <Card aria-busy="true">
                 <CardHeader>
                   <CardTitle>Synthetic initial loading</CardTitle>
@@ -371,10 +370,18 @@ function Reference() {
             </div>
             <Card>
               <CardHeader>
-                <CardTitle>Synthetic table composition</CardTitle>
-                <p className="text-muted-foreground" role="status">
-                  Refreshing sample… existing rows stay visible.
-                </p>
+                <SectionHeader
+                  heading={
+                    <h3 className="font-semibold">
+                      Synthetic table composition
+                    </h3>
+                  }
+                  actions={<Button variant="outline">Sample refresh</Button>}
+                >
+                  <p className="text-muted-foreground" role="status">
+                    Refreshing sample… existing rows stay visible.
+                  </p>
+                </SectionHeader>
               </CardHeader>
               <CardContent>
                 <Table>

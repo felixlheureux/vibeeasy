@@ -1,6 +1,6 @@
 # VibeEasy design-system contract
 
-**Status: semantic theme, shared controls, offline reference and compact rail implemented; page adoption remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard uses the 5rem desktop rail and compact mobile header/Sheet; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
+**Status: semantic theme, shared controls, offline reference and compact rail and Project surface adoption implemented; Guide/Account adoption remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard uses the 5rem desktop rail and compact mobile header/Sheet; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
 
 This document owns visual intent, token/component reuse and acceptance expectations for **VibeEasy's dashboard and shared human-authentication presentation**. [Frontend architecture](control-panel-frontend.md) owns application state, Form/Query/Router, BFF and security behavior; [configuration](configuration.md) owns operational settings. Neither is replaced by a styling system. The human explicitly approved replacing the existing desktop top-navigation layout after 302; the rail now replaces the prior top bar while preserving its session, focus and account contracts.
 
@@ -121,6 +121,27 @@ Creation: reuse the completed Form/schema/state machine, selectable catalog and 
 Account/Security/Appearance and Guide: bounded readable sections, consistent headings/fields/messages/actions. Do not move private state to shared UI, revive social placeholders or invent recovery/settings controls. Essential errors remain inline, not toast-only.
 
 Use canonical existing `StatusBadge`; features own domain-state-to-label/tone mapping and shared UI owns visual treatment. Decorative selected-nav styling does not infer business readiness. Initial loading, background refresh, empty, filtered-empty, error, permission failure and unknown mutation outcome remain distinguishable.
+
+### Implemented dashboard content patterns
+
+`apps/control-panel/src/components/shell/content.tsx` owns dashboard-only
+presentation. `contentVariants` supplies wide page padding for the Projects
+collection and selected-Project route, and a centered bounded form width for
+creation and handoff. The shell retains the single wide canvas limit; workspace
+and full-size previews remain wide. Database settings select a local bounded
+panel within the selected-Project canvas rather than adding another page gutter.
+
+`SectionHeader` aligns caller-owned semantic headings with wrapping actions in
+Projects, Working/Live, production summary, deployment history/detail and
+Database settings. It accepts native header props and heading/children/action
+slots; heading levels, focus refs and domain badges stay with the feature.
+`panelVariants` supplies a restrained surface for production summary, deployment
+detail and Database settings, and a dashed empty treatment for the two filtered
+collection states and empty deployment history. History rows and six-step detail
+stay explicit; no nested card hierarchy or state renderer is needed. Loading,
+refresh, errors and unknown mutation outcomes retain their existing feature
+components and meaning. The local reference uses the actual header and empty
+panel recipes with synthetic content.
 
 ## 8. Local reference and validation
 

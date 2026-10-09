@@ -1,6 +1,6 @@
 # Task 357 — Coherent Presentation Across Existing Project Surfaces
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Depends on:** 353–356 and completed 299–302 behavior.
@@ -99,12 +99,12 @@ Update frontend current UI/width sections and design-system pattern inventory wi
 
 ## Acceptance criteria
 
-- [ ] current Project/creation/workspace surfaces share coherent semantic width/hierarchy/state patterns with genuine reuse;
-- [ ] all 302 choices/actions/Form semantics and existing collection/deployment contracts remain;
-- [ ] error/unknown/loading/refresh/empty states stay distinct and accessible;
-- [ ] preview/capability/confirmed-Live and account/Project isolation remain with no styling-induced requests/remounts;
-- [ ] mobile/long-content/zoom and real representative flows are reviewed without introducing product features;
-- [ ] focused/build/fresh gates, current documentation and debug-residue cleanup are complete.
+- [x] current Project/creation/workspace surfaces share coherent semantic width/hierarchy/state patterns with genuine reuse;
+- [x] all 302 choices/actions/Form semantics and existing collection/deployment contracts remain;
+- [x] error/unknown/loading/refresh/empty states stay distinct and accessible;
+- [x] preview/capability/confirmed-Live and account/Project isolation remain with no styling-induced requests/remounts;
+- [x] mobile/long-content/zoom and real representative flows are reviewed without introducing product features;
+- [x] focused/build/fresh gates, current documentation and debug-residue cleanup are complete.
 
 ## Stop / non-goals
 
@@ -123,3 +123,115 @@ Docs impact:
 Deviations / split follow-ups:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+
+## Execution notes — 2026-10-09
+
+Authoritative path: existing Router routes → feature presenters → unchanged
+Query/Form/API owners. State authority: Router search/tab, Query server results,
+Form editable values and current mutation admission remain intact. No new
+mutation/atomic operation, retry rule, unknown-outcome model, data bound, provider
+behavior or cleanup resource is introduced. All public DTOs remain untrusted;
+heading text is React-rendered. No source/customer application edits.
+
+Inventory before adoption: `/` distinguishes initial loading, retained rows while
+refreshing, true account emptiness, search-empty, active-only empty and error;
+`/projects/new` retains catalog loading/error/empty, three steps, safe field/server
+errors, inspect-only uncertain creation and identity-only refreshed handoff;
+selected Project owns identity/access/refresh and contextual navigation;
+Overview/full-size Working retain readiness/private capability/frame identity;
+Live retains confirmed current URL versus desired/latest; deployment views retain
+current/desired/history/unknown/failure and six ordered steps; Database remains
+enable-only with independent admission/inspection.
+
+Expected files after inspection: one dashboard-local presentation module;
+collection and selected route gutters; creation/handoff width; Database,
+Working/Live and production/history/detail mechanical header/panel adoption.
+No independent redesign: ten consumers retain their explicit compositions.
+Existing shared primitives, semantic tokens, cva and cn are reused. Local
+reference grows only with the genuinely shared header and empty-panel pattern.
+Docs impact: design-system.md + control-panel-frontend.md + testing.md.
+
+Research: lockfile React 19.3.0, Tailwind 4.3.3, CVA 0.7.1 and existing narrow CSS
+source registration inspected. Official React state-position/key guidance
+(https://react.dev/learn/preserving-and-resetting-state) and Tailwind literal
+source detection (https://tailwindcss.com/docs/detecting-classes-in-source-files)
+reviewed. Header extraction encloses only presentation; Form/preview owners and
+keys stay in their original feature positions. No dependency upgrade or material
+Router/provider behavior change.
+
+Focused pre-gate proof: five existing Project/Overview/Database/creation/deployment
+files, 101 tests passed. Existing Base UI nativeButton-on-Link development warnings
+remain outside this mechanical adoption; no assertions or semantics were removed.
+Typecheck and normal dashboard build passed. Initial browser startup failed
+before listening with sandbox EPERM on 127.0.0.1:5174; rerun uses approved loopback
+execution, no timeout or product change. Owned listeners/browser close in finally.
+
+Costly acceptance question: does the clean candidate preserve all deterministic
+owners and actual compiled presentation after shared adoption? Focused UI proof
+cannot establish emitted CSS, browser lifecycle/reflow, or repository-wide
+contracts. Target: existing loopback compiled-browser fixture, then required fresh
+root `corepack pnpm check --force`; no hosted provider work, DB reset or deployment.
+Cleanup: existing finally/fixture teardown; remove owned synthetic screenshots
+and /tmp task logs after bounded failure/evidence notes are recorded.
+
+
+## Completion report
+
+Implemented patterns and real consumers: dashboard-local `SectionHeader`,
+`contentVariants` and `panelVariants`, mechanically adopted by ten Project
+presentation owners. Collection creation action moves alongside its heading;
+creation/catalog/handoff use one form width; database/production/detail share
+restrained panel padding; Working/Live and full-size stay wide and flat. Existing
+shared Button/Field/StatusBadge/Table/Alert and shell canvas remain authoritative.
+No new palette, setting, service or generic renderer.
+
+Engineering evidence: original Query/Form/Router state modules, API signatures,
+preview owners/keys/attributes and production mappings are unchanged. Static cva
+variants compile through existing narrow CSS sources. Heading slots preserve
+native levels and focus refs. Native header props/ref forward to the header;
+responsive action wrapping uses a useful heading basis instead of squeezing
+mobile titles beside refresh controls.
+
+Old/new versus unchanged behavior: repeated one-off gutters and heading/action
+rows now reuse the named presentation owner; enabled-only database controls,
+three-step catalog choices and transient idea, inspect-first creation/database
+outcomes, server-ordered cursor tables, six-step detail, private readiness and
+confirmed current Live URL all retain the original business branches. No added
+ensure, polling, retry, capability admission, mutation or URL-state change.
+
+Tests and screen/state review:
+- Five named focused files passed again after screenshot-probe cleanup: 101/101.
+- Full control-panel suite: 14 files, 201/201 tests.
+- Control-panel typecheck and normal build passed, including fresh full-gate reruns.
+- `docs:check`, `check:architecture` and diff whitespace audit passed.
+- Clean `test:design-system` passed: compiled dashboard/reference/Auth exclusion,
+  shell keyboard/iframe/Form/account lifetime under actual asset CSP, and Project
+  collection/settings/history/detail/Live/creation/handoff at 1440/375/320/640px
+  light/dark. Keyboard table focus, all six steps, invalid/no-write and one valid
+  Enter write, Form values across resize/theme, failed versus filtered/active-only
+  empty reads and current Live through running/failed updates passed.
+- Inspected four synthetic screenshots: desktop Database/Live, mobile dark detail
+  and creation. Detail title/action squeezing prompted the shared header basis
+  correction; clean browser proof verified resulting reflow. No real user data.
+- Required fresh `corepack pnpm check --force`: 32/32 successful, zero cached,
+  1,850 tests passed, 3m11.743s. No hosted/provider acceptance was needed for this
+  presentation-only scope; unchanged Task-302 proof is preserved, not claimed fresh.
+
+Failure/cleanup evidence: first loopback attempt failed before startup with sandbox
+EPERM, approved local execution passed without product/timeouts changes. No
+meaningful test failures or speculative product corrections. Existing Base UI
+Link/nativeButton warnings and bundle-size warnings were retained rather than
+suppressed. No acceptance was removed or weakened.
+
+Docs impact: updated design-system.md pattern inventory, control-panel-frontend.md
+current width/presentation ownership and testing.md explicit browser evidence.
+Queue advances to Task 358. No independent follow-up/scope split was needed;
+Guide/Account and integrated acceptance remain 358/359.
+
+Debug residues: removed screenshot probes, four owned screenshots and task scratch
+logs after recording bounded evidence. Browser/listeners close through existing
+finally teardown; no listener remained on owned port 5174. Test fixtures use their
+existing teardown. Normal generated build/cache outputs remain. No unresolved
+owned resources. Concurrent `tasks/_notes.md` human notes preserved unchanged and
+excluded from this task's implementation.

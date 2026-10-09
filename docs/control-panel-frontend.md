@@ -16,6 +16,15 @@ The pathless `_dashboard` route mounts the private layout across `/`, `/guide`, 
 
 The content region supplies one main landmark and skip target on a centered card canvas capped at 80rem, beside the rail with one context strip above content. The shell owns the 5rem dimension once; the fixed rail has bounded vertical overflow at short heights while the document retains page scrolling. Project/app views and lists use the wide canvas, while Guide and Account settings retain narrower centered reading/form regions. The navigation uses semantic sidebar roles, a selected border/font cue and separate focus outline. Ordinary responsive changes use CSS without remounting feature content. An already-open mobile Sheet remains one modal across resize until dismissed; Escape returns to its visible trigger or the home link when that trigger is hidden. Successful pathname changes close menus and focus content; Escape returns focus to the invoking trigger. The retained Account menu explicitly targets its current trigger for focus return. Data refresh does not steal focus. Child route failures recover inside content without resetting every query or removing navigation. Public/session/root fallbacks continue using the independent public frame.
 
+Project surfaces reuse the dashboard-local `components/shell/content.tsx` static
+content/panel variants and `SectionHeader`. The collection has one heading/action
+row above its responsive toolbar and real table. Creation and its handoff share
+one centered form width for both choices and initial catalog states. The selected
+Project route owns its wide page gutter once; database settings use a bounded
+panel inside it. Working/Live stay flat and wide; production summary and release
+detail use the same panel rhythm, with explicit history rows and canonical steps.
+Features still own heading levels, focus refs, safe errors and all domain states.
+
 Selected Account settings use an underline as well as `aria-current` and the selected surface, so selection does not depend on color. Closing popup transitions preserve focus that has already moved into a control on the new route. Working inspections retain the current canvas/state and announce Refreshing inline; a pending inspection never establishes Ready. Normal dashboard release guidance uses saved work and release language rather than checkpoint/runtime terminology.
 
 `/account` presents a compact read-only email setting; `/account/appearance` provides Light / Dark / System choices, defaulting to System. `next-themes` owns persistence and system/cross-tab changes; localStorage contains only the non-sensitive `vibeeasy-appearance` preference, never private product/auth state. The app provider applies the class theme across routes and session changes. This client-rendered SPA makes the library's SSR bootstrap script inert through its supported script props; its effects apply the theme without loosening the dashboard's self-only CSP. Dashboard CSS owns browser color-scheme.

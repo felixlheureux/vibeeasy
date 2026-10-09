@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { SectionHeader } from "@/components/shell/content";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PreviewOpen } from "./preview-open";
@@ -12,10 +13,14 @@ export function WorkingApp({
 }) {
   return (
     <section className="min-w-0 space-y-5" aria-label="Working">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-lg font-semibold">Working</h3>
-        <StatusBadge label="Private" tone="neutral" />
-      </div>
+      <SectionHeader
+        heading={
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-semibold">Working</h3>
+            <StatusBadge label="Private" tone="neutral" />
+          </div>
+        }
+      />
       <p className="text-sm text-muted-foreground">
         Changes appear here while your assistant works.
       </p>

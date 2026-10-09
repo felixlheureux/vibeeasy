@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { asProjectId } from "@vibeeasy/contracts";
 import { DashboardPageError } from "@/app/dashboard-page-error";
+import { contentVariants } from "@/components/shell/content";
 import { ProjectSelection } from "@/features/projects/components/project-selection";
 
 export const Route = createFileRoute("/_dashboard/projects/$projectId")({
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/_dashboard/projects/$projectId")({
   component: function SelectedProject() {
     const { projectId } = Route.useParams();
     return (
-      <div className="px-4 lg:px-6">
+      <div className={contentVariants()}>
         <ProjectSelection projectId={projectId}>
           <Outlet />
         </ProjectSelection>

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CopyIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
+import { SectionHeader } from "@/components/shell/content";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -69,20 +70,24 @@ export function LiveApp({ projectId }: { projectId: string }) {
     );
   return (
     <section aria-label="Live" className="min-w-0 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-lg font-semibold">Live</h3>
-          {data?.current && <StatusBadge label="Public" tone="success" />}
-        </div>
-        <Button
-          variant="ghost"
-          disabled={result.isFetching}
-          onClick={() => void result.refetch()}
-        >
-          <RefreshCwIcon aria-hidden="true" />
-          Refresh live app
-        </Button>
-      </div>
+      <SectionHeader
+        heading={
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-semibold">Live</h3>
+            {data?.current && <StatusBadge label="Public" tone="success" />}
+          </div>
+        }
+        actions={
+          <Button
+            variant="ghost"
+            disabled={result.isFetching}
+            onClick={() => void result.refetch()}
+          >
+            <RefreshCwIcon aria-hidden="true" />
+            Refresh live app
+          </Button>
+        }
+      />
       {result.isPending && (
         <div role="status">
           <span className="sr-only">Loading live app…</span>

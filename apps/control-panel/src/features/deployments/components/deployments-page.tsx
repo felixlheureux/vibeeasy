@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -39,16 +40,20 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <ProductionSummary projectId={projectId} />
       <section aria-label="Deployment history" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Deployment history</h2>
-          <Button
-            variant="outline"
-            disabled={result.isFetching}
-            onClick={() => void result.refetch()}
-          >
-            Refresh history
-          </Button>
-        </div>
+        <SectionHeader
+          heading={
+            <h2 className="text-lg font-semibold">Deployment history</h2>
+          }
+          actions={
+            <Button
+              variant="outline"
+              disabled={result.isFetching}
+              onClick={() => void result.refetch()}
+            >
+              Refresh history
+            </Button>
+          }
+        />
         <p className="text-sm text-muted-foreground">
           Releases from saved work, newest first. Select a release to inspect
           its progress.
@@ -134,7 +139,7 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
           />
         )}
         {result.isSuccess && deployments.length === 0 && (
-          <div className="space-y-2 rounded-lg border border-dashed p-6">
+          <div className={panelVariants({ treatment: "empty" })}>
             <h3 className="font-medium">No deployments yet</h3>
             <p className="text-sm text-muted-foreground">
               Ask your assistant to save and release your work when you are

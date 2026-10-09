@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { deploymentStepKeys } from "@vibeeasy/contracts";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -22,7 +23,7 @@ export function DeploymentDetail({
     deploymentQuery(scope.accountScope, projectId, deploymentId),
   );
   return (
-    <section aria-label="Deployment detail" className="space-y-5">
+    <section aria-label="Deployment detail" className={panelVariants()}>
       <Link
         to="/projects/$projectId/deployments"
         params={{ projectId }}
@@ -30,16 +31,18 @@ export function DeploymentDetail({
       >
         Back to deployment history
       </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Deployment detail</h2>
-        <Button
-          variant="outline"
-          disabled={result.isFetching}
-          onClick={() => void result.refetch()}
-        >
-          Refresh deployment
-        </Button>
-      </div>
+      <SectionHeader
+        heading={<h2 className="text-lg font-semibold">Deployment detail</h2>}
+        actions={
+          <Button
+            variant="outline"
+            disabled={result.isFetching}
+            onClick={() => void result.refetch()}
+          >
+            Refresh deployment
+          </Button>
+        }
+      />
       {result.isPending && (
         <div role="status">
           <span className="sr-only">Loading deployment…</span>
