@@ -98,11 +98,11 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 
 Only VibeEasy dashboard/shared human-auth presentation is in scope. Do not copy Sentry colors, create a wide secondary sidebar, invent navigation destinations, switch the UI stack, retheme generated applications or modify runtime/auth contracts. Each task names exact starting owners, limited milestones, failure cases and focused-to-full verification. No new theme/framework service, mandatory Storybook, giant snapshot suite or cloud/reset loop for visual edits. Preserve completed records and current Task-302 behavior; the parent must never be assigned as one implementation epic.
 
-After Task 359, start Task 361 under parent 360 below. The later first-Project request does not expand 354–359 or reopen their completed evidence. Late Task 37 follows Task 368. This task-authoring change does not implement the design or authorize an early Project-creation cutover or deployment.
+After Task 359, follow parent 360 below. Task 361 is complete; next executable is 362. The later first-Project request does not expand 354–359 or reopen their completed evidence. Late Task 37 follows Task 368. This task-authoring change does not implement the design or authorize an early Project-creation cutover or deployment.
 
 ## First Project to first agent session — immediately after 359
 
-Human direction on 2026-10-09 requests an improved first-use flow and an actual visual review, not another cosmetic pass over the same detours. [docs/first-project-experience.md](../docs/first-project-experience.md) owns the approved target. The source/flow review is recorded there; the actual rendered post-359 review belongs to Task 361 and is not claimed complete by these task files.
+Human direction on 2026-10-09 requests an improved first-use flow and an actual visual review, not another cosmetic pass over the same detours. [docs/first-project-experience.md](../docs/first-project-experience.md) owns the approved target. Task 361 records the completed local rendered post-359 review and concrete implementation handoff; the target behavior remains queued in 362–368.
 
 ```text
 Verified zero-Project default landing
@@ -114,7 +114,7 @@ Verified zero-Project default landing
 ```
 
 - [ ] [`360-first-project-experience-plan.md`](360-first-project-experience-plan.md) — **Parent plan; not executable.** Coordinates the direct first-entry flow, polished creation, truthful first-development state, contextual agent setup and final reviewed experience.
-- [ ] [`361-first-project-flow-and-rendered-design-review.md`](361-first-project-flow-and-rendered-design-review.md) — **First executable after 359.** Inspect actual completed screens and flows; record before captures, concrete defects and reusable composition owners without inventing a visual audit from JSX.
+- [x] [`361-first-project-flow-and-rendered-design-review.md`](361-first-project-flow-and-rendered-design-review.md) — **Complete 2026-10-09.** Actual compiled desktop/mobile/light/dark review, creation failures, corrected catalog-copy fixtures, long-name/reflow and isolated ready-frame proof; scoped composition/history handoff, docs/link validation and owned cleanup complete. Local synthetic presentation only; no product implementation or cloud claim. **Next executable: 362.**
 - [ ] [`362-project-first-development-state.md`](362-project-first-development-state.md) — Reuse a proven durable signal or add one minimal Project-owned discriminator; distinguish not-started, started and unknown without treating cold state or generic activity timestamps as history.
 - [ ] [`363-empty-account-direct-project-entry.md`](363-empty-account-direct-project-entry.md) — Route only the verified truly empty default landing directly to creation, preserving error/filter/archived/deep-link/account-race and non-looping Back behavior.
 - [ ] [`364-polished-project-creation-steps.md`](364-polished-project-creation-steps.md) — Deliberate starter-card, name/multiline-idea and review/action composition using the existing three-step Form, shared theme and actual catalog policy.

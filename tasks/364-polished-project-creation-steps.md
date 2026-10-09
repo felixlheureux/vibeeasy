@@ -27,6 +27,8 @@ packages/contracts/                                       # actual creation/cata
 
 Baseline NewProjectPage owns values via TanStack Form and step via React; one submit function advances first/second stages and invokes creation only at review. Current imperative refs manage in-flight/inspect-only behavior; do not rewrite their semantics as a cosmetic refactor. Split presentational step source only where it improves clarity without duplicating Form state.
 
+361 rendered evidence: the form has a 624px inner desktop decision column and no contextual summary; name lacks selected-starter context, idea is single-line, review lacks direct Edit actions. Preserve existing radio/field-error focus and unknown-result controls. For visual proof, compose synthetic eligibility with the current `PROJECT_CREATION_PRESENTATION` copy in the Node harness; `catalog-fixture.ts` uses placeholder descriptions and must not be treated as actual product copy. Keep backend imports out of the browser/reference graph. Coordinate the content h1 with `app/dashboard-layout.tsx`, which currently owns the small New Project shell h1.
+
 ## Engineering-quality gate
 
 **A/B:** current form/schema/API and post-359 primitive variants remain authority. Catalog descriptions/availability/capability policy come from server data. Static key-to-icon/illustration lookup is presentation only; no second hardcoded starter catalog.

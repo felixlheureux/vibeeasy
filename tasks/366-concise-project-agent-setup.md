@@ -30,6 +30,8 @@ apps/control-panel/src/lib/env.ts       # assistantConnectionUrl owner
 
 The old `GettingStarted` composes a four-step pre-creation manual. Do not recreate that sequence inside the new Project. Reuse the guide data and real controls; leave comprehensive troubleshooting accessible from Guide. Keep current launch installation Tasks 164–168 independent.
 
+361 opened the actual Guide disclosure with keyboard and selected-provider content on mobile/light/dark. Preserve its restrictions, manual copy fallback and advanced disclosure; provider-specific source currency was not certified by that review. The current Project prompt is name-only, so exact public identity remains a real change in this task. Four tall choices followed by a long connection box belong in progressive Guide detail, not duplicated as the primary Project setup composition.
+
 ## Engineering-quality gate
 
 **A/B:** `guides.ts` owns provider instruction data, `assistantConnectionUrl` owns the public endpoint, `buildProjectPrompt` owns generated copy and `CopyBlock` owns copy/fallback. Extract a small feature-local panel from those owners, not another registry or backend. Canonical Project ID/name come from authorized data.

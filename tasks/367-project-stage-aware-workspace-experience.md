@@ -22,12 +22,14 @@ apps/control-panel/src/features/projects/components/project-selection.tsx
 apps/control-panel/src/features/projects/components/working-app.tsx
 apps/control-panel/src/features/projects/components/preview-open.tsx
 apps/control-panel/src/features/projects/readiness.ts; queries.ts
-apps/control-panel/src/features/projects/overview.test.tsx; working-app-state.test.ts (actual current owner)
+apps/control-panel/src/features/projects/overview.test.tsx; readiness.ts (current pure readiness owner)
 apps/control-panel/src/features/deployments/components/live-app.tsx
 366's real setup panel and 365's transient handoff host
 ```
 
 Trace actual scoped Project data used by the parent route. The new `development_state` or proven equivalent from 362 is history; the existing workspace status/preview availability remains runtime truth. Do not merge them into a new invented server status. Existing frame lifetime and no-wake logic must survive presentation changes.
+
+361 confirmed `ProjectSelection` owns the authorized Project query above `Outlet`; no first-development field currently exists. Reuse/expose that observation for overview composition. Rendered fresh/cold currently repeats Your app, Working/Private tabs and Working/Private heading before a 320px-minimum resting canvas. The ready synthetic iframe retained input through resize; preserve its existing owner and key rather than moving it under conditional help markup. Long names wrap safely but amplify vertical repetition at 320px. A hypothetical used-cold fixture is unclassifiable today, not evidence that cold means never used.
 
 ## Engineering-quality gate
 

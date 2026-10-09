@@ -29,6 +29,8 @@ apps/platform/src/ide/              # existing admission/authorization tests and
 
 At baseline `lastActivityAt` initializes on creation and changes for rename/archive/enablement. `HeadlessIdeService.admitted` reauthorizes after lease admission, persists mutable activity, then enters operations; `state/logs/processes/previewUrl` use `observed`. These are not interchangeable. Trace all callers before changing the mutable callback, including maintenance and automatic checkpoint paths.
 
+361 confirmed no complete existing history signal at revision `932ea16554d31ebaeb7991d400fa5274b101dced`. Inspect `packages/contracts/src/projects.ts` for the public schema and `apps/platform/src/sandbox/ide-service.ts` for admission composition. The maintenance callback also has a `project-sandbox.ts` caller and represents dirty/retirement epochs, so keep its semantics separate from the new PostgreSQL transition. Current admitted methods include source inspection and `listFiles`; there is no `stop`/`recover` method on `HeadlessIdeService`. Re-read current source before wiring all exclusions.
+
 ## Locked semantics and smallest implementation
 
 Reuse an existing durable complete monotonic signal only if the 361/current source evidence proves exactly these semantics. Otherwise add **one nullable checked discriminator** to Project persistence, for example `development_state` with `not_started | started`, null meaning legacy unknown. In an additive migration, add it without a populated default for old rows, then set the default for future Project creation. Do not relabel all old rows not_started or invent timestamps. A check constraint limits values. Existing equivalent state may remove the need for a migration; the public semantics below remain fixed.
