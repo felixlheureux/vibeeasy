@@ -42,8 +42,112 @@ const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl } });
 const ownedProjectIds: string[] = [];
 const browser = await chromium.launch({ headless: true });
 
-// Both onboarding entry points use the same real local dashboard. A 640px
-// CSS viewport exercises the reflow of a 1280px viewport at 200% zoom.
+// Reuses the complete real-local shell proof for focused failure diagnosis.
+async function reviewShellNavigation(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
+  const globalNav = page.getByRole("navigation", {
+    name: "Global navigation",
+  });
+  await expect(
+    globalNav.getByRole("link", { name: "Projects", exact: true }),
+  ).toBeVisible();
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toBeVisible();
+  await expect(
+    globalNav.getByRole("link", { name: "Projects", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.screenshot({
+    path: "/tmp/vibeeasy-265-projects-desktop-light.png",
+    fullPage: true,
+  });
+  const mainHandle = await page.getByRole("main").elementHandle();
+  await globalNav.getByRole("link", { name: "Projects", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toBeFocused();
+  // The compact rail uses an opaque outline rather than the old topbar shadow.
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toHaveCSS(
+    "outline-width",
+    "2px",
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
+  await expect(globalNav.getByRole("link", { name: "Guide" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.locator("#main")).toBeFocused();
+  await chooseAppearance(page, true);
+  await page.screenshot({
+    path: "/tmp/vibeeasy-265-guide-desktop-dark.png",
+    fullPage: true,
+  });
+  await chooseAppearance(page, false);
+  await page.getByRole("link", { name: "View Projects" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Projects", exact: true }),
+  ).toBeVisible();
+  if (!(await mainHandle?.evaluate((element) => element.isConnected)))
+    throw new Error("Private shell remounted across navigation");
+  const canvas = await page.locator("#main").boundingBox();
+  if (!canvas || canvas.width < 1200)
+    throw new Error("Main content did not reclaim sidebar width");
+  await page.getByRole("button", { name: "Account", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Account", exact: true }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Claude", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Connection URL", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("http://localhost:8787/mcp", { exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await page.screenshot({
+    path: "/tmp/vibeeasy-265-mobile-navigation.png",
+    fullPage: true,
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Open navigation" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Guide" }).click();
+  await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(0);
+  await expect(page.locator("#main")).toBeFocused();
+  await page
+    .locator("summary", { hasText: "Connect your AI assistant" })
+    .click();
+  await page.getByRole("button", { name: "Gemini", exact: true }).click();
+  await expect(
+    page.getByText(/Work and school accounts are unavailable/),
+  ).toBeVisible();
+  if (
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+  )
+    throw new Error("Onboarding overflowed the narrow viewport");
+  await page.getByRole("link", { name: "View Projects" }).click();
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+// Both onboarding entries use the real dashboard; 640px represents 200%
+// reflow of a 1280px viewport, and 320px represents 400% reflow.
 async function reviewOnboarding(page: Page, guide = false) {
   if (!guide) {
     const sequence = page.getByRole("list", {
@@ -396,10 +500,10 @@ async function reviewWorkspaceLayout(
     ),
   ).toBe(dark);
   if (dark) await reviewStatusTheme(page);
-  await expect(navigation.getByRole("link")).toHaveCount(2);
+  await expect(navigation.getByRole("link")).toHaveCount(3);
   await expect(
-    page.getByRole("link", { name: "Settings", exact: true }),
-  ).toHaveCount(0);
+    navigation.getByRole("link", { name: "Settings", exact: true }),
+  ).toHaveCount(1);
 }
 
 // PostgreSQL metadata fixtures prove real authenticated deployment reads and routing.
@@ -971,7 +1075,39 @@ try {
     throw new Error(
       "Local session cookie crossed into the cloud-backed loopback host",
     );
-  if (accountGuideOnly) {
+  if (process.argv.includes("--shell-navigation")) {
+    for (let sample = 0; sample < 3; sample++) {
+      await page.goto(dashboardUrl);
+      await expect(
+        page.getByRole("heading", { name: "Projects", exact: true }),
+      ).toBeVisible();
+      await reviewShellNavigation(page);
+    }
+    await context.close();
+    console.log("Focused real-local shell navigation journey passed.");
+  } else if (process.argv.includes("--dashboard-ux")) {
+    const fixtureUser = await db.query.user.findFirst({
+      where: eq(schema.user.email, email),
+    });
+    if (!fixtureUser) throw new Error("Local fixture user missing");
+    const workspace = await resolveUserWorkspace(db, fixtureUser.id);
+    if (!workspace) throw new Error("Local fixture Workspace missing");
+    const id = newUuidV7();
+    ownedProjectIds.push(id);
+    await db.insert(schema.projects).values({
+      id,
+      workspaceId: workspace.id,
+      name: "Integrated presentation fixture",
+      slug: `read-fixture-${id}`,
+      databaseEnabled: true,
+      developmentCheckpointSequence: 1,
+    });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: dashboardUrl,
+    });
+    await reviewDashboardUx(page, formatProjectId(id), email, chooseAppearance);
+    await context.close();
+  } else if (accountGuideOnly) {
     // Reuse the actual backend journeys without unrelated Project fixtures.
     await reviewAccount(page, email);
     await reviewAccountSecurity(page, browser, dashboardUrl, email, password);
@@ -1022,111 +1158,7 @@ try {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       "show me the Working app",
     );
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
-    const globalNav = page.getByRole("navigation", {
-      name: "Global navigation",
-    });
-    await expect(
-      globalNav.getByRole("link", { name: "Projects", exact: true }),
-    ).toBeVisible();
-    await expect(globalNav.getByRole("link", { name: "Guide" })).toBeVisible();
-    await expect(
-      globalNav.getByRole("link", { name: "Projects", exact: true }),
-    ).toHaveAttribute("aria-current", "page");
-    await page.screenshot({
-      path: "/tmp/vibeeasy-265-projects-desktop-light.png",
-      fullPage: true,
-    });
-    const mainHandle = await page.getByRole("main").elementHandle();
-    await globalNav
-      .getByRole("link", { name: "Projects", exact: true })
-      .focus();
-    await page.keyboard.press("Tab");
-    await expect(globalNav.getByRole("link", { name: "Guide" })).toBeFocused();
-    expect(
-      await globalNav
-        .getByRole("link", { name: "Guide" })
-        .evaluate((element) => getComputedStyle(element).boxShadow),
-    ).not.toBe("none");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
-    await expect(
-      globalNav.getByRole("link", { name: "Guide" }),
-    ).toHaveAttribute("aria-current", "page");
-    await expect(page.locator("#main")).toBeFocused();
-    await chooseAppearance(page, true);
-    await page.screenshot({
-      path: "/tmp/vibeeasy-265-guide-desktop-dark.png",
-      fullPage: true,
-    });
-    await chooseAppearance(page, false);
-    await page.getByRole("link", { name: "View Projects" }).click();
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
-    if (!(await mainHandle?.evaluate((element) => element.isConnected)))
-      throw new Error("Private shell remounted across navigation");
-    const canvas = await page.locator("#main").boundingBox();
-    if (!canvas || canvas.width < 1200)
-      throw new Error("Main content did not reclaim sidebar width");
-    await page.getByRole("button", { name: "Account", exact: true }).focus();
-    await page.keyboard.press("Enter");
-    await expect(
-      page.getByRole("menuitem", { name: "Sign out" }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("button", { name: "Account", exact: true }),
-    ).toBeFocused();
-    await page.getByRole("button", { name: "Claude", exact: true }).focus();
-    await page.keyboard.press("Enter");
-    await expect(
-      page.getByText("Connection URL", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("http://localhost:8787/mcp", { exact: true }),
-    ).toBeVisible();
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByRole("button", { name: "Open navigation" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Navigation" }),
-    ).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCSS(
-      "opacity",
-      "1",
-    );
-    await page.screenshot({
-      path: "/tmp/vibeeasy-265-mobile-navigation.png",
-      fullPage: true,
-    });
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(
-      0,
-    );
-    await expect(
-      page.getByRole("button", { name: "Open navigation" }),
-    ).toBeFocused();
-    await page.getByRole("button", { name: "Open navigation" }).click();
-    await page.getByRole("link", { name: "Guide" }).click();
-    await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "Navigation" })).toHaveCount(
-      0,
-    );
-    await expect(page.locator("#main")).toBeFocused();
-    await page
-      .locator("summary", { hasText: "Connect your AI assistant" })
-      .click();
-    await page.getByRole("button", { name: "Gemini", exact: true }).click();
-    await expect(
-      page.getByText(/Work and school accounts are unavailable/),
-    ).toBeVisible();
-    if (
-      await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth,
-      )
-    )
-      throw new Error("Onboarding overflowed the narrow viewport");
-    await page.getByRole("link", { name: "View Projects" }).click();
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await reviewShellNavigation(page);
     // Read-only fixture rows avoid compute provisioning; all browser reads still use
     // the real BFF, ProjectsService, authorization, cursor SQL and PostgreSQL.
     const fixtureUser = await db.query.user.findFirst({
@@ -1653,7 +1685,9 @@ try {
     await page.getByLabel("Email").fill(secondEmail);
     await page.getByLabel("Password").fill(password);
     await page.getByLabel("Password").press("Enter");
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Projects", exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Assistant added fixture" }),
     ).toHaveCount(0);
@@ -1677,7 +1711,9 @@ try {
     await page.setViewportSize({ width: 1280, height: 720 });
     const peer = await context.newPage();
     await peer.goto(dashboardUrl);
-    await expect(peer.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(
+      peer.getByRole("heading", { name: "Projects", exact: true }),
+    ).toBeVisible();
     let lostLogoutRequests = 0;
     await page.route("**/api/sign-out", async (route) => {
       lostLogoutRequests++;
@@ -1718,7 +1754,9 @@ try {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
     await page.getByLabel("Password").press("Enter");
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Projects", exact: true }),
+    ).toBeVisible();
     if (lostLoginRequests !== 1) throw new Error("Unknown login was replayed");
     if (documents !== signupDocuments)
       throw new Error("Session recovery reloaded the document");

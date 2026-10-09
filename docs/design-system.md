@@ -1,6 +1,6 @@
 # VibeEasy design-system contract
 
-**Status: semantic theme, shared controls, offline reference and compact rail, Project and Guide/Account surface adoption implemented; integrated acceptance remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard uses the 5rem desktop rail and compact mobile header/Sheet; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
+**Status: semantic theme, shared controls, offline reference and compact rail, Project and Guide/Account surface adoption implemented; integrated acceptance checks both compiled consumers and retained workflows (see Task 359).** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard uses the 5rem desktop rail and compact mobile header/Sheet; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
 
 This document owns visual intent, token/component reuse and acceptance expectations for **VibeEasy's dashboard and shared human-authentication presentation**. [Frontend architecture](control-panel-frontend.md) owns application state, Form/Query/Router, BFF and security behavior; [configuration](configuration.md) owns operational settings. Neither is replaced by a styling system. The human explicitly approved replacing the existing desktop top-navigation layout after 302; the rail now replaces the prior top bar while preserving its session, focus and account contracts.
 
@@ -69,7 +69,9 @@ Use utilities for contextual layout, static `cva` variants for recurring primiti
 
 Tailwind scans literal classes. Write complete class names in variant maps, not `bg-${tone}` or interpolated size utilities. With the existing `source(none)` entry, each actual consumer's build must register the correct narrow `@source` paths, including shared package source. Do not solve missing classes with an unbounded safelist or scanning every monorepo fixture/customer artifact. Verify generated Auth CSS as well as the dashboard bundle.
 
-Prefer existing primitive APIs and composition over new parallel Button/Input/Dialog wrappers. Preserve accurate native props, accessible names, refs, event handlers and Base UI's installed `render` composition contract. Avoid nested links/buttons. Use explicit variants and `children` or small named slots; no boolean-prop explosion or generic `as` framework built for hypothetical callers. Keep static definitions outside render where natural, but add memoization only for measured need.
+Prefer existing primitive APIs and composition over new parallel Button/Input/Dialog wrappers. Preserve accurate native props, accessible names, refs, event handlers and Base UI's installed `render` composition contract. Avoid nested links/buttons. Style semantic links directly with the shared
+`buttonVariants` recipe; Base UI Button enforces button semantics even when
+rendering another tag. Use explicit variants and `children` or small named slots; no boolean-prop explosion or generic `as` framework built for hypothetical callers. Keep static definitions outside render where natural, but add memoization only for measured need.
 
 Components remain pure renderers of supplied state unless they own an actual local interaction. Never mirror Router location, Query results or Form state into new effects/stores for styling. Theme changes and viewport changes must not reset forms, replace QueryClient, remount the working iframe or mint another preview capability. Portal content must inherit the same theme without a second ThemeProvider.
 
@@ -179,3 +181,18 @@ Reviewed 2026-10-09; verify installed pins/source before relying on a current-si
 - [Base UI composition](https://base-ui.com/react/handbook/composition): render/ref/DOM-prop interoperability, not nested interactive wrappers.
 - [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), [navigation pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/): observable accessibility, distinct from proposed pixel choices.
 - [Sentry visual direction](https://blog.sentry.io/sentry-has-a-bold-new-look/): inspiration for hierarchy/affordance only, not a dependency or palette specification.
+
+## Integrated presentation checks
+
+The explicit `test:design-system` browser command compares resolved theme roles
+with the canonical values file, checks selected text/essential focus contrast in
+sRGB, reads real primary/hover, rail and portal colors, and exercises forced-colors
+and reduced-motion focus. It also tests immediate Escape after reopening Account
+through Appearance navigation/back; the retained popup restores trigger focus only
+for same-route Escape when focus is still on the body/old popup. Another control's
+focus and route-to-content focus remain respected. These selected measurements
+supplement rendered/keyboard review; they are not a whole-page WCAG certificate.
+
+Light muted text and the rail focus outline use stronger neutral values to meet
+contrast against their actual backgrounds. Recheck these roles when editing the
+palette, alongside primary/hover pairs, input/focus and each status pair.

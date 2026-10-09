@@ -1,7 +1,7 @@
 # Task 359 — Design-System Accessibility and Integration Acceptance
 
 **Type:** Integrated acceptance/audit; do not implement an additional redesign here.
-**Status:** Queued
+**Status:** Complete — 2026-10-09
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Depends on:** Tasks353–358 and the preserved completed302 behavior.
@@ -93,13 +93,13 @@ Actual native/SPA/local-browser/a11y runs are recorded separately with versions 
 
 ## Acceptance criteria
 
-- [ ] approved compact rail and clean surface/hierarchy direction match actual desktop/mobile review without Sentry palette/features;
-- [ ] one-file semantic color editing works in real compiled consumers and intended palette is restored;
-- [ ] React/Tailwind reuse and class scanning remain coherent without duplicate primitives/state or customer-theme coupling;
-- [ ] representative WCAG/keyboard/focus/reflow/motion/contrast checks pass with honest manual versus automated scope;
-- [ ] all retained302/auth/Project/preview/Account behaviors and privacy remain at their real owners;
-- [ ] offline reference is useful and absent from production, with no debug/private/resource residue;
-- [ ] final fresh validation, implemented docs and successor queue are accurate; external gaps are explicitly resolved or pending.
+- [x] approved compact rail and clean surface/hierarchy direction match actual desktop/mobile review without Sentry palette/features;
+- [x] one-file semantic color editing works in real compiled consumers and intended palette is restored;
+- [x] React/Tailwind reuse and class scanning remain coherent without duplicate primitives/state or customer-theme coupling;
+- [x] representative WCAG/keyboard/focus/reflow/motion/contrast checks pass with honest manual versus automated scope;
+- [x] all retained302/auth/Project/preview/Account behaviors and privacy remain at their real owners;
+- [x] offline reference is useful and absent from production, with no debug/private/resource residue;
+- [x] final fresh validation, implemented docs and successor queue are accurate; external gaps are explicitly resolved or pending.
 
 ## Stop / non-goals
 
@@ -120,3 +120,209 @@ Documentation/queue reconciliation:
 Debug residues removed / retained with owner / unresolved:
 Narrow remaining follow-ups:
 ```
+
+## Execution notes — 2026-10-09
+
+Baseline: clean worktree at `1d5b2c8521dfbf8e079765ae69a05f4f18c3c1e6`.
+Authoritative presentation path: theme.css → shared style.css/static primitives
+→ actual dashboard build and generated native Auth/loading assets. Existing
+Router/Query/Form/next-themes and application services remain state authorities.
+No new business mutation, race, retry, provider effect or unknown-outcome policy.
+Synthetic browser HTTP data is untrusted presentation evidence only; Task 302
+backend/cloud ownership evidence remains separate and unchanged.
+Docs impact: design-system.md + testing.md + task/queue completion records.
+
+Research: current W3C WCAG 2.2 criteria (text 4.5:1, essential non-text 3:1,
+reflow at 320 CSS px, focus visibility/not obscured and target-size exceptions)
+and Playwright emulateMedia API reviewed against installed Playwright 1.63.0.
+Existing native Chromium proof and compiled browser fixtures are reused.
+
+Acceptance experiment: compiled semantic-pair/actual-control readback, keyboard,
+forced-colors/reduced-motion, 320/375/640/1440/wide desktop review plus existing
+retained-workflow fixtures. Cheaper jsdom cannot prove emitted CSS/contrast/CSP
+or browser focus/layout. Target: owned loopback listeners and synthetic DTOs;
+no deployment/cloud effects. Temporary captures use synthetic values and are
+removed after inspection; browser/server teardown remains in finally. Native
+proof uses existing isolated PostgreSQL/workerd fixture and exact teardown.
+
+First evidence: Chromium contrast measured light muted/background 4.3492:1 and
+sidebar focus/sidebar 2.4753:1. Narrow Task-353 owner correction changes only light
+muted foreground 0.556→0.54 and sidebar ring 0.708→0.6 OKLCH lightness; regenerated
+both consumers. Dark and customer themes are unchanged. Native Auth failed because
+it captured a transparent in-transition focus ring before invalid-state comparison;
+wait for the actual opaque 3px ring before capturing, preserving all assertions,
+timeouts and real native submission. Initial new probe needed browser-safe object
+methods (tsx keepNames helpers are unavailable inside page.evaluate) and strict
+index typing; these harness-only defects were corrected before product changes.
+Local browser launch requires sandbox escalation for loopback/Chromium; approved.
+
+Integration question: does the complete existing real-local browser→BFF→Auth/
+Platform/PostgreSQL journey retain all behavior after the combined presentation
+changes? Previous Task 358 ran only Account/Guide; use the unchanged full smoke
+and its exact fixture teardown. Cheaper HTTP fixtures cannot prove real auth/DB
+behavior. Existing local database is preserved, no resets/provider/cloud calls
+are admitted; only synthetic owned identities/metadata are removed.
+
+Real-local shell diagnosis: the old box-shadow assertion is obsolete; the rail
+uses a visible 2px outline, now asserted equivalently. Exact Projects heading
+selection avoids the retained Your Projects heading. Focused shell sequence
+reproduced missing Account focus after Escape twice, then passed with bounded
+focus/animation observations. Hypothesis: close during opening/retained popup
+lifecycle intermittently omits return focus. Next: bounded three-sample focused
+same-route Escape sequence (new variable: popup close timing); stop at first
+failure and inspect settled popup state. No full/cloud repeats or timeout edits.
+
+Focused evidence: popup was closed with no active animations, focus on BODY and
+no trigger restoration. Base UI 1.8.0 installed FloatingFocusManager/MenuPopup
+lifecycle and current official Menu finalFocus/onOpenChangeComplete contracts
+were inspected. Narrow Task-356 owner fix records Escape reason and restores
+the existing trigger on completed same-route close only when focus remains on
+BODY/inside the old popup; route changes retain their established content-focus
+path and another focused control is respected. Three-sample real-local shell
+sequence passed after removing all temporary focus/animation probes. Added the
+same reopen-after-appearance/back Escape case to the compiled shell harness.
+Reduced-motion uses existing shared 0.01ms lifecycle-preserving rule (not zero);
+probe now checks that actual documented owning value, with no CSS/timeouts changed.
+
+Next real-local boundary: full journey advanced through shell focus and Database
+enablement, then the old Task-269 canvas centering assertion expected viewport
+center instead of the content center beside the 80px rail (40px difference).
+Preserve the geometry assertion at its actual Task-356 owner: center canvas and
+Account settings relative to the real main bounding box, retaining 1px tolerance
+and max width. Focused --dashboard-ux reuses the actual eight-route browser/BFF/
+PostgreSQL matrix with one exact owned read-only Project fixture and cleanup;
+no provider call or invented success. Default full journey retains every scope.
+
+Composition audit found retained Base UI warnings where Button renders an anchor/
+Router Link while nativeButton defaulted true. Narrow Task-354 owner correction
+styles the five existing semantic anchor/Router Link compositions directly with
+the shared buttonVariants recipe, preserving link props and native button callers. Existing focused Overview/release/
+shell tests and compiled keyboard links own proof. Full smoke's old Project
+sections count also omitted the already-shipped Settings destination; current
+three-link count and Settings presence are asserted, no destination removed.
+
+The initial nativeButton=false attempt exposed role=button on anchors (15 focused
+failures and the local Working link lookup). That patch was replaced immediately.
+Current official Base UI Button docs explicitly require styling links directly;
+installed 1.8.0 useButton also enforces button role for non-native elements. Actual
+Links/anchors now reuse buttonVariants, without new wrappers or duplicate recipes.
+The meaningful link assertions remain unchanged and prove semantic navigation.
+
+Reversible experiment passed: only canonical theme.css primary/foreground/hover
+and sidebar surface/foreground/accent pairs changed in both themes. Actual
+compiled dashboard/reference token and primary-hover/rail/portal readback passed;
+real generated native Auth primary pair and native form/OAuth journey passed
+(1 selected, 1 deliberately unselected). Exact corrected intended palette restored
+in finally and both consumers regenerated/rebuilt. No TSX or inline CSS override.
+Same-value roles match canonical values; hover uses its independently editable
+primary-hover; secondary hover remains the existing 5% foreground color mix.
+Native Auth contains sidebar variables but has no rail; applicable primary and
+surface values inherit there, not a fabricated native navigation consumer.
+
+Clean final question: do the restored palette, scoped Escape/link fixes and
+retained workflows pass compiled review and all deterministic owners? Focused
+80/80 UI tests and complete real-local journey passed. Only final gate can prove
+all repository type/test/build/static owners. Target: required fresh
+`corepack pnpm check --force` (Turbo force reaches nested tasks); no live local
+launcher or cloud/provider effects. Owned local listeners have stopped. Temporary
+palette script/captures/logs are removed after bounded evidence is retained here;
+normal generated/build outputs and existing local PostgreSQL remain owned by repo/
+user. Final native and compiled-browser assertions run on the restored source.
+
+Manual native capture: standalone scratch rendering was abandoned after ESM/
+JSX loader mismatches (Auth versus shared package tsx resolution), without any
+product/compiler override. Reuse the existing actual native workerd fixture to
+capture empty credential fields at 1280/320 light/dark, inspect then remove capture
+statements and artifacts. Its real auth assertions remain intact; rerun the
+selected native proof after removing probes. No password/token/OAuth URL capture
+is published or retained.
+
+Rendered review: desktop light empty Projects/onboarding, dark Guide, desktop
+Working resting/status/navigation, mobile dark Account with synthetic long email,
+mobile light empty Security form, and mobile navigation Sheet inspected. Clear
+compact rail/visible labels, bounded reading/forms, flat hierarchy, selected
+underlines/borders and reachable controls retained. Actual full local eight-route
+matrix passed in light/dark desktop/mobile; compiled owner additionally covers
+320px (400%-equivalent) and 640px (200%-equivalent) reflow, System appearance,
+long Unicode identity/email and short-height overlays. Earlier captures caught
+closing menu animation; UX captures now await menu hidden for clean review.
+No axe dependency/whole-site accessibility certificate or physical-device/screen-
+reader claim. Synthetic HTTP fixtures prove presentation only; actual local
+Auth/BFF/Platform/PostgreSQL and preserved Task-302 hosted scope are separate.
+No hosted smoke/deployment needed: actual CSP/header owner is applied locally;
+this task changes no delivery/routing/security policy.
+
+Final pre-gate evidence: full real-local smoke passed including eight-route UX,
+Database enablement and unknown outcomes, real auth/session/cookie isolation,
+Working fixture convergence (4877ms, five reads, one capability), same-frame
+embedding, pagination/release/Live refresh and status contrast/wrapping. Focused
+link/shell/release UI: 80/80 passed; full dashboard owner previously 201/201 passed.
+Compiled restored-palette matrix and selected actual native proof passed. No-tests
+selection never counted; the other native hosted-fixture test is explicitly
+unselected, not a pass. Local aggregate cleanup reports zero Projects and zero
+synthetic local fixture users, one preexisting user preserved. Loopback 5173/
+5174/8787/8788 have no listeners after owned teardown.
+
+Native captures originally caught in-flight theme transitions; capture now follows
+the existing actual primary-pair readiness assertion, without sleeps or product
+CSS overrides. Empty native form screenshots remain private temporary artifacts.
+
+## Final completion report
+
+- Final source: baseline `1d5b2c8521dfbf8e079765ae69a05f4f18c3c1e6` plus this
+  scoped acceptance diff; unrelated human `tasks/_notes.md` edit preserved.
+  Playwright 1.63.0 / Chromium 153.0.8010.12 (revision 1243), React 19.3.0,
+  Tailwind 4.3.3 and Base UI 1.8.0. Actual compiled outputs inspected.
+- Theme-edit demonstration: alternate canonical primary/foreground/hover and
+  sidebar/accent pairs passed actual dashboard and native Auth proof. Exact
+  intended palette restored and both consumers rebuilt. Human editing/start/
+  shutdown/build workflow remains in design-system.md and local-development.md.
+- Narrow corrections at existing owners: stronger light muted text and rail
+  focus; same-route Escape restoration after retained-popup close; five semantic
+  links styled directly with existing shared buttonVariants. Native ring comparison
+  now awaits its actual opaque state. No second primitive/theme/state owner.
+- Ownership audit: one values file and narrow CSS source graph; static CVA recipes;
+  no unused new wrapper, dynamic class interpolation, gradient override or customer
+  source/theme/artifact change. Native and SPA retain their separate transports.
+- Actual matrix: 1280/1440 desktop, 375/320 mobile and 640/320 zoom-equivalent
+  reflow, long identity/email, short-height shell, Light/Dark/System, keyboard
+  focus/Enter/Escape, portals and immediate close/reopen. Native empty forms
+  reviewed at 1280/320 in both themes after token readiness.
+- Accessibility: selected semantic text pairs >=4.5:1 and essential input/focus
+  pairs >=3:1; actual primary/hover/rail/portal readback, forced-colors solid
+  focus and reduced-motion checked. Manual rendered review covers layout, visible
+  selected/focus cues, wrap, reading order and labels. Not a universal WCAG, axe,
+  screen-reader or physical-mobile certification.
+- Retained behavior: full actual local browser→BFF→Auth/Platform/PostgreSQL smoke
+  passed, including auth/session/privacy, Database, Project/Guide/Account, release
+  and Live observation, Working iframe/readiness, unknown outcomes and no provider
+  provisioning. Scoped shell sample (3/3) and eight-route UX matrix passed.
+  Task-302 creation/admission hosted evidence reused for unchanged service owners.
+- Reference: zero API/external requests/storage; actual compiled dashboard/Auth
+  output, route/public graph and fallback-path exclusion passed. No hosted smoke,
+  deploy, CI activation, cloud reset or resource publication was performed/needed.
+- Focused validation: 80/80 UI regressions; control-panel typecheck/build, UI
+  typecheck, Auth typecheck/ui:check, docs/architecture/diff checks passed.
+  Restored compiled browser matrix passed. Clean native selected proof passed
+  (1/1 selected; other test explicitly unselected).
+- Fresh full acceptance: `corepack pnpm check --force` passed **32/32 tasks, zero
+  cached, 1,850 tests, 3m13.766s**, including all final test/type/build/static owners.
+  No reduced coverage, increased timeout or hidden retry was introduced.
+- Build identity: theme SHA-256
+  `f28db552c2bd063678bdf7bc1dfb319f671eecfa19a1fd7eb44b0275a8c3e6fd`;
+  generated Auth SHA-256
+  `34b76075bc184d44af53aeb266b57a651aaced80fc9ca8f9596114c501452407`;
+  final dashboard CSS `index-CgSaKcOw.css` 70,388 bytes, SHA-256
+  `11f0051b6b50db30224d9eeb190b4a84ff74cf34e2488fb9fe2b1df3be9a285d`.
+  Generated Auth source shrank 8 bytes; loading source shrank 3 bytes. Main JS
+  remained 512.09kB at reported build precision; no performance claim/threshold.
+- Docs impact: design-system.md + control-panel-frontend.md + testing.md +
+  docs/README.md updated for current ownership/proof; parent 352 and queue
+  reconciled. Next executable is **361**, under separate parent 360.
+- Debug residues: removed temporary palettes, capture/observation statements,
+  scratch renderer/experiment scripts, 91 owned captures, experiment/gate logs
+  and exact stopped launcher log directory. Browser/server/Testcontainers fixtures
+  closed via existing teardown; zero local Projects/fixture users/listeners, one
+  preexisting user preserved. Normal generated outputs/build caches/local Worker
+  state and the existing PostgreSQL service remain intentionally user/repo-owned.
+  No unresolved owned cleanup or narrow remaining blocker.

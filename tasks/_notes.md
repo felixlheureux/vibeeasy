@@ -26,7 +26,7 @@ Download source code button in the dashboard.
 
 We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid.
 
-CHange Icon and Favicon to new V logo, we need to create favicon with minimal padding in the image without distortion.
+CHange Icon and Favicon to new V logo, we need to create favicon with minimal padding in the image without distortion. Remove the current V from the brand logo used in the dashboard we only keep the text logo, rework de CSS.
 
 ## Prioritized test-performance follow-up — 2026-10-08
 

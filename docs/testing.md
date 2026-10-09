@@ -1347,3 +1347,18 @@ fixture separately proves same-frame state and no extra API/capability calls
 across theme/resize under the actual asset CSP. These fixtures establish
 presentation/lifetime, not provider or backend capability truth; Task 302's
 unchanged BFF/PostgreSQL/cloud admission evidence remains separate.
+
+The integrated design-system browser owner additionally checks canonical color
+readback, selected semantic text/focus contrast, actual primary hover and portal/
+rail colors, forced colors and reduced motion. The compiled shell repeats
+Appearance navigation/back followed by immediate Account Escape three times to
+cover retained-popup lifecycle. This is bounded browser presentation evidence,
+not an automated WCAG conformance claim.
+
+For focused real-local diagnosis, `test:dashboard:local --shell-navigation` reuses
+the complete shell assertions in a bounded three-sequence sample;
+`test:dashboard:local --dashboard-ux` reuses the eight-route desktop/mobile light/
+dark UX matrix with one owned PostgreSQL read fixture. Both require the normal
+local launcher/database and retain exact user/Project cleanup. The default full
+smoke still runs both scopes and its other auth/Project/preview/deployment checks.
+Canvas/settings centering is measured relative to main content beside the rail.

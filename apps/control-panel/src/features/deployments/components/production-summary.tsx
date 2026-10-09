@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import { panelVariants, SectionHeader } from "@/components/shell/content";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ReadError } from "@/features/projects/components/read-error";
@@ -56,18 +56,14 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
                   <ReleaseLink deployment={result.data.current} />
                 </p>
                 {result.data.production_url && (
-                  <Button
-                    variant="outline"
-                    render={
-                      <a
-                        href={result.data.production_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      />
-                    }
+                  <a
+                    href={result.data.production_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({ variant: "outline" })}
                   >
                     Open production
-                  </Button>
+                  </a>
                 )}
                 <p className="text-sm text-muted-foreground">
                   Confirmed production release. Changes may still be reaching

@@ -106,6 +106,9 @@ export async function reviewDashboardUx(
               exact: true,
             }),
           ).toBeChecked();
+        const mainBox = await page.getByRole("main").boundingBox();
+        if (!mainBox) throw new Error("Missing main content geometry");
+        const contentCenter = mainBox.x + mainBox.width / 2;
         if (path.startsWith("/account")) {
           const setting = page.getByRole("navigation", {
             name: "Account settings",
@@ -113,9 +116,8 @@ export async function reviewDashboardUx(
           const settingBox = await setting.boundingBox();
           expect(
             settingBox &&
-              Math.abs(
-                settingBox.x + settingBox.width / 2 - viewport.width / 2,
-              ) <= 1,
+              Math.abs(settingBox.x + settingBox.width / 2 - contentCenter) <=
+                1,
           ).toBeTruthy();
           const selected = page
             .getByRole("navigation", { name: "Account settings" })
@@ -133,7 +135,7 @@ export async function reviewDashboardUx(
         if (canvas) {
           expect(canvas.width).toBeLessThanOrEqual(1280);
           expect(
-            Math.abs(canvas.x + canvas.width / 2 - viewport.width / 2),
+            Math.abs(canvas.x + canvas.width / 2 - contentCenter),
           ).toBeLessThanOrEqual(1);
         }
         expect(await page.getByRole("main").innerText()).not.toMatch(
@@ -156,6 +158,7 @@ export async function reviewDashboardUx(
           ).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(account).toBeFocused();
+        await expect(page.getByRole("menu")).toBeHidden();
         if (viewport.width === 375) {
           const navigation = page.getByRole("button", {
             name: "Open navigation",

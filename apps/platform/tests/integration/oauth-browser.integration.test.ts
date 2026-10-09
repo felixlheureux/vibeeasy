@@ -301,6 +301,15 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
             // a distinct opaque keyboard ring; restore before native submission.
             const emailInput = page.getByLabel("Email");
             await emailInput.focus();
+            // Wait for the actual visible ring before capturing the comparison;
+            // focus returns before the CSS box-shadow transition completes.
+            await expect
+              .poll(() =>
+                emailInput.evaluate(
+                  (input) => getComputedStyle(input).boxShadow,
+                ),
+              )
+              .toMatch(/oklch\([^)]*\) 0px 0px 0px 3px/);
             const inputRing = await emailInput.evaluate(
               (input) => getComputedStyle(input).boxShadow,
             );

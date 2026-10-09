@@ -1,10 +1,10 @@
 # Task 352 — VibeEasy Design-System Consolidation Plan
 
 **Type:** Parent Plan — execute one child, never this entire plan as one coding task.
-**Status:** In progress — Tasks 353–356 complete 2026-10-09; Task 357 is next. Human-directed sequence remains strictly after completed Task 302.
+**Status:** Complete — 2026-10-09. Children 353–359 and integrated acceptance passed after Task 302.
 **Priority:** P0 presentation prerequisite before the late Task 37 audit and Sentry work.
 **Baseline inspected:** `c22dee8c2df12e2b530a88c7d0d4e326aa2cfffe` (298 complete; 299–302 unfinished).
-**First executable:** [353](353-editable-semantic-theme-foundation.md), complete. **Next:** [357](357-project-surfaces-design-system-adoption.md).
+**First executable:** [353](353-editable-semantic-theme-foundation.md), complete. **Next:** [361](361-first-project-flow-and-rendered-design-review.md) under separate parent 360.
 **Final acceptance:** [359](359-design-system-accessibility-and-integration-acceptance.md).
 **After this workstream:** [361](361-first-project-flow-and-rendered-design-review.md) under [360](360-first-project-experience-plan.md), per the later human request. Do not absorb that new flow/state work into 353–359 or change their current acceptance scope.
 
@@ -106,3 +106,16 @@ Docs/queue changes:
 Debug residues removed / retained with owner / unresolved:
 Remaining narrow follow-ups:
 ```
+
+## Final workstream evidence
+
+Children 353–358 delivered the canonical editable theme/shared primitives, local
+reference, compact rail/mobile shell and actual Project/Account/Guide adoption.
+[Task 359](359-design-system-accessibility-and-integration-acceptance.md) records
+combined acceptance and small owner corrections for contrast, retained Account
+Escape focus and semantic link composition. Reversible primary/sidebar edits
+passed both compiled consumers; the intended palette is restored. Compiled
+accessibility/lifetime/reference-exclusion proof, actual local backend journeys
+and fresh uncached gate (32/32 tasks, 1,850 tests) passed. Owned debug captures,
+probes, listeners and fixtures were cleaned; no deployment/cloud reset occurred.
+The separate first-Project work begins at 361; it was not implemented here.

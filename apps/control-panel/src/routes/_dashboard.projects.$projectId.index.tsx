@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { LiveApp } from "@/features/deployments/components/live-app";
 import { WorkingApp } from "@/features/projects/components/working-app";
 import { useAccountScope } from "@/lib/query/scope";
@@ -20,21 +20,20 @@ export const Route = createFileRoute("/_dashboard/projects/$projectId/")({
         <h2 className="text-xl font-semibold">Your app</h2>
         <nav aria-label="App versions" className="flex flex-wrap gap-2">
           {(["working", "live"] as const).map((version) => (
-            <Button
+            <Link
               key={version}
-              className="aria-[current=page]:underline aria-[current=page]:underline-offset-4 aria-[current=page]:font-semibold"
-              variant={app === version ? "secondary" : "ghost"}
-              render={
-                <Link
-                  to="/projects/$projectId"
-                  params={{ projectId }}
-                  search={{ app: version }}
-                  aria-current={app === version ? "page" : undefined}
-                />
-              }
+              to="/projects/$projectId"
+              params={{ projectId }}
+              search={{ app: version }}
+              aria-current={app === version ? "page" : undefined}
+              className={buttonVariants({
+                variant: app === version ? "secondary" : "ghost",
+                className:
+                  "aria-[current=page]:underline aria-[current=page]:underline-offset-4 aria-[current=page]:font-semibold",
+              })}
             >
               {version === "working" ? "Working · Private" : "Live · Public"}
-            </Button>
+            </Link>
           ))}
         </nav>
         {app === "working" ? (

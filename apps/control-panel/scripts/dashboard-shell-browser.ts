@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import { buildPreviewHost, newId } from "@vibeeasy/contracts";
 import { creationCatalogFixture } from "../src/features/project-creation/catalog-fixture.js";
+import { reviewAccessibleShell } from "./design-accessibility-browser.js";
 
 /** Actual compiled SPA with bounded HTTP fixtures; no backend/provider claim. */
 export async function reviewDashboardShell(page: Page, origin: string) {
@@ -259,6 +260,28 @@ export async function reviewDashboardShell(page: Page, origin: string) {
       .locator('[aria-current="page"]'),
   ).toHaveCount(0);
 
+  // Reopen a retained Account popup after appearance navigation/back, then
+  // Escape as soon as it is visible, while its opening animation can be active.
+  await page.goto(`${origin}/guide`);
+  for (let sample = 0; sample < 3; sample++) {
+    await page.getByRole("button", { name: "Account", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Appearance" }).click();
+    await expect(
+      page.getByRole("radio", { name: "System", exact: true }),
+    ).toBeChecked();
+    await page.goBack();
+    await expect(
+      page.getByRole("heading", { name: "Guide", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Account", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("button", { name: "Account", exact: true }),
+    ).toBeFocused();
+  }
+
   // Actual compiled settings/reading surfaces, with synthetic long identity text.
   for (const dark of [false, true]) {
     await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
@@ -274,6 +297,7 @@ export async function reviewDashboardShell(page: Page, origin: string) {
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
         if (dark) await expect(page.locator("html")).toHaveClass(/dark/);
         else await expect(page.locator("html")).not.toHaveClass(/dark/);
+        if (path === "/guide") await reviewAccessibleShell(page);
         await expect
           .poll(() =>
             page.evaluate(

@@ -506,3 +506,7 @@ Existing Projects retain their selected source and registration policy. Removing
 dashboard controls does not make an uninitialized legacy App self-registering;
 its transition requires owner approval. No intermediate mixed-version deployment
 is authorized by the dashboard retirement.
+
+Links that look like actions use the shared `buttonVariants` recipe on actual
+Router Links/anchors. Base UI Button remains for button behavior; replacing its
+tag with an anchor does not preserve link semantics under the installed API.

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { SectionHeader } from "@/components/shell/content";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PreviewOpen } from "./preview-open";
 
@@ -25,22 +25,14 @@ export function WorkingApp({
         Changes appear here while your assistant works.
       </p>
       <PreviewOpen projectId={projectId}>
-        <Button
-          variant="ghost"
-          render={
-            fullSize ? (
-              <Link
-                to="/projects/$projectId"
-                params={{ projectId }}
-                search={{ app: "working" }}
-              />
-            ) : (
-              <Link to="/projects/$projectId/app" params={{ projectId }} />
-            )
-          }
+        <Link
+          to={fullSize ? "/projects/$projectId" : "/projects/$projectId/app"}
+          params={{ projectId }}
+          search={fullSize ? { app: "working" } : {}}
+          className={buttonVariants({ variant: "ghost" })}
         >
           {fullSize ? "Back to your app" : "Open full size"}
-        </Button>
+        </Link>
       </PreviewOpen>
     </section>
   );

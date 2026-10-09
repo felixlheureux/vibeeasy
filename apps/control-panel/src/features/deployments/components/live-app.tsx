@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CopyIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { SectionHeader } from "@/components/shell/content";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ReadError } from "@/features/projects/components/read-error";
@@ -18,11 +18,14 @@ function LiveLink({ url }: { url: string }) {
     <div className="min-w-0 space-y-4">
       <p className="text-sm [overflow-wrap:anywhere] select-text">{url}</p>
       <div className="flex flex-wrap gap-2">
-        <Button
-          render={<a href={url} target="_blank" rel="noopener noreferrer" />}
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonVariants()}
         >
           Open live app
-        </Button>
+        </a>
         <Button
           variant="outline"
           disabled={copy === "pending"}
@@ -135,17 +138,13 @@ export function LiveApp({ projectId }: { projectId: string }) {
                 ? "The update failed. Your live app is unchanged."
                 : "The release failed. Your working app remains private."}
           </p>
-          <Button
-            variant="outline"
-            render={
-              <Link
-                to="/projects/$projectId/deployments/$deploymentId"
-                params={{ projectId, deploymentId: next.id }}
-              />
-            }
+          <Link
+            to="/projects/$projectId/deployments/$deploymentId"
+            params={{ projectId, deploymentId: next.id }}
+            className={buttonVariants({ variant: "outline" })}
           >
             View details in Deployments
-          </Button>
+          </Link>
         </aside>
       )}
       {result.isFetching && !result.isPending && (

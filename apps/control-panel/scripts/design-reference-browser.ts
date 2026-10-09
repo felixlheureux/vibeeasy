@@ -6,6 +6,10 @@ import { createServer, preview } from "vite";
 import referenceConfig from "../design-reference/vite.config.js";
 import { dashboardAssetContentSecurityPolicy } from "../src/asset-policy.js";
 import { reviewDashboardShell } from "./dashboard-shell-browser.js";
+import {
+  reviewCompiledTheme,
+  reviewElementTokens,
+} from "./design-accessibility-browser.js";
 import { reviewProjectSurfaces } from "./project-surfaces-browser.js";
 
 // Explicit presentation proof. Never started by ordinary unit tests.
@@ -85,6 +89,11 @@ try {
       ).toBeVisible();
       await expect(primary).toBeFocused();
       await expect(primary).toHaveCSS("background-image", "none");
+      await reviewCompiledTheme(page);
+      await reviewElementTokens(primary, "primary", "primary-foreground");
+      await primary.hover();
+      await reviewElementTokens(primary, "primary-hover", "primary-foreground");
+      await page.mouse.move(0, 0);
       await page.getByRole("button", { name: "Submit local sample" }).click();
       await expect(
         page.getByText("Enter a sample label.", { exact: true }),

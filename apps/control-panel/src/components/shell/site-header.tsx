@@ -61,6 +61,7 @@ export function SiteHeader({
   }, [pathname]);
   const mobileRoute = useRef(pathname);
   const accountRoute = useRef(pathname);
+  const accountEscape = useRef(false);
   useEffect(() => {
     if (mobileRoute.current === pathname && accountRoute.current === pathname)
       return;
@@ -131,8 +132,20 @@ export function SiteHeader({
             onOpenChangeComplete={(open) => {
               if (!open && accountRoute.current !== currentPath.current)
                 finishRouteFocus(accountPopup.current, accountTrigger.current);
+              else if (!open && accountEscape.current) {
+                // A retained popup can close during its opening animation.
+                // Restore Escape focus after teardown, without taking focus
+                // from a control the user has already reached elsewhere.
+                const focused = document.activeElement;
+                if (
+                  focused === document.body ||
+                  (focused && accountPopup.current?.contains(focused))
+                )
+                  accountTrigger.current?.focus();
+              }
             }}
-            onOpenChange={(open) => {
+            onOpenChange={(open, details) => {
+              accountEscape.current = !open && details.reason === "escape-key";
               if (open) accountRoute.current = pathname;
               setAccountOpen(open);
             }}
