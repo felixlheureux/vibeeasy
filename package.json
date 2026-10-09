@@ -18,7 +18,7 @@
     "test:cloud:run": "node --import tsx tests/cloud/preflight.ts && vitest run --config vitest.cloud.config.ts",
     "cloud:preflight": "node --import tsx scripts/cloud-preflight.ts",
     "cloud:preflight:run": "node --import tsx tests/cloud/preflight.ts",
-    "test:starter": "corepack pnpm --filter vibeeasy-app test && corepack pnpm --filter vibeeasy-basic test && corepack pnpm --filter vibeeasy-website test && vitest run --config vitest.starter.config.ts",
+    "test:starter": "corepack pnpm --filter vibeeasy-app test && corepack pnpm --filter vibeeasy-basic test && corepack pnpm --filter vibeeasy-website test && corepack pnpm --filter vibeeasy-game test && vitest run --config vitest.starter.config.ts",
     "test:starter:live-d1": "node --import tsx tests/app-live-d1.ts",
     "check": "node --import tsx scripts/repository-tasks.ts check:repo",
     "check:architecture": "node --import tsx scripts/check-architecture.ts",

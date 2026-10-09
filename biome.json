@@ -130,7 +130,12 @@
       "templates/website/*.json",
       "templates/website/wrangler.jsonc",
       "templates/website/src/**/*.ts",
-      "templates/website/src/**/*.css"
+      "templates/website/src/**/*.css",
+      "templates/game/src/**",
+      "templates/game/tests/**",
+      "templates/game/*.ts",
+      "templates/game/*.json",
+      "templates/game/wrangler.jsonc"
     ]
   },
   "formatter": {

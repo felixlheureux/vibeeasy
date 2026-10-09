@@ -1203,3 +1203,16 @@ Live` retains full acceptance. Safe failure evidence includes phase and source
 location, never raw external messages. The independently selectable native
 Website test verifies offline Astro startup through
 the same WorkspaceManager and retained image cache.
+
+## Game source proof
+
+Game uses standalone Vitest Node tests for deterministic win/loss/timer and
+multi-source normalized action behavior, and a Cloudflare Vitest project for
+actual local workerd `/health`, absent DB binding and absent leaderboard API.
+Root `test:starter` includes Game; the fresh root gate includes its typecheck
+and production build. Tests do not claim local storage or browser-submitted
+scores are shared server truth. Local Chromium proof uses the repository's
+existing Playwright installation, not a generated-Project dependency. It checks
+real Phaser scene start/restart, keyboard and simultaneous touch, resize,
+blur/visibility pause and HMR replacement/cleanup. Hosted catalog, checkpoint
+recovery and Working/Live provider behavior remain separate acceptance.

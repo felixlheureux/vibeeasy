@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Star Run</title>
+  </head>
+  <body>
+    <main>
+      <header><p class="eyebrow">A tiny arcade adventure</p><h1>Star Run</h1>
+      <p id="instructions">Collect all 8 gold stars in 30 seconds. Avoid pink sentries.<br />Move with arrows, WASD, or hold the direction buttons.</p></header>
+      <section aria-label="Game">
+        <div id="game" role="img" aria-label="Star Run game arena" aria-describedby="instructions"></div>
+        <div class="hud"><span id="score">Stars: 0 / 8 · Time: 30s</span><span id="best">Local best: 0</span></div>
+        <p id="status" role="status" aria-live="polite">Loading game…</p>
+        <div class="commands"><button id="start" type="button" disabled>Start</button><button id="pause" type="button" disabled>Pause</button><button id="restart" type="button" disabled>Restart</button></div>
+        <div id="controls" aria-label="Movement controls">
+          <button type="button" data-direction="up" aria-label="Move up">↑</button>
+          <button type="button" data-direction="left" aria-label="Move left">←</button>
+          <button type="button" data-direction="down" aria-label="Move down">↓</button>
+          <button type="button" data-direction="right" aria-label="Move right">→</button>
+        </div>
+      </section>
+      <footer>Best score stays in this browser. No account, cloud save, or multiplayer.</footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

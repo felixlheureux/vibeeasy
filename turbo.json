@@ -40,7 +40,8 @@
         "vibeeasy-starter#typecheck",
         "vibeeasy-app#typecheck",
         "vibeeasy-basic#typecheck",
-        "vibeeasy-website#typecheck"
+        "vibeeasy-website#typecheck",
+        "vibeeasy-game#typecheck"
       ]
     },
     "//#test:starter": {
@@ -67,7 +68,8 @@
         "//#test:root",
         "@vibeeasy/control-panel#build",
         "vibeeasy-basic#build",
-        "vibeeasy-website#build"
+        "vibeeasy-website#build",
+        "vibeeasy-game#build"
       ]
     },
     "test:unit": {

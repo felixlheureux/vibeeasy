@@ -433,3 +433,26 @@ and production build. Development uses strict port 5173 and Astro HMR. The retai
 ignore policy for generated output. Hosted Working/HMR, source-only physical
 recovery, canonical Live SEO and no-D1 proof live in
 [`website-template.cloud.test.ts`](../tests/cloud/website-template.cloud.test.ts).
+
+## Game authoring source
+
+[`templates/game`](../templates/game) is standalone Phaser 4.2.1/TypeScript
+source using the existing Vite/Cloudflare profile and a DB-less Hono Worker.
+It is ready for catalog promotion; it has no public catalog entry yet. The
+four-scene collect/dodge sample uses local generated textures and scene-local
+Arcade Physics. Pure rules/input remain testable outside scene glue. Keyboard
+arrows/WASD and simultaneous pointer buttons share normalized actions;
+pause/restart clears held sources. Blur/hidden visibility pauses the gameplay
+scene, timer and physics until explicit Resume. Phaser ScaleManager fits a fixed
+world inside the responsive shell. The bootstrap waits for asynchronous HMR
+teardown before creating its replacement and aborts outside DOM listeners.
+
+Only a local best score persists per browser; no audio asset/fake mute, React,
+authentication, D1/Drizzle, multiplayer or editor is bundled. The Worker exposes
+read-only JSON `/health`; future specific APIs remain server-owned. Shared
+leaderboard/cloud-save persistence follows the
+[twelve-section Game database recipe](../templates/game/docs/database.md),
+with DB access through validated Worker endpoints rather than canvas code.
+The package owns a standalone frozen lockfile and `pnpm check` (types, pure
+rules/input, real local workerd tests and production build). Hosted catalog,
+Working/Live routing and recovery are the subsequent acceptance task.
