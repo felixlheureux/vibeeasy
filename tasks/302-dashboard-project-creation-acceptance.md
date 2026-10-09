@@ -4,7 +4,7 @@
 **Priority:** P0
 **Parent:** [296 — Dashboard Project Creation and Human/Agent Boundary Plan](296-dashboard-project-creation-plan.md)
 **Depends on:** Tasks 297–301.
-**Successor:** late Task 37 API audit.
+**Successor:** [353 — Editable semantic theme](353-editable-semantic-theme-foundation.md) under [352 — Design-system plan](352-vibeeasy-design-system-plan.md), then Tasks 354–359, then late Task 37 API audit. This changes handoff order only; design implementation is not part of Task 302.
 
 ## Type
 Integrated acceptance task. Architecture/product defects route to the smallest owning follow-up, then acceptance reruns.
@@ -24,7 +24,7 @@ Minimum matrix:
 App
 → DB required/on
 → Accounts required/included
-→ public signup default shown as closed
+→ ordinary App-owned signup enabled by default, consistent with completed Task 346
 → no Accounts form toggle
 
 Basic
@@ -67,8 +67,8 @@ Desktop/mobile, keyboard-only, light/dark, focus transitions, errors, copy feedb
 ## Cleanup
 Use exact owned cleanup. Creation itself should leave no provider resources.
 
-## Task 37 handoff
-On pass, Task 37 becomes next executable audit against the final machine surface.
+## Design-system and Task 37 handoff
+On pass, Task 353 becomes the next executable under parent 352. Preserve this task's feature/behavior evidence during the presentation-only sequence 353–359. Task 359 then hands off to Task 37 against the final machine surface. Do not add rail/theme implementation or additional design acceptance to Task 302 itself.
 
 ## Acceptance criteria
 - [ ] empty-state creation UX works;
@@ -84,7 +84,7 @@ On pass, Task 37 becomes next executable audit against the final machine surface
 - [ ] agent can enable capabilities later;
 - [ ] mobile/keyboard/light/dark pass;
 - [ ] full gates pass;
-- [ ] Task 37 is next.
+- [ ] handoff identifies Task 353 next and Task 37 after design acceptance 359.
 
 ## Stop condition
 Stop when dashboard-only creation and agent-existing-Project development are integrated and proven.
@@ -105,6 +105,6 @@ Agent DB-enable evolution:
 Accessibility/mobile:
 Cleanup:
 Full gates:
-Task 37 handoff:
+Design-system / later Task 37 handoff:
 Failures retained:
 ```

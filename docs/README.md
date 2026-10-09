@@ -26,6 +26,12 @@ Do **not** start by reading migration logs or design discussions. They are conte
 
 When investigating a failure, read [debugging.md](debugging.md) before editing or repeating expensive gates. It owns hypothesis-driven diagnosis, Cloudflare/Playwright observations, resource checkpoints and focused-to-full validation. [testing.md](testing.md) still owns mandatory test tiers and completion proof.
 
+## Design-system entry point
+
+For platform UI, theme, primitive or navigation changes, read [design-system.md](design-system.md) with [control-panel-frontend.md](control-panel-frontend.md) and [the dashboard agent contract](../apps/control-panel/AGENTS.md). The design-system document owns visual roles, Tailwind/React reuse rules and the human-approved compact rail; frontend architecture retains Form/Query/Router, transport, authentication and preview ownership.
+
+**The new design is approved but not implemented by this documentation change.** Tasks 353–359 under [parent 352](../tasks/352-vibeeasy-design-system-plan.md) execute only after Task 302. Existing top-bar, gradient-primary and stylesheet descriptions remain current implementation until their owning child lands. The approved target supersedes those presentation constraints for that scheduled work only; it does not authorize early redesign, a different component library, copied Sentry colors, weaker accessibility/security, or changes to generated customer applications. Each implementing task reconciles the precise current description when its code changes.
+
 ## Authoritative active docs
 
 | Document | Owns |
@@ -34,7 +40,7 @@ When investigating a failure, read [debugging.md](debugging.md) before editing o
 | [`project-vocabulary.md`](project-vocabulary.md) | Canonical Project vs application naming; `project_id`, ProjectsService, ProjectCoordinator, `/workspace/project`, and legitimate app/application exceptions |
 | [`architecture.md`](architecture.md) | Runtime boundaries, transport/domain adapters, source model, Sandbox/production model, public architecture contracts |
 | [`agent-interface.md`](agent-interface.md) | Agent-first public interface architecture: tool intent, derivable context, canonical schemas, progressive disclosure, retry semantics, context/tool budgets, editing principles, trust/consequence/cancellation/compatibility rules, and Agent Experience evaluation |
-| [`code-architecture.md`](code-architecture.md) | Code-structure enforcement: public/internal separation, principal ownership, narrow capabilities, provider-leak firewall, typed IDs, tool metadata, bounded results, trust boundaries, architecture tests, and contract evolution guardrails |
+| [`code-architecture.md`](code-architecture.md) | Code-structure enforcement: public/internal separation, principal ownership, narrow capabilities, provider-leak firewall, typed IDs, bounded results, trust boundaries, architecture tests, and contract evolution guardrails |
 | [`configuration.md`](configuration.md) | Canonical ownership/classification of EnvironmentConfig, CONFIG_CONTRACT, QuotaPolicy, RuntimeConfig, public contract bounds, security invariants, and local implementation constants; prevents duplicated hard-coded operational values and config sprawl |
 | [`debugging.md`](debugging.md) | Evidence-first debugging, Cloudflare tracing, costly-run checkpoints and focused regression before full acceptance |
 | [`testing.md`](testing.md) | Test tiers, placement/naming, runners/libraries, fixture isolation, mocks/network policy, secrets/configuration, cloud/provider/browser conventions, CI and flake policy |
@@ -46,6 +52,7 @@ When investigating a failure, read [debugging.md](debugging.md) before editing o
 | [`app-standard.md`](app-standard.md) | Customer/generated application shape actually supported by `templates/app` |
 | [`generated-app-database-recipe.md`](generated-app-database-recipe.md) | Authoring contract for future DB-less starter database guides and their AGENTS/README discovery |
 | [`control-panel-frontend.md`](control-panel-frontend.md) | Human control-panel SPA architecture: stack, state ownership, code structure, auth/API/query/error/testing conventions, approved optional dependencies, and roadmap sequencing |
+| [`design-system.md`](design-system.md) | Platform visual contract, semantic theme and React/Tailwind component ownership, approved post-302 compact rail, local reference boundaries and accessibility; implementation status is explicit |
 | [`../tasks/README.md`](../tasks/README.md) | Current execution queue and unfinished work |
 | [`../README.md`](../README.md) | Human-facing repository overview and quick start |
 
@@ -86,7 +93,9 @@ Use this table during every change. It does **not** mean every edit requires a d
 | `apps/dispatch/**` | `architecture.md`; `configuration.md` when domains/provider coordinates/config projection change; `platform-infrastructure.md` when namespace/domain/binding requirements change; `code-architecture.md` for dependency-direction enforcement; `resource-naming.md` when dispatch Worker/namespace names change |
 | `packages/db/src/schema/**`, `packages/db/migrations/**` | `architecture.md` only when durable ownership or a platform invariant changes; `project-vocabulary.md` when Project persistence vocabulary changes; migrations themselves remain schema truth |
 | `templates/app/**`, `templates/basic/**`, `templates/website/**`, `templates/game/**` | **Always re-check `app-standard.md`** when dependencies, directory shape, runtime bindings, scripts, or supported application conventions change |
-| `apps/control-panel/**` | **Always re-check `control-panel-frontend.md`** for frontend dependency/state/API/auth/error/testing architecture; `architecture.md` for trust boundaries; `configuration.md` for public frontend configuration; `testing.md` for component/browser/provider testing. |
+| `apps/control-panel/**` | **Always re-check `control-panel-frontend.md`** for frontend dependency/state/API/auth/error/testing architecture; `design-system.md` for visual/component/navigation changes; `architecture.md` for trust boundaries; `configuration.md` for public frontend configuration; `testing.md` for component/browser/provider testing. |
+| `packages/ui/**`, shared native Auth presentation and compiled UI assets | `design-system.md` for semantic values, variants, props/ref/DOM composition and both real consumers; `control-panel-frontend.md` for package/theme/Form boundaries; existing Auth build guidance for generation/CSP. Do not retheme customer templates or add private/runtime state to shared UI. |
+| Local-only design reference entry/config | `design-system.md` and `local-development.md` for the implemented command, loopback ownership and color-edit workflow; `testing.md` for actual discovery and production-exclusion proof. Do not advertise proposed commands as available or ship a hidden production gallery. |
 | `apps/**/tests/**`, root `tests/**`, `*.test.ts`, `vitest*.config.ts`, Playwright/Testcontainers/MSW test infrastructure | **Always re-check `testing.md`** when tier, placement, naming, fixtures, network/secrets, runner/config, browser/provider behavior, or test commands change; `configuration.md` when tests introduce/duplicate configuration defaults instead of consuming canonical typed config; `local-development.md` when developer commands/setup change; `resource-naming.md` when tests create real provider resources |
 | `infra/**` | `platform-infrastructure.md`; `configuration.md` for environment/provider coordinates and config projection; `resource-naming.md` when external provider names change; `local-development.md` if developer setup/validation changes |
 | root/package scripts, Docker/local tooling, CI commands | `local-development.md` when the documented developer workflow changes; `configuration.md` when scripts introduce environment variables/provider coordinates/runtime knobs; `testing.md` when test commands/tier selection/CI test behavior changes; `code-architecture.md` when architecture/contract checks are added or changed; `resource-naming.md` when scripts provision/rename provider resources |
