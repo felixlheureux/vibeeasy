@@ -1,6 +1,6 @@
 # Task 362 — Truthful Project First-Development State
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09; local implementation and fresh deterministic acceptance
 **Priority:** P0
 **Parent:** [360](360-first-project-experience-plan.md).
 **Depends on:** [361](361-first-project-flow-and-rendered-design-review.md).
@@ -77,12 +77,12 @@ Also run actual new selected migration/contract/admission tests via their curren
 
 ## Acceptance criteria
 
-- [ ] no unsupported historical inference; one durable state or proven equivalent with honest legacy unknown;
-- [ ] canonical authorized Project resource exposes safe state with explicit missing/skew behavior;
-- [ ] atomic first admitted use transitions once, after authorization; passive/metadata/setup paths do not;
-- [ ] concurrency, failure and later sleep/recovery never reset or falsely certify success;
-- [ ] real DB/admission/contract proof and bounded query/write cost are recorded;
-- [ ] fresh checks, docs and residue cleanup complete with no new service or side-effect loop.
+- [x] no unsupported historical inference; one durable state or proven equivalent with honest legacy unknown;
+- [x] canonical authorized Project resource exposes safe state with explicit missing/skew behavior;
+- [x] atomic first admitted use transitions once, after authorization; passive/metadata/setup paths do not;
+- [x] concurrency, failure and later sleep/recovery never reset or falsely certify success;
+- [x] real DB/admission/contract proof and bounded query/write cost are recorded;
+- [x] fresh checks, docs and residue cleanup complete with no new service or side-effect loop.
 
 ## Stop / report
 
@@ -97,3 +97,93 @@ Failures and recovery semantics:
 Docs and fresh gate:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Implementation and evidence — 2026-10-09
+
+- **Signal decision/authority:** no existing complete signal. Creation initializes
+  activity; rename/archive/Database enablement also change it. Checkpoints and
+  deployments omit sessions that only inspected source. Current runtime state
+  loses history on sleep/replacement. Maintenance epochs track dirtiness/retirement
+  and have a second `project-sandbox.ts` caller. PostgreSQL `projects.development_state`
+  is therefore the sole durable discriminator.
+- **Migration/compatibility:** generated Drizzle 0026 metadata and checked nullable
+  text field. Migration adds the field without a default, then sets the default
+  for future inserts, preserving all old rows as null. `publicProject` emits null
+  as `unknown`; canonical `ProjectResourceSchema` defaults an omitted field to
+  `unknown` and rejects invalid supplied values. No old history/backfill/resource
+  mutation or timestamp fabrication. No hosted migration/deployment executed.
+- **Admission/concurrency:** fresh active/membership authorization under the existing
+  Project lease precedes `ProjectsService.markDevelopmentStarted`. The conditional
+  UPDATE repeats active/membership predicates and converges null/not_started to
+  started. Already-started authorized contexts issue no history query/write.
+  Stale/concurrent contexts admit one row write; a skipped conditional update
+  reauthorizes before runtime entry. No DB transaction spans provider work.
+- **Exclusions:** state/logs/processes/preview use `observed`; Project get/list,
+  rename/archive/reopen/Database enablement do not change history. Automatic
+  checkpoint/retirement use their existing services through `sandbox/maintenance.ts`,
+  bypassing developer admission. `markProjectMutableActivity` retains its existing
+  dirty-state semantics, including its ProjectSandbox caller. Setup has no state
+  mutation API. No provider polling, environment variable, timer or UI introduced.
+- **Cost/failure:** collection mapping includes the selected scalar with no N+1
+  query or sort/cursor change. The first normal transition costs one conditional
+  UPDATE; later admitted uses cost no extra history work. Failure persisting history
+  prevents maintenance/runtime entry; failure after admission retains started and
+  the actual error. Source reads on later fresh runtime seams and archive/reopen
+  preserve started. This is admission history, not success/assistant detection.
+- **Research:** pinned Drizzle ORM 0.45.3 / Kit 0.31.4 and generated SQL inspected;
+  official [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/18/sql-altertable.html)
+  and [Drizzle constraints](https://orm.drizzle.team/docs/indexes-constraints)
+  checked. Future-only SET DEFAULT versus populated ADD COLUMN default is proven
+  by the actual ordinary migrator against pre-0026 rows. No provider API changed.
+- **Focused proof:** contracts 9 files/58 tests passed; real PostgreSQL migration,
+  original Projects service, historical Database capability and passive preview
+  suites passed. Final admission suite 19/19 passed, including queued membership/
+  archive rejection, lease rejection, unavailable DB/history persistence, source/
+  ensure/edit/listFiles failure retention, passive/metadata exclusions and later
+  source admission. Isolated migration suite proves concurrent independent
+  connections and one row UPDATE through its fixture-owned audit trigger.
+- **Initial failures:** sandboxed Docker access was unavailable; authorized local
+  execution used the ordinary fixtures. Fixed a newly authored edit-call shape,
+  added coordinator cancellation to the rejected-admission fixture, and narrowed
+  historical capability projection to columns present at its old migration.
+  No product clocks/retries/trust checks changed. Existing design-reference image
+  markup received a formatting-only correction required by the repository gate.
+  First fresh full gate stopped at Auth typecheck (21 successful / 29 scheduled,
+  zero cached): the current native asset build could not find the dashboard copy
+  of its retained shared `vibeeasy-logo.webp`. Focused asset checking then proved
+  the canonical favicon was stale relative to the dashboard's already-approved
+  current icon. Restored the exact retained logo copy, aligned shared favicon
+  with the dashboard, and regenerated native assets. A decoded CSS comparison
+  showed only the existing Brand's missing `.w-24` utility was added; the other
+  asset change was the favicon. No theme, form, navigation or authentication
+  behavior changed. `@vibeeasy/auth ui:check` passed; fresh full acceptance restarted.
+  Second gate passed Auth/Platform Worker and Auth/PostgreSQL owners, then failed
+  exactly the modern/legacy MCP surface fixtures: their handwritten sample Project
+  omitted the newly required emitted field. Both actual SDK clients rejected the
+  invalid current-server producer shape. Updated that sample to explicit unknown;
+  kept output-schema validation and all protocol assertions intact. No public
+  parser/producer or retry change was needed.
+  The subsequent full PostgreSQL lane passed 472/475 tests and exposed two more
+  historical-schema consumers plus the expected migration count (26 -> 27).
+  Accounts backfill now selects only its historical capability column; retirement
+  seeds/compares the explicit old schema and separately asserts unknown after
+  upgrade. All ownership vetoes and preservation assertions remain. Focused
+  migration/Accounts/retirement tests passed 3/3. The full historical-schema
+  fixture inventory was reviewed before another broad run. Tooling typecheck
+  passed; root loopback tests required unsandboxed local listener permission.
+- **Docs impact:** architecture.md, code-architecture.md, agent-interface.md,
+  first-project-experience.md and testing.md updated for durable history,
+  compatibility/admission ownership and real proof. Platform typecheck,
+  architecture and docs checks passed. Final fresh `corepack pnpm check --summarize`
+  passed **32/32 tasks, zero cached, 1,861 tests**, in 3m4.739s. Platform integration
+  passed 41 files/475 tests; root/AX passed 31 files/318 tests; Platform unit and
+  modern/legacy MCP passed 63 files/588 tests. Normal Turbo summary retained at
+  `.turbo/runs/3KTQe9Hkgm0lDyXB0jn1MlhRj3i.json`.
+- **Debug residues:** no product probes/bypasses/scratch routes. Test clients,
+  isolated databases, trigger DDL and temporary migration copies use owned cleanup;
+  local Testcontainers stopped on completion. Temporary context/CSS comparison
+  files and acceptance logs removed after recording bounded outcomes here. Normal
+  ignored build outputs and Turbo acceptance diagnostics remain owned by repository
+  tooling; no debugging overrides, unresolved owned resources or cloud effects.
+  Final tracked/untracked diff audited; only intentional state/tests/docs and the
+  documented baseline asset/format repairs remain. **Next executable: 363.**

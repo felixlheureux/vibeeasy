@@ -80,20 +80,18 @@ it("retires Starter only after active and archived ownership is removed, preserv
     // Historical rows must be seeded against their actual schema, rather than
     // invoking current admission (which requires later creation-policy columns).
     const survivingId = newUuidV7();
-    await db.insert(schema.projects).values({
-      id: survivingId,
-      workspaceId,
-      name: "Surviving App",
-      slug: "surviving-app",
-      templateVersionId: APP_VERSION_ID,
-      databaseEnabled: true,
-      accountsEnabled: true,
-      databaseEnabledAt: new Date(),
-    });
-    const surviving = await new ProjectsService(db).get(
-      actor,
-      formatProjectId(survivingId),
+    await db.$client.query(
+      "insert into projects (id, workspace_id, name, slug, template_version_id, database_enabled, accounts_enabled, database_enabled_at) values ($1, $2, 'Surviving App', 'surviving-app', $3, true, true, $4)",
+      [survivingId, workspaceId, APP_VERSION_ID, new Date()],
     );
+    const historicalColumns =
+      "id, workspace_id, name, slug, template_version_id, database_enabled, accounts_enabled, database_enabled_at, created_at, updated_at, last_activity_at, archived_at";
+    const surviving = (
+      await db.$client.query(
+        `select ${historicalColumns} from projects where id = $1`,
+        [survivingId],
+      )
+    ).rows[0];
     const sourceColumns = {
       id: schema.projectTemplateVersions.id,
       templateKey: schema.projectTemplateVersions.templateKey,
@@ -151,9 +149,21 @@ it("retires Starter only after active and archived ownership is removed, preserv
         })
       )?.databaseRequired,
     ).toBe(true);
-    expect(await new ProjectsService(db).get(actor, surviving.id)).toEqual(
-      surviving,
-    );
+    expect(
+      (
+        await db.$client.query(
+          `select ${historicalColumns} from projects where id = $1`,
+          [survivingId],
+        )
+      ).rows[0],
+    ).toEqual(surviving);
+    expect(
+      await new ProjectsService(db).get(actor, formatProjectId(survivingId)),
+    ).toMatchObject({
+      name: "Surviving App",
+      database_enabled: true,
+      development_state: "unknown",
+    });
     await expect(
       new ProjectsService(db).create(actor, {
         name: "Forbidden source",

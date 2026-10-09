@@ -21,12 +21,20 @@ export const ProjectNameSchema = z
   .min(2, "Project name must be at least 2 characters")
   .max(80, "Project name must be at most 80 characters");
 
+export const ProjectDevelopmentStateSchema = z.enum([
+  "not_started",
+  "started",
+  "unknown",
+]);
+
 export const ProjectResourceSchema = z.object({
   id: z.string(),
   object: z.literal("project"),
   name: z.string(),
   slug: z.string(),
   database_enabled: z.boolean(),
+  // Older servers omit history; absence must never claim a newly created Project.
+  development_state: ProjectDevelopmentStateSchema.default("unknown"),
   created_at: z.string(),
   updated_at: z.string(),
   last_activity_at: z.string(),

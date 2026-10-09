@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   foreignKey,
   index,
   pgTable,
@@ -24,6 +25,9 @@ export const projects = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    developmentState: text("development_state", {
+      enum: ["not_started", "started"],
+    }).default("not_started"),
     databaseEnabled: boolean("database_enabled").notNull(),
     accountsEnabled: boolean("accounts_enabled").notNull().default(false),
     databaseEnabledAt: timestamp("database_enabled_at", { withTimezone: true }),
@@ -51,6 +55,10 @@ export const projects = pgTable(
     archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
   (table) => [
+    check(
+      "projects_development_state_check",
+      sql`${table.developmentState} in ('not_started', 'started')`,
+    ),
     uniqueIndex("projects_workspace_slug_unique").on(
       table.workspaceId,
       table.slug,

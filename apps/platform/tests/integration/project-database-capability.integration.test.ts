@@ -95,7 +95,13 @@ it("upgrades historical Projects and copies immutable template capability once t
       JSON.stringify(preRetirementJournal),
     );
     await migrate(db, { migrationsFolder: oldMigrations });
-    const historical = await db.select().from(schema.projects);
+    const historical = await db
+      .select({
+        databaseEnabled: schema.projects.databaseEnabled,
+        databaseEnabledAt: schema.projects.databaseEnabledAt,
+        templateVersionId: schema.projects.templateVersionId,
+      })
+      .from(schema.projects);
     expect(historical).toHaveLength(2);
     for (const row of historical) {
       expect(row.databaseEnabled).toBe(true);
@@ -143,6 +149,7 @@ it("upgrades historical Projects and copies immutable template capability once t
         "name",
         "slug",
         "database_enabled",
+        "development_state",
         "created_at",
         "updated_at",
         "last_activity_at",

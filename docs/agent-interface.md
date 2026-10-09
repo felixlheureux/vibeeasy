@@ -591,3 +591,17 @@ If those answers are unclear, do not lock the public contract yet.
 `workspace.list` and REST `GET /v1/projects/:projectId/workspace/files/list` return a shallow directory view: omitted `path` means the Project root, and all returned paths are relative to that root, including calls on `src`. Returned file paths can be passed unchanged to `workspace.read`; directories can be explored with another list call. Hidden, dependency and build directories appear as entries without recursive traversal. Each result contains `files` and `truncated` and is limited to 200 entries and 32 KiB of UTF-8 JSON, including escaping and envelope overhead. Enumeration stops inside the container, before transfer, and uses the remaining operation deadline and existing command lifetime bound. Missing/unreadable paths fail rather than becoming empty lists. Directory symlinks are represented without following them; listing through a symlink component is rejected. Entries retain filesystem order; neither sorting nor a coherent snapshot is promised while application processes mutate files.
 
 If `truncated` is true, list a known child directory. For a large flat directory, use bounded `workspace.exec` inspection with an explicit filename prefix and count cap (for example, `node -e` with `fs.opendirSync`, stop after 50 matches). Do not infer absence from a truncated result or claim repeating the same call yields unseen entries. No pagination cursor or listing state is maintained. This intentionally replaces the old recursive default; consumers must navigate directories explicitly. Deploy the Platform change before relying on these semantics in remote clients; shared source does not update an already deployed server.
+
+## Project development-history compatibility
+
+The canonical Project resource includes `development_state` as `not_started`,
+`started` or `unknown`. Newly created Projects are `not_started`; legacy rows and
+an older server's omitted field parse as `unknown`. Old consumers may discard the
+additive field; new consumers must never infer `not_started` from absence.
+Started records freshly authorized, lease-admitted developer use, including source
+inspection/ensure, even if the operation later fails. It does not prove a connected
+assistant, successful edit, preview readiness or checkpoint. Passive observations,
+metadata changes and setup interactions do not mark history; runtime sleep or
+replacement does not clear it. Existing retry and tool consequence semantics remain
+unchanged; consumers read the authorized Project resource instead of replaying an
+operation to establish history.

@@ -48,6 +48,7 @@ export class HeadlessIdeService {
           throw new VibeEasyError("project.not_found");
         // Even source reads can hydrate/install/start runtime code. Persist before
         // entering it, after the fresh authorization check and lease admission.
+        await projects.markDevelopmentStarted(identity, current);
         await this.markMutableActivity(expectedId);
         // The admitted operation reuses this exact lease; it cannot queue again.
         return action(

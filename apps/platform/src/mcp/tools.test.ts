@@ -393,6 +393,7 @@ describe("MCP domain adapters", () => {
     async (mode) => {
       const sampleProject = {
         database_enabled: true,
+        development_state: "unknown" as const,
         id: "prj_1",
         object: "project" as const,
         name: "Project 1",

@@ -389,6 +389,14 @@ Every acquired `withProjectLease` invocation attempts one release on completion 
 
 Project admission does not retain PostgreSQL clients or DB-backed capabilities. A short pre-admission scope authorizes the principal and public Project selector and returns only the expected internal Project identity. That scope closes before the coordinator wait. After admission, a fresh scope rechecks current membership and active Project state and requires the same internal identity before constructing workspace operations. Template/current checkpoint selection, hydration recovery, source-backup services, snapshot services and checkpoint ledger all belong to this fresh scope. REST and MCP share this admission path; MCP discovery allocates no database and started tools settle their independently owned scopes even if the response stream disconnects. Browser composition similarly uses short Project authorization scopes and rechecks identity after its Project lease admission. No driver pool, keepalive or reconnect loop substitutes for fresh scopes.
 
+The fresh admitted scope also owns the conditional PostgreSQL first-development
+transition through `ProjectsService`, before runtime work. It reuses the same
+lease and preserves the independent maintenance dirty-state callback. The
+transition checks membership/active state at its write boundary; an already-started
+fresh authorized row performs no history write. Public resource mapping converts
+legacy null to `unknown`; canonical parsing converts an omitted field from an older
+server to `unknown`. Neither timestamps nor runtime state may fill missing history.
+
 Workspace and browser coordinators reuse one private Project admission helper. Composition supplies incoming `Request.signal` and a narrow cleanup-retention callback backed by the actual execution context's `waitUntil`; application services do not receive the execution context. The helper owns one ticket/queue epoch and immutable deadline, retains only bounded cancellation cleanup, and detaches request cancellation at lease grant. ProjectCoordinator storage transactions own cancellation/acquisition ordering; polling and public retry advice cannot revoke an admitted operation.
 
 The Project source root is `/workspace/project` through `PROJECT_DIR`.

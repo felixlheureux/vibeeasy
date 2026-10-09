@@ -150,12 +150,7 @@ function Reference() {
           className="flex size-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         >
           <img
-            src={
-              new URL(
-                "../public/vibeeasy-icon.png",
-                import.meta.url,
-              ).href
-            }
+            src={new URL("../public/vibeeasy-icon.png", import.meta.url).href}
             alt=""
             width={256}
             height={256}

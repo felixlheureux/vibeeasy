@@ -101,9 +101,11 @@ it("backfills old Projects false and copies immutable Accounts capability only o
     );
     await migrate(db, { migrationsFolder: oldMigrations });
     expect(
-      (await db.select().from(schema.projects)).map(
-        (row) => row.accountsEnabled,
-      ),
+      (
+        await db
+          .select({ accountsEnabled: schema.projects.accountsEnabled })
+          .from(schema.projects)
+      ).map((row) => row.accountsEnabled),
     ).toEqual([false, false]);
     const retained = await db
       .select({

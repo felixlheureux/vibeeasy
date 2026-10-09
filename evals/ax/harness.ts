@@ -65,11 +65,13 @@ export class AxHarness {
 
     let projectAvailable = true;
     const mockProjects = {
+      markDevelopmentStarted: async () => {}, // AX fixture; real PostgreSQL admission owns history proof.
       getAuthorizedProject: async (
         _principal: Principal,
         projectPublicId: string,
       ) => ({
         databaseEnabled: true,
+        developmentState: null,
         id: "01933f7b-687e-7c59-a29d-54188078f111",
         publicId: projectPublicId,
         workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
@@ -81,6 +83,7 @@ export class AxHarness {
         projectPublicId: string,
       ) => ({
         databaseEnabled: true,
+        developmentState: null,
         id: "01933f7b-687e-7c59-a29d-54188078f111",
         publicId: projectPublicId,
         workspaceId: "01933f7b-687e-7c59-a29d-54188078f222",
@@ -89,6 +92,7 @@ export class AxHarness {
       }),
       get: async (_principal: Principal, projectPublicId: string) => ({
         database_enabled: true,
+        development_state: "unknown" as const,
         id: projectPublicId,
         object: "project" as const,
         name: "Fixture Project",
@@ -102,6 +106,7 @@ export class AxHarness {
           ? [
               {
                 database_enabled: true,
+                development_state: "unknown" as const,
                 id: FIXTURE_PROJECT_ID,
                 object: "project" as const,
                 name: "Fixture Project",
@@ -120,6 +125,7 @@ export class AxHarness {
           ? [
               {
                 database_enabled: true,
+                development_state: "unknown" as const,
                 id: FIXTURE_PROJECT_ID,
                 object: "project" as const,
                 name: "Fixture Project",
@@ -138,6 +144,7 @@ export class AxHarness {
         projectPublicId: string,
       ) => ({
         database_enabled: true,
+        development_state: "unknown" as const,
         id: projectPublicId,
         object: "project" as const,
         name: "Fixture Project",

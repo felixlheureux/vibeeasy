@@ -77,6 +77,9 @@ function fixture(
     failPost?: boolean;
     mismatch?: boolean;
     failMark?: boolean;
+    failState?: boolean;
+    observations?: boolean;
+    rejectAdmission?: boolean;
   } = {},
 ) {
   const queued = Promise.withResolvers<void>();
@@ -86,6 +89,15 @@ function fixture(
   let live = 0;
   let admitted = false;
   const runtime = {
+    listFiles: vi.fn(async () => [] as string[]),
+    inspect: vi.fn(async () => ({ status: "not_ready" as const })),
+    logs: vi.fn(async () => ({
+      stdout: "",
+      stderr: "",
+      truncated: false,
+      status: "not_ready",
+    })),
+    processes: vi.fn(async () => []),
     readFile: vi.fn(async () => new TextEncoder().encode("fresh")),
     ensure: vi.fn(async () => ({ status: "ready" as const })),
     exec: vi.fn(async () => ({
@@ -102,6 +114,7 @@ function fixture(
   });
   const stub = {
     queueEpoch: async () => 0,
+    cancelWaiter: async () => ({ status: "cancelled" as const }),
     acquire: async () => {
       expect(live).toBe(0);
       expect(scopes).toHaveLength(1);
@@ -112,6 +125,7 @@ function fixture(
       ).toBe(true);
       queued.resolve();
       await admit.promise;
+      if (options.rejectAdmission) throw new Error("admission rejected");
       expect(live).toBe(0);
       admitted = true;
       return {
@@ -140,7 +154,7 @@ function fixture(
       return await databaseScope(async (db) => {
         scopes.push(db);
         live++;
-        if (index > 0) expect(admitted).toBe(true);
+        if (index > 0 && !options.observations) expect(admitted).toBe(true);
         const projects = new ProjectsService(db);
         const result = await action({
           projects,
@@ -181,6 +195,11 @@ function fixture(
           ...(await authorize(...args)),
           id: newUuidV7() as never,
         });
+      }
+      if (scopes.length > 1 && options.failState) {
+        context.projects.markDevelopmentStarted = async () => {
+          throw new Error("history unavailable");
+        };
       }
       return action(context);
     });
@@ -232,6 +251,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     expect(f.live()).toBe(0);
     f.admit.resolve();
     expect(await pending).toMatchObject({ content: "fresh" });
+    expect(await developmentState()).toBe("started");
     expect(f.scopes).toHaveLength(2);
     expect(f.scopes[0]?.$client).not.toBe(f.scopes[1]?.$client);
     expect(f.live()).toBe(0);
@@ -258,6 +278,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
           .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
       f.admit.resolve();
       await rejected;
+      expect(await developmentState()).toBe("not_started");
       expect(f.runtime.readFile).not.toHaveBeenCalled();
       expect(f.release).toHaveBeenCalledOnce();
       expect(f.live()).toBe(0);
@@ -281,6 +302,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
       await f.queued.promise;
       f.admit.resolve();
       await rejected;
+      expect(await developmentState()).toBe("not_started");
       expect(f.runtime.readFile).not.toHaveBeenCalled();
       expect(f.release).toHaveBeenCalledOnce();
       expect(f.live()).toBe(0);
@@ -353,10 +375,141 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
         .where(eq(schema.projects.id, projectId));
       f.admit.resolve();
       await rejected;
+      expect(await developmentState()).toBe("not_started");
       expect(f.runtime.ensure).not.toHaveBeenCalled();
       expect(f.runtime.exec).not.toHaveBeenCalled();
       expect(f.runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
       expect(f.release).toHaveBeenCalledOnce();
     },
   );
+});
+
+async function developmentState() {
+  const [row] = await admin
+    .select()
+    .from(schema.projects)
+    .where(eq(schema.projects.id, projectId));
+  return row?.developmentState;
+}
+
+describe("first developer admission history", () => {
+  it.each(["read", "ensure", "edit", "listFiles"])(
+    "marks %s before runtime work, including failure",
+    async (operation) => {
+      const f = fixture();
+      const failure = new Error("controlled runtime failure");
+      f.runtime.readFile.mockRejectedValueOnce(failure);
+      f.runtime.ensure.mockRejectedValueOnce(failure);
+      f.runtime.listFiles.mockRejectedValueOnce(failure);
+      const actor = { userId };
+      const id = formatProjectId(projectId);
+      const pending = track(
+        operation === "read"
+          ? f.read()
+          : operation === "ensure"
+            ? f.service.ensure(actor, id)
+            : operation === "edit"
+              ? f.service.editFile(actor, id, {
+                  path: "README.md",
+                  old_text: "fresh",
+                  new_text: "changed",
+                })
+              : f.service.listFiles(actor, id),
+      );
+      const rejected = expect(pending).rejects.toBe(failure);
+      await f.queued.promise;
+      expect(await developmentState()).toBe("not_started");
+      f.admit.resolve();
+      await rejected;
+      expect(await developmentState()).toBe("started");
+      expect(f.release).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("stops before maintenance/runtime when history persistence fails", async () => {
+    const f = fixture({ failState: true });
+    const pending = f.read();
+    const rejected = expect(pending).rejects.toThrow("history unavailable");
+    await f.queued.promise;
+    f.admit.resolve();
+    await rejected;
+    expect(await developmentState()).toBe("not_started");
+    expect(f.mark).not.toHaveBeenCalled();
+    expect(f.runtime.readFile).not.toHaveBeenCalled();
+    expect(f.release).toHaveBeenCalledOnce();
+  });
+});
+
+it("passive observations and metadata preserve new, unknown and started history", async () => {
+  const f = fixture({ observations: true });
+  const actor = { userId };
+  const id = formatProjectId(projectId);
+  const projects = new ProjectsService(admin);
+  for (const state of ["not_started", null, "started"] as const) {
+    await admin
+      .update(schema.projects)
+      .set({ developmentState: state })
+      .where(eq(schema.projects.id, projectId));
+    const expected = state ?? "unknown";
+    expect((await projects.get(actor, id)).development_state).toBe(expected);
+    expect((await projects.list(actor)).projects[0]?.development_state).toBe(
+      expected,
+    );
+    expect(
+      (await projects.rename(actor, id, { name: "Renamed Project" }))
+        .development_state,
+    ).toBe(expected);
+    expect((await projects.enableDatabase(actor, id)).development_state).toBe(
+      expected,
+    );
+    expect((await projects.archive(actor, id)).development_state).toBe(
+      expected,
+    );
+    expect((await projects.reopen(actor, id)).development_state).toBe(expected);
+    await f.service.state(actor, id);
+    await f.service.logs(actor, id);
+    await f.service.processes(actor, id);
+    await expect(f.service.previewUrl(actor, id)).rejects.toMatchObject({
+      code: "workspace.unavailable",
+    });
+    expect(await developmentState()).toBe(state);
+  }
+  expect(f.mark).not.toHaveBeenCalled();
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+  expect(f.runtime.readFile).not.toHaveBeenCalled();
+});
+
+it("rejects unauthorized developer admission before acquiring a lease", async () => {
+  const f = fixture();
+  await expect(
+    f.service.ensure({ userId: "unrelated" }, formatProjectId(projectId)),
+  ).rejects.toMatchObject({ code: "workspace.not_found" });
+  expect(await developmentState()).toBe("not_started");
+  expect(f.mark).not.toHaveBeenCalled();
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+});
+
+it("a rejected lease admission does not mark history or enter runtime", async () => {
+  const f = fixture({ rejectAdmission: true });
+  const pending = f.read();
+  const rejected = expect(pending).rejects.toMatchObject({
+    code: "workspace.unavailable",
+  });
+  await f.queued.promise;
+  f.admit.resolve();
+  await rejected;
+  expect(await developmentState()).toBe("not_started");
+  expect(f.mark).not.toHaveBeenCalled();
+  expect(f.runtime.readFile).not.toHaveBeenCalled();
+});
+
+it("successful source inspection and a later recovered admission retain started", async () => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const f = fixture();
+    const pending = f.read();
+    await f.queued.promise;
+    f.admit.resolve();
+    expect(await pending).toMatchObject({ content: "fresh" });
+    expect(await developmentState()).toBe("started");
+  }
 });

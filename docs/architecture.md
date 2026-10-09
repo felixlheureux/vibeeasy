@@ -981,3 +981,23 @@ user/data migration or root rotation. App stays v1: its obsolete unreferenced
 manifest was replaced through an additive guarded migration, with applied history
 unchanged. Source publication and development rollout belong to Task 350; hosted
 application authentication acceptance belongs to Task 310.
+
+## Project first-development history
+
+PostgreSQL owns Project development history independently of current compute,
+activity timestamps, checkpoints and deployments. New Projects default to
+`not_started`; historical rows with no evidence remain null and project as
+`unknown`. The canonical authorized Project resource emits `development_state`
+(`not_started | started | unknown`) on both single and bounded collection reads,
+without provider inspection or per-row history queries.
+
+`HeadlessIdeService.admitted` conditionally advances history to `started` after
+fresh membership/active-state authorization and Project lease admission, before
+entering developer runtime work. Deliberate source inspection and explicit ensure
+count; this records entry into development, not successful work or an assistant
+connection. Maintenance activity retains its own dirty/retirement semantics.
+Passive state/log/process/preview observations and Project metadata/capability
+changes do not advance history. Failures after admission, archive/reopen and
+compute sleep/replacement/restore never reset it. Persistence failure prevents
+runtime entry through the existing service error boundary; no replay establishes
+a UI flag. Migration rollout remains separate from local implementation.

@@ -53,6 +53,7 @@ export interface AuthorizedProject {
   readonly name: string;
   readonly slug: string;
   readonly databaseEnabled: boolean;
+  readonly developmentState: "not_started" | "started" | null;
 }
 
 export type { ProjectResource };
@@ -79,6 +80,7 @@ function publicProject(
     name: row.name,
     slug: row.slug,
     database_enabled: row.databaseEnabled,
+    development_state: row.developmentState ?? "unknown",
     created_at: (row.createdAt ?? new Date()).toISOString(),
     updated_at: (row.updatedAt ?? new Date()).toISOString(),
     last_activity_at: (
@@ -522,6 +524,7 @@ export class ProjectsService {
       name: project.name,
       slug: project.slug,
       databaseEnabled: project.databaseEnabled,
+      developmentState: project.developmentState,
     };
   }
 
@@ -547,7 +550,34 @@ export class ProjectsService {
       name: project.name,
       slug: project.slug,
       databaseEnabled: project.databaseEnabled,
+      developmentState: project.developmentState,
     };
+  }
+
+  /** Called only at developer admission, with the freshly authorized Project. */
+  async markDevelopmentStarted(
+    actor: Actor,
+    project: AuthorizedProject,
+  ): Promise<void> {
+    if (project.developmentState === "started") return;
+    const [updated] = await this.db
+      .update(schema.projects)
+      .set({ developmentState: "started" })
+      .where(
+        and(
+          eq(schema.projects.id, project.id),
+          sql`${schema.projects.developmentState} is distinct from 'started'`,
+          isNull(schema.projects.archivedAt),
+          sql`exists (select 1 from ${schema.workspaceMembers} where
+          ${schema.workspaceMembers.workspaceId} = ${schema.projects.workspaceId}
+          and ${schema.workspaceMembers.userId} = ${actor.userId})`,
+        ),
+      )
+      .returning({ id: schema.projects.id });
+    // A competing admission may already have advanced it. Recheck authorization
+    // and archive state when no transition was admitted, before runtime effects.
+    if (!updated)
+      await this.getAuthorizedActiveProject(actor, project.publicId);
   }
 
   async enableDatabase(

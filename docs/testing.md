@@ -1362,3 +1362,17 @@ dark UX matrix with one owned PostgreSQL read fixture. Both require the normal
 local launcher/database and retain exact user/Project cleanup. The default full
 smoke still runs both scopes and its other auth/Project/preview/deployment checks.
 Canvas/settings centering is measured relative to main content beside the rail.
+
+## Project first-development history proof
+
+`project-development-state.integration.test.ts` uses a fixture-owned PostgreSQL
+database, actual history through migration 0025 and the ordinary current migrator
+for the upgrade. It proves legacy null, future-only defaults, enum constraint,
+authorized resource/list projection, and one conditional write across concurrent
+clients and stale duplicate contexts using a fixture-local audit trigger. The
+actual `HeadlessIdeService` admission suite proves fresh authorization, lease
+rejection, history failure before runtime, post-admission failure retention,
+source/read/ensure/edit admission and passive/metadata exclusions. Contract tests
+prove new-client/old-server omission maps to unknown and reject invalid values.
+No provider network or physical hosted reset is needed for this PostgreSQL scalar;
+owned clients, databases and temporary migration copies are settled and removed.
