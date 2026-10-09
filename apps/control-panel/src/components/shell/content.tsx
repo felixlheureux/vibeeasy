@@ -7,6 +7,7 @@ export const contentVariants = cva("min-w-0 space-y-6", {
   variants: {
     width: {
       wide: "w-full px-4 lg:px-6",
+      reading: "mx-auto w-full max-w-3xl px-4 lg:px-6",
       form: "mx-auto w-full max-w-2xl px-4 lg:px-6",
     },
   },

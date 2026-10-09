@@ -352,6 +352,29 @@ function Reference() {
             <h2 id="surfaces-title" className="text-base font-semibold">
               Surfaces
             </h2>
+            <section
+              className={panelVariants()}
+              aria-labelledby="sample-setting-heading"
+            >
+              <SectionHeader
+                heading={
+                  <h3
+                    id="sample-setting-heading"
+                    className="text-base font-semibold"
+                  >
+                    Synthetic read-only setting
+                  </h3>
+                }
+              >
+                <p className="text-muted-foreground">
+                  The same surface and heading rhythm used by Account and
+                  Security.
+                </p>
+              </SectionHeader>
+              <p className="[overflow-wrap:anywhere]">
+                synthetic-long-readable-setting@example.invalid
+              </p>
+            </section>
             <div className="grid gap-4 sm:grid-cols-2">
               <section className={panelVariants({ treatment: "empty" })}>
                 <h3 className="font-semibold">Synthetic empty state</h3>

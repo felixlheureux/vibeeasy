@@ -52,7 +52,9 @@ export async function reviewDashboardShell(page: Page, origin: string) {
       return route.fulfill({ status: 503, json: {} });
     }
     if (path === "/api/account")
-      return route.fulfill({ json: { email: "shell@example.invalid" } });
+      return route.fulfill({
+        json: { email: `${"long-readable-email".repeat(10)}@example.invalid` },
+      });
     if (path === "/api/project-creation")
       return route.fulfill({ json: creationCatalogFixture });
     if (path === "/api/projects")
@@ -256,6 +258,70 @@ export async function reviewDashboardShell(page: Page, origin: string) {
       .getByRole("navigation", { name: "Global navigation" })
       .locator('[aria-current="page"]'),
   ).toHaveCount(0);
+
+  // Actual compiled settings/reading surfaces, with synthetic long identity text.
+  for (const dark of [false, true]) {
+    await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
+    for (const width of [1440, 375, 320, 640]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of [
+        "/account",
+        "/account/appearance",
+        "/account/security",
+        "/guide",
+      ]) {
+        await page.goto(`${origin}${path}`);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+        if (dark) await expect(page.locator("html")).toHaveClass(/dark/);
+        else await expect(page.locator("html")).not.toHaveClass(/dark/);
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          )
+          .toBe(true);
+        if (path === "/account")
+          await expect(
+            page.getByText(
+              `${"long-readable-email".repeat(10)}@example.invalid`,
+              { exact: true },
+            ),
+          ).toBeVisible();
+        if (path === "/account/appearance") {
+          await expect(
+            page.getByRole("radio", { name: "System", exact: true }),
+          ).toBeChecked();
+          await page.getByRole("radio", { name: "Light", exact: true }).focus();
+          await expect(
+            page.getByRole("radio", { name: "Light", exact: true }),
+          ).toBeFocused();
+        }
+        if (path === "/account/security") {
+          await page.getByLabel("Current password").focus();
+          await expect(page.getByLabel("Current password")).toBeFocused();
+          await expect(page.getByLabel("Current password")).toHaveValue("");
+        }
+        if (path === "/guide") {
+          const disclosure = page.locator("summary", {
+            hasText: "Connect your AI assistant",
+          });
+          await disclosure.focus();
+          await page.keyboard.press("Enter");
+          await expect(
+            page.getByRole("button", { name: "ChatGPT", exact: true }),
+          ).toBeVisible();
+          await expect
+            .poll(() =>
+              page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+            )
+            .toBe(true);
+        }
+      }
+    }
+  }
 
   for (const path of [
     "/account/security",

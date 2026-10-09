@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ControlPanelChangePasswordSchema } from "@vibeeasy/contracts";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -126,12 +127,15 @@ export function SecurityPage() {
     }
   };
   return (
-    <div className="space-y-6">
+    <div className={panelVariants()}>
       <section aria-labelledby="password-heading" className="space-y-4">
-        <div>
-          <h2 id="password-heading" className="text-base font-medium">
-            Password
-          </h2>
+        <SectionHeader
+          heading={
+            <h2 id="password-heading" className="text-base font-semibold">
+              Password
+            </h2>
+          }
+        >
           <p
             id="password-description"
             className="text-sm text-muted-foreground"
@@ -139,11 +143,11 @@ export function SecurityPage() {
             Change your password. Changing it also signs out your other
             sessions.
           </p>
-        </div>
+        </SectionHeader>
         <form
           noValidate
           aria-describedby="password-description"
-          className="max-w-sm space-y-4"
+          className="w-full max-w-sm space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
             if (
@@ -216,15 +220,18 @@ export function SecurityPage() {
       </section>
       <Separator />
       <section aria-labelledby="sessions-heading" className="space-y-3">
-        <div>
-          <h2 id="sessions-heading" className="text-base font-medium">
-            Sessions
-          </h2>
+        <SectionHeader
+          heading={
+            <h2 id="sessions-heading" className="text-base font-semibold">
+              Sessions
+            </h2>
+          }
+        >
           <p className="text-sm text-muted-foreground">
             Signed in somewhere else? Sign out your other sessions while staying
             signed in here.
           </p>
-        </div>
+        </SectionHeader>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(pending) => (
             <Button

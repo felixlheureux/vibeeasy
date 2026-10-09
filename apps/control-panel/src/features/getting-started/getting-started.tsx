@@ -51,14 +51,14 @@ export function SetupDetails({
 }) {
   return (
     <details className="border-t pt-4 text-sm [&[open]>summary>svg]:rotate-180">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-sm py-1 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 min-h-11 rounded-sm py-2 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <ChevronDown
           aria-hidden="true"
           className="size-4 shrink-0 transition-transform"
         />
         {title}
       </summary>
-      <div className="space-y-3 pt-3 leading-relaxed text-muted-foreground">
+      <div className="min-w-0 space-y-3 pt-3 leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
         {children}
       </div>
     </details>

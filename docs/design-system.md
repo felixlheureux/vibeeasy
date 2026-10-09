@@ -1,6 +1,6 @@
 # VibeEasy design-system contract
 
-**Status: semantic theme, shared controls, offline reference and compact rail and Project surface adoption implemented; Guide/Account adoption remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard uses the 5rem desktop rail and compact mobile header/Sheet; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
+**Status: semantic theme, shared controls, offline reference and compact rail, Project and Guide/Account surface adoption implemented; integrated acceptance remains queued.** `packages/ui/theme.css` owns editable light/dark values; `style.css` owns Tailwind aliases and base rules. The dashboard uses the 5rem desktop rail and compact mobile header/Sheet; shared primary actions now use solid semantic pairs. [Task 352](../tasks/352-vibeeasy-design-system-plan.md) owns sequencing.
 
 This document owns visual intent, token/component reuse and acceptance expectations for **VibeEasy's dashboard and shared human-authentication presentation**. [Frontend architecture](control-panel-frontend.md) owns application state, Form/Query/Router, BFF and security behavior; [configuration](configuration.md) owns operational settings. Neither is replaced by a styling system. The human explicitly approved replacing the existing desktop top-navigation layout after 302; the rail now replaces the prior top bar while preserving its session, focus and account contracts.
 
@@ -127,7 +127,8 @@ Use canonical existing `StatusBadge`; features own domain-state-to-label/tone ma
 `apps/control-panel/src/components/shell/content.tsx` owns dashboard-only
 presentation. `contentVariants` supplies wide page padding for the Projects
 collection and selected-Project route, and a centered bounded form width for
-creation and handoff. The shell retains the single wide canvas limit; workspace
+creation, handoff and Account settings. Its reading width supplies Guide’s single
+page gutter and bounded column. The shell retains the single wide canvas limit; workspace
 and full-size previews remain wide. Database settings select a local bounded
 panel within the selected-Project canvas rather than adding another page gutter.
 
@@ -140,8 +141,12 @@ detail and Database settings, and a dashed empty treatment for the two filtered
 collection states and empty deployment history. History rows and six-step detail
 stay explicit; no nested card hierarchy or state renderer is needed. Loading,
 refresh, errors and unknown mutation outcomes retain their existing feature
-components and meaning. The local reference uses the actual header and empty
-panel recipes with synthetic content.
+components and meaning. Account/Appearance and the flat Security composition use the same surface/header
+recipes; Security retains a light divider between its explicit password and session
+sections. Guide uses consistent section headings and native progressive disclosure.
+Copy/disclosure controls have 44px minimum height; long email/help text wraps.
+The local reference uses actual header, setting-surface and empty-panel recipes
+with synthetic content.
 
 ## 8. Local reference and validation
 

@@ -24,6 +24,7 @@ export function CopyBlock({
           type="button"
           variant="outline"
           size="sm"
+          className="min-h-11"
           aria-label={label}
           aria-describedby={statusId}
           disabled={status === "copying"}

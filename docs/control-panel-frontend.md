@@ -25,6 +25,13 @@ panel inside it. Working/Live stay flat and wide; production summary and release
 detail use the same panel rhythm, with explicit history rows and canonical steps.
 Features still own heading levels, focus refs, safe errors and all domain states.
 
+Guide selects the shared reading width with one gutter and consistent section
+headings. Account settings select the shared form width with wrapping route links;
+read-only email, Appearance and the flat Security form reuse surface/header recipes.
+Security keeps its existing Field/Input/Button and inline outcome owners. Guide
+copy and disclosure controls provide larger targets and wrap long help content.
+These presentation patterns own no Query, Form, Router or theme state.
+
 Selected Account settings use an underline as well as `aria-current` and the selected surface, so selection does not depend on color. Closing popup transitions preserve focus that has already moved into a control on the new route. Working inspections retain the current canvas/state and announce Refreshing inline; a pending inspection never establishes Ready. Normal dashboard release guidance uses saved work and release language rather than checkpoint/runtime terminology.
 
 `/account` presents a compact read-only email setting; `/account/appearance` provides Light / Dark / System choices, defaulting to System. `next-themes` owns persistence and system/cross-tab changes; localStorage contains only the non-sensitive `vibeeasy-appearance` preference, never private product/auth state. The app provider applies the class theme across routes and session changes. This client-rendered SPA makes the library's SSR bootstrap script inert through its supported script props; its effects apply the theme without loosening the dashboard's self-only CSP. Dashboard CSS owns browser color-scheme.

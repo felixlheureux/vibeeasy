@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiFailure, HttpFailure } from "@/lib/api/client";
@@ -20,23 +21,28 @@ export function AccountPage() {
       void client.invalidateQueries({ queryKey: queryKeys.identity() });
   }, [expired, client]);
   return (
-    <section aria-labelledby="account-email-title" className="border-y py-5">
-      <h2 id="account-email-title" className="text-sm font-medium">
-        Email
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        You use this email to sign in to VibeEasy. It cannot be changed here.
-      </p>
+    <section aria-labelledby="account-email-title" className={panelVariants()}>
+      <SectionHeader
+        heading={
+          <h2 id="account-email-title" className="text-base font-semibold">
+            Email
+          </h2>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          You use this email to sign in to VibeEasy. It cannot be changed here.
+        </p>
+      </SectionHeader>
       {expired ? (
-        <p role="status" className="mt-3 text-sm">
+        <p role="status" className="text-sm">
           Checking your session…
         </p>
       ) : account.isPending ? (
-        <div className="mt-3" role="status" aria-label="Loading account">
+        <div className="min-w-0" role="status" aria-label="Loading account">
           <Skeleton className="h-5 w-56 max-w-full" />
         </div>
       ) : account.isError ? (
-        <div className="mt-3 space-y-2">
+        <div className="space-y-2">
           <p role="alert" className="text-sm">
             Your account could not be loaded. Try again.
           </p>
@@ -50,7 +56,7 @@ export function AccountPage() {
           </Button>
         </div>
       ) : (
-        <p className="mt-3 break-all text-sm">{account.data.email}</p>
+        <p className="break-all text-sm">{account.data.email}</p>
       )}
     </section>
   );

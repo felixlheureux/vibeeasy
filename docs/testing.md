@@ -887,6 +887,16 @@ The integrated beta UX matrix in `tests/local/dashboard-ux-acceptance.ts` runs a
 
 The explicit hosted dashboard smoke also checks published Guide/Account/Security routes, no-store email-only Account reads, untouched security fields and centered reading/form regions at 1920px. Its existing appearance journey covers real Light/Dark/System and mobile behavior. It uses an admitted disposable account with owned cleanup; it does not mutate an operator's password or provision Project compute.
 
+`DATABASE_URL=postgres://postgres:postgres@localhost:5432/vibeeasy-postgres corepack pnpm test:dashboard:local --account-guide`
+selects the existing real Account/Security/Appearance/Guide journeys with owned
+synthetic users and the same final cleanup, excluding unrelated Project/runtime
+fixtures. The default full journey retains all assertions. Start the existing local
+launcher and wait for its ready signal first. Guide clipboard/disclosure and official
+setup links run at desktop/mobile/640px reflow in both themes. The compiled
+`test:design-system` shell review additionally checks these four routes at
+1440/375/320/640px, including a synthetic long email; these HTTP presentation
+fixtures do not certify authentication or backend mutations.
+
 Account security proof includes canonical bounded inputs, facade/BFF exact-operation and origin/header/cookie tests, and actual TanStack Form validation, duplicate blocking, safe unknown outcomes and logout/account replacement. `test:dashboard:local` uses a separate owned browser context to prove changed credentials, rotated current-session continuity, invalidated peer sessions and explicit revocation convergence through real Better Auth/PostgreSQL. Browser response fixtures lose only acknowledgements after actual backend mutations; they prove no replay or fabricated success. Password restoration, session teardown and fixture-user cleanup remain owned by the local journey. Keyboard and mobile/reflow checks use observable readiness, with no arbitrary sleeps.
 
 ## App authoring foundation validation

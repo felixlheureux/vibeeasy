@@ -1,6 +1,6 @@
 # Task 358 — Coherent Readable Guide and Account Settings
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09
 **Priority:** P0
 **Parent:** [352](352-vibeeasy-design-system-plan.md).
 **Depends on:** 353–357.
@@ -28,7 +28,7 @@ Guide is modified by300; use its completed dashboard-first creation/handoff cont
 
 ## Engineering-quality gate
 
-**A/B:** reuse actual Page/Section/Field primitives and matching layouts from357. Keep domain-specific Guide and Security structures explicit; two screens sharing a margin do not justify a new universal Settings renderer. Components in packages/ui remain feature-free.
+**A/B:** reuse actual Page/Section/Field primitives and matching layouts from 357. Keep domain-specific Guide and Security structures explicit; two screens sharing a margin do not justify a new universal Settings renderer. Components in packages/ui remain feature-free.
 
 **C:** Form owns passwords/submission; Query owns read-only account; next-themes owns Light/Dark/System preference; Router owns selected settings/Guide sections. No extra state copies, new stores or reset-on-refetch effects. Pending/unknown security operations and route/account teardown remain exact.
 
@@ -93,12 +93,12 @@ Update design-system pattern inventory and frontend's implemented Guide/Account 
 
 ## Acceptance criteria
 
-- [ ] Guide/Account settings share coherent actual layout/field/state patterns without a new renderer;
-- [ ] current Guide content/handoff/eligibility/copy behavior and Account features remain unchanged;
-- [ ] real Security validation/pending/unknown/privacy and theme-state ownership remain;
-- [ ] light/dark/mobile/zoom/long-content and keyboard focus remain usable with meaningful labels;
-- [ ] no new account feature, secret storage, API, polling or customer theme dependency;
-- [ ] focused/real-local/build/fresh evidence, documentation and residue cleanup are complete.
+- [x] Guide/Account settings share coherent actual layout/field/state patterns without a new renderer;
+- [x] current Guide content/handoff/eligibility/copy behavior and Account features remain unchanged;
+- [x] real Security validation/pending/unknown/privacy and theme-state ownership remain;
+- [x] light/dark/mobile/zoom/long-content and keyboard focus remain usable with meaningful labels;
+- [x] no new account feature, secret storage, API, polling or customer theme dependency;
+- [x] focused/real-local/build/fresh evidence, documentation and residue cleanup are complete.
 
 ## Stop condition / non-goals
 
@@ -116,3 +116,117 @@ Docs impact:
 Deviations / deliberately unchanged behavior:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Execution notes — 2026-10-09
+
+Authoritative path: existing Router routes and Account/Guide presenters reuse
+Task-357 content/panel variants and SectionHeader. Query owns read-only email;
+Form owns passwords/submission; next-themes owns browser preference; Router owns
+settings/Guide destinations. API, authorization, mutation admission, retry and
+unknown-outcome paths are unchanged. No new atomic operation or provider effect.
+Untrusted email/help text remains React-rendered and wraps; passwords remain
+transient and absent from Query/storage. Existing fixture teardown owns cleanup.
+Docs impact: design-system.md + control-panel-frontend.md + testing.md.
+
+Before adoption: Account distinguishes loading/error/expired/loaded; Security
+retains invalid/no-send, pending/single-send, rejected/unknown/confirmed and
+route/account teardown; Appearance retains Light/Dark/System native radios;
+Guide retains Start/Build/Live/Help, local assistant selection, progressive
+setup and local copy feedback. Expected files: shared content width, Account
+layout/three presenters, Guide route/presenter and existing disclosure/copy
+presentation. No new renderer or private state owner.
+
+Research: current React state-position/key guidance
+(https://react.dev/learn/preserving-and-resetting-state) and Tailwind literal
+source detection (https://tailwindcss.com/docs/detecting-classes-in-source-files)
+checked. React 19.3.0 and Tailwind 4.3.3 remain pinned; only presentation wrappers
+change, with no keys/theme effects or Form/next-themes mechanism changes.
+
+Focused pre-acceptance: Account Security, Guide and app shell 31/31 tests passed;
+typecheck/build passed. Sandboxed build printed Wrangler log-directory EPERM
+while exiting zero; fresh final acceptance uses local approved execution.
+Costly browser question: do changed real screens retain backend security and
+responsive/theme/copy behavior? Component fixtures cannot prove actual Better
+Auth/PostgreSQL effects or browser focus/reflow. Use existing local launcher and
+`test:dashboard:local`, synthetic owned users, no cloud/deployment/reset; inspect
+rendered screens and remove exact owned screenshot output after review. Owned
+launcher stops before fresh full gate because both use port 5173. Then fresh
+`check --force` proves all repository owners on the cleaned candidate.
+
+Real-local first-failure evidence: local PostgreSQL was healthy with 25 migrations,
+while the journal requires 26; no Projects existed. Applied existing migration 0025
+locally (no reset/history edits), restarted launcher. Initial smoke arrived before
+port 5173 listened (ERR_CONNECTION_REFUSED); fixture finally cleaned its user.
+After readiness the full smoke reported sign-in failure despite identity 200 and
+one POST: its `Projects` heading selector also matched new `Your Projects` from 357.
+Falsifiable hypothesis: exact selection resolves ambiguity without auth changes.
+Made only that selector exact and added `--account-guide`, reusing existing real
+Account/Security/Appearance/Guide functions and final fixture cleanup; the default
+full journey/assertions remain. Focused journey passed, confirming hypothesis.
+No auth/product timeout changes or provider reset; broad unrelated Project flow
+is not claimed fresh. Remaining full smoke audit belongs to integrated 359.
+
+Actual screens inspected: synthetic desktop light Account, mobile dark Appearance,
+mobile light Security with empty fields, and desktop dark Guide. Readable bounded
+regions, visible native selection/focus, consistent 16px headings and flat password/
+session sections. Security screenshot occurs before filling passwords; no secrets
+were captured. Real journey proved invalid/no-send, rejected/cleared, valid Enter,
+actual password/session rotation and peer rejection, uncertain response without
+replay/fabricated success, logout isolation; theme system/persistence/cross-tab and
+Guide keyboard clipboard/source links passed at 1280/375/640px in both themes.
+
+Costly final acceptance question: does cleaned final presentation preserve compiled
+CSS/CSP and all deterministic repository owners? Focused real backend proof cannot
+answer production bundling or broad contracts. Target: compiled existing browser
+fixture with long synthetic email and 1440/375/320/640px light/dark; required fresh
+`corepack pnpm check --force`. No cloud effects. Owned local launcher stopped and
+port 5173 is free; existing PostgreSQL container remains user-owned. Screenshot and
+task logs removed after bounded evidence is recorded; normal build outputs retained.
+
+
+## Final completion report
+
+Implemented and actual shared consumers: contentVariants reading/form widths,
+panelVariants and SectionHeader now serve Guide and all three Account settings.
+Account navigation wraps, headings follow the shared scale, Security uses one flat
+surface with a light divider, and native disclosure/copy controls have larger
+usable targets. Field associations and existing controls remain intact. Reference
+adds the actual shared setting composition with synthetic text only.
+
+Engineering evidence: Query/Form/Router/next-themes still own their original state;
+security mutation code, admission, reset/fencing and unknown outcomes are unchanged.
+Guide content, prompts, eligibility, official links, routes and local copy states
+are unchanged. No auth/API/runtime change, new account feature or palette owner.
+Research/pins: current official React/Tailwind guidance and installed versions
+checked above; no mechanism or dependency migration was needed.
+
+Tests / actual local integration / visual review:
+- Focused Security/Guide/shell: 31/31 passed; full control-panel: 201/201 passed.
+- Control-panel typecheck/build, docs and architecture checks passed.
+- Existing real-local `--account-guide` journey passed against actual Auth,
+  Platform, BFF and PostgreSQL; both themes and desktop/mobile/640px reflow reviewed.
+- Compiled `test:design-system` passed with all retained shell/Project proofs and
+  Account/Appearance/Security/Guide at 1440/375/320/640px in both themes, long email,
+  keyboard focus, native radios, disclosure and no horizontal overflow under CSP.
+- Required fresh `corepack pnpm check --force`: 32/32 tasks successful, zero cached,
+  1,850 tests, 3m14.66s. Full test/type/build/static owners passed on the cleaned candidate.
+- Four synthetic real-local screenshots inspected; owned outputs removed.
+
+Failure/recovery and cleanup: missing local migration and premature-listener start
+were resolved without reset; the broad smoke's ambiguous heading was made exact.
+Focused real backend scope reuses existing functions/cleanup, with default full
+journey assertions retained. Wrapping the default branch accounts for the large
+mechanical indentation diff in that harness. No unrelated full browser journey or
+cloud publication is claimed; Task 359 remains integrated acceptance.
+
+Docs impact: updated design-system.md actual pattern inventory,
+control-panel-frontend.md implemented presentation, testing.md focused backend and
+compiled-browser scopes, and task queue. Behavior ownership remains linked rather
+than reimplemented. Next executable is Task 359.
+
+Debug residues: removed exact owned screenshots, task logs and the stopped owned
+local launcher log directory. Browser contexts/listeners/fixtures closed through
+existing teardown. Zero Projects and no owned listeners remained; the single
+remaining local user predates this task (2026-10-05) and was preserved. Existing
+PostgreSQL container and normal generated build/cache/local runtime state remain
+user-owned. No unresolved owned cleanup or temporary product probes/bypasses.
