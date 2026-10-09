@@ -43,6 +43,11 @@ try {
       };
       return route.fulfill({ status: 201, json: durableProject });
     }
+    if (
+      durableProject &&
+      path === `/api/projects/${durableProject.id}/workspace`
+    )
+      return route.fulfill({ json: { workspace: { status: "cold" } } });
     if (durableProject && path === `/api/projects/${durableProject.id}`)
       return route.fulfill({ json: durableProject });
     if (path === "/api/projects")
@@ -111,8 +116,10 @@ try {
         await checkReflow();
         const database = page.getByRole("checkbox");
         if (starter === "App") {
-          await expect(database).toBeChecked();
-          await expect(database).toBeDisabled();
+          await expect(database).toHaveCount(0);
+          await expect(
+            page.getByText("Database — included and required"),
+          ).toBeVisible();
           await expect(
             page.getByText(/Public signup starts open/),
           ).toBeVisible();
@@ -128,12 +135,13 @@ try {
         await page.getByRole("button", { name: "Create Project" }).focus();
         await page.keyboard.press("Enter");
         await expect(
-          page.getByRole("heading", { name: "Project created" }),
+          page.getByText("Project created. Continue with your assistant."),
         ).toBeVisible();
         expect(writes).toBe(before + 1);
-        expect(new URL(page.url()).searchParams.get("project_id")).toBe(
-          durableProject?.id,
+        expect(new URL(page.url()).pathname).toBe(
+          `/projects/${durableProject?.id}`,
         );
+        expect(new URL(page.url()).search).toBe("");
         expect(new URL(page.url()).search).not.toContain("idea");
         await expect(
           page.getByText("I want to build Transient browser idea.", {
@@ -141,11 +149,14 @@ try {
           }),
         ).toBeVisible();
         await expect(
-          page.getByRole("heading", { name: "Project created" }),
+          page.getByRole("heading", {
+            name: "Browser fixture 長い 🦊",
+            exact: true,
+          }),
         ).toBeFocused();
         await expect(
           page.getByRole("link", { name: "Open Project" }),
-        ).toHaveAttribute("href", `/projects/${durableProject?.id}`);
+        ).toHaveCount(0);
         await checkReflow();
         await context.grantPermissions(["clipboard-read", "clipboard-write"]);
         await page.getByRole("button", { name: "Copy prompt" }).focus();

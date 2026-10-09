@@ -375,7 +375,11 @@ it.each(["minimal", "extra-fields"])(
     expect(document.body.textContent).not.toMatch(
       /private-signed-capability|hidden-workspace-id|Preview|Development|Production|Checkpoint|HMR/,
     );
-    expect(screen.queryByRole("button", { name: /Copy|Share/ })).toBeNull();
+    expect(
+      within(
+        screen.getByRole("region", { name: "Working", exact: true }),
+      ).queryByRole("button", { name: /Copy|Share/ }),
+    ).toBeNull();
     await refresh();
     expect(requests).toBe(1);
   },
@@ -469,7 +473,11 @@ it.each(["route", "live", "project", "account"])(
     try {
       await waitFor(() => expect(requests).toBe(1));
       if (replacement === "route") {
-        await userEvent.click(screen.getByRole("link", { name: "Guide" }));
+        await userEvent.click(
+          within(
+            screen.getByRole("navigation", { name: "Global navigation" }),
+          ).getByRole("link", { name: "Guide", exact: true }),
+        );
         await screen.findByRole("heading", { name: "Guide" });
       } else if (replacement === "live") {
         await userEvent.click(

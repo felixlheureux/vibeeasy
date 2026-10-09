@@ -1,6 +1,6 @@
 # First Project and agent-start experience
 
-**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) and creation presentation (364) are implemented; destination/setup work remains queued in 365–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
+**Approved target; rendered baseline review complete. Durable history (362), empty-account entry (363) creation presentation (364) and direct Project destination (365) are implemented; concise setup/transition work remains queued in 366–368 after design-system acceptance 359.** This is the product/interaction contract for the new flow, not a claim about deployed behavior. [Parent 360](../tasks/360-first-project-experience-plan.md) owns execution; [design-system.md](design-system.md) owns theme, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns Form/Query/Router, transport, identity and preview security. Existing 299–302/352–359 implementation and evidence must not be reopened to absorb this later request.
 
 ## 1. Desired journey
 
@@ -28,7 +28,7 @@ At `531931640eac7dcba79c7146e6b80c9fffad5408`, source inspection found:
 | Project overview route and `working-app.tsx` | Always compose app version navigation/Working preview wrapper; repeated Your app/Working headings; no dedicated untouched-Project guide in these owners | Stage-appropriate new workspace, reduced repeated headings, ordinary preview/recovery for previously used Projects |
 | `projects/service.ts`, database schema | General activity timestamps also change for rename/archive/database enablement; public Project projection has no explicit development-start field | Do not infer never-used from these timestamps or current process state |
 
-That initial inspection was a code/flow review. [Task 361](../tasks/361-first-project-flow-and-rendered-design-review.md) separately records the actual compiled post-359 rendered baseline, synthetic fixture limits, inspected defects, preserved strengths and the accepting child for each change. It confirms the empty-account/tutorial and receipt detours, narrow creation composition and repeated workspace headings. Existing catalog copy already differentiates starter outcomes; the requested starter composition change was a design judgment. At that baseline first-development history was unavailable; Task 362 now supplies the durable/public contract described below. Keep what 353–359 already improve; creation presentation is now implemented in 364, while destination/setup and integrated after-state acceptance remain queued.
+That initial inspection was a code/flow review. [Task 361](../tasks/361-first-project-flow-and-rendered-design-review.md) separately records the actual compiled post-359 rendered baseline, synthetic fixture limits, inspected defects, preserved strengths and the accepting child for each change. It confirms the empty-account/tutorial and receipt detours, narrow creation composition and repeated workspace headings. Existing catalog copy already differentiates starter outcomes; the requested starter composition change was a design judgment. At that baseline first-development history was unavailable; Task 362 now supplies the durable/public contract described below. Keep what 353–359 already improve; creation presentation is now implemented in 364, while concise setup, workspace transition and integrated after-state acceptance remain queued.
 
 ## 3. Empty-account navigation rules
 
@@ -51,7 +51,7 @@ Creation observes the same query cache without fetching again, using the existin
 freshness policy for first-Project wording. An unknown direct entry uses New
 Project. Wording changes preserve the existing Form. Empty/unknown-account exits
 lead to Guide; an observed nonempty account offers Back to Projects. The current
-post-create handoff remains unchanged until Task 365.
+post-create navigation opens the canonical Project directly (Task 365).
 
 ## 4. Creation: deliberate visual composition
 
@@ -76,7 +76,8 @@ optional Database remains the actual checkbox. Narrow review rows stack so long
 names remain readable. Loading/error/empty catalog states retain the page heading
 and safe exit. The summary reads the live Form and selected catalog entry;
 removed selections or newly required Database cannot submit without correction.
-The existing handoff destination remains until Task 365.
+Task 365 places the existing prompt/Guide handoff in the canonical Project overview.
+Concise contextual setup remains Task 366.
 
 ## 5. Creation lands inside the actual Project
 
@@ -85,6 +86,16 @@ On confirmed create, publish the authorized Project result into the existing sco
 Preserve the optional idea only through a narrowly scoped **memory-only** React owner across this navigation, bound to account scope and canonical Project ID. Do not put it in URL/search/hash, browser history state, Query/mutation variables or cache, browser storage, telemetry or a new backend field. Reuse existing ephemeral ownership where possible; no global persisted onboarding store. Reset on logout/account replacement, unrelated Project transition and the defined end of the handoff lifetime. Refresh starts from authorized identity only and explains the idea was not saved without blocking setup.
 
 Preserve legacy `/projects/new?project_id=...` bookmarks through validation and authorized Project read, then a safe canonical redirect or error. Never recreate on refresh, and never announce Project created merely because a URL contains an ID. A navigation failure after a successful create offers a link to that known Project, not another create button. Destination loading is not part of the mutation's truth.
+
+Task 365 implements this transition. The account-keyed React provider keeps one
+canonical Project ID/idea record above creation and Project siblings. Committed
+Router matches govern cleanup, so pending navigation cannot discard it before
+arrival. Same-Project tabs and revalidation preserve it; unrelated navigation,
+account teardown, explicit clear and reload end it. The Project Query remains the
+only product-data owner. The destination has one Project identity heading, a short
+live success acknowledgement and the existing full assistant prompt/Guide. Legacy
+selectors authorize before redirecting and never fabricate a creation receipt.
+Rejected or cancelled post-commit navigation leaves a typed known-Project link.
 
 ## 6. When to show the first-development guide
 

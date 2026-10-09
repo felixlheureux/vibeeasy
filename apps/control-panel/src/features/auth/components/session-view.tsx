@@ -82,6 +82,7 @@ export function SessionView({ children }: { children?: ReactNode }) {
   if (identity.isSuccess)
     return (
       <AccountScopeProvider
+        key={identity.data.accountScope}
         value={{
           accountScope: identity.data.accountScope,
           isCurrent: () =>

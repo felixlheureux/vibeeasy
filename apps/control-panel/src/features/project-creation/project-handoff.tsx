@@ -1,85 +1,70 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import type { ProjectResource } from "@vibeeasy/contracts";
-import { useEffect, useRef } from "react";
-import { contentVariants } from "@/components/shell/content";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { CopyBlock } from "@/features/getting-started/copy-block";
 import { buildProjectPrompt } from "@/features/getting-started/project-prompt";
 import { ReadError } from "@/features/projects/components/read-error";
 import { projectQuery } from "@/features/projects/queries";
 import { useAccountScope } from "@/lib/query/scope";
+import { useProjectHandoff } from "./handoff-scope";
 
-export function ProjectHandoff({
-  project,
-  starter,
-  idea,
-}: {
-  project: ProjectResource;
-  starter?: string | undefined;
-  idea?: string | undefined;
-}) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
+/** Product identity comes from the existing authorized Query, private text from memory. */
+export function ProjectHandoff({ projectId }: { projectId: string }) {
+  const scope = useAccountScope();
+  const project = useQuery(projectQuery(scope.accountScope, projectId));
+  const handoff = useProjectHandoff().read(projectId);
+  if (!project.isSuccess) return null;
   return (
-    <section className={contentVariants({ width: "form" })}>
-      <h1
-        id="page-title"
-        ref={heading}
-        tabIndex={-1}
-        className="text-lg font-semibold outline-none"
-      >
-        Project created
-      </h1>
-      <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-lg border p-4 text-sm">
-        <dt>Project</dt>
-        <dd className="break-words">{project.name}</dd>
-        {starter && (
-          <>
-            <dt>Starter</dt>
-            <dd>{starter}</dd>
-          </>
-        )}
-        <dt>Database</dt>
-        <dd>{project.database_enabled ? "On" : "Off"}</dd>
-      </dl>
+    <section className="space-y-4" aria-label="Assistant handoff">
+      {handoff && (
+        <p role="status">Project created. Continue with your assistant.</p>
+      )}
+      <h2 className="text-lg font-semibold">Build with your assistant</h2>
       <p className="text-sm text-muted-foreground">
         Paste this prompt into your connected assistant to start building. Your
         assistant will inspect the existing Project and starter first.
       </p>
       <CopyBlock
-        value={buildProjectPrompt({ name: project.name, idea })}
+        value={buildProjectPrompt({
+          name: project.data.name,
+          idea: handoff?.idea,
+        })}
         title="Assistant handoff prompt"
         label="Copy prompt"
       />
-      <div className="flex flex-wrap gap-2">
-        <Link
-          to="/projects/$projectId"
-          params={{ projectId: project.id }}
-          className={buttonVariants()}
-        >
-          Open Project
-        </Link>
-        <Link to="/guide" className={buttonVariants({ variant: "outline" })}>
-          Guide
-        </Link>
-      </div>
+      <Link to="/guide" className={buttonVariants({ variant: "outline" })}>
+        Guide
+      </Link>
     </section>
   );
 }
 
-/** Refresh reads authorized durable identity; it never replays creation or restores idea. */
-export function RefreshedProjectHandoff({ projectId }: { projectId: string }) {
+/** A legacy bookmark is only a selector: authorize before redirecting, never claim creation. */
+export function LegacyProjectHandoff({ projectId }: { projectId: string }) {
   const scope = useAccountScope();
+  const navigate = useNavigate();
   const project = useQuery(projectQuery(scope.accountScope, projectId));
-  if (project.isPending)
-    return (
-      <p role="status" className="px-4">
-        Loading Project…
-      </p>
-    );
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!project.isSuccess || !scope.isCurrent()) return;
+    let live = true;
+    void navigate({
+      to: "/projects/$projectId",
+      params: { projectId },
+      search: {},
+      replace: true,
+    })
+      .then(() => {
+        if (live && scope.isCurrent()) setFailed(true);
+      })
+      .catch(() => {
+        if (live && scope.isCurrent()) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [project.isSuccess, projectId, navigate, scope]);
   if (project.isError)
     return (
       <ReadError
@@ -88,5 +73,23 @@ export function RefreshedProjectHandoff({ projectId }: { projectId: string }) {
         retry={() => void project.refetch()}
       />
     );
-  return <ProjectHandoff project={project.data} />;
+  return (
+    <section className="space-y-4 px-4">
+      <p role="status">
+        {failed
+          ? "Project could not be opened. Use the link to continue."
+          : "Loading Project…"}
+      </p>
+      {project.isSuccess && (
+        <Link
+          to="/projects/$projectId"
+          params={{ projectId }}
+          search={{}}
+          className="underline"
+        >
+          Open existing Project
+        </Link>
+      )}
+    </section>
+  );
 }

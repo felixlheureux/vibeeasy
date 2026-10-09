@@ -129,7 +129,8 @@ Use canonical existing `StatusBadge`; features own domain-state-to-label/tone ma
 `apps/control-panel/src/components/shell/content.tsx` owns dashboard-only
 presentation. `contentVariants` supplies wide page padding for the Projects
 collection and selected-Project route, and a centered bounded form width for
-creation, handoff and Account settings. Its reading width supplies Guide’s single
+creation and Account settings. The Project overview owns the post-creation
+assistant handoff inside its existing wide content gutter. Its reading width supplies Guide’s single
 page gutter and bounded column. The shell retains the single wide canvas limit; workspace
 and full-size previews remain wide. Database settings select a local bounded
 panel within the selected-Project canvas rather than adding another page gutter.

@@ -1409,3 +1409,16 @@ admitted identities have exact-owned cleanup in the existing smoke teardown.
 Existing migrations must be applied first; the launcher never migrates implicitly.
 `tests/local/project-creation-ui.ts` retains its starter/theme/reflow matrix with
 updated direct-empty-entry assertions; those HTTP fixtures are presentation proof.
+
+Task 365's `new-project-page.test.tsx` uses the real route tree and scoped Query
+owner to cover direct destination, private handoff lifetime/StrictMode, known
+post-commit routing rejection/cancellation, delayed old-account response fencing
+and authorized/forbidden/malformed legacy bookmarks. Its Router seam affects only
+navigation, never the create semantics. With `dev:local` running,
+`test:dashboard:local --creation-destination` uses real human login and
+BFF/Platform/PostgreSQL creation, asserting one exact create request, canonical
+Project URL, heading focus/live acknowledgement, clipboard/private history/storage
+boundaries, same-Project tabs/revalidation, refresh/legacy/Back/Forward and 320px
+reflow without compute mutations. The fixture cleans its exact owned identities,
+Workspace and Project. HTTP-fixture creation UI proof remains separately labelled;
+it does not establish backend admission.

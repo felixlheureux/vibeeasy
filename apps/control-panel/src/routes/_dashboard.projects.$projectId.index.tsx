@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
 import { LiveApp } from "@/features/deployments/components/live-app";
+import { ProjectHandoff } from "@/features/project-creation/project-handoff";
 import { WorkingApp } from "@/features/projects/components/working-app";
 import { useAccountScope } from "@/lib/query/scope";
 
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_dashboard/projects/$projectId/")({
     const scope = useAccountScope();
     return (
       <section aria-label="Your app" className="min-w-0 space-y-6">
+        <ProjectHandoff projectId={projectId} />
         <h2 className="text-xl font-semibold">Your app</h2>
         <nav aria-label="App versions" className="flex flex-wrap gap-2">
           {(["working", "live"] as const).map((version) => (

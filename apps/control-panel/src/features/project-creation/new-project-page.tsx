@@ -5,8 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  asProjectId,
   ControlPanelCreateProjectInputSchema,
   type ProjectCreationTemplateKey,
   ProjectNameSchema,
@@ -37,7 +38,8 @@ import { ReadError } from "../projects/components/read-error";
 import { isEmptyAccount, projectsQuery } from "../projects/queries";
 import { createProject } from "./api";
 import { ProjectContext, StarterChoices } from "./creation-presentation";
-import { ProjectHandoff, RefreshedProjectHandoff } from "./project-handoff";
+import { useProjectHandoff } from "./handoff-scope";
+import { LegacyProjectHandoff } from "./project-handoff";
 import { creationCatalogQuery } from "./queries";
 
 const creationWidth = "mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 lg:px-6";
@@ -57,8 +59,8 @@ export function NewProjectPage({
   projectId?: string | undefined;
 }) {
   const navigate = useNavigate();
-  const [handoffIdea, setHandoffIdea] = useState<string>();
-  const [starterName, setStarterName] = useState<string>();
+  const router = useRouter();
+  const handoff = useProjectHandoff();
   const scope = useAccountScope();
   const client = useQueryClient();
   const accountOptions = projectsQuery(scope.accountScope, "", true);
@@ -87,7 +89,10 @@ export function NewProjectPage({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [inspectOnly, setInspectOnly] = useState(false);
   const [existing, setExisting] = useState<ProjectResource | null>(null);
-  const [created, setCreated] = useState<ProjectResource | null>(null);
+  const [created, setCreated] = useState<Pick<
+    ProjectResource,
+    "id" | "name"
+  > | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
     if (previousStep.current !== step) heading.current?.focus();
@@ -164,15 +169,34 @@ export function NewProjectPage({
         void client.invalidateQueries({
           queryKey: queryKeys.projectsLists(scope.accountScope),
         });
-        setHandoffIdea(value.idea);
-        setStarterName(selected.name);
-        setCreated(result);
-        void navigate({
-          to: "/projects/new",
-          search: { project_id: result.id },
-          replace: true,
+        setCreated({ id: result.id, name: result.name });
+        handoff.publish({
+          projectId: asProjectId(result.id),
+          idea: value.idea,
         });
         form.resetField("idea");
+        // The mutation is committed. Navigation must never re-enter create recovery.
+        try {
+          await navigate({
+            to: "/projects/$projectId",
+            params: { projectId: result.id },
+            search: {},
+            replace: true,
+          });
+          // A blocked navigation can resolve without committing the destination.
+          if (
+            scope.isCurrent() &&
+            router.state.location.pathname === "/projects/new"
+          )
+            setFeedback(
+              "Your Project was created, but could not be opened. Use the link to continue.",
+            );
+        } catch {
+          if (scope.isCurrent())
+            setFeedback(
+              "Your Project was created, but could not be opened. Use the link to continue.",
+            );
+        }
       } catch (error) {
         if (request.signal.aborted || !scope.isCurrent()) return;
         if (
@@ -258,13 +282,22 @@ export function NewProjectPage({
 
   if (created)
     return (
-      <ProjectHandoff
-        project={created}
-        starter={starterName}
-        idea={handoffIdea}
-      />
+      <section className={creationWidth}>
+        <h1 className="text-2xl font-semibold">Project created</h1>
+        <p role={feedback ? "alert" : "status"}>
+          {feedback ?? "Opening your Project…"}
+        </p>
+        <Link
+          to="/projects/$projectId"
+          params={{ projectId: created.id }}
+          search={{}}
+          className="underline"
+        >
+          Open {created.name}
+        </Link>
+      </section>
     );
-  if (projectId) return <RefreshedProjectHandoff projectId={projectId} />;
+  if (projectId) return <LegacyProjectHandoff projectId={projectId} />;
   if (catalog.isPending || catalog.isError || !catalog.data.templates.length)
     return (
       <section className={creationWidth}>

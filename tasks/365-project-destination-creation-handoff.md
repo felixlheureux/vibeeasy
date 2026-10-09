@@ -1,6 +1,6 @@
 # Task 365 — Land Confirmed Creation in the Project, Not a Receipt Interstitial
 
-**Status:** Queued
+**Status:** Complete — 2026-10-09
 **Priority:** P0
 **Parent:** [360](360-first-project-experience-plan.md).
 **Depends on:** 363–364 and the current scoped Project routing/query contract.
@@ -97,12 +97,12 @@ Real local browser/BFF creation is required; it is PostgreSQL-only creation and 
 
 ## Acceptance criteria
 
-- [ ] confirmed creation lands directly in its canonical Project with concise confirmation/current useful handoff;
-- [ ] navigation failure, back/refresh and legacy bookmarks never repeat create or manufacture success;
-- [ ] optional idea crosses only the scoped memory boundary, survives legitimate same-session interaction and clears safely;
-- [ ] unknown outcome and account/cancellation fencing retain their actual existing semantics;
-- [ ] real local journey, privacy/StrictMode/lifecycle and no-extra-effect tests pass;
-- [ ] obsolete interstitial code, documentation, focused/final validation and residues are reconciled.
+- [x] confirmed creation lands directly in its canonical Project with concise confirmation/current useful handoff;
+- [x] navigation failure, back/refresh and legacy bookmarks never repeat create or manufacture success;
+- [x] optional idea crosses only the scoped memory boundary, survives legitimate same-session interaction and clears safely;
+- [x] unknown outcome and account/cancellation fencing retain their actual existing semantics;
+- [x] real local journey, privacy/StrictMode/lifecycle and no-extra-effect tests pass;
+- [x] obsolete interstitial code, documentation, focused/final validation and residues are reconciled.
 
 ## Stop / completion report
 
@@ -117,3 +117,101 @@ No duplicate create / provider effects / storage leakage:
 Docs and final gates:
 Debug residues removed / retained with owner / unresolved:
 ```
+
+## Implementation notes — 2026-10-09
+
+Authoritative path: existing dashboard create mutation → scoped Project Query →
+typed Project route. PostgreSQL remains product truth; no provider/backend change.
+The SessionView account boundary spans sibling routes; an account-keyed provider
+holds one Project ID/idea record only in React memory. Account teardown, unrelated
+navigation and explicit clear end it; same-Project tabs and rerenders preserve it.
+Docs impact: control-panel-frontend.md + first-project-experience.md + design-system.md + testing.md.
+
+Research: current official TanStack navigation docs and React state identity docs
+checked against installed Router 1.170.41 source/types. `state` is history API state,
+so private text cannot use it. Navigation returns a commit Promise; a resolved
+Promise alone is insufficient to establish destination when blocked. Mutation
+success is recorded first, and routing failure has a known-Project link.
+https://tanstack.com/router/latest/docs/framework/react/guide/navigation/
+https://react.dev/learn/preserving-and-resetting-state
+
+Focused diagnosis: first typecheck found DTO ID is an unbranded string; publish now
+uses canonical asProjectId. First unchanged component run correctly exposed old
+interstitial assertions and missing destination workspace observation fixtures.
+Update those to prove the new URL/announcement and honest read-only cold state.
+No timeout/runner changes or provider effects.
+
+Before acceptance builds/browser/full gate: focused lifecycle and negative tests
+now cover committed/cancelled/rejected navigation, StrictMode, refresh, authorized
+legacy selectors, malformed/forbidden bookmarks and delayed account replacement.
+Question: do compiled UI focus/privacy and actual BFF/PostgreSQL creation retain
+these invariants, and do all deterministic owners still pass? Component tests
+cannot establish browser history/clipboard or real DB admission. Scope: existing
+local smoke `--creation-destination`, normal dashboard build and one fresh full
+gate after clean candidate. No cloud/provider journey or deploy; local owned
+admitted identities/Workspace/Project cleanup uses the fixture's exact IDs.
+Local dev processes are owned by this run and stopped afterwards; scratch logs
+and synthetic screenshots are reviewed then removed. PostgreSQL is pre-existing
+and remains running. No reset or external resource is needed.
+
+Focused results: all 28 destination tests passed after replacing early-history
+cleanup with committed route matches. Pinned Router source showed its default
+matchRoute can observe the prior resolved location while history already changes;
+that mismatch cleared the record and focused main too early. Both lifetime and
+navigation focus now observe committed matches. Real-local creation/browser proof
+passed and exact fixture teardown completed. Reviewed the synthetic 320px capture:
+one Project identity, concise acknowledgement, escaped private prompt and reachable
+copy/Guide, no overflow. Full prompt/resting workspace remain deliberately present
+until 366–367 own concise setup/stage-specific composition.
+
+The first full UI owner run found three stale broad preview assertions: a page-wide
+Copy/Share prohibition now included the legitimate assistant prompt, and Guide
+selection became ambiguous. The security invariant belongs to Working/preview;
+assertions now scope to that real region and the global navigation respectively.
+Raw signed capability exclusion, automatic capability counts and cancellation
+assertions are retained. No preview code, timeout or provider behavior changed.
+
+Clean-candidate focused acceptance: control-panel owner passed 230/230 tests,
+typecheck/build and dedicated docs/architecture/Biome checks passed. Final real
+local BFF/PostgreSQL creation journey passed again with exact fixture teardown;
+retained HTTP-fixture Chromium UI matrix passed all four starters × desktop/375px/
+320px × light/dark. Both browser processes closed normally. Query/mutation cache,
+Router history, request payload and browser storage exclude synthetic private text;
+no create replay or compute mutation occurred. Account/other-Project replacement
+regressions also passed. Unchanged bundler chunk-size/binding warnings remain.
+
+Before fresh full gate: all changed behavioral owners are green, browser fixtures
+have settled and local services will be stopped. The question is repository-wide
+regression on this final candidate; cheaper focused checks cannot establish all
+required deterministic owners. Execute `corepack pnpm check --force --summarize`
+once, no provider/cloud acceptance or deployment. Debug probes/bypasses were never
+added; owned scratch captures/logs are removed after preserving the above bounded
+first-failure record. Normal ignored build/Turbo/Wrangler outputs are workflow-owned.
+
+Final acceptance: fresh `corepack pnpm check --force --summarize` passed 32/32
+tasks, zero cached, in 3m5.713s (1,890 tests including control-panel 230/230).
+The post-cleanup focused pair passed 68/68. All task-required local test, type,
+build, docs and architecture scopes passed; no failed/skipped required gate remains.
+No cloud suite/deployment/reset was required or run.
+
+Success/legacy mapping: committed create → canonical typed Project replacement;
+legacy canonical selector → authorized Query → replacement or safe error, without
+receipt/idea/create replay. Unknown create remains inspection-only. Rejected or
+cancelled navigation after known commit offers the actual Project link.
+Transient ownership: one account-keyed React record, canonical Project ID plus
+private idea only; committed match lifetime, idempotent reads, no duplicate product
+metadata. Same-Project interaction survives; unrelated/account/logout/reload ends
+it. Existing Query, Form, clipboard and preview semantics are preserved.
+Docs impact: updated frontend, first-Project experience, design-system and testing
+for direct destination, private lifetime, committed focus and local proof.
+Research: official Router navigation/React state identity and pinned Router
+1.170.41 source/types verified; history state never carries private text.
+Debug residues: removed all owned scratch logs/captures and the exact local launcher
+log directory after redacted findings above. Owned browsers/fixtures/dev services
+settled and closed; pre-existing PostgreSQL remains running. Normal ignored build
+outputs, Turbo run summaries and default Wrangler logs are intentionally retained
+as workflow-owned outputs. No probes, bypasses, configuration overrides or
+unresolved owned resources remain. Worktree/diff audit contains only intentional
+product/test/docs changes.
+
+Next executable: **366**.

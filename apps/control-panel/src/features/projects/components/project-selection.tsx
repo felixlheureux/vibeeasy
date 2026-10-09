@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { useProjectHandoff } from "@/features/project-creation/handoff-scope";
 import { ApiFailure, HttpFailure } from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
 import { projectQuery } from "../queries";
@@ -19,6 +20,7 @@ export function ProjectSelection({
   children: ReactNode;
 }) {
   const scope = useAccountScope();
+  const handoff = useProjectHandoff().read(projectId);
   const result = useQuery(projectQuery(scope.accountScope, projectId));
   const errorStatus =
     result.error instanceof ApiFailure
@@ -47,7 +49,11 @@ export function ProjectSelection({
             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
               <div className="min-w-0 w-full flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="min-w-0 [overflow-wrap:anywhere] text-2xl font-semibold">
+                  <h1
+                    data-creation-focus={handoff ? "" : undefined}
+                    tabIndex={handoff ? -1 : undefined}
+                    className="min-w-0 [overflow-wrap:anywhere] text-2xl font-semibold"
+                  >
                     {result.data.name}
                   </h1>
                   <StatusBadge

@@ -1,7 +1,7 @@
 # Task 360 — First Project to First Agent Session
 
 **Type:** Parent plan; do not assign as one implementation task.
-**Status:** In progress — 361–364 complete; 365–368 remain, after Task 359.
+**Status:** In progress — 361–365 complete; 366–368 remain, after Task 359.
 **Priority:** P0 within the post-359 UX workstream.
 **Baseline:** `531931640eac7dcba79c7146e6b80c9fffad5408`; 353 complete, remaining design-system work separate.
 **First executable:** [361](361-first-project-flow-and-rendered-design-review.md).

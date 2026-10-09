@@ -18,7 +18,7 @@ The content region supplies one main landmark and skip target on a centered card
 
 Project surfaces reuse the dashboard-local `components/shell/content.tsx` static
 content/panel variants and `SectionHeader`. The collection has one heading/action
-row above its responsive toolbar and real table. Creation and its handoff share
+row above its responsive toolbar and real table. Creation uses
 one centered form width for both choices and initial catalog states. The selected
 Project route owns its wide page gutter once; database settings use a bounded
 panel inside it. Working/Live stay flat and wide; production summary and release
@@ -142,17 +142,26 @@ acknowledgements lock creation until explicit authoritative name search. A compl
 empty search permits an explicit retry; a match offers inspection of the existing
 Project without claiming creation success, and incomplete/failed searches remain
 unknown. Route/account teardown discards the form and fences late results. Confirmed
-server success displays Project identity, selected starter, Database state and an
-assistant handoff with Copy prompt, Open Project and Guide. One typed builder owns
-both handoff and compatible Guide/start copy. Idea stays verbatim in transient
-component state and is discarded on teardown. Only the canonical Project ID enters
-`/projects/new?project_id=…`; refresh reads the authorized durable Project and builds
-the generic prompt, without replaying creation. Selected starter copy is transient;
-refresh lets the assistant inspect the current starter instead of guessing it.
+server success seeds the existing account-scoped Project Query and replaces creation
+with `/projects/<canonical id>`. The Project overview carries a concise announced
+confirmation and the existing assistant prompt/Guide action without a receipt or
+extra Open Project click. Post-commit routing failures offer a typed link to the
+known Project and never unlock another create request.
+One typed builder owns destination and compatible Guide/start copy. A small React
+provider beneath verified, account-keyed SessionView and above sibling routes holds
+at most one canonical Project ID/idea record; Query owns all product data. Committed
+Router matches own its contiguous same-Project lifetime, including tabs, theme
+changes and revalidation. Unrelated navigation, account/logout teardown, explicit
+clear or document reload discard it. Reads are idempotent under StrictMode. No idea
+enters Query/mutation data, history state, URLs, storage, telemetry or the backend.
+Refresh/deep links use authorized identity and a generic prompt, with no invented
+success announcement. Legacy `/projects/new?project_id=…` validates the canonical ID,
+reads the authorized Project and redirects with replacement; malformed/forbidden
+selectors remain safe errors and never reopen creation or recover private text.
 
 ## Guide and assistant setup
 
-The authenticated shell keeps Guide discoverable on every Project page. New Project links to dashboard creation from populated Projects views. A verified empty default landing enters creation directly, with Guide/account utilities still available. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The dedicated Guide owns ongoing assistant setup and the existing-Project handoff recipe; creation retains its current form and handoff. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
+The authenticated shell keeps Guide discoverable on every Project page. New Project links to dashboard creation from populated Projects views. A verified empty default landing enters creation directly, with Guide/account utilities still available. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The dedicated Guide owns ongoing assistant setup and the existing-Project handoff recipe; creation leads directly to the Project with its current assistant handoff. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
 
 `features/getting-started/guides.ts` owns client-specific steps, documented availability, official source links and review dates. Verify official sources when updating this content; documented client capability is distinct from observed VibeEasy interoperability. Explain unavailable account/surface choices and offer another guide. Show the connection URL only after selecting a client; technical explanation and conceptual help use native disclosures. Copy actions handle failure inline and copy plain text only. Goal-oriented prompt recipes follow the shared [conversational playbook](agent-interface.md#conversational-start-save-and-handoff); connection is not creation intent, dashboard login is not assistant authorization, and preview, saved development and publication remain distinct.
 
@@ -390,8 +399,8 @@ enters the existing dashboard creation form directly. Search/filter emptiness an
 failed reads remain distinct. Guide retains assistant setup, recurring prompts
 and Working/Live guidance. Choosing/copying instructions does not establish a
 connection or development history. Dashboard Project creation is human-owned;
-agents select and develop existing Projects. Confirmed creation still shows the
-current handoff until the separately queued destination change.
+agents select and develop existing Projects. Confirmed creation opens the canonical Project directly with its assistant
+handoff and concise announced acknowledgement.
 
 Projects uses the shell title with concise feature context, a dominant search filter and secondary archive/refresh controls. Initial loading preserves table geometry with decorative skeletons and one status announcement; background refresh retains real rows and does not move focus. Search-empty and active-only-empty offer filter recovery; failed reads never render account onboarding. The loaded count describes retrieved rows, not an account total. The semantic table retains server order, real Project links and a keyboard-scrollable region on narrow screens.
 

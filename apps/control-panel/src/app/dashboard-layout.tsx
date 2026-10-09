@@ -1,4 +1,9 @@
-import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
+import {
+  Link,
+  useLocation,
+  useMatches,
+  useMatchRoute,
+} from "@tanstack/react-router";
 import { BookOpenIcon, FolderOpenIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Brand } from "@/components/brand";
@@ -11,12 +16,17 @@ import {
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 
 function NavigationEffects() {
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const pathname = useMatches({
+    select: (matches) => matches.at(-1)?.pathname,
+  });
   const previous = useRef(pathname);
   useEffect(() => {
     if (previous.current === pathname) return;
     previous.current = pathname;
-    document.getElementById("main")?.focus();
+    const destination =
+      document.querySelector<HTMLElement>("[data-creation-focus]") ??
+      document.getElementById("main");
+    destination?.focus();
   }, [pathname]);
   return null;
 }

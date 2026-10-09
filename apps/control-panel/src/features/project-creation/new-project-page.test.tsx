@@ -16,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import { newId } from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { StrictMode } from "react";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 import { queryKeys } from "@/lib/query/keys";
@@ -35,6 +36,10 @@ const project = {
 const server = setupServer(
   http.get("/api/identity", () =>
     HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
+  ),
+  http.get(`/api/projects/${project.id}`, () => HttpResponse.json(project)),
+  http.get("/api/projects/:id/workspace", () =>
+    HttpResponse.json({ workspace: { status: "cold" } }),
   ),
   http.get("/api/account", () =>
     HttpResponse.json({ email: "human@example.com" }),
@@ -149,8 +154,9 @@ it("rejects an invalid name without a request, then sends once by Enter without 
     ).disabled,
   ).toBe(true);
   release();
-  await screen.findByRole("heading", { name: "Project created" });
-  expect(window.location.search).toContain(project.id);
+  await screen.findByText("Project created. Continue with your assistant.");
+  expect(window.location.pathname).toBe(`/projects/${project.id}`);
+  expect(window.location.search).toBe("");
   expect(window.localStorage.length).toBe(0);
   expect(window.sessionStorage.length).toBe(0);
 });
@@ -177,7 +183,7 @@ it.each(["Basic", "Website", "Game"])(
     await userEvent.click(
       screen.getByRole("button", { name: "Create Project" }),
     );
-    await screen.findByRole("heading", { name: "Project created" });
+    await screen.findByText("Project created. Continue with your assistant.");
     expect(body).toEqual({
       name: "My Project",
       template: starter.toLowerCase(),
@@ -322,7 +328,7 @@ it("submits a source-only Project when optional Database stays off", async () =>
   open();
   await choose("Basic");
   await userEvent.click(screen.getByRole("button", { name: "Create Project" }));
-  await screen.findByRole("heading", { name: "Project created" });
+  await screen.findByText("Project created. Continue with your assistant.");
   expect(body).toEqual({
     name: "My Project",
     template: "basic",
@@ -438,13 +444,11 @@ it("hands off exact transient idea, accessible copy feedback and navigation; ref
   open();
   await choose("App", "My Project", "<script>raw idea</script>");
   await user.click(screen.getByRole("button", { name: "Create Project" }));
-  const heading = await screen.findByRole("heading", {
-    name: "Project created",
-  });
+  await screen.findByText("Project created. Continue with your assistant.");
+  const heading = await screen.findByRole("heading", { name: project.name });
   expect(document.activeElement).toBe(heading);
-  expect(
-    screen.getByRole("link", { name: "Open Project" }).getAttribute("href"),
-  ).toBe(`/projects/${project.id}`);
+  expect(window.location.pathname).toBe(`/projects/${project.id}`);
+  expect(screen.queryByRole("link", { name: "Open Project" })).toBeNull();
   expect(
     screen
       .getAllByRole("link", { name: "Guide", exact: true })
@@ -464,7 +468,11 @@ it("hands off exact transient idea, accessible copy feedback and navigation; ref
   expect(window.location.search).not.toMatch(/idea|script/);
   cleanup();
   render(<App />);
-  await screen.findByRole("heading", { name: "Project created" });
+  await screen.findByRole("heading", { name: project.name });
+  await screen.findByRole("button", { name: "Copy prompt" });
+  expect(
+    screen.queryByText("Project created. Continue with your assistant."),
+  ).toBeNull();
   expect(screen.queryByText(/raw idea/)).toBeNull();
   await user.click(screen.getByRole("button", { name: "Copy prompt" }));
   expect(clipboard).toHaveBeenLastCalledWith(
@@ -657,3 +665,253 @@ it("rejects an over-limit idea before review and sends no creation request", asy
   expect(screen.queryByRole("button", { name: "Create Project" })).toBeNull();
   expect(writes).toBe(0);
 });
+
+function openScoped(path = "/projects/new", strict = false) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  const tree = (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+  render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+  return { client, router };
+}
+
+it.each(["rejected", "cancelled"])(
+  "keeps a known committed Project after %s navigation, never retrying create",
+  async (failure) => {
+    let writes = 0;
+    server.use(
+      http.post("/api/projects", () => {
+        writes++;
+        return HttpResponse.json(project);
+      }),
+    );
+    const { router, client } = openScoped();
+    await choose("App", "My Project", "Private route failure idea");
+    const navigate = vi.spyOn(router, "navigate");
+    if (failure === "rejected")
+      navigate.mockRejectedValueOnce(new Error("route failed"));
+    else navigate.mockResolvedValueOnce();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create Project" }),
+    );
+    await screen.findByText(
+      /Your Project was created, but could not be opened/,
+    );
+    expect(screen.queryByRole("button", { name: "Create Project" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check Projects" })).toBeNull();
+    expect(writes).toBe(1);
+    await userEvent.click(
+      screen.getByRole("link", { name: "Open My Project" }),
+    );
+    await screen.findByText(/I want to build Private route failure idea/);
+    expect(router.state.location.pathname).toBe(`/projects/${project.id}`);
+    expect(writes).toBe(1);
+    cleanup();
+    client.clear();
+  },
+);
+
+it("preserves idempotent StrictMode reads through Project revalidation and tabs, then clears on exit", async () => {
+  let writes = 0;
+  server.use(
+    http.post("/api/projects", () => {
+      writes++;
+      return HttpResponse.json(project);
+    }),
+    http.get(`/api/projects/${project.id}/production`, () =>
+      HttpResponse.json({ current: null, desired: null, latest: null }),
+    ),
+  );
+  const { router, client } = openScoped("/projects/new", true);
+  const idea = "Synthetic strictly private idea";
+  await choose("App", "My Project", idea);
+  await userEvent.click(screen.getByRole("button", { name: "Create Project" }));
+  await screen.findByText(new RegExp(idea));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Refresh Project" }),
+  );
+  await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+  await screen.findByText(new RegExp(idea));
+  await act(async () => {
+    await router.invalidate();
+  });
+  expect(screen.getByText(new RegExp(idea))).toBeTruthy();
+  expect(
+    JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+    ),
+  ).not.toContain(idea);
+  expect(
+    JSON.stringify(
+      client
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => mutation.state.variables),
+    ),
+  ).not.toContain(idea);
+  expect(JSON.stringify(router.state.location)).not.toContain(idea);
+  await act(async () => {
+    await router.navigate({ to: "/guide" });
+  });
+  await screen.findByRole("heading", { name: "Guide", exact: true });
+  await act(async () => {
+    await router.navigate({
+      to: "/projects/$projectId",
+      params: { projectId: project.id },
+      search: {},
+    });
+  });
+  await screen.findByRole("button", { name: "Copy prompt" });
+  expect(screen.queryByText(new RegExp(idea))).toBeNull();
+  expect(
+    screen.queryByText("Project created. Continue with your assistant."),
+  ).toBeNull();
+  expect(writes).toBe(1);
+  cleanup();
+  client.clear();
+});
+
+it("discards a delayed old-account success before cache or destination publication", async () => {
+  let release = () => {};
+  let received = false;
+  let accountScope = "a".repeat(64);
+  server.use(
+    http.get("/api/identity", () =>
+      HttpResponse.json({ authenticated: true, accountScope }),
+    ),
+    http.post("/api/projects", async () => {
+      received = true;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return HttpResponse.json(project);
+    }),
+  );
+  const { router, client } = openScoped();
+  await choose("App", "My Project", "Old account idea");
+  await userEvent.click(screen.getByRole("button", { name: "Create Project" }));
+  await waitFor(() => expect(received).toBe(true));
+  accountScope = "b".repeat(64);
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: queryKeys.identity() });
+  });
+  await screen.findByRole("radio", { name: "App", exact: true });
+  await act(async () => {
+    release();
+  });
+  expect(router.state.location.pathname).toBe("/projects/new");
+  expect(
+    client.getQueryData(queryKeys.project("a".repeat(64), project.id)),
+  ).toBeUndefined();
+  expect(
+    client.getQueryData(queryKeys.project(accountScope, project.id)),
+  ).toBeUndefined();
+  expect(screen.queryByText(/Old account idea/)).toBeNull();
+  cleanup();
+  client.clear();
+});
+
+it.each(["authorized", "forbidden", "malformed"])(
+  "resolves %s legacy bookmarks without creation or a success receipt",
+  async (state) => {
+    let writes = 0,
+      reads = 0;
+    server.use(
+      http.post("/api/projects", () => {
+        writes++;
+        return HttpResponse.json(project);
+      }),
+      http.get(`/api/projects/${project.id}`, () => {
+        reads++;
+        return state === "forbidden"
+          ? HttpResponse.json({}, { status: 403 })
+          : HttpResponse.json(project);
+      }),
+    );
+    const { router, client } = openScoped(
+      `/projects/new?project_id=${state === "malformed" ? "prj_invalid" : project.id}`,
+    );
+    if (state === "authorized") {
+      await screen.findByRole("heading", { name: project.name });
+      expect(router.state.location.pathname).toBe(`/projects/${project.id}`);
+      expect(router.state.location.search).toEqual({});
+      await screen.findByRole("button", { name: "Copy prompt" });
+      expect(
+        screen.queryByText("Project created. Continue with your assistant."),
+      ).toBeNull();
+    } else await screen.findByRole("alert");
+    expect(writes).toBe(0);
+    expect(reads).toBe(state === "malformed" ? 0 : 1);
+    expect(screen.queryByRole("button", { name: "Create Project" })).toBeNull();
+    cleanup();
+    client.clear();
+  },
+);
+
+it.each(["Project", "account"])(
+  "ends a confirmed handoff on %s replacement even when returning to the original identity",
+  async (replacement) => {
+    const otherId = newId("project");
+    let accountScope = "a".repeat(64);
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({ authenticated: true, accountScope }),
+      ),
+      http.post("/api/projects", () => HttpResponse.json(project)),
+      http.get(`/api/projects/${otherId}`, () =>
+        HttpResponse.json({ ...project, id: otherId, name: "Another Project" }),
+      ),
+    );
+    const { router, client } = openScoped();
+    await choose("App", "My Project", "Never carry between identities");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create Project" }),
+    );
+    await screen.findByText(/Never carry between identities/);
+    if (replacement === "Project") {
+      await act(async () => {
+        await router.navigate({
+          to: "/projects/$projectId",
+          params: { projectId: otherId },
+          search: {},
+        });
+      });
+      await screen.findByRole("heading", { name: "Another Project" });
+      expect(screen.queryByText(/Never carry between identities/)).toBeNull();
+      await act(async () => {
+        await router.navigate({
+          to: "/projects/$projectId",
+          params: { projectId: project.id },
+          search: {},
+        });
+      });
+    } else {
+      for (const next of ["b".repeat(64), "a".repeat(64)]) {
+        accountScope = next;
+        await act(async () => {
+          await client.invalidateQueries({ queryKey: queryKeys.identity() });
+        });
+        await screen.findByRole("button", { name: "Copy prompt" });
+        expect(screen.queryByText(/Never carry between identities/)).toBeNull();
+      }
+    }
+    await screen.findByRole("button", { name: "Copy prompt" });
+    expect(screen.queryByText(/Never carry between identities/)).toBeNull();
+    expect(
+      screen.queryByText("Project created. Continue with your assistant."),
+    ).toBeNull();
+    cleanup();
+    client.clear();
+  },
+);
