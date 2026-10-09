@@ -2,11 +2,11 @@ export function LogoLoader({ label = "Loading…" }: { label?: string }) {
   return (
     <div role="status" aria-label={label}>
       <img
-        src="/vibeeasy-logo.webp"
+        src="/vibeeasy-icon.png"
         alt=""
-        width={192}
-        height={142}
-        className="logo-loader h-auto w-12"
+        width={256}
+        height={256}
+        className="logo-loader size-12 object-contain"
       />
       <span className="sr-only">{label}</span>
     </div>

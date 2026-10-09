@@ -152,12 +152,14 @@ function Reference() {
           <img
             src={
               new URL(
-                "../../../packages/ui/assets/vibeeasy-logo.webp",
+                "../public/vibeeasy-icon.png",
                 import.meta.url,
               ).href
             }
             alt=""
-            className="w-8"
+            width={256}
+            height={256}
+            className="size-8 object-contain"
           />
         </a>
       }

@@ -66,11 +66,11 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         <Brand />
       </span>
       <img
-        src="/vibeeasy-logo.webp"
+        src="/vibeeasy-icon.png"
         alt=""
-        width={192}
-        height={142}
-        className="hidden h-auto w-8 md:block"
+        width={256}
+        height={256}
+        className="hidden size-8 object-contain md:block"
       />
     </Link>
   );
