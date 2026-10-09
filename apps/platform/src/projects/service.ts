@@ -7,6 +7,9 @@ import {
   escapeLikePattern,
   formatProjectId,
   newUuidV7,
+  type ProjectCreationCatalog,
+  ProjectCreationCatalogSchema,
+  ProjectCreationTemplateKeySchema,
   type ProjectId,
   type ProjectInternalId,
   type ProjectResource,
@@ -16,13 +19,29 @@ import {
   type WorkspaceInternalId,
 } from "@vibeeasy/contracts";
 import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
-import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
+import { PROJECT_CREATION_PRESENTATION } from "./creation-catalog.js";
 import { normalizeProjectName } from "./name.js";
 import { templateSource } from "./templates/registry.js";
 
 export type Actor = Principal;
+
+// Internal application command; the dashboard transport contract belongs to Task 298.
+export type CreateProjectCommand = CreateProjectInput & {
+  database_enabled?: boolean;
+};
 
 /** Authoritative internal authorized project context; never exposed directly as a public wire DTO. */
 export interface AuthorizedProject {
@@ -139,9 +158,69 @@ export class ProjectsService {
     if (!member) throw new VibeEasyError("workspace.not_found");
   }
 
+  async creationCatalog(actor: Actor): Promise<ProjectCreationCatalog> {
+    const workspace = await resolveUserWorkspace(this.db, actor.userId);
+    if (!workspace) throw new VibeEasyError("workspace.not_found");
+    const keys = ProjectCreationTemplateKeySchema.options;
+    const rows = await this.db
+      .select({
+        key: schema.projectTemplates.key,
+        versionId: schema.projectTemplateVersions.id,
+        sourceRef: schema.projectTemplateVersions.sourceRef,
+        databaseDefault: schema.projectTemplateVersions.databaseEnabled,
+        databaseRequired: schema.projectTemplateVersions.databaseRequired,
+        accountsEnabled: schema.projectTemplateVersions.accountsEnabled,
+      })
+      .from(schema.projectTemplates)
+      .innerJoin(
+        schema.projectTemplateVersions,
+        and(
+          eq(
+            schema.projectTemplates.activeVersionId,
+            schema.projectTemplateVersions.id,
+          ),
+          eq(
+            schema.projectTemplates.key,
+            schema.projectTemplateVersions.templateKey,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.projectTemplates.createEnabled, true),
+          inArray(schema.projectTemplates.key, keys),
+        ),
+      )
+      .limit(keys.length);
+    return ProjectCreationCatalogSchema.parse({
+      templates: keys.flatMap((key) => {
+        const row = rows.find((entry) => entry.key === key);
+        if (!row) return [];
+        templateSource(row.versionId, row.sourceRef);
+        return [
+          {
+            key,
+            ...PROJECT_CREATION_PRESENTATION[key],
+            database: {
+              available: true,
+              required: row.databaseRequired,
+              default_enabled: row.databaseDefault,
+            },
+            accounts: {
+              available: row.accountsEnabled,
+              required: row.accountsEnabled,
+              default_enabled: row.accountsEnabled,
+              public_signup_default: row.accountsEnabled ? "open" : null,
+            },
+          },
+        ];
+      }),
+    });
+  }
+
   async create(
     actor: Actor,
-    input: CreateProjectInput,
+    input: CreateProjectCommand,
   ): Promise<ProjectResource> {
     const { name, slug } = normalizeProjectName(input.name);
     const workspace = await resolveUserWorkspace(this.db, actor.userId);
@@ -154,7 +233,17 @@ export class ProjectsService {
     }
 
     const templateKey = input.template ?? DEFAULT_PROJECT_TEMPLATE_KEY;
-    const requestHash = await fingerprint({ workspaceId, name, templateKey });
+    if (
+      input.database_enabled !== undefined &&
+      typeof input.database_enabled !== "boolean"
+    )
+      throw new VibeEasyError("request.validation_failed");
+    const requestHash = await fingerprint({
+      workspaceId,
+      name,
+      templateKey,
+      databaseEnabled: input.database_enabled,
+    });
     const scope = key
       ? and(
           eq(schema.idempotencyKeys.workspaceId, workspaceId),
@@ -170,6 +259,7 @@ export class ProjectsService {
       name,
       slug,
       templateKey,
+      databaseSelection: input.database_enabled,
       key,
       requestHash,
       scope,
@@ -192,6 +282,7 @@ export class ProjectsService {
     name,
     slug,
     templateKey,
+    databaseSelection,
     key,
     requestHash,
     scope,
@@ -201,6 +292,7 @@ export class ProjectsService {
     name: string;
     slug: string;
     templateKey: string;
+    databaseSelection: boolean | undefined;
     key: string | undefined;
     requestHash: string;
     scope: SQL | undefined;
@@ -286,6 +378,8 @@ export class ProjectsService {
                     schema.projectTemplateVersions.databaseEnabled,
                   accountsEnabled:
                     schema.projectTemplateVersions.accountsEnabled,
+                  databaseRequired:
+                    schema.projectTemplateVersions.databaseRequired,
                 })
                 .from(schema.projectTemplates)
                 .innerJoin(
@@ -295,12 +389,21 @@ export class ProjectsService {
                     schema.projectTemplateVersions.id,
                   ),
                 )
-                .where(eq(schema.projectTemplates.key, templateKey))
+                .where(
+                  and(
+                    eq(schema.projectTemplates.key, templateKey),
+                    eq(schema.projectTemplates.createEnabled, true),
+                  ),
+                )
                 .limit(1);
           if (priorProject && selectedVersion?.templateKey !== templateKey)
             throw new VibeEasyError("project.slug_conflict");
           if (!selectedVersion || selectedVersion.templateKey !== templateKey)
             throw new VibeEasyError("request.validation_failed");
+          if (databaseSelection === false && selectedVersion.databaseRequired)
+            throw new VibeEasyError("request.validation_failed");
+          const databaseEnabled =
+            databaseSelection ?? selectedVersion.databaseEnabled;
           if (!priorProject)
             templateSource(selectedVersion.id, selectedVersion.sourceRef);
           if (!priorProject) {
@@ -330,11 +433,9 @@ export class ProjectsService {
                   name,
                   slug,
                   templateVersionId: selectedVersion.id,
-                  databaseEnabled: selectedVersion.databaseEnabled,
+                  databaseEnabled,
                   accountsEnabled: selectedVersion.accountsEnabled,
-                  databaseEnabledAt: selectedVersion.databaseEnabled
-                    ? new Date()
-                    : null,
+                  databaseEnabledAt: databaseEnabled ? new Date() : null,
                 })
                 .onConflictDoNothing({
                   target: [schema.projects.workspaceId, schema.projects.slug],

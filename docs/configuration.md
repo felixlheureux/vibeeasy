@@ -583,3 +583,11 @@ fails verification or remains unknown during receipt inspection; it never silent
 relabels old bytes or permits execution replay. No schema migration or additional
 build identity is introduced: the existing immutable JSON descriptor owns this
 provenance. Historical descriptors without the coordinate fail closed.
+
+## Project creation catalog bounds
+
+`@vibeeasy/contracts` owns the fixed beta catalog wire bounds: four starters, bounded
+presentation strings and at most one approved coming-later hint per starter.
+The service queries only those four presentation keys with a database LIMIT before
+collection. PostgreSQL owns creation eligibility and immutable database default/required
+policy; these are durable product policy, not RuntimeConfig or environment settings.

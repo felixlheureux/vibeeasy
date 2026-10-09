@@ -66,9 +66,11 @@ export class OptionalDatabaseFixture {
     );
     this.attempted = true;
     await this.release.db.transaction(async (tx) => {
-      await tx
-        .insert(schema.projectTemplates)
-        .values({ key: this.key, createdAt: this.createdAt });
+      await tx.insert(schema.projectTemplates).values({
+        key: this.key,
+        createEnabled: true,
+        createdAt: this.createdAt,
+      });
       await tx.insert(schema.projectTemplateVersions).values({
         id: SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
         templateKey: this.key,

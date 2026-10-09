@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { newUuidV7 } from "@vibeeasy/contracts";
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -77,12 +77,36 @@ it("retires Starter only after active and archived ownership is removed, preserv
         ],
       );
     }
-    const surviving = await new ProjectsService(db).create(actor, {
+    // Historical rows must be seeded against their actual schema, rather than
+    // invoking current admission (which requires later creation-policy columns).
+    const survivingId = newUuidV7();
+    await db.insert(schema.projects).values({
+      id: survivingId,
+      workspaceId,
       name: "Surviving App",
+      slug: "surviving-app",
+      templateVersionId: APP_VERSION_ID,
+      databaseEnabled: true,
+      accountsEnabled: true,
+      databaseEnabledAt: new Date(),
     });
-    const before = await db.query.projectTemplateVersions.findMany({
-      where: eq(schema.projectTemplateVersions.templateKey, "app"),
-    });
+    const surviving = await new ProjectsService(db).get(
+      actor,
+      formatProjectId(survivingId),
+    );
+    const sourceColumns = {
+      id: schema.projectTemplateVersions.id,
+      templateKey: schema.projectTemplateVersions.templateKey,
+      version: schema.projectTemplateVersions.version,
+      sourceRef: schema.projectTemplateVersions.sourceRef,
+      databaseEnabled: schema.projectTemplateVersions.databaseEnabled,
+      accountsEnabled: schema.projectTemplateVersions.accountsEnabled,
+      createdAt: schema.projectTemplateVersions.createdAt,
+    };
+    const before = await db
+      .select(sourceColumns)
+      .from(schema.projectTemplateVersions)
+      .where(eq(schema.projectTemplateVersions.templateKey, "app"));
     for (const id of oldIds) {
       await expect(migrate(db, { migrationsFolder: folder })).rejects.toThrow(
         /Starter retirement requires zero Project references/,
@@ -115,10 +139,18 @@ it("retires Starter only after active and archived ownership is removed, preserv
         .sort(),
     ).toEqual(["app", "basic", "game", "website"]);
     expect(
-      await db.query.projectTemplateVersions.findMany({
-        where: eq(schema.projectTemplateVersions.templateKey, "app"),
-      }),
+      await db
+        .select(sourceColumns)
+        .from(schema.projectTemplateVersions)
+        .where(eq(schema.projectTemplateVersions.templateKey, "app")),
     ).toEqual(before);
+    expect(
+      (
+        await db.query.projectTemplateVersions.findFirst({
+          where: eq(schema.projectTemplateVersions.id, APP_VERSION_ID),
+        })
+      )?.databaseRequired,
+    ).toBe(true);
     expect(await new ProjectsService(db).get(actor, surviving.id)).toEqual(
       surviving,
     );

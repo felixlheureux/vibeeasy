@@ -105,7 +105,17 @@ it("backfills old Projects false and copies immutable Accounts capability only o
         (row) => row.accountsEnabled,
       ),
     ).toEqual([false, false]);
-    const retained = await db.select().from(schema.projectTemplateVersions);
+    const retained = await db
+      .select({
+        id: schema.projectTemplateVersions.id,
+        templateKey: schema.projectTemplateVersions.templateKey,
+        version: schema.projectTemplateVersions.version,
+        databaseEnabled: schema.projectTemplateVersions.databaseEnabled,
+        accountsEnabled: schema.projectTemplateVersions.accountsEnabled,
+        sourceRef: schema.projectTemplateVersions.sourceRef,
+        createdAt: schema.projectTemplateVersions.createdAt,
+      })
+      .from(schema.projectTemplateVersions);
     expect(
       retained
         .map((row) => [row.templateKey, row.version, row.accountsEnabled])
@@ -127,7 +137,10 @@ it("backfills old Projects false and copies immutable Accounts capability only o
       expect(
         (
           await cutoverDb
-            .select()
+            .select({
+              accountsEnabled: schema.projectTemplateVersions.accountsEnabled,
+              sourceRef: schema.projectTemplateVersions.sourceRef,
+            })
             .from(schema.projectTemplateVersions)
             .where(eq(schema.projectTemplateVersions.id, APP_VERSION_ID))
         )[0]?.sourceRef,

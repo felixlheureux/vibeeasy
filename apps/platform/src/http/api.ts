@@ -20,6 +20,7 @@ import { createHeadlessIdeService } from "../sandbox/ide-service.js";
 import { type AppBindings, withActorIdentity } from "./context.js";
 import { createControlPanelAccount } from "./control-panel-account.js";
 import { createControlPanelIdentity } from "./control-panel-identity.js";
+import { createControlPanelProjectCreation } from "./control-panel-project-creation.js";
 import { createSessionFacade } from "./session-facade.js";
 
 export function createApiApp() {
@@ -105,6 +106,7 @@ export function createApiApp() {
   api.route("/session", createSessionFacade());
   api.route("/v1/control-panel", createControlPanelIdentity());
   api.route("/v1/control-panel", createControlPanelAccount());
+  api.route("/v1/control-panel", createControlPanelProjectCreation());
   api.route("/v1/projects", createProjectsHttp());
   api.route("/v1/projects", createDeploymentsHttp());
   api.route(

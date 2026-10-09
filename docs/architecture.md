@@ -158,6 +158,26 @@ projects.active_deployment_id
 
 The word `app/application` remains correct for executable/generated software, framework application objects, GitHub App, monorepo `apps/`, and deployed Workers-for-Platforms application code.
 
+## New-Project catalog policy
+
+The cookie-session-only `GET /v1/control-panel/project-creation` returns the bounded
+App/Basic/Website/Game creation catalog. PostgreSQL `project_templates.create_enabled`
+separates retained immutable source from new-creation eligibility; active-version
+selection and eligibility are rechecked by `ProjectsService` during admission.
+Code-owned typed copy supplies friendly descriptions and Game's presentation-only
+Multiplayer hint. Catalog DTOs contain no source/version/provider identities.
+
+Immutable version `database_enabled` remains the creation default;
+`database_required` rejects an explicit off selection when required. App includes
+required database and Accounts, with application-owned open signup; Basic, Website
+and Game default database off, permit initial opt-in and include no Accounts.
+Accounts truth always copies immutable `accounts_enabled`, with no creation toggle.
+Initial database selection is an internal application command until the dedicated
+dashboard creation transport lands. Existing machine creation contracts are unchanged.
+Creation commits capability state with Project admission and causes no runtime or
+provider work. Recovering an existing intent preserves its selected source and current
+capability state, including when its template later becomes unavailable for creation.
+
 ## Transport and composition boundaries
 
 REST and MCP are adapters over the same application services. They do not independently own Project, workspace, deployment, Git, or provider semantics.

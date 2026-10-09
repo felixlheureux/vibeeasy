@@ -104,7 +104,17 @@ it("upgrades historical Projects and copies immutable template capability once t
         "01995b6f-0000-7000-8000-000000000001",
       );
     }
-    const retained = await db.select().from(schema.projectTemplateVersions);
+    const retained = await db
+      .select({
+        id: schema.projectTemplateVersions.id,
+        templateKey: schema.projectTemplateVersions.templateKey,
+        version: schema.projectTemplateVersions.version,
+        databaseEnabled: schema.projectTemplateVersions.databaseEnabled,
+        accountsEnabled: schema.projectTemplateVersions.accountsEnabled,
+        sourceRef: schema.projectTemplateVersions.sourceRef,
+        createdAt: schema.projectTemplateVersions.createdAt,
+      })
+      .from(schema.projectTemplateVersions);
     expect(
       retained
         .map((row) => [row.templateKey, row.version, row.databaseEnabled])

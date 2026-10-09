@@ -181,6 +181,17 @@ retaining DB-backed retirement/fallback regression. It checks snapshot rows/obje
 exact restored source, absent application D1 SQLite files and actual generated-application readiness. The shared Vite persistence root can exist for non-D1 Worker resources. The pinned local explorer creates a D1 namespace with workerd alarm-scheduler `metadata.sqlite` files even without bindings; only those exact metadata filenames are excluded from the database-file check. AX checks canonical
 capability guidance without automatic retries or source rewriting.
 
+## Project creation catalog proof
+
+The real PostgreSQL catalog/admission integration proves the four published choices,
+retired Starter absence, retained-but-disabled and inactive rejection, required App
+DB and copied Accounts policy, optional initial DB selection, concurrent duplicate
+admission and response-loss recovery after enablement/eligibility changes. The actual
+control-panel route verifies cookie-only access, bearer rejection, no-store projection
+and session expiry before database use. Immutable policy checks remain enforced by
+PostgreSQL; historical capability upgrade fixtures project only columns available at
+their selected migration revision.
+
 ## Local PostgreSQL
 
 Project admission and naming suites install trigger DDL while holding concurrent

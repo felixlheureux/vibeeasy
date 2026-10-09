@@ -68,7 +68,7 @@ After revised 310 and [311](311-database-capability-recipe-standard.md), follow 
 
 Parent: [296](296-dashboard-project-creation-plan.md), not executable directly. Preserve existing ordering; future App copy must describe application-owned registration and no VibeEasy dashboard password administration.
 
-1. [ ] [`297-project-creation-catalog-policy.md`](297-project-creation-catalog-policy.md) — Server-owned selectable-template/default/capability policy.
+1. [x] [`297-project-creation-catalog-policy.md`](297-project-creation-catalog-policy.md) — **Complete 2026-10-09.** Durable eligibility and immutable DB required/default policy, bounded session-only catalog and atomic service validation. Real PostgreSQL admission/upgrade proof passed; all fresh test/type/build owners passed, aggregate formatting failure corrected and complete static checks passed without repeating unaffected tests. **Next executable: 298.**
 2. [ ] [`298-dashboard-project-creation-api.md`](298-dashboard-project-creation-api.md) — Session-only atomic Project creation.
 3. [ ] [`299-dashboard-new-project-flow.md`](299-dashboard-new-project-flow.md) — Starter/name/capability flow; reconcile App signup copy to 346 rather than old closed-signup/dashboard enrollment.
 4. [ ] [`300-project-creation-handoff.md`](300-project-creation-handoff.md) — Dashboard-first success/handoff/Guide.
