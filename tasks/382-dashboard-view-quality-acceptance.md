@@ -453,3 +453,50 @@ versions, hosted readiness or the actual served branding. Inspect accepted versi
 receipts and read-only health/readiness/public pages/unauthenticated boundaries.
 Stop and inspect any uncertain publication outcome before repeating a deploy.
 No cloud fixture, reset, resource cleanup or new provider journey is required.
+
+### Development rollout and postflight — 2026-10-10
+
+Accepted implementation commit: `85eaa5fd6ddc60705b565a32645e53526c66c909`.
+`corepack pnpm deploy:development` completed successfully for all five Workers:
+
+| Worker | Published version |
+| --- | --- |
+| Auth `auth-dev` | `887ea3be-da26-4b63-ac27-3f35c4de6fc0` |
+| Platform `api-dev` | `bb567c54-1865-4411-b4f7-11e18547202b` |
+| Dispatch `vibeeasy-dispatch` | `54dd198f-fad0-42db-9ae3-a11ed019187f` |
+| Preview ingress `sandbox-dev` | `9709736f-5a9f-4f8d-b59e-c00968c9709c` |
+| Dashboard `dash-dev` | `f7f07c2e-d976-4783-bd2d-0052d4eb4697` |
+
+Auth/Platform `/health` returned 200/ok and `/ready` returned 200/ready,
+`development`, and exact implementation SHA above. Hosted dashboard and native
+Auth sign-in rendered the matching 96px light/dark wordmark at 1440/320px,
+with loaded image assets, bounded reflow and unchanged CSP. Actual hosted desktop
+SPA and narrow dark native screenshots were opened and inspected, then removed.
+Native presentation was checked with JavaScript disabled; native hosted submission
+and hosted consent/source recovery/exact-source release were not newly exercised.
+Unauthenticated dashboard identity returned 401; invalid preview/production hosts
+returned 404. No identity, Project, Workflow or candidate fixture was created.
+
+Development environment build `index-BWw7Nrw3.js` SHA-256:
+`d1e264fbef41910fec90d2263178cbc8cb23e27312254ffe42d0c95680e81c08`.
+Its environment-specific build differs from the local compiled acceptance bundle;
+source is the accepted implementation revision, with normal deployment config.
+
+Bounded postflight diagnosis: the initial image-loaded probe sampled a pending
+asset before decode; it now awaits observed image readiness with the normal
+owning assertion bound. No app timeout/retry changed. A blanket delivered-script
+count then failed because browser responses include an automatically injected
+Cloudflare Web Analytics module from `static.cloudflareinsights.com`. Node HTTP
+source had zero scripts; the native application's strict `default-src 'none'`
+policy has no script allowance. Hosted native branding/reflow passed with JS
+disabled and the edge module explicitly distinguished from Auth-owned markup.
+All maintained native/source/CSP tests remain unchanged. Cloudflare documents
+[automatic beacon injection and CSP requirements](https://developers.cloudflare.com/web-analytics/faq/).
+No policy was relaxed or analytics setting changed. This delivery observation is
+an optional infrastructure follow-up, not proof of newly exercised native hosted
+submission or a reason to grant the beacon execution.
+
+Deployment receipt documentation is subsequent to the tested/deployed implementation
+commit and changes no runtime source. Final docs checks and owned scratch-log/image
+cleanup complete the handoff; ordinary tool caches/builds and summary remain owned
+by tooling. No unresolved owned external resource or uncertain deployment outcome.
