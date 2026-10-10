@@ -8,8 +8,8 @@ import {
   useState,
 } from "react";
 import { LogoLoader } from "@/components/logo-loader";
+import { RecoveryContent } from "@/components/recovery-content";
 import { ShellPage } from "@/components/shell/page";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ApiFailure } from "@/lib/api/client";
 import { reportUnexpectedError } from "@/lib/errors/report";
@@ -103,25 +103,35 @@ export function SessionView({ children }: { children?: ReactNode }) {
   )
     return (
       <ShellPage>
-        <h1 className="text-2xl font-semibold">Access unavailable</h1>
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>
-            Your account needs additional permission to open the control panel.
-          </AlertDescription>
-        </Alert>
+        <RecoveryContent
+          heading="Access unavailable"
+          description="Your account needs additional permission to open the control panel."
+          actions={
+            <a
+              href="/"
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+            >
+              Control panel
+            </a>
+          }
+        />
       </ShellPage>
     );
   return (
     <ShellPage>
-      <h1 className="text-2xl font-semibold">Connection unavailable</h1>
-      <Alert variant="destructive" role="alert">
-        <AlertDescription>
-          Your session could not be checked. Try again.
-        </AlertDescription>
-      </Alert>
-      <Button type="button" onClick={() => void identity.refetch()}>
-        Try again
-      </Button>
+      <RecoveryContent
+        heading="Connection unavailable"
+        description="Your session could not be checked. Try again."
+        actions={
+          <Button
+            className="min-h-11"
+            type="button"
+            onClick={() => void identity.refetch()}
+          >
+            Try again
+          </Button>
+        }
+      />
     </ShellPage>
   );
 }

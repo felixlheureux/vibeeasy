@@ -14,6 +14,7 @@ import { reviewGuide } from "./guide-browser.js";
 import { reviewProjectAgentSetup } from "./project-agent-setup-browser.js";
 import { reviewProjectCreation } from "./project-creation-browser.js";
 import { reviewProjectSurfaces } from "./project-surfaces-browser.js";
+import { reviewRecovery } from "./recovery-browser.js";
 import { reviewSecuritySettings } from "./security-settings-browser.js";
 
 // Explicit presentation proof. Never started by ordinary unit tests.
@@ -204,6 +205,9 @@ try {
     new URL(productOrigin).origin,
   );
   await security.close();
+  const recovery = await browser.newContext();
+  await reviewRecovery(await recovery.newPage(), new URL(productOrigin).origin);
+  await recovery.close();
   const guide = await browser.newContext();
   await reviewGuide(await guide.newPage(), new URL(productOrigin).origin);
   await guide.close();

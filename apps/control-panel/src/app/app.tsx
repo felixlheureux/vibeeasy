@@ -3,6 +3,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
 import { useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
+import { RecoveryContent } from "@/components/recovery-content";
 import { Button } from "@/components/ui/button";
 import { ApiFailure, HttpFailure, NetworkFailure } from "@/lib/api/client";
 import { browserConfig } from "@/lib/env";
@@ -42,19 +43,36 @@ export function App() {
   const [router] = useState(makeRouter);
   return (
     <ErrorBoundary
-      onError={(error) => reportUnexpectedError(error, { boundary: "app" })}
+      onError={(error) => {
+        try {
+          reportUnexpectedError(error, { boundary: "app" });
+        } catch {
+          // Reporting must not replace the original render failure.
+        }
+      }}
       fallbackRender={({ resetErrorBoundary }) => (
-        <main className="mx-auto max-w-lg space-y-4 p-6">
-          <h1 className="text-2xl font-semibold">
-            The control panel could not render
-          </h1>
-          <p>Try again, or reload the page if the application was updated.</p>
-          <Button type="button" onClick={resetErrorBoundary}>
-            Try again
-          </Button>
-          <a href="/" className="inline-flex items-center px-3 underline">
-            Reload control panel
-          </a>
+        <main id="main" className="mx-auto max-w-lg space-y-4 p-6">
+          <RecoveryContent
+            heading="The control panel could not render"
+            description="Try again, or reload the page if the application was updated."
+            actions={
+              <>
+                <Button
+                  className="min-h-11"
+                  type="button"
+                  onClick={resetErrorBoundary}
+                >
+                  Try again
+                </Button>
+                <a
+                  href="/"
+                  className="inline-flex min-h-11 items-center underline underline-offset-4"
+                >
+                  Reload control panel
+                </a>
+              </>
+            }
+          />
         </main>
       )}
     >

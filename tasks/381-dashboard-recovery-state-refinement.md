@@ -1,6 +1,6 @@
 # Task 381 — Coherent Dashboard Recovery and Session-State Views
 
-**Status:** Queued. **Priority:** P0
+**Status:** Complete 2026-10-10. **Priority:** P0
 **Parent:** [369](369-dashboard-view-quality-plan.md). **Depends on:** 370 and preceding view changes through 380. **Successor:** [382](382-dashboard-view-quality-acceptance.md).
 
 ## Task-size gate / goal
@@ -73,12 +73,12 @@ No generic error bus, new Sentry SDK (111–113 remain later), new auth flow, au
 
 ## Acceptance criteria
 
-- [ ] common existing fallback views have coherent useful hierarchy without collapsing distinct states;
-- [ ] safe messages, identity isolation and available shell/navigation survive correctly;
-- [ ] explicit recovery calls only its existing owner and never replays a mutation or wakes compute;
-- [ ] background/unknown outcomes remain honest and do not erase permitted useful state;
-- [ ] actual mobile/theme/keyboard/error screens and focused negative behaviors were inspected;
-- [ ] clean final validation, active docs and residue report are complete.
+- [x] common existing fallback views have coherent useful hierarchy without collapsing distinct states;
+- [x] safe messages, identity isolation and available shell/navigation survive correctly;
+- [x] explicit recovery calls only its existing owner and never replays a mutation or wakes compute;
+- [x] background/unknown outcomes remain honest and do not erase permitted useful state;
+- [x] actual mobile/theme/keyboard/error screens and focused negative behaviors were inspected;
+- [x] clean final validation, active docs and residue report are complete.
 
 ## Completion report
 
@@ -93,3 +93,117 @@ Docs impact and deviations:
 Follow-ups not absorbed:
 Debug residues: removed / intentionally retained with owner / unresolved:
 ```
+
+
+## Implementation and validation record — 2026-10-10
+
+Authoritative owners: Router route/outer boundaries, identity Query/SessionView and
+feature-supplied read callbacks. Query owns server state; verified account scope owns
+private lifetime. No mutation, provider, hydration or unknown-write owner changes.
+Docs impact: control-panel-frontend.md, dashboard-view-design.md, testing.md and
+README.md implemented-status descriptions.
+
+Research: checked current official [Router error recovery](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading),
+[QueryClient reset](https://tanstack.com/query/latest/docs/framework/react/reference/classes/QueryClient)
+and [WAI status guidance](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).
+Pinned Router 1.170.41 CatchBoundary resets its captured state; Query core 5.104.1
+resetQueries resets matched reads and refetches active queries. Existing reset order
+is retained; no dependencies, chunk-reload mechanism or retry policy changed.
+
+Focused diagnosis: the request counter used Playwright-style `request.method()`
+against MSW’s native Request, whose method is a string property. That fixture
+exception prevented a valid identity response; product session policy correctly
+showed unavailable. Replaced counting with a transparent spy over the existing fetch
+transport, retaining MSW response handling. Product retry/lifetime semantics needed no repair. Clean
+focused app/read/isolation proof then passed 34/34. Type/build and compiled recovery
+48-state width/theme matrix passed. Safe original errors survive throwing reporting.
+
+Final gate preflight: question is whether the cleaned presentation/test candidate
+passes every deterministic owner with no regressions to retained features. Focused
+34/34, type/build and compiled browser recovery provide new candidate evidence;
+none can prove repository-wide constraints and retained behavior. Run fresh
+`corepack pnpm check --summarize`, existing uncached graph, local disposable fixtures;
+no deployment/cloud resources. Existing owner teardown cleans containers/listeners.
+Temporary visual runner/captures are removed before final gate; bounded failure
+summary above is retained, rather than raw stacks or private trace data.
+
+
+Broader compiled proof first failure: the new recovery fixture saw a Project read
+in a subsequent public scenario (recovery-browser.ts public-request assertion).
+Hypothesis: its child-exit click started navigation but the fixture changed state
+before the destination/read completed. The focused run happened to settle first;
+the broader scheduling exposed the gap. Correct the owning fixture to await the
+actual Guide heading or recovered Project link after exit; no sleeps/retries or
+product correction. Run only recovery against normal compiled assets, then the
+maintained integrated browser owner. Existing final deterministic gate remains
+running; presentation source and unit assertions are unchanged by this fixture fix.
+
+
+Retained state map: LogoLoader initial identity check; CredentialsForm on confirmed
+expiry (deep-link return preserved); canonical 403 permission explanation; feature
+ReadError closed 401/403/404 mapping and supplied read callback; same-scope stale
+observations, account A→B late-result fencing, Form/frame lifetime and every unknown
+write remain in existing owners. Native Auth safe failure/continuation/loading
+presentation is preserved from 379/380 and its unchanged owner tests. No new stale
+chunk detector or reload loop was added. Outer fallback retains its existing explicit
+reload link. Private child has an h2 under the shell title; public fallbacks have one
+h1/main and no private menu. No raw error body is passed to RecoveryContent.
+
+Render review: inspected actual compiled 1440px child/read errors, 320px session
+outage/denial/expiry/not-found/child/read screens in light/dark and the settled native
+keyboard focus ring. Text wraps inside readable bounds, child navigation remains
+visible, and no fake empty data appears. The same matrix checks 375/640px reflow,
+44px retry targets, native Tab/Enter and exact read counts. This proves synthetic
+presentation, not hosted auth/provider behavior. Temporary screenshots and runner
+were removed after inspection; listener/browser teardown completed.
+
+
+Fixture settlement result: focused corrected 48-state recovery matrix passed;
+clean focused component/read/isolation 34/34 and dashboard tooling typecheck passed;
+maintained complete `test:design-system` then passed, including retained shell,
+Form/frame/account lifetime and all existing view owners. First fresh repository
+gate passed 32/32 tasks, zero cached, 1,960 tests (dashboard 296).
+
+Final clean-candidate preflight: browser navigation settlement is the only change
+since that gate. Its focused and integrated proof now pass and temporary runner is
+removed. Run the required fresh full gate once for these final exact script bytes;
+no cheaper test establishes the complete final graph. Same local-only target and
+owned disposable-fixture teardown; no new provider/deployment resources. This is
+final acceptance, not another experiment at the resolved browser boundary.
+
+
+## Completion report
+
+Changed owners: RecoveryContent supplies provider-free semantic heading/body/actions
+for DashboardPageError, root error/not-found, App outer boundary and SessionView.
+Feature ReadError keeps its mapping and read owner, with a 44px retry target.
+Render boundaries contain reporting exceptions. Existing reset/invalidation order,
+identity guards, background content, unknown outcomes and safe chunk reload remain.
+No public schema, retry constant, theme token, provider/runtime or auth flow changed.
+
+Recovery evidence: invalid child search retry makes zero additional requests and
+retains the same navigation; root recovery makes one identity GET; outer fallback
+renders without providers/reporting and explicitly returns to credentials. Session
+outage recovery makes one identity GET followed by its ordinary Projects read;
+Project-read retry makes one Projects GET. No POST/compute/capability call is allowed
+by these fixtures. 401 identity invalidation remains scoped; 403/404 remain safe
+permission messages. Existing account-late-result, stale-data and unknown-write
+assertions pass in the complete owner suites.
+
+Validation: clean focused 34/34; dashboard typecheck/build; compiled 48-state recovery
+review and maintained complete design-system Chromium suite passed. Final fresh
+`corepack pnpm check --summarize` passed 32/32 tasks, zero cached, 1,960 tests,
+including 296 dashboard tests. Final summary is the normal ignored tooling artifact
+`.turbo/runs/3KVcRpiGHsesbyKXIAQDsK12kOz.json`. Docs/architecture and diff checks passed.
+No cloud/provider deployment or hosted acceptance was required or claimed.
+
+Docs impact: updated frontend recovery ownership, dashboard implemented composition,
+testing fixture ownership and docs/queue status. Research links and pinned reset
+source behavior are recorded above. No task-scope deviation or new feature was
+absorbed. Task 382 retains integrated remaining-view acceptance; Sentry remains later.
+
+Debug residues: removed temporary runner, captures and diagnostic logs; browsers,
+contexts and listeners closed through existing finally teardown. Durable named
+negative fixtures remain with their unit/browser owners. Normal ignored build/Turbo
+outputs are intentionally retained as validation artifacts, not debug configuration.
+No unresolved owned resources or instrumentation remain. Next executable: 382.

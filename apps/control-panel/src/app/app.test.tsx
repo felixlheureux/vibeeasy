@@ -20,7 +20,29 @@ import {
 } from "vitest";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import * as reporting from "@/lib/errors/report";
 import { App } from "./app";
+
+const renderFault = vi.hoisted(() => ({ active: false, root: false }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@tanstack/react-router")>();
+  const { createElement } = await import("react");
+  return {
+    ...actual,
+    Outlet: (props: React.ComponentProps<typeof actual.Outlet>) => {
+      if (renderFault.root) throw new Error("private-root-stack");
+      return createElement(actual.Outlet, props);
+    },
+    RouterProvider: (
+      props: React.ComponentProps<typeof actual.RouterProvider>,
+    ) => {
+      if (renderFault.active)
+        throw new Error("private-stack https://signed.invalid/secret");
+      return createElement(actual.RouterProvider, props);
+    },
+  };
+});
 
 const shellProjectId = newId("project");
 const server = setupServer(
@@ -53,7 +75,9 @@ afterEach(() => {
   cleanup();
   localStorage.removeItem("vibeeasy-appearance");
   document.documentElement.classList.remove("dark", "light");
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  renderFault.active = false;
+  renderFault.root = false;
   focusManager.setFocused(undefined);
   server.resetHandlers();
   window.history.replaceState({}, "", "/");
@@ -719,4 +743,123 @@ it("never paints an old account email after replacement, including delayed reads
     channel.close();
     release?.();
   }
+});
+
+it("retains the safe child failure when reporting throws and retry does not replay writes", async () => {
+  const report = vi
+    .spyOn(reporting, "reportUnexpectedError")
+    .mockImplementation(() => {
+      throw new Error("report unavailable");
+    });
+  const calls: string[] = [];
+  const originalFetch = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+    return originalFetch(input, init);
+  });
+  server.use(
+    http.get("/api/identity", () =>
+      HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
+    ),
+  );
+  window.history.replaceState({}, "", "/?archived=invalid");
+  render(<App />);
+  await screen.findByRole("heading", { name: "This page could not load" });
+  expect(report).toHaveBeenCalled();
+  const navigation = screen.getByRole("navigation", {
+    name: "Global navigation",
+  });
+  const before = [...calls];
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("heading", { name: "This page could not load" });
+  expect(screen.getByRole("navigation", { name: "Global navigation" })).toBe(
+    navigation,
+  );
+  expect(calls).toEqual(before);
+  expect(screen.getAllByRole("main")).toHaveLength(1);
+  expect(screen.queryByText(/report unavailable/)).toBeNull();
+  await userEvent.click(screen.getByRole("link", { name: "Guide" }));
+  await screen.findByRole("heading", { name: "Guide" });
+});
+
+it("renders and explicitly resets the outer fallback without providers or telemetry", async () => {
+  const report = vi
+    .spyOn(reporting, "reportUnexpectedError")
+    .mockImplementation(() => {
+      throw new Error("report unavailable");
+    });
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  renderFault.active = true;
+  render(<App />);
+  await screen.findByRole("heading", {
+    name: "The control panel could not render",
+  });
+  expect(report).toHaveBeenCalled();
+  expect(screen.getAllByRole("main")).toHaveLength(1);
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(
+    screen.queryByText(/private-stack|signed.invalid|report unavailable/),
+  ).toBeNull();
+  expect(
+    screen
+      .getByRole("link", { name: "Reload control panel" })
+      .getAttribute("href"),
+  ).toBe("/");
+  renderFault.active = false;
+  server.use(
+    http.get("/api/identity", () => new HttpResponse(null, { status: 401 })),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("heading", { name: "Welcome back" });
+  consoleError.mockRestore();
+});
+
+it("shows a public not-found exit without requesting private data", async () => {
+  const calls: string[] = [];
+  server.use(
+    http.all("/api/*", ({ request }) => {
+      calls.push(request.url);
+      return new HttpResponse(null, { status: 500 });
+    }),
+  );
+  window.history.replaceState({}, "", "/missing-route");
+  render(<App />);
+  await screen.findByRole("heading", { name: "Page not found" });
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(screen.getAllByRole("main")).toHaveLength(1);
+  expect(
+    screen.getByRole("link", { name: "Control panel" }).getAttribute("href"),
+  ).toBe("/");
+  expect(calls).toEqual([]);
+});
+
+it("recovers a root render fault with read-only reset and no private shell", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const report = vi
+    .spyOn(reporting, "reportUnexpectedError")
+    .mockImplementation(() => {
+      throw new Error("report unavailable");
+    });
+  const calls: string[] = [];
+  const originalFetch = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+    return originalFetch(input, init);
+  });
+  server.use(
+    http.get("/api/identity", () => new HttpResponse(null, { status: 401 })),
+  );
+  renderFault.root = true;
+  render(<App />);
+  await screen.findByRole("heading", { name: "This page could not load" });
+  expect(report).toHaveBeenCalled();
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(
+    screen.queryByText(/private-root-stack|report unavailable/),
+  ).toBeNull();
+  expect(calls).toEqual([]);
+  renderFault.root = false;
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("heading", { name: "Welcome back" });
+  expect(calls).toEqual(["GET /api/identity"]);
 });

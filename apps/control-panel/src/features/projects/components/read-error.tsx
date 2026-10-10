@@ -50,7 +50,7 @@ export function ReadError({
       {retry && (
         <Button
           variant="outline"
-          className="h-auto min-h-9 whitespace-normal text-left"
+          className="h-auto min-h-11 whitespace-normal text-left"
           type="button"
           onClick={retry}
         >

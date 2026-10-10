@@ -430,6 +430,15 @@ Expected API/validation failures stay inline near the owning feature/form. Route
 
 A render error must not blank all navigation unnecessarily. Retry resets the relevant Query error state and route boundary together; it never automatically replays a mutation. Fallbacks expose safe retry/navigation/reload actions and work without the failed feature or reporting service. Use one unexpected-error reporting function with allowlisted context, not a telemetry framework or competing capture hooks. Cancellation and ordinary form errors are not crash reports.
 
+Route, outer-render and session fallbacks share a provider-free heading,
+explanation and action presenter. Their owners choose safe copy, heading level and
+recovery; the presenter never interprets errors or selects retry policy. Public
+fallbacks contain one main landmark and no private navigation. Private child errors
+retain the shell. Recovery controls have 44px minimum targets; explanations announce
+errors without moving focus. Reporting exceptions are contained at render boundaries,
+so the original safe failure and explicit recovery remain available. Feature read
+errors stay inline, and unknown writes keep their feature-owned inspection path.
+
 Tasks 111–112 connect that seam to Sentry with capture-once policy and restricted source-map upload. No credentials, raw bodies, customer source/prompts, full query strings, or signed preview links in events/breadcrumbs. Source-map credentials stay in CI; production maps are not publicly served by default. Replay/analytics require explicit privacy approval. Reporting failures never replace the original UI outcome.
 
 ## UI, accessibility, and preview

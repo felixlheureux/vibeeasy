@@ -1575,3 +1575,17 @@ repeated query values, valid/invalid authorization checks and no-script boundary
 Existing SPA/BFF validation, pending, unknown-response and account teardown tests
 remain in the ordinary deterministic gate. No hosted login loop is required for
 these local presentation changes.
+
+
+Dashboard recovery presentation extends the existing explicit compiled design-system
+browser owner with `scripts/recovery-browser.ts`. Actual production routes and bounded
+HTTP fixtures cover identity outage/permission/expiry, child invalid-search recovery,
+public not-found and malformed Project reads at 1440/375/320/640px in both themes.
+Keyboard retry request counts prove read-only recovery; public fallbacks request no
+private data. Optional synthetic captures support actual inspection outside product
+assets. App tests inject render faults at the existing Router/Outlet boundary and a
+throwing reporting seam to prove root/outer/child containment and explicit recovery.
+Read-error tests retain closed status classification and identity-only invalidation.
+Existing account-race, stale-data, Form, frame and unknown-write proof stays with its
+owning feature. These are local presentation/lifetime proofs, not hosted acceptance;
+no runtime fault route, provider reset or new retry policy is introduced.

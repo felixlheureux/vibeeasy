@@ -7,6 +7,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { RecoveryContent } from "@/components/recovery-content";
 import { ShellPage } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { reportUnexpectedError } from "@/lib/errors/report";
@@ -14,28 +15,40 @@ import { reportUnexpectedError } from "@/lib/errors/report";
 function RouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  useEffect(() => reportUnexpectedError(error, { boundary: "route" }), [error]);
+  useEffect(() => {
+    try {
+      reportUnexpectedError(error, { boundary: "route" });
+    } catch {
+      // Reporting must not replace the original route failure.
+    }
+  }, [error]);
   return (
     <ShellPage>
-      <h1 className="text-2xl font-semibold">This page could not load</h1>
-      <p className="text-muted-foreground">
-        You can retry or return to the control panel.
-      </p>
-      <div className="flex flex-wrap gap-3">
-        <Button
-          type="button"
-          onClick={() => {
-            reset();
-            void queryClient.resetQueries();
-            void router.invalidate();
-          }}
-        >
-          Try again
-        </Button>
-        <Link to="/" className="inline-flex items-center underline">
-          Control panel
-        </Link>
-      </div>
+      <RecoveryContent
+        heading="This page could not load"
+        description="You can retry or return to the control panel."
+        actions={
+          <>
+            <Button
+              className="min-h-11"
+              type="button"
+              onClick={() => {
+                reset();
+                void queryClient.resetQueries();
+                void router.invalidate();
+              }}
+            >
+              Try again
+            </Button>
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+            >
+              Control panel
+            </Link>
+          </>
+        }
+      />
     </ShellPage>
   );
 }
@@ -45,10 +58,18 @@ export const Route = createRootRoute({
   errorComponent: RouteError,
   notFoundComponent: () => (
     <ShellPage>
-      <h1 className="text-2xl font-semibold">Page not found</h1>
-      <Link to="/" className="inline-flex items-center underline">
-        Control panel
-      </Link>
+      <RecoveryContent
+        heading="Page not found"
+        description="Check the address or return to the control panel."
+        actions={
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            Control panel
+          </Link>
+        }
+      />
     </ShellPage>
   ),
 });
