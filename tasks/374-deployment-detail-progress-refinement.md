@@ -1,6 +1,6 @@
 # Task 374 — Refine the Release Detail and Real Step Progress
 
-**Status:** Queued. **Priority:** P0
+**Status:** Complete 2026-10-10. **Priority:** P0
 **Parent:** [369](369-dashboard-view-quality-plan.md). **Depends on:** 370, 373. **Successor:** [375](375-database-capability-view-refinement.md).
 
 ## Task-size gate / goal
@@ -39,11 +39,125 @@ Expected: detail presenter and focused tests; local feature helper only if actua
 
 ## Acceptance / stop / report
 
-- [ ] release result/role/metadata and six-step progress have a clear hierarchy;
-- [ ] all canonical step states and public identity survive, without fabricated percentages/ETA;
-- [ ] route, decoding, refresh and privacy invariants remain tested;
-- [ ] mobile/zoom/non-color/focus and real light/dark views inspected;
-- [ ] no new API/controls/timers or unnecessary shared abstraction;
-- [ ] focused/final tests, docs and debugging-residue cleanup recorded.
+- [x] release result/role/metadata and six-step progress have a clear hierarchy;
+- [x] all canonical step states and public identity survive, without fabricated percentages/ETA;
+- [x] route, decoding, refresh and privacy invariants remain tested;
+- [x] mobile/zoom/non-color/focus and real light/dark views inspected;
+- [x] no new API/controls/timers or unnecessary shared abstraction;
+- [x] focused/final tests, docs and debugging-residue cleanup recorded.
 
 Stop at detail view. Completion reports exact files, reused owners, real screenshots inspected, negative tests, evidence limitations, deviations and residues.
+
+## Implementation and validation evidence — 2026-10-10
+
+Authoritative path: existing detail route -> account-scoped deploymentQuery ->
+readDeployment/shared strict schema and requested identity/complete step checks.
+PostgreSQL/DeploymentService retain business truth. This change only presents
+validated public observations; it introduces no write, provider call, retry,
+polling/timing policy, source transition or concurrency model. Existing Query
+cancellation/account fencing and unknown-outcome semantics remain authoritative.
+Source/log/provider data never enter this view. Six bounded canonical steps and
+public metadata remain the only detail content.
+
+Changed owners: deployment-detail.tsx, deployment component regression tests,
+the existing Project-surfaces compiled-browser fixture and the real-local smoke's
+heading assertion. Reused SectionHeader/panelVariants, StatusBadge, DeploymentDate,
+releaseStates/stepStates/stepLabels and deploymentStepKeys. Local typed outcome
+copy/decorative Lucide icons add no shared abstraction or alternate status model.
+Release detail/Refresh release replace the corresponding deployment wording;
+Current production becomes Live only when the existing current flag is true.
+Desired role remains separate from execution status. Known release/step timestamps
+use description lists; absent values remain absent. Static connected steps keep
+heading/status adjacent and retain all six observed states. Cancelled remains a
+release state, since the canonical step contract has no cancelled state. Safe
+guidance avoids declaring a reconciling error failed. Retained refresh failures
+explicitly disclose stale results; compact badge changes announce politely
+without making the whole step list live or moving focus.
+
+Baseline checkpoint: question was whether actual compiled/CSP layout needed
+hierarchy changes. Existing dashboard assets, loopback Vite and owned Chromium
+produced inspected 1440px light/375px dark baseline screens: full-width divided
+rows separated labels/statuses and metadata had no outcome explanation. Synthetic
+public fixtures only; no hosted release, provider mutation or database write.
+Sandbox denied the loopback listener (EPERM); approved host execution succeeded.
+Existing fixture teardown closed the owned browser/server.
+
+Focused component/query proof passed 47/47: all eight release outcomes, six
+distinct step states, safe reconciliation guidance, known/absent timestamps,
+pending/403/404, missing/duplicate/cross-resource/private-field rejection,
+retained read failure and explicit recovery with focus. Existing deep-link,
+history Back/Forward, account/Project isolation, cursor and polling proof retained.
+No tests or functionality retired; only heading/refresh/role wording migrated.
+
+Browser checkpoint: question is whether compiled layout preserves non-color
+meaning, responsive geometry and focus during status changes. Cheaper DOM tests
+cannot prove actual CSS/viewport behavior. Existing Project-surfaces matrix passed
+1440/800/375/320/640px light/dark with active/reconciling/failed/cancelled/terminal
+fixtures and forced colors/reduced motion; inspected representative desktop and
+phone captures plus the unchanged creation reference. Full IDs wrap, known facts
+stack on phones, connectors remain quiet and all steps/statuses stay readable.
+Synthetic screenshots captured rapid badge transitions; final capture disables
+finite screenshot animations to inspect settled colors using Playwright's existing
+API, without changing product motion or adding waits. Final candidate shortens
+success copy and strengthens per-row browser state assertions. Fresh compiled
+proof is required for those final changes before cleanup/acceptance.
+
+Docs impact: implemented frontend, dashboard-view composition, design-system
+reuse, docs index and browser-testing descriptions updated in this change.
+Research: existing installed React/Query/Router/Lucide and browser APIs reused;
+no new external/provider mechanism or guarantee. No provider/cloud suite or
+deployment is required by this presentation task, and none is claimed.
+
+Final gate checkpoint: after final browser proof and removal of the temporary
+runner/captures/logs, run affected typecheck, cleaned focused regression and
+corepack pnpm check --force. Smaller checks cannot certify the complete repository
+graph. The standard deterministic PostgreSQL/workerd/CLI fixture owners retain
+their exact teardown. No cloud reset, image build or deployment is authorized or
+needed here. Record final results and owned-resource audit below before closure.
+
+
+## Final acceptance and cleanup
+
+Final rebuilt Project-surfaces browser proof passed all five widths in light/dark,
+including the strengthened skipped/active/failure row assertions and retained
+history-link focus. Inspected settled-color 1440/375/320px captures of running,
+reconciling, failed, cancelled and succeeded outcomes; compared desktop/phone
+creation reference screens. Full public identity, timestamp wrapping, static
+connectors and text/glyph meanings remain clear without color. No motion policy,
+operational bound, trust contract or provider behavior changed. The reviewed
+candidate is based on `0582d9fae5da5b4f46e0739ebc4fcf626d967dad` plus this task's
+intentional diff, compiled through the normal dashboard build and actual asset CSP.
+
+Clean focused deployment/query tests passed **47/47**; affected dashboard
+**typecheck/build**, changed-owner Biome and documentation checks passed. Fresh
+`corepack pnpm check --force` passed **32/32 tasks, zero cached**, in
+**3m7.716s**, with **1,927 passing Vitest tests** (dashboard **267/267**), plus
+normal Node/CLI checks. No gate failure, timeout change, coverage waiver or
+speculative runtime correction. Existing nonfatal bundler/chunk/local-binding
+warnings remain; the initial sandboxed build also reported the usual denied
+Wrangler user-log write while its build succeeded. Final full gate ran with
+normal host permissions.
+
+Retained: strict resource/step decoder, authorization/identity fencing, adaptive
+polling/terminal/error stop, deep links/Back/Forward, timestamps, safe errors and
+read refresh. Migrated: Release detail/Refresh release and current-role Live
+wording; real-local smoke's existing detail heading assertion follows the new
+copy. Retired: none. New no-Live-inference, missing-step, mixed-state, stale-read,
+pending/denied/missing and keyboard-focus proofs add coverage of real invariants.
+No deployment, cloud suite or real-local backend smoke executed for this scoped
+presentation change; synthetic HTTP/browser evidence does not certify provider
+publication or physical recovery. Existing backend acceptance owners remain
+separate. No unrelated follow-up task was started.
+
+Docs impact: updated docs/control-panel-frontend.md, docs/dashboard-view-design.md,
+docs/design-system.md, docs/testing.md and docs/README.md to describe implemented
+composition/reuse/proof; task, parent and queue record completion.
+
+Debug residues: removed the owned temporary task-374-review.ts runner, all
+`/tmp/task-374-*.png` synthetic captures and temporary build/full-gate logs after
+preserving bounded results here. Chromium and ephemeral Vite listeners closed in
+finally. Final Docker inventory contains only pre-existing shared
+`vibeeasy-postgres`, left untouched. Standard ignored build outputs/tooling caches
+and logs remain tooling-owned. Tracked/untracked diff contains only intentional
+product/test/docs changes; no debug probe, bypass, secret, unresolved resource or
+scratch file. Successor: **375**; parent 369 remains open.

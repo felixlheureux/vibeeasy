@@ -1491,3 +1491,17 @@ proof adds summary deduplication, succeeded-without-current/no-link, pending ver
 unavailable and independent refresh-failure recovery. Existing polling, account/
 Project fencing, API validation and six-step detail tests remain unchanged.
 These are presentation fixtures, not hosted publication or provider proof.
+
+
+Release detail refinement extends the same compiled Project-surfaces fixture
+across 1440/800/375/320/640px light/dark with running, reconciling, failed,
+cancelled and terminal steps. It checks six canonical headings, distinct skipped
+and active/failure states, full identity, reflow and retained keyboard focus
+through background reads, plus forced-colors/reduced-motion presentation.
+Optional synthetic captures support actual comparison with the creation view.
+Focused detail tests cover all release outcomes without inferring Live, safe
+step guidance, known/absent timestamps, pending/denied/missing resources,
+missing/duplicate steps and retained stale reads followed by explicit recovery.
+The real-local smoke's heading assertion follows the revised Release detail
+wording; its backend/browser history proof remains separately owned. These
+fixtures prove presentation and read behavior, not hosted publication.

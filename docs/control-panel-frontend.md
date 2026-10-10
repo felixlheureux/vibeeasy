@@ -112,8 +112,14 @@ more space, hiding the desktop date column through CSS without another interacti
 tree. Full IDs remain selectable links and dates wrap; the labelled
 keyboard-scrollable container remains a fallback. Refresh/continuation failures
 keep useful rows with explicit freshness/page-failure feedback and the existing
-appropriate read retry. Detail separates release metadata from the six-step list without another
-nested card. Long Project names/slugs wrap within the workspace. Presentation does
+appropriate read retry. Release detail leads with the observed outcome and separate
+Live/desired roles, safe failure or reconciliation guidance, full public identity
+and labelled known timestamps. A static vertical ordered timeline keeps each
+canonical step's label, decorative state icon and visible status together;
+skipped, pending and unconfirmed states remain distinct. Missing timestamps are
+omitted. Background read failure labels retained details as stale; refresh keeps
+focus, and only the compact outcome badges announce status changes. There is no
+progress estimate, animation, new timer or nested card. Long Project names/slugs wrap within the workspace. Presentation does
 not infer state, introduce controls, or change refresh/focus semantics.
 
 The dashboard Worker explicitly maps only production/history/detail GETs to

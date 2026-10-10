@@ -1,6 +1,6 @@
 # Dashboard view design and experience quality
 
-**Approved direction after completed Task 368. Projects library, canonical Working/Live and deployment overview/history refinements are implemented through Tasks 371–373; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
+**Approved direction after completed Task 368. Projects library, canonical Working/Live and deployment overview/history/detail refinements are implemented through Tasks 371–374; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
 
 ## Reference and scope
 
@@ -12,7 +12,7 @@ Cover populated Projects, canonical Working/Live workspace, deployment overview/
 
 ## Review baseline and limits
 
-Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; other product refinements remain queued in 374–381; the review does not certify a rollout or backend acceptance.
+Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; other product refinements remain queued in 375–381; the review does not certify a rollout or backend acceptance.
 
 Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to retain 367/368's completed changes. These are structural observations, not a new rendered audit:
 
@@ -21,7 +21,7 @@ Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refres
 | ProjectsPage/Table/Toolbar | Shared header, toolbar, tabular records and continuation can form one collection surface | Scoped server order/search/cursors and true-empty redirect |
 | WorkingApp/LiveApp/PreviewOpen | Stage-aware setup and compact canonical status/help/canvas implemented; redundant full-size branch retired | Warm-only private frame, development history, verified current Live |
 | ProductionSummary/DeploymentsPage | Primary confirmed Live, subordinate deduplicated attempts and unified responsive history | Current versus next attempt, independent read states |
-| DeploymentDetail | Metadata followed by six divided step rows | Canonical order/status, not synthetic progress |
+| DeploymentDetail | Safe outcome/role, labelled facts and six static timeline steps | Canonical order/status, not synthetic progress |
 | ProjectDatabaseSettings | Explanation and permanent enable action; no observation must not mean Off | Project capability, not proof of Live DB existence |
 | AccountPage/ThemeChoice | Read-only email and three native radio choices | Private account query and next-themes preference |
 | SecurityPage | Password form plus other-session action | Transient credentials, overlap guard, unknown outcomes |
@@ -72,7 +72,17 @@ Below, one bounded aligned history makes identity, role, status and date scannab
 
 ### Deployment detail
 
-Put outcome/status and creation metadata first, followed by six real ordered steps. A quiet vertical timeline may communicate structure, with labels/icons/text independent of color. It is not a percentage, duration prediction or proof of completion. Waiting/running/skipped/cancelled/failed/reconciling remain distinct. All required steps stay visible; safe guidance and current back/refresh links remain. Extra fact columns appear only if useful data exists.
+Task 374 implements outcome/status first, separate Live/desired roles and labelled
+public identity/known creation, start, finish and cancellation-request timestamps.
+The six real ordered steps use a quiet static vertical timeline, with decorative
+state icons and adjacent visible labels/status independent of color. Known step
+timestamps remain visible; absent values are omitted. No percentage, estimated
+duration, ETA or animation is added. Waiting/running/skipped/failed/reconciling
+remain distinct; cancelled is a release state, with actual step states preserved.
+Safe failure/reconciliation guidance stays visible near the outcome. Failed
+refresh labels retained observations as stale, and background updates retain
+keyboard focus. The existing history return/refresh actions remain; no extra
+fact column or release control is added.
 
 ### Database
 

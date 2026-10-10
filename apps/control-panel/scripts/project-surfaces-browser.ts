@@ -466,7 +466,7 @@ export async function reviewProjectSurfaces(
         .last()
         .click();
       await expect(
-        page.getByRole("heading", { name: "Deployment detail" }),
+        page.getByRole("heading", { name: "Release detail" }),
       ).toBeVisible();
       await expect(
         page
@@ -474,6 +474,141 @@ export async function reviewProjectSurfaces(
           .getByRole("listitem"),
       ).toHaveCount(6);
       await reflow();
+      await capture?.(`detail-active-${width}-${dark ? "dark" : "light"}`);
+
+      const steps = page.getByRole("list", { name: "Deployment steps" });
+      const historyReturn = page.getByRole("link", {
+        name: "Back to deployment history",
+      });
+      for (const status of [
+        "running",
+        "reconciling",
+        "failed",
+        "cancelled",
+        "succeeded",
+      ] as const) {
+        const stepStatuses =
+          status === "succeeded"
+            ? ([
+                "succeeded",
+                "skipped",
+                "skipped",
+                "succeeded",
+                "succeeded",
+                "succeeded",
+              ] as const)
+            : status === "running"
+              ? ([
+                  "succeeded",
+                  "skipped",
+                  "skipped",
+                  "running",
+                  "pending",
+                  "pending",
+                ] as const)
+              : status === "reconciling"
+                ? ([
+                    "succeeded",
+                    "skipped",
+                    "skipped",
+                    "succeeded",
+                    "succeeded",
+                    "reconciling",
+                  ] as const)
+                : ([
+                    "succeeded",
+                    "skipped",
+                    "skipped",
+                    "failed",
+                    "pending",
+                    "pending",
+                  ] as const);
+        next = {
+          ...next,
+          status,
+          current: status === "succeeded",
+          desired: status === "running" || status === "reconciling",
+          started_at: "2026-10-09T00:01:00Z",
+          finished_at: ["succeeded", "failed", "cancelled"].includes(status)
+            ? "2026-10-09T00:02:00Z"
+            : null,
+          cancel_requested_at:
+            status === "cancelled" ? "2026-10-09T00:01:30Z" : null,
+          steps: deploymentStepKeys.map((key, index) => ({
+            key,
+            status: stepStatuses[index] ?? "pending",
+            started_at: index === 0 ? "2026-10-09T00:01:00Z" : null,
+            finished_at: index === 0 ? "2026-10-09T00:01:10Z" : null,
+            error:
+              index === 3 && status === "failed"
+                ? { code: "deployment.failed", retry: "inspect_first" }
+                : null,
+          })),
+        };
+        await historyReturn.focus();
+        await page
+          .getByRole("button", { name: "Refresh release" })
+          .evaluate((element: HTMLButtonElement) => element.click());
+        const detail = page.getByRole("region", { name: "Deployment detail" });
+        await expect(
+          detail
+            .getByText(
+              status === "running"
+                ? "Releasing"
+                : status === "reconciling"
+                  ? "Confirming outcome"
+                  : status === "succeeded"
+                    ? "Succeeded"
+                    : status === "failed"
+                      ? "Failed"
+                      : "Cancelled",
+              { exact: true },
+            )
+            .first(),
+        ).toBeVisible();
+        await expect(steps.getByRole("listitem")).toHaveCount(6);
+        await expect(steps.getByText("Skipped", { exact: true })).toHaveCount(
+          2,
+        );
+        await expect(
+          steps
+            .getByRole("listitem")
+            .nth(3)
+            .getByText(
+              status === "running"
+                ? "Running"
+                : ["failed", "cancelled"].includes(status)
+                  ? "Failed"
+                  : "Succeeded",
+              { exact: true },
+            ),
+        ).toBeVisible();
+        await expect(historyReturn).toBeFocused();
+        await expect(detail.getByText(next.id, { exact: true })).toBeVisible();
+        await expect(steps.getByRole("heading")).toHaveText([
+          "Build application",
+          "Prepare database",
+          "Apply migrations",
+          "Publish application",
+          "Check application health",
+          "Activate production",
+        ]);
+        await reflow();
+        await capture?.(`detail-${status}-${width}-${dark ? "dark" : "light"}`);
+      }
+      await page.emulateMedia({
+        reducedMotion: "reduce",
+        forcedColors: "active",
+      });
+      await historyReturn.focus();
+      await expect(historyReturn).toBeFocused();
+      await expect(steps.getByText("Skipped")).toHaveCount(2);
+      await reflow();
+      await page.emulateMedia({
+        reducedMotion: "no-preference",
+        forcedColors: "none",
+      });
+      next = { ...release("running"), id: next.id };
 
       await page.goto(`${origin}/projects/${projectId}`);
       await expect(
@@ -599,6 +734,7 @@ export async function reviewProjectSurfaces(
       await expect(
         page.getByRole("heading", { name: "Choose a starter" }),
       ).toBeVisible();
+      await capture?.(`creation-reference-${width}-${dark ? "dark" : "light"}`);
       await reflow();
       await page.getByRole("radio", { name: "Basic", exact: true }).check();
       await page.getByRole("button", { name: "Continue", exact: true }).click();

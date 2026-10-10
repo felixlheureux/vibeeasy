@@ -1,7 +1,7 @@
 # Task 369 — Bring Remaining Platform Views to the Creation-Flow Quality Bar
 
 **Type:** Parent plan; never assign as one implementation task.
-**Status:** In progress. Tasks 370–372 complete 2026-10-10; next executable 373. Scheduled immediately after completed 368 by human direction on 2026-10-09.
+**Status:** In progress. Tasks 370–374 complete 2026-10-10; next executable 375. Scheduled immediately after completed 368 by human direction on 2026-10-09.
 **Priority:** P0 within this ordered presentation workstream.
 **Baseline inspected:** `cf6549700ec0a27e86971f54225e5ee3a75eb5f3`; refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to preserve completed 367/368 and their evidence.
 **First executable:** [370](370-remaining-view-review-and-composition-map.md).
@@ -91,3 +91,12 @@ IDs/dates and honest independent stale feedback. Focused 34/34, compiled Chromiu
 Project/creation matrices and fresh deterministic gate (32/32, zero cached,
 1,914 tests) passed; exact owned cleanup recorded in the child. No deployment or
 provider/state/polling change. Next executable: 374; parent remains open.
+
+
+Task 374 completed 2026-10-10: release detail now leads with safe outcome and
+separate Live/desired roles, labelled public identity/known timestamps and a
+static six-step timeline with adjacent text statuses/decorative icons. No
+estimated progress, new controls or changed polling/provider semantics. Focused
+47/47, inspected compiled Chromium state/width/theme matrix and fresh full gate
+32/32 tasks (zero cached, 1,927 tests) passed; owned cleanup complete. Next
+executable: 375; parent remains open.

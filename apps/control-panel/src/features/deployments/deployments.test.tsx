@@ -263,6 +263,7 @@ it.each([
   "wrong-project",
   "wrong-deployment",
   "duplicate-steps",
+  "missing-steps",
   "internal-fields",
 ])("rejects %s detail without exposing data", async (invalid) => {
   const detail = release("failed");
@@ -274,6 +275,7 @@ it.each([
     ...(invalid === "duplicate-steps"
       ? { steps: detail.steps.map(() => detail.steps[0]) }
       : {}),
+    ...(invalid === "missing-steps" ? { steps: detail.steps.slice(1) } : {}),
   };
   server.use(
     http.get(`/api/projects/${projectId}/deployments/${detail.id}`, () =>
@@ -285,6 +287,168 @@ it.each([
   expect(screen.queryByRole("list", { name: "Deployment steps" })).toBeNull();
   expect(document.body.textContent).not.toContain("private-secret");
 });
+
+it.each([
+  ["queued", "This release is waiting to start."],
+  ["running", "This release is in progress."],
+  ["succeeded", "This release completed successfully."],
+  ["failed", "This release failed."],
+  ["superseded", "A newer release replaced this attempt"],
+  ["reconciling", "The outcome is still being confirmed."],
+  ["cancel_requested", "Cancellation was requested."],
+  ["cancelled", "This release was cancelled."],
+] as const)(
+  "explains the %s release without inferring Live",
+  async (status, explanation) => {
+    const detail = release(status, { desired: true });
+    server.use(
+      http.get(`/api/projects/${projectId}/deployments/${detail.id}`, () =>
+        HttpResponse.json(detail),
+      ),
+    );
+    mount(`/deployments/${detail.id}`);
+    const region = await screen.findByRole("region", {
+      name: "Deployment detail",
+    });
+    await within(region).findByText((text) => text.startsWith(explanation));
+    expect(within(region).getByText("Desired release")).toBeTruthy();
+    expect(within(region).queryByText("Live", { exact: true })).toBeNull();
+    expect(within(region).getByText(detail.id)).toBeTruthy();
+    expect(within(region).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(region).queryByText("Started", { exact: true })).toBeNull();
+    expect(within(region).queryByText("Finished", { exact: true })).toBeNull();
+    expect(region.textContent).not.toMatch(/\d+%|ETA/);
+  },
+);
+
+it("preserves distinct step states, known timestamps and safe reconciling guidance", async () => {
+  const statuses = [
+    "succeeded",
+    "skipped",
+    "running",
+    "reconciling",
+    "failed",
+    "pending",
+  ] as const;
+  const detail = release("reconciling", {
+    started_at: "2026-10-06T12:01:00Z",
+    cancel_requested_at: "2026-10-06T12:03:00Z",
+  });
+  detail.steps = detail.steps.map((step, index) => ({
+    ...step,
+    status: statuses[index] ?? "pending",
+    started_at: index === 0 ? "2026-10-06T12:01:00Z" : null,
+    finished_at: index === 0 ? "2026-10-06T12:02:00Z" : null,
+    error:
+      index === 3
+        ? { code: "deployment.failed", retry: "inspect_first" }
+        : null,
+  }));
+  server.use(
+    http.get(`/api/projects/${projectId}/deployments/${detail.id}`, () =>
+      HttpResponse.json(detail),
+    ),
+  );
+  mount(`/deployments/${detail.id}`);
+  const list = await screen.findByRole("list", { name: "Deployment steps" });
+  const rows = within(list).getAllByRole("listitem");
+  [
+    "Succeeded",
+    "Skipped",
+    "Running",
+    "Confirming outcome",
+    "Failed",
+    "Pending",
+  ].forEach((label, index) => {
+    expect(within(rows[index] as HTMLElement).getByText(label)).toBeTruthy();
+  });
+  expect(
+    rows[0]?.querySelector('time[datetime="2026-10-06T12:02:00Z"]'),
+  ).toBeTruthy();
+  expect(rows[1]?.querySelector("time")).toBeNull();
+  expect(rows[3]?.textContent).toContain("This step needs attention.");
+  expect(rows[3]?.textContent).not.toContain("This step failed.");
+  expect(
+    screen.getByText("Cancellation requested", { exact: true }),
+  ).toBeTruthy();
+  expect(document.body.textContent).not.toContain("inspect_first");
+});
+
+it("retains detail and keyboard focus through refresh failure and observes a later result", async () => {
+  let detail = release("running", { desired: true });
+  let failedRead = false;
+  server.use(
+    http.get(`/api/projects/${projectId}/deployments/${detail.id}`, () =>
+      failedRead
+        ? HttpResponse.json({}, { status: 404 })
+        : HttpResponse.json(detail),
+    ),
+  );
+  mount(`/deployments/${detail.id}`);
+  await screen.findByRole("list", { name: "Deployment steps" });
+  const refresh = screen.getByRole("button", { name: "Refresh release" });
+  failedRead = true;
+  await userEvent.click(refresh);
+  await screen.findByText(
+    /Release inspection failed. Showing the last observed/,
+  );
+  expect(screen.getByText(detail.id)).toBeTruthy();
+  expect(screen.getByRole("list", { name: "Deployment steps" })).toBeTruthy();
+  expect(document.activeElement).toBe(refresh);
+  failedRead = false;
+  detail = {
+    ...detail,
+    status: "succeeded",
+    current: true,
+    desired: false,
+    finished_at: "2026-10-06T12:04:00Z",
+    steps: detail.steps.map((step) => ({ ...step, status: "succeeded" })),
+  };
+  await userEvent.click(refresh);
+  await screen.findByText("Live", { exact: true });
+  expect(screen.queryByText("Desired release")).toBeNull();
+  expect(screen.queryByText(/Release inspection failed/)).toBeNull();
+  expect(document.activeElement).toBe(refresh);
+  expect(screen.getByText("Finished", { exact: true })).toBeTruthy();
+});
+
+it.each([403, 404])(
+  "keeps pending detail distinct from denied/missing (%s)",
+  async (status) => {
+    const detail = release("failed");
+    let settle = () => {};
+    const pending = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    server.use(
+      http.get(
+        `/api/projects/${projectId}/deployments/${detail.id}`,
+        async () => {
+          await pending;
+          return HttpResponse.json({}, { status });
+        },
+      ),
+    );
+    mount(`/deployments/${detail.id}`);
+    try {
+      await screen.findByText("Loading deployment…");
+      expect(
+        screen.queryByRole("list", { name: "Deployment steps" }),
+      ).toBeNull();
+      settle();
+      await screen.findByRole("alert");
+      expect(
+        screen.queryByRole("list", { name: "Deployment steps" }),
+      ).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "Back to deployment history" }),
+      ).toBeTruthy();
+      expect(screen.queryByText(detail.id)).toBeNull();
+    } finally {
+      settle();
+    }
+  },
+);
 
 it("keeps a failed Live read distinct from unpublished and preserves Working navigation", async () => {
   server.use(

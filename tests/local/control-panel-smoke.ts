@@ -825,7 +825,7 @@ async function reviewDeployments(page: Page, projectId: string) {
       .getByRole("link", { name: formatDeploymentId(desiredId) })
       .click();
     const detail = page.getByRole("region", {
-      name: "Deployment detail",
+      name: "Release detail",
       exact: true,
     });
     await expect(detail.getByText("Releasing", { exact: true })).toBeVisible();
