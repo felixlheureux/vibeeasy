@@ -160,6 +160,25 @@ Copy/disclosure controls have 44px minimum height; long email/help text wraps.
 The local reference uses actual header, setting-surface and empty-panel recipes
 with synthetic content.
 
+### Shared human credential pages
+
+The native Auth and dashboard SPA use one bounded credential panel from
+`AuthCredentialsLayout` and the same labelled fields. The shared frame uses
+responsive gutters, a focusable brand link and a 28rem maximum width; credential
+inputs, provider controls and the main action have 44px targets. A left-aligned
+title and short purpose introduce email/password login or closed-beta signup.
+Errors stay above the form, and the mode switch remains an ordinary visible,
+keyboard-focusable link. Unsupported password-recovery and legal fragment links
+are absent. Existing Apple/Google controls retain their order and selection path
+but explicitly disclose that login is unavailable; this does not configure a
+social provider. Customer application authentication is independent.
+
+Auth's pure native document/credential rendering and unchanged document headers
+live in `apps/auth/src/presentation.tsx`; routes import that owner. No client
+entry, theme-sync script or new asset destination is introduced. Native pages
+use their existing light default; the dark class is reviewed as a compiled theme
+fixture, not a new preference mechanism.
+
 ## 8. Local reference and validation
 
 `apps/control-panel/design-reference/` supplies a small local-only reference using actual shared exports, dashboard shell/Table/Menu/Sheet/Skeleton presenters, synthetic text and a local TanStack Form. Its separate Vite config has no Cloudflare/Router plugin, public asset directory or environment-file loading. Theme preview toggles the existing root `.dark` class without persisting a preference. It is not a deployed `/design-system` route, an authentication bypass or another dashboard implementation. The production entry graph/assets must exclude its code, fixture data and debug controls. Do not merely hide its link. No external calls, DB, customer Project, real credentials or cloud startup should be needed to review a button palette.

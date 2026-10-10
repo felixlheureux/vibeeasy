@@ -39,24 +39,13 @@ export function AuthCredentialField({
   const password = name === "password";
   return (
     <Field data-invalid={invalid}>
-      <div className="flex items-center">
-        <FieldLabel htmlFor={name}>
-          {password ? "Password" : "Email"}
-        </FieldLabel>
-        {password && !signup && (
-          <a
-            href="#forgot-password"
-            className="ml-auto text-sm underline-offset-4 hover:underline"
-          >
-            Forgot your password?
-          </a>
-        )}
-      </div>
+      <FieldLabel htmlFor={name}>{password ? "Password" : "Email"}</FieldLabel>
       <Input
         {...inputProps}
         id={name}
         name={name}
         type={password ? "password" : "email"}
+        className="h-11"
         required
         placeholder={password ? undefined : "m@example.com"}
         autoComplete={
@@ -97,39 +86,30 @@ export function AuthCredentialsLayout({
 }) {
   return (
     <AuthLayout brandHref={brandHref}>
-      <div className="flex flex-col gap-6">
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle className="text-xl">
-              <h1>
-                {authenticated
-                  ? "Continue to VibeEasy"
-                  : signup
-                    ? "Create your account"
-                    : "Welcome back"}
-              </h1>
-            </CardTitle>
-            <CardDescription>
+      <Card>
+        <CardHeader className="gap-2">
+          <CardTitle className="text-2xl font-semibold tracking-tight">
+            <h1>
               {authenticated
-                ? "Your account is signed in. Continue when you’re ready."
+                ? "Continue to VibeEasy"
                 : signup
-                  ? "Enter your email below to create your account"
-                  : "Login with your Apple or Google account"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {error}
-            {children}
-          </CardContent>
-        </Card>
-        {!authenticated && (
-          <FieldDescription className="px-6 text-center">
-            By clicking continue, you agree to our{" "}
-            <a href="#terms-of-service">Terms of Service</a> and{" "}
-            <a href="#privacy-policy">Privacy Policy</a>.
-          </FieldDescription>
-        )}
-      </div>
+                  ? "Create your account"
+                  : "Welcome back"}
+            </h1>
+          </CardTitle>
+          <CardDescription>
+            {authenticated
+              ? "Your account is signed in. Continue when you’re ready."
+              : signup
+                ? "Create a VibeEasy account with your email and password. Closed-beta access is required."
+                : "Sign in with your email and password to continue to VibeEasy."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="gap-6 [&_[role=alert]]:break-words">
+          {error}
+          {children}
+        </CardContent>
+      </Card>
     </AuthLayout>
   );
 }
@@ -162,10 +142,10 @@ export function AuthCredentialsFields({
         </>
       )}
       {children}
-      <Field>
+      <Field className="[&_[data-slot=button]]:min-h-11">
         {submit}
         {!authenticated && (
-          <FieldDescription className="text-center">
+          <FieldDescription className="text-center [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:rounded-sm [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-4 [&_a]:outline-none [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring">
             {signup ? "Already have an account? " : "Don't have an account? "}
             {switchLink}
           </FieldDescription>

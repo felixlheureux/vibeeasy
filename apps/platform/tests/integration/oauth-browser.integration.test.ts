@@ -233,7 +233,9 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
           secret = client.client_secret;
         }
         for (const decision of ["deny", "approve"] as const) {
-          const context = await browser.newContext();
+          const context = await browser.newContext({
+            javaScriptEnabled: false,
+          });
           try {
             const page = await context.newPage();
             let callbackUrl: URL | undefined;
@@ -365,6 +367,17 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
                 await page.locator('input[name="oauth_query"]').inputValue(),
               ).toBe(continuation);
             }
+            if (method === "none") {
+              await page
+                .getByRole("button", { name: "Login with Google" })
+                .click();
+              expect(await page.getByRole("status").textContent()).toBe(
+                "Google login is not available yet.",
+              );
+              expect(
+                await page.locator('input[name="oauth_query"]').inputValue(),
+              ).toBe(continuation);
+            }
             await page.getByLabel("Email").fill(email);
             await page.getByLabel("Password").fill("wrong-password");
             await page
@@ -376,9 +389,12 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
             ).toBe(continuation);
             await page.getByLabel("Email").fill(email);
             await page.getByLabel("Password").fill(password);
-            await page
-              .getByRole("button", { name: "Login", exact: true })
-              .click();
+            if (method === "none")
+              await page.getByLabel("Password").press("Enter");
+            else
+              await page
+                .getByRole("button", { name: "Login", exact: true })
+                .click();
             await page
               .getByRole("heading", { name: "Authorize access" })
               .waitFor();

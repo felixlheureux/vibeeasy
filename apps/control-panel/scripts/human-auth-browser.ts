@@ -1,0 +1,357 @@
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium, expect, type Page } from "@playwright/test";
+import { getEnvironmentConfig } from "@vibeeasy/config";
+import { build } from "esbuild";
+import { preview } from "vite";
+import { uiAssets } from "../../auth/src/ui-assets.gen.js";
+import { dashboardAssetContentSecurityPolicy } from "../src/asset-policy.js";
+import { reviewCompiledTheme } from "./design-accessibility-browser.js";
+
+// Explicit compiled presentation proof, with synthetic HTTP outcomes only.
+// Native POST/Auth/PostgreSQL semantics remain in test:auth:browser.
+const panel = fileURLToPath(new URL("../", import.meta.url));
+const evidence = "/tmp/vibeeasy-task-379";
+await mkdir(evidence, { recursive: true });
+const query = "client_context=synthetic-one&client_context=synthetic-two";
+const bundleDirectory = await mkdtemp(join(tmpdir(), "vibeeasy-human-auth-"));
+const bundlePath = join(bundleDirectory, "presentation.mjs");
+await build({
+  entryPoints: [
+    fileURLToPath(new URL("../../auth/src/presentation.tsx", import.meta.url)),
+  ],
+  outfile: bundlePath,
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  jsx: "automatic",
+  banner: {
+    js: `import { createRequire } from "node:module"; const require = createRequire(${JSON.stringify(fileURLToPath(new URL("../../../package.json", import.meta.url)))});`,
+  },
+});
+const {
+  consentMarkup,
+  credentialPage,
+  page: nativePage,
+} = (await import(
+  pathToFileURL(bundlePath).href
+)) as typeof import("../../auth/src/presentation.js");
+const native = createServer(async (incoming, outgoing) => {
+  const url = new URL(incoming.url ?? "/", "http://localhost");
+  const asset = uiAssets[url.pathname];
+  if (asset) {
+    outgoing.writeHead(200, { "Content-Type": asset.type });
+    outgoing.end(Buffer.from(asset.base64, "base64"));
+    return;
+  }
+  const response =
+    url.pathname === "/consent"
+      ? nativePage(
+          "Authorize access",
+          consentMarkup(
+            {
+              clientId: "synthetic-client",
+              clientName: "Synthetic assistant",
+              redirectUri: "http://localhost/callback",
+              redirectHost: "localhost",
+              redirectIsLoopback: true,
+              scope: ["projects:read"],
+            },
+            ["View your Projects (projects:read)"],
+            "synthetic-handle",
+          ),
+        )
+      : credentialPage({
+          signup: url.pathname === "/sign-up",
+          authenticated: url.pathname === "/continue",
+          error: url.searchParams.has("error"),
+          ...(url.searchParams.has("provider")
+            ? { provider: "Apple" as const }
+            : {}),
+          query,
+        });
+  outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+  outgoing.end(await response.text());
+});
+let product: Awaited<ReturnType<typeof preview>> | undefined;
+let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+async function geometry(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await expect(page.locator("main")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.locator("form")).toHaveCount(1);
+  await expect(page.locator('a[href^="#"]')).toHaveCount(0);
+  expect(
+    await page.evaluate(() => {
+      const ids = Array.from(
+        document.querySelectorAll("[id]"),
+        (node) => node.id,
+      );
+      return ids.length === new Set(ids).size;
+    }),
+  ).toBe(true);
+  await reviewCompiledTheme(page);
+}
+try {
+  await new Promise<void>((resolve, reject) => {
+    native.once("error", reject);
+    native.listen(0, "127.0.0.1", resolve);
+  });
+  const nativeOrigin = `http://127.0.0.1:${(native.address() as AddressInfo).port}`;
+  product = await preview({
+    configFile: false,
+    root: panel,
+    build: { outDir: "dist/client" },
+    preview: {
+      host: "127.0.0.1",
+      port: 0,
+      strictPort: true,
+      headers: {
+        "Content-Security-Policy": dashboardAssetContentSecurityPolicy(
+          getEnvironmentConfig("local").previewDomain,
+        ),
+      },
+    },
+  });
+  const productUrl = product.resolvedUrls?.local[0];
+  if (!productUrl) throw new Error("Missing owned dashboard address");
+  const productOrigin = new URL(productUrl).origin;
+  browser = await chromium.launch({ headless: true });
+  const nativeContext = await browser.newContext({ javaScriptEnabled: false });
+  const nativeScreen = await nativeContext.newPage();
+  const external: string[] = [];
+  await nativeContext.route("**/*", async (route) => {
+    if (new URL(route.request().url()).origin !== nativeOrigin) {
+      external.push("external request");
+      return route.abort();
+    }
+    return route.continue();
+  });
+  for (const width of [1440, 375, 320, 640]) {
+    await nativeScreen.setViewportSize({ width, height: 900 });
+    for (const dark of [false, true]) {
+      for (const path of [
+        "/sign-in",
+        "/sign-up",
+        "/sign-up?error",
+        "/sign-in?provider",
+        "/continue",
+        "/consent",
+      ]) {
+        const response = await nativeScreen.goto(`${nativeOrigin}${path}`);
+        expect(response?.headers()["content-security-policy"]).toContain(
+          "default-src 'none'",
+        );
+        await nativeScreen.evaluate(
+          (dark) => document.documentElement.classList.toggle("dark", dark),
+          dark,
+        );
+        await expect(nativeScreen.locator("script")).toHaveCount(0);
+        await geometry(nativeScreen);
+        if (path !== "/consent" && path !== "/continue") {
+          await expect(nativeScreen.getByLabel("Password")).toHaveAttribute(
+            "autocomplete",
+            path.startsWith("/sign-up") ? "new-password" : "current-password",
+          );
+          await nativeScreen.getByLabel("Email").focus();
+          await expect(nativeScreen.getByLabel("Email")).toBeFocused();
+          await nativeScreen.keyboard.press("Tab");
+          await expect(nativeScreen.getByLabel("Password")).toBeFocused();
+        }
+        await nativeScreen.screenshot({
+          path: `${evidence}/native-${width}-${dark ? "dark" : "light"}-${path.replace(/\W/g, "_")}.png`,
+          fullPage: true,
+        });
+      }
+    }
+  }
+  let nativeCalls = 0;
+  await nativeScreen.route(`${nativeOrigin}/sign-in`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    nativeCalls++;
+    const body = new URLSearchParams(route.request().postData() ?? "");
+    expect(body.get("oauth_query")).toBe(query);
+    const provider = body.get("provider");
+    if (!provider) expect(body.has("email") && body.has("password")).toBe(true);
+    const response = credentialPage({
+      query,
+      error: !provider,
+      ...(provider ? { provider: "Apple" } : {}),
+    });
+    await route.fulfill({
+      status: 200,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    });
+  });
+  for (const enter of [false, true]) {
+    await nativeScreen.goto(`${nativeOrigin}/sign-in`);
+    await nativeScreen.getByLabel("Email").fill("synthetic@example.invalid");
+    await nativeScreen.getByLabel("Password").fill("synthetic password");
+    if (enter) await nativeScreen.getByLabel("Password").press("Enter");
+    else
+      await nativeScreen
+        .getByRole("button", { name: "Login", exact: true })
+        .click();
+    await expect(nativeScreen.getByRole("alert")).toBeVisible();
+  }
+  await nativeScreen.getByRole("button", { name: "Login with Apple" }).click();
+  await expect(nativeScreen.getByRole("status")).toHaveText(
+    "Apple login is not available yet.",
+  );
+  expect(nativeCalls).toBe(3);
+  await nativeScreen
+    .getByRole("link", { name: "Sign up", exact: true })
+    .click();
+  expect(
+    new URLSearchParams(new URL(nativeScreen.url()).search).getAll(
+      "client_context",
+    ),
+  ).toEqual(["synthetic-one", "synthetic-two"]);
+  await nativeContext.close();
+
+  const spaContext = await browser.newContext();
+  const spa = await spaContext.newPage();
+  const errors: string[] = [];
+  spa.on("pageerror", () => errors.push("page error"));
+  let calls = 0;
+  let mode: "rejected" | "pending" | "unknown" = "rejected";
+  let release: (() => void) | undefined;
+  await spaContext.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== productOrigin) {
+      external.push("external request");
+      return route.abort();
+    }
+    if (url.pathname === "/api/identity")
+      return route.fulfill({
+        status: mode === "unknown" ? 503 : 401,
+        body: "",
+      });
+    if (/^\/api\/sign-(in|up)$/.test(url.pathname)) {
+      calls++;
+      if (mode === "pending")
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      if (mode === "unknown") return route.abort("failed");
+      return route.fulfill({ status: 400, body: "" });
+    }
+    if (url.pathname.startsWith("/api/"))
+      throw new Error("Public auth requested private data");
+    return route.continue();
+  });
+  try {
+    for (const width of [1440, 375, 320, 640]) {
+      await spa.setViewportSize({ width, height: 900 });
+      for (const dark of [false, true]) {
+        await spa.goto(productOrigin);
+        await spa.evaluate(
+          (dark) =>
+            localStorage.setItem(
+              "vibeeasy-appearance",
+              dark ? "dark" : "light",
+            ),
+          dark,
+        );
+        for (const signup of [false, true]) {
+          await spa.goto(`${productOrigin}${signup ? "/signup" : "/"}`);
+          await expect(
+            spa.getByRole("heading", {
+              name: signup ? "Create your account" : "Welcome back",
+            }),
+          ).toBeVisible();
+          await geometry(spa);
+          const submit = spa.getByRole("button", {
+            name: signup ? "Create Account" : "Login",
+            exact: true,
+          });
+          const before = calls;
+          await submit.click();
+          await expect(spa.getByLabel("Email")).toHaveAttribute(
+            "aria-invalid",
+            "true",
+          );
+          expect(calls).toBe(before);
+          await spa.screenshot({
+            path: `${evidence}/spa-${width}-${dark ? "dark" : "light"}-${signup ? "signup" : "signin"}.png`,
+            fullPage: true,
+          });
+          await spa.getByLabel("Email").fill("synthetic@example.invalid");
+          await spa.getByLabel("Password").fill("synthetic password");
+          await spa.getByLabel("Password").press("Enter");
+          await expect(spa.getByRole("alert")).toBeVisible();
+          expect(calls).toBe(before + 1);
+          await expect(spa.getByLabel("Password")).toHaveValue("");
+          await geometry(spa);
+        }
+      }
+    }
+    await spa.goto(productOrigin);
+    await spa.getByRole("button", { name: "Login with Google" }).click();
+    await expect(spa.getByRole("status")).toHaveText(
+      "Google login is not available yet.",
+    );
+    mode = "pending";
+    await spa.getByLabel("Email").fill("synthetic@example.invalid");
+    await spa.getByLabel("Password").fill("synthetic password");
+    const before = calls;
+    await spa.getByLabel("Password").press("Enter");
+    await expect(
+      spa.getByRole("button", { name: "Please wait…" }),
+    ).toBeDisabled();
+    await spa.getByLabel("Password").press("Enter");
+    expect(calls).toBe(before + 1);
+    release?.();
+    await expect(spa.getByRole("alert")).toBeVisible();
+    mode = "unknown";
+    await spa.goto(`${productOrigin}/signup`);
+    await spa.getByLabel("Email").fill("synthetic@example.invalid");
+    await spa.getByLabel("Password").fill("synthetic password");
+    await spa
+      .getByRole("button", { name: "Create Account", exact: true })
+      .click();
+    await expect(spa.getByRole("alert")).toContainText(
+      "Your session could not be confirmed",
+    );
+    await expect(
+      spa.getByRole("button", { name: "Create Account", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      spa.getByRole("button", { name: "Check session" }),
+    ).toBeVisible();
+    await spa.getByLabel("Email").clear();
+    await spa.screenshot({
+      path: `${evidence}/spa-unknown.png`,
+      fullPage: true,
+    });
+    expect(errors).toEqual([]);
+    expect(external).toEqual([]);
+  } finally {
+    release?.();
+    await spaContext.close();
+  }
+  console.log(
+    "Human auth compiled Chromium passed: native no-JS and SPA width/theme/state matrix, blank-field screenshots, native click/Enter/provider/context, Form invalid/no-request/Enter/pending/unknown, consent shared-frame regression and no external/private requests.",
+  );
+} finally {
+  await browser?.close();
+  await rm(bundleDirectory, { recursive: true, force: true });
+  native.closeAllConnections();
+  await new Promise<void>((resolve) => native.close(() => resolve()));
+  if (product) {
+    if ("closeAllConnections" in product.httpServer)
+      product.httpServer.closeAllConnections();
+    await new Promise<void>((resolve) =>
+      product?.httpServer.close(() => resolve()),
+    );
+  }
+}

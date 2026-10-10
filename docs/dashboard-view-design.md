@@ -12,7 +12,7 @@ Cover populated Projects, canonical Working/Live workspace, deployment overview/
 
 ## Review baseline and limits
 
-Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; Database refinement is implemented in 375; Account/Appearance refinement is implemented in 376; Security refinement is implemented in 377; Guide refinement is implemented in 378; other product refinements remain queued in 379–381; the review does not certify a rollout or backend acceptance.
+Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; Database refinement is implemented in 375; Account/Appearance refinement is implemented in 376; Security refinement is implemented in 377; Guide refinement is implemented in 378; shared human credential refinement is implemented in 379; other product refinements remain queued in 380–381; the review does not certify a rollout or backend acceptance.
 
 Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to retain 367/368's completed changes. These are structural observations, not a new rendered audit:
 

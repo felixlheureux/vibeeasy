@@ -48,10 +48,14 @@ export function SocialLogin({
 }) {
   return (
     <Field>
+      <FieldDescription>
+        Apple and Google login are not available yet. Use your email below.
+      </FieldDescription>
       {authProviders.map(({ id, icon: Icon }) => (
         <Button
           key={id}
           variant="outline"
+          className="min-h-11"
           type={onProvider ? "button" : "submit"}
           name="provider"
           onClick={onProvider ? () => onProvider(id) : undefined}

@@ -9,7 +9,6 @@ import {
   ControlPanelSignUpSchema,
 } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
-import { loadingDocument } from "@vibeeasy/ui/loading-document";
 import { isAPIError } from "better-auth/api";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -17,10 +16,17 @@ import { createAuth } from "./auth.js";
 import type { Env } from "./env.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
-  authFrame,
-  type CredentialPresentation,
   consentMarkup,
-  credentialMarkup,
+  credentialPage,
+  page,
+  pageHeaders,
+} from "./presentation.js";
+
+export {
+  credentialPage,
+  escapeHtml,
+  page,
+  pageHeaders,
 } from "./presentation.js";
 
 export type AuthBindings = {
@@ -29,48 +35,9 @@ export type AuthBindings = {
 
 export type AuthContext = Context<AuthBindings>;
 
-export const pageHeaders = {
-  "Cache-Control": "no-store",
-  "Content-Security-Policy":
-    "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-  // Native POSTs need Origin; signed paths/queries must never enter Referer.
-  "Referrer-Policy": "strict-origin",
-  "X-Content-Type-Options": "nosniff",
-};
-
 // OAuth continuations include long state and repeated request parameters.
 // Bound encoded bytes before parsing, separately from credential-only ingress.
 export const MAX_OAUTH_FORM_BYTES = 64 * 1024;
-
-export function escapeHtml(value: string): string {
-  return value.replace(
-    /[&<>"']/g,
-    (character) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[character] ?? character,
-  );
-}
-
-export function page(
-  title: string,
-  body: string,
-  continuation?: string,
-  framed = false,
-): Response {
-  return new Response(
-    continuation
-      ? loadingDocument(continuation)
-      : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${continuation ? `<meta http-equiv="refresh" content="0;url=${escapeHtml(continuation)}">` : ""}<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><title>${escapeHtml(title)} · VibeEasy</title><link rel="stylesheet" href="/assets/ui.css"></head><body>${framed ? body : authFrame(body)}</body></html>`,
-    {
-      headers: { ...pageHeaders, "Content-Type": "text/html; charset=utf-8" },
-    },
-  );
-}
 
 function oauthQuery(request: Request): string {
   return new URL(request.url).search.slice(1);
@@ -79,15 +46,6 @@ function oauthQuery(request: Request): string {
 export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("Origin");
   return origin !== null && origin === new URL(request.url).origin;
-}
-
-export function credentialPage(options: CredentialPresentation): Response {
-  return page(
-    options.signup ? "Create your account" : "Sign in",
-    credentialMarkup(options),
-    undefined,
-    true,
-  );
 }
 
 /** Better Auth requires a name; it is a fixed display default, never identity. */

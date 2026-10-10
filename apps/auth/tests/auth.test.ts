@@ -25,18 +25,19 @@ describe("Auth Worker routing", () => {
     const html = await response.text();
     for (const copy of [
       "Welcome back",
-      "Login with your Apple or Google account",
+      "Sign in with your email and password",
+      "Apple and Google login are not available yet",
       "Login with Apple",
       "Login with Google",
-      "Forgot your password?",
       'placeholder="m@example.com"',
       'autoComplete="username"',
       'autoComplete="current-password"',
-      "Terms of Service",
-      "Privacy Policy",
       'href="/favicon.svg"',
     ])
       expect(html).toContain(copy);
+    expect(html).not.toMatch(
+      /#forgot-password|#terms-of-service|#privacy-policy|<script/,
+    );
   });
 
   it("serves the exact dashboard favicon", async () => {

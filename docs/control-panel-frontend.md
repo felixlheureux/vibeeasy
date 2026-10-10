@@ -545,6 +545,13 @@ Official starting points, revalidate pinned behaviour during implementation: [sh
 The shared Brand component selects the white “Easy” wordmark in dark mode while retaining the coloured “Vibe”; light mode uses the original wordmark. Canonical assets live in `packages/ui/assets` and are copied to the dashboard public directory and bundled by the Auth UI build.
 
 
+Shared human sign-in/signup presentation uses the bounded credential panel and
+fields exported by `@vibeeasy/ui/auth-credentials`, also consumed by native Auth.
+Email/password purpose and closed-beta signup eligibility are explicit. Recovery
+and legal fragment placeholders are removed; existing provider selections retain
+their unavailable result with advance explanatory text. Presentation changes do
+not replace Form validation, session inspection, account isolation or native POST.
+
 ## Project Database setting
 
 The selected-Project navigation exposes Overview, Deployments and Settings.

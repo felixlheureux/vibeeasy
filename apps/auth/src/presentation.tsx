@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@vibeeasy/ui/card";
+import { loadingDocument } from "@vibeeasy/ui/loading-document";
 import type { AuthProvider } from "@vibeeasy/ui/social-login";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -158,5 +159,53 @@ export function consentMarkup(
         </fieldset>
       </form>
     </>,
+  );
+}
+
+export const pageHeaders = {
+  "Cache-Control": "no-store",
+  "Content-Security-Policy":
+    "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  // Native POSTs need Origin; signed paths/queries must never enter Referer.
+  "Referrer-Policy": "strict-origin",
+  "X-Content-Type-Options": "nosniff",
+};
+
+export function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character] ?? character,
+  );
+}
+
+export function page(
+  title: string,
+  body: string,
+  continuation?: string,
+  framed = false,
+): Response {
+  return new Response(
+    continuation
+      ? loadingDocument(continuation)
+      : `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${continuation ? `<meta http-equiv="refresh" content="0;url=${escapeHtml(continuation)}">` : ""}<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><title>${escapeHtml(title)} · VibeEasy</title><link rel="stylesheet" href="/assets/ui.css"></head><body>${framed ? body : authFrame(body)}</body></html>`,
+    {
+      headers: { ...pageHeaders, "Content-Type": "text/html; charset=utf-8" },
+    },
+  );
+}
+
+export function credentialPage(options: CredentialPresentation): Response {
+  return page(
+    options.signup ? "Create your account" : "Sign in",
+    credentialMarkup(options),
+    undefined,
+    true,
   );
 }

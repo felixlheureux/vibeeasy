@@ -371,10 +371,11 @@ it.each([false, true])(
     expect(screen.getByLabelText("Email").getAttribute("placeholder")).toBe(
       "m@example.com",
     );
-    if (!signup)
-      expect(
-        screen.getByRole("link", { name: "Forgot your password?" }),
-      ).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: "Forgot your password?" }),
+    ).toBeNull();
+    if (signup)
+      expect(screen.getByText(/Closed-beta access is required/)).toBeTruthy();
     await user.click(submit);
     expect(requests).toBe(0);
     expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe(
