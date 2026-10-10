@@ -10,6 +10,7 @@ import {
   reviewCompiledTheme,
   reviewElementTokens,
 } from "./design-accessibility-browser.js";
+import { reviewGuide } from "./guide-browser.js";
 import { reviewProjectAgentSetup } from "./project-agent-setup-browser.js";
 import { reviewProjectCreation } from "./project-creation-browser.js";
 import { reviewProjectSurfaces } from "./project-surfaces-browser.js";
@@ -203,6 +204,9 @@ try {
     new URL(productOrigin).origin,
   );
   await security.close();
+  const guide = await browser.newContext();
+  await reviewGuide(await guide.newPage(), new URL(productOrigin).origin);
+  await guide.close();
   console.log(
     "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion product fallback paths and compiled shell navigation/iframe/Form/account lifetime under actual asset CSP, plus Project collection/settings/deployment/Live/creation and Guide/Account/Security/Appearance presentation, long-email, keyboard and single-submit/reflow proof, plus multiline creation, Edit/catalog-policy preservation and pending/unknown/conflict recovery.",
   );

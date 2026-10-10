@@ -155,7 +155,7 @@ hierarchy or state renderer is needed. Loading,
 refresh, errors and unknown mutation outcomes retain their existing feature
 components and meaning. Account/Appearance and the flat Security composition use the same surface/header
 recipes; Security retains a light divider between its explicit password and session
-sections. Guide uses consistent section headings and native progressive disclosure.
+sections. Guide uses goal-oriented section headings and native progressive disclosure. Recipe summaries show their existing descriptions before expansion; the shared SetupDetails provides an opaque semantic focus outline and reduced-motion chevron for Guide and Project setup.
 Copy/disclosure controls have 44px minimum height; long email/help text wraps.
 The local reference uses actual header, setting-surface and empty-panel recipes
 with synthetic content.

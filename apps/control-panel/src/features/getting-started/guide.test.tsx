@@ -1,24 +1,62 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { focusManager } from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { assistantGuides, promptRecipes } from "./guides";
+import { assistantGuides, guideHelp, promptRecipes } from "./guides";
+
+function disclosure(title: string) {
+  const summary = screen
+    .getAllByText(title)
+    .map((node) => node.closest("summary"))
+    .find(Boolean);
+  if (!summary) throw new Error(`Missing disclosure: ${title}`);
+  return summary;
+}
 
 const server = setupServer(
   http.get("/api/identity", () =>
     HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
   ),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+const originalScroll = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  "scrollIntoView",
+);
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  // jsdom has no layout/scrolling; compiled Chromium owns actual hash scroll.
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: () => {},
+  });
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   server.resetHandlers();
   window.history.replaceState({}, "", "/");
 });
-afterAll(() => server.close());
+afterAll(() => {
+  server.close();
+  if (originalScroll)
+    Object.defineProperty(
+      HTMLElement.prototype,
+      "scrollIntoView",
+      originalScroll,
+    );
+  else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+});
 
 it("redirects old bookmarks to the canonical Guide and exposes recurring prompts without setup", async () => {
   window.history.replaceState({}, "", "/getting-started");
@@ -33,7 +71,9 @@ it("redirects old bookmarks to the canonical Guide and exposes recurring prompts
     .spyOn(navigator.clipboard, "writeText")
     .mockResolvedValue();
   for (const recipe of promptRecipes) {
-    await user.click(screen.getByText(recipe.title, { selector: "summary" }));
+    expect(screen.getByText(recipe.description)).toBeVisible();
+    expect(disclosure(recipe.title).parentElement).not.toHaveAttribute("open");
+    await user.click(disclosure(recipe.title));
     await user.click(
       screen.getByRole("button", { name: `Copy prompt: ${recipe.title}` }),
     );
@@ -45,7 +85,7 @@ it("redirects old bookmarks to the canonical Guide and exposes recurring prompts
     expect(recipe.prompt).not.toMatch(
       /PROJECT\.md|workspace\.|projects\.|MCP|Sandbox|prj_/,
     );
-    await user.click(screen.getByText(recipe.title, { selector: "summary" }));
+    await user.click(disclosure(recipe.title));
   }
   expect(
     screen.getByRole("link", { name: "New Project" }).getAttribute("href"),
@@ -58,6 +98,78 @@ it("redirects old bookmarks to the canonical Guide and exposes recurring prompts
   await waitFor(() => expect(window.location.hash).toBe("#help"));
   await user.click(screen.getByText("My Working app is resting"));
   expect(screen.getByText(/it will start it when needed/)).toBeTruthy();
+});
+
+it("preserves every section bookmark and help answer with generic prompts", async () => {
+  const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+  window.history.replaceState({}, "", "/guide#build");
+  render(<App />);
+  await screen.findByRole("heading", { name: "Continue and review" });
+  expect(window.location.hash).toBe("#build");
+  await waitFor(() =>
+    expect(scroll.mock.contexts).toContain(document.getElementById("build")),
+  );
+  expect(screen.getByText(/Guide prompts use placeholders/)).toBeVisible();
+  const user = userEvent.setup();
+  for (const name of ["Start", "Build", "Live", "Help"]) {
+    const link = screen.getByRole("link", { name, exact: true });
+    expect(link).toHaveAttribute("href", `/guide#${name.toLowerCase()}`);
+    await user.click(link);
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#${name.toLowerCase()}`),
+    );
+    expect(document.getElementById(name.toLowerCase())).toBeTruthy();
+  }
+  for (const help of guideHelp) {
+    await user.click(disclosure(help.title));
+    expect(screen.getByText(help.answer)).toBeVisible();
+  }
+});
+
+it("keeps a denied prompt selectable, permits repeated copy and fences departed feedback", async () => {
+  window.history.replaceState({}, "", "/guide");
+  const view = render(<App />);
+  await screen.findByRole("heading", { name: "Guide", exact: true });
+  const user = userEvent.setup();
+  const write = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockRejectedValueOnce(new Error("denied"));
+  const recipe = promptRecipes[0];
+  await user.click(disclosure(recipe.title));
+  const copy = screen.getByRole("button", {
+    name: `Copy prompt: ${recipe.title}`,
+  });
+  await user.click(copy);
+  expect(screen.getByText(/Could not copy. Select the text/)).toBeVisible();
+  expect(
+    within(copy.parentElement?.parentElement ?? copy).getByText(recipe.prompt, {
+      normalizer: (text) => text,
+    }),
+  ).toBeVisible();
+  write.mockResolvedValueOnce();
+  await user.click(copy);
+  expect(write).toHaveBeenLastCalledWith(recipe.prompt);
+  expect(copy).toHaveTextContent("Copied");
+  let finish: (() => void) | undefined;
+  write.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await user.click(copy);
+  expect(copy).toBeDisabled();
+  view.unmount();
+  await act(async () => {
+    finish?.();
+  });
+  render(<App />);
+  await screen.findByRole("heading", { name: "Guide", exact: true });
+  await user.click(disclosure(recipe.title));
+  expect(
+    screen.getByRole("button", { name: `Copy prompt: ${recipe.title}` }),
+  ).toHaveTextContent("Copy");
+  expect(screen.queryByText(/Copied—/)).toBeNull();
 });
 
 it("keeps copy failures inline and clears feedback on assistant replacement", async () => {
@@ -100,4 +212,51 @@ it("keeps copy failures inline and clears feedback on assistant replacement", as
         .getAttribute("href"),
     ).toBe(guide.source);
   }
+});
+
+it("discards selected setup and pending prompt feedback when the verified account changes", async () => {
+  let scope = "a";
+  server.use(
+    http.get("/api/identity", () =>
+      HttpResponse.json({
+        authenticated: true,
+        accountScope: scope.repeat(64),
+      }),
+    ),
+  );
+  window.history.replaceState({}, "", "/guide");
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByText("Connect your AI assistant"));
+  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
+  const recipe = promptRecipes[0];
+  await user.click(disclosure(recipe.title));
+  let finish: (() => void) | undefined;
+  vi.spyOn(navigator.clipboard, "writeText").mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: `Copy prompt: ${recipe.title}` }),
+  );
+  scope = "b";
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await waitFor(() => expect(screen.queryByRole("radio")).toBeNull());
+  await act(async () => {
+    finish?.();
+  });
+  await user.click(disclosure("Connect your AI assistant"));
+  expect(
+    screen.getByRole("radio", { name: "Claude", exact: true }),
+  ).not.toBeChecked();
+  await user.click(disclosure(recipe.title));
+  expect(
+    screen.getByRole("button", { name: `Copy prompt: ${recipe.title}` }),
+  ).toHaveTextContent("Copy");
+  expect(screen.queryByText(/Copied—/)).toBeNull();
 });

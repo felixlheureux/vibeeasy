@@ -185,6 +185,16 @@ selectors remain safe errors and never reopen creation or recover private text.
 
 The authenticated shell keeps Guide discoverable on every Project page. New Project links to dashboard creation from populated Projects views. A verified empty default landing enters creation directly, with Guide/account utilities still available. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The dedicated Guide owns ongoing assistant setup and the existing-Project handoff recipe; creation leads directly to the Project with its current assistant handoff. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
 
+Guide uses goal headings Create and connect / Continue and review / Release and
+share / Troubleshoot under the retained Start / Build / Live / Help jump links.
+The creation action and generic-versus-exact prompt explanation remain visible.
+Recipe descriptions are readable in the closed native summary; only the selected
+prompt expands into the existing CopyBlock. SetupDetails owns the shared opaque
+focus outline and reduced-motion chevron for Guide and Project setup. Guide
+honors a Router-selected section after session-gated mounting, without changing
+the URL, moving focus or introducing stored scroll state. Hash changes, reload
+and browser history retain the same canonical section destinations.
+
 `features/getting-started/guides.ts` owns client-specific steps, documented availability, official source links and review dates. Verify official sources when updating this content; documented client capability is distinct from observed VibeEasy interoperability. Explain unavailable account/surface choices and offer another guide. Show the connection URL only after selecting a client; technical explanation and conceptual help use native disclosures. Copy actions handle failure inline and copy plain text only. Goal-oriented prompt recipes follow the shared [conversational playbook](agent-interface.md#conversational-start-save-and-handoff); connection is not creation intent, dashboard login is not assistant authorization, and preview, saved development and publication remain distinct.
 
 Project appearance comes only from the existing scoped, cancellable query with normal focus/reconnect/manual refresh. There is no onboarding polling, optimistic Project, localStorage completion flag or client authorization inference.

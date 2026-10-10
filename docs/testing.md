@@ -1532,3 +1532,17 @@ in screenshots/traces or persisted. Focused Security regressions retain existing
 unknown inspection/account/logout semantics and add reverse overlap with unsent
 value retention plus both late route-result fences. Browser contexts/server use
 the existing owning command's finally teardown.
+
+
+Guide presentation proof extends the existing explicit compiled-browser owner with
+`apps/control-panel/scripts/guide-browser.ts`: 1440/375/320/640px in light/dark,
+closed recipe descriptions, native summary Enter/focus, hash navigation/Back/reload,
+all selected provider prerequisites/source links, expanded help, unavailable
+clipboard fallback and repeated literal native clipboard copy. Synthetic identity
+fixtures reject extra API/provider requests; storage contains only theme preference.
+Optional captures support actual visual inspection and stay outside product assets.
+Focused Guide regressions retain all recipes/answers, generic prompts, alias and
+anchors, denied/repeated copy and delayed teardown/account-replacement fencing;
+ProjectAgentSetup owns exact-public-ID/private-context regressions. The jsdom hash
+scroll stub is restored after its file; actual scrolling is Chromium-owned. This
+proves presentation/lifetime, not hosted provider installation or authorization.

@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { contentVariants, SectionHeader } from "@/components/shell/content";
 import { buttonVariants } from "@/components/ui/button";
 import { CopyBlock } from "./copy-block";
@@ -7,12 +8,15 @@ import { type GuideCategory, guideHelp, promptRecipes } from "./guides";
 
 function Recipes({ category }: { category: GuideCategory }) {
   return (
-    <div className="space-y-3">
+    <div>
       {promptRecipes
         .filter((recipe) => recipe.category === category)
         .map((recipe) => (
-          <SetupDetails key={recipe.id} title={recipe.title}>
-            <p>{recipe.description}</p>
+          <SetupDetails
+            key={recipe.id}
+            title={recipe.title}
+            description={recipe.description}
+          >
             <CopyBlock
               value={recipe.prompt}
               title={recipe.title}
@@ -25,13 +29,21 @@ function Recipes({ category }: { category: GuideCategory }) {
 }
 
 export function Guide() {
+  const hash = useLocation({ select: (location) => location.hash });
+  useEffect(() => {
+    // Session verification can mount Guide after Router's initial hash scroll.
+    // Scroll only the existing section selected by Router, without moving focus.
+    if (["start", "build", "live", "help"].includes(hash)) {
+      document.getElementById(hash)?.scrollIntoView();
+    }
+  }, [hash]);
   return (
     <div
       className={`${contentVariants({ width: "reading" })} pb-8 text-sm leading-relaxed [overflow-wrap:anywhere]`}
     >
       <p className="text-sm text-muted-foreground">
-        Connect your assistant, build something useful and come back whenever
-        you need a next step.
+        Find connection steps, prompts for your next change and help with
+        Working or Live.
       </p>
       <nav aria-label="Guide sections" className="flex flex-wrap gap-2">
         {(["Start", "Build", "Live", "Help"] as const).map((section) => (
@@ -71,10 +83,17 @@ export function Guide() {
         <SectionHeader
           heading={
             <h2 id="guide-start" className="text-base font-semibold">
-              Start
+              Create and connect
             </h2>
           }
         />
+        <p className="text-muted-foreground">
+          Create a Project in the dashboard, then use its Project-specific
+          prompt to start building with your assistant.
+        </p>
+        <Link to="/projects/new" className={buttonVariants()}>
+          New Project
+        </Link>
         <SetupDetails title="Connect your AI assistant">
           <p>
             Choose your assistant for setup steps. Connecting does not create a
@@ -82,9 +101,10 @@ export function Guide() {
           </p>
           <AssistantConnection />
         </SetupDetails>
-        <Link to="/projects/new" className={buttonVariants()}>
-          New Project
-        </Link>
+        <p className="text-muted-foreground">
+          Guide prompts use placeholders. Replace them before sending; your
+          Project’s agent setup provides a prompt for that exact Project.
+        </p>
         <Recipes category="start" />
       </section>
       <section
@@ -95,7 +115,7 @@ export function Guide() {
         <SectionHeader
           heading={
             <h2 id="guide-build" className="text-base font-semibold">
-              Build
+              Continue and review
             </h2>
           }
         />
@@ -113,7 +133,7 @@ export function Guide() {
         <SectionHeader
           heading={
             <h2 id="guide-live" className="text-base font-semibold">
-              Live
+              Release and share
             </h2>
           }
         />
@@ -139,7 +159,7 @@ export function Guide() {
         <SectionHeader
           heading={
             <h2 id="guide-help" className="text-base font-semibold">
-              Help
+              Troubleshoot
             </h2>
           }
         />

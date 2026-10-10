@@ -7,21 +7,30 @@ import { assistantGuides } from "./guides";
 
 export function SetupDetails({
   title,
+  description,
   children,
 }: {
   title: string;
+  description?: string;
   children: ReactNode;
 }) {
   return (
-    <details className="border-t pt-4 text-sm [&[open]>summary>svg]:rotate-180">
-      <summary className="flex cursor-pointer list-none items-center gap-2 min-h-11 rounded-sm py-2 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+    <details className="border-t text-sm [&[open]>summary>svg]:rotate-180">
+      <summary className="flex min-h-11 cursor-pointer list-none items-start gap-3 rounded-sm py-3 outline-none hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 transition-transform"
+          className="mt-0.5 size-4 shrink-0 transition-transform motion-reduce:transition-none"
         />
-        {title}
+        <span className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+          <span className="block font-medium text-foreground">{title}</span>
+          {description && (
+            <span className="block font-normal leading-relaxed text-muted-foreground">
+              {description}
+            </span>
+          )}
+        </span>
       </summary>
-      <div className="min-w-0 space-y-3 pt-3 leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+      <div className="min-w-0 space-y-3 pb-4 pt-1 leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
         {children}
       </div>
     </details>
