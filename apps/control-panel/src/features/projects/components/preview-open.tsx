@@ -38,7 +38,6 @@ type AgentHelp = { fresh: boolean; started: boolean; content: ReactNode };
 
 export function PreviewOpen(props: {
   projectId: string;
-  children?: ReactNode;
   agentHelp?: AgentHelp | undefined;
 }) {
   const scope = useAccountScope();
@@ -52,11 +51,9 @@ export function PreviewOpen(props: {
 
 function WorkingAppViewer({
   projectId,
-  children,
   agentHelp,
 }: {
   projectId: string;
-  children?: ReactNode;
   agentHelp?: AgentHelp | undefined;
 }) {
   const scope = useAccountScope();
@@ -212,8 +209,37 @@ function WorkingAppViewer({
     state !== "unavailable";
   return (
     <div className="space-y-3">
-      {agentHelp && (
-        <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div hidden={Boolean(setupPrimary)}>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge
+              label={
+                connectedView && connection
+                  ? connectionLabels[connection]
+                  : labels[state]
+              }
+              tone={
+                state === "unavailable" ||
+                (connectedView && connection === "error")
+                  ? "danger"
+                  : connectedView && (!connection || connection === "connected")
+                    ? "success"
+                    : "neutral"
+              }
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="Refresh working app status"
+              disabled={result.isFetching}
+              onClick={() => void refresh()}
+            >
+              <RefreshCwIcon aria-hidden="true" />
+              {result.isFetching ? "Refreshing…" : "Refresh working app status"}
+            </Button>
+          </div>
+        </div>
+        {agentHelp && (
           <Button
             type="button"
             variant="ghost"
@@ -226,6 +252,10 @@ function WorkingAppViewer({
                 ? "Continue in your agent"
                 : "Set up your agent"}
           </Button>
+        )}
+      </div>
+      {agentHelp && (
+        <div>
           {showHelp && (
             <section
               onFocusCapture={() => setHelpOpen(true)}
@@ -243,41 +273,13 @@ function WorkingAppViewer({
         </div>
       )}
       <div hidden={Boolean(setupPrimary)} className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge
-            label={
-              connectedView && connection
-                ? connectionLabels[connection]
-                : labels[state]
-            }
-            tone={
-              state === "unavailable" ||
-              (connectedView && connection === "error")
-                ? "danger"
-                : connectedView && (!connection || connection === "connected")
-                  ? "success"
-                  : "neutral"
-            }
-          />
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Refresh working app status"
-            disabled={result.isFetching}
-            onClick={() => void refresh()}
-          >
-            <RefreshCwIcon aria-hidden="true" />
-            {result.isFetching ? "Refreshing…" : "Refresh working app status"}
-          </Button>
-          {children}
-        </div>
         {result.isFetching && !result.isPending && (
           <p role="status" className="text-sm text-muted-foreground">
             Refreshing working app status…
           </p>
         )}
         <section
-          className="relative min-h-80 overflow-hidden rounded-md border bg-muted/30"
+          className="relative min-h-64 overflow-hidden rounded-lg border bg-card sm:min-h-80"
           aria-label="Working app canvas"
           aria-busy={waiting}
         >
@@ -289,7 +291,7 @@ function WorkingAppViewer({
               sandbox="allow-scripts allow-same-origin allow-forms"
               referrerPolicy="no-referrer"
               allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'; payment 'none'; fullscreen 'none'"
-              className="h-[32rem] w-full bg-background"
+              className="block h-[clamp(20rem,65svh,48rem)] w-full bg-background"
               onLoad={async (event) => {
                 if (loaded) {
                   // Vite may recover by loading a new document in this same
@@ -340,7 +342,7 @@ function WorkingAppViewer({
           )}
           {!(loaded && state === "ready") && (
             <div
-              className={`${source ? "absolute inset-0 bg-background/95" : "min-h-80"} flex flex-col items-center justify-center gap-5 p-6 text-center`}
+              className={`${source ? "absolute inset-0 bg-background/95" : "min-h-64 sm:min-h-80"} flex flex-col items-center justify-center gap-5 p-6 text-center`}
             >
               {waiting && (
                 <div aria-hidden="true" className="w-full max-w-lg space-y-3">
@@ -358,7 +360,7 @@ function WorkingAppViewer({
                     ? "alert"
                     : "status"
                 }
-                className="space-y-2"
+                className="max-w-md space-y-2"
               >
                 <p className="font-medium">
                   {state === "resting"

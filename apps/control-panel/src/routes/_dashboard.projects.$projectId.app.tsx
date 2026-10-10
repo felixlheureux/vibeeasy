@@ -1,20 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WorkingApp } from "@/features/projects/components/working-app";
-import { useAccountScope } from "@/lib/query/scope";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_dashboard/projects/$projectId/app")({
-  component: function FullSizeWorkingApp() {
+  // ProjectSelection withholds this outlet until session and Project access are
+  // confirmed. The old bookmark never mounts a viewer of its own.
+  component: function WorkingBookmark() {
     const { projectId } = Route.useParams();
-    const scope = useAccountScope();
     return (
-      <section aria-label="Your app" className="min-w-0 space-y-6">
-        <h2 className="text-xl font-semibold">Your app</h2>
-        <WorkingApp
-          key={`${scope.accountScope}:${projectId}`}
-          projectId={projectId}
-          fullSize
-        />
-      </section>
+      <Navigate
+        to="/projects/$projectId"
+        params={{ projectId }}
+        search={{ app: "working" }}
+        hash=""
+        replace
+      />
     );
   },
 });

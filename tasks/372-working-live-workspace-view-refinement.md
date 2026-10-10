@@ -1,6 +1,6 @@
 # Task 372 — Refine the Working/Live Workspace and Retire Redundant Full-Size Navigation
 
-**Status:** Queued. **Priority:** P0
+**Status:** Complete — 2026-10-10. **Priority:** P0
 **Parent:** [369](369-dashboard-view-quality-plan.md). **Depends on:** completed 368 and 370; ordered after 371.
 **Successor:** [373](373-deployments-overview-and-history-refinement.md).
 
@@ -104,13 +104,13 @@ Use existing selected local browser scripts for frame/URL/keyboard proof; inspec
 
 ## Acceptance criteria
 
-- [ ] Open full size and any equivalent entry control are removed, including view-only return/props/unused presentation;
-- [ ] old `/projects/:projectId/app` bookmarks replace to authorized canonical Working with no duplicate viewer, wake, leaked capability or back loop;
-- [ ] canonical app-first workspace uses available space and retains privacy/version/context clearly;
-- [ ] first-use setup, transient handoff, real frame lifetime and legitimate account/route teardown remain;
-- [ ] runtime/unknown/current-versus-next Live states and existing public open/copy are unchanged in meaning;
-- [ ] retained assertions are migrated, retired-feature checks classified, actual views inspected and active docs reconciled;
-- [ ] clean focused/affected/final evidence and residue status are reported.
+- [x] Open full size and any equivalent entry control are removed, including view-only return/props/unused presentation;
+- [x] old `/projects/:projectId/app` bookmarks replace to authorized canonical Working with no duplicate viewer, wake, leaked capability or back loop;
+- [x] canonical app-first workspace uses available space and retains privacy/version/context clearly;
+- [x] first-use setup, transient handoff, real frame lifetime and legitimate account/route teardown remain;
+- [x] runtime/unknown/current-versus-next Live states and existing public open/copy are unchanged in meaning;
+- [x] retained assertions are migrated, retired-feature checks classified, actual views inspected and active docs reconciled;
+- [x] clean focused/affected/final evidence and residue status are reported.
 
 ## Stop condition / completion report
 
@@ -128,3 +128,146 @@ Docs impact:
 Deviations / narrow follow-ups:
 Debug residues: removed / retained with reason and owner / unresolved:
 ```
+
+
+## Implementation preflight — 2026-10-10
+
+Started clean at `2deeeebace245daaab6355a8cb791e68ada409b4`.
+Docs impact: frontend, design-system, dashboard-view-design, first-project-experience,
+testing and precise queue/index descriptions. Existing authorized ProjectSelection
+outlet, WorkingApp/PreviewOpen and productionQuery remain authoritative. Query owns
+observations, Router owns selection, React owns local help/frame/copy state. No
+business mutation, state mirror, concurrency/retry/configuration/provider change.
+Signed preview capabilities remain component-local; customer names remain text.
+The obsolete PreviewOpen child slot has only one consumer (the retired link).
+
+Research: installed TanStack React Router `1.170.41` useNavigate.tsx confirms Navigate renders
+null and navigates in an effect; official [Navigate](https://tanstack.com/router/latest/docs/api/router/navigateComponent)
+and [NavigateOptions](https://tanstack.com/router/latest/docs/api/router/NavigateOptionsType)
+document component navigation and history replacement. Use it inside the gated
+outlet, rather than a loader redirect preceding Project authorization. Explicit
+canonical search/hash replace obsolete selector state. React's [identity guidance](https://react.dev/learn/preserving-and-resetting-state)
+requires keeping the frame at its stable position/key during presentation changes.
+No dependency upgrades or new provider guarantees.
+
+Costly-run checkpoint: rendered before/after inspection needs compiled assets and
+actual Chromium geometry/frame identity; jsdom cannot establish layout. Existing
+compiled baseline, current asset CSP and bounded synthetic HTTP DTO/content fixtures
+only, owned ephemeral loopback server/browser with finally teardown and /tmp
+captures removed after review. Baseline CLI tsx IPC was sandbox-denied before
+launch; node --import tsx plus authorized local execution permits loopback capture.
+Affected builds prove emitted CSS/types; fresh full gate will prove the normal
+uncached repository owner graph once focused/browser checks pass. No hosted
+Project/release/reset is necessary or planned for this presentation boundary.
+
+First focused regression: 67/72 passed. Three retained Live tests require explicit
+Public labeling; kept that existing privacy badge while removing only the redundant
+Live heading. Two new alias tests had incorrect fixture assumptions (Guide heading
+and unauthenticated identity response). Current Guide is How VibeEasy works;
+unauthenticated API uses canonical 401, not malformed 200 JSON. Corrected test
+fixtures/selectors; no product authorization, timeouts or retry changes. Baseline
+ready capture initially failed because scratch fixture guessed prj- rather than
+configured local project- prefix; exact profile-derived host fixed the harness.
+Owned failed browser/server teardown completed, then corrected baseline passed.
+
+Final unauthenticated test correction: after switching to canonical 401, session
+UI correctly rendered Welcome back with Login, rather than the guessed Sign in
+button. Updated the new assertion to the actual existing heading; selected six
+alias cases passed unchanged product behavior. Other retained overview/Live tests
+were already passing. No auth presentation change belongs to this task.
+
+
+## Rendered and focused verification
+
+Before/after compilation was served under the real dashboard asset CSP with
+synthetic canonical identity/Project/deployment DTOs and private synthetic iframe
+content. Inspected Working ready/resting/unavailable and current/unpublished/
+next-failed Live beside the creation reference at 1440, 375 and 320px in light/dark.
+Before: help, status/actions and obsolete entry occupied separate rows; repeated
+Live heading left address/actions ungrouped. After: one wrapping inspection/help
+strip brings the full-width app higher, responsive canvas scales with viewport,
+resting/error explanations remain bounded, and Public address groups the confirmed
+link/actions with next failure below. Generated content stays independently light.
+No theme/creation source change. Captures are synthetic review evidence, not a
+claim of hosted runtime reliability or measured conversion improvement.
+
+Existing compiled `test:design-system` passed on the updated product/browser
+fixtures: shell 1440/375/320/640px plus 1024x240 short viewport, long identities,
+frame input/element sentinel through theme/resize/help/background observations,
+retained Form/account focus, alias one-issuance/Back/Forward/no-control, reference
+exclusion and existing first-use/creation/Guide/settings regressions. Project
+surfaces add current/next-failed/unpublished/failed-read Live and canonical Working
+state checks across 1440/800/375/320/640px and both themes. No wake or provider calls.
+
+Migrated existing `reviewWorkingAppEmbedding` passed independently against compiled
+assets and synthetic identity/Project HTTP fixtures on the canonical owned local
+5173 origin. It retained layered readiness, 503 first-frame inspection/recovery,
+canonical host, cross-origin form and parent/attacker frame-ancestors denial,
+privacy/no Copy/Share/capability disclosure, reload/mobile reflow and automatic
+availability admission. New old-bookmark case admits exactly one canonical
+viewer/capability. This is the same existing security fixture, not new backend or
+hosted proof; owned server/context teardown completed. The port was confirmed free
+before launch and is released before the root gate.
+
+Added malformed-bookmark case initially looked for an alert, while current route
+parameter rejection uses This page could not load. Kept rejection unchanged,
+corrected its selector and bounded expected console suppression; focused case
+passed with zero Project/workspace/capability reads. No fallback redesign.
+
+Retained / migrated / removed-with-feature: all canonical readiness, bridge,
+unknown-access, current-only Live/copy, handoff/history and genuine teardown proofs
+remain. Removed only action/return/dedicated-frame assertions; their private frame,
+reload, phone/reflow and capability containment checks now target canonical
+Working. Added authorization pending/403/404/unauthenticated/malformed/archived
+bookmark tests, strict canonical search/hash and replacement history behavior.
+No alternative entry, fullscreen permission or raw Working link was introduced.
+
+Final-gate checkpoint: credible final product/browser candidate passed compiled
+proof and affected build/typecheck. Docker read-only preflight reports 29.8.1
+(sandbox needed normal host access); no database reset or resource provisioning.
+Remove owned scratch/captures/logs, rerun complete focused overview/Live and
+static checks, then fresh `corepack pnpm check --force`. A smaller experiment
+cannot certify the required normal repository graph. Only existing deterministic
+fixtures and their exact teardown; no cloud/deploy/native-image/reset loop.
+
+
+## Final acceptance and cleanup
+
+Clean focused overview/Live regression passed **73/73** (52 overview + 21
+deployment tests). Affected dashboard typecheck/build, native Auth generated UI
+check, Biome on all eight changed code/test owners, architecture and docs passed.
+Fresh `corepack pnpm check --force` passed **32/32 tasks, zero cached**, in
+**3m4.256s**: **1,908 passing Vitest tests**, plus separate Node/CLI checks. No
+full-gate failure, timeout adjustment, retry or coverage waiver. Existing nonfatal
+Rollup/chunk-size and local binding warnings remain unchanged. Required normal
+route generation ran through Vite; route shape remains valid, so generated
+routeTree metadata needs no invented/manual edit.
+
+Rule → owner → proof: private authorization is SessionView/ProjectSelection
+(unauthenticated/pending/denied/missing/malformed and archived alias tests);
+selection/history is typed Router (strict canonical replacement and real browser
+Back/Forward); capability admission/unknown/readiness/bridge remains PreviewOpen
+(retained focused suite and migrated actual embedding/security fixture); same
+frame is the stable account/Project owner (real iframe/input sentinel); Live URL
+is productionQuery current only (retained copy/unsafe URL/current-versus-next and
+new compiled unpublished/failed-read checks). The theme and approved creation
+flow retain their owners and compiled regression. No API/runtime/provider or
+public-contract change, deployment, cloud journey or physical Sandbox reset.
+These unexecuted hosted boundaries are unnecessary for this presentation/alias
+scope, not claimed passes.
+
+Docs impact: reconciled current frontend, semantic composition, first-use route,
+view-design and browser-testing descriptions; updated dashboard instructions,
+docs index and current task/parent/queue. Completed 367–371 records and historical
+full-size evidence remain unchanged. Successor: **373**.
+
+Debug residues: removed both owned scratch runners, before/after synthetic
+captures, embedding captures and /tmp build/full-gate logs after recording bounded
+failure/result evidence here. Browser contexts and ephemeral/5173 servers closed
+in finally; final listener audit confirms no owned 5173 listener. Real full-gate
+fixtures settled: Docker lists only the pre-existing shared `vibeeasy-postgres`
+developer container, left untouched. Normal ignored build outputs, .turbo cache
+and repository-tool diagnostics remain tooling-owned; no probe, bypass, debug
+configuration, new operational setting or unresolved owned resource. Final
+tracked/untracked audit contains only intentional product/test/documentation
+changes. No unrelated follow-up or replacement full-size feature was started.

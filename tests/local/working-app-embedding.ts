@@ -213,10 +213,23 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
     } finally {
       await attacker.close();
     }
-    await page.getByRole("link", { name: "Open full size" }).click();
-    await expect(page).toHaveURL(`${dashboard}/projects/${projectId}/app`);
+    await expect(
+      page.getByRole("link", { name: /full size|fullscreen|expand/i }),
+    ).toHaveCount(0);
+    const beforeAlias = requests;
+    await page.goto(
+      `${dashboard}/projects/${projectId}/app?app=live&obsolete=true`,
+    );
+    await expect(page).toHaveURL(
+      `${dashboard}/projects/${projectId}?app=working`,
+    );
+    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+    expect(requests).toBe(beforeAlias + 1);
+    await expect(page.locator('iframe[title="Working app"]')).toHaveCount(1);
     await page.reload();
-    await expect(page.getByText("Private", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Working · Private" }),
+    ).toBeVisible();
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 375, height: 812 },
@@ -241,11 +254,11 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
         page.getByRole("button", { name: /Copy|Share/ }),
       ).toHaveCount(0);
       await page.screenshot({
-        path: `/tmp/vibeeasy-263-working-full-${viewport.width}.png`,
+        path: `/tmp/vibeeasy-372-working-${viewport.width}.png`,
         fullPage: true,
       });
     }
-    await page.getByRole("link", { name: "Back to your app" }).click();
+
     await expect(page).toHaveURL(
       `${dashboard}/projects/${projectId}?app=working`,
     );

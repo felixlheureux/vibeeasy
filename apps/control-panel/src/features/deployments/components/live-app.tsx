@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CopyIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
-import { SectionHeader } from "@/components/shell/content";
+import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -15,7 +15,8 @@ function LiveLink({ url }: { url: string }) {
     "idle",
   );
   return (
-    <div className="min-w-0 space-y-4">
+    <div className={panelVariants()}>
+      <h2 className="font-semibold">Public address</h2>
       <p className="text-sm [overflow-wrap:anywhere] select-text">{url}</p>
       <div className="flex flex-wrap gap-2">
         <a
@@ -76,8 +77,13 @@ export function LiveApp({ projectId }: { projectId: string }) {
       <SectionHeader
         heading={
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-semibold">Live</h3>
-            {data?.current && <StatusBadge label="Public" tone="success" />}
+            {data?.current ? (
+              <StatusBadge label="Public" tone="success" />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Working stays private until a release is confirmed.
+              </p>
+            )}
           </div>
         }
         actions={
@@ -115,8 +121,8 @@ export function LiveApp({ projectId }: { projectId: string }) {
             </p>
           )
         ) : (
-          <div className="space-y-2 py-8">
-            <h4 className="font-semibold">Not published yet</h4>
+          <div className={panelVariants({ treatment: "empty" })}>
+            <h2 className="font-semibold">Not published yet</h2>
             <p className="text-sm text-muted-foreground">
               Your working app is private. When a release is ready, your live
               app will appear here.

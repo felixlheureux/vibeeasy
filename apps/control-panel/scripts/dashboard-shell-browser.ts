@@ -360,6 +360,34 @@ export async function reviewDashboardShell(page: Page, origin: string) {
     }
   }
 
+  // Enter an old bookmark from a known prior history entry. Only the canonical
+  // viewer issues a capability; Back returns directly to that prior page.
+  await page.goto(`${origin}/guide`);
+  const issuedBeforeAlias = calls.filter((call) =>
+    call.endsWith("/workspace/preview-url"),
+  ).length;
+  await page.evaluate((path) => {
+    window.location.href = path;
+  }, `/projects/${projectId}/app?app=live&obsolete=1#old`);
+  await expect(page).toHaveURL(`${origin}/projects/${projectId}?app=working`);
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+  expect(
+    calls.filter((call) => call.endsWith("/workspace/preview-url")).length,
+  ).toBe(issuedBeforeAlias + 1);
+  await expect(page.locator('iframe[title="Working app"]')).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: /full size|fullscreen|expand/i }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /full size|fullscreen|expand/i }),
+  ).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(`${origin}/guide`);
+  await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(`${origin}/projects/${projectId}?app=working`);
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+
   for (const path of [
     "/account/security",
     `/projects/${projectId}/deployments`,
@@ -372,9 +400,11 @@ export async function reviewDashboardShell(page: Page, origin: string) {
     await expect(
       page.getByRole("button", { name: "Account", exact: true }),
     ).toBeVisible();
-    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
-      path,
-    );
+    const destination =
+      path === `/projects/${projectId}/app`
+        ? `/projects/${projectId}?app=working`
+        : path;
+    await expect(page).toHaveURL(`${origin}${destination}`);
   }
   await expect(
     page.getByRole("heading", { name: "Choose a starter" }),

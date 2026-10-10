@@ -73,6 +73,8 @@ export async function reviewProjectSurfaces(
   let next = release("running");
   const liveUrl = "https://synthetic-project.example.com";
   let collection: "populated" | "empty" | "failed" = "populated";
+  let published = true;
+  let liveReadFailed = false;
   let writes = 0;
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -136,17 +138,19 @@ export async function reviewProjectSurfaces(
       return route.fulfill({ json: observedProject });
     if (path === `/api/projects/${projectId}/workspace`)
       return route.fulfill({ json: workspace });
-    if (path === `/api/projects/${projectId}/production`)
+    if (path === `/api/projects/${projectId}/production`) {
+      if (liveReadFailed) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({
         json: {
           object: "production",
           project_id: projectId,
-          production_url: liveUrl,
-          current,
+          production_url: published ? liveUrl : null,
+          current: published ? current : null,
           desired: next,
           latest: next,
         },
       });
+    }
     if (path === `/api/projects/${projectId}/deployments`)
       return route.fulfill({
         json: {
@@ -333,6 +337,7 @@ export async function reviewProjectSurfaces(
       await expect(choice).toBeChecked();
       await page.getByRole("button", { name: "Hide agent setup" }).click();
       await expect(page.getByText("Your app is resting")).toBeVisible();
+      await capture?.(`working-resting-${width}-${dark ? "dark" : "light"}`);
       await page.reload();
       await expect(
         page.getByRole("region", { name: "Assistant handoff" }),
@@ -355,6 +360,7 @@ export async function reviewProjectSurfaces(
       await page.reload();
       await expect(page.getByText("Starting your app…")).toBeVisible();
       await reflow();
+      await capture?.(`working-starting-${width}-${dark ? "dark" : "light"}`);
       workspace = {
         workspace: { status: "ready" },
         development_process: { status: "running" },
@@ -370,6 +376,9 @@ export async function reviewProjectSurfaces(
         page.getByRole("region", { name: "Assistant handoff" }),
       ).toHaveCount(0);
       await reflow();
+      await capture?.(
+        `working-unavailable-${width}-${dark ? "dark" : "light"}`,
+      );
       workspace = { workspace: { status: "cold" } };
 
       await page.getByRole("link", { name: "Live · Public" }).click();
@@ -382,6 +391,47 @@ export async function reviewProjectSurfaces(
         ),
       ).toBeVisible();
       await reflow();
+
+      await capture?.(`live-current-${width}-${dark ? "dark" : "light"}`);
+      next = { ...next, status: "failed" };
+      await page.reload();
+      await expect(
+        page.getByText("The update failed. Your live app is unchanged."),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Open live app" }),
+      ).toHaveAttribute("href", liveUrl);
+      await reflow();
+      await capture?.(`live-next-failed-${width}-${dark ? "dark" : "light"}`);
+      published = false;
+      next = { ...next, status: "running" };
+      await page.reload();
+      await expect(
+        page.getByRole("heading", { name: "Not published yet" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Open live app" }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Copy live link" }),
+      ).toHaveCount(0);
+      await reflow();
+      await capture?.(`live-unpublished-${width}-${dark ? "dark" : "light"}`);
+      liveReadFailed = true;
+      await page.reload();
+      await expect(page.getByRole("alert")).toContainText(
+        "Live app could not be loaded",
+      );
+      await expect(
+        page.getByText("Not published yet", { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("link", { name: "Open live app" }),
+      ).toHaveCount(0);
+      await reflow();
+      await capture?.(`live-unknown-${width}-${dark ? "dark" : "light"}`);
+      liveReadFailed = false;
+      published = true;
 
       await page.goto(`${origin}/projects/new`);
       await expect(

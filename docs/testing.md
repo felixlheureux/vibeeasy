@@ -72,8 +72,8 @@ These controlled transitions prove browser scheduling/presentation, not provider
 convergence. Focused jsdom observers prove hidden-tab gating, stable/error stop and
 consumed-signal teardown; component failures prove unknown access outcomes inspect
 without replay and initial navigation-failure recovery. The
-Working embedding fixture exercises the authenticated full-size dashboard route,
-Private labeling, hidden capability and desktop/mobile canvas layout with owned
+Working embedding fixture exercises canonical Working and the authorized old-bookmark
+alias, private version labeling, hidden capability and desktop/mobile canvas layout with owned
 HTTP content; actual provider bootstrap/HMR remains the explicit cloud journey.
 Workspace presentation proof additionally covers 320px and zoom-equivalent
 640px reflow, long Unicode Project identity, active-section cues, headings/landmarks,
@@ -1465,3 +1465,15 @@ inspection without production assets or private data. Focused collection tests
 also prove retained rows/count/focus through a failed refresh and safe read retry;
 first-entry, history/filter, cursor and account-fencing proof remains with its
 existing owners. These fixtures prove presentation, not provider behavior.
+
+Working/Live refinement proof retains overview readiness, unknown outcomes, strict
+navigation envelopes, bridge hints, first-use history and frame/account teardown.
+Old full-size entry/return/separate-view assertions are deliberately retired;
+privacy/reload/reflow assertions now run on canonical Working. Compact alias tests
+prove authorization-pending/denied/missing/unauthenticated/archived handling,
+replacement search/hash, one viewer/capability and Back/Forward without a loop.
+Compiled shell fixtures retain real iframe input/element identity during help,
+theme, resize and background reads, and assert absent replacement controls. The
+Project-surfaces fixture inspects resting/starting/unavailable Working and
+current/next-failed/unpublished/unknown Live across its width/theme matrix. These
+are bounded synthetic HTTP/browser proofs, not hosted runtime or OAuth acceptance.

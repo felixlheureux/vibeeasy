@@ -564,19 +564,163 @@ it.each(["", "?app=working", "?app=unexpected"])(
     await screen.findByText("Not published yet");
   },
 );
-it("opens full size within the private shell and discards the old frame", async () => {
+it("replaces an authorized old bookmark with only canonical Working and preserves history", async () => {
   readiness = available;
-  mount();
+  window.history.replaceState({}, "", "/guide");
+  window.history.pushState({}, "", "/old-bookmark");
+  mount("/app?app=live&returnTo=https%3A%2F%2Fattacker.invalid#obsolete");
   const frame = await screen.findByTitle("Working app");
-  await userEvent.click(screen.getByRole("link", { name: "Open full size" }));
-  expect(window.location.pathname).toBe(`/projects/${id}/app`);
-  const fullFrame = await screen.findByTitle("Working app");
-  expect(fullFrame).not.toBe(frame);
-  expect(fullFrame.getAttribute("src")).toBe(url);
-  expect(screen.getByText("Private", { exact: true })).toBeTruthy();
-  await userEvent.click(screen.getByRole("link", { name: "Back to your app" }));
-  await screen.findByRole("link", { name: "Working · Private" });
-  expect(requests).toBeGreaterThanOrEqual(2);
+  fireEvent.load(frame);
+  await screen.findByText("Ready", { exact: true });
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe(`/projects/${id}?app=working`);
+  expect(requests).toBe(1);
+  expect(screen.getAllByTitle("Working app")).toHaveLength(1);
+  expect(
+    screen
+      .getByRole("link", { name: "Working · Private" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  expect(
+    screen.queryByRole("link", {
+      name: /full size|fullscreen|expand|Back to your app/i,
+    }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /full size|fullscreen|expand/i }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: /private-signed-capability/ }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Set up your agent" }),
+  );
+  expect(screen.getByTitle("Working app")).toBe(frame);
+  expect(requests).toBe(1);
+  await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
+  await screen.findByText("Not published yet");
+  expect(screen.queryByTitle("Working app")).toBeNull();
+  window.history.back();
+  await screen.findByTitle("Working app");
+  expect(window.location.pathname + window.location.search).toBe(
+    `/projects/${id}?app=working`,
+  );
+  window.history.back();
+  await screen.findByRole("heading", {
+    name: "How VibeEasy works",
+  });
+  expect(window.location.pathname).toBe("/guide");
+  expect(screen.queryByTitle("Working app")).toBeNull();
+  window.history.forward();
+  await screen.findByTitle("Working app");
+  expect(window.location.pathname + window.location.search).toBe(
+    `/projects/${id}?app=working`,
+  );
+});
+
+it.each([403, 404])(
+  "keeps denied old bookmarks behind Project access (%s)",
+  async (status) => {
+    server.use(
+      http.get(`/api/projects/${id}`, () => HttpResponse.json({}, { status })),
+    );
+    mount("/app?app=live");
+    await screen.findByRole("alert");
+    expect(window.location.pathname).toBe(`/projects/${id}/app`);
+    expect(screen.queryByTitle("Working app")).toBeNull();
+    expect(reads).toBe(0);
+    expect(requests).toBe(0);
+  },
+);
+
+it("withholds the old bookmark alias while Project authorization is pending", async () => {
+  let settle = () => {};
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${id}`, async () => {
+      await pending;
+      return HttpResponse.json({}, { status: 403 });
+    }),
+  );
+  try {
+    mount("/app");
+    await screen.findByText("Loading Project…");
+    expect(window.location.pathname).toBe(`/projects/${id}/app`);
+    expect(reads).toBe(0);
+    expect(requests).toBe(0);
+    settle();
+    await screen.findByRole("alert");
+    expect(window.location.pathname).toBe(`/projects/${id}/app`);
+  } finally {
+    settle();
+  }
+});
+
+it("keeps unauthenticated old bookmarks outside private Project reads", async () => {
+  let projectReads = 0;
+  server.use(
+    http.get(`/api/projects/${id}`, () => {
+      projectReads++;
+      return HttpResponse.json({}, { status: 403 });
+    }),
+    http.get("/api/identity", () => HttpResponse.json({}, { status: 401 })),
+  );
+  mount("/app");
+  await screen.findByRole("heading", { name: "Welcome back", exact: true });
+  expect(screen.queryByTitle("Working app")).toBeNull();
+  expect(projectReads).toBe(0);
+  expect(reads).toBe(0);
+  expect(requests).toBe(0);
+});
+
+it("rejects malformed old Project bookmarks before any resource access", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  let projectReads = 0;
+  server.use(
+    http.get("/api/projects/not-a-project", () => {
+      projectReads++;
+      return HttpResponse.json({}, { status: 404 });
+    }),
+  );
+  requests = 0;
+  reads = 0;
+  window.history.replaceState({}, "", "/projects/not-a-project/app");
+  render(<App />);
+  await screen.findByRole("heading", { name: "This page could not load" });
+  expect(window.location.pathname).toBe("/projects/not-a-project/app");
+  expect(screen.queryByTitle("Working app")).toBeNull();
+  expect(projectReads).toBe(0);
+  expect(reads).toBe(0);
+  expect(requests).toBe(0);
+});
+
+it("resolves archived old bookmarks through the same read-only Project boundary", async () => {
+  server.use(
+    http.get(`/api/projects/${id}`, () =>
+      HttpResponse.json({
+        database_enabled: true,
+        id,
+        object: "project",
+        name: "Archived Project",
+        slug: "archived",
+        created_at: "now",
+        updated_at: "now",
+        last_activity_at: "now",
+        archived_at: "2026-10-01T00:00:00Z",
+      }),
+    ),
+  );
+  mount("/app");
+  await screen.findByText("Your app is resting");
+  expect(screen.getByText("Archived", { exact: true })).toBeTruthy();
+  expect(window.location.pathname + window.location.search).toBe(
+    `/projects/${id}?app=working`,
+  );
+  expect(requests).toBe(0);
 });
 
 it.each([

@@ -171,7 +171,9 @@ Working composition; nested help does not fetch Project identity again. Untouche
 Projects show the concise setup panel as the primary canvas while no ready app is
 available. Used/resting and unknown Projects show the ordinary runtime canvas,
 with optional Continue in your agent or neutral Set up your agent access. Explicit
-Live, settings, deployment and full-size routes retain their destination.
+Live, settings and deployment routes retain their destination. The old full-size
+bookmark is now an authorized history-replacing alias to canonical Working, without
+a second viewer or entry control (Task 372).
 
 The preview viewer keeps its key, iframe position, capability admission and startup
 Query cadence. Help is a sibling; a ready frame takes precedence over stale fresh

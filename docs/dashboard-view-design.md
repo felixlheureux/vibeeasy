@@ -1,6 +1,6 @@
 # Dashboard view design and experience quality
 
-**Approved direction after completed Task 368. Projects library refinement is implemented through Task 371; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
+**Approved direction after completed Task 368. Projects library and canonical Working/Live refinement are implemented through Tasks 371–372; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
 
 ## Reference and scope
 
@@ -8,18 +8,18 @@ The human likes the implemented Project-creation flow and requests the same care
 
 Cover populated Projects, canonical Working/Live workspace, deployment overview/history/detail, Database, Account/Appearance/Security, Guide, platform human credentials/consent, recovery/session states and existing menus/dialogues. Every route/state must be changed, preserved with evidence, or explicitly retired. No new billing/domains/teams, profile editor, generated-app account administration, connection detector or provider installation feature is authorized.
 
-**Open full size is explicitly unwanted.** Task 372 removes the action and dead full-size-only presentation. Do not fix, rename or replace it with Expand, Fullscreen, an icon, popup or raw Working URL. The ordinary overview uses available workspace space directly. Existing `/projects/:projectId/app` bookmarks become a minimal authorized history-replacing alias to canonical Working; they do not mount a second viewer. Normal Live public open/copy remains. Until implemented, current code may still show the action; update current descriptions when removal lands, not historical completion evidence.
+**Open full size is explicitly unwanted.** Task 372 removed the action and dead full-size-only presentation. Do not fix, rename or replace it with Expand, Fullscreen, an icon, popup or raw Working URL. The ordinary overview uses available workspace space directly. Existing `/projects/:projectId/app` bookmarks become a minimal authorized history-replacing alias to canonical Working; they do not mount a second viewer. Normal Live public open/copy remains. The alias is implemented; historical completed evidence remains unchanged.
 
 ## Review baseline and limits
 
-Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; other product refinements remain queued in 372–381; the review does not certify a rollout or backend acceptance.
+Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; other product refinements remain queued in 373–381; the review does not certify a rollout or backend acceptance.
 
 Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to retain 367/368's completed changes. These are structural observations, not a new rendered audit:
 
 | Owner | Current composition / opportunity | Retained authority |
 | --- | --- | --- |
 | ProjectsPage/Table/Toolbar | Shared header, toolbar, tabular records and continuation can form one collection surface | Scoped server order/search/cursors and true-empty redirect |
-| WorkingApp/LiveApp/PreviewOpen | Stage-aware setup now exists; refine returning canvas and remove redundant full-size branch | Warm-only private frame, development history, verified current Live |
+| WorkingApp/LiveApp/PreviewOpen | Stage-aware setup and compact canonical status/help/canvas implemented; redundant full-size branch retired | Warm-only private frame, development history, verified current Live |
 | ProductionSummary/DeploymentsPage | Current/desired/latest sections and bounded three-column history | Current versus next attempt, independent read states |
 | DeploymentDetail | Metadata followed by six divided step rows | Canonical order/status, not synthetic progress |
 | ProjectDatabaseSettings | Explanation and permanent enable action; no observation must not mean Off | Project capability, not proof of Live DB existence |
@@ -56,7 +56,7 @@ Filtered empty offers clear search or include-archived through the existing Rout
 
 ### Canonical Working/Live workspace
 
-One identity/context header, clear URL-owned Working · Private / Live · Public links and a slim status/action bar precede the app canvas. Remove the full-size control and its special return/header/prop branches through Task 372; no substitute. Preserve 367's new-versus-returning setup and memory handoff.
+One identity/context header, clear URL-owned Working · Private / Live · Public links and a slim status/action bar precede the app canvas. Task 372 removed the full-size control and its special return/header/prop branches, with no substitute. Preserve 367's new-versus-returning setup and memory handoff.
 
 Resting/starting/unavailable states get one honest explanation and existing recovery/help—not a fake screenshot or empty giant frame. Loaded content remains during HMR/updating/reconnect. Theme, resize, help and background observation preserve actual iframe state. Genuine account/Project/view transitions still discard capabilities. Live emphasizes confirmed public URL/open/copy, with the next attempt subordinate. No current release means an intentional unpublished state, not a guessed link. Do not add device emulation, editor/chat/log panes, deployment controls or automatic wake.
 

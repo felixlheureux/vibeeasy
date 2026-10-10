@@ -116,7 +116,7 @@ Retain every function delivered by Tasks 299–302. Record a route/state invento
 
 Projects: real table order/search/archive/cursor behavior, true-empty versus no-match versus error, preserved rows during refresh, real links and a single clear creation action. No invented totals, metrics, sorting, row actions or card conversion just for appearance.
 
-Project workspace: shared Project identity and local Overview/Deployments/Settings links; Working/Private versus Live/Public remains Router-owned. Preserve canonical readiness, same-frame HMR, full-size route, link/copy gating and current-versus-pending release distinction. No style change may initiate compute, alter polling or replace a confirmed Live URL with a pending one.
+Project workspace: shared Project identity and local Overview/Deployments/Settings links; Working/Private versus Live/Public remains Router-owned. Preserve canonical readiness, same-frame HMR, canonical canvas and authorized bookmark alias, link/copy gating and current-versus-pending release distinction. No style change may initiate compute, alter polling or replace a confirmed Live URL with a pending one.
 
 Creation: reuse the completed Form/schema/state machine, selectable catalog and immutable capability rules. Do not insert another step, role or auto-submission. Pending, field/server errors and unknown outcomes retain their existing behavior.
 
@@ -132,7 +132,7 @@ collection and selected-Project route, and a centered bounded form width for
 creation and Account settings. The Project overview owns the post-creation
 assistant handoff inside its existing wide content gutter. Its reading width supplies Guide’s single
 page gutter and bounded column. The shell retains the single wide canvas limit; workspace
-and full-size previews remain wide. Database settings select a local bounded
+and canonical Working canvas remain wide. Database settings select a local bounded
 panel within the selected-Project canvas rather than adding another page gutter.
 
 `SectionHeader` aligns caller-owned semantic headings with wrapping actions in
@@ -218,3 +218,11 @@ and unknown Projects retain the wide application canvas and compact optional
 agent help; Overview removes redundant Your app and Working headings. Full-size
 Working keeps its own heading. Setup remains a feature-local sibling of the
 viewer and never changes generated-application styling or runtime state.
+
+Canonical Working uses one wrapping status/inspection/help strip and a full-width,
+viewport-responsive canvas; empty/starting/error explanations remain bounded.
+Full-size navigation and its redundant headers are retired. The old URL is an
+unadvertised, authorized history-replacing alias only. Live groups the confirmed
+Public address and existing open/copy controls using panelVariants; current-versus-next
+and failed-inspection truth remain owned by the feature. No shared token or theme
+change is required for this composition.

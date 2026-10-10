@@ -48,13 +48,19 @@ Overview, with the stage-aware Working canvas. Its validated Router search state
 selects Working · Private (`?app=working`, the default) or Live · Public
 (`?app=live`); refresh and browser history retain selection, and server changes
 never switch the view. Working uses the existing warm-only embedded viewer and
-exposes no preview URL or copy/share action. Open full size stays inside the
-same authenticated Project shell at `/projects/:projectId/app`, with Project
-identity, Private status and the same viewer. Capability state is discarded on
+exposes no preview URL or copy/share action. The canonical overview uses the full
+workspace width, with one compact status/inspection/help strip and a responsive
+app canvas. There is no full-size entry control or separate viewer.
+`/projects/:projectId/app` is only a private old-bookmark alias: after the existing
+session/Project gate admits its outlet, typed navigation replaces history with
+`/projects/:projectId?app=working`, discarding obsolete search/hash state. The alias
+mounts no viewer and performs no workspace operation. Capability state is discarded on
 view/route/account/Project replacement. Live uses only the production query’s
 confirmed `current` release for the public URL and open/copy actions. A pending
 or failed next release remains subordinate; it cannot replace the confirmed Live
 app. No current release means “Not published yet”, with no shareable link.
+The confirmed address and existing open/copy controls share a restrained Public
+address surface; unpublished and failed-inspection states remain distinct.
 Clipboard feedback is local and resets when the public URL changes. Detailed
 failures link to Deployments.
 
@@ -444,8 +450,9 @@ outcomes first inspect status. A later unavailable-to-available observation, or 
 explicit successful status inspection after a recoverable failure, admits one
 fresh attempt. Invalid navigation envelopes remain settled security failures.
 There is no dashboard ensure fallback. The viewer is an app canvas with layout
-skeletons and useful status copy, with Refresh working app status and the private
-full-size route alongside it. No startup state is persisted.
+skeletons and useful status copy, with Refresh working app status and contextual
+agent help in one wrapping strip. Help, theme and resize preserve the same frame.
+No startup state is persisted.
 
 The working app runs directly at the exact Project preview origin in a cross-origin
 iframe. Validate HTTPS, canonical selected-Project host and bootstrap path before
