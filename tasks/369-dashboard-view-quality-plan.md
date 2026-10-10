@@ -1,7 +1,7 @@
 # Task 369 — Bring Remaining Platform Views to the Creation-Flow Quality Bar
 
 **Type:** Parent plan; never assign as one implementation task.
-**Status:** In progress. Tasks 370–381 complete 2026-10-10; next executable 382. Scheduled immediately after completed 368 by human direction on 2026-10-09.
+**Status:** Complete 2026-10-10. Tasks 370–382 accepted; next executable late Task 37. Scheduled immediately after completed 368 by human direction on 2026-10-09.
 **Priority:** P0 within this ordered presentation workstream.
 **Baseline inspected:** `cf6549700ec0a27e86971f54225e5ee3a75eb5f3`; refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to preserve completed 367/368 and their evidence.
 **First executable:** [370](370-remaining-view-review-and-composition-map.md).
@@ -146,3 +146,12 @@ Clean focused 34/34, inspected compiled width/theme/keyboard recovery matrix and
 complete maintained design-system browser proof passed. Final fresh gate 32/32
 tasks, zero cached, 1,960 tests; docs and owned cleanup reconciled. Next executable:
 382; parent remains open pending integrated acceptance.
+
+Task 382 completed 2026-10-10: actual compiled/native view audit and retained
+real-local security/preview/deployment-read acceptance passed; legacy browser
+assertions and responsive ARIA guidance reconciled. Additional human direction
+made Auth headers match the dashboard's shared wordmark. Final fresh gate passed
+32/32 tasks, zero cached, 1,960 tests; exact owned cleanup completed. All children
+370–382 are complete and the parent is closed. Next executable: late Task 37.
+Hosted source/recovery/release and exhaustive accessibility remain separately
+labelled, not inferred from this presentation audit.

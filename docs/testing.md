@@ -84,6 +84,12 @@ changes, explicit preference overriding the system and mobile account-menu acces
 Local status/layout colour fixtures select appearance through the same Account
 menu and await the checked choice and applied theme; they do not mutate the HTML
 class independently of the theme owner.
+Local browser helpers also await committed destination/focus before opening the
+next menu: a document response or changed URL alone does not settle Router's
+true-zero replacement. Guide proof selects recipe titles within summaries that
+also contain descriptions and exercises native assistant radios with Space,
+checked state and the visible label focus outline. Clipboard/disclosure and
+private-state assertions remain independent of presentation labels.
 Owned PostgreSQL metadata fixtures use actual dashboard BFF, Platform
 DeploymentService and authorization reads; they create no source archives,
 Workflow, build compute or production provider resources. Exact fixture rows and
@@ -1372,6 +1378,11 @@ the complete shell assertions in a bounded three-sequence sample;
 dark UX matrix with one owned PostgreSQL read fixture. Both require the normal
 local launcher/database and retain exact user/Project cleanup. The default full
 smoke still runs both scopes and its other auth/Project/preview/deployment checks.
+`test:dashboard:local --deployments` selects the same complete deployment read
+journey with one owned metadata-only Project: Live/attempt separation, responsive
+history/pagination, six-step detail, safe metadata and automatic read convergence.
+It creates no Workflow, build runtime or production candidate; the default full
+smoke retains this complete journey.
 Canvas/settings centering is measured relative to main content beside the rail.
 
 ## Project first-development history proof

@@ -33,7 +33,7 @@ export function ProjectsTable({
           "aria-label": "Projects table",
           tabIndex: 0,
           "aria-description":
-            "Scroll horizontally to see all Project columns on smaller screens.",
+            "Project names and dates wrap. Scroll horizontally if columns extend beyond this region.",
         }}
       >
         <TableCaption className="sr-only">

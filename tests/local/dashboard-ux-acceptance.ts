@@ -43,7 +43,9 @@ export async function reviewDashboardUx(
           );
           if (!recipe)
             throw new Error("Missing Continue existing Project recipe");
-          const disclosure = page.locator("summary", { hasText: recipe.title });
+          const disclosure = page.locator("summary").filter({
+            has: page.getByText(recipe.title, { exact: true }),
+          });
           await disclosure.focus();
           await page.keyboard.press("Enter");
           const copy = page.getByRole("button", {
@@ -69,7 +71,7 @@ export async function reviewDashboardUx(
           ).toHaveCount(0);
           await expect(
             page.getByRole("region", { name: "Working", exact: true }),
-          ).toContainText("Private");
+          ).toContainText("Your app is resting");
         }
         if (name === "live-unpublished") {
           await expect(

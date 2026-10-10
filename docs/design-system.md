@@ -12,6 +12,12 @@ The reference image describes arrangement only. Do not import it as an asset or 
 
 Generated App/Basic/Website/Game source, retained artifacts and customer applications are out of scope. They remain independently styled. Do not make them import the private platform UI package, propagate dashboard theme into their iframe, or regenerate their source when changing platform colors. Shared visual presentation does not merge the dashboard's SPA and Auth's native form transports.
 
+Dashboard and human Auth headers use the same shared wordmark-only Brand variant,
+96px wide, with the canonical light/dark assets. Auth credentials and consent
+reuse that treatment through AuthLayout; the separate session loading mark keeps
+its existing purpose. The compiled human-auth browser matrix verifies matching
+assets and geometry alongside native/SPA behavior.
+
 No new CSS-in-JS system, component library, generic Box/Text/form renderer, theme service, published UI SDK, mandatory Storybook, persistent sidebar state, analytics or Sentry integration is required. Sentry Tasks 111–113 remain an independent later observability workstream.
 
 ## 2. Small ownership model
@@ -273,3 +279,9 @@ visible radio/selected-border cues and an offset focus outline; explanation text
 belongs to each control's accessible description. The tiles stack at phone widths.
 All surfaces and icons consume existing semantic roles from theme.css; no miniature
 palette, nested theme provider, new token or customer-application styling is added.
+
+Task 382 completes the post-368 remaining-view integration audit: actual compiled
+consumer/native review, retained real-local security/navigation/frame/read behavior
+and a fresh deterministic gate. Its task record labels synthetic/local/hosted proof
+and representative accessibility limits; no theme, library, customer-template or
+coverage change is implied.

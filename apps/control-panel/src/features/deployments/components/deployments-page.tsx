@@ -81,7 +81,7 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
                 "aria-label": "Deployment history table",
                 tabIndex: 0,
                 "aria-description":
-                  "Scroll horizontally to see all deployment columns on smaller screens.",
+                  "Deployment IDs and dates wrap. Scroll horizontally if columns extend beyond this region.",
               }}
             >
               <TableCaption className="sr-only">

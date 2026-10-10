@@ -91,8 +91,8 @@ async function reviewShellNavigation(page: Page) {
   await page
     .locator("summary", { hasText: "Connect your AI assistant" })
     .click();
-  await page.getByRole("button", { name: "Claude", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await page.getByRole("radio", { name: "Claude", exact: true }).focus();
+  await page.keyboard.press("Space");
   await expect(page.getByText("Connection URL", { exact: true })).toBeVisible();
   await expect(
     page.getByText("http://localhost:8787/mcp", { exact: true }),
@@ -137,7 +137,7 @@ async function reviewShellNavigation(page: Page) {
   await page
     .locator("summary", { hasText: "Connect your AI assistant" })
     .click();
-  await page.getByRole("button", { name: "Gemini", exact: true }).click();
+  await page.getByRole("radio", { name: "Gemini", exact: true }).check();
   await expect(
     page.getByText(/Work and school accounts are unavailable/),
   ).toBeVisible();
@@ -161,14 +161,13 @@ async function reviewOnboarding(page: Page) {
   ]) {
     await page.setViewportSize(viewport);
     for (const name of ["ChatGPT", "Claude", "Gemini", "Other"]) {
-      const choice = page.getByRole("button", { name, exact: true });
+      const choice = page.getByRole("radio", { name, exact: true });
       await choice.focus();
-      await page.keyboard.press("Enter");
-      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Space");
+      await expect(choice).toBeChecked();
       await expect(choice).toBeFocused();
-      expect(
-        await choice.evaluate((element) => getComputedStyle(element).boxShadow),
-      ).not.toBe("none");
+      await expect(choice.locator("..")).toHaveCSS("outline-style", "solid");
+      await expect(choice.locator("..")).toHaveCSS("outline-width", "2px");
       await expect(
         page.getByRole("heading", { name: `Set up ${name}` }),
       ).toBeVisible();
@@ -240,8 +239,8 @@ async function reviewGuide(page: Page) {
     await page.setViewportSize(viewport);
     for (const recipe of promptRecipes) {
       const summary = page
-        .locator("summary", { hasText: recipe.title })
-        .filter({ hasText: new RegExp(`^${recipe.title}$`) });
+        .locator("summary")
+        .filter({ has: page.getByText(recipe.title, { exact: true }) });
       await summary.focus();
       await page.keyboard.press("Enter");
       const copy = page.getByRole("button", {
@@ -446,6 +445,7 @@ async function reviewAccount(page: Page, expectedEmail: string) {
 
 async function chooseAppearance(page: Page, dark: boolean) {
   const original = page.url();
+  const title = await page.getByRole("heading", { level: 1 }).innerText();
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("menuitem", { name: "Appearance", exact: true }).click();
   const choice = page.getByRole("radio", {
@@ -459,6 +459,11 @@ async function chooseAppearance(page: Page, dark: boolean) {
   if (original !== page.url()) {
     await page.goBack();
     await expect(page).toHaveURL(original);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      /^Create (your first|a) Project$/.test(title)
+        ? /^Create (your first|a) Project$/
+        : title,
+    );
   }
 }
 
@@ -647,11 +652,9 @@ async function reviewDeployments(page: Page, projectId: string) {
       await expect(
         page.getByRole("button", { name: "Refresh live app", exact: true }),
       ).toBeEnabled();
-      expect(
-        await page
-          .getByRole("region", { name: "Your app", exact: true })
-          .innerText(),
-      ).not.toMatch(/Preview|Development|Production|Checkpoint|HMR/);
+      expect(await current.innerText()).not.toMatch(
+        /Preview|Development|Production|Checkpoint|HMR/,
+      );
       await page.goBack();
       await expect(
         page.getByRole("link", { name: "Working · Private" }),
@@ -714,11 +717,15 @@ async function reviewDeployments(page: Page, projectId: string) {
       await expect(table.getByRole("row")).toHaveCount(21);
       await reviewWorkspaceLayout(page, "Deployments", viewport.dark);
       await expect(page.locator("#main")).toBeFocused();
-      await expect(table.getByRole("columnheader")).toHaveText([
-        "Deployment",
-        "Status",
-        "Created",
-      ]);
+      await expect(table.getByRole("columnheader")).toHaveText(
+        viewport.width < 640
+          ? ["Deployment", "Status"]
+          : ["Deployment", "Status", "Created"],
+      );
+      if (viewport.width < 640)
+        await expect(
+          table.locator("tbody").getByText("Created", { exact: true }),
+        ).toHaveCount(20);
       const tableRegion = page.getByRole("region", {
         name: "Deployment history table",
         exact: true,
@@ -825,7 +832,7 @@ async function reviewDeployments(page: Page, projectId: string) {
       .getByRole("link", { name: formatDeploymentId(desiredId) })
       .click();
     const detail = page.getByRole("region", {
-      name: "Release detail",
+      name: "Deployment detail",
       exact: true,
     });
     await expect(detail.getByText("Releasing", { exact: true })).toBeVisible();
@@ -848,9 +855,7 @@ async function reviewDeployments(page: Page, projectId: string) {
     ).toBeVisible({
       timeout: dashboardQueryPolicy.activeReleaseRefreshMs * 2,
     });
-    await expect(
-      detail.getByText("Current production", { exact: true }),
-    ).toBeVisible();
+    await expect(detail.getByText("Live", { exact: true })).toBeVisible();
   } finally {
     await db
       .update(schema.projects)
@@ -1182,6 +1187,31 @@ try {
     }
     await context.close();
     console.log("Focused real-local shell navigation journey passed.");
+  } else if (process.argv.includes("--deployments")) {
+    const fixtureUser = await db.query.user.findFirst({
+      where: eq(schema.user.email, email),
+    });
+    if (!fixtureUser) throw new Error("Local fixture user missing");
+    const workspace = await resolveUserWorkspace(db, fixtureUser.id);
+    if (!workspace) throw new Error("Local fixture Workspace missing");
+    const id = newUuidV7();
+    ownedProjectIds.push(id);
+    await db.insert(schema.projects).values({
+      id,
+      workspaceId: workspace.id,
+      name: "Deployment read fixture",
+      slug: `read-fixture-${id}`,
+      developmentState: "started",
+      developmentCheckpointSequence: 1,
+      databaseEnabled: true,
+    });
+    await page.goto(dashboardUrl);
+    await expect(
+      page.getByRole("button", { name: "Refresh Projects" }),
+    ).toBeVisible();
+    await reviewDeployments(page, id);
+    await context.close();
+    console.log("Focused real-local deployment read journey passed.");
   } else if (process.argv.includes("--dashboard-ux")) {
     const fixtureUser = await db.query.user.findFirst({
       where: eq(schema.user.email, email),
@@ -1196,6 +1226,7 @@ try {
       workspaceId: workspace.id,
       name: "Integrated presentation fixture",
       slug: `read-fixture-${id}`,
+      developmentState: "started",
       databaseEnabled: true,
       developmentCheckpointSequence: 1,
     });
@@ -1209,6 +1240,12 @@ try {
     await reviewAccount(page, email);
     await reviewAccountSecurity(page, browser, dashboardUrl, email, password);
     await reviewDashboardAppearance(page);
+    await expect(page).toHaveURL(`${dashboardUrl}/projects/new`);
+    await expect(
+      page.getByRole("heading", {
+        name: /^Create (your first|a) Project$/,
+      }),
+    ).toBeVisible();
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
       origin: dashboardUrl,
     });
@@ -1217,6 +1254,12 @@ try {
       await page.goto(`${dashboardUrl}/guide`);
       await reviewGuide(page);
       await page.goto(dashboardUrl);
+      await expect(
+        page.getByRole("heading", {
+          name: "Create your first Project",
+          exact: true,
+        }),
+      ).toBeVisible();
     }
     await context.close();
     console.log(
@@ -1233,6 +1276,12 @@ try {
     await reviewAccount(page, email);
     await reviewAccountSecurity(page, browser, dashboardUrl, email, password);
     await reviewDashboardAppearance(page);
+    await expect(page).toHaveURL(`${dashboardUrl}/projects/new`);
+    await expect(
+      page.getByRole("heading", {
+        name: /^Create (your first|a) Project$/,
+      }),
+    ).toBeVisible();
     await page.goto(`${dashboardUrl}/guide`);
     await page.getByText("Connect your AI assistant", { exact: true }).click();
     await reviewOnboarding(page);
@@ -1243,7 +1292,7 @@ try {
     await expect(
       page
         .getByRole("status")
-        .filter({ hasText: "Copied. Paste it in your assistant." }),
+        .filter({ hasText: "Copied—paste it into your assistant." }),
     ).toHaveCount(1);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       "http://localhost:8787/mcp",
@@ -1255,10 +1304,11 @@ try {
     await expect(
       page
         .getByRole("status")
-        .filter({ hasText: "Copied. Paste it in your assistant." }),
+        .filter({ hasText: "Copied—paste it into your assistant." }),
     ).toHaveCount(2);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-      "show me the Working app",
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      promptRecipes.find((recipe) => recipe.title === "Start your first app")
+        ?.prompt,
     );
     await page.goto(dashboardUrl);
     await expect(
@@ -1283,6 +1333,7 @@ try {
         workspaceId: workspace.id,
         name: `Read fixture ${String(index).padStart(2, "0")} 長い 🦊`,
         slug: `read-fixture-${id}`,
+        developmentState: "started" as const,
         // Incomplete durable history must fail closed before workspace hydration.
         developmentCheckpointSequence: 1,
         // UUIDs generated within one millisecond have random payload ordering.
@@ -1371,8 +1422,8 @@ try {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Working", exact: true }),
-    ).toBeVisible();
+      page.getByRole("link", { name: "Working · Private", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
     await page.getByRole("link", { name: "Live · Public" }).click();
     await expect(
       page.getByText("Not published yet", { exact: true }),
@@ -1443,10 +1494,22 @@ try {
     ).toBeHidden();
     await scrollRegion.focus();
     await expect(scrollRegion).toBeFocused();
-    await page.keyboard.press("ArrowRight");
-    await expect
-      .poll(() => scrollRegion.evaluate((element) => element.scrollLeft))
-      .toBeGreaterThan(0);
+    // The responsive table reflows dates beneath the name instead of requiring
+    // horizontal scrolling. Keep its labelled keyboard region and full facts.
+    await expect(
+      projectsTable.getByText(first.slug, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      projectsTable.locator("dt").filter({ hasText: /^Created$/ }),
+    ).toBeVisible();
+    await expect(
+      projectsTable.locator("dt").filter({ hasText: /^Last activity$/ }),
+    ).toBeVisible();
+    expect(
+      await scrollRegion.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
     await page
       .getByRole("button", { name: "Clear search", exact: true })
       .click();
@@ -1861,8 +1924,13 @@ try {
     await page.getByLabel("Password").fill(password);
     await page.getByLabel("Password").press("Enter");
     await expect(
-      page.getByRole("heading", { name: "Create your first Project" }),
+      page.getByRole("heading", { name: "Create a Project", exact: true }),
     ).toBeVisible();
+    const recoveredIdentity = await page.request.get(
+      new URL("/api/identity", dashboardUrl).toString(),
+    );
+    expect(recoveredIdentity.status()).toBe(200);
+    expect((await recoveredIdentity.json()).accountScope).toBe(firstScope);
     if (lostLoginRequests !== 1) throw new Error("Unknown login was replayed");
     if (documents !== signupDocuments)
       throw new Error("Session recovery reloaded the document");

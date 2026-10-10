@@ -15,7 +15,7 @@ export function AuthLayout({
           href={brandHref}
           className="flex min-h-11 items-center gap-2 self-center rounded-md font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          <Brand />
+          <Brand showMark={false} />
         </a>
         {children}
       </div>

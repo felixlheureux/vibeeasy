@@ -119,6 +119,17 @@ const native = createServer(async (incoming, outgoing) => {
 });
 let product: Awaited<ReturnType<typeof preview>> | undefined;
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+async function reviewDashboardBrand(page: Page, dark: boolean) {
+  const wordmark = page.getByRole("img", { name: "VibeEasy", exact: true });
+  await expect(wordmark).toHaveCount(1);
+  await expect(wordmark).toHaveAttribute(
+    "src",
+    dark ? "/vibe-easy-logo-text-dark.webp" : "/vibe-easy-logo-text.webp",
+  );
+  expect((await wordmark.boundingBox())?.width).toBe(96);
+  await expect(page.locator('img[src="/vibeeasy-logo.webp"]')).toHaveCount(0);
+}
+
 async function geometry(page: Page) {
   expect(
     await page.evaluate(
@@ -196,6 +207,8 @@ try {
         );
         await expect(nativeScreen.locator("script")).toHaveCount(0);
         await geometry(nativeScreen);
+        if (path !== "/continue")
+          await reviewDashboardBrand(nativeScreen, dark);
         const consentCase = consentCases.find((item) => item.path === path);
         if (consentCase) {
           await expect(nativeScreen.locator("dd")).toHaveText([
@@ -387,6 +400,7 @@ try {
             }),
           ).toBeVisible();
           await geometry(spa);
+          await reviewDashboardBrand(spa, dark);
           const submit = spa.getByRole("button", {
             name: signup ? "Create Account" : "Login",
             exact: true,

@@ -1,6 +1,6 @@
 # Dashboard view design and experience quality
 
-**Approved direction after completed Task 368. Projects library, canonical Working/Live, deployment overview/history/detail, Database, Account/Appearance, Security and Guide refinements are implemented through Tasks 371–380; recovery refinement is implemented in Task 381.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
+**Approved direction after completed Task 368. Projects library, canonical Working/Live, deployment overview/history/detail, Database, Account/Appearance, Security and Guide refinements are implemented through Tasks 371–380; recovery refinement is implemented in Task 381; integrated acceptance completed in Task 382.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
 
 ## Reference and scope
 
@@ -148,3 +148,14 @@ Reviewed 2026-10-09. Verify installed APIs during implementation; these sources 
 - [WAI tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): a visual treatment does not confer tab-widget semantics.
 
 The creation reference and full-size retirement come directly from the human. Research supports implementation principles, not a claim that proposed VibeEasy screens were already user-tested.
+
+## Integrated acceptance — 2026-10-10
+
+[Task 382](../tasks/382-dashboard-view-quality-acceptance.md) records the inspected
+compiled route/state inventory, creation comparison, representative mobile/theme/
+long-content/accessibility review, native credentials/consent and retained real-local
+security/preview/deployment-read proof. Auth headers use the same shared wordmark
+treatment as the dashboard. Responsive table guidance describes wrapping and
+conditional overflow. The final fresh deterministic gate passed; this evidence
+does not certify exhaustive accessibility or a new hosted source-recovery/release
+journey. Parent 369 is complete; late Task 37 follows.

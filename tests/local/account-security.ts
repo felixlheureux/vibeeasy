@@ -226,6 +226,15 @@ export async function reviewAccountSecurity(
     ).toHaveCount(0);
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.getByRole("link", { name: "Projects", exact: true }).click();
+    // This fixture still has no Projects. Await the true-zero replacement and
+    // route focus before the next helper opens an Account menu.
+    await expect(
+      page.getByRole("heading", {
+        name: "Create your first Project",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.locator("#main")).toBeFocused();
     console.log(
       "Local account security passed: real password/session rotation, second-session revocation, explicit convergence, bounded origin/session rejection, unknown outcomes without replay, keyboard/mobile/reflow and logout isolation.",
     );

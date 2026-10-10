@@ -38,7 +38,7 @@ For platform UI, theme, primitive or navigation changes, read [design-system.md]
 
 ## Remaining-view design entry point
 
-[Dashboard-view-design.md](dashboard-view-design.md) owns the approved **post-368** composition targets and actual-screen review criteria for the remaining existing platform views. [Parent 369](../tasks/369-dashboard-view-quality-plan.md) coordinates Tasks 370–382; the current [queue](../tasks/README.md) places them before the late API audit. Reuse the creation-flow reference, semantic theme and component owners rather than introducing new features or another UI framework. **Task 372 removed Open full size and its redundant dedicated-view presentation, without a replacement control; old URLs use a minimal authorized canonical alias.** Tasks 371–381 are implemented; integrated acceptance remains queued, and completed 368 evidence is preserved.
+[Dashboard-view-design.md](dashboard-view-design.md) owns the approved **post-368** composition targets and actual-screen review criteria for the remaining existing platform views. [Parent 369](../tasks/369-dashboard-view-quality-plan.md) coordinates Tasks 370–382; the current [queue](../tasks/README.md) places them before the late API audit. Reuse the creation-flow reference, semantic theme and component owners rather than introducing new features or another UI framework. **Task 372 removed Open full size and its redundant dedicated-view presentation, without a replacement control; old URLs use a minimal authorized canonical alias.** Tasks 371–381 are implemented and integrated acceptance completed in 382, including actual compiled/native visual review and retained real-local behavior. Auth headers now use the dashboard wordmark treatment. Completed 368 evidence is preserved; the next executable is late Task 37.
 
 ## Authoritative active docs
 
@@ -62,7 +62,7 @@ For platform UI, theme, primitive or navigation changes, read [design-system.md]
 | [`control-panel-frontend.md`](control-panel-frontend.md) | Human control-panel SPA architecture: stack, state ownership, code structure, auth/API/query/error/testing conventions, approved optional dependencies, and roadmap sequencing |
 | [`design-system.md`](design-system.md) | Platform visual contract, semantic theme and React/Tailwind component ownership, approved post-302 compact rail, local reference boundaries and accessibility; implementation status is explicit |
 | [`first-project-experience.md`](first-project-experience.md) | Approved post-359 empty-account entry, creation/destination/agent-setup experience, truthful first-development history, private transient handoff and rendered quality criteria; not a claim of deployed behavior |
-| [`dashboard-view-design.md`](dashboard-view-design.md) | Approved post-368 per-view composition, retained-state and visual-review proof, and explicit full-size retirement; queued target, not another theme or implemented claim |
+| [`dashboard-view-design.md`](dashboard-view-design.md) | Approved post-368 per-view composition, retained-state and visual-review proof, and explicit full-size retirement; implemented composition and integrated acceptance, without another theme |
 | [`../tasks/README.md`](../tasks/README.md) | Current execution queue and unfinished work |
 | [`../README.md`](../README.md) | Human-facing repository overview and quick start |
 
