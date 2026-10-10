@@ -10,7 +10,11 @@ import { creationCatalogFixture } from "../src/features/project-creation/catalog
 import { reviewProjectAgentSetup } from "./project-agent-setup-browser.js";
 
 /** Compiled presentation only: synthetic public DTOs, no provider resources. */
-export async function reviewProjectSurfaces(page: Page, origin: string) {
+export async function reviewProjectSurfaces(
+  page: Page,
+  origin: string,
+  capture?: (name: string) => Promise<void>,
+) {
   const projectId = newId("project");
   const project = {
     id: projectId,
@@ -23,6 +27,23 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
     updated_at: "2026-10-09T00:00:00Z",
     last_activity_at: "2026-10-09T00:00:00Z",
   };
+  const collectionProjects = [
+    {
+      ...project,
+      id: newId("project"),
+      name: "Reading journal",
+      slug: "reading-journal",
+    },
+    project,
+    ...Array.from({ length: 10 }, (_, index) => ({
+      ...project,
+      id: newId("project"),
+      name: `Project ${index + 3}`,
+      slug: `project-${index + 3}`,
+      ...(index % 3 === 0 ? { archived_at: project.created_at } : {}),
+    })),
+  ];
+  let continuationFailed = true;
   let observedProject = project;
   let workspace: WorkspaceState = { workspace: { status: "cold" } };
   const release = (
@@ -90,13 +111,24 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
     if (path === "/api/projects") {
       if (collection === "failed")
         return route.fulfill({ status: 503, json: {} });
+      const continued = new URL(request.url()).searchParams.has("cursor");
+      if (continued && continuationFailed) {
+        continuationFailed = false;
+        return route.fulfill({ status: 400, json: {} });
+      }
       return route.fulfill({
         json: {
           object: "list",
           url: "/v1/projects",
-          data: collection === "empty" ? [] : [project],
-          has_more: false,
-          next_cursor: null,
+          data:
+            collection === "empty"
+              ? []
+              : continued
+                ? collectionProjects.slice(8)
+                : collectionProjects.slice(0, 8),
+          has_more: collection !== "empty" && !continued,
+          next_cursor:
+            collection !== "empty" && !continued ? "collection-next" : null,
         },
       });
     }
@@ -138,9 +170,11 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
     await expect(page.getByRole("main")).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   };
-  for (const width of [1440, 375, 320, 640]) {
+  for (const width of [1440, 800, 375, 320, 640]) {
     await page.setViewportSize({ width, height: 900 });
     for (const dark of [false, true]) {
+      continuationFailed = true;
+      collection = "populated";
       observedProject = project;
       workspace = { workspace: { status: "cold" } };
       await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
@@ -154,7 +188,85 @@ export async function reviewProjectSurfaces(page: Page, origin: string) {
       await expect(
         page.getByRole("link", { name: "New Project", exact: true }),
       ).toBeVisible();
+      await expect(page.getByText(project.slug, { exact: true })).toBeVisible();
+      const table = page.getByRole("region", {
+        name: "Projects table",
+        exact: true,
+      });
+      await table.focus();
+      await expect(table).toBeFocused();
+      await expect(table.getByRole("columnheader")).toHaveCount(
+        width >= 768 ? 4 : 2,
+      );
+      if (width < 768) {
+        const row = page.getByRole("row").filter({
+          has: page.getByRole("link", { name: project.name, exact: true }),
+        });
+        await expect(
+          row.getByText("Last activity", { exact: true }),
+        ).toBeVisible();
+        await expect(row.getByText("Created", { exact: true })).toBeVisible();
+      }
+      if (
+        await table.evaluate(
+          (element) => element.scrollWidth > element.clientWidth,
+        )
+      ) {
+        await page.keyboard.press("ArrowRight");
+        await expect
+          .poll(() => table.evaluate((element) => element.scrollLeft))
+          .toBeGreaterThan(0);
+        await table.evaluate((element) => {
+          element.scrollLeft = 0;
+        });
+      }
+      const name = page.getByRole("link", { name: project.name, exact: true });
+      await expect(name).toHaveCSS("text-overflow", "clip");
+      await expect(page.getByText("8 Projects loaded")).toBeVisible();
       await reflow();
+      await capture?.(`collection-${width}-${dark ? "dark" : "light"}`);
+      await page.getByRole("button", { name: "Load more Projects" }).click();
+      await expect(page.getByRole("alert")).toContainText(
+        "Projects could not be loaded",
+      );
+      await expect(name).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Try again", exact: true }),
+      ).toHaveCount(0);
+      await capture?.(`continuation-error-${width}-${dark ? "dark" : "light"}`);
+      await page.getByRole("button", { name: "Retry loading more" }).click();
+      await expect(page.getByText("12 Projects loaded")).toBeVisible();
+      await expect(page.getByRole("table").getByRole("row")).toHaveCount(13);
+      await reflow();
+      collection = "empty";
+      await page.goto(`${origin}/?q=missing`);
+      await expect(
+        page.getByRole("heading", { name: "No Projects match “missing”" }),
+      ).toBeVisible();
+      await capture?.(`search-empty-${width}-${dark ? "dark" : "light"}`);
+      collection = "populated";
+      await page.getByRole("button", { name: "Clear Project search" }).click();
+      await expect(name).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("q")).toBe("");
+      collection = "empty";
+      await page.goto(`${origin}/?archived=false`);
+      await expect(
+        page.getByRole("heading", { name: "No active Projects" }),
+      ).toBeVisible();
+      await capture?.(`active-empty-${width}-${dark ? "dark" : "light"}`);
+      collection = "populated";
+      await page
+        .getByRole("button", { name: "Include archived Projects" })
+        .click();
+      await expect(name).toBeVisible();
+      collection = "failed";
+      await page.goto(`${origin}/?q=unavailable`);
+      await expect(page.getByRole("alert")).toContainText(
+        "Projects could not be loaded",
+      );
+      await reflow();
+      await capture?.(`read-error-${width}-${dark ? "dark" : "light"}`);
+      collection = "populated";
 
       await page.goto(`${origin}/projects/${projectId}/settings`);
       await expect(

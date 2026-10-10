@@ -14,13 +14,13 @@ type ProjectsToolbarProps = {
 
 export function ProjectsToolbar(props: ProjectsToolbarProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end border-b p-4 sm:px-6">
       <div className="min-w-0 flex-1 sm:max-w-md">
         <Field>
           <FieldLabel htmlFor="project-search">Search Projects</FieldLabel>
           <div className="relative">
             <Input
-              className="h-9 pr-10"
+              className="h-11 pr-12"
               id="project-search"
               type="search"
               placeholder="Search by name or slug"
@@ -30,9 +30,9 @@ export function ProjectsToolbar(props: ProjectsToolbarProps) {
             {props.query.trim() && (
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 type="button"
-                className="absolute top-0.5 right-0.5"
+                className="absolute top-0 right-0 min-h-11 min-w-11"
                 aria-label="Clear search"
                 onClick={() => props.onSearch("")}
               >
@@ -46,6 +46,7 @@ export function ProjectsToolbar(props: ProjectsToolbarProps) {
         <Button
           variant={props.archived ? "secondary" : "outline"}
           type="button"
+          className="min-h-11"
           aria-pressed={props.archived}
           onClick={() => props.onArchivedChange(!props.archived)}
         >
@@ -54,6 +55,7 @@ export function ProjectsToolbar(props: ProjectsToolbarProps) {
         <Button
           variant="ghost"
           type="button"
+          className="min-h-11"
           aria-label="Refresh Projects"
           disabled={props.refreshing}
           onClick={props.onRefresh}

@@ -25,8 +25,9 @@ export function ProjectsTable({
   projects: readonly ProjectSummary[];
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="min-w-0">
       <Table
+        className="table-fixed md:min-w-[40rem]"
         containerProps={{
           role: "region",
           "aria-label": "Projects table",
@@ -40,10 +41,16 @@ export function ProjectsTable({
         </TableCaption>
         <TableHeader className="bg-muted">
           <TableRow>
-            <TableHead scope="col">Project</TableHead>
-            <TableHead scope="col">Lifecycle</TableHead>
-            <TableHead scope="col">Last activity</TableHead>
-            <TableHead scope="col" className="hidden lg:table-cell">
+            <TableHead scope="col" className="px-4 sm:px-6 md:w-2/5">
+              Project
+            </TableHead>
+            <TableHead scope="col" className="w-24 md:w-auto">
+              Lifecycle
+            </TableHead>
+            <TableHead scope="col" className="hidden md:table-cell">
+              Last activity
+            </TableHead>
+            <TableHead scope="col" className="hidden md:table-cell">
               Created
             </TableHead>
           </TableRow>
@@ -51,38 +58,51 @@ export function ProjectsTable({
         <TableBody>
           {projects.map((project) => (
             <TableRow key={project.id} className="focus-within:bg-muted/50">
-              <TableCell>
-                <div className="min-w-0 w-56 max-w-sm sm:w-auto">
+              <TableCell className="px-4 py-3 align-top whitespace-normal sm:px-6">
+                <div className="min-w-0 space-y-1">
                   <Link
                     to="/projects/$projectId"
                     params={{ projectId: project.id }}
-                    title={project.name}
-                    className="block truncate rounded-sm py-1 font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="block min-h-11 content-center rounded-sm py-1 [overflow-wrap:anywhere] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {project.name}
                   </Link>
+                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                    {project.slug}
+                  </p>
                 </div>
+                <dl className="mt-3 space-y-2 text-xs text-muted-foreground md:hidden">
+                  <div>
+                    <dt className="font-medium">Last activity</dt>
+                    <dd>
+                      <ProjectDate value={project.last_activity_at} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-medium">Created</dt>
+                    <dd>
+                      <ProjectDate value={project.created_at} />
+                    </dd>
+                  </div>
+                </dl>
               </TableCell>
-              <TableCell>
+              <TableCell className="py-4 align-top">
                 <StatusBadge
                   {...projectLifecycleStates[
                     project.archived_at ? "archived" : "active"
                   ]}
                 />
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className="hidden py-4 align-top whitespace-normal text-muted-foreground md:table-cell">
                 <ProjectDate value={project.last_activity_at} />
               </TableCell>
-              <TableCell className="hidden text-muted-foreground lg:table-cell">
+              <TableCell className="hidden py-4 pr-4 align-top whitespace-normal text-muted-foreground sm:pr-6 md:table-cell">
                 <ProjectDate value={project.created_at} />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:hidden">
-        Scroll the table for lifecycle and activity.
-      </p>
     </div>
   );
 }

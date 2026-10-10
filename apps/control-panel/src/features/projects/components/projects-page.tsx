@@ -65,25 +65,19 @@ export function ProjectsPage(props: ProjectsPageProps) {
     [result.data?.pages],
   );
   const empty = result.isSuccess && projects.length === 0;
-  if (
+  const awaitingAccount =
     eligible &&
     !result.isError &&
     projects.length === 0 &&
     (result.isPending ||
       result.isFetching ||
       !result.isFetchedAfterMount ||
-      redirect)
-  )
-    return (
-      <p role="status" className={contentVariants()}>
-        Loading Projects…
-      </p>
-    );
+      redirect);
 
   return (
     <section aria-label="Projects" className={contentVariants()}>
       <SectionHeader
-        heading={<h2 className="text-xl font-semibold">Your Projects</h2>}
+        heading={<h2 className="text-2xl font-semibold">Your Projects</h2>}
         actions={
           <Link to="/projects/new" className={buttonVariants()}>
             New Project
@@ -94,95 +88,120 @@ export function ProjectsPage(props: ProjectsPageProps) {
           Find your recent work and continue with your AI assistant.
         </p>
       </SectionHeader>
-      <ProjectsToolbar
-        query={props.query}
-        archived={props.archived}
-        refreshing={result.isFetching}
-        onSearch={props.onSearch}
-        onArchivedChange={props.onArchivedChange}
-        onRefresh={() => {
-          void result.refetch();
-        }}
-      />
-      <div role="status" aria-live="polite" className="sr-only">
-        {result.isPending
-          ? "Loading Projects…"
-          : result.isFetching
-            ? result.isFetchingNextPage
-              ? "Loading more Projects…"
-              : "Refreshing Projects…"
-            : ""}
-      </div>
-      {result.isPending && (
-        <div aria-hidden="true" className="overflow-hidden rounded-lg border">
-          <div className="border-b bg-muted/50 p-4">
-            <Skeleton className="h-4 w-24" />
-          </div>
-          {["first", "second", "third"].map((row) => (
-            <div
-              key={row}
-              className="flex items-center gap-6 border-b p-4 last:border-0"
-            >
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-2/3 max-w-60" />
-                <Skeleton className="h-3 w-1/3 max-w-32" />
-              </div>
-              <Skeleton className="h-5 w-16" />
-              <Skeleton className="hidden h-4 w-32 sm:block" />
+      <div className="min-w-0 overflow-hidden rounded-lg border bg-card text-card-foreground">
+        {!awaitingAccount && (
+          <ProjectsToolbar
+            query={props.query}
+            archived={props.archived}
+            refreshing={result.isFetching}
+            onSearch={props.onSearch}
+            onArchivedChange={props.onArchivedChange}
+            onRefresh={() => {
+              void result.refetch();
+            }}
+          />
+        )}
+        <div role="status" aria-live="polite" className="sr-only">
+          {result.isPending || awaitingAccount
+            ? "Loading Projects…"
+            : result.isFetching
+              ? result.isFetchingNextPage
+                ? "Loading more Projects…"
+                : "Refreshing Projects…"
+              : ""}
+        </div>
+        {(result.isPending || awaitingAccount) && (
+          <div aria-hidden="true" className="overflow-hidden">
+            <div className="border-b bg-muted/50 p-4">
+              <Skeleton className="h-4 w-24" />
             </div>
-          ))}
-        </div>
-      )}
-      {projects.length > 0 && <ProjectsTable projects={projects} />}
-      {result.isError && (
-        <ReadError
-          error={result.error}
-          retry={
-            result.isFetchNextPageError
-              ? undefined
-              : () => {
-                  void result.refetch();
-                }
-          }
-        />
-      )}
+            {["first", "second", "third"].map((row) => (
+              <div
+                key={row}
+                className="flex items-center gap-6 border-b p-4 last:border-0"
+              >
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-2/3 max-w-60" />
+                  <Skeleton className="h-3 w-1/3 max-w-32" />
+                </div>
+                <Skeleton className="h-5 w-16" />
+                <Skeleton className="hidden h-4 w-32 sm:block" />
+              </div>
+            ))}
+          </div>
+        )}
+        {projects.length > 0 && <ProjectsTable projects={projects} />}
+        {result.isError && (
+          <div className="border-t p-4 sm:px-6">
+            <ReadError
+              error={result.error}
+              retry={
+                result.isFetchNextPageError
+                  ? undefined
+                  : () => {
+                      void result.refetch();
+                    }
+              }
+            />
+          </div>
+        )}
 
-      {empty && props.query.trim() && (
-        <div className={panelVariants({ treatment: "empty" })}>
-          <h2 className="break-words text-base font-semibold">
-            No Projects match “{props.query}”
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Try a different name or clear your search.
-          </p>
-        </div>
-      )}
-      {empty && !props.query.trim() && !props.archived && (
-        <div className={panelVariants({ treatment: "empty" })}>
-          <h2 className="text-base font-semibold">No active Projects</h2>
-          <p className="text-sm text-muted-foreground">
-            Archived Projects may still be available.
-          </p>
-          <Button
-            variant="outline"
-            type="button"
-            onClick={() => props.onArchivedChange(true)}
+        {empty && props.query.trim() && (
+          <div
+            className={panelVariants({
+              treatment: "empty",
+              className: "rounded-none border-0 border-t border-solid",
+            })}
           >
-            Include archived Projects
-          </Button>
-        </div>
-      )}
-      {projects.length > 0 && (
-        <ProjectsFooter
-          loadedCount={projects.length}
-          hasMore={result.hasNextPage}
-          fetching={result.isFetching}
-          nextPageFailed={result.isFetchNextPageError}
-          onLoadMore={() => {
-            void result.fetchNextPage();
-          }}
-        />
-      )}
+            <h2 className="break-words text-base font-semibold">
+              No Projects match “{props.query}”
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Try a different name or clear your search.
+            </p>
+            <Button
+              variant="outline"
+              type="button"
+              className="min-h-11"
+              onClick={() => props.onSearch("")}
+            >
+              Clear Project search
+            </Button>
+          </div>
+        )}
+        {empty && !props.query.trim() && !props.archived && (
+          <div
+            className={panelVariants({
+              treatment: "empty",
+              className: "rounded-none border-0 border-t border-solid",
+            })}
+          >
+            <h2 className="text-base font-semibold">No active Projects</h2>
+            <p className="text-sm text-muted-foreground">
+              Archived Projects may still be available.
+            </p>
+            <Button
+              variant="outline"
+              type="button"
+              className="min-h-11"
+              onClick={() => props.onArchivedChange(true)}
+            >
+              Include archived Projects
+            </Button>
+          </div>
+        )}
+        {projects.length > 0 && (
+          <ProjectsFooter
+            loadedCount={projects.length}
+            hasMore={result.hasNextPage}
+            fetching={result.isFetching}
+            nextPageFailed={result.isFetchNextPageError}
+            onLoadMore={() => {
+              void result.fetchNextPage();
+            }}
+          />
+        )}
+      </div>
     </section>
   );
 }

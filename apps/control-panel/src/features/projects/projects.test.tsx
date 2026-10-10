@@ -524,7 +524,9 @@ it("renders safe date fallbacks and full Unicode link names in the feature table
   render(<RouterProvider router={router} />);
   const table = await screen.findByRole("table");
   expect(within(table).getByRole("link", { name }).textContent).toBe(name);
-  expect(within(table).getByText("Unavailable").closest("time")).toBeNull();
+  expect(within(table).getByText(project.slug)).toBeTruthy();
+  for (const fallback of within(table).getAllByText("Unavailable"))
+    expect(fallback.closest("time")).toBeNull();
   expect(table.querySelector("time")?.dateTime).toBe(
     "2026-10-01T00:00:00.000Z",
   );
@@ -621,6 +623,41 @@ it("recovers search-empty and active-only empty through the existing URL filters
   ).toBe("true");
   await userEvent.type(screen.getByLabelText("Search Projects"), "<missing>");
   await screen.findByRole("heading", { name: "No Projects match “<missing>”" });
-  await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Clear Project search" }),
+  );
   await screen.findByRole("link", { name: project.name });
+});
+
+it("retains readable identities and the loaded count when a refresh fails", async () => {
+  let failed = false;
+  server.use(
+    http.get("/api/projects", () =>
+      failed
+        ? HttpResponse.json({}, { status: 400 })
+        : HttpResponse.json(page([project])),
+    ),
+  );
+  render(<App />);
+  await screen.findByRole("link", { name: project.name });
+  const search = screen.getByLabelText("Search Projects");
+  failed = true;
+  await userEvent.click(
+    screen.getByRole("button", { name: "Refresh Projects" }),
+  );
+  search.focus();
+  await screen.findByRole("alert");
+  expect(screen.getByRole("link", { name: project.name })).toBeTruthy();
+  expect(screen.getByText(project.slug)).toBeTruthy();
+  expect(screen.getByText("1 Project loaded")).toBeTruthy();
+  expect(
+    screen.queryByRole("heading", {
+      name: /No Projects|No active Projects|Create your first Project/,
+    }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(search);
+  failed = false;
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(screen.getByRole("link", { name: project.name })).toBeTruthy();
 });

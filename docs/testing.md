@@ -1454,3 +1454,14 @@ cold workspace with monotonic passive history. This proves the integrated durabl
 scalar/UI behavior, not physical Sandbox recovery, hosted routing or provider
 installation. The separate compiled browser owners retain failure, clipboard,
 account isolation, dirty Form/loaded-frame lifetime and reference-exclusion proof.
+
+
+Projects collection proof extends the existing Project-surfaces compiled browser
+fixture with twelve synthetic records, mixed lifecycle, full name/slug rendering,
+keyboard horizontal scroll, failed cursor continuation and recovery, loaded counts,
+search-clear and include-archived actions, and initial read failure across the
+existing width/theme matrix. Optional capture callbacks support actual image
+inspection without production assets or private data. Focused collection tests
+also prove retained rows/count/focus through a failed refresh and safe read retry;
+first-entry, history/filter, cursor and account-fencing proof remains with its
+existing owners. These fixtures prove presentation, not provider behavior.
