@@ -1,6 +1,6 @@
 # Dashboard view design and experience quality
 
-**Approved direction after completed Task 368. Projects library, canonical Working/Live, deployment overview/history/detail and Database refinements are implemented through Tasks 371–375; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
+**Approved direction after completed Task 368. Projects library, canonical Working/Live, deployment overview/history/detail, Database and Account/Appearance refinements are implemented through Tasks 371–376; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
 
 ## Reference and scope
 
@@ -12,7 +12,7 @@ Cover populated Projects, canonical Working/Live workspace, deployment overview/
 
 ## Review baseline and limits
 
-Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; Database refinement is implemented in 375; other product refinements remain queued in 376–381; the review does not certify a rollout or backend acceptance.
+Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; Database refinement is implemented in 375; Account/Appearance refinement is implemented in 376; other product refinements remain queued in 377–381; the review does not certify a rollout or backend acceptance.
 
 Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to retain 367/368's completed changes. These are structural observations, not a new rendered audit:
 
@@ -90,9 +90,9 @@ Task 375 implements a bounded capability panel with distinct Loading/Unavailable
 
 ### Account and Appearance
 
-Keep existing Account/Security/Appearance navigation and coherent setting groups. Account shows real read-only email, not a disabled editable form or fabricated profile dashboard. Wrap long content and provide the actual query's loading/error behavior.
+Task 376 implements a bounded settings surface with wrapping Account/Security/Appearance links, a quiet separator and selected underline. Account groups sign-in context above a labelled Email fact using a description list; long text wraps. Loading, unavailable/malformed data, read retry and session expiry retain the existing private query/identity boundary. No editable profile or additional identity fetch is introduced.
 
-Appearance uses three small native radio preview tiles for Light, Dark and System. A miniature static layout is sufficient; use canonical token pairs and scoped preview styling, never a second palette, screenshot service or nested ThemeProvider. System remains a preference following the device, not a fixed third theme. next-themes owns the immediate effect and existing non-sensitive persistence. Selected/focus states are distinguishable without color.
+Appearance uses three compact native radio tiles for Light, Dark and System, with decorative Sun/Moon/Monitor icons and separate accessible explanations. The tiles use the current canonical surface/text/focus tokens, stack on phones and show checked radios and selected borders independently of color. No separate palette, screenshot service or nested ThemeProvider is introduced. System remains a preference following the device, not a fixed third theme. next-themes owns the immediate effect and existing non-sensitive persistence. Selected/focus states are distinguishable without color.
 
 ### Security
 

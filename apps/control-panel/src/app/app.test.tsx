@@ -600,6 +600,13 @@ it("moves persisted Light/Dark/System appearance into account settings", async (
   expect(document.documentElement.classList.contains("dark")).toBe(false);
   await userEvent.click(screen.getByRole("radio", { name: "System" }));
   expect(localStorage.getItem("vibeeasy-appearance")).toBe("system");
+  expect(
+    screen
+      .getByRole("radio", { name: "System" })
+      .getAttribute("aria-describedby"),
+  ).toBe("theme-system-description");
+  expect(screen.getByText("Match your device’s appearance.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
 });
 
 it("loads read-only Account from the account menu and safely retries an outage", async () => {
@@ -625,9 +632,34 @@ it("loads read-only Account from the account menu and safely retries an outage",
   expect(window.location.pathname).toBe("/account");
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByText("person@example.com");
+  expect(screen.getByText("Email").tagName).toBe("DT");
+  expect(screen.getByText("person@example.com").tagName).toBe("DD");
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(reads).toBe(2);
 });
+
+it.each([{}, { email: "" }, { email: "invalid" }])(
+  "keeps missing or malformed Account data unavailable: %j",
+  async (body) => {
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({
+          authenticated: true,
+          accountScope: "a".repeat(64),
+        }),
+      ),
+      http.get("/api/account", () => HttpResponse.json(body)),
+    );
+    window.history.replaceState({}, "", "/account");
+    render(<App />);
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("definition")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(
+      screen.getByRole("navigation", { name: "Account settings" }),
+    ).toBeTruthy();
+  },
+);
 
 it("expires the session when the account read rejects authentication", async () => {
   let authenticated = true;

@@ -25,12 +25,13 @@ export function AccountPage() {
       <SectionHeader
         heading={
           <h2 id="account-email-title" className="text-base font-semibold">
-            Email
+            Sign-in identity
           </h2>
         }
       >
         <p className="text-sm text-muted-foreground">
-          You use this email to sign in to VibeEasy. It cannot be changed here.
+          Your VibeEasy account email is read-only. Password and session
+          settings are in Security.
         </p>
       </SectionHeader>
       {expired ? (
@@ -56,7 +57,12 @@ export function AccountPage() {
           </Button>
         </div>
       ) : (
-        <p className="break-all text-sm">{account.data.email}</p>
+        <dl className="min-w-0 space-y-2 border-t pt-4">
+          <dt className="text-sm font-medium">Email</dt>
+          <dd className="min-w-0 text-sm [overflow-wrap:anywhere]">
+            {account.data.email}
+          </dd>
+        </dl>
       )}
     </section>
   );

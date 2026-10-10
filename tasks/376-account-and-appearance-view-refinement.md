@@ -1,6 +1,6 @@
 # Task 376 — Refine Account Identity and Appearance Settings
 
-**Status:** Queued. **Priority:** P0
+**Status:** Complete 2026-10-10. **Priority:** P0
 **Parent:** [369](369-dashboard-view-quality-plan.md). **Depends on:** 368, 370; ordered after 375. **Successor:** [377](377-security-settings-view-refinement.md).
 
 ## Task-size gate / goal
@@ -39,11 +39,114 @@ Expected: settings-layout, account-page, theme-choice and focused existing tests
 
 ## Acceptance / stop / report
 
-- [ ] coherent basic settings with real read-only identity and no invented profile controls;
-- [ ] three theme choices are clear, keyboard accessible and use one existing preference/token owner;
-- [ ] identity/error/expiry and responsive state lifetimes preserved, including Security regression;
-- [ ] no private persistence, extra query, hidden duplicate dashboard or customer-theme coupling;
-- [ ] actual mobile/light/dark/long-content views inspected;
-- [ ] focused/final validation, implemented docs and residue report complete.
+- [x] coherent basic settings with real read-only identity and no invented profile controls;
+- [x] three theme choices are clear, keyboard accessible and use one existing preference/token owner;
+- [x] identity/error/expiry and responsive state lifetimes preserved, including Security regression;
+- [x] no private persistence, extra query, hidden duplicate dashboard or customer-theme coupling;
+- [x] actual mobile/light/dark/long-content views inspected;
+- [x] focused/final validation, implemented docs and residue report complete.
 
 Stop at basic Account/Appearance composition. Report files/reuse, actual state checks and visual comparisons, research applied, gaps/deviations and debug residues.
+
+
+## Implementation checkpoint — 2026-10-10
+
+Authoritative path: existing private Account route -> scoped accountQuery ->
+canonical email decoder; existing App ThemeProvider -> next-themes 0.4.6 ->
+native ThemeChoice radios. Account/SessionView remains private-state authority;
+next-themes retains the single allowed appearance preference and system/storage
+listeners. No mutation, API, provider access, race/retry policy or operational
+bound changes. Router outlet and mounted form identity remain stable under CSS
+resize/theme changes. Email remains untrusted validated private data, rendered
+as text only. No additional query or private persistence.
+
+Docs impact: control-panel-frontend.md, dashboard-view-design.md, design-system.md,
+testing.md and docs index, plus task/parent/queue evidence.
+Research: checked installed 0.4.6 package/source and upstream next-themes README
+(https://github.com/pacocoursey/next-themes#usetheme): current theme/setTheme,
+system media and storage listeners match the existing CSR/inert-script provider.
+No new dependency mechanism, palette or provider guarantee. Icons reuse Lucide;
+no preview subtree or nested ThemeProvider. Existing theme.css owns all colors.
+
+Browser checkpoint: question is whether compact radio tiles, long read-only
+identity and wrapping settings links remain clear in actual compiled CSS/CSP.
+Focused Account/Security tests passed 33/33; DOM tests cannot prove viewport
+geometry, native arrow keys or actual cross-tab storage events. Owned ephemeral
+Vite preview/Chromium use synthetic public fixtures only, widths 1440/375/320/640
+and light/dark. Capture the existing compiled baseline before rebuilding, then
+inspect final screenshots, selection/loading/error/missing/expiry and reuse the
+existing appearance journey. Sandbox listener returned EPERM; host loopback
+execution is requested. Browser/server close in finally; temporary runner,
+screenshots and logs will be removed after bounded evidence is recorded.
+Required affected type/build and fresh full gate follow cleaned focused proof;
+no cloud/reset/deploy or backend mutation is required or claimed.
+
+First final-browser failure: all layout and native appearance/cross-tab/Security
+checks passed; the temporary expired-session fixture returned a noncanonical
+identity JSON and correctly produced Connection unavailable instead of sign-in.
+Last good boundary: Account 401 invalidated identity. First bad: synthetic
+identity response shape. Hypothesis: represent anonymous identity using the
+existing HTTP 401 boundary, as unit fixtures do. Correct only that temporary
+fixture; repeat the scoped browser matrix unchanged. No product change or timeout
+increase. Initial typecheck also caught an unguarded closeAllConnections call
+in the temporary runner; use the existing server-type guard and remove runner
+before final typecheck. Dashboard production build passed.
+
+
+Rendered result: corrected final browser matrix passed all four widths in both
+appearances under the real dashboard asset CSP. Inspected before/after 1440px
+light Account and 375px dark Appearance, final 375px long Email, 1440px Light/
+System tiles, keyboard-focused Dark selection and loading/error/missing/expired
+screens. Account separates context from a labelled fact; Appearance moves from
+three terse buttons to small explanatory icon/radio tiles, with visible checked
+and focus cues. No clipping or horizontal page overflow at 320/640px. The existing
+native appearance journey passed immediate effect, Space, refresh, system media
+changes, cross-tab synchronization and Security form/focus retention on resize;
+additional ArrowRight moved both native selection and focus. Calls were GET-only;
+no extra private identity data, images, API write or provider work. No real backend
+login, hosted publication or full cloud suite claimed. Shared local/hosted journey
+retains this Security regression permanently; synthetic runner is removed.
+
+Retained proofs: private account scope/cancellation/expiry/delayed replacement,
+read retry, native theme persistence and Security validation/single-submit/unknown
+outcomes. Added missing/malformed account-data and mounted-form/theme regression.
+Migrated copy: Email section heading -> Sign-in identity, retaining explicit Email
+fact; explanatory Theme text and per-choice descriptions. Retired functionality
+or tests: none. Existing content/panel/SectionHeader, Router outlet, Button,
+Skeleton and Lucide/next-themes owners reused; no new shared abstraction or token.
+
+Final gate checkpoint: browser passed and dashboard build succeeded. Remove exact
+owned temporary runner/screenshots/logs, audit diff and rerun focused tests plus
+affected typecheck. Then corepack pnpm check --force certifies the complete graph,
+which focused checks cannot prove. Local PostgreSQL/workerd fixtures use standard
+owned teardown; no cloud operation, image build or destructive reset. Acceptance
+is still pending until results below are recorded. First temporary-runner type
+error and expired-response fixture failure are resolved without product changes.
+
+
+## Final acceptance and cleanup
+
+Clean focused Account/app/Security tests passed **33/33**; affected dashboard
+**typecheck/build** and docs checks passed. Fresh `corepack pnpm check --force`
+passed **32/32 tasks, zero cached**, in **3m7.321s**; dashboard **280/280** tests
+passed. Standard nonfatal bundler/local-binding warnings remain. No gate failure,
+coverage waiver, retry or timeout change. Effective candidate: repository
+`6e518020eebbc30708e08fc0d7137877cac3826b` plus this intentional task diff.
+The compiled local before/after review and native/system/cross-tab browser proof
+are recorded above; no deployment or real-cloud/provider acceptance was required
+or executed for this presentation-only scope.
+
+Docs impact: updated control-panel-frontend.md, dashboard-view-design.md,
+design-system.md, testing.md and docs/README.md for implemented labelled identity,
+radio composition and retained state/browser coverage; task/parent/queue advance
+to **377**. No customer application, auth transport, schema, account API,
+Security behavior, storage owner or theme tokens changed.
+
+Debug residues: removed the exact owned temporary task-376-review.ts runner,
+synthetic PNG captures and task-376 build/type/focused/full-gate logs after
+preserving bounded results. Owned Chromium contexts/browser and ephemeral
+loopback Vite server closed in finally on success/failure. Final Docker inventory
+retains only pre-existing shared vibeeasy-postgres, left untouched. Normal ignored
+build outputs/tooling caches remain tooling-owned. Tracked/untracked diff contains
+only intentional product/test/docs changes; no debug route/probe, bypass,
+credential, screenshot or unresolved owned resource. No unrelated task started.

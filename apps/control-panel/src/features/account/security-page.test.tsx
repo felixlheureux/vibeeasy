@@ -44,6 +44,33 @@ const submit = () =>
   screen.getByRole("button", { name: "Change password", exact: true });
 
 describe("Security controls", () => {
+  it("retains the mounted form and focus when another tab changes appearance", async () => {
+    await open();
+    await fill();
+    const current = screen.getByLabelText("Current password");
+    current.focus();
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "vibeeasy-appearance",
+        newValue: "dark",
+      }),
+    );
+    await waitFor(() =>
+      expect(document.documentElement.classList.contains("dark")).toBe(true),
+    );
+    expect(screen.getByLabelText("Current password")).toBe(current);
+    expect((current as HTMLInputElement).value).toBe("current bytes");
+    expect(document.activeElement).toBe(current);
+    expect(
+      (
+        screen.getByLabelText("New password", {
+          exact: true,
+        }) as HTMLInputElement
+      ).value,
+    ).toBe("new bytes");
+    localStorage.removeItem("vibeeasy-appearance");
+    document.documentElement.classList.remove("dark", "light");
+  });
   it("validates canonical password and UI-only confirmation before one Enter submission, clearing secrets on success", async () => {
     const bodies: unknown[] = [];
     server.use(

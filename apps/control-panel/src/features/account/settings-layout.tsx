@@ -6,7 +6,10 @@ export function AccountSettings() {
   const pathname = useLocation({ select: (location) => location.pathname });
   return (
     <div className={`${contentVariants({ width: "form" })} pb-8`}>
-      <nav aria-label="Account settings" className="flex flex-wrap gap-1">
+      <nav
+        aria-label="Account settings"
+        className="flex flex-wrap gap-1 border-b pb-3"
+      >
         {(
           [
             ["/account", "Account"],

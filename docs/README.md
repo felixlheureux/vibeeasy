@@ -38,7 +38,7 @@ For platform UI, theme, primitive or navigation changes, read [design-system.md]
 
 ## Remaining-view design entry point
 
-[Dashboard-view-design.md](dashboard-view-design.md) owns the approved **post-368** composition targets and actual-screen review criteria for the remaining existing platform views. [Parent 369](../tasks/369-dashboard-view-quality-plan.md) coordinates Tasks 370–382; the current [queue](../tasks/README.md) places them before the late API audit. Reuse the creation-flow reference, semantic theme and component owners rather than introducing new features or another UI framework. **Task 372 removed Open full size and its redundant dedicated-view presentation, without a replacement control; old URLs use a minimal authorized canonical alias.** Tasks 371–375 are implemented; later view refinements remain queued, and completed 368 evidence is preserved.
+[Dashboard-view-design.md](dashboard-view-design.md) owns the approved **post-368** composition targets and actual-screen review criteria for the remaining existing platform views. [Parent 369](../tasks/369-dashboard-view-quality-plan.md) coordinates Tasks 370–382; the current [queue](../tasks/README.md) places them before the late API audit. Reuse the creation-flow reference, semantic theme and component owners rather than introducing new features or another UI framework. **Task 372 removed Open full size and its redundant dedicated-view presentation, without a replacement control; old URLs use a minimal authorized canonical alias.** Tasks 371–376 are implemented; later view refinements remain queued, and completed 368 evidence is preserved.
 
 ## Authoritative active docs
 

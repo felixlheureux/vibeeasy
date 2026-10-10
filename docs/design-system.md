@@ -235,3 +235,12 @@ unadvertised, authorized history-replacing alias only. Live groups the confirmed
 Public address and existing open/copy controls using panelVariants; current-versus-next
 and failed-inspection truth remain owned by the feature. No shared token or theme
 change is required for this composition.
+
+
+Account/Appearance use the shared form width and surface/header recipes with a
+single stable route outlet below wrapping settings links. Account is a compact
+labelled email fact. Native Light/Dark/System tiles use decorative Lucide icons,
+visible radio/selected-border cues and an offset focus outline; explanation text
+belongs to each control's accessible description. The tiles stack at phone widths.
+All surfaces and icons consume existing semantic roles from theme.css; no miniature
+palette, nested theme provider, new token or customer-application styling is added.

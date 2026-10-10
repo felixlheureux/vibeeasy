@@ -1,7 +1,7 @@
 # Task 369 — Bring Remaining Platform Views to the Creation-Flow Quality Bar
 
 **Type:** Parent plan; never assign as one implementation task.
-**Status:** In progress. Tasks 370–374 complete 2026-10-10; next executable 375. Scheduled immediately after completed 368 by human direction on 2026-10-09.
+**Status:** In progress. Tasks 370–376 complete 2026-10-10; next executable 377. Scheduled immediately after completed 368 by human direction on 2026-10-09.
 **Priority:** P0 within this ordered presentation workstream.
 **Baseline inspected:** `cf6549700ec0a27e86971f54225e5ee3a75eb5f3`; refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to preserve completed 367/368 and their evidence.
 **First executable:** [370](370-remaining-view-review-and-composition-map.md).
@@ -100,3 +100,12 @@ estimated progress, new controls or changed polling/provider semantics. Focused
 47/47, inspected compiled Chromium state/width/theme matrix and fresh full gate
 32/32 tasks (zero cached, 1,927 tests) passed; owned cleanup complete. Next
 executable: 375; parent remains open.
+
+
+Task 376 completed 2026-10-10: compact labelled read-only identity and native
+Light/Dark/System icon/radio tiles, with existing query/theme/privacy owners.
+Clean focused Account/app/Security 33/33, inspected compiled Chromium responsive
+light/dark/state review and system/refresh/cross-tab/form-lifetime proof passed.
+Fresh full gate 32/32 tasks, zero cached; docs/owned cleanup reconciled. Task 375
+is already closed in its own evidence/current queue. Next executable: 377;
+parent remains open pending its remaining children/integrated acceptance.
