@@ -28,6 +28,10 @@ We need better guidelines for agents either be through SKills or through a more 
 
 CHange Icon and Favicon to new V logo, we need to create favicon with minimal padding in the image without distortion. Remove the current V from the brand logo used in the dashboard we only keep the text logo, rework de CSS.
 
+Preview should be available as soon as the dev sandox is ready.
+
+Project description should be in hte prompt on the project page.
+
 ## Prioritized test-performance follow-up — 2026-10-08
 
 The human explicitly requested performance remediation without coverage reduction.
