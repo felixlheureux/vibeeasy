@@ -141,7 +141,7 @@ Database settings. It accepts native header props and heading/children/action
 slots; heading levels, focus refs and domain badges stay with the feature.
 `panelVariants` supplies a restrained surface for production summary, deployment
 detail and Database settings, and a dashed empty treatment for the two filtered
-collection states and empty deployment history. The Projects collection composes its toolbar, table and continuation inside one local bordered surface; empty treatments lose their nested border, and full Project names/slugs wrap. This one-use composition adds no shared variant. History rows and six-step detail
+collection states and empty deployment history. The Projects collection composes its toolbar, table and continuation inside one local bordered surface; empty treatments lose their nested border, and full Project names/slugs wrap. This one-use composition adds no shared variant. Deployment history now uses the same collection anatomy in its own feature: header, records, inline read feedback and continuation share one surface. The production summary emphasizes confirmed Live and adds a quieter attempt column only when distinct data exists; phones stack it. History rows and six-step detail
 stay explicit; no nested card hierarchy or state renderer is needed. Loading,
 refresh, errors and unknown mutation outcomes retain their existing feature
 components and meaning. Account/Appearance and the flat Security composition use the same surface/header

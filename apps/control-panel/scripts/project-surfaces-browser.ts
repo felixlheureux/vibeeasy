@@ -75,6 +75,13 @@ export async function reviewProjectSurfaces(
   let collection: "populated" | "empty" | "failed" = "populated";
   let published = true;
   let liveReadFailed = false;
+  let historyReadFailed = false;
+  let historyEmpty = false;
+  let historyContinuationFailed = true;
+  const earlier = Array.from({ length: 4 }, () => ({
+    ...release("succeeded"),
+    desired: false,
+  }));
   let writes = 0;
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -151,14 +158,25 @@ export async function reviewProjectSurfaces(
         },
       });
     }
-    if (path === `/api/projects/${projectId}/deployments`)
+    if (path === `/api/projects/${projectId}/deployments`) {
+      if (historyReadFailed) return route.fulfill({ status: 400, json: {} });
+      const continued = new URL(request.url()).searchParams.get("cursor");
+      if (continued && historyContinuationFailed) {
+        historyContinuationFailed = false;
+        return route.fulfill({ status: 400, json: {} });
+      }
       return route.fulfill({
         json: {
-          deployments: [next, current],
-          next_cursor: null,
-          has_more: false,
+          deployments: historyEmpty
+            ? []
+            : continued
+              ? [current, ...earlier]
+              : [next, current],
+          next_cursor: historyEmpty || continued ? null : "releases-next",
+          has_more: !historyEmpty && !continued,
         },
       });
+    }
     if (path === `/api/projects/${projectId}/deployments/${next.id}`)
       return route.fulfill({ json: next });
     throw new Error(
@@ -298,6 +316,150 @@ export async function reviewProjectSurfaces(
         page.getByRole("link", { name: "Open production" }),
       ).toHaveAttribute("href", liveUrl);
       await reflow();
+
+      await expect(
+        page.getByRole("heading", { name: "Live now" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Latest attempt" }),
+      ).toHaveCount(0);
+      const production = page.getByRole("region", {
+        name: "Production",
+        exact: true,
+      });
+      const currentRegion = page.getByRole("region", {
+        name: "Current production",
+      });
+      await expect(
+        currentRegion.getByText("Live", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        production.getByRole("link", { name: next.id, exact: true }),
+      ).toHaveCount(1);
+      const historyTable = page.getByRole("region", {
+        name: "Deployment history table",
+      });
+      await expect(historyTable.getByRole("columnheader")).toHaveCount(
+        width < 640 ? 2 : 3,
+      );
+      const releaseRow = historyTable.getByRole("row").filter({
+        has: page.getByRole("link", { name: next.id, exact: true }),
+      });
+      if (width < 640)
+        await expect(
+          releaseRow.getByText("Created", { exact: true }),
+        ).toBeVisible();
+      await capture?.(
+        `deployments-current-${width}-${dark ? "dark" : "light"}`,
+      );
+      next = { ...next, status: "failed" };
+      await page.getByRole("button", { name: "Refresh production" }).click();
+      await expect(
+        production.getByText(
+          "This release failed. The current production release is unchanged.",
+        ),
+      ).toBeVisible();
+      await expect(
+        currentRegion.getByText("Live", { exact: true }),
+      ).toBeVisible();
+      await capture?.(
+        `deployments-failed-attempt-${width}-${dark ? "dark" : "light"}`,
+      );
+      next = { ...next, status: "reconciling" };
+      await page.getByRole("button", { name: "Refresh production" }).click();
+      await expect(
+        production.getByText(
+          "The release outcome is being confirmed. Ask your assistant to inspect it.",
+        ),
+      ).toBeVisible();
+      await capture?.(
+        `deployments-reconciling-${width}-${dark ? "dark" : "light"}`,
+      );
+      liveReadFailed = true;
+      await page.getByRole("button", { name: "Refresh production" }).click();
+      await expect(
+        production.getByText(
+          "Showing the last observed production state. Refresh to confirm what is live now.",
+        ),
+      ).toBeVisible();
+      await expect(
+        currentRegion.getByRole("link", { name: "Open production" }),
+      ).toHaveAttribute("href", liveUrl);
+      await expect(page.getByText("2 deployments loaded")).toBeVisible();
+      await capture?.(`deployments-stale-${width}-${dark ? "dark" : "light"}`);
+      liveReadFailed = false;
+      await production
+        .getByRole("button", { name: "Try again", exact: true })
+        .click();
+      await expect(production.getByRole("alert")).toHaveCount(0);
+      historyContinuationFailed = true;
+      await page.getByRole("button", { name: "Load more deployments" }).click();
+      await expect(
+        page.getByText(
+          "Loaded releases are still shown. The next page could not be loaded.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByText("2 deployments loaded")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Load more deployments" }),
+      ).toHaveCount(0);
+      await reflow();
+      await capture?.(
+        `deployments-continuation-error-${width}-${dark ? "dark" : "light"}`,
+      );
+      await page
+        .getByRole("button", { name: "Try loading more deployments again" })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("6 deployments loaded")).toBeVisible();
+      await expect(historyTable.getByRole("row")).toHaveCount(7);
+      historyReadFailed = true;
+      await page.getByRole("button", { name: "Refresh history" }).click();
+      await expect(
+        page.getByText(
+          "Showing previously loaded releases. Refresh to confirm their latest status.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByText("6 deployments loaded")).toBeVisible();
+      await expect(
+        currentRegion.getByText("Live", { exact: true }),
+      ).toBeVisible();
+      await capture?.(
+        `deployments-history-stale-${width}-${dark ? "dark" : "light"}`,
+      );
+      historyReadFailed = false;
+      await page
+        .getByRole("region", { name: "Deployment history", exact: true })
+        .getByRole("button", { name: "Try again", exact: true })
+        .click();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      published = false;
+      historyEmpty = true;
+      await page.reload();
+      await expect(currentRegion.getByText("Not published yet")).toBeVisible();
+      await expect(page.getByText("No deployments yet")).toBeVisible();
+      await expect(
+        production.getByRole("link", { name: "Open production" }),
+      ).toHaveCount(0);
+      await reflow();
+      await capture?.(`deployments-empty-${width}-${dark ? "dark" : "light"}`);
+      liveReadFailed = true;
+      historyReadFailed = true;
+      await page.reload();
+      await expect(page.getByRole("alert")).toHaveCount(2);
+      await expect(page.getByText("Not published yet")).toHaveCount(0);
+      await expect(page.getByText("No deployments yet")).toHaveCount(0);
+      await reflow();
+      await capture?.(
+        `deployments-read-error-${width}-${dark ? "dark" : "light"}`,
+      );
+      liveReadFailed = false;
+      historyReadFailed = false;
+      historyEmpty = false;
+      published = true;
+      next = { ...next, status: "running" };
+      await page.reload();
+      await expect(historyTable).toBeVisible();
 
       await page
         .getByRole("link", { name: next.id, exact: true })

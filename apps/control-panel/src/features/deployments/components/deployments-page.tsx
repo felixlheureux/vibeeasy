@@ -38,34 +38,42 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
   );
   return (
     <div className="space-y-6">
+      <p className="text-sm text-muted-foreground">
+        Inspect the confirmed Live release and attempts to publish saved work.
+      </p>
       <ProductionSummary projectId={projectId} />
-      <section aria-label="Deployment history" className="space-y-4">
-        <SectionHeader
-          heading={
-            <h2 className="text-lg font-semibold">Deployment history</h2>
-          }
-          actions={
-            <Button
-              variant="outline"
-              disabled={result.isFetching}
-              onClick={() => void result.refetch()}
-            >
-              Refresh history
-            </Button>
-          }
-        />
-        <p className="text-sm text-muted-foreground">
-          Releases from saved work, newest first. Select a release to inspect
-          its progress.
-        </p>
-        {result.isPending && (
-          <div role="status">
-            <span className="sr-only">Loading deployments…</span>
-            <Skeleton aria-hidden="true" className="h-40 w-full" />
-          </div>
-        )}
+      <section
+        aria-label="Deployment history"
+        className="min-w-0 overflow-hidden rounded-lg border bg-card text-card-foreground"
+      >
+        <div className="space-y-3 p-4 sm:p-6">
+          <SectionHeader
+            heading={
+              <h2 className="text-lg font-semibold">Deployment history</h2>
+            }
+            actions={
+              <Button
+                variant="outline"
+                disabled={result.isFetching}
+                onClick={() => void result.refetch()}
+              >
+                Refresh history
+              </Button>
+            }
+          />
+          <p className="text-sm text-muted-foreground">
+            Releases from saved work, newest first. Select a release to inspect
+            its progress.
+          </p>
+          {result.isPending && (
+            <div role="status">
+              <span className="sr-only">Loading deployments…</span>
+              <Skeleton aria-hidden="true" className="h-40 w-full" />
+            </div>
+          )}
+        </div>
         {deployments.length > 0 && (
-          <div className="overflow-hidden rounded-lg border">
+          <div className="border-y">
             <Table
               className="table-fixed"
               containerProps={{
@@ -81,11 +89,13 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
               </TableCaption>
               <TableHeader className="bg-muted">
                 <TableRow>
-                  <TableHead scope="col" className="w-2/5 sm:w-1/2">
+                  <TableHead scope="col" className="w-3/5 sm:w-1/2">
                     Deployment
                   </TableHead>
                   <TableHead scope="col">Status</TableHead>
-                  <TableHead scope="col">Created</TableHead>
+                  <TableHead scope="col" className="hidden sm:table-cell">
+                    Created
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -112,8 +122,12 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
                     </TableCell>
                     <TableCell className="whitespace-normal align-top py-3">
                       <StatusBadge {...releaseStates[deployment.status]} />
+                      <div className="mt-3 space-y-1 text-muted-foreground sm:hidden">
+                        <span className="block text-xs">Created</span>
+                        <DeploymentDate value={deployment.created_at} />
+                      </div>
                     </TableCell>
-                    <TableCell className="whitespace-normal align-top py-3 text-muted-foreground">
+                    <TableCell className="hidden whitespace-normal align-top py-3 text-muted-foreground sm:table-cell">
                       <DeploymentDate value={deployment.created_at} />
                     </TableCell>
                   </TableRow>
@@ -122,54 +136,71 @@ export function DeploymentsPage({ projectId }: { projectId: string }) {
             </Table>
           </div>
         )}
-        {result.isError && (
-          <ReadError
-            resource="Deployment history"
-            error={result.error}
-            retry={
-              result.isFetchNextPageError
-                ? () => void result.fetchNextPage()
-                : () => void result.refetch()
-            }
-            retryLabel={
-              result.isFetchNextPageError
-                ? "Try loading more deployments again"
-                : "Try again"
-            }
-          />
-        )}
-        {result.isSuccess && deployments.length === 0 && (
-          <div className={panelVariants({ treatment: "empty" })}>
-            <h3 className="font-medium">No deployments yet</h3>
-            <p className="text-sm text-muted-foreground">
-              Ask your assistant to save and release your work when you are
-              ready to publish.
-            </p>
-          </div>
-        )}
-        {deployments.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {deployments.length}{" "}
-              {deployments.length === 1 ? "deployment" : "deployments"} loaded
-            </p>
-            {result.hasNextPage && !result.isFetchNextPageError && (
-              <Button
-                variant="outline"
-                disabled={result.isFetching}
-                onClick={() => void result.fetchNextPage()}
+        {!result.isPending && (
+          <div className="space-y-4 p-4 sm:px-6">
+            {result.isError && (
+              <ReadError
+                resource="Deployment history"
+                error={result.error}
+                retry={
+                  result.isFetchNextPageError
+                    ? () => void result.fetchNextPage()
+                    : () => void result.refetch()
+                }
+                retryLabel={
+                  result.isFetchNextPageError
+                    ? "Try loading more deployments again"
+                    : "Try again"
+                }
+              />
+            )}
+            {result.isError && deployments.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {result.isFetchNextPageError
+                  ? "Loaded releases are still shown. The next page could not be loaded."
+                  : "Showing previously loaded releases. Refresh to confirm their latest status."}
+              </p>
+            )}
+            {result.isSuccess && deployments.length === 0 && (
+              <div
+                className={panelVariants({
+                  treatment: "empty",
+                  className: "border-0",
+                })}
               >
-                Load more deployments
-              </Button>
+                <h3 className="font-medium">No deployments yet</h3>
+                <p className="text-sm text-muted-foreground">
+                  Ask your assistant to save and release your work when you are
+                  ready to publish.
+                </p>
+              </div>
+            )}
+            {deployments.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {deployments.length}{" "}
+                  {deployments.length === 1 ? "deployment" : "deployments"}{" "}
+                  loaded
+                </p>
+                {result.hasNextPage && !result.isFetchNextPageError && (
+                  <Button
+                    variant="outline"
+                    disabled={result.isFetching}
+                    onClick={() => void result.fetchNextPage()}
+                  >
+                    Load more deployments
+                  </Button>
+                )}
+              </div>
+            )}
+            {result.isFetching && !result.isPending && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {result.isFetchingNextPage
+                  ? "Loading more deployments…"
+                  : "Refreshing deployment history…"}
+              </p>
             )}
           </div>
-        )}
-        {result.isFetching && !result.isPending && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {result.isFetchingNextPage
-              ? "Loading more deployments…"
-              : "Refreshing deployment history…"}
-          </p>
         )}
       </section>
     </div>

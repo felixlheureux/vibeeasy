@@ -96,13 +96,23 @@ owns the interval. There is no Deploy action, retry/cancel control, raw log or
 provider identifier presentation; controls are deferred pending public
 server-owned eligibility.
 Status labels/tones remain owned by the deployment feature and shared StatusBadge.
-On Deployments, current production has the strongest summary heading and a
-visible Live label; desired/latest sections remain subordinate. Active subsection links have a visible
-underline and `aria-current`, with the same identity/header across all three routes.
-History uses one responsive three-column table: release identity and role together,
-status, and creation date. Full IDs and dates wrap so essential fields remain
-readable on narrow screens; the labelled keyboard-scrollable container remains a
-fallback. Detail separates release metadata from the six-step list without another
+On Deployments, “Live now” leads with the confirmed release, visible Live label,
+selectable public address and existing open action. Distinct desired/latest
+releases appear in a quieter adjacent area on wide screens and stack below on
+phones; their headings are “Next attempt” / “Latest attempt”. Deduplication omits
+repeated releases and an empty attempt column. A successful latest attempt alone
+never establishes Live. Failed or reconciling attempts retain the current release;
+failed background reads explicitly label the retained observation as stale.
+Active subsection links have a visible underline and `aria-current`, with the
+same Project identity/header across routes. History groups its heading, refresh,
+records and loaded-count continuation inside one feature-local collection surface.
+One native table keeps full public IDs and roles together, status and creation
+date on desktop. Phones put the labelled creation date below status so IDs have
+more space, hiding the desktop date column through CSS without another interactive
+tree. Full IDs remain selectable links and dates wrap; the labelled
+keyboard-scrollable container remains a fallback. Refresh/continuation failures
+keep useful rows with explicit freshness/page-failure feedback and the existing
+appropriate read retry. Detail separates release metadata from the six-step list without another
 nested card. Long Project names/slugs wrap within the workspace. Presentation does
 not infer state, introduce controls, or change refresh/focus semantics.
 

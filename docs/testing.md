@@ -77,7 +77,7 @@ alias, private version labeling, hidden capability and desktop/mobile canvas lay
 HTTP content; actual provider bootstrap/HMR remains the explicit cloud journey.
 Workspace presentation proof additionally covers 320px and zoom-equivalent
 640px reflow, long Unicode Project identity, active-section cues, headings/landmarks,
-route focus, keyboard table access and all three history columns fitting the viewport.
+route focus and keyboard table access. Deployment history retains three desktop columns; phones show the labelled creation date below status within the same table.
 The shared local/hosted appearance journey proves Light/Dark/System keyboard
 selection, persistence across reload, cross-tab synchronization, live system
 changes, explicit preference overriding the system and mobile account-menu access.
@@ -1477,3 +1477,17 @@ theme, resize and background reads, and assert absent replacement controls. The
 Project-surfaces fixture inspects resting/starting/unavailable Working and
 current/next-failed/unpublished/unknown Live across its width/theme matrix. These
 are bounded synthetic HTTP/browser proofs, not hosted runtime or OAuth acceptance.
+
+
+Deployment overview refinement extends the existing compiled Project-surfaces
+Chromium fixture across desktop, tablet, phone and reflow light/dark widths.
+It proves current/next deduplication, failed/reconciling attempts beside healthy
+Live, explicit retained-data feedback for independent production/history refresh
+failures, failed continuation and keyboard cursor retry, loaded-count/duplicate
+reconciliation, unpublished/empty and failed-initial-read distinctions. Full
+canonical IDs remain links; the phone date is labelled within the status cell.
+Optional synthetic captures support actual visual inspection. Focused component
+proof adds summary deduplication, succeeded-without-current/no-link, pending versus
+unavailable and independent refresh-failure recovery. Existing polling, account/
+Project fencing, API validation and six-step detail tests remain unchanged.
+These are presentation fixtures, not hosted publication or provider proof.

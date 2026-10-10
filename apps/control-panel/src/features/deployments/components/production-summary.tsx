@@ -13,10 +13,28 @@ import { ReleaseLink } from "./release-link";
 export function ProductionSummary({ projectId }: { projectId: string }) {
   const scope = useAccountScope();
   const result = useQuery(productionQuery(scope.accountScope, projectId));
+  const attempts = [
+    {
+      label: "Desired release",
+      heading: "Next attempt",
+      deployment: result.data?.desired,
+    },
+    {
+      label: "Latest release",
+      heading: "Latest attempt",
+      deployment: result.data?.latest,
+    },
+  ].filter(
+    ({ deployment, label }) =>
+      deployment &&
+      deployment.id !== result.data?.current?.id &&
+      (label !== "Latest release" ||
+        deployment.id !== result.data?.desired?.id),
+  );
   return (
     <section aria-label="Production" className={panelVariants()}>
       <SectionHeader
-        heading={<h2 className="text-lg font-semibold">Production</h2>}
+        heading={<h2 className="text-lg font-semibold">Live now</h2>}
         actions={
           <Button
             variant="ghost"
@@ -42,10 +60,23 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
         />
       )}
       {result.data && (
-        <div className="space-y-5">
-          <section className="space-y-2" aria-label="Current production">
+        <div
+          className={
+            attempts.length
+              ? "grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+              : "space-y-5"
+          }
+        >
+          <section
+            className="min-w-0 space-y-3"
+            aria-label="Current production"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold">Current production</h3>
+              <h3 className="font-semibold">
+                {result.data.current
+                  ? "Confirmed release"
+                  : "Not published yet"}
+              </h3>
               {result.data.current && (
                 <StatusBadge label="Live" tone="success" />
               )}
@@ -56,14 +87,19 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
                   <ReleaseLink deployment={result.data.current} />
                 </p>
                 {result.data.production_url && (
-                  <a
-                    href={result.data.production_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    Open production
-                  </a>
+                  <div className="space-y-3">
+                    <p className="break-all text-base font-medium">
+                      {result.data.production_url}
+                    </p>
+                    <a
+                      href={result.data.production_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonVariants()}
+                    >
+                      Open production
+                    </a>
+                  </div>
                 )}
                 <p className="text-sm text-muted-foreground">
                   Confirmed production release. Changes may still be reaching
@@ -77,52 +113,49 @@ export function ProductionSummary({ projectId }: { projectId: string }) {
               </p>
             )}
           </section>
-          {(
-            [
-              { label: "Desired release", deployment: result.data.desired },
-              { label: "Latest release", deployment: result.data.latest },
-            ] as const
-          )
-            .filter(
-              ({ deployment, label }) =>
-                deployment &&
-                deployment.id !== result.data.current?.id &&
-                (label !== "Latest release" ||
-                  deployment.id !== result.data.desired?.id),
-            )
-            .map(
-              ({ label, deployment }) =>
-                deployment && (
-                  <section
-                    key={label}
-                    aria-label={label}
-                    className="space-y-2 border-t pt-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-medium">{label}</h3>
-                      <StatusBadge {...releaseStates[deployment.status]} />
-                    </div>
-                    <p className="text-sm">
-                      <ReleaseLink deployment={deployment} />
-                    </p>
-                    {deployment.status === "failed" && (
-                      <p className="text-sm text-muted-foreground">
-                        This release failed.
-                        {result.data.current
-                          ? " The current production release is unchanged."
-                          : " Production has not been activated."}
+          {attempts.length > 0 && (
+            <div className="min-w-0 space-y-5 border-t pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+              {attempts.map(
+                ({ label, heading, deployment }) =>
+                  deployment && (
+                    <section
+                      key={label}
+                      aria-label={heading}
+                      className="min-w-0 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-medium">{heading}</h3>
+                        <StatusBadge {...releaseStates[deployment.status]} />
+                      </div>
+                      <p className="text-sm">
+                        <ReleaseLink deployment={deployment} />
                       </p>
-                    )}
-                    {deployment.status === "reconciling" && (
-                      <p className="text-sm text-muted-foreground">
-                        The release outcome is being confirmed. Ask your
-                        assistant to inspect it.
-                      </p>
-                    )}
-                  </section>
-                ),
-            )}
+                      {deployment.status === "failed" && (
+                        <p className="text-sm text-muted-foreground">
+                          This release failed.
+                          {result.data.current
+                            ? " The current production release is unchanged."
+                            : " Production has not been activated."}
+                        </p>
+                      )}
+                      {deployment.status === "reconciling" && (
+                        <p className="text-sm text-muted-foreground">
+                          The release outcome is being confirmed. Ask your
+                          assistant to inspect it.
+                        </p>
+                      )}
+                    </section>
+                  ),
+              )}
+            </div>
+          )}
         </div>
+      )}
+      {result.isError && result.data && (
+        <p className="text-sm text-muted-foreground">
+          Showing the last observed production state. Refresh to confirm what is
+          live now.
+        </p>
       )}
       {result.isFetching && !result.isPending && (
         <p role="status" className="text-sm text-muted-foreground">

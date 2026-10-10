@@ -83,3 +83,11 @@ Documentation/queue status:
 Debug residues: removed / retained with reason and owner / unresolved:
 Narrow follow-ups intentionally not done:
 ```
+
+
+Task 373 completed 2026-10-10: confirmed Live and distinct attempts now have
+clear hierarchy; history groups toolbar/records/continuation with readable phone
+IDs/dates and honest independent stale feedback. Focused 34/34, compiled Chromium
+Project/creation matrices and fresh deterministic gate (32/32, zero cached,
+1,914 tests) passed; exact owned cleanup recorded in the child. No deployment or
+provider/state/polling change. Next executable: 374; parent remains open.

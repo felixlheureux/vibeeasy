@@ -160,13 +160,13 @@ it.each(["running", "failed", "superseded", "reconciling"] as const)(
         .getByRole("link", { name: "Open production" })
         .getAttribute("rel"),
     ).toBe("noopener noreferrer");
-    const desiredRegion = screen.getByLabelText("Desired release");
+    const desiredRegion = screen.getByLabelText("Next attempt");
     expect(
       within(desiredRegion).getByRole("link", { name: desired.id }),
     ).toBeTruthy();
     expect(within(desiredRegion).queryByText("Live")).toBeNull();
     expect(
-      within(screen.getByLabelText("Latest release")).getByRole("link", {
+      within(screen.getByLabelText("Latest attempt")).getByRole("link", {
         name: latest.id,
       }),
     ).toBeTruthy();
@@ -538,5 +538,159 @@ it("reports clipboard denial inline and resets feedback when the live URL change
     expect(screen.queryByText(/Could not copy/)).toBeNull();
   } finally {
     navigator.clipboard.writeText = clipboard;
+  }
+});
+
+it.each(["same-current", "same-attempt", "latest-only"])(
+  "deduplicates the production summary: %s",
+  async (shape) => {
+    const current = release("succeeded", { current: true });
+    const next = release("succeeded");
+    server.use(
+      http.get(`/api/projects/${projectId}/production`, () =>
+        HttpResponse.json(
+          production({
+            current: shape === "latest-only" ? null : current,
+            desired:
+              shape === "same-current"
+                ? current
+                : shape === "same-attempt"
+                  ? next
+                  : null,
+            latest: shape === "same-current" ? current : next,
+            production_url: "https://confirmed.example.invalid/",
+          }),
+        ),
+      ),
+    );
+    mount("/deployments");
+    const summary = await screen.findByRole("region", {
+      name: "Current production",
+    });
+    const productionRegion = screen.getByRole("region", {
+      name: "Production",
+      exact: true,
+    });
+    expect(
+      within(productionRegion).getAllByRole("link", {
+        name: shape === "same-current" ? current.id : next.id,
+      }),
+    ).toHaveLength(1);
+    if (shape === "same-current") {
+      expect(screen.queryByRole("region", { name: "Next attempt" })).toBeNull();
+      expect(
+        screen.queryByRole("region", { name: "Latest attempt" }),
+      ).toBeNull();
+    } else if (shape === "same-attempt") {
+      expect(screen.getByRole("region", { name: "Next attempt" })).toBeTruthy();
+      expect(
+        screen.queryByRole("region", { name: "Latest attempt" }),
+      ).toBeNull();
+    } else {
+      expect(within(summary).getByText("Not published yet")).toBeTruthy();
+      expect(
+        within(productionRegion).queryByRole("link", {
+          name: "Open production",
+        }),
+      ).toBeNull();
+      expect(
+        within(productionRegion).queryByText("Live", { exact: true }),
+      ).toBeNull();
+      expect(productionRegion.textContent).not.toContain(
+        "confirmed.example.invalid",
+      );
+      expect(
+        within(
+          screen.getByRole("region", { name: "Latest attempt" }),
+        ).getByText("Succeeded"),
+      ).toBeTruthy();
+    }
+  },
+);
+
+it.each(["production", "history"])(
+  "retains independently read data with explicit stale feedback after %s refresh failure",
+  async (owner) => {
+    const current = release("succeeded", { current: true });
+    let failed = false;
+    server.use(
+      http.get(`/api/projects/${projectId}/production`, () =>
+        failed && owner === "production"
+          ? HttpResponse.json({}, { status: 404 })
+          : HttpResponse.json(
+              production({
+                current,
+                production_url: "https://confirmed.example.invalid/",
+              }),
+            ),
+      ),
+      http.get(`/api/projects/${projectId}/deployments`, () =>
+        failed && owner === "history"
+          ? HttpResponse.json({}, { status: 404 })
+          : HttpResponse.json({
+              deployments: [current],
+              next_cursor: null,
+              has_more: false,
+            }),
+      ),
+    );
+    mount("/deployments");
+    await screen.findByText("1 deployment loaded");
+    const summary = screen.getByRole("region", {
+      name: "Production",
+      exact: true,
+    });
+    await within(summary).findByRole("link", { name: current.id });
+    failed = true;
+    const refresh = screen.getByRole("button", {
+      name: owner === "production" ? "Refresh production" : "Refresh history",
+    });
+    await userEvent.click(refresh);
+    await screen.findByRole("alert");
+    expect(
+      within(summary).getByRole("link", { name: current.id }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole("table")).getByRole("link", { name: current.id }),
+    ).toBeTruthy();
+    expect(screen.getByText("1 deployment loaded")).toBeTruthy();
+    expect(screen.queryByText("Not published yet")).toBeNull();
+    expect(screen.queryByText("No deployments yet")).toBeNull();
+    await screen.findByText(
+      owner === "production"
+        ? "Showing the last observed production state. Refresh to confirm what is live now."
+        : "Showing previously loaded releases. Refresh to confirm their latest status.",
+    );
+    failed = false;
+    await userEvent.click(
+      screen.getByRole("button", { name: "Try again", exact: true }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  },
+);
+
+it("keeps production pending and unavailable distinct from an independently empty history", async () => {
+  let settle = () => {};
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${projectId}/production`, async () => {
+      await pending;
+      return HttpResponse.json({}, { status: 404 });
+    }),
+  );
+  mount("/deployments");
+  try {
+    await screen.findByText("No deployments yet");
+    expect(screen.getByText("Loading production…")).toBeTruthy();
+    expect(screen.queryByText("Not published yet")).toBeNull();
+    settle();
+    await screen.findByRole("alert");
+    expect(screen.queryByText("Loading production…")).toBeNull();
+    expect(screen.queryByText("Not published yet")).toBeNull();
+    expect(screen.getByText("No deployments yet")).toBeTruthy();
+  } finally {
+    settle();
   }
 });

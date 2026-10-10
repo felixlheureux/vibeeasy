@@ -1,6 +1,6 @@
 # Dashboard view design and experience quality
 
-**Approved direction after completed Task 368. Projects library and canonical Working/Live refinement are implemented through Tasks 371–372; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
+**Approved direction after completed Task 368. Projects library, canonical Working/Live and deployment overview/history refinements are implemented through Tasks 371–373; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
 
 ## Reference and scope
 
@@ -12,7 +12,7 @@ Cover populated Projects, canonical Working/Live workspace, deployment overview/
 
 ## Review baseline and limits
 
-Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; other product refinements remain queued in 373–381; the review does not certify a rollout or backend acceptance.
+Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; other product refinements remain queued in 374–381; the review does not certify a rollout or backend acceptance.
 
 Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to retain 367/368's completed changes. These are structural observations, not a new rendered audit:
 
@@ -20,7 +20,7 @@ Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refres
 | --- | --- | --- |
 | ProjectsPage/Table/Toolbar | Shared header, toolbar, tabular records and continuation can form one collection surface | Scoped server order/search/cursors and true-empty redirect |
 | WorkingApp/LiveApp/PreviewOpen | Stage-aware setup and compact canonical status/help/canvas implemented; redundant full-size branch retired | Warm-only private frame, development history, verified current Live |
-| ProductionSummary/DeploymentsPage | Current/desired/latest sections and bounded three-column history | Current versus next attempt, independent read states |
+| ProductionSummary/DeploymentsPage | Primary confirmed Live, subordinate deduplicated attempts and unified responsive history | Current versus next attempt, independent read states |
 | DeploymentDetail | Metadata followed by six divided step rows | Canonical order/status, not synthetic progress |
 | ProjectDatabaseSettings | Explanation and permanent enable action; no observation must not mean Off | Project capability, not proof of Live DB existence |
 | AccountPage/ThemeChoice | Read-only email and three native radio choices | Private account query and next-themes preference |
@@ -66,7 +66,9 @@ Legacy full-size URLs remain under current session/Project authorization and rep
 
 The first question answered is What is live now. Show the confirmed current release most prominently and only distinct desired/latest attempts beside or below it. Do not render the same release repeatedly. A new attempt failing must not make the still-serving current release look failed. Read freshness is separate from release status; stale retained data needs accurate inspection/error feedback.
 
-Below, one bounded aligned history makes identity, role, status and date scannable. Keep canonical public release IDs accessible; no fabricated release numbers/titles or totals. Preserve server cursors, duplicate reconciliation and one appropriate continuation retry. This is read-only: no deploy/retry/cancel/rollback controls without a separate authorized feature.
+Task 373 implements this hierarchy with a two-to-one desktop split only when a distinct attempt exists, stacking on phones. The existing public address and open action belong to the confirmed release. Production and history read failures separately disclose retained stale data.
+
+Below, one bounded aligned history makes identity, role, status and date scannable. Keep canonical public release IDs accessible; no fabricated release numbers/titles or totals. The single native table retains three desktop columns and moves the labelled date below status on phones, leaving more room for full IDs. Header, records and loaded-count continuation share one surface. Preserve server cursors, duplicate reconciliation and one appropriate continuation retry. This is read-only: no deploy/retry/cancel/rollback controls without a separate authorized feature.
 
 ### Deployment detail
 
