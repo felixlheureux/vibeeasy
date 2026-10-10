@@ -128,7 +128,7 @@ export function SecurityPage() {
   };
   return (
     <div className={panelVariants()}>
-      <section aria-labelledby="password-heading" className="space-y-4">
+      <section aria-labelledby="password-heading" className="space-y-5">
         <SectionHeader
           heading={
             <h2 id="password-heading" className="text-base font-semibold">
@@ -140,14 +140,14 @@ export function SecurityPage() {
             id="password-description"
             className="text-sm text-muted-foreground"
           >
-            Change your password. Changing it also signs out your other
-            sessions.
+            Changing your password also signs out your other sessions. You stay
+            signed in here.
           </p>
         </SectionHeader>
         <form
           noValidate
           aria-describedby="password-description"
-          className="w-full max-w-sm space-y-5"
+          className="w-full space-y-5 border-t pt-5"
           onSubmit={(event) => {
             event.preventDefault();
             if (
@@ -165,7 +165,7 @@ export function SecurityPage() {
                   field.state.meta.isTouched &&
                   field.state.meta.errors.length > 0;
                 return (
-                  <Field data-invalid={invalid}>
+                  <Field data-invalid={invalid} className="max-w-sm">
                     <FieldLabel htmlFor={name}>{label}</FieldLabel>
                     <Input
                       id={name}
@@ -194,69 +194,125 @@ export function SecurityPage() {
           ))}
           <form.Subscribe selector={(state) => state.isSubmitting}>
             {(pending) => (
-              <Button
-                type="submit"
-                disabled={
-                  pending || sessionPending || passwordFeedback === "unknown"
-                }
-              >
-                {pending ? "Changing password…" : "Change password"}
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  type="submit"
+                  disabled={
+                    pending || sessionPending || passwordFeedback === "unknown"
+                  }
+                  aria-describedby={
+                    passwordFeedback === "unknown"
+                      ? "password-result"
+                      : pending || sessionPending
+                        ? "password-wait"
+                        : undefined
+                  }
+                >
+                  {pending ? "Changing password…" : "Change password"}
+                </Button>
+                {(pending || sessionPending) && (
+                  <p
+                    id="password-wait"
+                    role="status"
+                    className="text-sm text-muted-foreground"
+                  >
+                    {pending
+                      ? "Wait for this change to finish before taking another security action."
+                      : "Wait for other sessions to be signed out before changing your password."}
+                  </p>
+                )}
+              </div>
             )}
           </form.Subscribe>
           {passwordFeedback && (
-            <p
-              className="text-sm"
+            <div
+              id="password-result"
+              className="space-y-1 rounded-md border bg-muted/50 p-3 text-sm"
               role={passwordFeedback === "success" ? "status" : "alert"}
             >
-              {passwordFeedback === "success"
-                ? "Password changed. Your other sessions were signed out."
-                : passwordFeedback === "unknown"
-                  ? "Your password change could not be confirmed. Do not keep retrying blindly. Sign in with your new password to check before starting another change."
-                  : "Password change was rejected. Check your current password and new password, then try again."}
-            </p>
+              <p className="font-medium">
+                {passwordFeedback === "success"
+                  ? "Password updated"
+                  : passwordFeedback === "unknown"
+                    ? "Change unconfirmed"
+                    : "Password not changed"}
+              </p>
+              <p>
+                {passwordFeedback === "success"
+                  ? "Password changed. Your other sessions were signed out."
+                  : passwordFeedback === "unknown"
+                    ? "Your password change could not be confirmed. Do not keep retrying blindly. Sign in with your new password to check before starting another change."
+                    : "Password change was rejected. Check your current password and new password, then try again."}
+              </p>
+            </div>
           )}
         </form>
       </section>
       <Separator />
-      <section aria-labelledby="sessions-heading" className="space-y-3">
+      <section aria-labelledby="sessions-heading" className="space-y-4">
         <SectionHeader
           heading={
             <h2 id="sessions-heading" className="text-base font-semibold">
-              Sessions
+              Other sessions
             </h2>
           }
         >
-          <p className="text-sm text-muted-foreground">
-            Signed in somewhere else? Sign out your other sessions while staying
-            signed in here.
+          <p
+            id="sessions-description"
+            className="text-sm text-muted-foreground"
+          >
+            Sign out VibeEasy on your other browsers and devices. You stay
+            signed in here; those sessions will need to sign in again.
           </p>
         </SectionHeader>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(pending) => (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending || sessionPending}
-              onClick={() => void revoke()}
-            >
-              {sessionPending
-                ? "Signing out other sessions…"
-                : "Sign out other sessions"}
-            </Button>
+            <div className="space-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending || sessionPending}
+                aria-describedby={
+                  pending || sessionPending
+                    ? "sessions-description sessions-wait"
+                    : "sessions-description"
+                }
+                onClick={() => void revoke()}
+              >
+                {sessionPending
+                  ? "Signing out other sessions…"
+                  : "Sign out other sessions"}
+              </Button>
+              {(pending || sessionPending) && (
+                <p id="sessions-wait" className="text-sm text-muted-foreground">
+                  {sessionPending
+                    ? "Wait for this action to finish before taking another security action."
+                    : "Wait for your password change to finish before signing out other sessions."}
+                </p>
+              )}
+            </div>
           )}
         </form.Subscribe>
         {sessionFeedback && (
-          <p
-            className="text-sm"
+          <div
+            className="space-y-1 rounded-md border bg-muted/50 p-3 text-sm"
             role={sessionFeedback === "success" ? "status" : "alert"}
           >
-            {sessionFeedback === "success"
-              ? "Other sessions signed out."
-              : sessionFeedback === "unknown"
-                ? "Signing out other sessions could not be confirmed. Check your current session before explicitly trying again."
-                : "Other sessions could not be signed out. Check your session and try again."}
-          </p>
+            <p className="font-medium">
+              {sessionFeedback === "success"
+                ? "Sessions signed out"
+                : sessionFeedback === "unknown"
+                  ? "Sign-out unconfirmed"
+                  : "Sessions not signed out"}
+            </p>
+            <p>
+              {sessionFeedback === "success"
+                ? "Other sessions signed out."
+                : sessionFeedback === "unknown"
+                  ? "Signing out other sessions could not be confirmed. Check your current session before explicitly trying again."
+                  : "Other sessions could not be signed out. Check your session and try again."}
+            </p>
+          </div>
         )}
       </section>
     </div>

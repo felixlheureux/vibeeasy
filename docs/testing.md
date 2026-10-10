@@ -1519,3 +1519,16 @@ while existing route teardown, invalid acknowledgement and query-isolation proof
 remain. This is presentation/failure evidence; existing real PostgreSQL service
 and local browser/BFF enable proofs retain backend ownership. No cloud database
 is enabled for visual review.
+
+
+Security settings presentation proof extends the existing explicit compiled-browser
+owner with `apps/control-panel/scripts/security-settings-browser.ts`: four widths
+in both themes, empty/editing/validation/pending/rejected/unconfirmed/success
+outcomes for Password and Other sessions, native Enter/single request, overlap
+reasons, stable focused input on resize, password-manager DOM and reflow. Synthetic
+HTTP outcomes prove presentation only; no real password mutation or auth-backend
+acceptance is claimed. Credentials are masked transient inputs and never captured
+in screenshots/traces or persisted. Focused Security regressions retain existing
+unknown inspection/account/logout semantics and add reverse overlap with unsent
+value retention plus both late route-result fences. Browser contexts/server use
+the existing owning command's finally teardown.

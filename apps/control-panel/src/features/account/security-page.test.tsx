@@ -44,6 +44,118 @@ const submit = () =>
   screen.getByRole("button", { name: "Change password", exact: true });
 
 describe("Security controls", () => {
+  it("groups the two operations with visible consequences and password-manager fields", async () => {
+    await open();
+    expect(
+      screen.getByRole("region", { name: "Password", exact: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "Other sessions", exact: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Changing your password also signs out/),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("button", { name: "Sign out other sessions" })
+        .getAttribute("aria-describedby"),
+    ).toBe("sessions-description");
+    expect(screen.queryByRole("alert")).toBeNull();
+    for (const [name, autocomplete] of [
+      ["Current password", "current-password"],
+      ["New password", "new-password"],
+      ["Confirm new password", "new-password"],
+    ]) {
+      const input = screen.getByLabelText(name, { exact: true });
+      expect(input.getAttribute("type")).toBe("password");
+      expect(input.getAttribute("autocomplete")).toBe(autocomplete);
+    }
+  });
+  it("explains session-pending overlap without clearing the unsent password form", async () => {
+    let settle: () => void = () => {};
+    const blocked = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    let sessions = 0;
+    let passwords = 0;
+    server.use(
+      http.post("/api/account/revoke-other-sessions", async () => {
+        sessions++;
+        await blocked;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("/api/account/change-password", () => {
+        passwords++;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await open();
+    await fill();
+    await userEvent.dblClick(
+      screen.getByRole("button", { name: "Sign out other sessions" }),
+    );
+    await waitFor(() => expect(sessions).toBe(1));
+    await screen.findByText(
+      "Wait for other sessions to be signed out before changing your password.",
+    );
+    expect((submit() as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.type(
+      screen.getByLabelText("Confirm new password"),
+      "{Enter}",
+    );
+    expect(passwords).toBe(0);
+    settle();
+    await screen.findByText("Other sessions signed out.");
+    expect(
+      (screen.getByLabelText("Current password") as HTMLInputElement).value,
+    ).toBe("current bytes");
+    expect(
+      screen.queryByText(
+        "Wait for other sessions to be signed out before changing your password.",
+      ),
+    ).toBeNull();
+  });
+  it.each(["change-password", "revoke-other-sessions"])(
+    "fences a late %s result after route teardown",
+    async (operation) => {
+      let settle: () => void = () => {};
+      const blocked = new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+      let requests = 0;
+      server.use(
+        http.post(`/api/account/${operation}`, async () => {
+          requests++;
+          await blocked;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      await open();
+      await fill();
+      await userEvent.click(
+        operation === "change-password"
+          ? submit()
+          : screen.getByRole("button", { name: "Sign out other sessions" }),
+      );
+      await waitFor(() => expect(requests).toBe(1));
+      await userEvent.click(
+        screen.getByRole("link", { name: "Account", exact: true }),
+      );
+      await screen.findByText("person@example.com");
+      settle();
+      await userEvent.click(
+        screen.getByRole("link", { name: "Security", exact: true }),
+      );
+      await screen.findByLabelText("Current password");
+      expect(
+        (screen.getByLabelText("Current password") as HTMLInputElement).value,
+      ).toBe("");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByText("Password updated")).toBeNull();
+      expect(screen.queryByText("Sessions signed out")).toBeNull();
+      expect(requests).toBe(1);
+    },
+  );
   it("retains the mounted form and focus when another tab changes appearance", async () => {
     await open();
     await fill();
@@ -200,6 +312,10 @@ describe("Security controls", () => {
       if (status !== 400) {
         await waitFor(() => expect(inspections).toBeGreaterThan(before));
         expect((submit() as HTMLButtonElement).disabled).toBe(true);
+        expect(submit().getAttribute("aria-describedby")).toBe(
+          "password-result",
+        );
+        expect(screen.getByText("Change unconfirmed")).toBeTruthy();
         await userEvent.click(submit());
       }
       expect(requests).toBe(1);

@@ -13,6 +13,7 @@ import {
 import { reviewProjectAgentSetup } from "./project-agent-setup-browser.js";
 import { reviewProjectCreation } from "./project-creation-browser.js";
 import { reviewProjectSurfaces } from "./project-surfaces-browser.js";
+import { reviewSecuritySettings } from "./security-settings-browser.js";
 
 // Explicit presentation proof. Never started by ordinary unit tests.
 // Build the dashboard and Auth before running this command.
@@ -196,6 +197,12 @@ try {
     new URL(productOrigin).origin,
   );
   await creation.close();
+  const security = await browser.newContext();
+  await reviewSecuritySettings(
+    await security.newPage(),
+    new URL(productOrigin).origin,
+  );
+  await security.close();
   console.log(
     "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion product fallback paths and compiled shell navigation/iframe/Form/account lifetime under actual asset CSP, plus Project collection/settings/deployment/Live/creation and Guide/Account/Security/Appearance presentation, long-email, keyboard and single-submit/reflow proof, plus multiline creation, Edit/catalog-policy preservation and pending/unknown/conflict recovery.",
   );

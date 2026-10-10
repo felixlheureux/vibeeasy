@@ -28,7 +28,7 @@ Features still own heading levels, focus refs, safe errors and all domain states
 Guide selects the shared reading width with one gutter and consistent section
 headings. Account settings select the shared form width with wrapping route links;
 read-only email, Appearance and the flat Security form reuse surface/header recipes. Account presents sign-in context and a labelled Email description-list fact. Appearance uses three native radio tiles with decorative icons and accessible explanatory text, stacking on phones; changes apply immediately through the existing theme owner. Wrapping settings links remain above one stable Router outlet, separated by a quiet border.
-Security keeps its existing Field/Input/Button and inline outcome owners. Guide
+Security separates Password and Other sessions with visible consequences, bounded password-manager fields and a secondary session action. Pending actions explain the overlap guard; labelled inline results distinguish confirmed success, rejection and unconfirmed outcomes while retaining Field/Input/Button and existing request owners. Guide
 copy and disclosure controls provide larger targets and wrap long help content.
 These presentation patterns own no Query, Form, Router or theme state.
 
