@@ -9,7 +9,7 @@ One outcome: a coherent, scannable Projects collection at the creation-flow qual
 
 ## Required context / starting map
 
-Read root/dashboard AGENTS, design-system, dashboard-view-design collection contract and frontend Query/Router rules. Start at `apps/control-panel/src/features/projects/components/{projects-page,projects-toolbar,projects-table,projects-footer,read-error}.tsx`, `features/projects/{queries,projects.test,queries.test}.tsx/ts` (verify extensions), `routes/_dashboard.index.tsx` and `components/shell/content.tsx`. The source baseline already has real server ordering, count-of-loaded records, duplicate handling and safe empty-account redirect. Preserve these; no reimplementation of 363.
+Read root/dashboard AGENTS, design-system, dashboard-view-design collection contract and frontend Query/Router rules. Start at `apps/control-panel/src/features/projects/components/{projects-page,projects-toolbar,projects-table,projects-footer,read-error}.tsx`, `features/projects/queries.ts`, `features/projects/projects.test.tsx`, `features/projects/queries.test.tsx`, `features/projects/first-project-routing.test.tsx`, `routes/_dashboard.index.tsx` and `components/shell/content.tsx`. The source baseline already has real server ordering, count-of-loaded records, duplicate handling and safe empty-account redirect. Preserve these; no reimplementation of 363.
 
 ## A–G engineering preflight / locked decisions
 
@@ -39,7 +39,7 @@ Inspect actual populated/long-name/many-loaded/empty/error screens at desktop, 3
 
 Do not change API/contracts, ordering, cursors, preview/runtime calls, creation transport or completed tasks. If a real unrelated backend bug appears, preserve its evidence and split it. Expected files are collection presenters and behavior tests; API/query files only for demonstrably necessary presentation wiring, not new policy.
 
-Starting focused command: `corepack pnpm --filter @vibeeasy/control-panel exec vitest run src/features/projects/projects.test.tsx src/features/projects/queries.test.tsx` after checking current discovery. Final obligations: affected typecheck/build, `corepack pnpm check:architecture`, `corepack pnpm docs:check`, required `corepack pnpm check`. Existing local browser command from 370 proves appearance; no full cloud run for table layout.
+Starting focused command: `corepack pnpm --filter @vibeeasy/control-panel exec vitest run src/features/projects/projects.test.tsx src/features/projects/queries.test.tsx` after checking current discovery. Final obligations: affected typecheck/build, `corepack pnpm check:architecture`, `corepack pnpm docs:check`, required `corepack pnpm check`. Reuse `corepack pnpm --filter @vibeeasy/control-panel test:design-system` after normal dashboard/Auth builds and its existing `scripts/project-surfaces-browser.ts` collection fixture. Task 370’s scratch capture command was removed and is not a supported runner; no full cloud run for table layout.
 
 ## Acceptance / stop
 

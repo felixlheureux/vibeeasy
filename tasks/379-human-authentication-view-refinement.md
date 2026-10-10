@@ -9,11 +9,11 @@ One outcome: coherent, polished VibeEasy human credential pages across the exist
 
 ## Required context and exact owners
 
-Read root/local AGENTS, design-system shared Auth compilation, frontend Form/privacy/native-POST rules and debugging.md. Trace exports `@vibeeasy/ui/auth-layout`, `auth-credentials`, `social-login`, their actual `packages/ui/src` owners; `apps/control-panel/src/features/auth/components/credentials-form.tsx`; current public credential routes/frame; `apps/auth/src/presentation.tsx` (`credentialMarkup`), `pages.ts` and the actual Auth client enhancement/build entry. Inspect current native markup before refactoring: hidden first submit, `oauth_query`, mode-switch query and provider control semantics are intentional.
+Read root/local AGENTS, design-system shared Auth compilation, frontend Form/privacy/native-POST rules and debugging.md. Trace exports `@vibeeasy/ui/auth-layout`, `auth-credentials`, `social-login`, their actual `packages/ui/src` owners; `apps/control-panel/src/features/auth/components/credentials-form.tsx`; current public credential routes/frame; `apps/auth/src/presentation.tsx` (`credentialMarkup`), `pages.ts` and `apps/auth/scripts/build-ui.ts`. Current Auth credential pages are server-rendered native forms with no client enhancement entry; preserve that no-script boundary. Inspect current native markup before refactoring: hidden first submit, `oauth_query`, mode-switch query and provider control semantics are intentional.
 
 ## A–G preflight / locked decisions
 
-A/B: reuse shared layout/fields; preserve dashboard TanStack Form and Auth's existing native/enhanced paths. Shared UI receives content/slots, never auth sessions or Query. C: duplicate/native Enter behavior, pending/error/mode switch, return-to and admitted/signup paths stay exact. D: credentials and authorization query/hidden values never enter logs, URLs beyond current protocol, mutation cache or reference fixtures; no new remote logos/scripts. E: verify installed Base UI/native form behavior and actual compiled Auth CSS, not a hosted-only assumption. F: no provider, hash/session/rate-limit/CSP/endpoint changes or new feature flags. G: real compiled consumers + native click/Enter and existing validation tests, not gallery-only evidence.
+A/B: reuse shared layout/fields; preserve dashboard TanStack Form and Auth's existing native path. Shared UI receives content/slots, never auth sessions or Query. C: duplicate/native Enter behavior, pending/error/mode switch, return-to and admitted/signup paths stay exact. D: credentials and authorization query/hidden values never enter logs, URLs beyond current protocol, mutation cache or reference fixtures; no new remote logos/scripts. E: verify installed Base UI/native form behavior and actual compiled Auth CSS, not a hosted-only assumption. F: no provider, hash/session/rate-limit/CSP/endpoint changes or new feature flags. G: real compiled consumers + native click/Enter and existing validation tests, not gallery-only evidence.
 
 The visual target is one brand, title, short purpose and bounded form, with a clear main credential action, useful safe error and mode-switch link. Existing configured provider controls stay in their established order and scope; no fake social choices, unsupported recovery links or invented trust claims. Optional contextual illustration is not necessary; avoid marketing filler and large empty decorative columns. Public pages must never fetch a private Project/account just to personalize the header.
 
@@ -44,7 +44,7 @@ Do not change auth options/protocol, dashboard topology, cookie flags, trusted o
 ## Acceptance / stop / report
 
 - [ ] shared credential presentation is coherent across actual native and SPA consumers;
-- [ ] all existing native/enhanced/Form submission and return-context behavior remains;
+- [ ] all existing native/Form submission and return-context behavior remains;
 - [ ] safe errors, credential privacy, supported no-JS behavior and CSP preserved;
 - [ ] actual compiled light/dark/mobile/keyboard states inspected;
 - [ ] no new auth feature/provider/policy or copied presentation fork;

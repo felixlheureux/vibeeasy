@@ -1,7 +1,7 @@
 # Task 369 — Bring Remaining Platform Views to the Creation-Flow Quality Bar
 
 **Type:** Parent plan; never assign as one implementation task.
-**Status:** Queued immediately after completed 368 by human direction on 2026-10-09.
+**Status:** In progress. Task 370 review complete 2026-10-10; next executable 371. Scheduled immediately after completed 368 by human direction on 2026-10-09.
 **Priority:** P0 within this ordered presentation workstream.
 **Baseline inspected:** `cf6549700ec0a27e86971f54225e5ee3a75eb5f3`; refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to preserve completed 367/368 and their evidence.
 **First executable:** [370](370-remaining-view-review-and-composition-map.md).

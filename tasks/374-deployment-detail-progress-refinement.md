@@ -27,7 +27,7 @@ Apply 373's consistent release vocabulary to detail. Preserve the exact selected
 
 Render the actual canonical list in its fixed order using the current status mapper. Use a narrow noninteractive visual connector and decorative state icon with visible label/meaning. Any motion is restricted to truly active states and honors reduced motion. No auto-scroll/focus jump on polling. Preserve visible known start/finish information; absent timestamps remain absent. A duration may be shown only if already authoritatively supplied or as a correctly labelled deterministic difference of known timestamps; no ticking interval or invented ETA. Prefer omission over a new calculation feature.
 
-**Gate:** mixed failed/skipped/pending/cancelled fixtures do not collapse into Done/Not done; malformed/missing steps retain fail-closed parsing rather than a green incomplete list.
+**Gate:** mixed failed/skipped/pending steps and cancelled release fixtures do not collapse into Done/Not done; malformed/missing steps retain fail-closed parsing rather than a green incomplete list.
 
 ## Milestone 3 — Rendered proof and docs
 
