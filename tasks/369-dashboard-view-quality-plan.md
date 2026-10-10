@@ -1,7 +1,7 @@
 # Task 369 — Bring Remaining Platform Views to the Creation-Flow Quality Bar
 
 **Type:** Parent plan; never assign as one implementation task.
-**Status:** In progress. Tasks 370–378 complete 2026-10-10; next executable 379. Scheduled immediately after completed 368 by human direction on 2026-10-09.
+**Status:** In progress. Tasks 370–380 complete 2026-10-10; next executable 381. Scheduled immediately after completed 368 by human direction on 2026-10-09.
 **Priority:** P0 within this ordered presentation workstream.
 **Baseline inspected:** `cf6549700ec0a27e86971f54225e5ee3a75eb5f3`; refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to preserve completed 367/368 and their evidence.
 **First executable:** [370](370-remaining-view-review-and-composition-map.md).
@@ -127,3 +127,13 @@ section. All recipe/help/provider content and exact/generic privacy boundaries
 retain their proofs. Clean focused 32/32, inspected compiled Guide matrix and full
 shared-browser command passed; fresh gate 32/32 tasks, zero cached, 287 dashboard
 tests. Docs/residue cleanup complete. Next executable: 379; parent remains open.
+
+
+Task 380 completed 2026-10-10: native consent groups full requester/publisher/
+destination facts, all permissions and independent unverified/loopback warnings
+before adjacent 44px Approve/Deny controls. Existing provider/handle/origin/
+session/CSP and scope authority retained. Clean focused 11/11, PostgreSQL consent
+6/6, real no-JS browser 2/2 and inspected compiled width/theme/long-content/
+keyboard matrix passed; fresh gate 32/32 tasks, zero cached. Docs/owned cleanup
+reconciled. Task 379 is complete in its own record/current queue. Next executable:
+381; parent remains open pending recovery and integrated acceptance.

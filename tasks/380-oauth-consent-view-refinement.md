@@ -1,6 +1,6 @@
 # Task 380 — Clear, Informed OAuth Consent Presentation
 
-**Status:** Queued. **Priority:** P0
+**Status:** Complete — 2026-10-10. **Priority:** P0
 **Parent:** [369](369-dashboard-view-quality-plan.md). **Depends on:** 370, 379. **Successor:** [381](381-dashboard-recovery-state-refinement.md).
 
 ## Task-size gate / goal
@@ -61,12 +61,12 @@ Use actual current selected Auth presentation/consent tests and native browser f
 
 ## Acceptance criteria
 
-- [ ] requester, publisher/unverified status, destination, loopback warning and every permission remain clear and accurate;
-- [ ] Approve/Deny are equally reachable and preserve exact native decisions/handle validation;
-- [ ] untrusted text is escaped, critical information is not hidden and no extra network/credential exposure exists;
-- [ ] compiled native/mobile/keyboard/long-content states were inspected under unchanged CSP;
-- [ ] existing protocol/security evidence remains with focused new presentation coverage only;
-- [ ] docs, fresh validation and debugging-residue inventory are accurate.
+- [x] requester, publisher/unverified status, destination, loopback warning and every permission remain clear and accurate;
+- [x] Approve/Deny are equally reachable and preserve exact native decisions/handle validation;
+- [x] untrusted text is escaped, critical information is not hidden and no extra network/credential exposure exists;
+- [x] compiled native/mobile/keyboard/long-content states were inspected under unchanged CSP;
+- [x] existing protocol/security evidence remains with focused new presentation coverage only;
+- [x] docs, fresh validation and debugging-residue inventory are accurate.
 
 ## Stop and completion report
 
@@ -83,3 +83,17 @@ Docs impact:
 Deviations and independently scoped follow-ups:
 Debug residues: removed / intentionally retained with owner / unresolved:
 ```
+
+## Implementation and acceptance record — 2026-10-10
+
+- Authority/fact map: `pages.ts` validates authorization and selects the existing scope descriptions; pinned provider `describeConsent` supplies requester, optional CIMD hostname, destination and independent loopback fact. `consentMarkup` arranges these as escaped text only. `beginConsent` owns the hidden browser-bound handle; unchanged POST handler owns origin/session/decision/one-use validation. No state, persistence, retry or provider change.
+- Presenter: existing bounded frame, labelled description-list facts, visible named permissions section, semantic warning surface only for actual unverified/loopback cases, adjacent 44px native decisions. No second palette or shared-frame change.
+- Research: pinned workers-oauth-provider 1.2.1 `ConsentDescription`, packaged consent guidance and current [official consent documentation](https://github.com/cloudflare/workers-oauth-provider/blob/main/docs/consent-page.md) / [changelog](https://github.com/cloudflare/workers-oauth-provider/blob/main/CHANGELOG.md) checked. React 19 static markup and pinned Base UI Button preserve native submitters, demonstrated locally. Supplied domain indicates publisher control, not a new reputation badge.
+- Focused proof: presenter/escaping plus existing origin/bounds routing 11/11; real disposable PostgreSQL/workerd consent file 6/6 (public/confidential/CIMD approval, denial, replay, wrong handle/browser, origin, missing transaction, missing identity, invalid redirect/scope and metadata outage). Real native no-JS Auth/PostgreSQL browser file 2/2; existing Deny branch now uses Enter, Approve uses click.
+- Initial diagnostic failures: restricted sandbox prevented loopback listeners/Docker access; same commands passed with authorized local runtime access. First presenter test assumed JSX attribute order; actual React/Base UI serialization disproved it, and assertions now check semantic attributes independently. No production correction or clock change.
+- Compiled review: native no-script states at 1440/375/320/640px, light and class-driven dark, publisher/unverified/loopback and long escaped Unicode/name/host values, all seven supplied permissions. Real generated CSS and unchanged CSP; no external/private request. DOM facts, Tab order and both click/Enter decisions checked. Initial screenshot captured an in-flight theme transition; settled-token observation now precedes capture. Representative actual screens inspected for hierarchy, warning visibility, wrapping and reachable adjacent controls.
+- Final gate checkpoint: question is whether the cleaned presentation/test/docs candidate passes all required deterministic owners freshly. Focused protocol and browser evidence is green; those cannot establish unrelated owner/type/build/static compatibility. Target local checkout; `corepack pnpm check --force`, ordinary deterministic lanes only, no deployment/cloud/reset. Own disposable local containers/listeners/browsers through existing teardown; capture only bounded safe logs in `/tmp` and remove task-owned synthetic captures after review.
+- Docs impact: design-system, dashboard-view-design, README implementation status and testing browser-proof description. Frontend transport/state, architecture and operational configuration contracts are unchanged.
+- First full gate preserved: 15 successful / 22 admitted, zero cached, stopped at dashboard tooling TS2379. The new unverified fixture explicitly supplied `clientDomain: undefined`, contrary to repository `exactOptionalPropertyTypes` and pinned optional-string type. Omit that field and type the fixture facts from the actual presenter input; likewise omit the unit fixture field. Rendering inputs/branches are equivalent. Focused Auth/tooling type checks and presenter regressions precede a new fresh full gate; no timeout/provider/product change.
+- Final fresh `corepack pnpm check --force`: 32/32 successful, zero cached, 3m16s; Auth generated-assets check, all types/builds, deterministic tests and static architecture/docs/format/config gates passed. Clean focused 11/11 passed after scratch cleanup and fixture correction. Final record-only docs checks passed separately. No hosted rollout/provider installation claim; no cloud Project journey required for this presenter-only task.
+- Debug residues: removed task-owned synthetic captures and temporary presenter bundles; existing `finally` teardown closed browser contexts/listeners and disposable PostgreSQL/workerd fixtures. Removed temporary gate logs after preserving bounded failure/correction/pass evidence here. No debug overrides, probes, clock changes, provider resources or unresolved cleanup. No independent follow-up or scope deviation. Next executable: 381.

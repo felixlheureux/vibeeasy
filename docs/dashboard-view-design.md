@@ -1,6 +1,6 @@
 # Dashboard view design and experience quality
 
-**Approved direction after completed Task 368. Projects library, canonical Working/Live, deployment overview/history/detail, Database, Account/Appearance, Security and Guide refinements are implemented through Tasks 371–378; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
+**Approved direction after completed Task 368. Projects library, canonical Working/Live, deployment overview/history/detail, Database, Account/Appearance, Security and Guide refinements are implemented through Tasks 371–380; recovery refinements remain queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
 
 ## Reference and scope
 
@@ -12,7 +12,7 @@ Cover populated Projects, canonical Working/Live workspace, deployment overview/
 
 ## Review baseline and limits
 
-Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; Database refinement is implemented in 375; Account/Appearance refinement is implemented in 376; Security refinement is implemented in 377; Guide refinement is implemented in 378; shared human credential refinement is implemented in 379; other product refinements remain queued in 380–381; the review does not certify a rollout or backend acceptance.
+Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; Database refinement is implemented in 375; Account/Appearance refinement is implemented in 376; Security refinement is implemented in 377; Guide refinement is implemented in 378; shared human credential refinement is implemented in 379; native consent refinement is implemented in 380; recovery refinement remains queued in 381; the review does not certify a rollout or backend acceptance.
 
 Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to retain 367/368's completed changes. These are structural observations, not a new rendered audit:
 
@@ -106,7 +106,7 @@ Organize help by existing goals: connect, continue, review/share and troubleshoo
 
 Sign-in/signup use one clear title, short context, bounded shared fields, useful safe error and unobtrusive mode switch. Preserve actual configured providers only; no placeholders/testimonials/recovery backend. Reuse shared presentation across SPA/native without merging transport or state lifetimes. Public pages do not fetch private Projects or render an authenticated rail.
 
-Consent is an informed decision, not promotion: requester, publisher/unverified status, redirect destination, all permissions and loopback warnings remain visible before Approve/Deny. Both decisions stay equally reachable. No self-registration Verified badge, hidden scope text, arbitrary client HTML, remote logo/favicons, new script or relaxed CSP. Preserve native handles/decision values, validation and escaping. Long names/hosts/scopes wrap while the controls remain reachable.
+Task 380 implements labelled requester/publisher/destination facts, a named fully visible permissions list and a semantic warning surface for independent self-registration/loopback cases before adjacent 44px Approve/Deny controls. Both decisions stay equally reachable. No self-registration Verified badge, hidden scope text, arbitrary client HTML, remote logo/favicons, new script or relaxed CSP. Preserve native handles/decision values, validation and escaping. Long names/hosts/scopes wrap while the controls remain reachable.
 
 ### Recovery and shell states
 

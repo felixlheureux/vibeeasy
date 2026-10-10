@@ -83,6 +83,7 @@
       "apps/auth/tests/runtime/**",
       "apps/auth/scripts/wrangler-config.ts",
       "apps/auth/tests/auth.test.ts",
+      "apps/auth/tests/consent-presentation.test.ts",
       "apps/auth/tests/oauth-pages.integration.test.ts",
       "apps/auth/tests/dcr.integration.test.ts",
       "apps/auth/tests/support/**",

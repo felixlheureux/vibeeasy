@@ -179,6 +179,16 @@ entry, theme-sync script or new asset destination is introduced. Native pages
 use their existing light default; the dark class is reviewed as a compiled theme
 fixture, not a new preference mechanism.
 
+### Native OAuth consent
+
+The consent presenter uses the same bounded Auth frame. Labelled requester,
+publisher (when supplied) and destination facts wrap in a description list; every
+requested permission stays visible in a named section. A restrained semantic
+warning surface retains self-registration and loopback warnings independently,
+before adjacent 44px Approve/Deny buttons. Client facts remain escaped text,
+without client links, logos, verification badges or extra scripts. The native
+POST, hidden handle, exact decisions and server validation remain unchanged.
+
 ## 8. Local reference and validation
 
 `apps/control-panel/design-reference/` supplies a small local-only reference using actual shared exports, dashboard shell/Table/Menu/Sheet/Skeleton presenters, synthetic text and a local TanStack Form. Its separate Vite config has no Cloudflare/Router plugin, public asset directory or environment-file loading. Theme preview toggles the existing root `.dark` class without persisting a preference. It is not a deployed `/design-system` route, an authentication bypass or another dashboard implementation. The production entry graph/assets must exclude its code, fixture data and debug controls. Do not merely hide its link. No external calls, DB, customer Project, real credentials or cloud startup should be needed to review a button palette.

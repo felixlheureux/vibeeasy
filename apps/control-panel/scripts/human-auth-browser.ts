@@ -10,13 +10,55 @@ import { build } from "esbuild";
 import { preview } from "vite";
 import { uiAssets } from "../../auth/src/ui-assets.gen.js";
 import { dashboardAssetContentSecurityPolicy } from "../src/asset-policy.js";
-import { reviewCompiledTheme } from "./design-accessibility-browser.js";
+import {
+  reviewCompiledTheme,
+  reviewElementTokens,
+} from "./design-accessibility-browser.js";
 
 // Explicit compiled presentation proof, with synthetic HTTP outcomes only.
 // Native POST/Auth/PostgreSQL semantics remain in test:auth:browser.
 const panel = fileURLToPath(new URL("../", import.meta.url));
 const evidence = "/tmp/vibeeasy-task-379";
 await mkdir(evidence, { recursive: true });
+const consentEvidence = "/tmp/vibeeasy-task-380";
+await mkdir(consentEvidence, { recursive: true });
+const consentPermissions = [
+  "View your Projects (projects:read)",
+  "Create and manage your Projects (projects:write)",
+  "Read Project source and development state (workspace:read)",
+  "Edit and checkpoint Project source (workspace:write)",
+  "Run commands in your Project workspace (workspace:exec)",
+  "Deploy your Projects (deployments:write)",
+  "Keep access when you are away (offline_access)",
+];
+type ConsentDetails = Parameters<
+  typeof import("../../auth/src/presentation.js").consentMarkup
+>[0];
+const consentCases: (Pick<
+  ConsentDetails,
+  "clientName" | "clientDomain" | "redirectHost" | "redirectIsLoopback"
+> & { path: string })[] = [
+  {
+    path: "/consent",
+    clientName: "Synthetic assistant",
+    redirectHost: "localhost",
+    redirectIsLoopback: true,
+  },
+  {
+    path: "/consent-publisher",
+    clientName: "Synthetic assistant",
+    clientDomain: "publisher.example.invalid",
+    redirectHost: "destination.example.invalid",
+    redirectIsLoopback: false,
+  },
+  {
+    path: "/consent-long",
+    clientName: '<script>"助手" & synthetic assistant</script>'.repeat(4),
+    clientDomain: `long-${"publisher".repeat(18)}.example.invalid`,
+    redirectHost: `long-${"destination".repeat(18)}.example.invalid`,
+    redirectIsLoopback: true,
+  },
+];
 const query = "client_context=synthetic-one&client_context=synthetic-two";
 const bundleDirectory = await mkdtemp(join(tmpdir(), "vibeeasy-human-auth-"));
 const bundlePath = join(bundleDirectory, "presentation.mjs");
@@ -48,32 +90,30 @@ const native = createServer(async (incoming, outgoing) => {
     outgoing.end(Buffer.from(asset.base64, "base64"));
     return;
   }
-  const response =
-    url.pathname === "/consent"
-      ? nativePage(
-          "Authorize access",
-          consentMarkup(
-            {
-              clientId: "synthetic-client",
-              clientName: "Synthetic assistant",
-              redirectUri: "http://localhost/callback",
-              redirectHost: "localhost",
-              redirectIsLoopback: true,
-              scope: ["projects:read"],
-            },
-            ["View your Projects (projects:read)"],
-            "synthetic-handle",
-          ),
-        )
-      : credentialPage({
-          signup: url.pathname === "/sign-up",
-          authenticated: url.pathname === "/continue",
-          error: url.searchParams.has("error"),
-          ...(url.searchParams.has("provider")
-            ? { provider: "Apple" as const }
-            : {}),
-          query,
-        });
+  const consentCase = consentCases.find((item) => item.path === url.pathname);
+  const response = consentCase
+    ? nativePage(
+        "Authorize access",
+        consentMarkup(
+          {
+            clientId: "synthetic-client",
+            ...consentCase,
+            redirectUri: "http://localhost/callback",
+            scope: consentPermissions,
+          },
+          consentPermissions,
+          "synthetic-handle",
+        ),
+      )
+    : credentialPage({
+        signup: url.pathname === "/sign-up",
+        authenticated: url.pathname === "/continue",
+        error: url.searchParams.has("error"),
+        ...(url.searchParams.has("provider")
+          ? { provider: "Apple" as const }
+          : {}),
+        query,
+      });
   outgoing.writeHead(response.status, Object.fromEntries(response.headers));
   outgoing.end(await response.text());
 });
@@ -144,7 +184,7 @@ try {
         "/sign-up?error",
         "/sign-in?provider",
         "/continue",
-        "/consent",
+        ...consentCases.map((item) => item.path),
       ]) {
         const response = await nativeScreen.goto(`${nativeOrigin}${path}`);
         expect(response?.headers()["content-security-policy"]).toContain(
@@ -156,7 +196,53 @@ try {
         );
         await expect(nativeScreen.locator("script")).toHaveCount(0);
         await geometry(nativeScreen);
-        if (path !== "/consent" && path !== "/continue") {
+        const consentCase = consentCases.find((item) => item.path === path);
+        if (consentCase) {
+          await expect(nativeScreen.locator("dd")).toHaveText([
+            consentCase.clientName,
+            ...(consentCase.clientDomain ? [consentCase.clientDomain] : []),
+            consentCase.redirectHost,
+          ]);
+          await expect(
+            nativeScreen
+              .getByRole("region", { name: "Requested permissions" })
+              .getByRole("listitem"),
+          ).toHaveText(consentPermissions);
+          await expect(nativeScreen.getByRole("note")).toHaveCount(
+            !consentCase.clientDomain || consentCase.redirectIsLoopback ? 1 : 0,
+          );
+          if (!consentCase.clientDomain)
+            await expect(nativeScreen.getByRole("note")).toContainText(
+              "its name is not verified",
+            );
+          if (consentCase.redirectIsLoopback)
+            await expect(nativeScreen.getByRole("note")).toContainText(
+              "Continue only if you started signing in from it",
+            );
+          await nativeScreen.getByRole("link", { name: "VibeEasy" }).focus();
+          await nativeScreen.keyboard.press("Tab");
+          await expect(
+            nativeScreen.getByRole("button", { name: "Approve", exact: true }),
+          ).toBeFocused();
+          await nativeScreen.keyboard.press("Tab");
+          const deny = nativeScreen.getByRole("button", {
+            name: "Deny",
+            exact: true,
+          });
+          await expect(deny).toBeFocused();
+          expect((await deny.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+          await reviewElementTokens(
+            nativeScreen.getByRole("button", { name: "Approve", exact: true }),
+            "primary",
+            "primary-foreground",
+          );
+          if (!consentCase.clientDomain || consentCase.redirectIsLoopback)
+            await reviewElementTokens(
+              nativeScreen.getByRole("note"),
+              "status-warning",
+              "status-warning-foreground",
+            );
+        } else if (path !== "/continue") {
           await expect(nativeScreen.getByLabel("Password")).toHaveAttribute(
             "autocomplete",
             path.startsWith("/sign-up") ? "new-password" : "current-password",
@@ -167,12 +253,43 @@ try {
           await expect(nativeScreen.getByLabel("Password")).toBeFocused();
         }
         await nativeScreen.screenshot({
-          path: `${evidence}/native-${width}-${dark ? "dark" : "light"}-${path.replace(/\W/g, "_")}.png`,
+          path: `${consentCase ? consentEvidence : evidence}/native-${width}-${dark ? "dark" : "light"}-${path.replace(/\W/g, "_")}.png`,
           fullPage: true,
         });
       }
     }
   }
+  const decisions: string[] = [];
+  await nativeScreen.route(`${nativeOrigin}/consent`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const body = new URLSearchParams(route.request().postData() ?? "");
+    expect(body.get("handle")).toBe("synthetic-handle");
+    expect([...body.keys()].sort()).toEqual(["decision", "handle"]);
+    const decision = body.get("decision");
+    expect(["approve", "deny"]).toContain(decision);
+    decisions.push(decision ?? "");
+    await route.fulfill({
+      contentType: "text/html",
+      body: "<h1>Synthetic decision received</h1>",
+    });
+  });
+  for (const enter of [false, true]) {
+    for (const decision of ["Approve", "Deny"]) {
+      await nativeScreen.goto(`${nativeOrigin}/consent`);
+      const button = nativeScreen.getByRole("button", {
+        name: decision,
+        exact: true,
+      });
+      if (enter) await button.press("Enter");
+      else await button.click();
+      await expect(
+        nativeScreen.getByRole("heading", {
+          name: "Synthetic decision received",
+        }),
+      ).toBeVisible();
+    }
+  }
+  expect(decisions).toEqual(["approve", "deny", "approve", "deny"]);
   let nativeCalls = 0;
   await nativeScreen.route(`${nativeOrigin}/sign-in`, async (route) => {
     if (route.request().method() !== "POST") return route.continue();
@@ -340,7 +457,7 @@ try {
     await spaContext.close();
   }
   console.log(
-    "Human auth compiled Chromium passed: native no-JS and SPA width/theme/state matrix, blank-field screenshots, native click/Enter/provider/context, Form invalid/no-request/Enter/pending/unknown, consent shared-frame regression and no external/private requests.",
+    "Human auth compiled Chromium passed: native no-JS and SPA width/theme/state matrix, blank-field screenshots, native click/Enter/provider/context, Form invalid/no-request/Enter/pending/unknown, consent facts/warnings/permissions/long-text reflow/native decisions and no external/private requests.",
   );
 } finally {
   await browser?.close();

@@ -111,39 +111,67 @@ export function consentMarkup(
           <h1>Authorize access</h1>
         </CardTitle>
         <CardDescription>
-          <strong>{details.clientName}</strong> requests access to your VibeEasy
-          account.
+          Review this request before allowing access to your VibeEasy account.
         </CardDescription>
       </CardHeader>
-      <p className="text-sm">
-        {details.clientDomain ? (
-          <>
-            Published by <strong>{details.clientDomain}</strong>.
-          </>
-        ) : (
-          "This client registered itself; its name is not verified."
-        )}{" "}
-        Access will be sent to <strong>{details.redirectHost}</strong>.
-      </p>
-      {details.redirectIsLoopback && (
-        <p className="text-sm">
-          This sends access to an application on your computer. Continue only if
-          you started signing in from it.
-        </p>
+      <dl className="space-y-4 text-sm">
+        <div className="space-y-1">
+          <dt className="text-muted-foreground">Requested by</dt>
+          <dd className="font-medium [overflow-wrap:anywhere]">
+            {details.clientName}
+          </dd>
+        </div>
+        {details.clientDomain && (
+          <div className="space-y-1">
+            <dt className="text-muted-foreground">Published by</dt>
+            <dd className="font-medium [overflow-wrap:anywhere]">
+              {details.clientDomain}
+            </dd>
+          </div>
+        )}
+        <div className="space-y-1">
+          <dt className="text-muted-foreground">Access will be sent to</dt>
+          <dd className="font-medium [overflow-wrap:anywhere]">
+            {details.redirectHost}
+          </dd>
+        </div>
+      </dl>
+      {(!details.clientDomain || details.redirectIsLoopback) && (
+        <Alert
+          role="note"
+          className="border-status-warning-border bg-status-warning text-status-warning-foreground"
+        >
+          <AlertDescription className="space-y-3 text-status-warning-foreground">
+            {!details.clientDomain && (
+              <p>This client registered itself; its name is not verified.</p>
+            )}
+            {details.redirectIsLoopback && (
+              <p>
+                This sends access to an application on your computer. Continue
+                only if you started signing in from it.
+              </p>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
-      <ul className="list-disc space-y-2 pl-5 text-sm">
-        {scopes.map((scope) => (
-          <li key={scope}>{scope}</li>
-        ))}
-      </ul>
+      <section aria-labelledby="consent-permissions" className="space-y-3">
+        <h2 id="consent-permissions" className="text-sm font-medium">
+          Requested permissions
+        </h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm [overflow-wrap:anywhere]">
+          {scopes.map((scope) => (
+            <li key={scope}>{scope}</li>
+          ))}
+        </ul>
+      </section>
       <form method="post" action="/consent">
         <input type="hidden" name="handle" value={handle} />
-        <fieldset className="flex gap-3">
+        <fieldset aria-label="Access decision" className="flex gap-3">
           <Button
             name="decision"
             value="approve"
             type="submit"
-            className="flex-1"
+            className="min-h-11 flex-1"
           >
             Approve
           </Button>
@@ -152,7 +180,7 @@ export function consentMarkup(
             value="deny"
             type="submit"
             variant="outline"
-            className="flex-1"
+            className="min-h-11 flex-1"
           >
             Deny
           </Button>

@@ -418,12 +418,12 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
               path: "/",
               domain: "127.0.0.1",
             });
-            await page
-              .getByRole("button", {
-                name: decision === "approve" ? "Approve" : "Deny",
-                exact: true,
-              })
-              .click();
+            const decisionButton = page.getByRole("button", {
+              name: decision === "approve" ? "Approve" : "Deny",
+              exact: true,
+            });
+            if (decision === "deny") await decisionButton.press("Enter");
+            else await decisionButton.click();
             await page
               .getByRole("heading", { name: "Owned callback reached" })
               .waitFor({ timeout: 5000 });

@@ -1555,14 +1555,17 @@ compiled Chromium matrix in `scripts/human-auth-browser.ts`. It bundles the pure
 production native presenter with the repository-pinned JSX runtime and serves its
 actual generated CSS/brand assets and document CSP on an owned loopback listener.
 The native context disables JavaScript. Sign-in, signup, safe error, unavailable
-provider, authenticated continuation and the consent shared frame are checked at
-1440/375/320/640px in light and class-driven dark. The compiled SPA checks invalid
+provider, authenticated continuation and consent requester/publisher/loopback/long-text
+states are checked at 1440/375/320/640px in light and class-driven dark. The compiled SPA checks invalid
 input/no request, Enter, server rejection/password clearing, pending single submit
 and unknown signup outcome with read-only session recovery. Public credential
 pages request no private Project/account data or external assets. Screenshots use
-blank fields and synthetic content, live under `/tmp/vibeeasy-task-379`, and require
-actual inspection; they are not backend acceptance. Browser/listener and temporary
-bundle cleanup run in `finally`. The script is typechecked with dashboard tooling;
+blank fields and synthetic content, live under `/tmp/vibeeasy-task-379`
+(credentials) and `/tmp/vibeeasy-task-380` (consent), and require
+actual inspection; they are not backend acceptance. Consent proof checks every
+supplied permission, keyboard order, settled semantic primary/warning colors,
+44px decision targets and exact click/Enter POST decisions without scripts.
+Browser/listener and temporary bundle cleanup run in `finally`. The script is typechecked with dashboard tooling;
 its explicit browser command is not part of ordinary `pnpm check` or automatic CI.
 
 `corepack pnpm test:auth:browser` separately proves real native click/Enter login,
