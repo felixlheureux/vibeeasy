@@ -1505,3 +1505,17 @@ missing/duplicate steps and retained stale reads followed by explicit recovery.
 The real-local smoke's heading assertion follows the revised Release detail
 wording; its backend/browser history proof remains separately owned. These
 fixtures prove presentation and read behavior, not hosted publication.
+
+
+Database presentation refinement extends the existing compiled Project-surfaces
+fixture across 1440/800/375/320/640px light/dark. Controlled public observations
+exercise Off, failed refresh, failed enable, lost response/failed inspection,
+read-only inspection back to Off, pending single enable, authoritative On/focus,
+archived, parent loading, failed initial read and denied access. It checks visible
+consequences, reflow and mutation counts; optional synthetic captures support
+actual visual comparison with creation. Focused settings tests additionally prove
+retained On, missing component observations and late account-replacement results,
+while existing route teardown, invalid acknowledgement and query-isolation proof
+remain. This is presentation/failure evidence; existing real PostgreSQL service
+and local browser/BFF enable proofs retain backend ownership. No cloud database
+is enabled for visual review.

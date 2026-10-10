@@ -44,7 +44,13 @@ export async function reviewProjectSurfaces(
     })),
   ];
   let continuationFailed = true;
-  let observedProject = project;
+  let observedProject: typeof project & { archived_at?: string } = project;
+  let projectRead: "normal" | "failed" | "denied" | "loading" = "normal";
+  let releaseProjectRead = () => {};
+  let projectReadWaiting = false;
+  let releaseEnable = () => {};
+  let enableOutcome: "pending" | "lost" | "failed" = "pending";
+  let databaseWrites = 0;
   let workspace: WorkspaceState = { workspace: { status: "cold" } };
   const release = (
     status: DeploymentResource["status"],
@@ -141,8 +147,37 @@ export async function reviewProjectSurfaces(
         },
       });
     }
-    if (path === `/api/projects/${projectId}`)
+    if (path === `/api/projects/${projectId}`) {
+      if (projectRead === "loading") {
+        projectReadWaiting = true;
+        await new Promise<void>((resolve) => {
+          releaseProjectRead = resolve;
+        });
+        projectReadWaiting = false;
+      }
+      if (projectRead === "failed" || projectRead === "denied")
+        return route.fulfill({
+          status: projectRead === "denied" ? 403 : 400,
+          json: {},
+        });
       return route.fulfill({ json: observedProject });
+    }
+    if (path === `/api/projects/${projectId}/database/enable`) {
+      expect(request.method()).toBe("POST");
+      expect(request.postDataJSON()).toEqual({});
+      databaseWrites++;
+      if (enableOutcome === "failed")
+        return route.fulfill({ status: 400, json: {} });
+      if (enableOutcome === "lost") {
+        projectRead = "failed";
+        return route.abort("failed");
+      }
+      await new Promise<void>((resolve) => {
+        releaseEnable = resolve;
+      });
+      observedProject = { ...observedProject, database_enabled: true };
+      return route.fulfill({ json: observedProject });
+    }
     if (path === `/api/projects/${projectId}/workspace`)
       return route.fulfill({ json: workspace });
     if (path === `/api/projects/${projectId}/production`) {
@@ -183,14 +218,16 @@ export async function reviewProjectSurfaces(
       `Unexpected presentation request: ${request.method()} ${path}`,
     );
   });
-  const reflow = async () => {
+  const reflow = async (primaryHeadings = 1) => {
     await expect
       .poll(() =>
         page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       )
       .toBe(true);
     await expect(page.getByRole("main")).toHaveCount(1);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(
+      primaryHeadings,
+    );
   };
   for (const width of [1440, 800, 375, 320, 640]) {
     await page.setViewportSize({ width, height: 900 });
@@ -298,6 +335,130 @@ export async function reviewProjectSurfaces(
         page.getByRole("button", { name: "Enable database", exact: true }),
       ).toBeEnabled();
       await reflow();
+      const database = page.getByRole("region", {
+        name: "Database",
+        exact: true,
+      });
+      await expect(database.getByText("Off", { exact: true })).toBeVisible();
+      await expect(database.getByText(/Enabling is permanent/)).toBeVisible();
+      await expect(
+        database.getByText(/assistant still needs to add database-backed code/),
+      ).toBeVisible();
+      await expect(
+        database.getByText(/does not create a Live database immediately/),
+      ).toBeVisible();
+      await capture?.(`database-off-${width}-${dark ? "dark" : "light"}`);
+      projectRead = "failed";
+      await page.getByRole("button", { name: "Refresh Project" }).click();
+      await expect(
+        database.getByText("Last observed: Off", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        database.getByRole("button", { name: "Enable database" }),
+      ).toBeDisabled();
+      await reflow();
+      await capture?.(`database-stale-${width}-${dark ? "dark" : "light"}`);
+      projectRead = "normal";
+      await page.getByRole("button", { name: "Refresh Project" }).click();
+      await expect(database.getByText("Off", { exact: true })).toBeVisible();
+      const beforeEnable = databaseWrites;
+      enableOutcome = "failed";
+      await database.getByRole("button", { name: "Enable database" }).click();
+      await expect(database.getByRole("alert")).toContainText(
+        "Database could not be enabled.",
+      );
+      await capture?.(
+        `database-enable-failed-${width}-${dark ? "dark" : "light"}`,
+      );
+      enableOutcome = "lost";
+      await database.getByRole("button", { name: "Enable database" }).click();
+      await expect(
+        database.getByText("Unconfirmed", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        database.getByRole("button", { name: "Enable database" }),
+      ).toHaveCount(0);
+      await reflow();
+      await capture?.(`database-unknown-${width}-${dark ? "dark" : "light"}`);
+      projectRead = "loading";
+      await database
+        .getByRole("button", { name: "Check database status" })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        database.getByText("Checking…", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        database.getByRole("button", { name: "Checking database…" }),
+      ).toBeDisabled();
+      await expect.poll(() => projectReadWaiting).toBe(true);
+      await reflow();
+      await capture?.(`database-checking-${width}-${dark ? "dark" : "light"}`);
+      projectRead = "normal";
+      releaseProjectRead();
+      await expect(database.getByText(/Database is still off/)).toBeVisible();
+      expect(databaseWrites).toBe(beforeEnable + 2);
+      enableOutcome = "pending";
+      await database.getByRole("button", { name: "Enable database" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        database.getByRole("button", { name: "Enabling database…" }),
+      ).toBeDisabled();
+      await expect.poll(() => databaseWrites).toBe(beforeEnable + 3);
+      await expect(
+        database.getByText("Database capability is off for this Project."),
+      ).toHaveCount(0);
+      await reflow();
+      await capture?.(`database-pending-${width}-${dark ? "dark" : "light"}`);
+      releaseEnable();
+      await expect(database.getByText("On", { exact: true })).toBeVisible();
+      await expect(
+        database.getByText("Database enabled.", { exact: true }),
+      ).toBeFocused();
+      await expect(database.getByRole("button")).toHaveCount(0);
+      await capture?.(`database-on-${width}-${dark ? "dark" : "light"}`);
+      observedProject = { ...project, archived_at: project.created_at };
+      await page.reload();
+      await expect(
+        database.getByRole("button", { name: "Enable database" }),
+      ).toBeDisabled();
+      await expect(
+        database.getByText("Archived Projects cannot enable a database."),
+      ).toBeVisible();
+      await reflow();
+      await capture?.(`database-archived-${width}-${dark ? "dark" : "light"}`);
+      observedProject = project;
+      projectRead = "loading";
+      await page.reload();
+      await expect(
+        page.getByText("Loading Project…", { exact: true }),
+      ).toBeAttached();
+      await expect(database).toHaveCount(0);
+      await capture?.(`database-loading-${width}-${dark ? "dark" : "light"}`);
+      projectRead = "failed";
+      releaseProjectRead();
+      await expect(page.getByRole("alert")).toContainText(
+        "Projects could not be loaded",
+      );
+      await expect(database).toHaveCount(0);
+      // The existing parent gate hides Project identity with the setting.
+      await reflow(0);
+      await capture?.(
+        `database-read-failed-${width}-${dark ? "dark" : "light"}`,
+      );
+      projectRead = "denied";
+      await page
+        .getByRole("button", { name: "Try again", exact: true })
+        .click();
+      await expect(page.getByRole("alert")).toContainText("do not have access");
+      await expect(database).toHaveCount(0);
+      await capture?.(`database-denied-${width}-${dark ? "dark" : "light"}`);
+      projectRead = "normal";
+      await page
+        .getByRole("button", { name: "Try again", exact: true })
+        .click();
+      await expect(database.getByText("Off", { exact: true })).toBeVisible();
+      expect(databaseWrites).toBe(beforeEnable + 3);
 
       await page.goto(`${origin}/projects/${projectId}/deployments`);
       await expect(

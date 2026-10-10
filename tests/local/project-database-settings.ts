@@ -60,7 +60,9 @@ export async function reviewProjectDatabaseSettings(
               canvas.width = canvas.height = 1;
               const context = canvas.getContext("2d");
               if (!context) throw new Error("Missing color canvas");
-              return Array.from(section.querySelectorAll("p, h2, button"))
+              return Array.from(
+                section.querySelectorAll("p, h2, dt, dd, button"),
+              )
                 .filter((element) => element.textContent)
                 .map((element) => {
                   let ancestor: Element | null = element;
@@ -133,7 +135,7 @@ export async function reviewProjectDatabaseSettings(
       await page.getByRole("button", { name: "Enable database" }).focus();
       await page.keyboard.press("Enter");
       await expect(
-        page.getByRole("button", { name: "Checking database…" }),
+        page.getByRole("button", { name: "Enabling database…" }),
       ).toBeDisabled();
       await page.keyboard.press("Enter");
       release();

@@ -134,6 +134,11 @@ assistant handoff inside its existing wide content gutter. Its reading width sup
 page gutter and bounded column. The shell retains the single wide canvas limit; workspace
 and canonical Working canvas remain wide. Database settings select a local bounded
 panel within the selected-Project canvas rather than adding another page gutter.
+Its existing SectionHeader/StatusBadge introduce the observed capability; a
+separator and labelled facts distinguish permanent enablement, application code
+and lazy Live storage before the primary action. Unknown and stale labels retain
+visible meaning without color. No reversible switch or second settings layout
+owner is added.
 
 `SectionHeader` aligns caller-owned semantic headings with wrapping actions in
 Projects, Working/Live, production summary, deployment history/detail and

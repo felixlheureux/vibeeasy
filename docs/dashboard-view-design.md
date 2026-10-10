@@ -1,6 +1,6 @@
 # Dashboard view design and experience quality
 
-**Approved direction after completed Task 368. Projects library, canonical Working/Live and deployment overview/history/detail refinements are implemented through Tasks 371–374; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
+**Approved direction after completed Task 368. Projects library, canonical Working/Live, deployment overview/history/detail and Database refinements are implemented through Tasks 371–375; the remaining view refinements are queued.** [Parent 369](../tasks/369-dashboard-view-quality-plan.md) owns execution. [design-system.md](design-system.md) owns tokens, primitives and rail; [control-panel-frontend.md](control-panel-frontend.md) owns implemented behavior and state. This is a page-composition contract, not a second design system.
 
 ## Reference and scope
 
@@ -12,7 +12,7 @@ Cover populated Projects, canonical Working/Live workspace, deployment overview/
 
 ## Review baseline and limits
 
-Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; other product refinements remain queued in 375–381; the review does not certify a rollout or backend acceptance.
+Task [370](../tasks/370-remaining-view-review-and-composition-map.md#completed-review-and-composition-map--2026-10-10) records the completed local compiled route/state review, creation comparison and retained/retired proof map. Projects library refinement is implemented in 371; deployment overview/history refinement is implemented in 373; release detail refinement is implemented in 374; Database refinement is implemented in 375; other product refinements remain queued in 376–381; the review does not certify a rollout or backend acceptance.
 
 Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refreshed through `eea191ef6167aea4d20a04aa8488978c52b2b98a` to retain 367/368's completed changes. These are structural observations, not a new rendered audit:
 
@@ -28,7 +28,7 @@ Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refres
 | Guide | Start/Build/Live/Help and reusable provider/recipe content | Canonical prompt/setup/copy owners |
 | Auth presentation | Shared credentials and native consent facts/actions | Native POST/hidden fields, admission and consent validation |
 
-Database source derives `enabled = project.data?.database_enabled === true`. Check its parent gate and background failures before changing it: absent/untrusted observation is not confirmed Off. Correct only the retained presentation truth, not the database lifecycle. A simple compact Account view is not defective merely because it contains little data.
+Task 375 traced the existing parent gate: initial loading/no-data failures and lost access hide the setting; ordinary background failures retain it. The setting now labels retained observations explicitly and blocks Enable until a fresh successful read. Missing observations and unknown enable outcomes never appear as confirmed Off. Database lifecycle remains unchanged. A simple compact Account view is not defective merely because it contains little data.
 
 ## Composition and reuse
 
@@ -86,7 +86,7 @@ fact column or release control is added.
 
 ### Database
 
-A focused capability setting with correct pending/unknown/error/Off/On/archived states. Capability is not provisioning truth. Before enabling, explain permanence, no immediate Live database creation and the need for application code. Keep the real one-way action and inspect-first unknown outcomes. A false observation is not Off; no reversible switch, SQL browser, usage chart, provider identifier or generated-app user administration.
+Task 375 implements a bounded capability panel with distinct Loading/Unavailable, On/Off, last-observed, Enabling/Checking, Unconfirmed and archived presentation. Capability is not provisioning truth. Before enabling, explain permanence, no immediate Live database creation and the need for application code. Keep the real one-way action and inspect-first unknown outcomes. A false observation is not Off; no reversible switch, SQL browser, usage chart, provider identifier or generated-app user administration.
 
 ### Account and Appearance
 

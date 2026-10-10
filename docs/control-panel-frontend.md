@@ -539,11 +539,17 @@ The shared Brand component selects the white “Easy” wordmark in dark mode wh
 
 The selected-Project navigation exposes Overview, Deployments and Settings.
 `/projects/<public Project ID>/settings` contains only Database and reads
-`database_enabled` from the existing account-scoped Project query. Off/On use
-shared semantic status presentation. Enabling is permanent for beta, grants
-capability only, and leaves source changes to the assistant; a Live database is
-created only when a released revision actually uses it. No disable action or
-provider identifiers appear.
+`database_enabled` from the existing account-scoped Project query. The parent
+blocks initial loading, no-data failure and lost access before mounting the
+setting. The setting also handles missing observations as Loading/Unavailable.
+Successful observations use On/Off; a failed background read labels retained
+capability as Last observed: On/Off and blocks Enable until a successful read.
+Unknown enable outcomes use Unconfirmed and retain only the existing status check.
+Enabling and Checking have distinct pending labels. The bounded panel groups
+permanence, application-code responsibility and lazy Live storage as labelled
+facts before the primary action; those facts remain visible when enabled.
+Capability alone never confirms Live storage exists. Archived Projects remain
+read-only. No disable action or provider identifiers appear.
 
 The same-origin client calls only the exact BFF POST database/enable mapping.
 It validates empty input, checks dashboard origin, forwards only the session

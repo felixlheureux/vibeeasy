@@ -1,3 +1,8 @@
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { newId } from "@vibeeasy/contracts";
@@ -5,6 +10,8 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { App } from "@/app/app";
+import { AccountScopeProvider } from "@/lib/query/scope";
+import { ProjectDatabaseSettings } from "./components/database-settings";
 
 const project = {
   id: newId("project"),
@@ -77,9 +84,12 @@ it("enables once, blocks pending duplicates and replaces the action with authori
   await waitFor(() => expect(calls).toBe(1));
   expect(
     screen
-      .getByRole("button", { name: "Checking database…" })
+      .getByRole("button", { name: "Enabling database…" })
       .hasAttribute("disabled"),
   ).toBe(true);
+  expect(screen.getByText("Enabling…")).toBeTruthy();
+  await user.click(button);
+  expect(calls).toBe(1);
   release();
   await screen.findByText("On");
   await screen.findByText("Database enabled.");
@@ -132,6 +142,8 @@ it("requires inspection after failed recovery and permits retry only after an au
     await screen.findByRole("button", { name: "Enable database" }),
   );
   await screen.findByText(/Could not confirm database status/);
+  expect(screen.getByText("Unconfirmed")).toBeTruthy();
+  expect(screen.queryByText("Off", { exact: true })).toBeNull();
   expect(screen.queryByRole("button", { name: "Enable database" })).toBeNull();
   inspectionFails = false;
   await userEvent.click(
@@ -141,6 +153,225 @@ it("requires inspection after failed recovery and permits retry only after an au
   expect(screen.getByRole("button", { name: "Enable database" })).toBeTruthy();
   expect(calls).toBe(1);
   expect(reads).toBe(3);
+});
+
+it("recovers a failed inspection to On with a read only", async () => {
+  let writes = 0;
+  let fail = false;
+  server.use(
+    http.get(`/api/projects/${project.id}`, () =>
+      fail
+        ? HttpResponse.json({}, { status: 400 })
+        : HttpResponse.json({ ...project, database_enabled: enabled }),
+    ),
+    http.post(`/api/projects/${project.id}/database/enable`, () => {
+      writes++;
+      enabled = true;
+      fail = true;
+      return HttpResponse.error();
+    }),
+  );
+  open();
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Enable database" }),
+  );
+  await screen.findByText("Unconfirmed");
+  fail = false;
+  await userEvent.click(
+    screen.getByRole("button", { name: "Check database status" }),
+  );
+  await screen.findByText("On", { exact: true });
+  expect(writes).toBe(1);
+  expect(screen.queryByRole("button", { name: "Enable database" })).toBeNull();
+});
+
+it.each([false, true])(
+  "labels retained %s capability after a failed refresh and requires a fresh read",
+  async (initial) => {
+    enabled = initial;
+    let failed = false;
+    let writes = 0;
+    server.use(
+      http.get(`/api/projects/${project.id}`, () =>
+        failed
+          ? HttpResponse.json({}, { status: 400 })
+          : HttpResponse.json({ ...project, database_enabled: enabled }),
+      ),
+      http.post(`/api/projects/${project.id}/database/enable`, () => {
+        writes++;
+        return HttpResponse.json({ ...project, database_enabled: true });
+      }),
+    );
+    open();
+    await screen.findByText(initial ? "On" : "Off", { exact: true });
+    failed = true;
+    const refresh = screen.getByRole("button", { name: "Refresh Project" });
+    await userEvent.click(refresh);
+    await screen.findByText(`Last observed: ${initial ? "On" : "Off"}`);
+    expect(
+      screen.queryByText(initial ? "On" : "Off", { exact: true }),
+    ).toBeNull();
+    expect(
+      screen.getByText(/Showing the last observed capability/),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(refresh);
+    if (!initial) {
+      const enable = screen.getByRole("button", { name: "Enable database" });
+      expect(enable.hasAttribute("disabled")).toBe(true);
+      await userEvent.click(enable);
+    }
+    expect(writes).toBe(0);
+    failed = false;
+    await userEvent.click(
+      screen.getByRole("button", { name: "Try again", exact: true }),
+    );
+    await screen.findByText(initial ? "On" : "Off", { exact: true });
+    if (!initial)
+      expect(
+        screen
+          .getByRole("button", { name: "Enable database" })
+          .hasAttribute("disabled"),
+      ).toBe(false);
+  },
+);
+
+it("gates initial Project loading and failed reads before mounting the setting", async () => {
+  let settle = () => {};
+  let requested = false;
+  let fail = true;
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${project.id}`, async () => {
+      requested = true;
+      await pending;
+      return fail
+        ? HttpResponse.json({}, { status: 400 })
+        : HttpResponse.json(project);
+    }),
+  );
+  open();
+  try {
+    await waitFor(() => expect(requested).toBe(true));
+    expect(screen.getByText("Loading Project…")).toBeTruthy();
+    expect(screen.queryByText("Off", { exact: true })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Enable database" }),
+    ).toBeNull();
+    settle();
+    await screen.findByRole("alert");
+    expect(
+      screen.queryByRole("heading", { name: "Database", exact: true }),
+    ).toBeNull();
+    fail = false;
+    await userEvent.click(
+      screen.getByRole("button", { name: "Try again", exact: true }),
+    );
+    await screen.findByText("Off", { exact: true });
+  } finally {
+    settle();
+  }
+});
+
+it("never labels missing component data Off outside the parent gate", async () => {
+  let settle = () => {};
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.get(`/api/projects/${project.id}`, async () => {
+      await pending;
+      return HttpResponse.json({}, { status: 400 });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <AccountScopeProvider
+        value={{ accountScope: "a".repeat(64), isCurrent: () => true }}
+      >
+        <ProjectDatabaseSettings projectId={project.id} />
+      </AccountScopeProvider>
+    </QueryClientProvider>,
+  );
+  try {
+    expect(screen.getByText("Loading…", { exact: true })).toBeTruthy();
+    expect(screen.queryByText("Off", { exact: true })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Enable database" }),
+    ).toBeNull();
+    settle();
+    await screen.findByText("Unavailable", { exact: true });
+    expect(screen.queryByText("Off", { exact: true })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Enable database" }),
+    ).toBeNull();
+  } finally {
+    settle();
+    cleanup();
+    client.clear();
+  }
+});
+
+it("fences a late enable acknowledgement after account replacement", async () => {
+  let settle = () => {};
+  let received = false;
+  let newReads = 0;
+  let acknowledge = () => {};
+  const acknowledged = new Promise<void>((resolve) => {
+    acknowledge = resolve;
+  });
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  server.use(
+    http.post(`/api/projects/${project.id}/database/enable`, async () => {
+      received = true;
+      await pending;
+      acknowledge();
+      return HttpResponse.json({ ...project, database_enabled: true });
+    }),
+  );
+  open();
+  try {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Enable database" }),
+    );
+    await waitFor(() => expect(received).toBe(true));
+    server.use(
+      http.get("/api/identity", () =>
+        HttpResponse.json({
+          authenticated: true,
+          accountScope: "b".repeat(64),
+        }),
+      ),
+      http.get(`/api/projects/${project.id}`, () => {
+        newReads++;
+        return HttpResponse.json(project);
+      }),
+    );
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await waitFor(() => expect(newReads).toBeGreaterThan(0));
+    await screen.findByText("Off", { exact: true });
+    settle();
+    await acknowledged;
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("button", { name: "Enable database" })
+          .hasAttribute("disabled"),
+      ).toBe(false),
+    );
+    expect(screen.queryByText("Database enabled.")).toBeNull();
+    expect(screen.queryByText("On", { exact: true })).toBeNull();
+  } finally {
+    settle();
+    focusManager.setFocused(undefined);
+  }
 });
 
 it.each([400, 403])("shows safe inline failure for HTTP %s", async (status) => {
@@ -183,6 +414,44 @@ it("does not enable an archived Project", async () => {
     screen.getByText("Archived Projects cannot enable a database."),
   ).toBeTruthy();
 });
+
+it("keeps an archived enabled capability read-only without implying Live storage", async () => {
+  server.use(
+    http.get(`/api/projects/${project.id}`, () =>
+      HttpResponse.json({
+        ...project,
+        database_enabled: true,
+        archived_at: project.created_at,
+      }),
+    ),
+  );
+  open();
+  await screen.findByText("On", { exact: true });
+  expect(screen.getByText(/archived Projects are read-only/)).toBeTruthy();
+  expect(
+    screen.getByText(/Capability alone does not confirm Live storage exists/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /database/i })).toBeNull();
+});
+
+it.each([403, 404])(
+  "gates an unavailable Project HTTP %s without mounting Database",
+  async (status) => {
+    server.use(
+      http.get(`/api/projects/${project.id}`, () =>
+        HttpResponse.json({}, { status }),
+      ),
+    );
+    open();
+    await screen.findByRole("alert");
+    expect(screen.getByText(/This Project is unavailable/)).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", { name: "Database", exact: true }),
+    ).toBeNull();
+    expect(screen.queryByText("Off", { exact: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: /database/i })).toBeNull();
+  },
+);
 
 it("inspects an invalid cross-Project acknowledgement instead of trusting it", async () => {
   let reads = 0;
