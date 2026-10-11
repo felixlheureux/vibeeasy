@@ -33,7 +33,10 @@ function problem(
     | "auth.outcome_unknown"
     | "request.validation_failed"
     | "workspace.not_found"
-    | "project.archived",
+    | "project.archived"
+    | "source.checkpoint_not_available"
+    | "source.archive_too_large"
+    | "source.unavailable",
 ): Response {
   const definition = errors[code];
   return Response.json(
@@ -194,6 +197,79 @@ export async function handleControlPanel(
   if (incoming.origin !== dashboard.origin)
     return new Response("Not Found", { status: 404 });
   const operation = incoming.pathname.slice("/api/".length);
+  const archiveMatch = /^\/api\/projects\/([^/]+)\/source-archive$/.exec(
+    incoming.pathname,
+  );
+  if (archiveMatch && request.method === "GET") {
+    const archiveProblem = (code: Parameters<typeof problem>[0]) => {
+      const response = problem(code);
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    };
+    if (request.headers.has("Authorization") || !request.headers.get("Cookie"))
+      return archiveProblem("auth.required");
+    const origin = request.headers.get("Origin");
+    const site = request.headers.get("Sec-Fetch-Site");
+    if (
+      (origin !== null && origin !== dashboard.origin) ||
+      (origin === null
+        ? site !== "same-origin"
+        : ![null, "same-origin", "none"].includes(site))
+    )
+      return archiveProblem("auth.insufficient_scope");
+    try {
+      parseProjectId(archiveMatch[1] ?? "");
+    } catch {
+      return archiveProblem("request.validation_failed");
+    }
+    if (incoming.search) return archiveProblem("request.validation_failed");
+    try {
+      const result = await env.PLATFORM.fetch(
+        upstreamRequest(
+          env,
+          `/v1/control-panel/projects/${archiveMatch[1]}/source-archive`,
+          {
+            headers: {
+              Cookie: request.headers.get("Cookie") ?? "",
+              Accept: "application/octet-stream",
+            },
+            signal: request.signal,
+          },
+        ),
+      );
+      if (result.status !== 200) {
+        await result.body?.cancel();
+        return archiveProblem(
+          result.status === 401
+            ? "auth.required"
+            : result.status === 403 || result.status === 404
+              ? "auth.insufficient_scope"
+              : result.status === 409
+                ? "source.checkpoint_not_available"
+                : result.status === 413
+                  ? "source.archive_too_large"
+                  : "source.unavailable",
+        );
+      }
+      const headers = new Headers({
+        ...noStore,
+        "Cache-Control": "private, no-store",
+      });
+      for (const name of [
+        "Content-Type",
+        "Content-Length",
+        "X-VibeEasy-Source-Size",
+        "X-VibeEasy-Source-SHA256",
+        "X-VibeEasy-Source-Commit",
+      ]) {
+        const value = result.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      return new Response(result.body, { headers });
+    } catch {
+      return archiveProblem("source.unavailable");
+    }
+  }
   if (
     [
       "sign-in",

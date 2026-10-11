@@ -22,6 +22,7 @@ import { reviewDashboardUx } from "./dashboard-ux-acceptance.js";
 import { reviewFirstProjectExperience } from "./first-project-experience.js";
 import { reviewProjectDatabaseSettings } from "./project-database-settings.js";
 import { reviewProjectDestination } from "./project-destination.js";
+import { reviewSourceDownload } from "./source-download.js";
 import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
 import { reviewWorkingAppHmr } from "./working-app-hmr.js";
 
@@ -1082,7 +1083,12 @@ try {
     throw new Error(
       "Local session cookie crossed into the cloud-backed loopback host",
     );
-  if (process.argv.includes("--first-project-experience")) {
+  if (process.argv.includes("--source-download")) {
+    await reviewSourceDownload(page, dashboardUrl, databaseUrl, (id) =>
+      ownedProjectIds.push(id),
+    );
+    await context.close();
+  } else if (process.argv.includes("--first-project-experience")) {
     await reviewFirstProjectExperience(
       page,
       dashboardUrl,

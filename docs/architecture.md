@@ -203,8 +203,9 @@ This read owns no mutation lease and causes no activity, compute, checkpoint or
 release effects. There is no general REST alias or MCP export tool.
 
 The response is `application/octet-stream`, `private, no-store` and `nosniff`,
-with recorded compressed `Content-Length` and lowercase hexadecimal
-`X-VibeEasy-Source-SHA256`; it has no Content-Encoding, object keys or provider IDs.
+with recorded compressed `X-VibeEasy-Source-Size`, lowercase hexadecimal
+`X-VibeEasy-Source-SHA256` and the selected checkpoint `X-VibeEasy-Source-Commit`.
+`Content-Length` is optional HTTP framing (generic Workers streams may omit it); it has no Content-Encoding, object keys or provider IDs.
 Recorded format and R2 size are checked before response; byte counting limits the
 stream to the exact size without buffering it. Client abort/cancel settles the
 owned R2 reader and never deletes the shared object. Received-byte checksum and

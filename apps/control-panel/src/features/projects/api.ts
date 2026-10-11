@@ -12,9 +12,45 @@ import {
 import {
   ContractFailure,
   getJson,
+  getStream,
   MutationOutcomeUnknown,
   postJson,
 } from "@/lib/api/client";
+import { checkpointArchiveToZip } from "./source-download/archive";
+import { validateArchiveMetadata } from "./source-download/errors";
+
+export async function downloadProjectSource(
+  projectId: string,
+  signal: AbortSignal,
+) {
+  const response = await getStream(
+    `/api/projects/${asProjectId(projectId)}/source-archive`,
+    signal,
+  );
+  try {
+    const length = response.headers.get("X-VibeEasy-Source-Size") ?? "";
+    const metadata = {
+      size: /^\d+$/.test(length) ? Number(length) : NaN,
+      sha256: response.headers.get("X-VibeEasy-Source-SHA256") ?? "",
+    };
+    validateArchiveMetadata(metadata);
+    const framedLength = response.headers.get("Content-Length");
+    if (framedLength !== null && framedLength !== length)
+      throw new ContractFailure();
+    const commit = response.headers.get("X-VibeEasy-Source-Commit") ?? "";
+    if (
+      !/^[a-f0-9]{40}$/.test(commit) ||
+      response.headers.get("Content-Type") !== "application/octet-stream" ||
+      !response.body
+    )
+      throw new ContractFailure();
+    const blob = await checkpointArchiveToZip(response.body, metadata, signal);
+    return { blob, commit };
+  } catch (error) {
+    await response.body?.cancel().catch(() => {});
+    throw error;
+  }
+}
 
 export function readProjects(
   query: string,

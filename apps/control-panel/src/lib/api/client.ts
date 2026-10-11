@@ -135,6 +135,15 @@ export async function getJson<T>(
   return validatedJson(await exchange(path, {}, signal), schema, signal);
 }
 
+/** Private binary reads share the same credential/error/cancellation boundary. */
+export function getStream(path: string, signal: AbortSignal) {
+  return exchange(
+    path,
+    { headers: { Accept: "application/octet-stream" } },
+    signal,
+  );
+}
+
 /** Feature API modules select canonical input and output schemas. */
 export async function postJson<I, O>(
   path: string,

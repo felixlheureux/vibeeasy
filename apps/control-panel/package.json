@@ -11,6 +11,7 @@
     "test": "vitest run --config vitest.config.ts",
     "dev:design-system": "vite --config design-reference/vite.config.ts",
     "test:design-system": "node --import tsx scripts/design-reference-browser.ts",
+    "test:source-download-ui": "node --import tsx scripts/source-download-ui-browser.ts",
     "test:source-download": "node --import tsx scripts/source-download-browser.ts",
     "test:human-auth": "node --import tsx scripts/human-auth-browser.ts"
   },

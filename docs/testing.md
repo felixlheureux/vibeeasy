@@ -1684,3 +1684,32 @@ Blob URL. The browser, contexts, CDP sampling, listener and temporary build/arch
 files settle in finally. The fixture is outside product entries and is never a
 hidden deployed route. This command is explicit rather than cloud/provider proof;
 Task 392 owns actual hosted R2→human dashboard→ZIP acceptance.
+
+
+## Dashboard source download proof
+
+Focused header/BFF/transport tests cover absence/legacy-unknown/archived metadata,
+private credential and Origin/Sec-Fetch admission, header allowlists, safe errors,
+bounded metadata validation before conversion, pending duplicates, cancellation
+and late account/route results. Existing codec tests own archive fidelity and
+malicious content; the button tests substitute only converter invocation/save.
+With `dev:local` running, `test:dashboard:local --source-download` uses ordinary
+human login, dashboard creation, PostgreSQL ledger/services and exact local R2
+objects containing the retained genuine synthetic native backup. This fixture
+registers/finalizes metadata and does not capture a new Sandbox checkpoint.
+Actual browser ZIP events and Python extraction establish BFF→codec→save behavior
+at desktop/phone/reflow widths; exact R2 deletion precedes existing owned
+Project/identity teardown. Task 392 owns hosted R2 and cold-source acceptance.
+
+After the normal dashboard build, `corepack pnpm --filter @vibeeasy/control-panel
+test:source-download-ui` serves actual emitted product assets under the canonical
+asset CSP. Chromium/Firefox synthetic HTTP fixtures exercise saved ZIP extraction,
+light/dark desktop/phone/reflow, archived/absence/unknown metadata and
+integrity/size/authorization failures, cancellation and route teardown. This is
+compiled browser behavior proof; the fixtures do not establish backend
+authorization or hosted R2. Contexts/listener and temporary ZIPs settle in finally.
+The compiled browser command also accepts `--firefox-ws=ws://127.0.0.1:<port>/`
+for an independently owned same-version Playwright server when host Firefox cannot
+start. It validates the loopback endpoint and exposes only client loopback networking;
+default execution still launches both native browsers and fails on unavailable
+prerequisites. The endpoint's container/process owner must settle it separately.

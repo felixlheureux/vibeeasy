@@ -373,8 +373,13 @@ it.each(["minimal", "extra-fields"])(
     expect(document.querySelector(`a[href="${url}"]`)).toBeNull();
     expect(store).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toMatch(
-      /private-signed-capability|hidden-workspace-id|Preview|Development|Production|Checkpoint|HMR/,
+      /private-signed-capability|hidden-workspace-id/,
     );
+    // Source download now owns checkpoint wording in the Project header;
+    // Working still exposes neither provider details nor operational controls.
+    expect(
+      screen.getByRole("region", { name: "Working", exact: true }).textContent,
+    ).not.toMatch(/Preview|Development|Production|Checkpoint|HMR/);
     expect(
       within(
         screen.getByRole("region", { name: "Working", exact: true }),

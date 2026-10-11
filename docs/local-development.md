@@ -728,3 +728,9 @@ Its explicit `test:design-system` command additionally serves compiled dashboard
 assets on a temporary owned loopback listener to verify shell navigation and
 iframe/Form/account lifetime with HTTP fixtures. It does not need local Auth,
 PostgreSQL or provider startup; normal dashboard/Auth outputs must already exist.
+
+
+Dashboard development eagerly optimizes the pinned source-download Worker codecs.
+Vite otherwise discovers these imports on the first download and reloads the page,
+which correctly aborts the private attempt. This affects local dependency discovery
+only; production uses the normal same-origin compiled Worker and unchanged CSP.

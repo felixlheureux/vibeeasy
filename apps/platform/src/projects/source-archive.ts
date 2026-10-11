@@ -45,6 +45,7 @@ export class ProjectSourceArchiveService {
       body,
       size: checkpoint.record.size,
       sha256: checkpoint.record.sha256,
+      commitSha: checkpoint.commitSha,
     };
   }
 }

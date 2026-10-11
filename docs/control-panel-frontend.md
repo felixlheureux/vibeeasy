@@ -625,7 +625,28 @@ before allocating or reading, checks actual length, transfers the bounded buffer
 to one same-origin Vite Worker, and returns only a completed ZIP Blob. It does not
 fetch, retry, create URLs, persist source or mutate a Project. Account/Project
 teardown must abort this operation; the eventual save action owns its Blob URL.
-The human BFF/header action is separate queued work, not implemented by this codec.
+The Project header exposes **Download source code** beside Refresh Project.
+Only `checkpoint_available: true` enables it; false explains checkpointing and
+omission remains unknown. Archived owned Projects can download. The helper makes
+unsaved-source exclusion explicit. This fieldless read owns one local cancellable
+attempt outside Query/Form/storage. Account/Project/pathname replacement aborts
+transfer/conversion and discards late results; Cancel remains explicit. Errors
+use fixed source-conversion or canonical authorization/availability messages,
+and expired sessions use the existing identity recheck.
+
+The exact `/api/projects/:projectId/source-archive` BFF mapping validates canonical
+IDs, query absence and same-origin read framing. Cookie is required; any
+Authorization header is rejected. Only Cookie/Accept reach Platform, which
+independently verifies the human session and Project ownership. Successful bytes
+pass through without collecting the archive in Worker memory; only type, length,
+SHA and the selected checkpoint commit survive, with private/no-store/nosniff.
+Upstream error bodies/cookies/provider headers are discarded and replaced by
+bounded canonical problems. The client validates metadata before allocation and
+uses the existing verified converter. A completed ZIP gets a portable Project
+basename and twelve-character source commit from that exact response. The save
+owner releases its Blob URL after the download task starts or during teardown;
+no ZIP/source enters private Query cache or persistent storage. Download never
+creates a checkpoint, wakes compute, edits source or releases production.
 
 The Worker verifies compressed SHA before decoding. Pinned `fzstd` 0.1.1,
 `it-tar` 6.0.6 and `@zip.js/zip.js` 2.23.0 run without CDN, native zstd assumptions,

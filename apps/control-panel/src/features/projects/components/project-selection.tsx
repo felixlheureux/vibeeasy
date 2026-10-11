@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import type { ProjectResource } from "@vibeeasy/contracts";
 import { RefreshCwIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
@@ -12,6 +12,7 @@ import { useAccountScope } from "@/lib/query/scope";
 import { projectQuery } from "../queries";
 import { projectLifecycleStates } from "../status";
 import { ReadError } from "./read-error";
+import { SourceDownload } from "./source-download";
 
 const SelectedProject = createContext<ProjectResource | null>(null);
 
@@ -29,6 +30,7 @@ export function ProjectSelection({
   children: ReactNode;
 }) {
   const scope = useAccountScope();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const handoff = useProjectHandoff().read(projectId);
   const result = useQuery(projectQuery(scope.accountScope, projectId));
   const errorStatus =
@@ -75,15 +77,21 @@ export function ProjectSelection({
                   {result.data.slug}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                type="button"
-                disabled={result.isFetching}
-                onClick={() => void result.refetch()}
-              >
-                <RefreshCwIcon aria-hidden="true" />
-                Refresh Project
-              </Button>
+              <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto">
+                <Button
+                  variant="ghost"
+                  type="button"
+                  disabled={result.isFetching}
+                  onClick={() => void result.refetch()}
+                >
+                  <RefreshCwIcon aria-hidden="true" />
+                  Refresh Project
+                </Button>
+                <SourceDownload
+                  key={`${scope.accountScope}:${projectId}:${pathname}`}
+                  project={result.data}
+                />
+              </div>
             </div>
             <p className="text-sm text-muted-foreground">
               Build with your agent. Working is private; Live is public.

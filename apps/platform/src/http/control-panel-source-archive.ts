@@ -31,7 +31,9 @@ export function createControlPanelSourceArchive() {
       headers: {
         "Content-Type": "application/octet-stream",
         "Content-Length": String(archive.size),
+        "X-VibeEasy-Source-Size": String(archive.size),
         "X-VibeEasy-Source-SHA256": archive.sha256,
+        "X-VibeEasy-Source-Commit": archive.commitSha,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

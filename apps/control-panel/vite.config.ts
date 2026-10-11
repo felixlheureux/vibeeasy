@@ -65,6 +65,11 @@ export default defineConfig(({ command }) => {
           },
         }
       : {}),
+    // Worker-only codecs are discovered on click otherwise, causing a dev-page
+    // reload that tears down the user's first private download.
+    optimizeDeps: {
+      include: ["@zip.js/zip.js/lib/zip-core.js", "fzstd", "it-tar"],
+    },
     plugins: [
       {
         name: "exclude-offline-design-reference",

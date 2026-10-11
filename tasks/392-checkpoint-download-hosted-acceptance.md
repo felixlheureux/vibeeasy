@@ -11,7 +11,7 @@ One acceptance/audit outcome: real hosted current-checkpoint R2 stream → clien
 
 ## Engineering-quality gate
 
-**Authoritative path:** Real human Better Auth dashboard session → exact same-origin BFF → Platform human-only authorized current **ready** development checkpoint pointer/backup row (PostgreSQL) → private R2 original `tar+zstd/1` bytes and SHA → browser validated/decompressed TAR → source-only ZIP. Compare ZIP independently with exact committed Git source SHA, not with the converter's own interpretation.
+**Authoritative path:** Real human Better Auth dashboard session → exact same-origin BFF → Platform human-only authorized current **ready** development checkpoint pointer/backup row (PostgreSQL) → private R2 original `tar+zstd/1` bytes, recorded X-VibeEasy-Source-Size/SHA and exact commit → browser validated/decompressed TAR → source-only ZIP. Compare ZIP independently with exact committed Git source SHA, not with the converter's own interpretation.
 
 **State/retry/concurrency:** No checkpoint = unavailable; after a ready checkpoint A, dirty unsaved B must not enter ZIP; when C finalizes, next download C. A request pins one immutable source even across concurrent finalization. Cold/retired Sandbox doesn't wake. Incomplete/unknown staged checkpoint cannot supersede ready pointer; invalid/corrupt source has no fallback. Download is read-only without checkpoint, activity or release.
 

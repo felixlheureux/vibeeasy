@@ -1053,3 +1053,110 @@ describe("dashboard creation catalog BFF", () => {
     expect(await result.text()).not.toContain("private provider failure");
   });
 });
+
+describe("private source archive BFF", () => {
+  const id = newId("project");
+  const path = `/api/projects/${id}/source-archive`;
+  it("streams only safe archive headers and cookie, forwarding cancellation", async () => {
+    const cancelled = vi.fn();
+    const { env, fetch } = environment((request) => {
+      expect(new URL(request.url).pathname).toBe(
+        `/v1/control-panel/projects/${id}/source-archive`,
+      );
+      const names: string[] = [];
+      request.headers.forEach((_value, name) => {
+        names.push(name);
+      });
+      expect(names.sort()).toEqual(["accept", "cookie"]);
+      return new Response(new ReadableStream({ cancel: cancelled }), {
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Length": "20",
+          "X-VibeEasy-Source-Size": "20",
+          "X-VibeEasy-Source-SHA256": "a".repeat(64),
+          "X-VibeEasy-Source-Commit": "b".repeat(40),
+          "Set-Cookie": "secret=value",
+          ETag: "provider-key",
+          "Content-Encoding": "zstd",
+          Location: "https://private.invalid",
+        },
+      });
+    });
+    const controller = new AbortController();
+    const result = await handleControlPanel(
+      new Request(`${dashboard}${path}`, {
+        headers: { Cookie: "valid", "Sec-Fetch-Site": "same-origin" },
+        signal: controller.signal,
+      }),
+      env,
+    );
+    expect(result.status).toBe(200);
+    expect(result.headers.get("Cache-Control")).toBe("private, no-store");
+    const names: string[] = [];
+    result.headers.forEach((_value, name) => {
+      names.push(name);
+    });
+    expect(names.sort()).toEqual([
+      "cache-control",
+      "content-length",
+      "content-type",
+      "x-content-type-options",
+      "x-vibeeasy-source-commit",
+      "x-vibeeasy-source-sha256",
+      "x-vibeeasy-source-size",
+    ]);
+    controller.abort();
+    expect(fetch.mock.calls[0]?.[0].signal.aborted).toBe(true);
+    await result.body?.cancel();
+    expect(cancelled).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    { Authorization: "Bearer token" },
+    { Cookie: "valid", Authorization: "Bearer token", Origin: dashboard },
+    { Cookie: "valid", Origin: "https://foreign.invalid" },
+    { Cookie: "valid", "Sec-Fetch-Site": "cross-site" },
+    { Cookie: "valid" },
+  ])("rejects unsafe credentials/framing %j", async (headers) => {
+    const { env, fetch } = environment(() => new Response("secret"));
+    const result = await handleControlPanel(
+      new Request(`${dashboard}${path}`, { headers }),
+      env,
+    );
+    expect([401, 403]).toContain(result.status);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+  it.each([401, 403, 404, 409, 413, 500, 302])(
+    "replaces upstream %s with safe bounded errors",
+    async (status) => {
+      const { env } = environment(
+        () => new Response("private provider details", { status }),
+      );
+      const result = await handleControlPanel(
+        new Request(`${dashboard}${path}`, {
+          headers: { Cookie: "valid", Origin: dashboard },
+        }),
+        env,
+      );
+      expect(result.ok).toBe(false);
+      expect(await result.text()).not.toContain("private provider details");
+    },
+  );
+  it.each([`/api/projects/prj_bad/source-archive`, `${path}?key=private`])(
+    "rejects invalid selector/query %s",
+    async (invalid) => {
+      const { env, fetch } = environment(() => new Response("secret"));
+      expect(
+        (
+          await handleControlPanel(
+            new Request(`${dashboard}${invalid}`, {
+              headers: { Cookie: "valid", Origin: dashboard },
+            }),
+            env,
+          )
+        ).status,
+      ).toBe(400);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+});

@@ -107,7 +107,7 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
       template: "basic",
     });
   }
-  async function stage(id: string, size = 4) {
+  async function stage(id: string, size = 4, commitSha = "b".repeat(40)) {
     const operationId = newUuidV7();
     const record = {
       id: crypto.randomUUID(),
@@ -119,7 +119,7 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     await new DevelopmentSourceBackupService(db).register(
       parseProjectId(id),
       operationId,
-      "b".repeat(40),
+      commitSha,
       record,
     );
     const checkpoint = await new DevelopmentCheckpointLedger(db).stage(
@@ -181,7 +181,7 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     const p = await project();
     const first = await stage(p.id);
     await finalize(p.id, first.checkpoint.id);
-    const next = await stage(p.id);
+    const next = await stage(p.id, 4, "c".repeat(40));
     const before = await db.query.projects.findFirst({
       where: eq(schema.projects.id, parseProjectId(p.id)),
     });
@@ -192,8 +192,12 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     );
     await finalize(p.id, next.checkpoint.id);
     expect(response.headers.get("Content-Length")).toBe("4");
+    expect(response.headers.get("X-VibeEasy-Source-Size")).toBe("4");
     expect(response.headers.get("X-VibeEasy-Source-SHA256")).toBe(
       first.record.sha256,
+    );
+    expect(response.headers.get("X-VibeEasy-Source-Commit")).toBe(
+      "b".repeat(40),
     );
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
@@ -211,7 +215,11 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     expect(after?.lastActivityAt).toEqual(before?.lastActivityAt);
     expect((await projects.get(actor, p.id)).checkpoint_available).toBe(true);
     await projects.archive(actor, p.id);
-    expect(await (await request(p.id)).text()).toBe("data");
+    const archived = await request(p.id);
+    expect(archived.headers.get("X-VibeEasy-Source-Commit")).toBe(
+      "c".repeat(40),
+    );
+    expect(await archived.text()).toBe("data");
     expect(get).toHaveBeenLastCalledWith(
       `development-source/v1/${next.record.id}.tar.zst`,
     );
