@@ -1624,6 +1624,10 @@ and PostgreSQL cleanup. Failed/unknown requests are not automatically repeated.
 Loopback HTTP fixture tests prove this framing/lifetime, not real authorization.
 Machine browser tests use private browser tools and assert safe readiness plus
 nondisclosure in discovery, MCP text/structured and ordinary REST responses.
+The layered workspace-readiness journey also checks a healthy HTTP preview with
+no recorded browser session: MCP and ordinary session REST return the canonical
+no-session error without acquisition or changing preview readiness. Actual HTTP
+rejection and subsequent rendered inspection/JPEG assertions remain in that journey.
 
 `tests/cloud/preview-private-boundary.cloud.test.ts` selects the actual human
 iframe/HMR, cold non-waking mint, revoked session and account-switch boundary

@@ -1,5 +1,9 @@
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
-import { parseId, WorkspaceStateSchema } from "@vibeeasy/contracts";
+import {
+  ProblemDetailsSchema,
+  parseId,
+  WorkspaceStateSchema,
+} from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
@@ -98,6 +102,32 @@ describe("real-cloud layered workspace readiness", () => {
           WorkspaceStateSchema.parse(
             await client.callTool("workspace.status", selection),
           );
+        expect(await observe()).toEqual({
+          workspace: { status: "ready" },
+          development_process: { status: "running" },
+          preview: { status: "available", reason: "none" },
+        });
+        // A reachable preview does not establish a recorded Browser Run session.
+        // Verify the coordinated error-catalog cutover without acquiring one.
+        await expect(
+          client.callToolResult("browser.inspect", selection),
+        ).rejects.toThrow(
+          /MCP tool browser.inspect reported an error:.*browser\.session_not_found/,
+        );
+        const missingSession = await fetch(
+          new URL(
+            `/v1/projects/${projectId}/browser/inspect`,
+            config.platformUrl,
+          ),
+          { headers: { Cookie: oauth.identity().sessionCookie } },
+        );
+        expect(missingSession.status).toBe(409);
+        const missingSessionError = ProblemDetailsSchema.parse(
+          await missingSession.json(),
+        );
+        expect(missingSessionError.code).toBe("browser.session_not_found");
+        expect(missingSessionError.retry).toBe("after_user_action");
+        expect(missingSessionError.detail.includes("browser.open")).toBe(true);
         expect(await observe()).toEqual({
           workspace: { status: "ready" },
           development_process: { status: "running" },

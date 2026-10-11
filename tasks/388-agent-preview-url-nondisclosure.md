@@ -1,6 +1,6 @@
 # Task 388 — Keep Working Preview URLs out of Agent-Facing Results
 
-**Status:** Complete — local implementation scope after required size split, 2026-10-11. Complete policy deployed to development by Task 393; full hosted machine acceptance remains pending on its recorded lease-admission failure.
+**Status:** Complete — local implementation scope after required size split, 2026-10-11. Complete policy and selected hosted proof accepted in Task 393 after the Task-384 lease repair and final integrated development cutover; historical failures remain below.
 **Priority:** P0 — human-only Working preview, agent-only internal browser verification.
 **Depends on:** [387 — Dashboard-only preview capability issuance](387-dashboard-only-preview-capability-issuance.md).
 **Successor:** [393 — Preview consumer migration and hosted proof](393-preview-consumer-migration-and-hosted-proof.md), then [383 — Hosted Browser Run proof](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37. **Do not publish a partial "fixed" migration before this task's complete acceptance.**
@@ -133,12 +133,12 @@ Update active `docs/agent-interface.md`, `docs/architecture.md`/`docs/control-pa
 
 ## Original full-policy acceptance ledger — hosted proof retained in Task 393
 
-- [ ] No signed `preview_url` or absolute Project-preview origin appears in any agent MCP text/structured result, ordinary REST ensure/browser response or advertised tool instruction.
+- [x] No signed `preview_url` or absolute Project-preview origin appears in any agent MCP text/structured result, ordinary REST ensure/browser response or advertised tool instruction.
 - [x] Direct general REST minting is human-cookie-only per 387; no OAuth bearer/mixed/auth bypass, and dashboard still gets one fresh warm-only capability.
-- [ ] `browser.open/inspect/interact/screenshot` still verify real Working app with private navigation, retained exact-host/Project/session/lease safety and no public URL.
+- [x] `browser.open/inspect/interact/screenshot` still verify real Working app with private navigation, retained exact-host/Project/session/lease safety and no public URL.
 - [x] Human Working iframe, cross-origin CSP/cookies, account switch, HMR and no-store/no-visible-link protections pass actual browser/backend and selected development-hosted tests.
-- [ ] Only confirmed current Live URL from `production.inspect` is offered by agents; no pending/candidate/preview URL substitution.
-- [ ] Relevant previous cloud test consumers are migrated without dropped assertions, fresh deterministic gate and scoped cloud proof completed with exact resource cleanup and no debug residue.
+- [x] Only confirmed current Live URL from `production.inspect` is offered by agents; no pending/candidate/preview URL substitution.
+- [x] Relevant previous cloud test consumers are migrated without dropped assertions, fresh deterministic gate and scoped cloud proof completed with exact resource cleanup and no debug residue.
 
 ## Stop condition / non-goals
 
@@ -273,3 +273,17 @@ warm-only/cold rejection, no visible links, revoked/foreign authority and accoun
 switch. Both runs completed exact owned teardown. Only the two demonstrated
 hosted policy rows above are marked; no full-policy completion or Task-383 proof
 is claimed. Existing local production URL tests remain unchanged.
+
+## Final Task-393 integrated policy closure — 2026-10-11
+
+All original policy ledger rows are now satisfied. Auth/Platform serving release
+`0cea12436a9e247a0e39c27eded3e90e272e3000`, contract 1, verified at each
+selected hosted preflight. Full retained machine, real human private boundary,
+two-Project HTTP/WebSocket/HMR and layered readiness journeys passed with exact
+owned teardown. The catalog cutover proves no-session MCP/ordinary REST behavior
+while HTTP remains ready; actual preview rejection and rendered/JPEG proof remain.
+Fresh corrected-candidate gate passed 32/32, zero cached, 3m12.955s. Confirmed
+Live projection has deterministic PostgreSQL/dashboard proof and hosted null-Live
+proof; no production release suite or all-thirteen-cloud-families pass is claimed.
+See [393](393-preview-consumer-migration-and-hosted-proof.md) for publication
+receipts, first parser-framing failure/correction, cleanup and retained history.

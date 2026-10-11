@@ -1,11 +1,11 @@
 # Task 393 — Migrate Preview Consumers and Prove the Hosted Private Boundary
 
-**Status:** Pending integrated closure — 2026-10-11. Consumer migration and development rollout implemented; hosted human proof passed, unchanged full machine loop now passed after Task 384’s lease-clock repair. Resume final closure after 385–386 per queue direction.
+**Status:** Complete — 2026-10-11. Integrated matching development cutover, four selected hosted journeys, fresh deterministic acceptance and owned cleanup passed. Earlier failed evidence remains below.
 **Priority:** P0 — complete the human-only Working policy before browser reliability work.
 **Depends on:** [387](387-dashboard-only-preview-capability-issuance.md) and [388](388-agent-preview-url-nondisclosure.md).
-**Queue direction — 2026-10-11:** Human instruction prioritizes the hosted browser reliability/source-recovery section (383 → 384 → 385 → 386) next. Resume this task’s pending machine acceptance afterward. This supersedes earlier queue-blocking instructions, without marking failed acceptance complete.
+**Historical queue direction — 2026-10-11:** Human instruction prioritized the hosted browser reliability/source-recovery section (383 → 384 → 385 → 386), then resumed this task. That sequence and integrated closure are complete; failed evidence remains preserved.
 
-**Successor (original sequence):** [383](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37.
+**Next executable:** [389](389-checkpoint-archive-stream-endpoint.md). The original successor sequence 383–386 is complete; its historical evidence remains preserved.
 
 ## Task-size gate
 
@@ -75,15 +75,15 @@ leave failed acceptance pending. HEAD success alone is not browser proof.
 ## Acceptance
 
 - [x] All old consumers migrate; no compatibility leak or dropped retained assertions.
-- [ ] Agent ensure/browser text, structured, ordinary REST and discovery omit issued
+- [x] Agent ensure/browser text, structured, ordinary REST and discovery omit issued
   preview URLs/origins; public readiness remains truthful.
 - [x] Valid scoped bearer and mixed mint requests fail; authorized dashboard human
   gets one fresh warm-only capability; expired/revoked/foreign Project fails.
-- [ ] Real browser tools navigate privately with existing session/guardrail/quota
+- [x] Real browser tools navigate privately with existing session/guardrail/quota
   behavior; dashboard iframe/CSP/cookie isolation/account switch and HMR pass.
-- [ ] Confirmed current Live alone remains shareable; queued/candidate states do not
+- [x] Confirmed current Live alone remains shareable; queued/candidate states do not
   supply substitutes.
-- [ ] Matching development rollout, selected hosted proof, fresh deterministic gate
+- [x] Matching development rollout, selected hosted proof, fresh deterministic gate
   and exact owned cleanup recorded; debug residues removed or explicitly retained.
 
 Missing prerequisites/failed provider proof are pending, never passes. Do not use
@@ -334,3 +334,89 @@ and JPEG/event bounds assertions. Platform version
 Fresh deterministic gate passed 32/32 tasks, zero cached. Preserve the earlier
 failures above; this removes the recorded lease-admission blocker, without
 executing Task 393 final integrated closure or changing its queued order.
+
+## Resumed integrated closure — 2026-10-11
+
+Human instruction explicitly resumes 393 after completed 383–386. Initial working tree contains only the preserved Task-386 evidence/index changes. Candidate HEAD `0cea12436a9e247a0e39c27eded3e90e272e3000` includes committed Task-385 catalog/discovery changes; no product or runtime configuration repair is planned. Docs impact: task/queue execution evidence; testing.md will describe the added hosted no-session assertion.
+
+Authoritative path and state remain unchanged: Cookie-only dashboard BFF mint; private admitted IDE/browser startup; canonical parsed MCP/REST readiness/observations; ProjectCoordinator session/quota/generation authority; PostgreSQL authorization. No signed capability/provider/source data is promoted to control state or printed. Reconciliation and owned teardown retain inspect-first semantics.
+
+Research rechecked current official Browser binding, guardrails, Sandbox previews and Browser Run changelog against pinned Sandbox 1.0.0, Cloudflare Playwright 1.3.6, root Playwright 1.63.0 and Wrangler 4.147.0. No upstream API, timeout, guardrail or dependency changes. Fresh MCP connections refresh discovery; older cached strict error consumers must refresh contracts.
+
+Smallest added serving assertion: existing `workspace-readiness.cloud.test.ts` observes a ready HTTP preview before any browser acquisition, then requires `browser.session_not_found` from MCP and ordinary Cookie-authorized REST (409 / after_user_action / browser.open guidance). A following read verifies HTTP readiness remains unchanged. This proves Task 385’s coordinated catalog cutover without manufacturing a provider outage or weakening the existing actual-HEAD-rejection/open/rendered-inspection/JPEG checks.
+
+Verification question: does the final consumer/closure candidate preserve all deterministic owners before coordinated development publication? New evidence is the existing 383–385 local/cloud proof and 386’s settled exact owned resources; new diff adds only the narrow hosted assertion and evidence. Run focused fixture/contracts/browser tests and tooling types, then required fresh uncached `corepack pnpm check`. Target: local repository/Testcontainers/workerd; no provider secrets in the ordinary gate. Existing fixture finally blocks own cleanup; private logs stay under `/private/tmp` and are removed after bounded results are retained.
+
+After the gate passes, use the existing full `corepack pnpm deploy:development` launcher for the coordinated current catalog/discovery cutover, then verify actual Auth/Platform release and contract with explicit cloud preflight. No production, schema migration, human Project reset or provider outage injection. Existing development rollout is task-authorized. Cost: existing Worker deployments and bounded disposable Project Sandbox/Browser Run sessions. Run retained browser-loop, preview-private-boundary, preview-hmr and layered workspace-readiness files serially on the matching serving revision. Local checks cannot prove hosted CDP/private navigation/cookies/sockets/catalog framing. Omit unrelated gameplay/production/repeated-recovery journeys; their original acceptance remains unchanged. Settle every selected world before another dependent run; inspect unknown effects instead of replaying.
+
+Pre-publication validation passed: tooling types; focused dashboard fixture/config/preflight 17/17; browser/error/modern+legacy MCP 93/93; shared contracts 60/60. Fresh `corepack pnpm check` passed 32/32 tasks, zero cached, 3m13.706s. No clocks, retries, provider configuration or product implementation changed. Coordinated development publication and final hosted proof follow below.
+
+Coordinated development deployment completed successfully. Auth version
+`8e52905e-deb1-4773-919d-8c5d43fb178c`; Platform
+`690f0fe1-3a79-4c7c-bfbb-7a8dd66e2170`; Dispatch
+`221103b5-b576-4dd0-a3e8-d81961312ced`; Preview
+`e7fc8f58-563a-4a26-9286-8795b016a086`; dashboard
+`c8024c77-8e1a-475a-a7cd-b1331ac2d388`. Every hosted preflight checks
+Auth/Platform serving release `0cea12436a9e247a0e39c27eded3e90e272e3000`
+and contract 1. Product code/configuration equals that committed release;
+the additional readiness assertion and evidence/docs remain the reviewable diff.
+No production publication, migration or human Project mutation occurred.
+
+First resumed readiness failure: matching serving release above, run
+`cloud-f7bfe725`, 18:25:53.793Z, test line 125. HTTP preview ready, MCP
+`browser.session_not_found` and REST 409 passed; the added test parsed the REST
+body with strict `PublicErrorSchema`, rejecting its legitimate `type`/`status`
+problem framing. Hypothesis: test framing mismatch, not provider/runtime failure;
+existing `errors.test.ts` and REST mapper use `ProblemDetailsSchema`. Correct only
+that parser/import, retain all assertions. Focused canonical error/schema tests
+and tooling types can establish framing cheaply; only the unchanged retained
+readiness journey can establish the remaining hosted rejection/rendered behavior.
+Next expensive run selects that one file on the same matched revision with fresh
+owned fixtures; no redeploy, timeout/retry change or provider outage. Failure
+cleanup settled `prj_01m4p3cgjhfn489fczb0m43fkq` at 18:26:01.259Z; no
+unknown side effects are replayed. Preserve this bounded first failure before
+removing its private log.
+
+The framing hypothesis was confirmed: canonical error tests 12/12, schema tests
+14/14, tooling types and formatting passed; the corrected full readiness journey
+passed 1/1 (83.82s test / 84.55s total). No production-path change or assertion
+was removed. The retained browser-loop passed 1/1 (106.34s / 107.11s), human
+private boundary 1/1 (87.28s / 88.01s), and two-Project preview/HMR 1/1
+(269.62s / 270.38s), each after matching release/contract preflight and exact
+world teardown. Cleanup failures throw rather than silently passing; nested HMR
+worlds also settled. No outage was injected. Hosted null-Live behavior and fresh
+deterministic confirmed-current versus queued/candidate projection tests establish
+the shareable-URL contract; no production release cloud suite was run. The thirteen
+families are migrated/typechecked, not relabelled as thirteen fresh cloud passes.
+
+Final acceptance preflight: the only correction is the authoritative REST schema
+used by the new cloud assertion. Focused and affected hosted proof now pass.
+Run a fresh uncached `corepack pnpm check` on this corrected candidate because
+the task requires final complete deterministic acceptance. Existing local
+Docker/PostgreSQL/workerd teardown owns resources. No repeat deployment or other
+hosted run is needed: product code/config/serving inputs and their assertions
+are unchanged. After bounded results are recorded, remove exact Task-393 closure
+logs only; retain Task-386's explicitly owned historical evidence logs. Inspect
+tracked/untracked changes and rerun focused checks after residue removal.
+
+Final corrected-candidate `corepack pnpm check` passed 32/32 tasks, zero cached,
+3m12.955s. This includes real PostgreSQL deployment-observation projection
+(no fabricated URL for queued/failed first releases; confirmed active remains
+distinct from later desired/candidate), dashboard Live projection, all browser/
+REST/MCP owners, tooling, pinned runtime, config and documentation checks.
+All acceptance rows above are now satisfied within the selected task scope.
+The first parser failure and earlier lease/native-source evidence remain recorded;
+unselected production/gameplay/repeated-recovery suites are not claimed passed.
+
+Debug residues: removed for Task 393. Removed fifteen exact owned private closure
+logs after preserving bounded first-failure/results/publication evidence here.
+No probes, debug configuration, trace/HAR/screenshot, scratch scripts, temporary
+tests or untracked residue introduced. The intended development publication is
+retained; no unresolved owned cloud cleanup remains. Read-only Docker inspection
+returned no running Testcontainers-labelled containers. Task 386 intentionally
+retains its seven private historical audit/native-failure evidence logs under its
+own recorded ownership; this closure does not delete them or claim those failures
+resolved. Tracked/untracked review preserves the preceding 386 evidence changes.
+Post-cleanup focused fixture/config/preflight proof passed 17/17, exact fixture
+cleanup/diagnostics regressions 16/16, docs check and diff whitespace check passed.
+Only test/documentation/task evidence changed; no commit was created. Next: 389.

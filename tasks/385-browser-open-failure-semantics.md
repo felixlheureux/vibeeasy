@@ -1,6 +1,6 @@
 # Task 385 — Distinguish Browser Verification Failure from Preview Unavailability
 
-**Status:** Complete locally — 2026-10-11. Canonical browser classification, recovery guidance and fresh deterministic acceptance passed; new serving catalog is not yet deployed.
+**Status:** Complete — 2026-10-11. Canonical browser classification, recovery guidance and fresh deterministic acceptance passed; coordinated development catalog cutover and hosted no-session classification accepted in Task 393.
 **Priority:** P0 — agents misdiagnose healthy previews as unavailable.
 **Depends on:** [384 — first-failure diagnosis/repair](384-browser-run-open-failure-repair.md); preserve its exact observed failure taxonomy.
 **Successor:** late Task 37 consumes the final machine-facing error semantics.
