@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { ProjectResourceSchema, parseProjectId } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
+import { buildNewProjectPrompt } from "../../apps/control-panel/src/features/getting-started/project-prompt.js";
 import { createDatabaseScope } from "../../apps/platform/src/database-scope.js";
 import { AdmittedIdeOperations } from "../../apps/platform/src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../apps/platform/src/ide/coordinator-client.js";
@@ -20,8 +21,55 @@ export async function reviewFirstProjectExperience(
 ) {
   await expect(page.getByLabel("Search Projects")).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Create your first Project" }),
+    page.getByRole("heading", { name: "How would you like to get started?" }),
   ).toBeVisible();
+  const effects: string[] = [];
+  const record = (request: import("@playwright/test").Request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      path === "/api/project-creation" ||
+      (path.startsWith("/api/projects") && request.method() !== "GET")
+    )
+      effects.push(`${request.method()} ${path}`);
+  };
+  page.on("request", record);
+  try {
+    await page
+      .getByRole("link", { name: "Let my AI set it up" })
+      .press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Gemini", exact: true }).check();
+    await expect(page.getByText(/age 18 or over, US location/)).toBeVisible();
+    await page.getByRole("button", { name: "Already connected" }).click();
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+    await page.getByRole("button", { name: "Copy prompt" }).press("Enter");
+    await expect(
+      page.getByText("Copied—paste it into your assistant."),
+    ).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      buildNewProjectPrompt(),
+    );
+    const list = await page.request.get(
+      `${origin}/api/projects?include_archived=true`,
+    );
+    expect(list.status()).toBe(200);
+    expect((await list.json()).data).toEqual([]);
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Already connected" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Copied—paste it into your assistant."),
+    ).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to setup choice" }).click();
+    await expect(page).toHaveURL(`${origin}/projects/new`);
+    expect(effects).toEqual([]);
+  } finally {
+    page.off("request", record);
+  }
   const project = await reviewProjectDestination(page, origin, own);
   const publicId = project.id;
   const internalId = parseProjectId(publicId);

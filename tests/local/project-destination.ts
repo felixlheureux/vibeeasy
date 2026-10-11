@@ -20,6 +20,7 @@ export async function reviewProjectDestination(
     }
   });
   await expect(page).toHaveURL(`${origin}/projects/new`);
+  await page.getByRole("link", { name: "Choose the setup myself" }).click();
   await page.getByRole("radio", { name: "Basic", exact: true }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Project name").fill("Destination acceptance");

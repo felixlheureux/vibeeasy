@@ -101,7 +101,7 @@ async function reviewShellNavigation(page: Page) {
   ).toBeVisible();
   await page.getByRole("link", { name: "View Projects" }).click();
   await expect(
-    page.getByRole("heading", { name: "Create your first Project" }),
+    page.getByRole("heading", { name: "How would you like to get started?" }),
   ).toBeVisible();
   if (!(await mainHandle?.evaluate((element) => element.isConnected)))
     throw new Error("Private shell remounted across navigation");
@@ -1034,7 +1034,7 @@ try {
   await page.getByRole("button", { name: "Login", exact: true }).click();
   try {
     await page
-      .getByRole("heading", { name: "Create your first Project" })
+      .getByRole("heading", { name: "How would you like to get started?" })
       .waitFor({
         state: "visible",
         timeout: 10_000,
@@ -1111,9 +1111,9 @@ try {
     });
     await expect(page).toHaveURL(`${dashboardUrl}/projects/new`);
     await expect(
-      page.getByRole("heading", { name: "Create your first Project" }),
+      page.getByRole("heading", { name: "How would you like to get started?" }),
     ).toBeVisible();
-    await expect(page.getByRole("radio")).toHaveCount(4);
+    await expect(page.getByRole("radio")).toHaveCount(0);
     await page.screenshot({
       path: "/tmp/task363-first-project-desktop.png",
       fullPage: true,
@@ -1127,15 +1127,19 @@ try {
     for (let visit = 0; visit < 2; visit++) {
       await page.goto(dashboardUrl);
       await expect(
-        page.getByRole("heading", { name: "Create your first Project" }),
+        page.getByRole("heading", {
+          name: "How would you like to get started?",
+        }),
       ).toBeVisible();
-      await page.getByRole("link", { name: "Not now — visit Guide" }).click();
+      await page.getByRole("link", { name: "Read the Guide" }).click();
       await expect(
         page.getByRole("heading", { name: "Guide", exact: true }),
       ).toBeVisible();
       await page.getByRole("link", { name: "Projects", exact: true }).click();
       await expect(
-        page.getByRole("heading", { name: "Create your first Project" }),
+        page.getByRole("heading", {
+          name: "How would you like to get started?",
+        }),
       ).toBeVisible();
       await page.goBack();
       await expect(
@@ -1147,6 +1151,7 @@ try {
       page.getByRole("heading", { name: "Account", exact: true }),
     ).toBeVisible();
     await page.goto(`${dashboardUrl}/projects/new`);
+    await page.getByRole("link", { name: "Choose the setup myself" }).click();
     await page.getByRole("radio", { name: "Basic", exact: true }).check();
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Project name").fill("Unsaved choices");
@@ -1188,7 +1193,9 @@ try {
     for (let sample = 0; sample < 3; sample++) {
       await page.goto(dashboardUrl);
       await expect(
-        page.getByRole("heading", { name: "Create your first Project" }),
+        page.getByRole("heading", {
+          name: "How would you like to get started?",
+        }),
       ).toBeVisible();
       await reviewShellNavigation(page);
     }
@@ -1250,7 +1257,7 @@ try {
     await expect(page).toHaveURL(`${dashboardUrl}/projects/new`);
     await expect(
       page.getByRole("heading", {
-        name: /^Create (your first|a) Project$/,
+        name: "How would you like to get started?",
       }),
     ).toBeVisible();
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
@@ -1263,7 +1270,7 @@ try {
       await page.goto(dashboardUrl);
       await expect(
         page.getByRole("heading", {
-          name: "Create your first Project",
+          name: "How would you like to get started?",
           exact: true,
         }),
       ).toBeVisible();
@@ -1275,7 +1282,7 @@ try {
   } else {
     await expect(page.getByRole("main")).toHaveCount(1);
     await expect(
-      page.getByRole("heading", { name: "Create your first Project" }),
+      page.getByRole("heading", { name: "How would you like to get started?" }),
     ).toBeVisible();
     await expect(page.getByText("Connection URL", { exact: true })).toHaveCount(
       0,
@@ -1286,7 +1293,7 @@ try {
     await expect(page).toHaveURL(`${dashboardUrl}/projects/new`);
     await expect(
       page.getByRole("heading", {
-        name: /^Create (your first|a) Project$/,
+        name: "How would you like to get started?",
       }),
     ).toBeVisible();
     await page.goto(`${dashboardUrl}/guide`);
@@ -1319,7 +1326,7 @@ try {
     );
     await page.goto(dashboardUrl);
     await expect(
-      page.getByRole("heading", { name: "Create your first Project" }),
+      page.getByRole("heading", { name: "How would you like to get started?" }),
     ).toBeVisible();
     await reviewShellNavigation(page);
     // Read-only fixture rows avoid compute provisioning; all browser reads still use
@@ -1405,7 +1412,7 @@ try {
       projectsTable.getByRole("columnheader", { name: "Lifecycle" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Create your first Project" }),
+      page.getByRole("heading", { name: "How would you like to get started?" }),
     ).toHaveCount(0);
     await page.getByRole("link", { name: "Guide" }).click();
     await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
@@ -1906,7 +1913,7 @@ try {
     await page.getByLabel("Password").fill(password);
     await page.getByLabel("Password").press("Enter");
     await expect(
-      page.getByRole("heading", { name: "Create your first Project" }),
+      page.getByRole("heading", { name: "How would you like to get started?" }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Assistant added fixture" }),
@@ -1932,7 +1939,7 @@ try {
     const peer = await context.newPage();
     await peer.goto(dashboardUrl);
     await expect(
-      peer.getByRole("heading", { name: "Create your first Project" }),
+      peer.getByRole("heading", { name: "How would you like to get started?" }),
     ).toBeVisible();
     let lostLogoutRequests = 0;
     await page.route("**/api/sign-out", async (route) => {

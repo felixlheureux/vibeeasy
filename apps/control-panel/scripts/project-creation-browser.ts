@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { newId } from "@vibeeasy/contracts";
 import { PROJECT_CREATION_PRESENTATION } from "../../platform/src/projects/creation-catalog.js";
+import { assistantGuides } from "../src/features/getting-started/guides.js";
+import { buildNewProjectPrompt } from "../src/features/getting-started/project-prompt.js";
 import { creationCatalogFixture } from "../src/features/project-creation/catalog-fixture.js";
 
 /** Actual compiled UI with synthetic policy + current server copy; no backend proof. */
@@ -137,11 +139,53 @@ export async function reviewProjectCreation(
           "Let my AI set it up",
         );
         await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+        await expect(page.getByRole("textbox")).toHaveCount(0);
+        for (const guide of assistantGuides) {
+          await page
+            .getByRole("radio", { name: guide.name, exact: true })
+            .check();
+          await expect(page.getByText(guide.availability)).toBeVisible();
+          if (guide.openUrl)
+            await expect(
+              page.getByRole("link", {
+                name: guide.openLabel ?? `Open ${guide.name}`,
+              }),
+            ).toHaveAttribute("href", guide.openUrl);
+        }
+        await page.getByRole("radio", { name: "Gemini", exact: true }).check();
         await shot(`${prefix}-ai-setup`);
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", {
+            configurable: true,
+            value: undefined,
+          });
+        });
+        await page.getByRole("button", { name: "Copy prompt" }).click();
+        await expect(
+          page.getByText(/Could not copy. Select the text above/),
+        ).toBeVisible();
+        await expect(page.getByText(buildNewProjectPrompt())).toBeVisible();
+        await shot(`${prefix}-ai-copy-error`);
+        await page.evaluate(() => {
+          Reflect.deleteProperty(navigator, "clipboard");
+        });
+        await page
+          .context()
+          .grantPermissions(["clipboard-read", "clipboard-write"], { origin });
         await page.getByRole("button", { name: "Already connected" }).click();
         await expect(
           page.getByRole("heading", { name: "3. Send your Project prompt" }),
         ).toBeFocused();
+        await page.getByRole("button", { name: "Copy prompt" }).press("Enter");
+        await expect(
+          page.getByText("Copied—paste it into your assistant."),
+        ).toBeVisible();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+          buildNewProjectPrompt(),
+        );
+        await expect(page.getByRole("status")).not.toContainText(
+          /Connected|Project created|Published/,
+        );
         await shot(`${prefix}-ai-connected`);
         await page.reload();
         await expect(

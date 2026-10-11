@@ -708,7 +708,7 @@ The native fixture includes complete starter/D1 restore, semantic generation, na
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
-Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Active preview sockets/requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires verified source and any configured D1 snapshot and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; obtain release intent before calling it. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
+Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Active preview sockets/requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires verified source and any configured D1 snapshot and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
 
 Deployment orchestration adds a migration that requires checkpoint-backed deployments
 and removes the unused deployment SHA column. A retained source-only legacy row causes
@@ -1805,3 +1805,30 @@ four-starter journey also compares the same MCP and human catalog. Excluded and
 unknown policy remain real PostgreSQL/resolver/modern-and-legacy transport proof;
 no deployed paid tier or cloud policy override exists. Scripted SDK/AX evidence
 is distinct from named external assistant-host or inference-model acceptance.
+
+## Dual-path Project setup acceptance
+
+The existing compiled `project-creation-browser.ts` owner reviews the chooser and
+AI handoff before entering the retained manual form. It checks all maintained
+provider restrictions/links, clipboard fallback and exact new-Project text,
+Already connected focus, reload/Back, no catalog or writes on AI entry, and
+manual pending/unknown/conflict recovery at desktop/mobile/reflow widths in both
+themes. These bounded HTTP fixtures prove presentation, not external installation.
+The original `project-creation-ui.ts` four-starter × three-width × two-theme
+manual matrix explicitly enters `method=manual` and retains every creation,
+policy, keyboard, privacy and exact-ID continuation assertion.
+
+`test:dashboard:local --first-project-experience` first exercises the AI handoff
+through ordinary login and authorized empty-list reads, proving copy/reload
+creates no Project, then chooses manual setup for the existing real
+BFF/Platform/PostgreSQL destination and durable development-history proof.
+`--first-project` retains real empty/archived entry and mobile Form lifetime;
+`--account-guide` retains actual identity/security teardown. Existing fixture
+finally blocks own exact identities, Workspaces and Project rows.
+The selected hosted `dashboard-project-creation.cloud.test.ts` similarly checks
+AI copy leaves the real MCP list empty before its unchanged four-starter manual
+matrix and lost-response inspection. Task406's separately recorded actual OAuth
+MCP-created Project → authenticated dashboard list/Working/HMR remains backend
+cross-surface evidence; frontend copying is never creation evidence. External
+assistant-host installation, native mobile clients and paid tiers remain separate
+unverified scopes, not inferred from Chromium or scripted SDK results.

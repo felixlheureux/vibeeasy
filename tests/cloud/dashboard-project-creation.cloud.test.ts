@@ -8,6 +8,7 @@ import {
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { buildNewProjectPrompt } from "../../apps/control-panel/src/features/getting-started/project-prompt.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
@@ -63,6 +64,10 @@ describe("human dashboard Project creation", () => {
         expect(client.instructions()).toContain(
           "Connection, brainstorming and continuation never authorize creation/reopen",
         );
+        expect(client.instructions()).toContain(
+          "agents decide when, without extra confirmation",
+        );
+        expect(client.instructions()).not.toContain("requires release intent");
 
         const page = await world.browser.newPage();
         page.setDefaultTimeout(30_000);
@@ -71,11 +76,29 @@ describe("human dashboard Project creation", () => {
         await page.getByLabel("Password").fill(oauth.password);
         await page.getByLabel("Password").press("Enter");
         await browserExpect(
-          page.getByRole("heading", { name: "Create your first Project" }),
+          page.getByRole("heading", {
+            name: "How would you like to get started?",
+          }),
         ).toBeVisible();
+        await browserExpect(page.getByRole("radio")).toHaveCount(0);
+        await page
+          .context()
+          .grantPermissions(["clipboard-read", "clipboard-write"], {
+            origin: dashboardUrl,
+          });
+        await page.getByRole("link", { name: "Let my AI set it up" }).click();
+        await page.getByRole("button", { name: "Already connected" }).click();
+        await page.getByRole("button", { name: "Copy prompt" }).click();
         await browserExpect(
-          page.getByRole("heading", { name: "Choose a starter" }),
+          page.getByText("Copied—paste it into your assistant."),
         ).toBeVisible();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+          buildNewProjectPrompt(),
+        );
+        expect((await client.callTool("projects.list", {})).projects).toEqual(
+          [],
+        );
+        await page.getByRole("link", { name: "Back to setup choice" }).click();
         expect(new URL(page.url()).pathname).toBe("/projects/new");
         expect(await page.locator("main").innerText()).not.toMatch(
           /assistant creates|ask.*assistant.*create/i,
@@ -151,7 +174,9 @@ describe("human dashboard Project creation", () => {
           if (!entry) throw new Error("PRODUCT: starter missing from catalog");
           const name = `${entry.name} ${world.runId}`;
           await page.setViewportSize({ width, height: 812 });
-          await page.goto(new URL("/projects/new", dashboardUrl).href);
+          await page.goto(
+            new URL("/projects/new?method=manual", dashboardUrl).href,
+          );
           await page.evaluate(
             (value) => document.documentElement.classList.toggle("dark", value),
             dark,

@@ -68,8 +68,9 @@ creation stays in inspect-first recovery when Back attempts to change setup.
 Legacy existing-Project selectors retain authorization and redirect precedence.
 Account/route teardown drops transient handoff/selection; no browser storage,
 fabricated agent progress or extra polling is used. Projects server reads show
-actual agent-created Projects. Task 408 implements local composition; Task 409
-owns integrated acceptance and any hosted UX rollout evidence.
+actual agent-created Projects. The [integrated proof owners](testing.md#dual-path-project-setup-acceptance)
+distinguish compiled presentation, real session/PostgreSQL behavior and hosted
+Project creation from external assistant-host installation.
 
 The following composition applies to manual setup.
 

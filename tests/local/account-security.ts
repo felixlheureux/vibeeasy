@@ -230,11 +230,13 @@ export async function reviewAccountSecurity(
     // route focus before the next helper opens an Account menu.
     await expect(
       page.getByRole("heading", {
-        name: "Create your first Project",
+        name: "How would you like to get started?",
         exact: true,
       }),
     ).toBeVisible();
-    await expect(page.locator("#main")).toBeFocused();
+    await expect(
+      page.getByRole("heading", { name: "How would you like to get started?" }),
+    ).toBeFocused();
     console.log(
       "Local account security passed: real password/session rotation, second-session revocation, explicit convergence, bounded origin/session rejection, unknown outcomes without replay, keyboard/mobile/reflow and logout isolation.",
     );

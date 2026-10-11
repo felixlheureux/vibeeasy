@@ -16,7 +16,7 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "workspace.checkpoint",
   "production.inspect",
   "queues exact production release",
-  "requires release intent",
+  "agents decide when, without extra confirmation",
   "queued is not published",
   "edit.context_not_found",
   "edit.context_ambiguous",
@@ -38,6 +38,7 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
 ] as const;
 
 export const FORBIDDEN_INSTRUCTION_TERMS = [
+  "requires release intent",
   "vibeeasy/dev",
   "main branch",
   "Sandbox",

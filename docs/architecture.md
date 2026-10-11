@@ -3,6 +3,8 @@
 ## Automatic production release observation
 
 Manual checkpoint queues an exact release; there is no ordinary public Deploy mutation.
+Agents may decide when to checkpoint without separate release confirmation.
+Project authorization, host policy and unknown-outcome inspection still apply.
 `GET /v1/projects/:projectId/production` and MCP `production.inspect` expose confirmed
 current, desired and latest releases plus the current production URL.
 `GET /v1/projects/:projectId/deployments` / MCP `deployments.list` expose bounded

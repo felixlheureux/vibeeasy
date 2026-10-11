@@ -12,7 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("distinguishes new intent from existing continuation and bounds creation, payment and publication permission", () => {
+it("distinguishes new intent from existing continuation and bounds creation and payment permission", () => {
   const prompt = buildNewProjectPrompt();
   expect(prompt).toContain("build a new application");
   expect(prompt).toContain("goals, users, features and appearance");
@@ -27,8 +27,6 @@ it("distinguishes new intent from existing continuation and bounds creation, pay
   expect(prompt).toContain("Never purchase upgrades, incur charges");
   expect(prompt).toContain("passwords or payment tokens");
   expect(prompt).toContain("quota is full");
-  expect(prompt).toContain("Don’t publish without my permission");
-  expect(prompt).toContain("ask before saving or releasing");
   expect(prompt).not.toMatch(
     /prj_|public ID|already exists|<name>|https?:|workspace\.|projects\./,
   );
