@@ -213,25 +213,41 @@ export class ProjectsService {
       templates: keys.flatMap((key) => {
         const row = rows.find((entry) => entry.key === key);
         if (!row) return [];
-        if (
-          entitlements.starters[key] !== "included" ||
-          (row.databaseRequired && entitlements.database !== "included") ||
-          (row.accountsEnabled && entitlements.accounts !== "included")
-        )
-          return [];
+        const inclusion = entitlements.starters[key] ?? "unknown";
+        const requiredRights = [
+          ...(row.databaseRequired ? [entitlements.database] : []),
+          ...(row.accountsEnabled ? [entitlements.accounts] : []),
+        ];
+        const reason =
+          inclusion === "not_included"
+            ? "not_included"
+            : inclusion !== "included"
+              ? "policy_unknown"
+              : requiredRights.includes("unknown")
+                ? "required_capability_unknown"
+                : requiredRights.includes("not_included")
+                  ? "required_capability_not_included"
+                  : null;
         templateSource(row.versionId, row.sourceRef);
         return [
           {
             key,
             ...PROJECT_CREATION_PRESENTATION[key],
+            inclusion,
+            availability: { available: reason === null, reason },
             database: {
+              supported: true,
+              inclusion: entitlements.database,
               available: entitlements.database === "included",
               required: row.databaseRequired,
               default_enabled:
                 row.databaseDefault && entitlements.database === "included",
             },
             accounts: {
-              available: row.accountsEnabled,
+              supported: row.accountsEnabled,
+              inclusion: entitlements.accounts,
+              available:
+                row.accountsEnabled && entitlements.accounts === "included",
               required: row.accountsEnabled,
               default_enabled: row.accountsEnabled,
               public_signup_default: row.accountsEnabled ? "open" : null,

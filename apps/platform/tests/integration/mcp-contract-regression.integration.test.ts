@@ -875,12 +875,43 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           false,
         );
         for (const name of [
+          "projects.catalog",
           "projects.list",
           "projects.search",
           "projects.inspect",
           "projects.database.enable",
         ])
           expect(tools.some((tool) => tool.name === name)).toBe(true);
+        const catalogBefore = await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.workspaceId, workspaceId))
+          .orderBy(schema.projects.id);
+        const runtimeCalls = mockProjectSandbox.mock.calls.length;
+        const catalog = await client.callTool({
+          name: "projects.catalog",
+          arguments: {},
+        });
+        expect(catalog.isError).not.toBe(true);
+        expect(mockProjectSandbox.mock.calls).toHaveLength(runtimeCalls);
+        expect(catalog.structuredContent).toEqual(
+          await new ProjectsService(db).creationCatalog({ userId: actorId }),
+        );
+        const text = catalog.content
+          .filter((block) => block.type === "text")
+          .map((block) => block.text)
+          .join("\n");
+        for (const key of ["app", "basic", "website", "game"])
+          expect(text).toContain(`key: ${key}`);
+        expect(text).toContain("best_for:");
+        expect(text).toContain("available: true");
+        expect(
+          await db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.workspaceId, workspaceId))
+            .orderBy(schema.projects.id),
+        ).toEqual(catalogBefore);
         const before = await db
           .select()
           .from(schema.projects)
@@ -1039,7 +1070,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(31);
+      expect(toolList.tools.length).toBe(32);
       console.info("Task 283 SDK discovery", {
         tools: toolList.tools.length,
         jsonBytes: new TextEncoder().encode(JSON.stringify(toolList))

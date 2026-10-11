@@ -21,7 +21,11 @@ import {
   BASIC_VERSION_ID,
 } from "../../apps/platform/src/projects/templates/registry.js";
 import { ScriptedAxAgent } from "./client.js";
-import { DEFAULT_FIXTURE_FILES, FixtureWorkspaceRuntime } from "./fixtures.js";
+import {
+  DEFAULT_FIXTURE_FILES,
+  FIXTURE_CREATION_CATALOG,
+  FixtureWorkspaceRuntime,
+} from "./fixtures.js";
 import { MetricCollector } from "./metrics.js";
 
 export const FIXTURE_PROJECT_ID = "prj_01m39z16jyecrtbqaa3803s7gj";
@@ -59,12 +63,14 @@ export class AxHarness {
 
   static async create(
     initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES,
+    includeServerInstructions = true,
   ): Promise<AxHarness> {
     const runtime = new FixtureWorkspaceRuntime(initialFiles);
     const metrics = new MetricCollector();
 
     let projectAvailable = true;
     const mockProjects = {
+      creationCatalog: async () => FIXTURE_CREATION_CATALOG,
       markDevelopmentStarted: async () => {}, // AX fixture; real PostgreSQL admission owns history proof.
       getAuthorizedProject: async (
         _principal: Principal,
@@ -291,7 +297,9 @@ export class AxHarness {
         version: "1.0.0",
       },
       {
-        instructions: MCP_SERVER_INSTRUCTIONS,
+        ...(includeServerInstructions
+          ? { instructions: MCP_SERVER_INSTRUCTIONS }
+          : {}),
       },
     );
 

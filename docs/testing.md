@@ -1755,3 +1755,18 @@ Retained REST/modern/legacy Database concurrency proof uses an independent Clien
 per caller and compares all committed resource responses, matching real request
 composition. Modern/legacy SDK HTTP tool tests check canonical denial in model-visible content;
 this is local policy/transport proof, not a real paid account or hosted acceptance.
+
+
+## Agent starter catalog proof
+
+The existing modern/legacy SDK HTTP tool suite covers `projects.catalog` discovery,
+strict no-input framing, full structured truth and content-only continuation,
+restricted/unknown reasons and safe no-Workspace failure. Real PostgreSQL catalog
+and entitlement tests prove immutable publication, membership, current policy,
+stale-read denial and unchanged retained admission/concurrency semantics. The MCP
+contract regression reads the real service over both protocol eras and verifies
+no Project/activity mutation. Dashboard tests retain older-server compatibility
+and exclude explicitly restricted rows. The AX fixture omits server instructions
+and discards structured content to map novice calculator/portfolio/game/shared-data
+goals to included starters in one read; this is scripted contract evidence, not
+an inference-model or hosted-client evaluation. Hosted proof remains Task 406.

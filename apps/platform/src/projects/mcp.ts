@@ -4,6 +4,8 @@ import {
   EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
+  ProjectCatalogInputSchema,
+  ProjectCreationCatalogSchema,
   ProjectResourceSchema,
   type ProjectsListResult,
   ProjectsListResultSchema,
@@ -33,6 +35,7 @@ export function registerProjectsMcpTools(
   server: McpServer,
   projects: Pick<
     ProjectsService,
+    | "creationCatalog"
     | "list"
     | "search"
     | "get"
@@ -44,6 +47,34 @@ export function registerProjectsMcpTools(
   actor: Principal,
   run: McpToolRunner,
 ) {
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "projects.catalog",
+      description:
+        "Choose an included starter from the user's goal using best_for; avoid routine framework questions. Read current availability and capability rights. No creation or purchase; mutation rechecks policy and quota.",
+      scope: "projects:read",
+      inputSchema: ProjectCatalogInputSchema,
+      outputSchema: ProjectCreationCatalogSchema,
+      consequence: "READ",
+      retry: "safe",
+      bounded: true,
+    },
+    () => projects.creationCatalog(actor),
+    {
+      summary: (catalog) =>
+        modelRows(
+          `Published starters: ${catalog.templates.length}. Choose from the user's goal, not a technical interview. This read creates nothing. Availability is advisory; creation rechecks membership, policy and quota. Restricted or unknown rights: ask the human to use the dashboard; never purchase or invent prices.`,
+          catalog.templates.map(
+            (entry) =>
+              `- ${modelValue(entry.name)}; key: ${entry.key}; best_for: ${modelValue(entry.best_for)}; description: ${modelValue(entry.description)}; inclusion: ${entry.inclusion ?? "unknown"}; available: ${entry.availability?.available ?? false}; reason: ${entry.availability?.reason ?? "none"}; Database supported: ${entry.database.supported ?? false}, inclusion: ${entry.database.inclusion ?? "unknown"}, available: ${entry.database.available}, required: ${entry.database.required}, default_enabled: ${entry.database.default_enabled}; Accounts supported: ${entry.accounts.supported ?? false}, inclusion: ${entry.accounts.inclusion ?? "unknown"}, available: ${entry.accounts.available}, required: ${entry.accounts.required}, default_enabled: ${entry.accounts.default_enabled}, public_signup_default: ${entry.accounts.public_signup_default ?? "none"}; coming_later: ${entry.coming_later.join(", ") || "none"}`,
+          ),
+          "Read the catalog again for current policy; absence is not a transport error.",
+        ),
+    },
+  );
+
   registerVibeEasyTool(
     server,
     run,

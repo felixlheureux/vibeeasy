@@ -105,6 +105,26 @@ it("loads only server starters, supports disclosure and preserves a clear select
   expect(screen.getByText("Technical starter description.")).toBeTruthy();
 });
 
+it("never offers a published starter restricted by current server policy", async () => {
+  server.use(
+    http.get("/api/project-creation", () =>
+      HttpResponse.json({
+        templates: creationCatalogFixture.templates.map((entry) => ({
+          ...entry,
+          inclusion: entry.key === "website" ? "included" : "unknown",
+          availability: {
+            available: entry.key === "website",
+            reason: entry.key === "website" ? null : "policy_unknown",
+          },
+        })),
+      }),
+    ),
+  );
+  open();
+  await screen.findByRole("radio", { name: "Website" });
+  expect(screen.getAllByRole("radio")).toHaveLength(1);
+});
+
 it("offers catalog error recovery and never treats failure as an empty catalog", async () => {
   let unavailable = true;
   server.use(

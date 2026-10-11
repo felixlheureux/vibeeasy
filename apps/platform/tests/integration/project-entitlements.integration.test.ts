@@ -75,15 +75,27 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
   it("rechecks a stale included catalog and denies an excluded starter without durable effects", async () => {
     const projects = service();
     expect(
-      (await projects.creationCatalog(actor)).templates.map((t) => t.key),
+      (await projects.creationCatalog(actor)).templates
+        .filter((t) => t.availability?.available)
+        .map((t) => t.key),
     ).toContain("basic");
     rights = {
       ...rights,
       starters: { ...rights.starters, basic: "not_included" },
     };
     expect(
-      (await projects.creationCatalog(actor)).templates.map((t) => t.key),
+      (await projects.creationCatalog(actor)).templates
+        .filter((t) => t.availability?.available)
+        .map((t) => t.key),
     ).not.toContain("basic");
+    expect(
+      (await projects.creationCatalog(actor)).templates.find(
+        (t) => t.key === "basic",
+      ),
+    ).toMatchObject({
+      inclusion: "not_included",
+      availability: { available: false, reason: "not_included" },
+    });
     await expect(
       projects.create(actor, createInput("Excluded premium fixture")),
     ).rejects.toMatchObject({ code: "project.entitlement_required" });
@@ -107,11 +119,14 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
     const projects = service();
     rights = { ...rights, database: "not_included" };
     const catalog = await projects.creationCatalog(actor);
-    expect(catalog.templates.map((t) => t.key)).toEqual([
-      "basic",
-      "website",
-      "game",
-    ]);
+    expect(
+      catalog.templates
+        .filter((t) => t.availability?.available)
+        .map((t) => t.key),
+    ).toEqual(["basic", "website", "game"]);
+    expect(
+      catalog.templates.find((t) => t.key === "app")?.availability,
+    ).toEqual({ available: false, reason: "required_capability_not_included" });
     expect(
       catalog.templates.every(
         (t) => !t.database.available && !t.database.default_enabled,
@@ -129,8 +144,18 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
     ).toBe(false);
     rights = { ...rights, database: "included", accounts: "unknown" };
     expect(
-      (await projects.creationCatalog(actor)).templates.map((t) => t.key),
+      (await projects.creationCatalog(actor)).templates
+        .filter((t) => t.availability?.available)
+        .map((t) => t.key),
     ).not.toContain("app");
+    expect(
+      (await projects.creationCatalog(actor)).templates.find(
+        (t) => t.key === "app",
+      ),
+    ).toMatchObject({
+      availability: { available: false, reason: "required_capability_unknown" },
+      accounts: { supported: true, inclusion: "unknown", available: false },
+    });
     await expect(
       projects.create(actor, { name: "Accounts unknown", template: "app" }),
     ).rejects.toMatchObject({ code: "project.entitlement_unknown" });
@@ -139,7 +164,15 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
   it("fails closed for unknown rights and keeps unsupported/unpublished separate from entitlement denial", async () => {
     const projects = service();
     rights = { ...rights, starters: {}, database: "unknown" };
-    expect((await projects.creationCatalog(actor)).templates).toEqual([]);
+    const catalog = await projects.creationCatalog(actor);
+    expect(catalog.templates).toHaveLength(4);
+    expect(
+      catalog.templates.every(
+        (t) =>
+          t.availability?.reason === "policy_unknown" &&
+          !t.availability.available,
+      ),
+    ).toBe(true);
     await expect(
       projects.create(actor, createInput("Unknown")),
     ).rejects.toMatchObject({ code: "project.entitlement_unknown" });

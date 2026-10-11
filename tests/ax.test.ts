@@ -26,6 +26,50 @@ describe("Deterministic AX Evaluation Harness", () => {
     await harness.close();
   });
 
+  it("chooses suitable included starters from content without server instructions or a technical interview", async () => {
+    const plainHarness = await AxHarness.create(undefined, false);
+    try {
+      const tools = await plainHarness.agent.listTools();
+      const catalogTool = tools.tools.find(
+        (tool) => tool.name === "projects.catalog",
+      );
+      expect(catalogTool?.description).toContain("user's goal");
+      expect(catalogTool?.description).toContain(
+        "avoid routine framework questions",
+      );
+      const result = await plainHarness.agent.callTool("projects.catalog", {});
+      expect(result.isError).not.toBe(true);
+      // Deliberately discard structuredContent: older hosts expose only model text.
+      const text = result.content
+        .filter((block) => block.type === "text")
+        .map((block) => block.text)
+        .join("\n");
+      for (const [goal, bestFor, key] of [
+        ["Make me a tip calculator", "Calculators", "basic"],
+        ["Build my photography portfolio", "Portfolios", "website"],
+        ["Make a game my kids can play on a phone", "Arcade", "game"],
+        [
+          "Build a business tool where users sign in and save shared data",
+          "Business tools",
+          "app",
+        ],
+      ]) {
+        const row = text.split("\n").find((line) => line.includes(bestFor));
+        expect(row, goal).toContain(`key: ${key}`);
+        expect(row, goal).toContain("available: true");
+        expect(row, goal).toContain("inclusion: included");
+      }
+      expect(text).toContain("coming_later: Multiplayer");
+      expect(text).toContain("This read creates nothing");
+      expect(
+        plainHarness.metrics.finalizeScenario("catalog", true).metrics
+          .toolSelections,
+      ).toEqual(["projects.catalog"]);
+    } finally {
+      await plainHarness.close();
+    }
+  });
+
   it("covers core agent workflows and Project brief continuity", () => {
     expect(BASELINE_SCENARIOS.length).toBeGreaterThanOrEqual(8);
     expect(BASELINE_SCENARIOS.length).toBe(17);

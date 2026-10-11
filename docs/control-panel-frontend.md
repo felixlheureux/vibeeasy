@@ -139,7 +139,11 @@ independently verifies the session and owns atomic initial capability admission.
 A lost response is `inspect_first`: discover the existing Project by list/search/name
 before retrying. Optional description text is validated by the shared contract and
 persisted atomically with Project admission. `GET /api/project-creation` maps exactly to the session-only catalog, forwarding
-only Accept and the human session cookie with no-store responses.
+only Accept and the human session cookie with no-store responses. Its shared
+catalog includes explicit starter availability and capability support/inclusion.
+The Query selection omits explicitly unavailable rows; older servers lacking those
+additive fields retain their already-filtered catalog behavior. No client-side
+choice grants authorization; Platform rechecks rights at admission.
 
 `/projects/new` is a dedicated three-step Starter → Name/idea → Review flow.
 One content heading and informational progress sit above a bounded decision panel

@@ -11,19 +11,46 @@ export type ProjectCreationTemplateKey = z.infer<
   typeof ProjectCreationTemplateKeySchema
 >;
 
+export const ProjectInclusionSchema = z.enum([
+  "included",
+  "not_included",
+  "unknown",
+]);
+export type ProjectInclusion = z.infer<typeof ProjectInclusionSchema>;
+export const ProjectCatalogInputSchema = z.strictObject({});
+
 // Fixed beta presentation bounds; these are public wire bounds, not runtime knobs.
 export const ProjectCreationTemplateSchema = z.strictObject({
   key: ProjectCreationTemplateKeySchema,
+  // Optional for older dashboard servers; current producers always supply these.
+  inclusion: ProjectInclusionSchema.optional(),
+  availability: z
+    .strictObject({
+      available: z.boolean(),
+      reason: z
+        .enum([
+          "not_included",
+          "policy_unknown",
+          "required_capability_not_included",
+          "required_capability_unknown",
+        ])
+        .nullable(),
+    })
+    .optional(),
   name: z.string().min(1).max(80),
   description: z.string().min(1).max(240),
   best_for: z.string().min(1).max(240),
   technical_details: z.string().min(1).max(400),
   database: z.strictObject({
+    supported: z.boolean().optional(),
+    inclusion: ProjectInclusionSchema.optional(),
     available: z.boolean(),
     required: z.boolean(),
     default_enabled: z.boolean(),
   }),
   accounts: z.strictObject({
+    supported: z.boolean().optional(),
+    inclusion: ProjectInclusionSchema.optional(),
     available: z.boolean(),
     required: z.boolean(),
     default_enabled: z.boolean(),

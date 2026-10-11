@@ -1,6 +1,6 @@
 # Task 401 — Agent Project Creation and Account Entitlements (Parent Plan)
 
-**Status:** In progress 2026-10-11; Task 402 locally complete, next executable 403; **P0 after completed Task 400**, before late Task 37. **Parent plan, not executable.** Children: 402 → 403 → 404 → 405 → 406; close only on accepted evidence.
+**Status:** In progress 2026-10-11; Tasks 402–403 locally complete, next executable 404; **P0 after completed Task 400**, before late Task 37. **Parent plan, not executable.** Children: 402 → 403 → 404 → 405 → 406; close only on accepted evidence.
 
 ## Product goal and target
 
@@ -8,7 +8,7 @@ VibeEasy serves nontechnical people creating applications through an AI assistan
 
 ## Existing architecture and dependency
 
-`ProjectsService.create/creationCatalog/enableDatabase` already contains one transactional natural slug/idempotency/quota/immutable template authority. Dashboard creation is cookie-only; MCP has `projects.database.enable` but no create/catalog. Task 301 intentionally removed agent creation and 302 accepted dashboard-only: this **new human decision** supersedes only their *future operating policy*, not their completed code evidence. Existing Basic/Website/Game optional DB, App required DB/accounts and unsupported Game multiplayer stay unchanged. Existing Project source/checkpoint/Live are not modified by metadata creation.
+`ProjectsService.create/creationCatalog/enableDatabase` already contains one transactional natural slug/idempotency/quota/immutable template authority. Dashboard creation is cookie-only; MCP has `projects.database.enable` and the shared read-only `projects.catalog`, but no create tool. Task 301 intentionally removed agent creation and 302 accepted dashboard-only: this **new human decision** supersedes only their *future operating policy*, not their completed code evidence. Existing Basic/Website/Game optional DB, App required DB/accounts and unsupported Game multiplayer stay unchanged. Existing Project source/checkpoint/Live are not modified by metadata creation.
 
 ## Plan / source of truth
 

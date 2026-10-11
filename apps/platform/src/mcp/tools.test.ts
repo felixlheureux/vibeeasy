@@ -13,6 +13,7 @@ import {
 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { FIXTURE_CREATION_CATALOG } from "../../../../evals/ax/fixtures.js";
 import { registerBrowserMcpTools } from "../browser/mcp.js";
 import { registerDeploymentsMcpTools } from "../deployments/mcp.js";
 import { VibeEasyError } from "../errors.js";
@@ -95,6 +96,22 @@ const observationDeployment = {
   })),
 };
 const presentation = {
+  "projects.catalog": {
+    category: "collection",
+    fields: ["templates"],
+    values: [
+      "key: app",
+      "key: basic",
+      "key: website",
+      "key: game",
+      "best_for:",
+      "required: true",
+      "public_signup_default: open",
+      "Multiplayer",
+      "rechecks",
+      "never purchase",
+    ],
+  },
   "production.inspect": {
     category: "status",
     fields: ["current", "desired", "latest", "production_url"],
@@ -402,6 +419,7 @@ describe("MCP domain adapters", () => {
         last_activity_at: "2026-01-01T00:00:00.000Z",
       };
       const projects = {
+        creationCatalog: vi.fn().mockResolvedValue(FIXTURE_CREATION_CATALOG),
         list: vi.fn().mockResolvedValue({
           projects: [sampleProject],
           has_more: false,
@@ -717,6 +735,7 @@ describe("MCP domain adapters", () => {
           "deployments.retry",
           "production.inspect",
           "projects.archive",
+          "projects.catalog",
           "projects.database.enable",
           "projects.inspect",
           "projects.list",
@@ -799,6 +818,67 @@ describe("MCP domain adapters", () => {
           idempotentHint: false,
           openWorldHint: false,
         });
+
+        const catalogResult = await request("tools/call", {
+          name: "projects.catalog",
+          arguments: {},
+        });
+        expect(catalogResult.structuredContent).toEqual(
+          FIXTURE_CREATION_CATALOG,
+        );
+        expect(projects.creationCatalog).toHaveBeenCalledWith({
+          userId: "user-1",
+        });
+        const restricted = structuredClone(FIXTURE_CREATION_CATALOG);
+        const [restrictedApp, restrictedBasic] = restricted.templates;
+        if (!restrictedApp || !restrictedBasic)
+          throw new Error("Missing catalog fixtures");
+        restrictedBasic.inclusion = "not_included";
+        restrictedBasic.availability = {
+          available: false,
+          reason: "not_included",
+        };
+        restrictedApp.inclusion = "unknown";
+        restrictedApp.availability = {
+          available: false,
+          reason: "policy_unknown",
+        };
+        projects.creationCatalog.mockResolvedValueOnce(restricted);
+        const restrictedResult = await request("tools/call", {
+          name: "projects.catalog",
+          arguments: {},
+        });
+        expect(restrictedResult.structuredContent).toEqual(restricted);
+        const restrictedText = restrictedResult.content?.[0]?.text;
+        expect(restrictedText).toContain(
+          "available: false; reason: not_included",
+        );
+        expect(restrictedText).toContain(
+          "available: false; reason: policy_unknown",
+        );
+        expect(restrictedText).toContain("never purchase or invent prices");
+        projects.creationCatalog.mockRejectedValueOnce(
+          new VibeEasyError("workspace.not_found"),
+        );
+        expect(
+          (
+            await request("tools/call", {
+              name: "projects.catalog",
+              arguments: {},
+            })
+          ).isError,
+        ).toBe(true);
+        expect(projects.create).not.toHaveBeenCalled();
+        const catalogCalls = projects.creationCatalog.mock.calls.length;
+        expect(
+          (
+            await request("tools/call", {
+              name: "projects.catalog",
+              arguments: { plan: "paid" },
+            })
+          ).isError,
+        ).toBe(true);
+        expect(projects.creationCatalog.mock.calls).toHaveLength(catalogCalls);
 
         // Call projects.list and verify structuredContent and compact text (NO full JSON stringification)
         const called = await request("tools/call", {
@@ -1021,6 +1101,7 @@ describe("MCP domain adapters", () => {
             deployment_id: observationDeploymentId,
           },
           "deployments.list": { project_id: observationProjectId },
+          "projects.catalog": {},
           "projects.list": {},
           "projects.search": { query: "Project" },
           "projects.inspect": selection,
@@ -1364,6 +1445,7 @@ describe("MCP domain adapters", () => {
         "code.outline",
         "code.references",
         "projects.archive",
+        "projects.catalog",
         "projects.database.enable",
         "projects.inspect",
         "projects.list",

@@ -61,6 +61,13 @@ enablement hold the Workspace lock through fresh policy admission and commit;
 future policy writers must use that lock. No transport owns a second entitlement
 check or accepts plan/paid/approval fields. Beta inclusion is immutable server code,
 not a billing provider, generic feature factory or second persistence system.
+`creationCatalog` projects these rights once through the shared bounded catalog
+schema. MCP receives that capability through `createScopedProjects`; neither
+transport reconstructs entitlement policy. Dashboard Query filters explicit
+unavailable rows for selection. New dashboard code accepts older servers that
+already filter unavailable rows. Because old consumers use strict output schemas,
+roll out Platform and dashboard together; existing old assets/tabs must refresh.
+Local schema imports alone do not prove hosted compatibility.
 
 ## 2. Canonical Project domain vocabulary
 

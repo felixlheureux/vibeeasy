@@ -11,6 +11,8 @@ import {
   InspectProjectInputSchema,
   ListProjectsInputSchema,
   MAX_READ_LINES,
+  ProjectCatalogInputSchema,
+  ProjectCreationCatalogSchema,
   ProjectResourceSchema,
   RenameProjectInputSchema,
   ReopenProjectInputSchema,
@@ -23,9 +25,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 31 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 32 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(31);
+    expect(manifest.length).toBe(32);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -44,6 +46,7 @@ describe("Public contract manifest and schemas", () => {
       "deployments.retry",
       "production.inspect",
       "projects.archive",
+      "projects.catalog",
       "projects.database.enable",
       "projects.inspect",
       "projects.list",
@@ -80,18 +83,79 @@ describe("Public contract manifest and schemas", () => {
       expect(typeof tool.annotations.destructiveHint).toBe("boolean");
       expect(typeof tool.annotations.idempotentHint).toBe("boolean");
       expect(typeof tool.annotations.openWorldHint).toBe("boolean");
-      expect(tool.inputSchemaKeys.length).toBeGreaterThan(0);
+      if (tool.name === "projects.catalog")
+        expect(tool.inputSchemaKeys).toEqual([]);
+      else expect(tool.inputSchemaKeys.length).toBeGreaterThan(0);
       expect(tool.outputSchemaKeys.length).toBeGreaterThan(0);
     }
   });
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(31);
+    expect(cost.toolCount).toBe(32);
     expect(cost.totalCharacters).toBeGreaterThan(500);
-    expect(cost.totalCharacters).toBeLessThan(6800);
+    expect(cost.totalCharacters).toBeLessThan(7100);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
-    expect(cost.totalEstimatedTokens).toBeLessThan(1700);
+    expect(cost.totalEstimatedTokens).toBeLessThan(1775);
+  });
+
+  it("accepts no catalog selectors or client billing authority and bounds safe availability output", () => {
+    expect(ProjectCatalogInputSchema.parse({})).toEqual({});
+    for (const input of [
+      { workspace_id: "private" },
+      { plan: "paid" },
+      { approved: true },
+      { template: "app" },
+    ])
+      expect(ProjectCatalogInputSchema.safeParse(input).success).toBe(false);
+    const template = {
+      key: "basic",
+      name: "Basic",
+      description: "Small tool",
+      best_for: "Calculators",
+      technical_details: "React",
+      inclusion: "unknown",
+      availability: { available: false, reason: "policy_unknown" },
+      database: {
+        supported: true,
+        inclusion: "unknown",
+        available: false,
+        required: false,
+        default_enabled: false,
+      },
+      accounts: {
+        supported: false,
+        inclusion: "included",
+        available: false,
+        required: false,
+        default_enabled: false,
+        public_signup_default: null,
+      },
+      coming_later: [],
+    };
+    expect(
+      ProjectCreationCatalogSchema.parse({ templates: [template] }),
+    ).toEqual({ templates: [template] });
+    for (const invalid of [
+      { templates: Array.from({ length: 5 }, () => template) },
+      { templates: [{ ...template, source_ref: "private" }] },
+      { templates: [{ ...template, inclusion: "paid" }] },
+      {
+        templates: [
+          {
+            ...template,
+            availability: {
+              available: false,
+              reason: "billing_customer_private",
+            },
+          },
+        ],
+      },
+      { templates: [{ ...template, best_for: "x".repeat(241) }] },
+    ])
+      expect(ProjectCreationCatalogSchema.safeParse(invalid).success).toBe(
+        false,
+      );
   });
 
   it("accepts only the Project selector for database enablement", () => {
@@ -450,6 +514,7 @@ describe("Public contract manifest and schemas", () => {
       "deployments.list",
       "deployments.retry",
       "production.inspect",
+      "projects.catalog",
       "projects.list",
       "projects.search",
       "workspace.edit",

@@ -65,11 +65,15 @@ describe("Project creation catalog and admission policy (PostgreSQL)", () => {
     ]);
     for (const entry of catalog.templates) {
       expect(entry.database).toEqual({
+        supported: true,
+        inclusion: "included",
         available: true,
         required: entry.key === "app",
         default_enabled: entry.key === "app",
       });
       expect(entry.accounts).toEqual({
+        supported: entry.key === "app",
+        inclusion: "included",
         available: entry.key === "app",
         required: entry.key === "app",
         default_enabled: entry.key === "app",
@@ -81,6 +85,8 @@ describe("Project creation catalog and admission policy (PostgreSQL)", () => {
       expect(Object.keys(entry).sort()).toEqual(
         [
           "key",
+          "inclusion",
+          "availability",
           "name",
           "description",
           "best_for",

@@ -1,3 +1,34 @@
+import {
+  ProjectCreationCatalogSchema,
+  ProjectCreationTemplateKeySchema,
+} from "@vibeeasy/contracts";
+import { PROJECT_CREATION_PRESENTATION } from "../../apps/platform/src/projects/creation-catalog.js";
+
+// Synthetic catalog for protocol/AX proof; PostgreSQL tests own publication/rights.
+export const FIXTURE_CREATION_CATALOG = ProjectCreationCatalogSchema.parse({
+  templates: ProjectCreationTemplateKeySchema.options.map((key) => ({
+    key,
+    ...PROJECT_CREATION_PRESENTATION[key],
+    inclusion: "included",
+    availability: { available: true, reason: null },
+    database: {
+      supported: true,
+      inclusion: "included",
+      available: true,
+      required: key === "app",
+      default_enabled: key === "app",
+    },
+    accounts: {
+      supported: key === "app",
+      inclusion: "included",
+      available: key === "app",
+      required: key === "app",
+      default_enabled: key === "app",
+      public_signup_default: key === "app" ? "open" : null,
+    },
+  })),
+});
+
 import type {
   SourceBackupReceipt,
   SourceBackupRecord,

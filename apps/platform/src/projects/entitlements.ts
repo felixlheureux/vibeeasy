@@ -1,4 +1,7 @@
-import type { WorkspaceInternalId } from "@vibeeasy/contracts";
+import type {
+  ProjectInclusion,
+  WorkspaceInternalId,
+} from "@vibeeasy/contracts";
 import type { Database } from "@vibeeasy/db";
 import { VibeEasyError } from "../errors.js";
 
@@ -6,7 +9,7 @@ export type ProjectPolicyDatabase =
   | Database
   | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-export type ProjectInclusion = "included" | "not_included" | "unknown";
+export type { ProjectInclusion } from "@vibeeasy/contracts";
 
 /** Internal authorization facts, never client plan labels or billing approval. */
 export interface ProjectEntitlements {

@@ -4,6 +4,7 @@ import { ProjectsService } from "./service.js";
 
 export type ScopedProjects = Pick<
   ProjectsService,
+  | "creationCatalog"
   | "list"
   | "search"
   | "get"
@@ -20,6 +21,10 @@ export function createScopedProjects(
   policy: QuotaPolicy["projects"],
 ): ScopedProjects {
   return {
+    creationCatalog: (...args) =>
+      withDatabase((db) =>
+        new ProjectsService(db, policy).creationCatalog(...args),
+      ),
     list: (...args) =>
       withDatabase((db) => new ProjectsService(db, policy).list(...args)),
     search: (...args) =>

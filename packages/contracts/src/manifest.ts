@@ -32,6 +32,23 @@ export interface AgentToolManifestEntry {
 
 export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
+    name: "projects.catalog",
+    description:
+      "Choose an included starter from the user's goal using best_for; avoid routine framework questions. Read current availability and capability rights. No creation or purchase; mutation rechecks policy and quota.",
+    scope: "projects:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: [],
+    outputSchemaKeys: ["templates"],
+  },
+  {
     name: "projects.list",
     description: "List recent projects. Errors are not empty lists.",
     scope: "projects:read",

@@ -161,7 +161,13 @@ The word `app/application` remains correct for executable/generated software, fr
 ## New-Project catalog policy
 
 The cookie-session-only `GET /v1/control-panel/project-creation` returns the bounded
-App/Basic/Website/Game creation catalog. PostgreSQL `project_templates.create_enabled`
+App/Basic/Website/Game creation catalog. MCP `projects.catalog` uses the same
+`ProjectsService.creationCatalog` authority after `projects:read` authorization.
+Published restricted/unknown starters carry explicit unavailable reasons; disabled
+or unpublished entries are omitted. Database/Accounts distinguish source support,
+current inclusion and availability from defaults/requirements. The dashboard renders
+only available starters. Reads create no Project, source, runtime or provider state;
+current membership, entitlement and quota are rechecked on mutation. PostgreSQL `project_templates.create_enabled`
 separates retained immutable source from new-creation eligibility; active-version
 selection and eligibility are rechecked by `ProjectsService` during admission.
 Code-owned typed copy supplies friendly descriptions and Game's presentation-only

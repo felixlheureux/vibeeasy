@@ -72,6 +72,7 @@ export const EXPECTED_BOUNDED_TOOLS = [
   "deployments.retry",
   "deployments.inspect",
   "deployments.list",
+  "projects.catalog",
   "projects.list",
   "projects.search",
   "workspace.edit",
@@ -84,9 +85,10 @@ export const EXPECTED_BOUNDED_TOOLS = [
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-export const MAX_MANIFEST_CHARACTERS = 6800;
-export const MAX_MANIFEST_TOKENS = 1700;
-export const EXPECTED_TOOL_COUNT = 31;
+// Task 403 adds one read decision (299 characters); retain narrow headroom.
+export const MAX_MANIFEST_CHARACTERS = 7100;
+export const MAX_MANIFEST_TOKENS = 1775;
+export const EXPECTED_TOOL_COUNT = 32;
 
 export interface RemoteToolSummary {
   readonly name: string;
