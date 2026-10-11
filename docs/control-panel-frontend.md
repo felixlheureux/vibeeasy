@@ -218,6 +218,17 @@ selectable text and an announced manual fallback. No provider probe or runtime
 mutation runs from setup. Official external links are fixed URLs with safe new-tab
 attributes; opening one never transfers the idea or prompt.
 
+The reusable `NewProjectAgentSetup` is a copy-only pre-Project handoff, separate
+from exact-ID continuation. Both compose `AssistantHandoff` with the same provider
+choices, instructions and CopyBlock; `project-prompt.ts` owns both prompt builders.
+The new prompt needs no identity or form input: it asks for clear creation intent,
+a check for an existing match, current included catalog choices, build/test and
+dashboard Working review. It grants neither paid actions nor implicit saving or
+publication. Already connected hides explanations only. Consumers mount handoff
+state within the private session/route lifetime; teardown resets provider selection
+and fences clipboard feedback. Task 407 adds this reusable component only; the
+creation route remains manual until Task 408 integrates the method choice.
+
 ## Product and trust boundary
 
 The control panel is a React/TypeScript/Vite client-rendered SPA on Cloudflare Workers Static Assets with the Cloudflare Vite plugin. No SSR, React Server Components, browser IDE, terminal, or embedded LLM chat.

@@ -1,6 +1,6 @@
 # Task 407 — New-Project AI Setup Handoff and Copyable Prompt
 
-**Status:** Queued — 2026-10-11.
+**Status:** Complete locally — 2026-10-11. Route integration remains Task 408.
 **Priority:** P0 pre-beta, **after Task 406**.
 **Depends on:** [406 — hosted agent Project creation and capability acceptance](406-agent-creation-capability-hosted-acceptance.md); don't advertise new creation until its actual OAuth/catalog/create behavior is available.
 **Successor:** [408 — two-method entry](408-project-creation-method-choice.md); [409 — integrated UI acceptance](409-dual-path-project-creation-ux-acceptance.md).
@@ -10,7 +10,7 @@
 [x] **One mergeable outcome:** a new-Project-specific, copy-only AI assistant connection handoff, with a prompt that asks the AI to configure and create a **new** Project rather than continue one that already exists.
 [x] One shared getting-started prompt and small component boundary, existing provider and CopyBlock controls, two milestones, one copy/connection-truth failure model.
 [x] No new UI route, backend Project write, connection detector, Skill requirement, AI chat integration or provider wrapper.
-[ ] If factoring the existing setup component becomes a general onboarding rewrite, stop and split; do not create a second provider registry.
+[x] If factoring the existing setup component becomes a general onboarding rewrite, stop and split; do not create a second provider registry.
 
 ## Engineering-quality gate
 
@@ -92,11 +92,11 @@ Unsupported Gemini plan/region, missing plugin tools, denied clipboard, external
 
 Update active frontend doc only if a durable shared component contract changes, without prematurely claiming route availability. Task408 updates `docs/first-project-experience.md` when new branch actually renders.
 
-- [ ] One short new-Project prompt does not assume a preexisting Project ID/name or technical user.
-- [ ] Existing continuation prompt remains correct/fully tested.
-- [ ] One small handoff reuses provider/setup/CopyBlock, including Already connected, Copy failure and eligible-host guidance.
-- [ ] Copy/open/setup can't falsely claim connection, creation, payment or publication.
-- [ ] Focused tests and final fresh deterministic gate are accurately recorded with cleanup.
+- [x] One short new-Project prompt does not assume a preexisting Project ID/name or technical user.
+- [x] Existing continuation prompt remains correct/fully tested.
+- [x] One small handoff reuses provider/setup/CopyBlock, including Already connected, Copy failure and eligible-host guidance.
+- [x] Copy/open/setup can't falsely claim connection, creation, payment or publication.
+- [x] Focused tests and final fresh deterministic gate are accurately recorded with cleanup.
 
 ## Stop condition / non-goals
 
@@ -109,3 +109,70 @@ Stop at reusable **new-Project** prompt/handoff. No route/selection UX (408), Pr
 `Official research:` verified UX/host links, current dated sources
 `Tests:` focused/frontend/fresh repository gate and exact cleanup
 `Deferred:` entry choice (408), integrated acceptance (409).
+
+## Implementation and validation record
+
+- Authoritative path: `project-prompt.ts` owns distinct new/continuation copy;
+  `AssistantHandoff` factors only existing provider/disclosure/focus/CopyBlock
+  composition. Project continuation builder is unchanged. New setup has no
+  Project identity, input form, network call or route integration.
+- State authority: local React disclosure/selection, scoped by consumer session
+  and route teardown. CopyBlock owns pending/failed/copied feedback; unmount and
+  prompt/guide keys fence delayed results. No durable mutation, retry or provider
+  side effect; prompt copy is low-trust text, not authorization. Fixed text bounds
+  output; no storage, timers, credentials or resources added.
+- Docs impact: `docs/control-panel-frontend.md` documents the shared component and
+  lifetime contract without claiming route availability. First-Project route
+  documentation remains Task 408-owned.
+- Research reviewed 2026-10-11: task-linked NN/g progressive disclosure, GOV.UK
+  Start using a service and MCP 2025-11-25 tools sources support optional setup
+  detail, clear next action and server-owned enforcement. Design application is
+  judgment, not measured usability. Provider copy/links remain unchanged from
+  dated Task 400 guide data; Task 406 records actual hosted included creation.
+- Focused tests: new/continuation/Guide **12/12 passed** (three files). New prompt
+  intent/entitlement/payment/release limits, provider-independent copying, all
+  provider restrictions/URL copy, safe fixed external links, Already connected
+  focus/reversal, denied/absent clipboard and keyed account/route/unmount fencing
+  pass. Existing continuation escaping/public-ID tests remain intact. jsdom
+  reports its existing unimplemented scrollTo diagnostic in Guide tests.
+- Final gate preflight: question is integration with all retained repository
+  owners after this copy-only factor. Focused behavior passed and reviewed diff
+  preserves the existing presenter. Full graph cannot be certified by focused
+  tests. Target is fresh local `corepack pnpm check`, all tasks uncached; no
+  deploy, cloud reset, paid provider or new image. Existing test teardown owns
+  disposable fixtures. Temporary log `/tmp/vibeeasy-task-407-check.log` is removed
+  after recording evidence. Task 409 owns integrated rendered UX/cloud proof.
+- First gate failed before relevant tests: **8 successful / 16 admitted tasks,
+  zero cached, 13.667s**. Base revision `ea89efbc795bbd4ed542fe6d785977beef3adefe`
+  plus this diff. Last successful boundary: frontend typecheck/build and focused
+  tests; first failing owner: unchanged Website `astro check`, Cloudflare Vite
+  available-port probe `listen EPERM 0.0.0.0:9229`. Wrangler also reports denied
+  default log-directory writes. Hypothesis: execution sandbox filesystem/listen
+  restrictions, not product code. Falsifier: same Website check fails with normal
+  execution access. Smallest experiment: unchanged isolated Website typecheck
+  with execution escalation. No source/config/timeout/coverage correction.
+- Isolated unchanged Website check passed with normal execution access: 13 files,
+  zero errors/warnings/hints. Sandbox hypothesis confirmed. Next final experiment
+  is the same fresh complete gate with execution access for real local fixtures;
+  cheaper focused tests cannot establish the remaining full graph. Same exact
+  scope/cleanup as above; no dependency download, deployment or remote mutation.
+
+## Completion evidence
+
+- Implemented: distinct `buildNewProjectPrompt`, `NewProjectAgentSetup` and small
+  shared `AssistantHandoff` composition. Existing continuation builder unchanged;
+  Guide/provider registry and clipboard implementation reused without duplication.
+- Fresh full `corepack pnpm check` passed **32/32 tasks, zero cached, 3m16.707s**
+  with normal execution access. Frontend full suite **379/379** passed; frontend
+  build/typecheck and all retained architecture/docs/static owners passed.
+  First sandbox failure is preserved above, not counted as a pass.
+- Cleanup: no cloud deployment, Project/resource write, browser process or custom
+  listener was created by this task. Ordinary gate fixtures use their existing
+  teardown. Temporary task gate logs removed after redacted evidence recording;
+  tracked/untracked diff reviewed, no debug probes, overrides or scratch scripts.
+  Focused three-file regression and docs/diff checks rerun on the clean candidate.
+  Debug residues: removed; none unresolved.
+- Deferred: method-choice route integration (408), real compiled integrated UI
+  and hosted acceptance (409). Provider interoperability remains Task 406's actual
+  SDK/host evidence and explicit named-host limitations; copy UI verifies none.
+  Next executable: **408**.
