@@ -1756,6 +1756,15 @@ per caller and compares all committed resource responses, matching real request
 composition. Modern/legacy SDK HTTP tool tests check canonical denial in model-visible content;
 this is local policy/transport proof, not a real paid account or hosted acceptance.
 
+The REST/modern/legacy MCP Database entitlement regression controls only the
+internal resolver while using real handlers and PostgreSQL. It proves stale
+included-catalog denial, excluded/unknown safe content, strict rejection of fake
+payment and arbitrary capability fields, included enablement and unchanged
+prior-grant replay after rights changes, with no source/runtime/deployment effects.
+Content-only scripted AX fixtures omit server instructions and stop at the human
+dashboard handoff without retry, purchase or source work; they do not prove model
+inference or hosted-client behavior. Integrated hosted acceptance remains Task 406.
+
 
 ## Agent starter catalog proof
 

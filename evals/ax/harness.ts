@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import {
   type DeploymentResource,
   deploymentStepKeys,
+  type ProjectInclusion,
 } from "@vibeeasy/contracts";
 import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
 import { registerDeploymentsMcpTools } from "../../apps/platform/src/deployments/mcp.js";
@@ -64,6 +65,7 @@ export class AxHarness {
   static async create(
     initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES,
     includeServerInstructions = true,
+    databaseInclusion: ProjectInclusion = "included",
   ): Promise<AxHarness> {
     const runtime = new FixtureWorkspaceRuntime(initialFiles);
     const metrics = new MetricCollector();
@@ -159,17 +161,26 @@ export class AxHarness {
       enableDatabase: async (
         _principal: Principal,
         projectPublicId: string,
-      ) => ({
-        database_enabled: true,
-        development_state: "unknown" as const,
-        id: projectPublicId,
-        object: "project" as const,
-        name: "Fixture Project",
-        slug: "fixture-project",
-        created_at: "2026-01-01T00:00:00.000Z",
-        updated_at: "2026-01-01T00:00:00.000Z",
-        last_activity_at: "2026-01-01T00:00:00.000Z",
-      }),
+      ) => {
+        if (databaseInclusion !== "included") {
+          throw new VibeEasyError(
+            databaseInclusion === "not_included"
+              ? "project.entitlement_required"
+              : "project.entitlement_unknown",
+          );
+        }
+        return {
+          database_enabled: true,
+          development_state: "unknown" as const,
+          id: projectPublicId,
+          object: "project" as const,
+          name: "Fixture Project",
+          slug: "fixture-project",
+          created_at: "2026-01-01T00:00:00.000Z",
+          updated_at: "2026-01-01T00:00:00.000Z",
+          last_activity_at: "2026-01-01T00:00:00.000Z",
+        };
+      },
     };
 
     let sourceGeneration = 0;

@@ -70,6 +70,57 @@ describe("Deterministic AX Evaluation Harness", () => {
     }
   });
 
+  it.each(["not_included", "unknown"] as const)(
+    "hands %s Database access to the human dashboard using content only, without purchase or source work",
+    async (inclusion) => {
+      const restricted = await AxHarness.create(undefined, false, inclusion);
+      try {
+        const tools = (await restricted.agent.listTools()).tools;
+        expect(
+          tools.find((tool) => tool.name === "projects.database.enable")
+            ?.description,
+        ).toContain("human dashboard; never purchase/upgrade");
+        const result = await restricted.agent.callTool(
+          "projects.database.enable",
+          {
+            project_id: restricted.projectId,
+          },
+        );
+        expect(result.isError).toBe(true);
+        const content = result.content.find((block) => block.type === "text");
+        const error = JSON.parse(content?.type === "text" ? content.text : "");
+        expect(error).toMatchObject({
+          code:
+            inclusion === "unknown"
+              ? "project.entitlement_unknown"
+              : "project.entitlement_required",
+          retry: "after_user_action",
+          next_action: "open_dashboard",
+        });
+        expect(JSON.stringify(error)).toContain(
+          "An agent cannot purchase or upgrade access",
+        );
+        expect(JSON.stringify(error)).not.toContain("https://");
+        expect(
+          tools.some((tool) =>
+            /purchase|upgrade|checkout|multiplayer|accounts\.enable/.test(
+              tool.name,
+            ),
+          ),
+        ).toBe(false);
+        // Scripted recovery stops at the human handoff, without retrying or editing.
+        expect(
+          restricted.metrics.finalizeScenario("database-denied", true).metrics
+            .toolSelections,
+        ).toEqual(["projects.database.enable"]);
+        expect(restricted.runtime.commandsRun).toHaveLength(0);
+        expect(restricted.runtime.checkpoints).toHaveLength(0);
+      } finally {
+        await restricted.close();
+      }
+    },
+  );
+
   it("covers core agent workflows and Project brief continuity", () => {
     expect(BASELINE_SCENARIOS.length).toBeGreaterThanOrEqual(8);
     expect(BASELINE_SCENARIOS.length).toBe(17);

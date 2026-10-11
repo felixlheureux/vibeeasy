@@ -135,7 +135,7 @@ export const errors = {
     cause: "forbidden",
     title: "Feature access unconfirmed",
     detail:
-      "Current access to this starter or capability could not be confirmed. Check the VibeEasy dashboard before requesting new access. Existing Projects and data are preserved.",
+      "Current access to this starter or capability could not be confirmed. Check the VibeEasy dashboard before requesting new access. An agent cannot purchase or upgrade access. Existing Projects and data are preserved.",
     status: 403,
     retry: "after_user_action",
     reporting: "expected",

@@ -227,6 +227,12 @@ idempotent, closed-world mutation. Enable capability before adding canonical DB
 source to a disabled Project, then use ordinary workspace tools for config,
 schema and migrations. Capability enablement changes no source and creates no
 Live database; the first DB-using released checkpoint creates it lazily.
+New enablement requires current server-confirmed inclusion; catalog availability
+is advisory. Excluded or unconfirmed access requires human dashboard action,
+never agent purchase, upgrade or invented checkout. An already-enabled Database
+remains enabled and retries preserve the committed Project without new activity
+or rights resolution. Accounts belong to the App starter, and Game multiplayer
+has no capability toggle.
 Tool discovery, success text and the recovery message conditionally direct the
 agent to read the Project's `docs/database.md` before integrating DB source.
 The tool never checks for that file or wakes compute. The guide remains ordinary

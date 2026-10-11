@@ -37,6 +37,11 @@ Require this sequence:
 4. Extend/reuse existing canonical DB support rather than adding a second setup.
 5. Reconcile partially configured source rather than reinitializing it.
 
+Enablement rechecks current server-owned rights. If access is excluded or
+unconfirmed, stop Database integration and direct the human to the VibeEasy
+dashboard; agents never purchase or upgrade access. Catalog reads cannot grant
+permission. Existing enabled Database capability and data remain preserved.
+
 Forbid duplicate DB bindings, a second ORM/migration system, blind replacement
 of customized configuration, and automatic conversion/import of browser or
 `localStorage` data.

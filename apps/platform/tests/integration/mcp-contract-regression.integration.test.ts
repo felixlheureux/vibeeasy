@@ -26,6 +26,7 @@ import {
   verifyOperatingContract,
 } from "../../../../evals/ax/contract-guard.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
+import * as projectEntitlements from "../../src/projects/entitlements.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_SOURCE_REF,
@@ -792,6 +793,162 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         await db
           .delete(schema.projects)
           .where(eq(schema.projects.id, foreignProjectId));
+      }
+    },
+  );
+
+  it.each(["modern", "legacy"] as const)(
+    "rechecks Database rights over REST/%s MCP and preserves committed grants without billing or runtime effects",
+    async (mode) => {
+      const id = newUuidV7();
+      const publicId = formatProjectId(id);
+      const included =
+        await projectEntitlements.resolveIncludedBetaEntitlements(
+          db,
+          workspaceId as Parameters<
+            typeof projectEntitlements.resolveIncludedBetaEntitlements
+          >[1],
+        );
+      let rights = included;
+      // Only the VibeEasy-owned policy seam is controlled; handlers/service/SQL are real.
+      const policy = vi
+        .spyOn(projectEntitlements, "resolveIncludedBetaEntitlements")
+        .mockImplementation(async (_db, selectedWorkspace) => {
+          expect(selectedWorkspace).toBe(workspaceId);
+          return rights;
+        });
+      const { client, transport } = createConnectedClient(mode);
+      const sandboxCalls = mockProjectSandbox.mock.calls.length;
+      const filesBefore = [...virtualFiles];
+      const row = () =>
+        db.query.projects.findFirst({ where: eq(schema.projects.id, id) });
+      const rest = (body = "{}") =>
+        app.request(
+          `/v1/projects/${publicId}/database/enable`,
+          {
+            method: "POST",
+            headers: {
+              cookie: "better-auth.session_token=task177-fixture",
+              "content-type": "application/json",
+            },
+            body,
+          },
+          env,
+        );
+      try {
+        await db.insert(schema.projects).values({
+          id,
+          workspaceId,
+          name: "Entitled Database fixture",
+          slug: id,
+          databaseEnabled: false,
+        });
+        await client.connect(transport);
+        const tools = (await client.listTools()).tools;
+        expect(
+          tools.find((t) => t.name === "projects.database.enable")?.description,
+        ).toContain("human dashboard; never purchase/upgrade");
+        expect(
+          tools.some((t) =>
+            /purchase|upgrade|checkout|multiplayer|accounts\.enable/.test(
+              t.name,
+            ),
+          ),
+        ).toBe(false);
+        const before = await row();
+        const catalog = await client.callTool({
+          name: "projects.catalog",
+          arguments: {},
+        });
+        expect(catalog.isError).not.toBe(true);
+        expect(JSON.stringify(catalog.content)).toContain(
+          "Database supported: true, inclusion: included",
+        );
+        for (const database of ["not_included", "unknown"] as const) {
+          rights = { ...included, database };
+          const denied = await client.callTool({
+            name: "projects.database.enable",
+            arguments: { project_id: publicId },
+          });
+          expect(denied.isError).toBe(true);
+          expect(denied.structuredContent).toBeUndefined();
+          const text = denied.content.find((block) => block.type === "text");
+          const error = PublicErrorSchema.parse(
+            JSON.parse(text?.type === "text" ? text.text : ""),
+          );
+          expect(error).toMatchObject({
+            code:
+              database === "unknown"
+                ? "project.entitlement_unknown"
+                : "project.entitlement_required",
+            retry: "after_user_action",
+            next_action: "open_dashboard",
+          });
+          expect(JSON.stringify(error)).toContain(
+            "An agent cannot purchase or upgrade access",
+          );
+          expect(JSON.stringify(error)).not.toContain(workspaceId);
+          expect(JSON.stringify(error)).not.toContain("https://");
+          const response = await rest();
+          expect(response.status).toBe(403);
+          expect(await response.json()).toMatchObject(error);
+          expect(await row()).toEqual(before);
+        }
+        const policyCalls = policy.mock.calls.length;
+        for (const extra of [
+          { premium: true },
+          { approved: true },
+          { stripe_customer_id: "fake" },
+          { capability: "accounts" },
+          { capability: "multiplayer" },
+        ]) {
+          expect((await rest(JSON.stringify(extra))).status).toBe(400);
+          const invalid = await client.callTool({
+            name: "projects.database.enable",
+            arguments: { project_id: publicId, ...extra },
+          });
+          expect(invalid.isError).toBe(true);
+        }
+        expect(policy).toHaveBeenCalledTimes(policyCalls);
+        expect(await row()).toEqual(before);
+        rights = included;
+        const response = await rest();
+        expect(response.status).toBe(200);
+        const granted = ProjectResourceSchema.parse(await response.json());
+        expect(granted.database_enabled).toBe(true);
+        const enabled = await row();
+        for (const database of ["not_included", "unknown"] as const) {
+          rights = { ...included, database };
+          const count = policy.mock.calls.length;
+          const retry = await client.callTool({
+            name: "projects.database.enable",
+            arguments: { project_id: publicId },
+          });
+          expect(retry.isError).not.toBe(true);
+          expect(retry.structuredContent).toEqual(granted);
+          expect((await rest()).status).toBe(200);
+          expect(await row()).toEqual(enabled);
+          expect(policy).toHaveBeenCalledTimes(count);
+        }
+        const effects = await db.$client.query(
+          `select (select count(*) from production_databases where project_id = $1) as databases,
+          (select count(*) from development_checkpoints where project_id = $1) as checkpoints,
+          (select count(*) from deployments where project_id = $1) as deployments,
+          (select count(*) from development_source_backups where project_id = $1) as backups`,
+          [id],
+        );
+        expect(effects.rows[0]).toEqual({
+          databases: "0",
+          checkpoints: "0",
+          deployments: "0",
+          backups: "0",
+        });
+        expect(mockProjectSandbox.mock.calls).toHaveLength(sandboxCalls);
+        expect([...virtualFiles]).toEqual(filesBefore);
+      } finally {
+        await client.close();
+        policy.mockRestore();
+        await db.delete(schema.projects).where(eq(schema.projects.id, id));
       }
     },
   );
