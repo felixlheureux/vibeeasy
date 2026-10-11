@@ -1,6 +1,6 @@
 # Task 392 — Hosted Acceptance of the Dashboard Checkpoint ZIP Download
 
-**Status:** Queued — 2026-10-11
+**Status:** Pending — 2026-10-11; hosted acceptance blocked by [Task 400](400-consecutive-automatic-checkpoint-failure.md).
 **Priority:** P1
 **Depends on:** [389](389-checkpoint-archive-stream-endpoint.md) → [390](390-browser-checkpoint-tar-to-zip.md) → [391](391-dashboard-source-download-button.md).
 **Followed by:** late Task 37 and existing release gates.
@@ -71,3 +71,133 @@ Document only observed working source-download flow in `docs/control-panel-front
 ## Stop condition / completion report
 
 Stop when actual provider/backed ZIP behavior passes in relevant browser(s) and owned resources are reconciled. Otherwise retain first failure and a narrow fix task without changing timeout/test assertions. Report selected SHA, contents, browser/Cloudflare versions, resource/size bounds, negatives, tests, cleanup and remaining blockers.
+
+## Execution notes — 2026-10-11
+
+Docs impact: testing.md for explicit hosted discovery/selection and proof boundaries;
+control-panel-frontend.md only if observed behavior requires clarification. No
+product/configuration or checkpoint protocol change is intended.
+
+Research: current official DirectoryBackup, R2 Workers API, Workers Streams/limits
+and MDN DecompressionStream docs checked against Sandbox 1.0.0, Wrangler 4.147.0,
+Playwright 1.63.0 and retained pinned fzstd/it-tar/zip.js. Streaming and recorded
+size/SHA/commit stay on the existing path. Native zstd is not required; the shipped
+JS Worker decoder is exercised. Previous Task-390 memory/large-source and Task-391
+compiled Linux Firefox evidence remain separately scoped, not hosted passes.
+
+Read-only cloud preflight passed: Auth/Platform both serve
+0cea12436a9e247a0e39c27eded3e90e272e3000, contract 1. Initial sandboxed Doppler
+access failed before network with keyring access; approved read-only execution
+passed unchanged. No resources created by preflight.
+
+Hosted test adds one independently selectable journey using existing OAuth/world,
+source/production inspection, safety-checkpoint and exact cleanup owners. Automatic
+safety checkpoints create genuine R2 backups without manual release intents.
+Independent Git blob manifest is compared with Python ZIP extraction across every
+committed path, digest and mode. Owned metadata corruption is restored in finally;
+only a receipt-owned malformed current backup is deleted to test missing-object
+failure. No human source or shared catalog is modified. Failed/unknown source
+operations are inspected, never automatically replayed.
+
+Development rollout question: does the final implemented 389–391 path work under
+actual matching Workers/BFF assets and R2? Existing development 0cea124 predates
+those changes. Focused types/local owning tests precede one full development
+rollout via the repository deploy owner; no production deployment or infrastructure
+apply. A local fixture cannot establish hosted streaming or emitted cloud asset
+behavior. Target is development Auth/Platform/Dispatch/Preview/dashboard, with
+existing bindings/secrets and current repository release c55d9ec4c44ea23a0fe5e4cfcebfbdb1376977ef.
+Provider deployment responses are inspected before any retry. Exact-owned test
+identity/Project/backup/browser/download/operator cleanup follows cloud acceptance.
+
+Focused clean prerequisites: converter/transfer/header 54/54, real PostgreSQL
+archive 4/4 and actual workerd/R2 credentials/stream 2/2 passed. Cloud tooling
+types passed. Development rollout completed successfully (private deployment log:
+/private/tmp/vibeeasy-392-deploy.log). No deployment replay or runtime upgrade.
+
+Hosted-run question: does real R2 → independently authenticated BFF → emitted
+browser Worker → native ZIP save preserve every committed Git blob/mode and deny
+stale/dirty/cold/auth/integrity/path/bound cases? New evidence is passing focused
+DB/runtime/client proof and successful matching rollout. Cheaper local fixtures
+cannot establish cloud streaming, actual remote source capture or deployed browser
+assets. Run only tests/cloud/checkpoint-download.cloud.test.ts; all unrelated
+cloud/release/cold repetition suites remain outside this task. Own one disposable
+Basic Project and main/foreign human identities, three automatic checkpoint
+archives, exact metadata-injection restoration, browser downloads and operator
+children. Firefox uses the existing pinned official Linux image with normal Docker
+security, read-only node_modules only and a random loopback endpoint. Container,
+contexts and temporary ZIPs settle in finally; immutable dependency image remains.
+
+First hosted run: cloud-44c38da8, current deployment c55d9ec. Ordinary dashboard
+login, unavailable no-checkpoint, real ensure/capture and 200 recorded size/SHA/
+commit headers passed. First failing boundary was test observation
+`response.body()` through CDP at save line 242: Network.getResponseBody had no
+retained data after browser download navigation. This is not archive-integrity
+or save-failure evidence. Exact Project cleanup and resource receipts passed;
+private first-failure log /private/tmp/vibeeasy-392-cloud-first.log (81.80s).
+
+Hypothesis: streamed fetch consumption/Blob navigation makes CDP body retention
+unreliable. Correction uses real authenticated APIRequestContext BFF bytes before
+the actual button action, retaining actual browser metadata, shipped digest
+verification, native download event and independent complete Git/ZIP comparison.
+No product, trust, assertion strength or timeout changes. A focused fresh hosted
+journey is required to prove this corrected observation because the prior owned
+archive was correctly removed and local mocks cannot establish cloud streaming.
+Same development revision and exact cleanup; no redeploy or unrelated suite.
+
+Second hosted run: cloud-4908c184, exact Project
+prj_01m4p9pbg7eaja8776hefqjh1t. Corrected raw byte digest plus native ZIP/Git
+fidelity passed for A and dirty B; delayed genuine response cancellation and
+unchanged durable-state assertions passed. First failing boundary moved to the
+second safety-checkpoint maintenance RPC (C): HTTP 500, before C could be accepted
+or downloaded. No checkpoint replay. Exact owned cleanup returned verified=true,
+zero failures; second private log /private/tmp/vibeeasy-392-cloud-second.log
+(94.14s). C's provider outcome is not inferred from HTTP 500. This run did not
+reach Firefox/cold/auth/path/integrity acceptance and is not green.
+
+Reassess: do not repeat the broad download journey for this new failure. Hypothesis:
+consecutive automatic checkpoint preparation/capture can fail independently of
+download. Smallest distinguishing case is an explicitly selected two-checkpoint
+Basic Project, ordinary OAuth/MCP/maintenance, no browser download or pinned read.
+Capture each durable intent and current ready checkpoint before cleanup on failure;
+never replay unknown capture. A failure on C supports a checkpoint prerequisite
+blocker; two successful distinct ready SHAs falsify that hypothesis and require
+isolating concurrent read/browser activity. Same deployed revision, new exact-owned
+fixture, no reset/redeploy/timeout change. Local fake provider tests cannot answer
+this hosted native/R2 boundary.
+
+Isolated checkpoint result: **failed**, 1 selected / 1 unselected, 76.11s, run
+cloud-3fc364b0, Project prj_01m4p9wnjae4tv1dacf1fef9h6. A finalized ready at
+checkpoint 01a12c9f-0b18-79f0-8b30-9f21f900f66f, source
+f436a661829b4db8b562b4314fda86b7b991f02f. C's exact intent
+01a12c9f-342e-7a3b-a185-62470b3c6d03 returned HTTP 500; read-only inspection
+before teardown still selected ready A. No download, browser iframe, pin or export
+mutation was involved. This confirms the blocker is reproducible independently of
+source download; it does not locate the inner native/provider failure or prove
+whether C created an unregistered object. Cleanup receipts again reported
+verified=true, zero failures, and reopened operator shutdown settled. Preserve
+/private/tmp/vibeeasy-392-checkpoint-isolated.log. No further broad cloud replay.
+
+Existing diagnose wrapper failed before provider access with ERR_MODULE_NOT_FOUND
+for scripts/diagnose/cli.js after Doppler re-exec omitted the TypeScript loader.
+A read-only direct invocation of the same CLI with the explicit tsx loader and
+canonical dev_ops config avoids changing unrelated tooling. Logs are private;
+only bounded normalized diagnostics may enter the task report.
+
+Exact C-intent read-only telemetry lookup completed successfully with the explicit
+loader and returned `found: false`. No inner failure diagnosis is claimed.
+[Task 400](400-consecutive-automatic-checkpoint-failure.md) owns the narrow repeated
+checkpoint repair/reconciliation. Task 392 remains pending. Known resource
+teardown passed, but an unknown C capture's unregistered object/receipt cannot be
+certified absent from those metadata-based receipts alone. The follow-up retains
+exact operation/Project identities; no name scan or blanket deletion is allowed.
+
+Final deterministic-gate question: does the retained cloud acceptance harness,
+explicit browser helper and documentation compile and preserve ordinary local
+owners? New evidence is passing focused converter/DB/workerd and tooling types,
+plus a diagnosed independent hosted prerequisite failure. A cheaper focused test
+cannot validate all repository owners. Required fresh corepack pnpm check targets
+only existing deterministic local fixtures; cloud suites remain explicit/excluded.
+No new provider run, deployment, image build or source reset. Audit removes scratch
+archives/downloads and owned operator children first; retain only private logs and
+exact unresolved C-receipt evidence. Hosted acceptance cannot be called complete
+regardless of the deterministic result.

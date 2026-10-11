@@ -1713,3 +1713,26 @@ for an independently owned same-version Playwright server when host Firefox cann
 start. It validates the loopback endpoint and exposes only client loopback networking;
 default execution still launches both native browsers and fails on unavailable
 prerequisites. The endpoint's container/process owner must settle it separately.
+
+The explicit hosted source-download journey is selected with
+`corepack pnpm test:cloud tests/cloud/checkpoint-download.cloud.test.ts`.
+It uses ordinary human dashboard login, real safety checkpoint capture and R2,
+then independently compares native ZIP downloads with every committed Git blob
+and Unix mode through Python `zipfile`. Automatic checkpoints deliberately avoid
+release intents. The journey retains dirty-source exclusion, immutable response
+selection, newer-ready/staged/cold/archived behavior and authorization/integrity/
+portable-path/allocation failures. Controlled delayed delivery tests cancellation;
+it does not claim to delay the provider's underlying R2 stream. Metadata corruption
+is confined to the owned Project and restored in finally; missing-object proof
+deletes only its exact recorded current backup and retains older backups to prove
+no fallback. Existing converter tests own adversarial expansion/tree/framing cases.
+
+Hosted compatibility includes native Chromium and Firefox. On macOS, the Firefox
+helper requires the already installed official `mcr.microsoft.com/playwright:v1.63.0-noble`
+image and uses a receipt-owned container as `pwuser`, normal Docker security,
+read-only installed JavaScript dependencies and a random loopback-only endpoint.
+Other hosts use native Firefox. The helper fails on missing prerequisites rather
+than skipping Firefox; browser contexts and the exact container settle in finally.
+Exact source objects precede PostgreSQL ownership deletion, and any private operator
+reopened during source cleanup is also closed. No source/ZIP archive is retained
+in test logs or outside the temporary owned download directory.
