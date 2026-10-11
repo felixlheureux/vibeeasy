@@ -35,6 +35,7 @@ function setup(
   publishFails = false,
   observationPolicy = DEFAULT_QUOTA_POLICY.observation,
   sessionCoordinator?: BrowserSessionCoordinator,
+  observerStarts = true,
 ) {
   let record: BrowserSessionRecord | null = null;
   let tail = Promise.resolve();
@@ -56,7 +57,7 @@ function setup(
           clear: async (generation) => {
             if (record?.generation === generation) record = null;
           },
-          startObserver: async () => true,
+          startObserver: async () => observerStarts,
           inspect: async () => null,
         });
       } finally {
@@ -144,6 +145,70 @@ function setup(
 }
 
 describe("Project browser session lifecycle", () => {
+  it("keeps healthy HTTP readiness independent of unknown browser acquisition", async () => {
+    const ready = setup();
+    const readiness = {
+      workspace: { status: "ready" as const },
+      development_process: { status: "running" as const },
+      preview: { status: "available" as const, reason: "none" as const },
+    };
+    vi.mocked(ready.ide.ensureForBrowser).mockResolvedValue({
+      readiness,
+      previewUrl,
+    });
+    vi.mocked(ready.runtime.acquire).mockRejectedValueOnce(
+      new VibeEasyError("browser.unavailable", {
+        cause: new Error("browser_acquire_timeout"),
+      }),
+    );
+    await expect(ready.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+      definition: { retry: "inspect_first" },
+    });
+    expect(readiness.preview).toEqual({ status: "available", reason: "none" });
+    expect(ready.slots.size).toBe(1);
+    expect(ready.quota.release).not.toHaveBeenCalled();
+    expect(ready.runtime.acquire).toHaveBeenCalledOnce();
+    await expect(ready.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.quota_exceeded",
+    });
+    expect(ready.runtime.acquire).toHaveBeenCalledOnce();
+  });
+  it("classifies observer attachment and observation failure independently of the preview", async () => {
+    const failed = setup(
+      true,
+      false,
+      DEFAULT_QUOTA_POLICY.observation,
+      undefined,
+      false,
+    );
+    await expect(failed.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    expect(failed.runtime.close).toHaveBeenCalledWith("provider-1");
+    expect(failed.slots.size).toBe(0);
+    const ready = setup();
+    await ready.service.open(actor, projectId);
+    await expect(ready.service.inspect(actor, projectId)).rejects.toMatchObject(
+      { code: "browser.unavailable" },
+    );
+    expect(ready.getRecord()?.sessionId).toBe("provider-1");
+  });
+  it("guides reopening only when authoritative Project state has no session", async () => {
+    const ready = setup();
+    await expect(
+      ready.service.screenshot(actor, {
+        project_id: projectId,
+        width: 640,
+        height: 480,
+      }),
+    ).rejects.toMatchObject({
+      code: "browser.session_not_found",
+      definition: { retry: "after_user_action" },
+    });
+    expect(ready.runtime.screenshot).not.toHaveBeenCalled();
+    expect(ready.ide.ensureForBrowser).not.toHaveBeenCalled();
+  });
   it.each(["browser.target_not_found", "browser.target_ambiguous"] as const)(
     "releases a settled %s before subsequent Project work",
     async (code) => {
@@ -206,7 +271,7 @@ describe("Project browser session lifecycle", () => {
         width: 640,
         height: 480,
       }),
-    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
   });
   it("bounds screenshot input before provider work and preserves the session after capture failure", async () => {
     const ready = setup();
@@ -241,7 +306,7 @@ describe("Project browser session lifecycle", () => {
         width: 640,
         height: 480,
       }),
-    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
     expect(ready.getRecord()?.sessionId).toBe("provider-1");
     await expect(
       ready.service.screenshot(actor, {
@@ -271,7 +336,7 @@ describe("Project browser session lifecycle", () => {
         kind: "click",
         target: { by: "text", value: "Save" },
       }),
-    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    ).rejects.toMatchObject({ code: "browser.session_not_found" });
     await ready.service.open(actor, projectId);
     expect(
       await ready.service.interact(actor, projectId, {
@@ -298,7 +363,7 @@ describe("Project browser session lifecycle", () => {
   it("inspects only an existing authorized session without waking the IDE", async () => {
     const { service, ide, runtime } = setup();
     await expect(service.inspect(actor, projectId)).rejects.toMatchObject({
-      code: "preview.unavailable",
+      code: "browser.session_not_found",
     });
     expect(ide.ensureForBrowser).not.toHaveBeenCalled();
     expect(runtime.acquire).not.toHaveBeenCalled();
@@ -402,7 +467,7 @@ describe("Project browser session lifecycle", () => {
     const ready = setup();
     vi.mocked(ready.quota.beginAcquire).mockResolvedValueOnce(false);
     await expect(ready.service.open(actor, projectId)).rejects.toMatchObject({
-      code: "preview.unavailable",
+      code: "browser.unavailable",
     });
     expect(ready.runtime.acquire).not.toHaveBeenCalled();
     expect(ready.slots.size).toBe(0);

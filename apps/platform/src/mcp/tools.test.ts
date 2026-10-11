@@ -669,6 +669,35 @@ describe("MCP domain adapters", () => {
           };
         }
 
+        // Both protocol generations consume the canonical error catalog; no
+        // provider/session details become model text or structured results.
+        for (const code of [
+          "browser.unavailable",
+          "browser.session_not_found",
+          "preview.unavailable",
+        ] as const) {
+          const error =
+            code === "browser.session_not_found"
+              ? new VibeEasyError(code)
+              : new VibeEasyError(code, {
+                  cause: new Error("private-browser-token"),
+                });
+          browser.open.mockRejectedValueOnce(error);
+          const failed = await request("tools/call", {
+            name: "browser.open",
+            arguments: { project_id: observationProjectId },
+          });
+          expect(failed.isError).toBe(true);
+          const text = String(failed.content?.[0]?.text);
+          expect(JSON.parse(text)).toMatchObject({
+            code,
+            retry: error.definition.retry,
+            detail: error.definition.detail,
+          });
+          expect(text).not.toContain("private-browser-token");
+          expect(failed.structuredContent).toBeUndefined();
+        }
+
         const listed = await request("tools/list");
         expect(
           listed.tools.map((tool: { name: string }) => tool.name).sort(),

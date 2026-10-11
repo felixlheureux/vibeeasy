@@ -1,6 +1,6 @@
 # Task 385 — Distinguish Browser Verification Failure from Preview Unavailability
 
-**Status:** Queued — 2026-10-11
+**Status:** Complete locally — 2026-10-11. Canonical browser classification, recovery guidance and fresh deterministic acceptance passed; new serving catalog is not yet deployed.
 **Priority:** P0 — agents misdiagnose healthy previews as unavailable.
 **Depends on:** [384 — first-failure diagnosis/repair](384-browser-run-open-failure-repair.md); preserve its exact observed failure taxonomy.
 **Successor:** late Task 37 consumes the final machine-facing error semantics.
@@ -97,11 +97,11 @@ Use the actual supported AX selector/command after inspection, not a guessed new
 
 ## Acceptance / stop condition
 
-- [ ] Browser Run acquisition/connection/session/observer failures cannot masquerade as healthy-preview routing failure in REST/MCP.
-- [ ] Genuine inaccessible preview, explicit 429, local quota, auth denial and unknown session semantics remain correct.
-- [ ] Typed error definitions, public transport results, model guidance and private diagnostics agree with no provider secrets.
-- [ ] Focused negative tests, AX if applicable, fresh deterministic gate and scoped hosted evidence are accurately reported.
-- [ ] No extra provider retry/timeout/guardrail expansion, new status tool or telemetry framework.
+- [x] Browser Run acquisition/connection/session/observer failures cannot masquerade as healthy-preview routing failure in REST/MCP.
+- [x] Genuine inaccessible preview, explicit 429, local quota, auth denial and unknown session semantics remain correct.
+- [x] Typed error definitions, public transport results, model guidance and private diagnostics agree with no provider secrets.
+- [x] Focused negative tests, AX if applicable, fresh deterministic gate and scoped hosted evidence are accurately reported.
+- [x] No extra provider retry/timeout/guardrail expansion, new status tool or telemetry framework.
 
 ## Completion report
 
@@ -114,3 +114,35 @@ Backward compatibility:
 Security/redaction and debug residues:
 Docs updated:
 ~~~
+
+## Implementation and verification record — 2026-10-11
+
+Authoritative path: canonical contracts error catalog → existing VibeEasyError / REST / MCP mapping, BrowserService and CloudflareBrowserRuntime. ProjectCoordinator session generation and browser quota ledger retain authority; no lifecycle/lease/timeout change. HTTP readiness and browser evidence remain independent. Trust: provider/page data is untrusted; existing safe cause and phase telemetry stay private. Docs impact: architecture.md, agent-interface.md, code-architecture.md and testing.md; queue/index status follows final evidence.
+
+Research before implementation: installed @cloudflare/playwright 1.3.6 source forwards persistent CDP options, repository Wrangler 4.147.0 and compatibility date 2026-09-21 unchanged. Current official [binding API](https://developers.cloudflare.com/browser-run/reference/browser-binding-api/), [guardrails](https://developers.cloudflare.com/browser-run/features/guardrails/), [limits](https://developers.cloudflare.com/browser-run/limits/) and [changelog](https://developers.cloudflare.com/browser-run/changelog/) rechecked. Acquire/connect/getSession/close are separate mechanisms; getSession may return null, guardrails remain fixed at session creation, account limits/inactivity are independent of HTTP ingress. No documented failed-acquire rollback guarantee found. Pinned behavior is not a guarantee about lost remote responses. Consequence: conservative inspection-first browser.unavailable, with no new provider call/retry or changed budget.
+
+Hypothesis: every provider/session-only throw currently masquerades as preview.unavailable; retaining that code only for actual readiness/HTTP/bootstrap rejection will separate public diagnosis while preserving quotas and session cleanup. Falsifier: an injected browser failure changes preview readiness, releases unknown acquisition ownership, or a real HTTP rejection becomes a browser error. Smallest proof: focused catalog/service/runtime plus actual modern/legacy SDK framing; external outage injection cannot add useful safety and is not planned.
+
+Focused catalog passed 60/60 and browser/error/modern+legacy MCP regression passed 93/93. Architecture passed. First AX attempt rejected stale canonical manifest description; aligned the existing manifest with discovery (no guard weakened). First package typecheck caught test-only literal-return inference and unchecked optional content; corrected both. Wrangler also attempted its default log outside writable roots; this is tooling environment output, not provider failure. No product hypothesis rejected or timeout changed.
+
+Fresh acceptance checkpoint: required full corepack pnpm check on the cleaned coherent candidate, after focused/AX/type gates. Question: validate all consumers of the additive canonical error catalog and discovery guidance. Cheaper focused tests cannot cover every typed/frontend/runtime consumer. Scope: complete deterministic repository gate, zero cache, local Testcontainers/workerd/starter owners; no SaaS or provider mutation. Normal harness teardown owns temporary containers/processes; temporary output stays under /private/tmp and is removed after results are recorded. Existing 383/384 hosted evidence is reused only for unchanged session/readiness/lifecycle behavior, not described as serving this new catalog. No production outage injection or new hosted attempt is required to assign these conservative errors.
+
+First complete-gate attempt stopped at the canonical manifest context budget (9 successful/16 scheduled, zero cached, 1m5.420s): estimated tool-description tokens reached 1,700 against the unchanged strict <1,700 bound. All prior first-failure evidence preserved here; no provider resource was created. Hypothesis: compacting only browser.open guidance restores the existing budget without weakening semantics. Description shortened from 182 to 161 characters; no test threshold, schema ceiling, timeout or runner policy change. Run focused contracts/SDK/AX unchanged, then a fresh complete gate because the discovery input changed.
+
+## Completion report — 2026-10-11
+
+Failure classification adopted: `browser.unavailable` (503, inspect_first, required private safe cause) for provider/session/context/observer/capture failures and unproven navigation failures. `browser.session_not_found` (409, after_user_action, forbidden provider cause) only when the authorized Project has no recorded session; its detail directs browser.open. Missing observation/context alone never claims expiry. Actual readiness/HTTP/bootstrap rejection retains preview.unavailable; explicit acquire 429, user quota and possible interaction effects retain provider.rate_limited, browser.quota_exceeded and browser.outcome_unknown. No new next_action, provider operation, lifecycle policy, timeout, retry or guardrail.
+
+Public/error/REST/MCP/AX evidence: final focused contracts **60/60**, browser/service/observer/error/HTTP/modern+legacy SDK **93/93**; architecture and Platform typecheck passed. Final AX **17/17**, 31 tools, 66 calls, three recovered conflicts, zero unsafe retries; existing context ceiling unchanged. Fresh complete `corepack pnpm check` **32/32 tasks, zero cached**, **1,998 Vitest tests**, **5m35.588s** (2026-10-11 17:44–17:50Z); starter Node tests, real PostgreSQL, workerd, CLI, frontend/type/build and static owners passed. Initial full-gate context failure is preserved above; it is not a passing attempt.
+
+Provider and cleanup evidence: reuse the unchanged happy-path/lifecycle portion of [Task 384](384-browser-run-open-failure-repair.md)'s full Browser Run loop (1/1, 97.671s) and independent readiness proof (1/1, 74.601s), serving Platform version `4859f7de-f506-4820-9393-19ca9cb76644`. Exact owned Projects `prj_01m4nz0h55f67sjatmtjzz8d7w` and `prj_01m4nz4s4sez5rjk1yd9g7ts80` were cleaned there at 17:10:17.351Z and 17:12:12.964Z. This evidence predates the new error catalog and is not a fresh hosted classification pass. No new hosted attempt, provider fault injection, deployment or cloud resource was created in 385. Classification is verified by deterministic narrow-boundary failures, not an induced production outage. New serving catalog/discovery rollout and hosted revalidation remain for the next coordinated development cutover/393 closure; historical Pew Pew causes remain unverified.
+
+Backward compatibility: additive canonical codes, unchanged success DTOs/transport framing and tool count; both MCP generations and foreign plain coded errors preserve semantics. Older strict error-enum consumers must refresh to the new contracts on rollout; cached discovery must refresh. Shared source alone does not update remote servers. No leaking compatibility alias or weaker parsing.
+
+Security/redaction: public errors carry only canonical detail/retry and optional error ID, never provider IDs, signed paths, cookies or raw page/provider payload. Existing safe private cause/phase telemetry remains unchanged and capture-once stays at the top-level boundary. Unknown acquisition retains its slot; an immediate second open does not reacquire. Observer startup cleanup, failed-close ownership, stale-origin fail-closed behavior, local quota, authorization and interaction inspect-first coverage remain.
+
+Docs updated: architecture.md, agent-interface.md, code-architecture.md and testing.md describe the shared error distinction; docs/README.md and tasks/README.md advance current queue status. No configuration/runtime tuning change. No independently scoped follow-up implementation started. **Next executable: 386.**
+
+Candidate identity: repository HEAD `efb47bfde1fd0693e7a1c4f6bc8f87fedea14b89` plus product diff SHA-256 `a8392e40e03ad83432be2ac24b3cbfc78e93456518eb32f7fa7d1dbf1808424c` over the canonical errors/manifest and browser service/runtime/MCP files.
+
+Debug residues: removed exact-owned `/private/tmp/task385-check.log`, `task385-check-final.log` and `task385-wrangler.log` after preserving bounded failure/results above. No temporary product probe, debug route, trace, screenshot, bypass, timeout/retry override, scratch script or provider resource was created. Routine ignored generated/build outputs remain with their existing owners; no unrelated files or resources were removed. Final tracked/untracked review contains only intentional product/tests/docs/queue changes, with no untracked task residue. Post-cleanup focused regression passed **93/93**; final docs check and diff whitespace check passed. No unresolved owned cleanup. The complete gate's product/config/tests remained unchanged after its pass; subsequent edits only record completion and queue status.

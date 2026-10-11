@@ -314,6 +314,24 @@ export const errors = {
     retry: "never",
     reporting: "expected",
   },
+  "browser.unavailable": {
+    cause: "required",
+    title: "Browser verification unavailable",
+    detail:
+      "Browser verification could not complete; this does not establish that the preview is unavailable. Inspect browser and workspace state before retrying. Session acquisition or closure may be unresolved; do not blindly reopen or replay interactions.",
+    status: 503,
+    retry: "inspect_first",
+    reporting: "expected",
+  },
+  "browser.session_not_found": {
+    cause: "forbidden",
+    title: "Browser session not found",
+    detail:
+      "No open browser session is recorded for this Project. Use browser.open before inspecting, interacting or taking a screenshot.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
+  },
   "browser.target_not_found": {
     cause: "forbidden",
     title: "Browser target not found",

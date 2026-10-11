@@ -462,7 +462,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "browser.open",
     description:
-      "Prepare preview itself and open/reuse the Project browser; no separate ensure or URL required. Follow per-error retry guidance.",
+      "Prepare preview and open/reuse Project browser; no ensure or URL needed. Browser failure is independent of preview availability. Follow per-error retry guidance.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",

@@ -477,6 +477,8 @@ The coordinator is not public product state and does not make arbitrary in-conta
 
 If `truncated` is true, list a known child directory. For a large flat directory, use bounded `workspace.exec` inspection with an explicit filename prefix and count cap (for example, `node -e` with `fs.opendirSync`, stop after 50 matches). Do not infer absence from a truncated result or claim repeating the same call yields unseen entries. No pagination cursor or listing state is maintained. This intentionally replaces the old recursive default; consumers must navigate directories explicitly. Deploy the Platform change before relying on these semantics in remote clients; shared source does not update an already deployed server.
 
+Browser verification errors use the canonical catalog independently of HTTP preview availability; see [browser semantics](agent-interface.md#17-project-previewbrowser-semantics). BrowserService and CloudflareBrowserRuntime preserve quota/session ownership and private safe causes while REST/MCP share the public classification. No provider failure changes workspace preview availability.
+
 ## Source editing
 
 `workspace.write` is whole-file desired-state replacement.

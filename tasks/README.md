@@ -92,7 +92,7 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 302 → 353 → 354 → 355 → 356 → 357 → 358 → 359
 → first-Project experience 361–368 (parent 360)
 → remaining-view quality 370–382 (parent 369)
-→ immediate dogfood reliability 383–386 (next: 385)
+→ immediate dogfood reliability 383–386 (next: 386)
 → resume Task 393 hosted machine acceptance
 → checkpoint source ZIP download 389–392
 → late Task 37 and its release-blocking findings
@@ -153,7 +153,7 @@ Human direction on 2026-10-09 extends the approved creation-flow quality to the 
 ```text
 368 → 370 → 371 → 372 → 373 → 374 → 375 → 376
 → 377 → 378 → 379 → 380 → 381 → 382
-→ immediate dogfood reliability 383–386 (next: 385)
+→ immediate dogfood reliability 383–386 (next: 386)
 → resume Task 393 hosted machine acceptance
 → checkpoint source ZIP download 389–392
 → late API audit 37 and release-blocking findings
@@ -168,13 +168,13 @@ No copied Sentry palette, new UI library, generic page/form engine, fake metrics
 
 **New human direction:** A live agent working on the existing Game Project `prj_01m4k9d1phf02vft2xkwad6hjz` (Pew Pew) reported ten `browser.open` / `preview.unavailable` errors while `workspace.status` frequently said ready/running/available. A separate `workspace.outcome_unknown` preceded a mixed old/new source observation. **Neither provider root cause nor source corruption is yet established.** Do not equate authenticated preview HEAD success with Browser Run verification, or a compiled file with a durable checkpoint. Keep the actual preview available when the Project dev server is ready; Browser Run should work immediately without a manual checkpoint or production deployment.
 
-**Queue override — human direction 2026-10-11:** Tasks 383–384 are complete: the confirmed lease-clock defect is repaired and unchanged full Browser Run/readiness proofs pass. **Next executable: 385**, then **386**. Tasks 387–388 are implemented/deployed and Task 393’s consumer migration, human proofs and repaired machine loop are available; resume its integrated closure after this section. Preserve all prior failure evidence and Task 393’s queued status.
+**Queue override — human direction 2026-10-11:** Tasks 383–384 are complete: the confirmed lease-clock defect is repaired and unchanged full Browser Run/readiness proofs pass. Task 385 is locally complete with fresh error-contract acceptance; its new serving catalog is not yet deployed. **Next executable: 386**. Tasks 387–388 are implemented/deployed and Task 393’s consumer migration, human proofs and repaired machine loop are available; resume its integrated closure after this section. Preserve all prior failure evidence and Task 393’s queued status.
 
 Implement the following narrowly **before late parent audit 37**, without reopening completed 258/270/252/312 or resetting its history:
 
 1. [x] [`383-hosted-browser-open-positive-proof.md`](383-hosted-browser-open-positive-proof.md) — **Complete 2026-10-11; closure in 384.** Independent ready/open/rendered-inspect/JPEG before checkpoint and unchanged post-repair full browser loop passed; prior ensure failure preserved. Fresh gate 32/32 tasks, zero cached; exact cleanup settled.
 2. [x] [`384-browser-run-open-failure-repair.md`](384-browser-run-open-failure-repair.md) — **Complete 2026-10-11.** Confirmed post-open lease deadline rejected independent clocks; coordinator-clock translation preserves the original budget and fencing. Focused and fresh gate 32/32, zero cached, plus unchanged hosted browser-loop/readiness passed; development rollout and exact cleanup settled. Historical dogfood causes remain unverified. **Next executable: 385.**
-3. [ ] [`385-browser-open-failure-semantics.md`](385-browser-open-failure-semantics.md) — **Next executable P0.** Give Browser Run/session failures a truthful canonical public error distinct from an unreachable preview; preserve typed private phase diagnostics, quota/unknown ownership and agent-safe guidance.
+3. [x] [`385-browser-open-failure-semantics.md`](385-browser-open-failure-semantics.md) — **Complete locally 2026-10-11; new serving catalog not deployed.** Canonical inspection-first browser verification and authoritative no-session errors distinguish genuine preview rejection; quota/unknown ownership and safe diagnostics retained. Focused REST/modern+legacy MCP, AX 17/17 and fresh gate 32/32, zero cached, passed. Unchanged hosted lifecycle evidence reused from 384; rollout classification proof remains with the next coordinated cutover. **Next executable: 386.**
 4. [ ] [`386-checkpoint-source-coherence-investigation.md`](386-checkpoint-source-coherence-investigation.md) — **Independent P0 evidence audit**, scheduled after the browser work unless resources permit isolated investigation. Distinguish expected loss of uncheckpointed edits from a proven violated ready checkpoint/DirectoryBackup + D1 pair. Any confirmed repair is a new scoped task, not an assumption in this audit.
 
 Execution: **387–388 implemented and deployed → 383 → 384 → 385 → 386 → resume 393 → 389 → 390 → 391 → 392 → late parent audit 37 (and any audit findings) → Sentry 111–113 → existing test-performance tasks 323–345**. Task 386 may be investigated separately if its read-only/fixture resource ownership is independent; do not overlap unresolved cloud resource cleanup. The older completed-task "next executable: 37" lines are preserved as historical status and superseded by this current queue entry. No code fix, cloud deployment, provider provisioning, source reset or browser success is claimed by planning alone.

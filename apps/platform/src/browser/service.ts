@@ -133,7 +133,7 @@ export class BrowserService {
         (await this.runtime.alive(old.sessionId))
       ) {
         if (!(await lease.startObserver(old.generation)))
-          throw new VibeEasyError("preview.unavailable", {
+          throw new VibeEasyError("browser.unavailable", {
             cause: new Error("browser_observer_start_failed"),
           });
         return { status: "open" };
@@ -159,7 +159,7 @@ export class BrowserService {
             generation,
           ))
         )
-          throw new VibeEasyError("preview.unavailable", {
+          throw new VibeEasyError("browser.unavailable", {
             cause: new Error("browser_quota_claim_expired"),
           });
         acquireStarted = true;
@@ -172,13 +172,13 @@ export class BrowserService {
             sessionId,
           ))
         )
-          throw new VibeEasyError("preview.unavailable", {
+          throw new VibeEasyError("browser.unavailable", {
             cause: new Error("browser_quota_publication_failed"),
           });
         await this.runtime.openPreview(sessionId, bootstrapUrl, origin);
         await lease.put({ sessionId, origin, generation });
         if (!(await lease.startObserver(generation)))
-          throw new VibeEasyError("preview.unavailable", {
+          throw new VibeEasyError("browser.unavailable", {
             cause: new Error("browser_observer_start_failed"),
           });
         return { status: "open" };
@@ -224,17 +224,14 @@ export class BrowserService {
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
       await this.reauthorize(principal, project.publicId, project.id);
       const existing = await lease.get();
-      if (!existing)
-        throw new VibeEasyError("preview.unavailable", {
-          cause: new Error("browser_session_missing"),
-        });
+      if (!existing) throw new VibeEasyError("browser.session_not_found");
       const observation = await lease.inspect(
         existing.generation,
         cursor,
         parsed.data.max_events,
       );
       if (!observation)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_observation_missing"),
         });
       return BrowserInspectResultSchema.parse(observation);
@@ -273,13 +270,10 @@ export class BrowserService {
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
       await this.reauthorize(principal, project.publicId, project.id);
       const existing = await lease.get();
-      if (!existing)
-        throw new VibeEasyError("preview.unavailable", {
-          cause: new Error("browser_session_missing"),
-        });
+      if (!existing) throw new VibeEasyError("browser.session_not_found");
       const expectedOrigin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost, this.previewHostPrefix)}`;
       if (existing.origin !== expectedOrigin)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_session_origin_mismatch"),
         });
       return BrowserInteractResultSchema.parse(
@@ -297,9 +291,10 @@ export class BrowserService {
       await this.reauthorize(principal, project.publicId, project.id);
       const existing = await lease.get();
       const origin = `https://${buildPreviewHost(project.publicId, this.previewBaseHost, this.previewHostPrefix)}`;
-      if (!existing || existing.origin !== origin)
-        throw new VibeEasyError("preview.unavailable", {
-          cause: new Error("browser_session_missing_or_origin_mismatch"),
+      if (!existing) throw new VibeEasyError("browser.session_not_found");
+      if (existing.origin !== origin)
+        throw new VibeEasyError("browser.unavailable", {
+          cause: new Error("browser_session_origin_mismatch"),
         });
       const bytes = await this.runtime.screenshot(existing.sessionId, origin, {
         width,
@@ -307,7 +302,7 @@ export class BrowserService {
       });
       // Capture uses a bounded viewport, but compressed output is still checked.
       if (bytes.byteLength > this.observationPolicy.maxBrowserScreenshotBytes)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_screenshot_too_large"),
         });
       return { bytes, mime_type: "image/jpeg" as const, width, height };

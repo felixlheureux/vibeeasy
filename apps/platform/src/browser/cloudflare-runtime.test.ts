@@ -43,7 +43,7 @@ function setup(
     screenshot: vi.fn(async () => Buffer.from([1, 2, 3])),
     goto: vi.fn(async (url: string) => {
       currentUrl = url;
-      return { status: () => 200 };
+      return { status: (): number => 200 };
     }),
     getByRole: vi.fn(() => locator),
     getByLabel: vi.fn(() => locator),
@@ -106,6 +106,72 @@ function setup(
 beforeEach(() => mock.connect.mockReset());
 
 describe("guarded browser interaction", () => {
+  it.each(["connect", "context", "navigate", "response"] as const)(
+    "classifies %s failure without claiming HTTP preview unavailability",
+    async (phase) => {
+      const warn = vi.fn();
+      const fixture = setup(
+        DEFAULT_RUNTIME_CONFIG.browser,
+        DEFAULT_QUOTA_POLICY.observation,
+        { warn } as unknown as Telemetry,
+      );
+      if (phase === "connect")
+        mock.connect.mockRejectedValueOnce(new Error("private-session-token"));
+      if (phase === "context") fixture.contexts.pop();
+      if (phase === "navigate")
+        fixture.page.goto.mockRejectedValueOnce(
+          new Error("private-session-token"),
+        );
+      if (phase === "response")
+        fixture.page.goto.mockResolvedValueOnce(null as never);
+      const error = await fixture.runtime
+        .openPreview("session", `${origin}/s/private-session-token`, origin)
+        .catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        code: "browser.unavailable",
+        definition: { retry: "inspect_first" },
+      });
+      expect(warn).toHaveBeenCalledWith("browser.open_phase_failed", {
+        phase,
+        failure_kind: expect.stringMatching(/^browser_[a-z_]+$/),
+      });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(
+        "private-session-token",
+      );
+      expect((error as VibeEasyError).cause).not.toMatchObject({
+        message: expect.stringContaining("private-session-token"),
+      });
+    },
+  );
+  it("preserves preview unavailability for an observed HTTP rejection", async () => {
+    const fixture = setup();
+    fixture.page.goto.mockImplementationOnce(async () => ({
+      status: () => 503,
+    }));
+    await expect(
+      fixture.runtime.openPreview("session", `${origin}/s/bootstrap`, origin),
+    ).rejects.toMatchObject({
+      code: "preview.unavailable",
+      definition: { retry: "backoff" },
+    });
+  });
+  it("classifies uncertain liveness and close as browser failures without assuming expiry", async () => {
+    const fixture = setup();
+    fixture.browser.getSession.mockRejectedValueOnce(
+      new Error("private-provider-id"),
+    );
+    await expect(fixture.runtime.alive("session")).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    fixture.browser.closeSession.mockRejectedValueOnce(
+      new Error("private-provider-id"),
+    );
+    await expect(fixture.runtime.close("session")).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    fixture.browser.getSession.mockRejectedValueOnce({ status: 410 });
+    await expect(fixture.runtime.alive("session")).resolves.toBe(false);
+  });
   it("keeps a safe Browser Run failure category through a semantic wrapper", async () => {
     const fixture = setup();
     const providerError = new TypeError(
@@ -117,7 +183,7 @@ describe("guarded browser interaction", () => {
     const error = await fixture.runtime
       .acquire("allowed.example")
       .catch((e: unknown) => e);
-    expect(error).toMatchObject({ code: "preview.unavailable" });
+    expect(error).toMatchObject({ code: "browser.unavailable" });
     const safeCause = (error as VibeEasyError).cause as Error;
     expect(safeCause).toMatchObject({
       name: "TypeError",
@@ -154,7 +220,7 @@ describe("guarded browser interaction", () => {
     fixture.contexts.pop();
     await expect(
       fixture.runtime.openPreview("session", `${origin}/s/bootstrap`, origin),
-    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
     expect(fixture.page.goto).toHaveBeenCalledOnce();
   });
   it("reports only a safe phase and failure category when preview navigation fails", async () => {
@@ -169,7 +235,7 @@ describe("guarded browser interaction", () => {
     );
     await expect(
       fixture.runtime.openPreview("session", `${origin}/s/secret`, origin),
-    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
     expect(warn).toHaveBeenCalledWith("browser.open_phase_failed", {
       phase: "navigate",
       failure_kind: "browser_open_provider_error",
@@ -206,7 +272,7 @@ describe("guarded browser interaction", () => {
         width: 640,
         height: 480,
       }),
-    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
     expect(fixture.page.screenshot).toHaveBeenCalledWith(
       expect.objectContaining({ timeout: 7_000 }),
     );
@@ -241,7 +307,7 @@ describe("guarded browser interaction", () => {
         width: 640,
         height: 480,
       }),
-    ).rejects.toMatchObject({ code: "preview.unavailable" });
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
     expect(fixture.browser.closeSession).not.toHaveBeenCalled();
     fixture.page.screenshot.mockRejectedValueOnce(
       new Error("sensitive page text"),
@@ -252,7 +318,7 @@ describe("guarded browser interaction", () => {
         height: 480,
       }),
     ).rejects.toMatchObject({
-      code: "preview.unavailable",
+      code: "browser.unavailable",
       message: expect.not.stringContaining("sensitive page text"),
     });
     expect(fixture.browser.closeSession).not.toHaveBeenCalled();

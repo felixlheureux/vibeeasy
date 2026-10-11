@@ -1612,6 +1612,8 @@ service/runtime/observer tests retain acquisition, origin confinement, quota,
 unknown outcomes, event bounds and cleanup. PostgreSQL MCP contract regression
 checks private readiness probe capabilities while public results omit URLs.
 
+Browser error regressions distinguish healthy HTTP readiness with unknown browser acquisition from a known unavailable preview, preserving quota ownership and no automatic reacquisition. Runtime failure injection covers connect/context/navigation/observer/capture and observed HTTP rejection with safe private phases. Canonical catalog/REST errors and both modern/legacy SDK HTTP tools assert the same inspection-first browser semantics and authoritative no-session reopening guidance, without provider payloads. This proves classification locally; prior hosted lifecycle evidence does not certify a new serving error catalog.
+
 Hosted HTML, HMR, template, authentication and recovery consumers use the shared
 `tests/cloud/dashboard-preview.ts` fixture: ordinary dashboard sign-in establishes
 its own Cookie jar, then each navigation requests a fresh warm-only capability

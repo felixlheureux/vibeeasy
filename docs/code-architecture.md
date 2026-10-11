@@ -171,6 +171,8 @@ uncertain acquire rejection retains capacity; a definite rate-limit rejection
 releases its claim. This private SQLite state is ephemeral distributed coordination, not a second
 VibeEasy business database; PostgreSQL remains authoritative for durable
 Project and deployment state.
+Browser verification errors use the canonical catalog independently of HTTP preview availability; see [browser semantics](agent-interface.md#17-project-previewbrowser-semantics). BrowserService and CloudflareBrowserRuntime preserve quota/session ownership and private safe causes while REST/MCP share the public classification. No provider failure changes workspace preview availability.
+
 ProjectCoordinator also owns the connected observer for that session. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
 Browser interaction uses the same authorized Project lease, so open, close, and actions serialize. The Cloudflare runtime owns semantic Playwright locators and the preview-origin request/new-page policy; the service returns only compact product outcomes and canonical errors.
 

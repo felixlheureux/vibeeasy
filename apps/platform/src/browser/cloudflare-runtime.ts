@@ -82,7 +82,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
               }),
         });
       }
-      throw new VibeEasyError("preview.unavailable", {
+      throw new VibeEasyError("browser.unavailable", {
         cause: browserFailureCause(error, "acquire"),
       });
     }
@@ -108,7 +108,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         (error.status === 404 || error.status === 410)
       )
         return false;
-      throw new VibeEasyError("preview.unavailable", {
+      throw new VibeEasyError("browser.unavailable", {
         cause: browserFailureCause(error, "liveness"),
       });
     }
@@ -131,17 +131,17 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       // requests. A context created with browser.newPage() is temporary.
       const contexts = connection.contexts();
       if (contexts.length !== 1)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_context_invalid"),
         });
       phase = "page";
       const context = contexts[0];
       if (!context)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_context_invalid"),
         });
       if (context.pages().length > 1)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_context_invalid"),
         });
       const page = context.pages()[0] ?? (await context.newPage());
@@ -152,7 +152,11 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       });
       phase = "response";
       const finalUrl = new URL(page.url());
-      if (!response || response.status() >= 400 || finalUrl.origin !== origin) {
+      if (!response)
+        throw new VibeEasyError("browser.unavailable", {
+          cause: new Error("browser_preview_response_missing"),
+        });
+      if (response.status() >= 400 || finalUrl.origin !== origin) {
         throw new VibeEasyError("preview.unavailable", {
           cause: new Error("browser_preview_response_invalid"),
         });
@@ -163,9 +167,12 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         phase,
         failure_kind: cause.message,
       });
-      throw new VibeEasyError("preview.unavailable", {
-        cause,
-      });
+      throw new VibeEasyError(
+        error instanceof VibeEasyError && error.code === "preview.unavailable"
+          ? "preview.unavailable"
+          : "browser.unavailable",
+        { cause },
+      );
     } finally {
       // A connection made with connect() detaches on close; closeSession() destroys it.
       await connection?.close().catch(() => {});
@@ -186,7 +193,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         (error.status === 404 || error.status === 410)
       )
         return;
-      throw new VibeEasyError("preview.unavailable", {
+      throw new VibeEasyError("browser.unavailable", {
         cause: browserFailureCause(error, "close"),
       });
     }
@@ -201,7 +208,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     try {
       connection = await connectProjectBrowser(this.browser, handle);
     } catch (error) {
-      throw new VibeEasyError("preview.unavailable", {
+      throw new VibeEasyError("browser.unavailable", {
         cause: browserFailureCause(error, "connect"),
       });
     }
@@ -230,7 +237,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     };
     try {
       if (!context || !page)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_page_missing"),
         });
       if (context.pages().length !== 1 || !allowed(page.url())) {
@@ -297,7 +304,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       // Playwright may have dispatched an input before timeout/detach. Its raw
       // error can contain the fill value or page text, so never retain it.
       throw new VibeEasyError(
-        actionStarted ? "browser.outcome_unknown" : "preview.unavailable",
+        actionStarted ? "browser.outcome_unknown" : "browser.unavailable",
         {
           cause: browserFailureCause(
             error,
@@ -331,7 +338,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         context.pages().length !== 1 ||
         new URL(page.url()).origin !== origin
       )
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_screenshot_page_invalid"),
         });
       await page.setViewportSize(size);
@@ -343,13 +350,13 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         timeout: this.runtimeConfig.screenshotTimeoutMs,
       });
       if (bytes.byteLength > this.observationPolicy.maxBrowserScreenshotBytes)
-        throw new VibeEasyError("preview.unavailable", {
+        throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_screenshot_too_large"),
         });
       return bytes;
     } catch (error) {
       // Capture errors may contain page text or URLs. The logical session remains intact.
-      throw new VibeEasyError("preview.unavailable", {
+      throw new VibeEasyError("browser.unavailable", {
         cause: browserFailureCause(error, "screenshot"),
       });
     } finally {

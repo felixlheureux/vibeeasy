@@ -12,6 +12,40 @@ import {
 } from "./errors.js";
 
 describe("error adapters", () => {
+  it.each(["browser.unavailable", "browser.session_not_found"] as const)(
+    "shares safe %s semantics across REST, MCP and foreign coded errors",
+    async (code) => {
+      const error =
+        code === "browser.unavailable"
+          ? new VibeEasyError(code, {
+              cause: new Error(
+                "private-provider-id https://preview.internal/s/private-cookie",
+              ),
+              diagnostic: { phase: "connect" },
+            })
+          : new VibeEasyError(code);
+      const response = restError(error, "err_browser");
+      expect(response.headers.get("Content-Type")).toBe(
+        "application/problem+json",
+      );
+      const rest = ProblemDetailsSchema.parse(await response.json());
+      const mcp = PublicErrorSchema.parse(
+        JSON.parse(
+          mcpToolError(error, "err_browser").content[0]?.text ?? "null",
+        ),
+      );
+      const { type, status, ...restPublic } = rest;
+      expect(restPublic).toEqual(mcp);
+      expect(status).toBe(error.status);
+      expect(type).toBe(`https://vibeeasy.dev/problems/${code}`);
+      expect(
+        publicError(normalizeError({ code, body: "private-provider-id" })),
+      ).toEqual(publicError(error));
+      expect(JSON.stringify(rest)).not.toMatch(
+        /private-provider-id|preview.internal|private-cookie|connect|stack|cause/,
+      );
+    },
+  );
   it("enforces catalog cause policy at type and runtime boundaries", () => {
     const compileOnly = () => {
       // @ts-expect-error Operational wrappers require an explicit cause.

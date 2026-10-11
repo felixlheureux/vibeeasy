@@ -13,6 +13,25 @@ import {
 } from "../src/index.js";
 
 describe("public error registry and schemas", () => {
+  it("separates browser verification, absent session and HTTP preview recovery", () => {
+    expect(errors["browser.unavailable"]).toMatchObject({
+      status: 503,
+      retry: "inspect_first",
+      cause: "required",
+    });
+    expect(errors["browser.session_not_found"]).toMatchObject({
+      status: 409,
+      retry: "after_user_action",
+      cause: "forbidden",
+    });
+    expect(errors["browser.session_not_found"].detail).toContain(
+      "browser.open",
+    );
+    expect(errors["preview.unavailable"]).toMatchObject({
+      retry: "backoff",
+      next_action: "retry_with_backoff",
+    });
+  });
   it("guides database enablement and conditional recipe discovery without changing retry semantics", () => {
     const definition = errors["project.database_not_enabled"];
     expect(definition).toMatchObject({
