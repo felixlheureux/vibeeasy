@@ -8,7 +8,7 @@ import { VibeEasyError } from "../errors.js";
 import { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import type { WorkspaceSource } from "./runtime.js";
 
-/** Internal durable source selection. The caller owns authorization and the Project lease. */
+/** Internal durable source selection. Callers authorize; mutable source operations also own the Project lease. */
 export class WorkspaceSourceService {
   constructor(private readonly db: Database) {}
 
@@ -43,7 +43,7 @@ export class WorkspaceSourceService {
     };
   }
 
-  /** Mutable checkpoint truth must be read after acquiring the lease. */
+  /** Resolve one immutable current checkpoint. Hydration/mutation callers read after acquiring the lease. */
   async currentCheckpoint(
     projectId: string,
   ): Promise<WorkspaceSource["checkpoint"] | null> {

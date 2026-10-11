@@ -1,6 +1,6 @@
 # Task 389 — Authenticated Stream of the Latest Finalized Checkpoint
 
-**Status:** Queued — 2026-10-11
+**Status:** Complete — 2026-10-11
 **Priority:** P1 — prerequisite to dashboard source download.
 **Depends on:** Completed DirectoryBackup/R2 checkpoint design, and source-coherence disposition from Task 386.
 **Next:** [Task 390](390-browser-checkpoint-tar-to-zip.md).
@@ -75,12 +75,107 @@ Focused selected real PostgreSQL and workerd/R2 tests first; final `corepack pnp
 
 Update `docs/architecture.md` for an actually implemented human-only source-export read and `docs/configuration.md` for a new measured product bound, if introduced.
 
-- [ ] Human membership and finalized-current pointer select an exact immutable archive without Sandbox wake or checkpoint/release effects.
-- [ ] Anonymous, Bearer-only, mixed, foreign and corrupt/no-checkpoint deny before R2; archived owner remains authorized.
-- [ ] R2 body passes as bounded private stream with expected digest, size and format and without unwanted `Content-Encoding`, keys or tokens.
-- [ ] Current checkpoint transitions are coherent, no older/template fallback; cancel/cleanup verified.
-- [ ] Real PostgreSQL/selected workerd, focused checks and fresh deterministic gate results recorded.
+- [x] Human membership and finalized-current pointer select an exact immutable archive without Sandbox wake or checkpoint/release effects.
+- [x] Anonymous, Bearer-only, mixed, foreign and corrupt/no-checkpoint deny before R2; archived owner remains authorized.
+- [x] R2 body passes as bounded private stream with expected digest, size and format and without unwanted `Content-Encoding`, keys or tokens.
+- [x] Current checkpoint transitions are coherent, no older/template fallback; cancel/cleanup verified.
+- [x] Real PostgreSQL/selected workerd, focused checks and fresh deterministic gate results recorded.
 
 ## Stop condition / completion report
 
 Stop with a **correct raw source transport only**; not a dashboard ZIP or other export format. Report: pinned Cloudflare research, current pointer selection, human/bearer and archived proof, exact stream/headers/abort, byte bounds, tests, owned cleanup/debug residues, Task 390 handoff.
+
+## Implementation and verification evidence — 2026-10-11
+
+Docs impact: architecture.md, configuration.md, agent-interface.md and testing.md.
+The existing source selectors now explicitly distinguish read-only immutable
+selection from lease-owned mutable operations. No checkpoint protocol changed.
+
+Research: checked current official [DirectoryBackup reference](https://developers.cloudflare.com/sandbox/reference/directory-backups/),
+[R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/),
+[R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/),
+[Workers streams](https://developers.cloudflare.com/workers/runtime-apis/streams/),
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/)
+and [Sandbox 1.0 changelog](https://developers.cloudflare.com/changelog/post/2026-09-30-sandbox-sdk-1-0/).
+Pinned Sandbox 1.0.0 `index.d.mts` confirms compressed size/SHA/format;
+generated R2 types and Wrangler 4.147.0 / compatibility 2026-09-21 confirm
+streamed body acquisition. R2 get has no AbortSignal option: reject pre-abort,
+settle acquisition, cancel its body on post-acquisition abort, then forward
+abort/downstream cancellation to the owned reader. No SDK/runtime upgrade.
+
+Implemented `/v1/control-panel/projects/:projectId/source-archive`, composed
+through ProjectSourceArchiveService and the existing ledger/source selector/store.
+PostgreSQL scope closes before R2 access. Exact immutable selection remains stable
+through newer finalization; authorized archived/cold Projects read without activity,
+lease, compute, checkpoint or deployment effects. No checkpoint has canonical
+`source.checkpoint_not_available`; invalid history has read-safe `source.unavailable`.
+Optional `checkpoint_available` is only a pointer hint. Shared compressed-byte policy
+is `QuotaPolicy.workspace.maxSourceArchiveBytes` (16 MiB); Task 386's observed
+181,320 bytes informed the conservative initial allocation, which is not a browser
+expansion guarantee. Too-large records reject before R2. Response metadata is
+Content-Length plus lowercase `X-VibeEasy-Source-SHA256`, octet-stream/private/no-store/nosniff,
+with no Content-Encoding, key, backup ID or token. Backpressure retains at most the
+current upstream chunk, and actual overrun/short reads fail. Task 390 owns received
+SHA verification, expanded-byte bounds and browser filtering/conversion.
+
+First-failure evidence: initial local PostgreSQL/workerd attempts could not access
+Docker/loopback under the filesystem/network sandbox; approved local execution
+passed unchanged. Expanded actual-Worker negative proof then found that Hono's
+canonical error response replaced headers prepared before `next()`. Archive-only
+middleware now applies private/nosniff headers after error mapping. The unchanged
+negative proof passed (2/2 workerd tests). No timeout, retry or coverage changes.
+A focused formatter check also found one chained-insert formatting difference;
+Biome corrected it before acceptance.
+
+Focused results: PostgreSQL archive route/ledger 4/4, transport unit 4/4,
+local workerd/R2 plus actual Worker credentials 2/2, shared Project/error contracts
+17/17, Platform TypeScript passed. Architecture and documentation checks passed.
+
+Final-gate question: does the clean source-transport candidate preserve every
+existing deterministic owner and shared Project/error/config consumer? New evidence
+is passing focused actual database/runtime/transport/security proof. A cheaper
+focused run cannot establish compatibility across all repository owners; required
+fresh `corepack pnpm check` targets only local repository/PostgreSQL/workerd/native
+fixtures, with existing exact teardown. Hosted acceptance/deployment is Task 392.
+
+First full gate stopped at the exact workspace-policy defaults assertion:
+`maxSourceArchiveBytes: 16777216` was the only unexpected field. Existing defaults
+and product checks were unchanged; the owning assertion now includes the added
+cap while retaining exact equality for all existing fields. Focused policy 6/6
+and Biome passed. First-gate output is retained privately at
+`/private/tmp/vibeeasy-389-first-gate.log` (13 successful / 18 admitted tasks,
+zero cached; 1m7.316s). This is failed evidence, not a full pass.
+The corrected candidate requires a fresh gate because the first run stopped
+before downstream owners; target/cleanup remain the same local fixtures.
+
+Second fresh gate stopped on the real PostgreSQL public Project field allowlist:
+only the approved `checkpoint_available` field was unexpected; 490/491 PostgreSQL
+assertions and all preceding owners passed. The exact allowlist now includes that
+field, retaining every prior allowed field, and explicitly verifies false on a
+new Project. Focused capability-upgrade + archive PostgreSQL 5/5 passed. Evidence:
+`/private/tmp/vibeeasy-389-second-gate.log`, 28 successful / 30 admitted tasks,
+zero cached; 4m26.698s. Remaining static checks passed before repeating acceptance;
+no rule, trust boundary, timeout or assertion strength was relaxed. Each repeat
+has distinct confirmed evidence, rather than speculative product corrections.
+
+Final clean candidate: fresh `corepack pnpm check` passed **32/32 tasks, zero
+cached**, 5m16.932s; Platform PostgreSQL 491/491, workerd 71/71, and all existing
+repository owners passed. Complete static checks and tooling types also passed
+independently before that fresh gate. Gate output:
+`/private/tmp/vibeeasy-389-check.log`. Existing informational/lint warnings remain
+unchanged; no failure or required check was waived.
+
+Debug residues: no temporary product logs, probes, routes, bypasses, configuration,
+scratch source or raw archives remain. Owned isolated PostgreSQL/testcontainers,
+stream readers and exact local R2 objects settled through fixture teardown. No
+hosted resources were created or changed. The three private validation logs above
+are intentionally retained as Task-389 acceptance/first-failure evidence. Worktree
+and tracked/untracked diff audit contains only the intended implementation,
+regressions, documentation and queue changes; no unrelated work was removed.
+
+Handoff: **Task 390** consumes the private raw transport, shared compressed-byte
+cap and recorded Content-Length/SHA header. It must verify received SHA and own
+expansion/memory/path/link filtering before producing ZIP. Task 391 adds the BFF
+and human UI. Real hosted Cloudflare R2/browser proof remains Task 392; no deployment
+or hosted acceptance is claimed here.

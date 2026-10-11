@@ -41,6 +41,7 @@ describe("typed policy ownership", () => {
       maxActiveSessionsPerUser: 2,
     });
     expect(DEFAULT_QUOTA_POLICY.workspace).toEqual({
+      maxSourceArchiveBytes: 16_777_216,
       maxOutputBytes: 1_048_576,
       maxOutputLines: 2_000,
       maxPreviewConnections: 32,

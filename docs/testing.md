@@ -200,6 +200,17 @@ their selected migration revision.
 
 ## Local PostgreSQL
 
+Checkpoint archive selection is covered by
+`source-archive.integration.test.ts` against isolated real PostgreSQL and the
+actual cookie-only route/service/ledger. A narrow R2 fixture counts reads and
+rejects compute/mutations. It covers membership, forged/bearer/mixed credentials,
+no/staged/corrupt history, archived/cold reads, newer finalized pointers and bounds.
+`source-archive.runtime.test.ts` proves the store's streamed bytes, missing objects,
+size mismatch and cancellation using local workerd/R2 with exact object teardown.
+Unit transport cases exercise backpressure, overrun/short bodies, provider errors
+and abort during acquisition/pending read. These local proofs do not establish
+hosted Cloudflare behavior; Task 392 owns the integrated R2-to-browser ZIP proof.
+
 Project admission and naming suites install trigger DDL while holding concurrent
 write barriers. Each owns a separately migrated database inside the lane's
 PostgreSQL Testcontainer, and all connections and REST calls within that suite

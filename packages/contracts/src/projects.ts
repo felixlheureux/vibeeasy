@@ -47,6 +47,8 @@ export const ProjectResourceSchema = z.object({
   slug: z.string(),
   description: ProjectDescriptionSchema.nullable().optional(),
   database_enabled: z.boolean(),
+  // Current-pointer hint only; omission preserves unknown availability on older servers.
+  checkpoint_available: z.boolean().optional(),
   // Older servers omit history; absence must never claim a newly created Project.
   development_state: ProjectDevelopmentStateSchema.default("unknown"),
   created_at: z.string(),

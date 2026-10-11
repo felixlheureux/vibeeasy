@@ -142,9 +142,11 @@ it("upgrades historical Projects and copies immutable template capability once t
     const created = await instance.create(actor, input);
     expect(created.database_enabled).toBe(true);
     expect(created.description).toBeNull();
+    expect(created.checkpoint_available).toBe(false);
     expect(ProjectResourceSchema.parse(created)).toEqual(created);
     expect(Object.keys(created).sort()).toEqual(
       [
+        "checkpoint_available",
         "id",
         "object",
         "name",

@@ -288,6 +288,22 @@ export const errors = {
     reporting: "expected",
     next_action: "inspect_source_before_retry",
   },
+  "source.checkpoint_not_available": {
+    cause: "forbidden",
+    title: "No saved checkpoint",
+    detail: "This Project has no finalized source checkpoint to download.",
+    status: 409,
+    retry: "after_user_action",
+    reporting: "expected",
+  },
+  "source.archive_too_large": {
+    cause: "forbidden",
+    title: "Source archive too large",
+    detail: "The saved source archive exceeds the download limit.",
+    status: 413,
+    retry: "never",
+    reporting: "expected",
+  },
   "source.unavailable": {
     cause: "required",
     title: "Source unavailable",

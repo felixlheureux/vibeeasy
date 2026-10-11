@@ -83,6 +83,7 @@ function publicProject(
     description: row.description,
     slug: row.slug,
     database_enabled: row.databaseEnabled,
+    checkpoint_available: row.currentDevelopmentCheckpointId !== null,
     development_state: row.developmentState ?? "unknown",
     created_at: (row.createdAt ?? new Date()).toISOString(),
     updated_at: (row.updatedAt ?? new Date()).toISOString(),

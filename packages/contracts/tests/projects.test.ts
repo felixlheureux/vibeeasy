@@ -33,6 +33,20 @@ it("requires a boolean database capability and projects only public Project fiel
     expect(ProjectResourceSchema.parse(internal)).toEqual(expected);
     expect(ProjectSummarySchema.parse(internal)).toEqual(expected);
   }
+  const base = { ...resource, database_enabled: false };
+  expect(
+    ProjectResourceSchema.parse(base).checkpoint_available,
+  ).toBeUndefined();
+  for (const checkpoint_available of [true, false])
+    expect(
+      ProjectResourceSchema.parse({ ...base, checkpoint_available })
+        .checkpoint_available,
+    ).toBe(checkpoint_available);
+  for (const checkpoint_available of [null, "true", 1])
+    expect(
+      ProjectResourceSchema.safeParse({ ...base, checkpoint_available })
+        .success,
+    ).toBe(false);
   for (const database_enabled of [undefined, null, "true", 1]) {
     expect(
       ProjectResourceSchema.safeParse({ ...resource, database_enabled })

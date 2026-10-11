@@ -1,11 +1,88 @@
 import { createHash } from "node:crypto";
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
+import { SourceBackupRecordSchema } from "../development-source-backups/record.js";
+import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "../ide/operation-deadline.js";
 import { SOURCE_BACKUP_STORAGE } from "./source-backups.js";
 
 /** Verify SDK-owned immutable bytes without collecting the archive in Worker memory. */
 export class SourceBackupStore {
   constructor(private readonly bucket: R2Bucket) {}
+
+  /** Exact-size private archive transport, with backpressure and no whole-body buffer. */
+  async open(
+    record: SourceBackupRecord,
+    signal: AbortSignal,
+  ): Promise<ReadableStream<Uint8Array>> {
+    const failure = () =>
+      new VibeEasyError("source.unavailable", {
+        cause: new Error("source_archive_transfer_failed"),
+      });
+    if (!SourceBackupRecordSchema.safeParse(record).success || signal.aborted)
+      throw failure();
+    const object = await this.bucket
+      .get(`${SOURCE_BACKUP_STORAGE.prefix}${record.id}.tar.zst`)
+      .catch(() => {
+        throw failure();
+      });
+    if (!object) throw failure();
+    if (object.size !== record.size || signal.aborted) {
+      await object.body.cancel().catch(() => {});
+      throw failure();
+    }
+    const reader = object.body.getReader();
+    let bytes = 0;
+    let settled = false;
+    let abort: () => void;
+    const detach = () => signal.removeEventListener("abort", abort);
+    const cancel = async () => {
+      detach();
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
+    };
+    return new ReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          abort = () => {
+            if (settled) return;
+            settled = true;
+            controller.error(failure());
+            void cancel();
+          };
+          signal.addEventListener("abort", abort, { once: true });
+          if (signal.aborted) abort();
+        },
+        async pull(controller) {
+          try {
+            const result = await reader.read();
+            if (settled) return;
+            if (result.done) {
+              if (bytes !== record.size) throw failure();
+              settled = true;
+              detach();
+              reader.releaseLock();
+              controller.close();
+            } else {
+              bytes += result.value.byteLength;
+              if (bytes > record.size) throw failure();
+              controller.enqueue(result.value);
+            }
+          } catch {
+            if (settled) return;
+            settled = true;
+            controller.error(failure());
+            await cancel();
+          }
+        },
+        async cancel() {
+          if (settled) return;
+          settled = true;
+          await cancel();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+  }
 
   async verify(
     record: SourceBackupRecord,

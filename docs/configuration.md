@@ -135,6 +135,15 @@ RuntimeConfig
 
 ## QuotaPolicy naming
 
+`QuotaPolicy.workspace.maxSourceArchiveBytes` bounds compressed checkpoint source
+downloads before R2 acquisition. The shared default is 16 MiB, a conservative
+initial product allocation above the observed 181,320-byte Project archive in
+Task 386, not a measured browser expansion/memory guarantee or provider limit.
+The stream also enforces the exact recorded byte count. Browser conversion must
+reuse this compressed-byte policy and separately bound expansion and retained
+output. Capture/restore limits are unaffected. No environment flag or read timeout
+was introduced.
+
 Do not use beta/release-stage names for durable safety concepts.
 
 Preferred:

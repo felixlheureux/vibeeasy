@@ -191,6 +191,28 @@ capability state, including when its template later becomes unavailable for crea
 
 ## Transport and composition boundaries
 
+The human-cookie-only `GET /v1/control-panel/projects/:projectId/source-archive`
+verifies a Better Auth session and Project membership independently at Platform.
+Bearer-only and mixed credentials are rejected, including an empty Authorization
+header. Authorized archived Projects remain readable. The Project source archive
+service resolves one current ready PostgreSQL checkpoint through the existing
+source selector, then streams that exact immutable private R2 object. A newer
+finalization cannot change the selected stream. Missing/incomplete/corrupt history
+never falls back to a template, older backup, production source or live checkout.
+This read owns no mutation lease and causes no activity, compute, checkpoint or
+release effects. There is no general REST alias or MCP export tool.
+
+The response is `application/octet-stream`, `private, no-store` and `nosniff`,
+with recorded compressed `Content-Length` and lowercase hexadecimal
+`X-VibeEasy-Source-SHA256`; it has no Content-Encoding, object keys or provider IDs.
+Recorded format and R2 size are checked before response; byte counting limits the
+stream to the exact size without buffering it. Client abort/cancel settles the
+owned R2 reader and never deletes the shared object. Received-byte checksum and
+browser filtering/conversion are separate consumer obligations; this raw private
+transport does not establish archive integrity or produce a user-facing ZIP.
+Project reads expose optional `checkpoint_available` as a current-pointer hint;
+older-server omission remains unknown, and true does not promise archive integrity.
+
 REST and MCP are adapters over the same application services. They do not independently own Project, workspace, deployment, Git, or provider semantics.
 
 Current vertical domain shape:

@@ -183,6 +183,11 @@ Agents list/search/select existing Projects and pass explicit `project_id` for d
 
 Project results retain `database_enabled` without enablement timestamps or provider identities. This is capability permission, not proof that source or Live uses a database. `projects.database.enable` remains available for requested work: read `docs/database.md` when present and integrate ordinary source through workspace tools. Durable source starts from the exact selected immutable template; missing source fails provisioning and checkpoint history never falls back to a template. No GitHub repository or snapshot metadata is exposed.
 
+The shared Project resource may include `checkpoint_available`, a boolean hint
+that a current checkpoint pointer exists. Omission on an older server means
+unknown; true is not an archive-integrity guarantee. Raw archive retrieval is a
+human-cookie-only control-panel transport with no bearer alias or MCP tool.
+
 
 `projects.database.enable` takes only `project_id` and returns the authoritative
 Project resource. It requires `projects:write`, has consequence

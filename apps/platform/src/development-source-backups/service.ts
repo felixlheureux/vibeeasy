@@ -21,7 +21,7 @@ export function sourceBackupRecord(row: Backup): SourceBackupRecord {
   });
 }
 
-/** Internal metadata seam. Callers authorize the Project and own its mutation lease. */
+/** Internal metadata seam. Callers authorize the Project; source mutations require its lease. */
 export class DevelopmentSourceBackupService {
   constructor(
     private readonly db: Database,
