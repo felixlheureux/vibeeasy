@@ -479,6 +479,11 @@ stop startup polling; focus/reconnect/manual inspection retain their normal poli
 Live uses canonical read-only current/desired/latest resources; detailed release
 history remains on Deployments.
 
+The capability POST independently verifies a Better Auth human cookie session at
+Platform and rejects any Authorization header, including mixed credentials. The
+same-origin BFF forwards only Cookie with Platform-origin framing; requests and
+responses remain uncached.
+
 Only ready workspace + running development process + available preview admits a
 fresh warm capability. Availability transitions admit at most one pending request;
 unchanged available observations never replay a failed request. Unknown capability

@@ -13,6 +13,7 @@ import {
 import { Hono } from "hono";
 import { VibeEasyError } from "../errors.js";
 import type { AppBindings, AppContext } from "../http/context.js";
+import { createSessionVerifier } from "../http/session-verifier.js";
 import type { Principal } from "../principal.js";
 import type { HeadlessIdeService } from "./service.js";
 
@@ -103,7 +104,27 @@ export function createIdeHttp(
     return c.json(result);
   });
 
+  app.use("/:projectId/workspace/preview-url", async (c, next) => {
+    await next();
+    // The top-level error mapper can replace the response; apply this afterward.
+    c.header("Cache-Control", "no-store");
+  });
   app.post("/:projectId/workspace/preview-url", async (c) => {
+    // Navigation capabilities require human session authority, independently
+    // of any principal already resolved by the general-purpose transport.
+    if (!c.req.header("Cookie") || c.req.raw.headers.has("Authorization"))
+      throw new VibeEasyError("auth.required");
+    if (
+      c.req.header("Origin") !== new URL(c.req.url).origin ||
+      ![undefined, "same-origin", "none"].includes(
+        c.req.header("Sec-Fetch-Site"),
+      )
+    )
+      return c.text("Forbidden", 403);
+    const session = await createSessionVerifier(c.env).verify(c.req.raw);
+    if (session.kind !== "authenticated")
+      throw new VibeEasyError("auth.required");
+    c.set("actor", session.principal);
     const parsed = WorkspacePreviewInputSchema.safeParse({
       project_id: c.req.param("projectId"),
     });
@@ -111,7 +132,6 @@ export function createIdeHttp(
     const result = await withIde(c, (service, actor) =>
       service.previewUrl(actor, parsed.data.project_id),
     );
-    c.header("Cache-Control", "no-store");
     return c.json(result);
   });
 

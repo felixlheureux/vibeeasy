@@ -204,7 +204,27 @@ it("maps workspace observation and explicit same-origin warm preview to Platform
       )
     ).status,
   ).toBe(403);
-  await handleControlPanel(post(path), env);
+  const crossSite = post(path);
+  crossSite.headers.set("Cookie", "better-auth.session_token=valid");
+  crossSite.headers.set("Sec-Fetch-Site", "cross-site");
+  expect((await handleControlPanel(crossSite, env)).status).toBe(403);
+  expect((await handleControlPanel(post(path), env)).status).toBe(401);
+  const authorized = post(path);
+  authorized.headers.set("Cookie", "better-auth.session_token=valid");
+  authorized.headers.set("Authorization", "Bearer untrusted");
+  authorized.headers.set("Idempotency-Key", "untrusted");
+  const result = await handleControlPanel(authorized, env);
+  expect(result.headers.get("Cache-Control")).toBe("no-store");
+  expect(fetch.mock.calls[1]?.[0].headers.get("Cookie")).toBe(
+    "better-auth.session_token=valid",
+  );
+  expect(fetch.mock.calls[1]?.[0].headers.get("Authorization")).toBeNull();
+  expect(fetch.mock.calls[1]?.[0].headers.get("Origin")).toBe(
+    "https://api-dev.vibeeasy.dev",
+  );
+  expect(fetch.mock.calls[1]?.[0].headers.get("Sec-Fetch-Site")).toBe(
+    "same-origin",
+  );
   expect(fetch.mock.calls[1]?.[0].method).toBe("POST");
   expect(fetch.mock.calls[1]?.[0].url).toBe(
     `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace/preview-url`,

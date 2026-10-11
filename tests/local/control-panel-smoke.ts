@@ -32,6 +32,7 @@ if (!databaseUrl || new URL(databaseUrl).pathname !== "/vibeeasy-postgres")
     "Local dashboard smoke requires DATABASE_URL for vibeeasy-postgres",
   );
 const authUrl = getEnvironmentConfig("local").authUrl;
+const platformUrl = getEnvironmentConfig("local").platformUrl;
 const dashboardUrl = dashboardDevelopmentProfile("local").dashboardUrl;
 const email = `local-${randomUUID()}@example.invalid`;
 const secondEmail = `local-${randomUUID()}@example.invalid`;
@@ -1608,6 +1609,42 @@ try {
       ).toString(),
       { headers: { Origin: new URL(dashboardUrl).origin } },
     );
+    const directPreviewUrl = new URL(
+      `/v1/projects/${formatProjectId(last.id)}/workspace/preview-url`,
+      platformUrl,
+    ).toString();
+    const humanCookie = (await context.cookies(dashboardUrl))
+      .map(({ name, value }) => `${name}=${value}`)
+      .join("; ");
+    // Real Auth, Platform and PostgreSQL: Origin cannot promote bearer authority.
+    for (const headers of [
+      { Cookie: "", Origin: new URL(platformUrl).origin },
+      {
+        Cookie: "",
+        Authorization: "Bearer task-387-invalid",
+        Origin: new URL(platformUrl).origin,
+      },
+      {
+        Cookie: humanCookie,
+        Authorization: "Bearer task-387-invalid",
+        Origin: new URL(platformUrl).origin,
+      },
+      {
+        Cookie: "better-auth.session_token=invalid",
+        Origin: new URL(platformUrl).origin,
+      },
+    ]) {
+      const denied = await page.request.post(directPreviewUrl, { headers });
+      expect(denied.status()).toBe(401);
+      expect(denied.headers()["cache-control"]).toBe("no-store");
+      expect((await denied.json()).code).toBe("auth.required");
+    }
+    const directHuman = await page.request.post(directPreviewUrl, {
+      headers: { Cookie: humanCookie, Origin: new URL(platformUrl).origin },
+    });
+    expect(directHuman.status()).toBe(503);
+    expect((await directHuman.json()).code).toBe("workspace.unavailable");
+    expect(directHuman.headers()["cache-control"]).toBe("no-store");
     expect(coldPreview.status()).toBe(503);
     expect((await coldPreview.json()).code).toBe("workspace.unavailable");
     await page
@@ -1812,6 +1849,9 @@ try {
     ).toBeVisible();
     await reviewDeployments(page, first.id);
     await page.getByRole("button", { name: "Account", exact: true }).click();
+    const revokedCookie = (await context.cookies(dashboardUrl))
+      .map(({ name, value }) => `${name}=${value}`)
+      .join("; ");
     const documentsBeforeLogout = documents;
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(
@@ -1825,6 +1865,11 @@ try {
       ).status() !== 401
     )
       throw new Error("Local sign-out did not revoke the session");
+    const revokedPreview = await page.request.post(directPreviewUrl, {
+      headers: { Cookie: revokedCookie, Origin: new URL(platformUrl).origin },
+    });
+    expect(revokedPreview.status()).toBe(401);
+    expect((await revokedPreview.json()).code).toBe("auth.required");
     const loggedOutAccount = await page.request.get(
       new URL("/api/account", dashboardUrl).toString(),
     );

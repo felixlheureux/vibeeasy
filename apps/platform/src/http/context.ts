@@ -15,7 +15,11 @@ export type Actor = Principal;
 
 export type AppBindings = {
   Bindings: Env;
-  Variables: { telemetry: Telemetry; projectPreview?: ParsedPreviewHost };
+  Variables: {
+    telemetry: Telemetry;
+    projectPreview?: ParsedPreviewHost;
+    actor?: Principal;
+  };
 };
 
 export type AppContext = Context<AppBindings>;
@@ -24,7 +28,7 @@ export async function resolvePrincipal(
   c: AppContext,
   verifier: SessionVerifier = createSessionVerifier(c.env),
 ): Promise<Principal | null> {
-  const existing = (c.var as unknown as { actor?: Principal })?.actor;
+  const existing = c.var?.actor;
   if (existing) return existing;
   const result = await verifier.verify(c.req.raw);
   return result.kind === "authenticated" ? result.principal : null;

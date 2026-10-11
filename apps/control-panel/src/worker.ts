@@ -368,7 +368,12 @@ export async function handleControlPanel(
     // Explicit mappings; Platform independently authorizes the session.
     const headers = new Headers({ Accept: "application/json" });
     const cookie = request.headers.get("Cookie");
+    if (preview && !cookie) return problem("auth.required");
     if (cookie) headers.set("Cookie", cookie);
+    if (preview) {
+      headers.set("Origin", new URL(env.PLATFORM_URL).origin);
+      headers.set("Sec-Fetch-Site", "same-origin");
+    }
     if (enableDatabase) headers.set("Content-Type", "application/json");
     try {
       const result = await env.PLATFORM.fetch(

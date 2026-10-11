@@ -9,8 +9,9 @@ import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, expect, inject, it, vi } from "vitest";
+import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
-import type { AppBindings } from "../../src/http/context.js";
+import { type AppBindings, withActorIdentity } from "../../src/http/context.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createIdeHttp } from "../../src/ide/http.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
@@ -102,25 +103,63 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
     async () => {}, // Scheduling has its own real DO/native proof.
   );
   const app = new Hono<AppBindings>();
-  app.onError((error, c) =>
-    c.json(
+  app.use("*", async (c, next) => {
+    if (c.req.path.endsWith("/preview-url"))
+      c.set("actor", { userId: "untrusted-pre-resolved" });
+    await next();
+  });
+  const authenticate = vi.fn(async (request: Request) =>
+    Response.json(
+      request.headers.get("Cookie") === "better-auth.session_token=valid"
+        ? { user: { id: actor } }
+        : null,
+    ),
+  );
+  const env = { AUTH: { fetch: authenticate } } as unknown as Env;
+  app.onError((error) =>
+    Response.json(
       {
         code:
           error instanceof VibeEasyError ? error.code : "internal.unexpected",
       },
-      409,
+      { status: error instanceof VibeEasyError ? error.status : 500 },
     ),
   );
   app.route(
     "/",
-    createIdeHttp(async (_c, action) => action(service, { userId: actor })),
+    createIdeHttp((c, action) =>
+      withActorIdentity(c, (principal) => action(service, principal)),
+    ),
   );
-  return { app, runtime, coordinator, issuer, service, observer };
+  function request(path: string, init: RequestInit = {}) {
+    return app.request(
+      `https://platform.example${path}`,
+      {
+        ...init,
+        headers: init.headers ?? {
+          Cookie: "better-auth.session_token=valid",
+          Origin: "https://platform.example",
+        },
+      },
+      env,
+    );
+  }
+  return {
+    app,
+    request,
+    runtime,
+    coordinator,
+    issuer,
+    service,
+    observer,
+    authenticate,
+  };
 }
 
 it("issues fresh ready-only capabilities through REST without ensure or mutation admission", async () => {
-  const { app, runtime, coordinator, issuer } = fixture("ready");
-  const first = await app.request(`/${publicId}/workspace/preview-url`, {
+  const { request, runtime, coordinator, issuer, authenticate } =
+    fixture("ready");
+  const first = await request(`/${publicId}/workspace/preview-url`, {
     method: "POST",
   });
   expect(first.status).toBe(200);
@@ -128,13 +167,15 @@ it("issues fresh ready-only capabilities through REST without ensure or mutation
   const firstUrl = WorkspacePreviewResultSchema.parse(
     await first.json(),
   ).preview_url;
-  const second = await app.request(`/${publicId}/workspace/preview-url`, {
+  const second = await request(`/${publicId}/workspace/preview-url`, {
     method: "POST",
   });
   expect(
     WorkspacePreviewResultSchema.parse(await second.json()).preview_url,
   ).not.toBe(firstUrl);
   expect(runtime.inspect).toHaveBeenCalledWith(projectId);
+  expect(issuer.issuePreviewUrl).toHaveBeenCalledTimes(2);
+  expect(authenticate).toHaveBeenCalledTimes(2);
   expect(issuer.issuePreviewUrl).toHaveBeenCalledWith(projectId);
   expect(runtime.ensure).not.toHaveBeenCalled();
   expect(coordinator.withProjectLease).not.toHaveBeenCalled();
@@ -143,8 +184,8 @@ it("issues fresh ready-only capabilities through REST without ensure or mutation
 it.each(["cold", "stopped"] as const)(
   "rejects %s runtime, including stale browser readiness, without startup",
   async (status) => {
-    const { app, runtime, coordinator, issuer } = fixture(status);
-    const response = await app.request(`/${publicId}/workspace/preview-url`, {
+    const { request, runtime, coordinator, issuer } = fixture(status);
+    const response = await request(`/${publicId}/workspace/preview-url`, {
       method: "POST",
     });
     expect(await response.json()).toEqual({ code: "workspace.unavailable" });
@@ -156,7 +197,11 @@ it.each(["cold", "stopped"] as const)(
 );
 
 it("checks current membership before runtime or capability access", async () => {
-  const { service, runtime, issuer } = fixture("ready", "non-member");
+  const { service, request, runtime, issuer } = fixture("ready", "non-member");
+  const response = await request(`/${publicId}/workspace/preview-url`, {
+    method: "POST",
+  });
+  expect(await response.json()).toEqual({ code: "workspace.not_found" });
   await expect(
     service.previewUrl({ userId: "non-member" }, publicId),
   ).rejects.toMatchObject({ code: "workspace.not_found" });
@@ -165,12 +210,12 @@ it("checks current membership before runtime or capability access", async () => 
 });
 
 it("rejects invalid selectors before service access and exposes no GET capability mutation", async () => {
-  const { app, runtime, issuer } = fixture("ready");
-  const response = await app.request("/prj_invalid/workspace/preview-url", {
+  const { request, runtime, issuer } = fixture("ready");
+  const response = await request("/prj_invalid/workspace/preview-url", {
     method: "POST",
   });
   expect(await response.json()).toEqual({ code: "request.invalid_id" });
-  expect((await app.request(`/${publicId}/workspace/preview-url`)).status).toBe(
+  expect((await request(`/${publicId}/workspace/preview-url`)).status).toBe(
     404,
   );
   expect(runtime.inspect).not.toHaveBeenCalled();
@@ -178,12 +223,16 @@ it("rejects invalid selectors before service access and exposes no GET capabilit
 });
 
 it("rejects archived Projects before runtime access", async () => {
-  const { service, runtime, issuer } = fixture("ready");
+  const { service, request, runtime, issuer } = fixture("ready");
   await db
     .update(schema.projects)
     .set({ archivedAt: new Date() })
     .where(eq(schema.projects.id, projectId));
   try {
+    const response = await request(`/${publicId}/workspace/preview-url`, {
+      method: "POST",
+    });
+    expect(await response.json()).toEqual({ code: "project.archived" });
     await expect(
       service.previewUrl({ userId }, publicId),
     ).rejects.toMatchObject({ code: "project.archived" });
@@ -201,7 +250,7 @@ it.each(["cold", "stopped"] as const)(
   "observes %s through REST without compute, admission, capability or network",
   async (status) => {
     const f = fixture(status);
-    const response = await f.app.request(`/${publicId}/workspace`);
+    const response = await f.request(`/${publicId}/workspace`);
     expect(response.status).toBe(200);
     expect(WorkspaceStateSchema.parse(await response.json())).toEqual({
       workspace: { status },
@@ -261,4 +310,126 @@ it("does not expose issuer or observer failures or probe unauthorized Projects",
     f.service.state({ userId: "non-member" }, publicId),
   ).rejects.toMatchObject({ code: "workspace.not_found" });
   expect(f.runtime.inspect).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { name: "anonymous", headers: {}, status: 401, authCalls: 0 },
+  {
+    name: "bearer with forged origin",
+    headers: {
+      Authorization: "Bearer delegated",
+      Origin: "https://platform.example",
+    },
+    status: 401,
+    authCalls: 0,
+  },
+  {
+    name: "mixed credentials",
+    headers: {
+      Cookie: "better-auth.session_token=valid",
+      Authorization: "Bearer delegated",
+      Origin: "https://platform.example",
+    },
+    status: 401,
+    authCalls: 0,
+  },
+  {
+    name: "empty Authorization header",
+    headers: {
+      Cookie: "better-auth.session_token=valid",
+      Authorization: "",
+      Origin: "https://platform.example",
+    },
+    status: 401,
+    authCalls: 0,
+  },
+  {
+    name: "invalid or revoked session",
+    headers: {
+      Cookie: "better-auth.session_token=revoked",
+      Origin: "https://platform.example",
+    },
+    status: 401,
+    authCalls: 1,
+  },
+  {
+    name: "missing origin",
+    headers: { Cookie: "better-auth.session_token=valid" },
+    status: 403,
+    authCalls: 0,
+  },
+  {
+    name: "foreign origin",
+    headers: {
+      Cookie: "better-auth.session_token=valid",
+      Origin: "https://attacker.invalid",
+    },
+    status: 403,
+    authCalls: 0,
+  },
+  {
+    name: "cross-site fetch",
+    headers: {
+      Cookie: "better-auth.session_token=valid",
+      Origin: "https://platform.example",
+      "Sec-Fetch-Site": "cross-site",
+    },
+    status: 403,
+    authCalls: 0,
+  },
+])(
+  "denies $name before provider access even with a pre-resolved principal",
+  async ({ headers, status, authCalls }) => {
+    const f = fixture("ready");
+    const response = await f.request(`/${publicId}/workspace/preview-url`, {
+      method: "POST",
+      headers,
+    });
+    expect(response.status).toBe(status);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(f.authenticate).toHaveBeenCalledTimes(authCalls);
+    expect(f.runtime.inspect).not.toHaveBeenCalled();
+    expect(f.runtime.ensure).not.toHaveBeenCalled();
+    expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+    expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+  },
+);
+
+it("fails closed on Auth unavailability before runtime inspection", async () => {
+  const f = fixture("ready");
+  f.authenticate.mockRejectedValue(new Error("Auth unavailable"));
+  const response = await f.request(`/${publicId}/workspace/preview-url`, {
+    method: "POST",
+  });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ code: "auth.unavailable" });
+  expect(f.runtime.inspect).not.toHaveBeenCalled();
+  expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+});
+
+it("rechecks revoked PostgreSQL membership on each human navigation", async () => {
+  const f = fixture("ready");
+  expect(
+    (await f.request(`/${publicId}/workspace/preview-url`, { method: "POST" }))
+      .status,
+  ).toBe(200);
+  await db
+    .delete(schema.workspaceMembers)
+    .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
+  try {
+    const denied = await f.request(`/${publicId}/workspace/preview-url`, {
+      method: "POST",
+    });
+    expect(denied.status).toBe(404);
+    expect(await denied.json()).toEqual({ code: "workspace.not_found" });
+    expect(f.authenticate).toHaveBeenCalledTimes(2);
+    expect(f.runtime.inspect).toHaveBeenCalledOnce();
+    expect(f.issuer.issuePreviewUrl).toHaveBeenCalledOnce();
+    expect(f.runtime.ensure).not.toHaveBeenCalled();
+    expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+  } finally {
+    await db
+      .insert(schema.workspaceMembers)
+      .values({ workspaceId, userId, role: "owner" });
+  }
 });
