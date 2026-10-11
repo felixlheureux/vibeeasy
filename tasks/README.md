@@ -92,7 +92,7 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 302 → 353 → 354 → 355 → 356 → 357 → 358 → 359
 → first-Project experience 361–368 (parent 360)
 → remaining-view quality 370–382 (parent 369)
-→ immediate dogfood reliability 383–386 (next: 383)
+→ immediate dogfood reliability 383–386 (next: 384)
 → resume Task 393 hosted machine acceptance
 → checkpoint source ZIP download 389–392
 → late Task 37 and its release-blocking findings
@@ -153,7 +153,7 @@ Human direction on 2026-10-09 extends the approved creation-flow quality to the 
 ```text
 368 → 370 → 371 → 372 → 373 → 374 → 375 → 376
 → 377 → 378 → 379 → 380 → 381 → 382
-→ immediate dogfood reliability 383–386 (next: 383)
+→ immediate dogfood reliability 383–386 (next: 384)
 → resume Task 393 hosted machine acceptance
 → checkpoint source ZIP download 389–392
 → late API audit 37 and release-blocking findings
@@ -168,12 +168,12 @@ No copied Sentry palette, new UI library, generic page/form engine, fake metrics
 
 **New human direction:** A live agent working on the existing Game Project `prj_01m4k9d1phf02vft2xkwad6hjz` (Pew Pew) reported ten `browser.open` / `preview.unavailable` errors while `workspace.status` frequently said ready/running/available. A separate `workspace.outcome_unknown` preceded a mixed old/new source observation. **Neither provider root cause nor source corruption is yet established.** Do not equate authenticated preview HEAD success with Browser Run verification, or a compiled file with a durable checkpoint. Keep the actual preview available when the Project dev server is ready; Browser Run should work immediately without a manual checkpoint or production deployment.
 
-**Queue override — human direction 2026-10-11:** This section is next, starting with **383**, then **384 → 385 → 386**. Tasks 387–388 are implemented/deployed and Task 393’s consumer migration and human proofs are available. Task 393’s failed full machine acceptance does not block starting this reliability work; resume that acceptance after this section. Preserve its failure evidence and pending status.
+**Queue override — human direction 2026-10-11:** Task 383’s test implementation and focused positive hosted proof are available; the broader machine loop reproduces a subsequent ensure failure. **Next executable: 384**, then **385 → 386**; 383’s final closure awaits the unchanged post-repair rerun. Tasks 387–388 are implemented/deployed and Task 393’s consumer migration and human proofs are available. Task 393’s failed full machine acceptance does not block starting this reliability work; resume that acceptance after this section. Preserve its failure evidence and pending status.
 
 Implement the following narrowly **before late parent audit 37**, without reopening completed 258/270/252/312 or resetting its history:
 
-1. [ ] [`383-hosted-browser-open-positive-proof.md`](383-hosted-browser-open-positive-proof.md) — **Next executable P0 by human direction 2026-10-11.** Fix stale preview-host cloud assertion and add actual positive `workspace.ensure → preview available → browser.open/inspect/screenshot` before checkpoint; preserve the first failed boundary and owned cleanup.
-2. [ ] [`384-browser-run-open-failure-repair.md`](384-browser-run-open-failure-repair.md) — **P0, after 383.** Correlate historical/fresh Browser Run provider errors, then repair only the demonstrated acquisition/connection/navigation/observer/lease defect; no speculative routing rewrite, timeout increase or guardrail bypass.
+1. [ ] [`383-hosted-browser-open-positive-proof.md`](383-hosted-browser-open-positive-proof.md) — **Implemented; final closure pending 384 repair/rerun.** Exact human BFF hostname and focused hosted ready/open/rendered-inspect/JPEG proof passed before checkpoint. Full browser loop fails at subsequent `workspace.ensure`, error `b2bf4847-bdc7-429a-b377-3f304d75d365`; both owned cleanups settled. Fresh full gate 32/32 tasks, zero cached, passed; final closure awaits the unchanged post-repair machine loop.
+2. [ ] [`384-browser-run-open-failure-repair.md`](384-browser-run-open-failure-repair.md) — **Next executable P0.** Correlate historical/fresh Browser Run provider errors, then repair only the demonstrated acquisition/connection/navigation/observer/lease defect; no speculative routing rewrite, timeout increase or guardrail bypass.
 3. [ ] [`385-browser-open-failure-semantics.md`](385-browser-open-failure-semantics.md) — **P0, after 384.** Give Browser Run/session failures a truthful canonical public error distinct from an unreachable preview; preserve typed private phase diagnostics, quota/unknown ownership and agent-safe guidance.
 4. [ ] [`386-checkpoint-source-coherence-investigation.md`](386-checkpoint-source-coherence-investigation.md) — **Independent P0 evidence audit**, scheduled after the browser work unless resources permit isolated investigation. Distinguish expected loss of uncheckpointed edits from a proven violated ready checkpoint/DirectoryBackup + D1 pair. Any confirmed repair is a new scoped task, not an assumption in this audit.
 

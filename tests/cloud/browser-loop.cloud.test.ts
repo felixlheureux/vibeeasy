@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_QUOTA_POLICY } from "../../packages/config/src/index.js";
+import {
+  DEFAULT_QUOTA_POLICY,
+  getEnvironmentConfig,
+} from "../../packages/config/src/index.js";
 import {
   BROWSER_INSPECT_LIMITS,
+  buildPreviewHost,
+  type PreviewHostPrefix,
   parseId,
 } from "../../packages/contracts/src/index.js";
 import { prepareBasicTestApplication } from "./basic-test-application.js";
@@ -85,6 +90,22 @@ describe("real Browser Run product loop", () => {
         noNavigation(tool);
         expect(tool.outputSchema?.properties).not.toHaveProperty("url");
       }
+
+      // Navigation identity is checked only through the authorized human BFF.
+      // Never read it from machine results or print the signed capability.
+      const environment = getEnvironmentConfig(config.environment);
+      const humanPreview = new URL(
+        await world.dashboardPreview.url(identity, projectId),
+      );
+      expect(
+        humanPreview.protocol === "https:" &&
+          humanPreview.hostname ===
+            buildPreviewHost(
+              projectId,
+              environment.previewDomain,
+              environment.previewHostPrefix as PreviewHostPrefix,
+            ),
+      ).toBe(true);
 
       // browser.open owns cold preparation; no public ensure prerequisite.
       noNavigation(

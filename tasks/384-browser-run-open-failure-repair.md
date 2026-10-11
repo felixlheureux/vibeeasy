@@ -160,3 +160,23 @@ cleanup succeeded (`prj_01m4nvm70wes6b4g6n0qt44208`, 16:10:42.887Z), followed by
 row/identity teardown. Separate hosted dashboard iframe/HMR/security proof passed
 without Browser Run. Task 393 retains failed full machine acceptance and does not
 claim Task 383's positive-before-checkpoint gap complete. No repair attempted here.
+
+## Fresh Task-383 handoff — 2026-10-11
+
+The independently selectable workspace-readiness cloud regression passes on
+Auth/Platform release `cc71e2b8d23b034aff02a5bd2f4cb6176b146ec3`: restored
+ready/running/HEAD available → private open → React-rendered Basic heading inspect
+→ bounded JPEG, before checkpoint/deployment. Exact owned cleanup completed.
+Therefore current evidence does not support a universal Browser Run open failure.
+
+The retained browser-loop fails **after** canonical human BFF hostname verification,
+bearer/mixed denial, discovery nondisclosure and private open succeed, at its next
+`workspace.ensure` (line 114): `workspace.unavailable`, error
+`b2bf4847-bdc7-429a-b377-3f304d75d365`, 2026-10-11 16:37:19Z diagnostics window.
+Running Sandbox observed; exact owned Project cleanup
+`prj_01m4nx4tvmfnptm9xjeepjp2j2` at 16:37:27.160Z, no remaining teardown error.
+No fresh cause correlation yet; compare the prior confirmed Invalid admission
+deadline cause before assuming this new error has the same cause. Same unchanged
+regression remains available for repair verification. Complete machine-loop
+acceptance and historical dogfood failures remain unresolved. See Task 383 for
+separate test scope/results and exact deployed/image evidence.

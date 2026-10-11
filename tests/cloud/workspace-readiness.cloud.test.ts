@@ -1,3 +1,4 @@
+import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { parseId, WorkspaceStateSchema } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
@@ -36,6 +37,7 @@ describe("real-cloud layered workspace readiness", () => {
           config.platformUrl,
           oauth.identity().sessionCookie,
           {
+            template: "basic",
             name: `Readiness ${runId}`,
           },
         );
@@ -125,9 +127,58 @@ describe("real-cloud layered workspace readiness", () => {
           exit_code: 0,
           timed_out: false,
         });
-        expect(await observe()).toMatchObject({
+        const restored = await observe();
+        expect(restored).toEqual({
+          workspace: { status: "ready" },
+          development_process: { status: "running" },
           preview: { status: "available", reason: "none" },
         });
+
+        // HEAD readiness and rendered Browser Run evidence are separate claims.
+        // No checkpoint or deployment occurs anywhere in this disposable journey.
+        let boundary = "browser.open";
+        try {
+          const opened = await client.callTool("browser.open", selection);
+          expect(opened).toEqual({ status: "open" });
+          boundary = "browser.inspect";
+          const inspected = await client.callTool("browser.inspect", selection);
+          expect(Object.hasOwn(inspected, "url")).toBe(false);
+          // Basic's React-rendered heading is absent from its initial HTML shell.
+          // This proves JavaScript rendered, rather than just an HTTP 200.
+          expect(JSON.stringify(inspected)).toContain("Temperature studio");
+          boundary = "browser.screenshot";
+          const shot = await client.callToolResult("browser.screenshot", {
+            ...selection,
+            width: 640,
+            height: 480,
+          });
+          expect(shot.structuredContent).toEqual({
+            mime_type: "image/jpeg",
+            width: 640,
+            height: 480,
+          });
+          const images = shot.content.filter((item) => item.type === "image");
+          expect(images).toHaveLength(1);
+          expect(images[0]).toMatchObject({ mimeType: "image/jpeg" });
+          const bytes = Buffer.from(
+            (images[0] as { data: string }).data,
+            "base64",
+          );
+          expect(bytes.byteLength).toBeGreaterThan(0);
+          expect(bytes.byteLength).toBeLessThanOrEqual(
+            DEFAULT_QUOTA_POLICY.observation.maxBrowserScreenshotBytes,
+          );
+          expect(bytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+        } catch (error) {
+          // Read-only observation after failure; never replay an unknown open.
+          // Retain only canonical readiness, not browser content or capabilities.
+          const after = await observe().catch(() => undefined);
+          throw new Error(
+            `PRODUCT: ready-preview first failing boundary=${boundary}; before=${JSON.stringify(restored)}; after=${JSON.stringify(after ?? "observation_failed")}`,
+            { cause: error },
+          );
+        }
+        await client.callTool("browser.close", selection);
       },
       runId,
     );

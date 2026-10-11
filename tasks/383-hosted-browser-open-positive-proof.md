@@ -1,6 +1,6 @@
 # Task 383 — Prove Hosted Browser Run Can Open a Ready Preview
 
-**Status:** Queued — 2026-10-11
+**Status:** Implemented — positive hosted proof passed 2026-10-11; broader machine-loop failure handed to 384, final closure pending its repair and unchanged rerun
 **Priority:** P0 — current dogfood agents cannot complete interactive verification.
 **Depends on:** completed Tasks 258 and 270, **implemented/deployed Tasks 387–388 and Task 393’s implemented consumer migration (human-only preview issuance and agent URL nondisclosure)**, and current Game/Basic starter and Browser Run paths.
 **Queue direction — 2026-10-11:** Next executable by explicit human instruction. Task 393’s full hosted machine acceptance remains pending and resumes after 383–386; it does not block this evidence task. Reuse its actual deployed revision, human proof and correlated lease-admission failure.
@@ -107,11 +107,11 @@ Select the actual existing test file(s) for `corepack pnpm test:cloud <file>` af
 
 ## Acceptance / stop condition
 
-- [ ] Existing Browser Run cloud hostname assertion matches exact current development namespace.
-- [ ] An actual positive `browser.open`, `browser.inspect`, screenshot and app evidence occurs after ready/available, before checkpoint or release.
-- [ ] The negative unavailable HEAD/route case, authorization, exact-host isolation and HMR checks are not lost.
-- [ ] Failure evidence identifies the **first failing boundary**, without conflating HTTP readiness and browser readiness.
-- [ ] Real-cloud and fresh deterministic gates are recorded separately with exact revision and owned cleanup; provider-unavailable evidence remains a blocker, not a pass.
+- [x] Existing Browser Run cloud hostname assertion matches exact current development namespace.
+- [x] An actual positive `browser.open`, `browser.inspect`, screenshot and app evidence occurs after ready/available, before checkpoint or release.
+- [x] The negative unavailable HEAD/route case, authorization, exact-host isolation and HMR checks are not lost.
+- [x] Failure evidence identifies the **first failing boundary**, without conflating HTTP readiness and browser readiness.
+- [x] Real-cloud and fresh deterministic gates are recorded separately with exact revision and owned cleanup; provider-unavailable evidence remains a blocker, not a pass.
 
 **Stop if the provider/product path fails:** keep the repro and hand its exact evidence to 384. Do not fix it by increasing timers, changing guardrails, adding blind retries, turning off the cloud case, or treating `preview.available` as browser success.
 
@@ -127,3 +127,131 @@ Negative/security coverage retained:
 Owned cleanup and debug residues:
 Follow-up to 384:
 ~~~
+
+## Execution record — 2026-10-11
+
+Docs impact: `docs/testing.md` (focused ready-preview proof) and task/queue evidence;
+no public/product/runtime contract changes.
+
+Authoritative path and state: existing CloudAcceptanceWorld/OAuth/dashboard creation,
+public ensure/status and private BrowserService navigation. PostgreSQL and existing
+Project/browser leases remain authoritative; no mutation/retry/provider changes.
+The readiness scenario now selects immutable Basic v1, retaining cold, HEAD-503,
+negative browser rejection and restored readiness, then opens/inspects/screenshots
+before any checkpoint/deployment. The React-rendered heading proves JS, and JPEG
+signature/dimensions/byte bounds prove the screenshot contract. A failed positive
+operation retains its first boundary and read-only before/after canonical readiness,
+without replay. Existing resource teardown owns session/Project/source/identity cleanup.
+
+Task 393 already removed the stale browser-loop URL assertion before this task.
+The added replacement verifies exact canonical host/protocol only in the ordinary
+human dashboard BFF fixture; machine output remains URL-free. HMR, authorization,
+injection-as-data, event bounds and session continuity assertions remain intact.
+
+Research: installed and lockfile Playwright 1.3.6, Sandbox 1.0.0 and Wrangler 4.147.0
+verified. Pinned Playwright `lib/index.js` forwards `persistent: true` to CDP.
+Current official [binding API](https://developers.cloudflare.com/browser-run/reference/browser-binding-api/),
+[guardrails](https://developers.cloudflare.com/browser-run/features/guardrails/),
+[changelog](https://developers.cloudflare.com/browser-run/changelog/) and
+[separate-hostname previews](https://developers.cloudflare.com/sandbox/previews/serve-previews-on-their-own-hostnames/)
+checked: exact hostname guardrails and >=1.3.6 remain supported; Sandbox previews
+use Worker/DO HTTP forwarding. No provider mechanism is changed.
+
+Focused checks: fixture regression 16/16, architecture and tooling types passed.
+Initial sandbox preflight failed at Doppler keychain access, before any resource
+creation. The same command with keychain access passed: Auth/Platform actual release
+`cc71e2b8d23b034aff02a5bd2f4cb6176b146ec3`, contract 1. Repository HEAD
+`305194e87ebdffe319f618a033d35a84485d297f`; only tests/docs differ, product path
+matches the deployed Task-393 implementation.
+
+Expensive-run checkpoint: question — does the restored HEAD-ready Basic preview
+support open → rendered inspect → bounded screenshot? Hypothesis — readiness alone
+may pass while browser/session/lease admission fails; the unchanged real hosted
+boundary discriminates this from an application HEAD rejection. New evidence is the
+positive test implementation and verified serving revision. Selected scope:
+`workspace-readiness.cloud.test.ts` only, explicit development target through normal
+test-config preflight; full HMR/release/recovery journeys omitted here and retained.
+A local fake/HEAD probe cannot answer hosted Browser Run behavior. Budget: one owned
+synthetic identity/Basic Project/Sandbox and Browser Run session, no release/checkpoint,
+normal exact CloudAcceptanceWorld teardown. Preserve first error and receipt before
+routing any product fix to 384; do not repeat unknown operations.
+
+Hosted readiness result: **passed 1/1**, 81.379s (82.60s file),
+2026-10-11 16:34:12–16:35:34Z, matching Auth/Platform release above. Cold status,
+HEAD-503 rejection and negative browser.open, restored ready/running/available,
+positive open, React-rendered heading inspection and bounded JPEG all passed.
+Exact provider cleanup receipt: `prj_01m4nx1f4ge8drvj4fb190xbk3`,
+16:35:34.431Z; remaining fixture teardown completed without aggregate errors.
+This disproves a universal ready-preview Browser Run failure; it does not erase
+Task 393's prior subsequent-ensure lease admission failure or historical dogfood errors.
+
+Next expensive-run checkpoint: verify the canonical human BFF host assertion and
+retained full Browser Run HMR/security/session loop. New evidence: independent
+positive Browser Run succeeds on this same deployed revision. The hostname check
+runs before open, on the already-ready authored Basic fixture, so an ensuing lease
+failure cannot hide the host assertion. Scope: `browser-loop.cloud.test.ts`, one owned
+synthetic Basic Project/session, ordinary fixture cleanup; no deployment or full
+recovery journey. Cheaper tests cannot verify issued hosted capability identity or
+real session/HMR. On a reproduced product failure stop and preserve evidence for
+384; no speculative code fix or repeated unknown operation.
+
+Broader browser-loop result: **failed 1/1**, 81.646s (82.83s file),
+16:36:04–16:37:27Z. Exact human BFF canonical hostname, bearer/mixed mint denial,
+discovery nondisclosure and private browser.open passed. The first failing boundary
+is the immediately following `workspace.ensure` at browser-loop line 114, code
+`workspace.unavailable`, error ID `b2bf4847-bdc7-429a-b377-3f304d75d365`,
+observed before diagnostics at 16:37:19.309Z. Provider observation retained a running
+Sandbox, exact image `sha256:a4783b746db0fc63fa608edbd097027d265cc6d63b44ada64711865c2ab745f4`.
+This reproduces Task 393's public failing boundary; fresh private root-cause
+correlation has not been obtained, so do not assert its cause from historical evidence.
+HMR/interact/later screenshot/session-history assertions remain present but were
+not reached. No test weakening, retry, timer, guardrail or product patch.
+Exact cleanup receipt: `prj_01m4nx4tvmfnptm9xjeepjp2j2`, 16:37:27.160Z;
+all remaining World cleanup completed without aggregate errors. No replacement
+hosted attempt is authorized by this evidence task; Task 384 owns repair.
+
+Clean-candidate focused fixture tests rerun 16/16 and tooling types passed after
+both changes. Debug residues: the one owned `/tmp/task383-context.txt` context copy
+removed; no scratch test, trace, screenshot, probe, bypass or provider configuration
+was introduced. Worktree review contains only intentional two cloud tests,
+testing guidance and task evidence.
+
+Final expensive-run checkpoint: question — does the final test-only candidate
+preserve the complete deterministic repository gates? New evidence: focused
+checks passed, positive hosted case passed, separate repeated machine-loop failure
+and exact cleanup settled. Run fresh `corepack pnpm check` with canonical uncached
+Turbo tasks, no cloud sessions overlapping, existing local PostgreSQL/workerd/build
+resource owners and cleanup. A narrower check cannot satisfy required final
+acceptance. Hosted failure remains a blocker for the complete machine loop and is
+recorded separately; full deterministic green cannot convert it into a pass.
+
+First full-gate attempt stopped after 30.505s, 11 successful/20 scheduled, zero
+cached, at Website typecheck: `listen EPERM 0.0.0.0:9229`; Wrangler log writes
+outside workspace were also denied. This is sandbox execution permission evidence,
+not a product/test failure. No timeout or test configuration changed. Repeat the
+same complete canonical gate with local runtime/Docker/log access; cheaper checks
+cannot satisfy acceptance. Prior process has exited, no cloud resources overlap.
+
+Final fresh unrestricted `corepack pnpm check`: **passed 32/32 tasks**, zero
+cached, 5m27.598s. Includes Platform 589 unit / 487 PostgreSQL integration / 68
+Worker / 8 CLI tests, dashboard 296 tests, root 325 tests and complete type/build,
+starter D1 and static/architecture/docs/configuration/convention checks.
+The sandbox-permission attempt and fresh passing gate are separate results.
+
+Disposition: test implementation, exact human hostname assertion and positive
+hosted ready/open/rendered-inspect/JPEG proof are complete. **Do not close the task
+or claim the full machine loop passed**: the subsequent ensure failure is preserved
+for Task 384, which is next executable, with final closure after the unchanged
+post-repair loop. Task 393 remains pending. No product changes or deployment here.
+
+Docs impact: updated `docs/testing.md` for the independent hosted ready-preview
+regression; task/queue evidence reconciled. Research references above remain the
+checked official mechanism, not provider-success evidence for unreached assertions.
+Debug residues: removed. Both exact `/tmp/task383-check*.log` logs removed after
+bounded results were preserved; context copy already removed. No unresolved owned
+cloud cleanup, source reset, configuration override, trace or generated artifact.
+Final post-cleanup focused fixture/docs/diff checks recorded below.
+
+Post-cleanup fixture regression 16/16 (1.16s), docs check, Biome on both changed
+cloud tests and diff whitespace checks passed. Final tracked/untracked review
+contains only the six intentional test/guidance/task files; no scratch artifacts.
