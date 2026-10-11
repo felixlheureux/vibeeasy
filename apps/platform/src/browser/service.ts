@@ -3,6 +3,8 @@ import {
   type BrowserAction,
   BrowserActionSchema,
   BrowserInspectInputSchema,
+  BrowserInspectResultSchema,
+  BrowserInteractResultSchema,
   type BrowserScreenshotInput,
   BrowserScreenshotInputSchema,
   buildPreviewHost,
@@ -93,12 +95,12 @@ export class BrowserService {
   ): Promise<{ status: "open" }> {
     const project = await this.projectIdentity(principal, projectPublicId);
     // Ensure the generated application is actually ready before spending a browser session.
-    const ensured = await this.ide.ensure(principal, projectPublicId);
+    const { readiness: ensured, previewUrl: bootstrapUrl } =
+      await this.ide.ensureForBrowser(principal, projectPublicId);
     if (ensured.preview?.status === "unavailable")
       throw new VibeEasyError("preview.unavailable", {
         cause: new Error(ensured.preview.reason),
       });
-    const bootstrapUrl = ensured.preview_url;
     let preview: URL;
     try {
       preview = new URL(bootstrapUrl);
@@ -235,7 +237,7 @@ export class BrowserService {
         throw new VibeEasyError("preview.unavailable", {
           cause: new Error("browser_observation_missing"),
         });
-      return observation;
+      return BrowserInspectResultSchema.parse(observation);
     });
   }
 
@@ -280,7 +282,9 @@ export class BrowserService {
         throw new VibeEasyError("preview.unavailable", {
           cause: new Error("browser_session_origin_mismatch"),
         });
-      return this.runtime.interact(existing.sessionId, expectedOrigin, action);
+      return BrowserInteractResultSchema.parse(
+        await this.runtime.interact(existing.sessionId, expectedOrigin, action),
+      );
     });
   }
 

@@ -47,6 +47,8 @@ describe("bounded browser event history", () => {
       handlers.get("console")?.({ type: () => "warning" } as never);
       handlers.get("console")?.({ type: () => "error" } as never);
       const result = await observer.inspect(undefined, 50);
+      expect(result).not.toHaveProperty("url");
+      expect(JSON.stringify(result)).not.toContain("preview.example");
       expect(result.events).toHaveLength(1);
       expect(result.events[0]?.sequence).toBe(2);
       expect(result.gap).toBe(true);

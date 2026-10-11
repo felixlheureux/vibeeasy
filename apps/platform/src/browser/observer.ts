@@ -1,32 +1,14 @@
 import type { BrowserContext, Page, Route } from "@cloudflare/playwright";
 import type { QuotaPolicy, RuntimeConfig } from "@vibeeasy/config";
-import { BROWSER_INSPECT_LIMITS } from "@vibeeasy/contracts";
+import {
+  BROWSER_INSPECT_LIMITS,
+  type BrowserInspectResult,
+} from "@vibeeasy/contracts";
 import { connectProjectBrowser } from "./connection.js";
 import type { BrowserSessionRecord } from "./coordinator-client.js";
 
-export type BrowserEvent = {
-  sequence: number;
-  kind:
-    | "console_warn"
-    | "console_error"
-    | "page_error"
-    | "request_failed"
-    | "http_error"
-    | "navigation";
-  detail: string;
-  status?: number;
-};
-
-export type BrowserObservation = {
-  url: string;
-  title: string;
-  elements: Array<{ role: string; name: string }>;
-  elements_truncated: boolean;
-  events: BrowserEvent[];
-  next_cursor: string;
-  gap: boolean;
-  truncated: boolean;
-};
+export type BrowserObservation = BrowserInspectResult;
+export type BrowserEvent = BrowserObservation["events"][number];
 
 export class BrowserObserverAttachError extends Error {
   constructor(
@@ -246,20 +228,10 @@ export class BrowserObserver {
       }
       return { elements, elements_truncated: byteLimitReached || scanned >= scanLimit || elements.length >= elementLimit };
     })()`);
-    const [rawTitle, rawUrl] = await Promise.all([
-      page.evaluate<string>(
-        `(document.title || "").slice(0, ${BROWSER_INSPECT_LIMITS.maxTitleLength})`,
-      ),
-      Promise.resolve(page.url()),
-    ]);
-    let url = "";
-    try {
-      url = new URL(rawUrl).origin;
-    } catch {
-      /* malformed page URL */
-    }
+    const rawTitle = await page.evaluate<string>(
+      `(document.title || "").slice(0, ${BROWSER_INSPECT_LIMITS.maxTitleLength})`,
+    );
     return {
-      url,
       title: rawTitle.slice(0, BROWSER_INSPECT_LIMITS.maxTitleLength),
       elements: summary.elements,
       elements_truncated: summary.elements_truncated,

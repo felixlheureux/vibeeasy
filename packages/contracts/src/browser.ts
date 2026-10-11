@@ -88,9 +88,10 @@ export const BrowserActionSchema = z.discriminatedUnion("kind", [
 export const BrowserInteractInputSchema = z
   .object({ project_id: ProjectIdSchema, action: BrowserActionSchema })
   .strict();
-export const BrowserInteractResultSchema = z
-  .object({ status: z.literal("applied"), url: z.string().max(256) })
-  .strict();
+export const BrowserInteractResultSchema = z.object({
+  status: z.literal("applied"),
+});
+export type BrowserInteractResult = z.infer<typeof BrowserInteractResultSchema>;
 export type BrowserAction = z.infer<typeof BrowserActionSchema>;
 
 export const BrowserScreenshotInputSchema = z
@@ -131,7 +132,6 @@ export const BrowserInspectInputSchema = z
   .strict();
 export const BrowserInspectResultSchema = z
   .object({
-    url: z.string().max(256),
     title: z.string().max(BROWSER_INSPECT_LIMITS.maxTitleLength),
     elements: z
       .array(
@@ -167,4 +167,6 @@ export const BrowserInspectResultSchema = z
     gap: z.boolean(),
     truncated: z.boolean(),
   })
-  .strict();
+  .strip();
+
+export type BrowserInspectResult = z.infer<typeof BrowserInspectResultSchema>;

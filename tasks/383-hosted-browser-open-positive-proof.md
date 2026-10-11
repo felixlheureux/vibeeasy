@@ -2,7 +2,7 @@
 
 **Status:** Queued — 2026-10-11
 **Priority:** P0 — current dogfood agents cannot complete interactive verification.
-**Depends on:** completed Tasks 258 and 270, **Tasks 387–388 (human-only preview issuance and agent URL nondisclosure)**, and current Game/Basic starter and Browser Run paths.
+**Depends on:** completed Tasks 258 and 270, **Tasks 387–388 and 393 (human-only preview issuance, agent URL nondisclosure and hosted consumer migration/proof)**, and current Game/Basic starter and Browser Run paths.
 **Successor:** [384 — Browser Run failure repair](384-browser-run-open-failure-repair.md); then [385 — browser-specific failure semantics](385-browser-open-failure-semantics.md).
 
 ## Task-size gate — before implementation
@@ -16,7 +16,8 @@ If a product defect reproduces, preserve the failing assertion and route the **p
 ## Engineering-quality gate
 
 **A/B — current authoritative paths and reuse.**
-`workspace.ensure` → `AdmittedIdeOperations.ensure` → `WorkspaceRuntime.ensure` → HTTP readiness probe → signed Project preview.
+`workspace.ensure` → `AdmittedIdeOperations.ensure` → `WorkspaceRuntime.ensure` → private HTTP readiness probe → safe readiness result.
+Browser startup obtains its capability through private IDE `ensureForBrowser`, never public ensure output.
 `browser.open` → `BrowserService.open` → `CloudflareBrowserRuntime.acquire/openPreview` → Project browser observer.
 Reuse `tests/cloud/workspace-readiness.cloud.test.ts`, `tests/cloud/browser-loop.cloud.test.ts`, `CloudAcceptanceWorld`, `CloudMcpClient` and existing exact cleanup. Avoid creating a second browser or OAuth test harness.
 

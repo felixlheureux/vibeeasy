@@ -5,6 +5,7 @@ import {
   WorkspaceCheckpointInputSchema,
   WorkspaceCheckpointResultSchema,
   WorkspaceEditInputSchema,
+  WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
   WorkspaceListInputSchema,
   WorkspacePreviewInputSchema,
@@ -140,7 +141,7 @@ export function createIdeHttp(
     const result = await withIde(c, (service, actor) =>
       service.ensure(actor, c.req.param("projectId")),
     );
-    return c.json(result);
+    return c.json(WorkspaceEnsureResultSchema.parse(result));
   });
 
   app.post("/:projectId/workspace/exec", async (c) => {

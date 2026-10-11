@@ -180,8 +180,8 @@ const presentation = {
   },
   "workspace.ensure": {
     category: "status",
-    fields: ["workspace", "preview_url"],
-    values: ["ready", "https://preview.example/"],
+    fields: ["workspace"],
+    values: ["ready", "View Working in the dashboard", "production.inspect"],
   },
   "workspace.read": {
     category: "source",
@@ -298,7 +298,6 @@ const presentation = {
     category: "observation",
     fields: ["elements", "events", "next_cursor", "gap", "truncated"],
     values: [
-      "https://preview.example/",
       "Preview",
       'role: "button"',
       'name: "Save"',
@@ -314,8 +313,8 @@ const presentation = {
   },
   "browser.interact": {
     category: "mutation",
-    fields: ["status", "url"],
-    values: ["applied", "https://preview.example/"],
+    fields: ["status"],
+    values: ["applied"],
   },
   "browser.screenshot": {
     category: "image",
@@ -711,6 +710,36 @@ describe("MCP domain adapters", () => {
         for (const tool of listed.tools) {
           expect(tool.outputSchema).toBeDefined();
         }
+
+        for (const name of [
+          "workspace.ensure",
+          "browser.inspect",
+          "browser.interact",
+        ]) {
+          const tool = listed.tools.find((tool) => tool.name === name);
+          expect(JSON.stringify(tool?.outputSchema)).not.toMatch(
+            /preview_url|"url"/,
+          );
+          const result = await request("tools/call", {
+            name,
+            arguments: {
+              project_id: "prj_1",
+              ...(name === "browser.interact"
+                ? { action: { kind: "navigate", path: "/" } }
+                : {}),
+            },
+          });
+          expect(result.isError).not.toBe(true);
+          // Mocks above intentionally return navigation fields; neither text nor
+          // structured content may transmit them across the machine boundary.
+          expect(JSON.stringify(result)).not.toMatch(
+            /preview\.example|preview_url|"url"/,
+          );
+        }
+
+        browser.interact.mockClear();
+        browser.inspect.mockClear();
+        ide.ensure.mockClear();
 
         // Both preparation paths may install dependencies/run customer code;
         // truthful hints are independent of the host's confirmation policy.
@@ -1919,7 +1948,9 @@ describe("Code/browser content portability bounds", () => {
       structuredContent: unknown;
     };
     const text = result.content[0]?.text ?? "";
-    expect(result.structuredContent).toEqual(value);
+    const { url: _privateUrl, ...safeValue } = value;
+    expect(result.structuredContent).toEqual(safeValue);
+    expect(JSON.stringify(result)).not.toContain("preview.example");
     expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
       MAX_MCP_MODEL_TEXT_BYTES,
     );

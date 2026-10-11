@@ -1,16 +1,37 @@
 # Task 388 — Keep Working Preview URLs out of Agent-Facing Results
 
-**Status:** Queued — 2026-10-11
+**Status:** Complete — local implementation scope after required size split, 2026-10-11. Hosted policy acceptance remains pending in Task 393; not deployed.
 **Priority:** P0 — human-only Working preview, agent-only internal browser verification.
 **Depends on:** [387 — Dashboard-only preview capability issuance](387-dashboard-only-preview-capability-issuance.md).
-**Successor:** [383 — Hosted Browser Run proof](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37. **Do not publish a partial "fixed" migration before this task's complete acceptance.**
+**Successor:** [393 — Preview consumer migration and hosted proof](393-preview-consumer-migration-and-hosted-proof.md), then [383 — Hosted Browser Run proof](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37. **Do not publish a partial "fixed" migration before this task's complete acceptance.**
 
 ## Task-size gate — before implementation
 
 [x] One outcome: VibeEasy's agent-facing MCP/general REST results never issue or present a Working-preview signed URL or absolute preview origin; internal browser testing still works.
 [x] One public-output contract migration through the existing IDE/browser application service and canonical schemas, ≤3 milestones.
 [x] No new provider service, capability protocol, preview transport or extra production workflow.
-[ ] Inventory existing tests/cloud consumers of `workspace.ensure.preview_url` before coding. If >8–10 core implementation touch points or independent test families are required, split a small consumer-migration/proof task; never retain the leaking field as a compatibility alias simply to keep tests green.
+[x] Inventory existing tests/cloud consumers of `workspace.ensure.preview_url` before coding. If >8–10 core implementation touch points or independent test families are required, split a small consumer-migration/proof task; never retain the leaking field as a compatibility alias simply to keep tests green.
+
+## Pre-implementation size split and scoped acceptance
+
+The mandatory inventory found thirteen independent cloud consumer families:
+`browser-loop`, `basic-template`, `development-process-lifecycle`,
+`optional-database`, `website-template`, `game-template`, `development-db-recovery`,
+`golden`, `workspace-git-recovery`, `app-authentication`, `preview-hmr`, plus
+`workspace-readiness` and dashboard `control-panel-preview` integrated proof.
+Local consumers include contracts, MCP tool text/discovery, PostgreSQL MCP
+regression, Sandbox hydration and BrowserService/runtime/observer suites.
+
+Per this task's explicit size gate, Milestone 3 and its cloud consumer migrations
+move to [Task 393](393-preview-consumer-migration-and-hosted-proof.md), immediately
+before 383. Tasks 387/388 remain local until that matched hosted proof. This task
+implements Milestones 1–2 and updates local consumers, retains focused real
+PostgreSQL and fresh deterministic acceptance, and reconciles active guidance.
+Original hosted requirements below are preserved as the policy acceptance ledger;
+they are satisfied only by 393, never waived or reported as local passes.
+
+Docs impact: architecture.md + agent-interface.md + code-architecture.md + testing.md.
+No UI/iframe behavior, configuration values or provider APIs change.
 
 ## Engineering-quality gate
 
@@ -110,7 +131,7 @@ Run the full `check` once the final clean candidate is ready, plus the real loca
 
 Update active `docs/agent-interface.md`, `docs/architecture.md`/`docs/control-panel-frontend.md` as necessary and model-visible tool descriptions/instructions. Preserve completed 248/258/261 records, supersede their previous `ensure.preview_url` recommendation in current docs. Existing unstarted Tasks 383–385 must consume the new result contract.
 
-## Acceptance criteria
+## Original full-policy acceptance ledger — hosted proof retained in Task 393
 
 - [ ] No signed `preview_url` or absolute Project-preview origin appears in any agent MCP text/structured result, ordinary REST ensure/browser response or advertised tool instruction.
 - [ ] Direct general REST minting is human-cookie-only per 387; no OAuth bearer/mixed/auth bypass, and dashboard still gets one fresh warm-only capability.
@@ -136,3 +157,105 @@ Existing fixture/test migration and rejected shortcuts:
 Focused tests / fresh deterministic / matched development cloud:
 Owned cleanup, retained debug evidence, docs and deviations:
 ~~~
+
+## Implementation / debug record — 2026-10-11
+
+Authoritative path: contracts → IDE/browser service → parsed REST/MCP outputs.
+Private BrowserService startup uses HeadlessIdeService.ensureForBrowser through
+one existing admitted Project lease; public ensure projects only readiness.
+PostgreSQL authorization/source selection and coordinator/quota/unknown-outcome
+models are unchanged. Signed capabilities are private credentials; user source,
+DOM and stdout remain untrusted data without global scrubbing. No new bound,
+clock, provider endpoint or infrastructure.
+
+Research: current Cloudflare Browser binding, guardrails and Sandbox preview docs
+checked against installed Playwright 1.3.6/Sandbox 1.0.0. Pinned Playwright
+lib/index.js retains persistent connect/detach behavior. This changes product
+output projection, not provider mechanics; real provider evidence remains 393.
+
+First focused failures: new HTTP fixture omitted the existing Idempotency-Key;
+extra MCP calls affected retained call-count assertions; an old bounded-observation
+expectation still included URL. Corrected fixtures while preserving assertions.
+First PostgreSQL evidence: 77/81 passed; private HEAD probe uses root plus signed
+cookie, not the signed bootstrap pathname, and server instructions measured
+2138 bytes against 2048. Corrected private cookie verification and compacted
+wording; two premature reruns loaded 2058/2053-byte intermediate instructions.
+Pure guard now passes at 2045 bytes. No clock/coverage changes. Sandbox Docker
+socket access initially denied; scoped escalation permits the owned PostgreSQL
+fixture. No SaaS access or deployment performed.
+
+Final expensive gate question: does the clean local output migration preserve
+all deterministic owners? New evidence: focused browser/MCP 72/72, contracts
+59/59, architecture/docs/conventions/typechecking pass; PostgreSQL migrated
+fixture and instruction guard corrected. Scope: fresh corepack pnpm check,
+all current deterministic tasks with caching disabled, local Docker workerd/DB
+fixtures only. Cheaper focused checks cannot prove cross-owner regressions.
+Target: local repository/disposable test containers; cleanup: existing fixture
+finally teardown, inspect owned residue and remove temporary diagnostic logs.
+Hosted/provider/browser-dashboard acceptance is explicitly retained in 393.
+
+First fresh full gate: 29/30 started tasks succeeded, zero cached; Platform
+integration passed 486/487. Only failure: mcp-instructions.integration.test.ts
+measured discovery JSON delta 2072 > 2048 despite raw instruction text 2045.
+This is a second existing clock-free wire-budget owner, not a provider failure.
+Hypothesis: JSON instruction property/newline overhead explains the delta;
+pure serialized measurement and both instruction integration suites distinguish
+it. Shorten wording without removing required AX concepts or raising either cap.
+Then rerun focused instruction proof and the required fresh full gate on that
+candidate; all prior owned fixture teardown completed.
+
+Correction confirmed: instructions now measure 1987 raw bytes / 2013 serialized
+JSON delta (full discovery has one additional separator), pure AX guard passes,
+and both instruction/MCP PostgreSQL suites pass 22/22. Full-gate rerun question:
+does this final wording preserve complete deterministic acceptance? New evidence
+and change: the observed discovery-budget failure is corrected at its owner,
+with focused real protocol proof. Scope/target/cleanup remain the same as the
+first complete gate; no speculative product or provider change. Fresh full
+validation is required for this final candidate and remains uncached.
+
+## Scoped local acceptance / completion
+
+- [x] Canonical ensure/browser schemas, manifest/discovery and parsed REST/MCP
+  serializers omit platform navigation fields; injected fields cannot leak.
+- [x] One admitted private ensureForBrowser path retains authorization, readiness,
+  session/observer/quota/guardrail and unknown-outcome controls.
+- [x] Local consumers and current agent/architecture/testing guidance migrated;
+  no compatibility alias, global source/DOM/log scrubber or provider redesign.
+- [x] Focused proof and fresh deterministic gate pass; hosted consumer migration,
+  matched development rollout and real Browser Run/dashboard/CSP/HMR acceptance
+  remain explicit in 393. The original policy ledger above is not claimed complete.
+
+Tests: contracts 59/59; focused browser/MCP 72/72; final real PostgreSQL
+instruction/MCP proof 22/22. Earlier affected PostgreSQL suites passed human-only
+issuance 23/23, hydration 21/21 and private admission 20/20. Final fresh
+corepack pnpm check passed 32/32 tasks, zero cached, in 8m7.342s, including
+all 487 Platform integration tests and all type/build/test/static owners.
+The first full-gate failure and its correction remain recorded above; no tests
+or budgets were weakened. Post-cleanup focused regression and docs checks
+are recorded by the final handoff below.
+
+Research: official Cloudflare Browser Run binding/guardrail and Sandbox preview
+docs checked against pinned source; no new upstream mechanism introduced.
+Provider/hosted tests: not executed in this split local task; required in 393.
+Human Working iframe code is unchanged; predecessor 387's real-local browser
+proof is preserved, not relabelled as a fresh hosted pass. Production URL
+projection is unchanged and its deterministic owner passed; guidance now allows
+only a confirmed current Live URL.
+
+Docs impact: updated docs/README.md, architecture.md, agent-interface.md,
+code-architecture.md and testing.md for safe output/private startup and pending
+hosted migration; 383/384 and the execution queue consume the new contract.
+Owned cleanup: fixture teardown settled local DB/workerd resources; no SaaS,
+human Project, deployment or provider resources created. Normal ignored build/
+Turbo outputs are validation artifacts, not temporary product probes. Unrelated
+concurrent tasks/_notes.md work and the source-ZIP queue are preserved.
+Debug residues: removed temporary task-388 logs after retaining bounded redacted
+failure evidence here; no product probes, bypasses, configuration overrides,
+traces or screenshots introduced. Next executable: 393.
+
+Final clean handoff: after temporary-log removal, focused browser/MCP regression
+passed 72/72, docs:check passed, and git diff --check passed. Read-only Docker
+inspection returned no Testcontainers-labelled running containers. Final tracked/
+untracked audit contains intentional product/tests/docs/task changes plus the
+preserved unrelated tasks/_notes.md edit. No unresolved owned resources or debug
+residues remain. No commit or deployment was performed.

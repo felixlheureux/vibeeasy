@@ -16,7 +16,7 @@ Do not treat this as permission for an omnibus browser/session rewrite.
 
 ## Engineering-quality gate
 
-**A — authoritative path:** MCP `browser.open` / REST browser endpoint → `BrowserService.open` → IDE `ensure` result and canonical signed preview URL → Project browser lease/quota → `CloudflareBrowserRuntime.acquire` → `connectProjectBrowser` → `openPreview` → Project observer → canonical error. `workspace.status` is a separate HEAD observation.
+**A — authoritative path:** MCP `browser.open` / REST browser endpoint → `BrowserService.open` → private IDE `ensureForBrowser` readiness/capability result → Project browser lease/quota → `CloudflareBrowserRuntime.acquire` → `connectProjectBrowser` → `openPreview` → Project observer → canonical error. `workspace.status` is a separate HEAD observation.
 
 **B — reuse:** existing BrowserRuntime interface, `BrowserService`, `ProjectCoordinator` lease, quota ledger, `CloudflareBrowserRuntime`, `BrowserObserver`, `VibeEasyError`, typed telemetry `browser.open_phase_failed` and `corepack pnpm diagnose`; no parallel controller/Browser Run implementation.
 

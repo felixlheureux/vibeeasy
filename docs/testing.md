@@ -1600,3 +1600,21 @@ Read-error tests retain closed status classification and identity-only invalidat
 Existing account-race, stale-data, Form, frame and unknown-write proof stays with its
 owning feature. These are local presentation/lifetime proofs, not hosted acceptance;
 no runtime fault route, provider reset or new retry policy is introduced.
+
+## Agent preview navigation nondisclosure proof
+
+The browser HTTP adapter unit fixture injects private navigation fields into
+workspace ensure and browser inspect/interact results, then checks actual Hono
+JSON serialization. The modern/legacy SDK HTTP tool suite checks the same
+injection across model text, structured content and discovery. Application-authored
+text remains untrusted and is preserved, without a global URL scrubber. Browser
+service/runtime/observer tests retain acquisition, origin confinement, quota,
+unknown outcomes, event bounds and cleanup. PostgreSQL MCP contract regression
+checks private readiness probe capabilities while public results omit URLs.
+
+The cloud consumer migration and matched development Browser Run/dashboard iframe
+and HMR proof remain with [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md).
+Old cloud fixtures reading `workspace.ensure.preview_url` are pending migration;
+they must use real human-session issuance or the agent browser tools and must
+never restore the field or use a bearer fallback. Local tests do not certify the
+hosted cutover.

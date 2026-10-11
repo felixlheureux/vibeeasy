@@ -18,7 +18,7 @@ In app secrets for external services.
 
 ## Before BETA?
 
-Agent upload image MCP. An agent should be able to upload image to the codebase while developing an app.
+Agent upload image. An agent should be able to upload image to the codebase while developing an app.
 
 We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid for agents.
 

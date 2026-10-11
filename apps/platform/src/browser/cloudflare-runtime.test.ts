@@ -262,7 +262,7 @@ describe("guarded browser interaction", () => {
     const target = { by: "role" as const, role: "button", name: "Save" };
     await expect(
       fixture.runtime.interact("session", origin, { kind: "click", target }),
-    ).resolves.toEqual({ status: "applied", url: origin });
+    ).resolves.toEqual({ status: "applied" });
     await fixture.runtime.interact("session", origin, {
       kind: "fill",
       target: { by: "label", value: "Name" },

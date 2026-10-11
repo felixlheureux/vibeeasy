@@ -1,6 +1,6 @@
 import type { Page, Route } from "@cloudflare/playwright";
 import type { QuotaPolicy, RuntimeConfig } from "@vibeeasy/config";
-import type { BrowserAction } from "@vibeeasy/contracts";
+import type { BrowserAction, BrowserInteractResult } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
@@ -196,7 +196,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     handle: string,
     origin: string,
     action: BrowserAction,
-  ): Promise<{ status: "applied"; url: string }> {
+  ): Promise<BrowserInteractResult> {
     let connection: Awaited<ReturnType<typeof connectProjectBrowser>>;
     try {
       connection = await connectProjectBrowser(this.browser, handle);
@@ -287,7 +287,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       }
       if (blocked || !allowed(page.url()) || context.pages().length !== 1)
         throw new VibeEasyError("browser.navigation_blocked");
-      return { status: "applied", url: origin };
+      return { status: "applied" };
     } catch (error) {
       if (blocked || (page && !allowed(page.url()))) {
         await this.close(handle).catch(() => {});

@@ -289,7 +289,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.ensure",
     description:
-      "Prepare workspace/preview, dependencies and dev server. Per-error retry guidance wins; inspect outcome_unknown before replay.",
+      "Prepare workspace/preview, dependencies and dev server; no navigation URL is returned. Per-error retry guidance wins; inspect outcome_unknown before replay.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",
@@ -301,12 +301,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: true,
     },
     inputSchemaKeys: ["project_id"],
-    outputSchemaKeys: [
-      "workspace",
-      "development_process",
-      "preview",
-      "preview_url",
-    ],
+    outputSchemaKeys: ["workspace", "development_process", "preview"],
   },
   {
     name: "workspace.read",
@@ -497,7 +492,6 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     },
     inputSchemaKeys: ["project_id", "cursor", "max_events"],
     outputSchemaKeys: [
-      "url",
       "title",
       "elements",
       "elements_truncated",
@@ -555,7 +549,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: false,
     },
     inputSchemaKeys: ["project_id", "action"],
-    outputSchemaKeys: ["status", "url"],
+    outputSchemaKeys: ["status"],
   },
   {
     name: "production.inspect",

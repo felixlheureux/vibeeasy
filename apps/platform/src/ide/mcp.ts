@@ -169,7 +169,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.ensure",
       description:
-        "Prepare workspace/preview, dependencies and dev server. Per-error retry guidance wins; inspect outcome_unknown before replay.",
+        "Prepare workspace/preview, dependencies and dev server; no navigation URL is returned. Per-error retry guidance wins; inspect outcome_unknown before replay.",
       scope: "workspace:write",
       inputSchema: WorkspaceEnsureInputSchema,
       outputSchema: WorkspaceEnsureResultSchema,
@@ -177,13 +177,14 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: false,
     },
-    ({ project_id }) => ide.ensure(actor, project_id),
+    async ({ project_id }) =>
+      WorkspaceEnsureResultSchema.parse(await ide.ensure(actor, project_id)),
     {
       summary: (result) =>
         modelRows(
-          `${readinessText(result)} Preview URL: ${result.preview_url}`,
+          `${readinessText(result)} View Working in the dashboard; verify with browser tools. Share only confirmed Live URLs from production.inspect.`,
           [],
-          "Call workspace.ensure for a fresh preview URL.",
+          "Inspect readiness before retrying.",
         ),
     },
   );

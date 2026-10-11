@@ -3,6 +3,7 @@ export type BrowserSessionHandle = string;
 
 import type {
   BrowserAction,
+  BrowserInteractResult,
   BrowserScreenshotInput,
 } from "@vibeeasy/contracts";
 
@@ -19,7 +20,7 @@ export interface BrowserRuntime {
     handle: BrowserSessionHandle,
     origin: string,
     action: BrowserAction,
-  ): Promise<{ status: "applied"; url: string }>;
+  ): Promise<BrowserInteractResult>;
   screenshot(
     handle: BrowserSessionHandle,
     origin: string,

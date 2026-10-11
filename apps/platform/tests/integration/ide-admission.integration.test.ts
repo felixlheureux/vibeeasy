@@ -352,7 +352,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     expect(f.release).toHaveBeenCalledOnce();
   });
 
-  it.each(["ensure", "exec", "checkpoint"])(
+  it.each(["ensure", "ensureForBrowser", "exec", "checkpoint"])(
     "%s also reauthorizes after admission",
     async (operation) => {
       const f = fixture();
@@ -361,9 +361,11 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
       const pending = track(
         operation === "ensure"
           ? f.service.ensure(actor, publicId)
-          : operation === "exec"
-            ? f.service.exec(actor, publicId, ["true"])
-            : f.service.checkpoint(actor, publicId),
+          : operation === "ensureForBrowser"
+            ? f.service.ensureForBrowser(actor, publicId)
+            : operation === "exec"
+              ? f.service.exec(actor, publicId, ["true"])
+              : f.service.checkpoint(actor, publicId),
       );
       const rejected = expect(pending).rejects.toMatchObject({
         code: "project.archived",

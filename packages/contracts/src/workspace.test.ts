@@ -26,13 +26,12 @@ describe("Project development workspace observations", () => {
           }),
         ).toEqual({
           workspace,
-          preview_url: "https://preview.example/s/capability",
         });
       }
     },
   );
 
-  it("still requires a known status and an ensure preview URL", () => {
+  it("requires a known status without a navigation capability", () => {
     for (const workspace of [{}, { status: "future" }, { status: 1 }]) {
       expect(WorkspaceStateSchema.safeParse({ workspace }).success).toBe(false);
       expect(
@@ -45,7 +44,7 @@ describe("Project development workspace observations", () => {
     expect(
       WorkspaceEnsureResultSchema.safeParse({ workspace: { status: "ready" } })
         .success,
-    ).toBe(false);
+    ).toBe(true);
   });
 });
 

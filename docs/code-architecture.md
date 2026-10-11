@@ -158,6 +158,7 @@ Cloudflare Browser Run adapter owns Playwright and provider session APIs.
 Provider coordinates never enter REST/MCP results, PostgreSQL, or telemetry.
 Browser Run sessions may expire during inactivity; `browser.open` checks
 provider liveness and replaces an expired session.
+The IDE exposes a separate server-internal `ensureForBrowser` result containing readiness and a signed navigation capability, through the same Project admission/startup path as public ensure. Public ensure returns only the canonical readiness projection. Browser observations and interaction outcomes omit navigation URLs; service and REST/MCP serializers parse the safe result schemas so private fields cannot bypass projection. Unknown legacy navigation fields are stripped from these parsed outputs; application-authored source/DOM/log text remains untrusted data and is not globally scrubbed.
 The browser service also claims a user-scoped browser slot in a SQLite-backed
 Durable Object before provider acquisition. The ledger serializes claims across
 Projects, records the provider session after acquisition, and releases only the

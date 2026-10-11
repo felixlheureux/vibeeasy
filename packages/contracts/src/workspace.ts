@@ -65,11 +65,10 @@ export const WorkspaceEnsureResultSchema = z.object({
   workspace: z.object({
     status: WorkspaceStatusSchema,
   }),
-  preview_url: z.string(),
 });
 export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
 
-/** Fresh navigation capability for an already-ready development workspace. */
+/** Dashboard-human-only navigation capability for an already-ready workspace. */
 export const WorkspacePreviewInputSchema = z.object({
   project_id: ProjectIdSchema,
 });

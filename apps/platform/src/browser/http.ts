@@ -1,7 +1,9 @@
 import {
   BrowserCloseInputSchema,
   BrowserInspectInputSchema,
+  BrowserInspectResultSchema,
   BrowserInteractInputSchema,
+  BrowserInteractResultSchema,
   BrowserOpenInputSchema,
   BrowserScreenshotInputSchema,
 } from "@vibeeasy/contracts";
@@ -48,12 +50,14 @@ export function createBrowserHttp(
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     return c.json(
-      await withBrowser(c, (service, actor) =>
-        service.inspect(
-          actor,
-          parsed.data.project_id,
-          parsed.data.cursor,
-          parsed.data.max_events,
+      BrowserInspectResultSchema.parse(
+        await withBrowser(c, (service, actor) =>
+          service.inspect(
+            actor,
+            parsed.data.project_id,
+            parsed.data.cursor,
+            parsed.data.max_events,
+          ),
         ),
       ),
     );
@@ -88,8 +92,10 @@ export function createBrowserHttp(
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     return c.json(
-      await withBrowser(c, (service, actor) =>
-        service.interact(actor, parsed.data.project_id, parsed.data.action),
+      BrowserInteractResultSchema.parse(
+        await withBrowser(c, (service, actor) =>
+          service.interact(actor, parsed.data.project_id, parsed.data.action),
+        ),
       ),
     );
   });

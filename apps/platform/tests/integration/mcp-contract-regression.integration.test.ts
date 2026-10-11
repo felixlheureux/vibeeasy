@@ -620,14 +620,13 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             arguments: { project_id },
           });
           expect(result.isError).toBeFalsy();
-          const parsed = WorkspaceEnsureResultSchema.parse(
-            result.structuredContent,
+          expect(result.structuredContent).toEqual(
+            WorkspaceEnsureResultSchema.parse(result.structuredContent),
           );
           expect(result.structuredContent).toEqual({
             workspace: { status: "ready" },
             development_process: { status: "running" },
             preview: { status: "available", reason: "none" },
-            preview_url: parsed.preview_url,
           });
           expect(JSON.stringify(result)).not.toMatch(
             /workspace_id|sandbox_id|private-process|head_sha/,
@@ -636,18 +635,26 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             internalId,
             expect.objectContaining({ branch: "vibeeasy/dev" }),
           );
-          const url = new URL(parsed.preview_url);
+          expect(JSON.stringify(result)).not.toContain("sandbox.vibeeasy.dev");
+          expect(result.structuredContent).not.toHaveProperty("preview_url");
+          // Readiness still privately probes the exact signed Project capability.
+          const url = new URL(String(probe.mock.calls.at(-1)?.[0]));
           expect(url.hostname).toBe(
             buildPreviewHost(project_id, "sandbox.vibeeasy.dev"),
           );
           expect(
             await verifyPreviewToken(
-              url.pathname.slice(3),
+              new Headers(probe.mock.calls.at(-1)?.[1]?.headers)
+                .get("Cookie")
+                ?.replace("__Host-ve_preview=", "") ?? "",
               "test-preview-secret",
               { expectedProjectId: project_id },
             ),
           ).toMatchObject({ projectId: project_id, purpose: "preview" });
-          previews.push(parsed.preview_url);
+          previews.push(
+            new Headers(probe.mock.calls.at(-1)?.[1]?.headers).get("Cookie") ??
+              "",
+          );
         }
         expect(new Set(previews).size).toBe(3);
         expect(probe).toHaveBeenCalledTimes(3);
@@ -668,6 +675,10 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           WorkspaceEnsureResultSchema.parse(restResult),
         );
         expect(restResult).toMatchObject({ workspace: { status: "ready" } });
+        expect(JSON.stringify(restResult)).not.toContain(
+          "sandbox.vibeeasy.dev",
+        );
+        expect(restResult).not.toHaveProperty("preview_url");
         const inspectCount = inspect.mock.calls.length;
         const ensureCount = ensure.mock.calls.length;
         for (const name of ["workspace.status", "workspace.ensure"]) {

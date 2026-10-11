@@ -71,7 +71,10 @@ function setup(
     }),
   } as unknown as ProjectsService;
   const ide = {
-    ensure: vi.fn(async () => ({ preview_url: previewUrl })),
+    ensureForBrowser: vi.fn(async () => ({
+      readiness: { workspace: { status: "ready" } },
+      previewUrl,
+    })),
   } as unknown as HeadlessIdeService;
   const live = new Set<string>();
   const slots = new Map<string, BrowserQuotaEntry>();
@@ -112,7 +115,6 @@ function setup(
     openPreview: vi.fn(async () => {}),
     interact: vi.fn(async () => ({
       status: "applied" as const,
-      url: `https://${host}`,
     })),
     screenshot: vi.fn(async () => new Uint8Array([1, 2, 3])),
     close: vi.fn(async (id) => {
@@ -252,7 +254,7 @@ describe("Project browser session lifecycle", () => {
       width: 640,
       height: 480,
     });
-    expect(ready.ide.ensure).toHaveBeenCalledTimes(1);
+    expect(ready.ide.ensureForBrowser).toHaveBeenCalledTimes(1);
   });
   it("authorizes interaction before provider access and uses the existing session", async () => {
     const denied = setup(false);
@@ -276,20 +278,20 @@ describe("Project browser session lifecycle", () => {
         kind: "click",
         target: { by: "text", value: "Save" },
       }),
-    ).toEqual({ status: "applied", url: `https://${host}` });
+    ).toEqual({ status: "applied" });
     expect(ready.runtime.interact).toHaveBeenCalledWith(
       "provider-1",
       `https://${host}`,
       { kind: "click", target: { by: "text", value: "Save" } },
     );
-    expect(ready.ide.ensure).toHaveBeenCalledTimes(1);
+    expect(ready.ide.ensureForBrowser).toHaveBeenCalledTimes(1);
   });
   it("authorizes before workspace and provider access", async () => {
     const { service, ide, runtime } = setup(false);
     await expect(service.open(actor, projectId)).rejects.toThrow(
       "unauthorized",
     );
-    expect(ide.ensure).not.toHaveBeenCalled();
+    expect(ide.ensureForBrowser).not.toHaveBeenCalled();
     expect(runtime.acquire).not.toHaveBeenCalled();
   });
 
@@ -298,7 +300,7 @@ describe("Project browser session lifecycle", () => {
     await expect(service.inspect(actor, projectId)).rejects.toMatchObject({
       code: "preview.unavailable",
     });
-    expect(ide.ensure).not.toHaveBeenCalled();
+    expect(ide.ensureForBrowser).not.toHaveBeenCalled();
     expect(runtime.acquire).not.toHaveBeenCalled();
   });
 
@@ -466,8 +468,9 @@ describe("Project browser session lifecycle", () => {
 
   it("rejects a preview URL outside the canonical project host before acquisition", async () => {
     const { service, runtime, ide } = setup();
-    vi.mocked(ide.ensure).mockResolvedValueOnce({
-      preview_url: "https://other.example/s/token",
+    vi.mocked(ide.ensureForBrowser).mockResolvedValueOnce({
+      readiness: { workspace: { status: "ready" } },
+      previewUrl: "https://other.example/s/token",
     } as never);
     await expect(service.open(actor, projectId)).rejects.toMatchObject({
       code: "preview.unavailable",
@@ -478,16 +481,18 @@ describe("Project browser session lifecycle", () => {
 
 it("rejects known unavailable preview before acquiring a browser slot or session, without retries", async () => {
   const f = setup();
-  vi.mocked(f.ide.ensure).mockResolvedValueOnce({
-    workspace: { status: "ready" },
-    development_process: { status: "running" },
-    preview: { status: "unavailable", reason: "preview_route_unavailable" },
-    preview_url: "https://preview.example/s/token",
+  vi.mocked(f.ide.ensureForBrowser).mockResolvedValueOnce({
+    readiness: {
+      workspace: { status: "ready" },
+      development_process: { status: "running" },
+      preview: { status: "unavailable", reason: "preview_route_unavailable" },
+    },
+    previewUrl: "https://preview.example/s/token",
   });
   await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
     code: "preview.unavailable",
   });
-  expect(f.ide.ensure).toHaveBeenCalledOnce();
+  expect(f.ide.ensureForBrowser).toHaveBeenCalledOnce();
   expect(f.runtime.acquire).not.toHaveBeenCalled();
   expect(f.quota.claim).not.toHaveBeenCalled();
 });

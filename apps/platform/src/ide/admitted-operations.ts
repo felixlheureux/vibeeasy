@@ -12,6 +12,7 @@ import {
   newUuidV7,
   type WorkspaceState as PublicWorkspaceState,
   type WorkspaceEditResult,
+  WorkspaceEnsureResultSchema,
   type WorkspaceLogsResult,
   type WorkspaceProcessInfo,
   type WorkspaceTextSlice,
@@ -292,6 +293,15 @@ export class AdmittedIdeOperations {
   }
 
   async ensure(principal: Principal, projectPublicId: string) {
+    const { readiness } = await this.ensureForBrowser(
+      principal,
+      projectPublicId,
+    );
+    return readiness;
+  }
+
+  /** Server-internal navigation capability; never a public workspace result. */
+  async ensureForBrowser(principal: Principal, projectPublicId: string) {
     const { projectId, workspaceId, source } = await this.authorizedWorkspace(
       principal,
       projectPublicId,
@@ -346,10 +356,12 @@ export class AdmittedIdeOperations {
     });
     await this.projects.touchActivity(projectId, new Date());
     return {
-      ...(await observeDevelopmentReadiness(state, () =>
-        this.previewReadiness?.observe(previewUrl),
-      )),
-      preview_url: previewUrl,
+      readiness: WorkspaceEnsureResultSchema.parse(
+        await observeDevelopmentReadiness(state, () =>
+          this.previewReadiness?.observe(previewUrl),
+        ),
+      ),
+      previewUrl,
     };
   }
 
