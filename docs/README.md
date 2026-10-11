@@ -42,6 +42,8 @@ For platform UI, theme, primitive or navigation changes, read [design-system.md]
 
 **Post-Sentry nontechnical agent experience:** [Parent Task 394 and Tasks 395–399](../tasks/README.md#post-sentry-p1--nontechnical-agent-guidance-optional-skill-and-user-outcome-evaluation) are queued **after Sentry 111–113 and before the existing post-Sentry test-performance work**. Their scope is measured improvement to current MCP guidance and dashboard Project handoff, one optional Skill candidate and cross-host evaluation for nontechnical users. Current `docs/agent-interface.md` and shipped interfaces remain authoritative until each child is actually implemented and validated; planning is not a published Skill or a change in agent behavior.
 
+**Agent Project creation policy planning (2026-10-11):** [Parent Task 401 and executable Tasks 402–406](../tasks/README.md#immediate-after-400--agent-project-creation-and-paid-entitlement-boundaries) now precede late API audit 37. They intentionally supersede completed 301/302's *future* dashboard-only creation policy while preserving their implementation evidence; no current REST/MCP authorization is changed by this plan. Agents may eventually create expressly requested Projects and use entitled capabilities, but never purchase/upgrade. Future subscriptions/prices/downgrade semantics are explicitly undecided. Nontechnical guidance Tasks 395–399 must follow whichever agent-create contract Tasks 402–406 actually validate.
+
 ## Authoritative active docs
 
 | Document | Owns |
