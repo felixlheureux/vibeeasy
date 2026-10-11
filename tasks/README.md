@@ -92,6 +92,7 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 302 → 353 → 354 → 355 → 356 → 357 → 358 → 359
 → first-Project experience 361–368 (parent 360)
 → remaining-view quality 370–382 (parent 369)
+→ immediate dogfood reliability 383–386
 → late Task 37 and its release-blocking findings
 → Sentry 111 → 112 → 113
 → existing test-performance work 323–345
@@ -150,6 +151,7 @@ Human direction on 2026-10-09 extends the approved creation-flow quality to the 
 ```text
 368 → 370 → 371 → 372 → 373 → 374 → 375 → 376
 → 377 → 378 → 379 → 380 → 381 → 382
+→ immediate dogfood reliability 383–386
 → late API audit 37 and release-blocking findings
 → Sentry 111–113 → existing test-performance work 323–345
 ```
@@ -157,6 +159,20 @@ Human direction on 2026-10-09 extends the approved creation-flow quality to the 
 **Open full size removal is implemented and locked.** No Expand/Fullscreen/icon-only replacement, popup or raw Working URL. Task 372 keeps the useful app canvas in canonical overview; old `/projects/:projectId/app` bookmarks replace to authorized Working without a duplicate viewer or back loop. Earlier full-size preservation statements are superseded only for this deliberate removal; existing preview isolation, frame lifetime, HMR and Live open/copy remain mandatory. Active descriptions are reconciled; completed history remains intact.
 
 No copied Sentry palette, new UI library, generic page/form engine, fake metrics/thumbnails/profile, provider connection detector or additional deployment/account functionality. Reuse semantic tokens and existing components/queries/forms. Every view has a changed/preserved/retired disposition with real inspected states; an unviewed screenshot is not a visual review. Use focused local iterations and required cleaned-candidate acceptance, not a full hosted recovery loop per CSS edit. If unrelated work is already running, preserve it and coordinate the next safe task boundary rather than overwriting another agent.
+
+## Immediate P0 — hosted browser preview reliability and source-recovery evidence (2026-10-11)
+
+**New human direction:** A live agent working on the existing Game Project `prj_01m4k9d1phf02vft2xkwad6hjz` (Pew Pew) reported ten `browser.open` / `preview.unavailable` errors while `workspace.status` frequently said ready/running/available. A separate `workspace.outcome_unknown` preceded a mixed old/new source observation. **Neither provider root cause nor source corruption is yet established.** Do not equate authenticated preview HEAD success with Browser Run verification, or a compiled file with a durable checkpoint. Keep the actual preview available when the Project dev server is ready; Browser Run should work immediately without a manual checkpoint or production deployment.
+
+Implement the following narrowly **before late parent audit 37**, without reopening completed 258/270/252/312 or resetting its history:
+
+1. [ ] [`383-hosted-browser-open-positive-proof.md`](383-hosted-browser-open-positive-proof.md) — **First executable P0.** Fix stale preview-host cloud assertion and add actual positive `workspace.ensure → preview available → browser.open/inspect/screenshot` before checkpoint; preserve the first failed boundary and owned cleanup.
+2. [ ] [`384-browser-run-open-failure-repair.md`](384-browser-run-open-failure-repair.md) — **P0, after 383.** Correlate historical/fresh Browser Run provider errors, then repair only the demonstrated acquisition/connection/navigation/observer/lease defect; no speculative routing rewrite, timeout increase or guardrail bypass.
+3. [ ] [`385-browser-open-failure-semantics.md`](385-browser-open-failure-semantics.md) — **P0, after 384.** Give Browser Run/session failures a truthful canonical public error distinct from an unreachable preview; preserve typed private phase diagnostics, quota/unknown ownership and agent-safe guidance.
+4. [ ] [`386-checkpoint-source-coherence-investigation.md`](386-checkpoint-source-coherence-investigation.md) — **Independent P0 evidence audit**, scheduled after the browser work unless resources permit isolated investigation. Distinguish expected loss of uncheckpointed edits from a proven violated ready checkpoint/DirectoryBackup + D1 pair. Any confirmed repair is a new scoped task, not an assumption in this audit.
+
+Execution: **382 complete → 383 → 384 → 385 → 386 → late parent audit 37 (and any audit findings) → Sentry 111–113 → existing test-performance tasks 323–345**. Task 386 may be investigated separately if its read-only/fixture resource ownership is independent; do not overlap unresolved cloud resource cleanup. The older completed-task "next executable: 37" lines are preserved as historical status and superseded by this current queue entry. No code fix, cloud deployment, provider provisioning, source reset or browser success is claimed by planning alone.
+
 
 ## Phase M — Sentry observability and beta release proof
 
