@@ -8,11 +8,14 @@ export function AssistantHandoff({
   heading,
   description,
   promptText,
+  headingLevel = 2,
 }: {
   heading: string;
   description: string;
   promptText: string;
+  headingLevel?: 1 | 2;
 }) {
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   const [selected, setSelected] = useState<string | null>(null);
   const [showSetup, setShowSetup] = useState(true);
   const prompt = useRef<HTMLHeadingElement>(null);
@@ -22,7 +25,17 @@ export function AssistantHandoff({
       aria-label="Assistant handoff"
     >
       <div className="space-y-2">
-        <h2 className="text-lg font-semibold">{heading}</h2>
+        <Heading
+          id={headingLevel === 1 ? "page-title" : undefined}
+          tabIndex={headingLevel === 1 ? -1 : undefined}
+          className={
+            headingLevel === 1
+              ? "text-2xl font-semibold tracking-tight"
+              : "text-lg font-semibold"
+          }
+        >
+          {heading}
+        </Heading>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       {showSetup ? (

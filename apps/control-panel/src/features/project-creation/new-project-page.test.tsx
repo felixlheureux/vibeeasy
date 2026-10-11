@@ -67,7 +67,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 function open() {
-  window.history.replaceState({}, "", "/projects/new");
+  window.history.replaceState({}, "", "/projects/new?method=manual");
   render(<App />);
 }
 async function choose(starter = "App", name = "My Project", idea = "") {
@@ -407,6 +407,7 @@ it("requires inspection for an acknowledgement with the wrong name or capability
 });
 
 it("discards transient values and a late success after route teardown", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
   let release: () => void = () => {};
   let received = false;
   server.use(
@@ -625,7 +626,9 @@ it.each(["removed", "required"])(
     });
     const router = createRouter({
       routeTree,
-      history: createMemoryHistory({ initialEntries: ["/projects/new"] }),
+      history: createMemoryHistory({
+        initialEntries: ["/projects/new?method=manual"],
+      }),
     });
     render(
       <QueryClientProvider client={client}>
@@ -717,7 +720,7 @@ it("rejects an over-limit idea before review and sends no creation request", asy
   expect(writes).toBe(0);
 });
 
-function openScoped(path = "/projects/new", strict = false) {
+function openScoped(path = "/projects/new?method=manual", strict = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -787,7 +790,7 @@ it("preserves the saved description through StrictMode revalidation, tabs and re
       HttpResponse.json({ current: null, desired: null, latest: null }),
     ),
   );
-  const { router, client } = openScoped("/projects/new", true);
+  const { router, client } = openScoped("/projects/new?method=manual", true);
   const idea = "Synthetic strictly private idea";
   await choose("App", "My Project", idea);
   await userEvent.click(screen.getByRole("button", { name: "Create Project" }));
@@ -996,3 +999,135 @@ it.each(["Project", "account"])(
     client.clear();
   },
 );
+
+it("shows method navigation without a catalog or write, and AI setup survives reload without creating", async () => {
+  let catalogs = 0;
+  let writes = 0;
+  server.use(
+    http.get("/api/project-creation", () => {
+      catalogs++;
+      return HttpResponse.json(creationCatalogFixture);
+    }),
+    http.post("/api/projects", () => {
+      writes++;
+      return HttpResponse.json(project);
+    }),
+  );
+  const { router } = openScoped("/projects/new");
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
+  const ai = screen.getByRole("link", { name: "Let my AI set it up" });
+  expect(ai.getAttribute("href")).toContain("method=ai");
+  await userEvent.click(ai);
+  await screen.findByRole("button", { name: "Copy prompt" });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Already connected" }),
+  );
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(catalogs).toBe(0);
+  expect(writes).toBe(0);
+  expect(router.state.location.search).toEqual({ method: "ai" });
+  cleanup();
+  openScoped("/projects/new?method=ai");
+  await screen.findByRole("button", { name: "Already connected" });
+  await userEvent.click(
+    screen.getByRole("link", { name: "Back to setup choice" }),
+  );
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
+  expect(catalogs).toBe(0);
+  await userEvent.click(
+    screen.getByRole("link", { name: "Choose the setup myself" }),
+  );
+  await screen.findByRole("radio", { name: "Basic", exact: true });
+  expect(catalogs).toBe(1);
+  expect(writes).toBe(0);
+});
+
+it("warns on manual draft abandonment and keeps step and fields when leaving is cancelled", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const { router } = openScoped();
+  await userEvent.click(
+    await screen.findByRole("radio", { name: "Basic", exact: true }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await userEvent.type(
+    screen.getByLabelText("Project name"),
+    "Keep this draft",
+  );
+  await userEvent.click(
+    screen.getByRole("link", { name: "Back to setup choice" }),
+  );
+  await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+  expect(router.state.location.search).toEqual({ method: "manual" });
+  expect(
+    (screen.getByLabelText("Project name") as HTMLInputElement).value,
+  ).toBe("Keep this draft");
+  confirm.mockReturnValue(true);
+  await userEvent.click(
+    screen.getByRole("link", { name: "Back to setup choice" }),
+  );
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
+  await userEvent.click(
+    screen.getByRole("link", { name: "Choose the setup myself" }),
+  );
+  await screen.findByRole("heading", { name: "Choose a starter" });
+  expect(
+    (
+      screen.getByRole("radio", {
+        name: "Basic",
+        exact: true,
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(false);
+});
+
+it("keeps an unknown creation in inspect-first state when navigation tries to change setup", async () => {
+  let writes = 0;
+  server.use(
+    http.post("/api/projects", () => {
+      writes++;
+      return HttpResponse.error();
+    }),
+  );
+  const { router } = openScoped("/projects/new");
+  await userEvent.click(
+    await screen.findByRole("link", { name: "Choose the setup myself" }),
+  );
+  await choose("Basic");
+  await userEvent.click(screen.getByRole("button", { name: "Create Project" }));
+  await screen.findByText(
+    "Creation could not be confirmed. Check Projects before trying again.",
+  );
+  await userEvent.click(
+    screen.getByRole("link", { name: "Back to setup choice" }),
+  );
+  await screen.findByText(
+    "Creation is still unconfirmed. Check Projects here before changing setup.",
+  );
+  expect(router.state.location.search).toEqual({ method: "manual" });
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Create Project",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  expect(writes).toBe(1);
+});
+
+it("rejects unknown method values and gives the authorized legacy Project selector precedence", async () => {
+  openScoped("/projects/new?method=unsupported");
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("button", { name: "Copy prompt" })).toBeNull();
+  cleanup();
+  const { router } = openScoped(
+    `/projects/new?project_id=${project.id}&method=unsupported`,
+  );
+  await screen.findByRole("heading", { name: project.name, exact: true });
+  expect(router.state.location.pathname).toBe(`/projects/${project.id}`);
+});

@@ -85,17 +85,22 @@ it("replaces only the default landing, reuses one read, and Back / Not now exit 
     }),
   );
   const { router } = open();
-  await screen.findByRole("heading", { name: "Create your first Project" });
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
   expect(router.state.location.pathname).toBe("/projects/new");
-  expect(await screen.findAllByRole("radio")).toHaveLength(4);
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(
+    screen.getByRole("link", { name: "Let my AI set it up" }),
+  ).toBeTruthy();
   expect(screen.queryByLabelText("Search Projects")).toBeNull();
   expect(reads).toBe(1);
-  await userEvent.click(
-    screen.getByRole("link", { name: "Not now — visit Guide" }),
-  );
+  await userEvent.click(screen.getByRole("link", { name: "Read the Guide" }));
   await screen.findByRole("heading", { name: "Guide", exact: true });
   await act(async () => router.history.back());
-  await screen.findByRole("heading", { name: "Create your first Project" });
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
   await act(async () => router.history.back());
   await screen.findByRole("heading", { name: "Guide", exact: true });
   expect(reads).toBe(1);
@@ -116,7 +121,9 @@ it.each([
   await waitFor(() => expect(router.state.status).toBe("idle"));
   expect(router.state.location.pathname).toBe(entry.split("?")[0]);
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
 });
 
@@ -145,7 +152,9 @@ it.each([400, 403])("preserves failed or denied reads (%s)", async (status) => {
   await screen.findByRole("alert");
   expect(router.state.location.pathname).toBe("/");
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
 });
 
@@ -251,7 +260,9 @@ it("discards A's delayed empty result when B signs in with an existing Project",
     });
     expect(router.state.location.pathname).toBe("/");
     expect(
-      screen.queryByRole("heading", { name: "Create your first Project" }),
+      screen.queryByRole("heading", {
+        name: "How would you like to get started?",
+      }),
     ).toBeNull();
   } finally {
     release();
@@ -259,7 +270,7 @@ it("discards A's delayed empty result when B signs in with an existing Project",
 });
 
 it("heading updates and list invalidations never reset or eject an active creation Form", async () => {
-  const { client, router } = open("/projects/new");
+  const { client, router } = open("/projects/new?method=manual");
   await userEvent.click(
     await screen.findByRole("radio", { name: "Basic", exact: true }),
   );
@@ -340,7 +351,9 @@ it("finishes landing after delayed same-account identity verification, without a
     await act(async () => {
       await verification;
     });
-    await screen.findByRole("heading", { name: "Create your first Project" });
+    await screen.findByRole("heading", {
+      name: "How would you like to get started?",
+    });
     expect(reads).toBe(1);
   } finally {
     releaseRead();

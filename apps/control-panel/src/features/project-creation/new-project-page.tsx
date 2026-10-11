@@ -5,7 +5,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  useBlocker,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import {
   asProjectId,
   ControlPanelCreateProjectInputSchema,
@@ -39,7 +44,11 @@ import { readProjects } from "../projects/api";
 import { ReadError } from "../projects/components/read-error";
 import { isEmptyAccount, projectsQuery } from "../projects/queries";
 import { createProject } from "./api";
-import { ProjectContext, StarterChoices } from "./creation-presentation";
+import {
+  ProjectContext,
+  SetupChoiceLink,
+  StarterChoices,
+} from "./creation-presentation";
 import { useProjectHandoff } from "./handoff-scope";
 import { LegacyProjectHandoff } from "./project-handoff";
 import { creationCatalogQuery } from "./queries";
@@ -86,6 +95,7 @@ export function NewProjectPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
   const controller = useRef<AbortController | null>(null);
+  const committed = useRef(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [inspectOnly, setInspectOnly] = useState(false);
   const [existing, setExisting] = useState<ProjectResource | null>(null);
@@ -170,6 +180,7 @@ export function NewProjectPage({
         void client.invalidateQueries({
           queryKey: queryKeys.projectsLists(scope.accountScope),
         });
+        committed.current = true;
         setCreated({ id: result.id, name: result.name });
         handoff.publish({
           projectId: asProjectId(result.id),
@@ -214,6 +225,35 @@ export function NewProjectPage({
       }
     },
   });
+  useBlocker({
+    enableBeforeUnload: () =>
+      !committed.current &&
+      Boolean(form.state.values.template || controller.current || inspectOnly),
+    shouldBlockFn: ({ next }) => {
+      if (committed.current || !scope.isCurrent()) return false;
+      // Keep unresolved creation in its inspection UI; Back cannot remount a fresh create Form.
+      if (
+        (controller.current || inspectOnly) &&
+        next.pathname === "/projects/new"
+      ) {
+        setFeedback(
+          "Creation is still unconfirmed. Check Projects here before changing setup.",
+        );
+        return true;
+      }
+      if (
+        !form.state.values.template &&
+        !form.state.values.name &&
+        !form.state.values.idea
+      )
+        return false;
+      return !window.confirm(
+        inspectOnly || controller.current
+          ? "Creation is unconfirmed. Check Projects before creating again. Leave this setup?"
+          : "Leave this setup? Your unsaved choices will be discarded.",
+      );
+    },
+  });
   const inspection = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -255,18 +295,21 @@ export function NewProjectPage({
   const creationHeader = (
     <SectionHeader
       actions={
-        account.isSuccess &&
-        accountFresh &&
-        account.fetchStatus === "idle" &&
-        account.data.pages.some((page) => page.data.length > 0) ? (
-          <Link to="/" search={{}} className="text-sm underline">
-            Back to Projects
-          </Link>
-        ) : (
-          <Link to="/guide" className="text-sm underline">
-            Not now — visit Guide
-          </Link>
-        )
+        <div className="flex flex-wrap items-center gap-4">
+          <SetupChoiceLink />
+          {account.isSuccess &&
+          accountFresh &&
+          account.fetchStatus === "idle" &&
+          account.data.pages.some((page) => page.data.length > 0) ? (
+            <Link to="/" search={{}} className="text-sm underline">
+              Back to Projects
+            </Link>
+          ) : (
+            <Link to="/guide" className="text-sm underline">
+              Not now — visit Guide
+            </Link>
+          )}
+        </div>
       }
       heading={
         <h1 id="page-title" className="text-2xl font-semibold tracking-tight">

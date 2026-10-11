@@ -407,6 +407,10 @@ export async function reviewDashboardShell(page: Page, origin: string) {
     await expect(page).toHaveURL(`${origin}${destination}`);
   }
   await expect(
+    page.getByRole("heading", { name: "How would you like to get started?" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Choose the setup myself" }).click();
+  await expect(
     page.getByRole("heading", { name: "Choose a starter" }),
   ).toBeVisible();
   await page.getByRole("radio", { name: "Basic", exact: true }).check();
@@ -444,6 +448,10 @@ export async function reviewDashboardShell(page: Page, origin: string) {
   ).toHaveCount(0);
   identityUnavailable = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "How would you like to get started?" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Choose the setup myself" }).click();
   await expect(
     page.getByRole("heading", { name: "Choose a starter" }),
   ).toBeVisible();

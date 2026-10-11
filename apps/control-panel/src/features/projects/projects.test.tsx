@@ -360,12 +360,16 @@ it("observes a new Project and keeps getting-started navigation discoverable", a
   );
   render(<App />);
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: "Create your first Project" });
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
   exists = true;
   await user.click(screen.getByRole("link", { name: "Projects", exact: true }));
   await screen.findByRole("link", { name: project.name });
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
   await user.click(screen.getByRole("link", { name: "Guide" }));
   await screen.findByRole("heading", { name: "Guide" });
@@ -394,12 +398,16 @@ it("does not offer empty-account onboarding before a successful read or after an
   await screen.findByText("Loading Projects…");
   await waitFor(() => expect(release).toBeTypeOf("function"));
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
   release?.();
   await screen.findByRole("alert");
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
   expect(screen.getByRole("link", { name: "Guide" })).toBeTruthy();
 });
@@ -416,13 +424,17 @@ it("distinguishes genuine empty, search-empty and invalid responses without expo
     }),
   );
   render(<App />);
-  await screen.findByRole("heading", { name: "Create your first Project" });
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
   window.history.replaceState({}, "", "/?q=missing");
   cleanup();
   render(<App />);
   await screen.findByText(/No Projects match/);
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
   cleanup();
   window.history.replaceState({}, "", "/?q=broken");
@@ -430,7 +442,9 @@ it("distinguishes genuine empty, search-empty and invalid responses without expo
   await screen.findByRole("alert");
   expect(screen.queryByText("private provider body")).toBeNull();
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
 });
 
@@ -457,7 +471,9 @@ it("removes account A Project data before account B reads and rechecks expired s
   account = "b";
   focusManager.setFocused(false);
   focusManager.setFocused(true);
-  await screen.findByRole("heading", { name: "Create your first Project" });
+  await screen.findByRole("heading", {
+    name: "How would you like to get started?",
+  });
   expect(screen.queryByRole("link", { name: project.name })).toBeNull();
   expired = true;
   focusManager.setFocused(false);
@@ -491,7 +507,9 @@ it("keeps active-only empty distinct from a genuinely empty account and rejects 
   render(<App />);
   await screen.findByText(/No active Projects/);
   expect(
-    screen.queryByRole("heading", { name: "Create your first Project" }),
+    screen.queryByRole("heading", {
+      name: "How would you like to get started?",
+    }),
   ).toBeNull();
   malformed = true;
   await userEvent.click(
@@ -654,7 +672,7 @@ it("retains readable identities and the loaded count when a refresh fails", asyn
   expect(screen.getByText("1 Project loaded")).toBeTruthy();
   expect(
     screen.queryByRole("heading", {
-      name: /No Projects|No active Projects|Create your first Project/,
+      name: /No Projects|No active Projects|How would you like to get started?/,
     }),
   ).toBeNull();
   expect(document.activeElement).toBe(search);

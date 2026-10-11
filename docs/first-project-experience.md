@@ -6,14 +6,15 @@
 
 ```text
 Authenticated default landing + confirmed zero Projects
-  -> /projects/new: Create your first Project; first creation step already visible
-  -> choose starter -> name/optional idea -> review capabilities and create
+  -> /projects/new: How would you like to get started?
+  -> Let my AI set it up: connection/copy handoff; assistant creates via authorized MCP
+     OR Choose the setup myself: starter -> name/optional idea -> review and create
   -> confirmed creation -> /projects/<canonical id>
   -> concise, Project-specific agent setup in the Project workspace
   -> actual development begins -> ordinary workspace/recovery experience
 ```
 
-There is no preliminary empty Projects table, long mandatory setup tutorial, extra Start button or separate success page requiring Open Project. A confirmation belongs on the destination with a clear next action. New Project for an existing account uses the same form/transport with ordinary new-project copy. Guide, Account, Security, deep links and sign out remain accessible before a first Project exists.
+There is no preliminary empty Projects table, long mandatory setup tutorial, extra Start button or separate success page requiring Open Project. A confirmation belongs on the destination with a clear next action. New Project for an existing account uses the same two-method entry. Both methods use an AI assistant to build the application. Guide, Account, Security, deep links and sign out remain accessible before a first Project exists.
 
 ## 2. Reviewed baseline and limitations
 
@@ -47,13 +48,30 @@ on `/` and the account scope is still current. The existing identity-query fetch
 subscription resumes this decision after same-account verification without another
 read. Preload alone cannot navigate.
 The obsolete root welcome interstitial is removed; Guide retains assistant setup.
-Creation observes the same query cache without fetching again, using the existing
+The manual branch observes the same query cache without fetching again, using the existing
 freshness policy for first-Project wording. An unknown direct entry uses New
 Project. Wording changes preserve the existing Form. Empty/unknown-account exits
 lead to Guide; an observed nonempty account offers Back to Projects. The current
 post-create navigation opens the canonical Project directly (Task 365).
 
 ## 4. Creation: deliberate visual composition
+
+The initial method chooser has two readable navigation cards, with understated
+recommended helper text for AI setup. It requests no catalog and creates nothing.
+Validated `method=ai` mounts shared connection guidance, Already connected and the
+new-Project prompt without a required form. Copying/opening a host proves no
+connection, Project, payment or release. `method=manual` alone loads the authorized
+catalog and starts the original three-step form below. Both branches offer Back
+to setup choice; method changes focus the heading. Unsaved manual choices require
+confirmation before abandonment; cancellation retains step/fields. Unconfirmed
+creation stays in inspect-first recovery when Back attempts to change setup.
+Legacy existing-Project selectors retain authorization and redirect precedence.
+Account/route teardown drops transient handoff/selection; no browser storage,
+fabricated agent progress or extra polling is used. Projects server reads show
+actual agent-created Projects. Task 408 implements local composition; Task 409
+owns integrated acceptance and any hosted UX rollout evidence.
+
+The following composition applies to manual setup.
 
 This is an in-product workspace, not a marketing page or an unstyled administrative form. Reuse the post-359 rail, fonts, color tokens, fields and buttons. One dominant task heading, a short outcome sentence, a compact three-step indicator, one main decision panel and an understated contextual summary form the hierarchy.
 

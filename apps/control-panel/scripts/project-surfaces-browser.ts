@@ -891,7 +891,7 @@ export async function reviewProjectSurfaces(
       liveReadFailed = false;
       published = true;
 
-      await page.goto(`${origin}/projects/new`);
+      await page.goto(`${origin}/projects/new?method=manual`);
       await expect(
         page.getByRole("heading", { name: "Choose a starter" }),
       ).toBeVisible();

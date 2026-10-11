@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type {
   ProjectCreationTemplate,
   ProjectCreationTemplateKey,
@@ -162,5 +163,17 @@ export function ProjectContext({
         </p>
       )}
     </aside>
+  );
+}
+
+export function SetupChoiceLink() {
+  return (
+    <Link
+      to="/projects/new"
+      search={{}}
+      className="inline-flex min-h-11 items-center text-sm underline"
+    >
+      Back to setup choice
+    </Link>
   );
 }

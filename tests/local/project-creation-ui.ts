@@ -69,7 +69,7 @@ try {
     for (const width of [1280, 375, 320]) {
       for (const starter of ["App", "Basic", "Website", "Game"]) {
         await page.setViewportSize({ width, height: 812 });
-        await page.goto(`${origin}/projects/new`);
+        await page.goto(`${origin}/projects/new?method=manual`);
         await page.evaluate(
           (enabled) =>
             document.documentElement.classList.toggle("dark", enabled),
@@ -202,9 +202,11 @@ try {
     if (empty) {
       await expect(page).toHaveURL(`${origin}/projects/new`);
       await expect(
-        page.getByRole("heading", { name: "Create your first Project" }),
+        page.getByRole("heading", {
+          name: "How would you like to get started?",
+        }),
       ).toBeVisible();
-      await expect(page.getByRole("radio")).toHaveCount(4);
+      await expect(page.getByRole("radio")).toHaveCount(0);
     } else {
       await expect(
         page.getByRole("link", { name: "New Project", exact: true }),

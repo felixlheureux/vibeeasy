@@ -30,8 +30,14 @@ export async function reviewProjectCreation(
   let releaseCatalog: (() => void) | undefined;
   let releaseWrite: (() => void) | undefined;
   let writes = 0;
+  let catalogReads = 0;
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const acceptUnload = async (dialog: import("@playwright/test").Dialog) => {
+    if (dialog.type() === "beforeunload") await dialog.accept();
+    else await dialog.dismiss();
+  };
+  page.on("dialog", acceptUnload);
   await page.route(`${origin}/api/**`, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -42,6 +48,7 @@ export async function reviewProjectCreation(
     if (path === "/api/account")
       return route.fulfill({ json: { email: "synthetic@example.com" } });
     if (path === "/api/project-creation") {
+      catalogReads++;
       if (catalogState === "loading")
         await new Promise<void>((resolve) => {
           releaseCatalog = resolve;
@@ -111,7 +118,47 @@ export async function reviewProjectCreation(
           height: width === 720 ? 450 : 900,
         });
         await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
+        const beforeCatalog = catalogReads;
+        const beforeWrites = writes;
         await page.goto(`${origin}/projects/new`);
+        await expect(
+          page.getByRole("heading", {
+            name: "How would you like to get started?",
+          }),
+        ).toBeFocused();
+        await shot(`${prefix}-method-choice`);
+        const ai = page.getByRole("link", {
+          name: "Let my AI set it up",
+          exact: true,
+        });
+        await ai.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          "Let my AI set it up",
+        );
+        await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+        await shot(`${prefix}-ai-setup`);
+        await page.getByRole("button", { name: "Already connected" }).click();
+        await expect(
+          page.getByRole("heading", { name: "3. Send your Project prompt" }),
+        ).toBeFocused();
+        await shot(`${prefix}-ai-connected`);
+        await page.reload();
+        await expect(
+          page.getByRole("button", { name: "Already connected" }),
+        ).toBeVisible();
+        expect(catalogReads).toBe(beforeCatalog);
+        expect(writes).toBe(beforeWrites);
+        await page.goBack();
+        await expect(
+          page.getByRole("heading", {
+            name: "How would you like to get started?",
+          }),
+        ).toBeVisible();
+        await page
+          .getByRole("link", { name: "Choose the setup myself" })
+          .click();
+
         await expect(
           page.getByRole("heading", { name: "Create a Project", exact: true }),
         ).toBeVisible();
@@ -231,6 +278,12 @@ export async function reviewProjectCreation(
         await check.focus();
         await expect(check).toBeInViewport();
         await shot(`${prefix}-unknown`);
+        await page.goBack();
+        await expect(page.getByRole("alert")).toContainText(
+          "Creation is still unconfirmed",
+        );
+        await expect(create).toBeDisabled();
+        expect(writes).toBe(before + 1);
         await check.click();
         await expect(create).toBeEnabled();
         writeState = "conflict";
@@ -243,7 +296,7 @@ export async function reviewProjectCreation(
         );
       }
     catalogState = "loading";
-    await page.goto(`${origin}/projects/new`);
+    await page.goto(`${origin}/projects/new?method=manual`);
     await expect(page.getByRole("status")).toHaveText("Loading starters…");
     await shot("catalog-loading");
     releaseCatalog?.();
@@ -261,13 +314,15 @@ export async function reviewProjectCreation(
     await page.goto(origin);
     await expect(
       page.getByRole("heading", {
-        name: "Create your first Project",
+        name: "How would you like to get started?",
         exact: true,
       }),
     ).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(0);
     await shot("first-project-entry");
     expect(errors).toEqual([]);
   } finally {
+    page.off("dialog", acceptUnload);
     releaseCatalog?.();
     releaseWrite?.();
   }

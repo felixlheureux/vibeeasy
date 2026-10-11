@@ -145,7 +145,22 @@ The Query selection omits explicitly unavailable rows; older servers lacking tho
 additive fields retain their already-filtered catalog behavior. No client-side
 choice grants authorization; Platform rechecks rights at admission.
 
-`/projects/new` is a dedicated three-step Starter → Name/idea → Review flow.
+`/projects/new` first offers two semantic navigation cards: **Let my AI set it
+up** and **Choose the setup myself**. Both paths use AI for application development.
+Router validates optional `method=ai|manual`; unknown methods fail safely. A
+canonical legacy `project_id` takes precedence and is authorized before redirect.
+The chooser and AI branch mount no starter catalog or creation mutation. AI reuses
+the copy-only new-Project handoff, with no required name/idea/capability selection
+or inferred connection/creation. Authenticated Projects reads remain result truth.
+Only `method=manual` mounts the existing three-step Starter → Name/idea → Review
+Form and authorized catalog. Each branch offers Back to setup choice; method
+navigation focuses its heading. Draft abandonment uses Router navigation blocking
+and native confirmation, including browser unload; cancellation retains fields
+and step. Pending/unconfirmed creation cannot navigate back to another setup at
+this route until the existing inspection flow resolves it. Leaving for another
+page warns to inspect Projects; committed creation bypasses the draft blocker.
+No method/provider/draft state is stored in browser storage; session teardown
+fences late results and drops transient state.
 One content heading and informational progress sit above a bounded decision panel
 and quiet responsive context column. Pure feature presenters receive catalog and
 Form values; they own no mirrored selection/policy state. Native radio-card labels
@@ -226,8 +241,8 @@ a check for an existing match, current included catalog choices, build/test and
 dashboard Working review. It grants neither paid actions nor implicit saving or
 publication. Already connected hides explanations only. Consumers mount handoff
 state within the private session/route lifetime; teardown resets provider selection
-and fences clipboard feedback. Task 407 adds this reusable component only; the
-creation route remains manual until Task 408 integrates the method choice.
+and fences clipboard feedback. The AI method on the creation route mounts this
+component directly; the manual method retains the exact-ID post-create handoff.
 
 ## Product and trust boundary
 
