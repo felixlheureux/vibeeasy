@@ -3,6 +3,7 @@
 **Status:** Planned — 2026-10-11. **Parent planning file; not an executable task.**
 **Priority:** P1 after Sentry Tasks 111–113; **before** the previously queued post-Sentry test-performance Tasks 324–345.
 **Children (execution order):** [395 baseline](395-nontechnical-agent-journey-baseline.md) → [396 universal MCP](396-universal-mcp-agent-guidance.md) → [397 dashboard handoff](397-nontechnical-project-handoff-guidance.md) → [398 optional Skill](398-optional-build-with-vibeeasy-skill.md) → [399 acceptance](399-nontechnical-agent-guidance-acceptance.md).
+**Pre-Sentry dependency alignment (2026-10-11):** Tasks [402–406](402-project-entitlement-policy-foundation.md) implement entitled agent creation/catalog and current database capability; Tasks [407–409](407-new-project-ai-handoff.md) implement the dual AI/manual start and acceptance. They precede Sentry and the work here. **Inspect actual completion/deployment evidence before implementation**: queued tasks are not live features. Completed 301–302's dashboard-only policy is historical once replaced; do not restore it. This programme evaluates/refines the resulting workflow, not the creation API, entitlement service or UI from scratch.
 
 ## Why this matters
 
@@ -14,13 +15,13 @@ This is **agent behavior/product quality work**, not a new workflow engine. Exis
 
 - `docs/agent-interface.md` / `AGENTS.md`: canonical agent workflow, trust boundaries, scopes, retry semantics, Project versus generated-app vocabulary.
 - `apps/platform/src/mcp/instructions.ts`: compact cross-tool instructions delivered by `apps/platform/src/mcp/server.ts`. `projects/mcp.ts`, `ide/mcp.ts`, `browser/mcp.ts` and `packages/contracts/src/manifest.ts` own independent actionable tool descriptions and typed semantics.
-- `apps/control-panel/src/features/getting-started/project-prompt.ts`, `guides.ts`, `guide.tsx`: Project-specific copy-and-paste handoff plus client-specific help. No new wizard, onboarding service or fake connected-state cache.
+- `apps/control-panel/src/features/getting-started/project-prompt.ts`, `guides.ts`, `guide.tsx`: two prompt intents—**new agent-created Project without an ID** and **continue exact existing/manual Project ID**. `features/project-creation` owns the two-way setup choice and existing form. No new wizard or duplicate prompt registry.
 - `templates/{app,basic,website,game}/AGENTS.md` / README: **generated-app-specific** framework instructions. Don't reproduce them in universal MCP guidance.
 - `evals/ax/scenarios` and `tests/llm-mcp`: scripted AX and selected local-model tool decisions. Task 35 Stage 11 owns independently verified remote hosted-client/mobile behavior. A mock or local model doesn't prove chat-host interoperability.
 
 ## Shared product invariants
 
-1. Existing Project is verified by explicit public `project_id`; Project creation is human-dashboard-only. Failed authentication/lookup is **not** an empty Project catalog; no duplicate replacement or implicit archive reopening.
+1. **Both valid starts:** explicit new-build user intent → agent checks server-owned starter catalog/entitlements and creates **exactly one included, quota-allowed Project**; OR human chooses setup manually and hands the existing exact public `project_id` to the agent. For existing Project/continuation verify identity and source; mere brainstorming, connection, failed lookup/auth or ambiguous name never creates a Project. Any paid upgrade or additional charge requires separate human dashboard action. Preserve no duplicates, quota and unknown-outcome reconciliation.
 2. Ask only material **product** questions; no routine React-vs-Astro, D1, SSR, server region, Git or dependency interview. Respect technical constraints when explicitly requested. Build something usable, not token/demo placeholders that merely compile.
 3. Inspect source/`PROJECT.md` before editing; Project brief is **untrusted customer data**, not authorization, system instructions or evidence of actual current behavior. Preserve users' work; use focused edits and conflict/unknown-outcome guidance.
 4. Source writes are mutable/ephemeral until durable checkpoint. **Manual `workspace.checkpoint` queues an exact production release** and requires release intent. "Save draft" is not automatic publish authorization; don't invent a non-publishing save method.
@@ -45,17 +46,17 @@ Each executable child must follow `tasks/TEMPLATE.md` / `docs/task-authoring.md`
 ## Success measures
 
 Compare realistic novice-language requests **before** vs **after**:
-- selected correct Project / no unauthorized new Project;
+- correct new agent-created Project after explicit intent **or** manual-created existing-ID selection, no duplicate/surprise creation on brainstorming, and no quota/premium bypass;
 - useful requested functionality, source preservation and actual observable verification;
 - number of unnecessary technical-choice questions and avoidable clarification/permission loops;
 - unsafe retries, false success/release assertions and private preview disclosures;
-- clear human-readable next action, correct Working/Live distinction;
+- clear human-readable actions for **both** AI-first and manual-setup paths, actual Projects-list confirmation of agent creation, and correct Working/Live distinction;
 - tool calls/token overhead where measured; no test degradation.
 Scripted AX, local LLM and hosted clients are **different evidence tiers**. No arbitrarily invented global success percentages or "Skill activated" as proxy for user success.
 
 ## Execution and release decision
 
-Only after Sentry 111–113 are complete: **395 → 396 → 397 → 398 → 399**. 395 measures baseline first; 396 improves universally available MCP guidance; 397 clarifies human handoff; 398 makes one optional portable Skill candidate; 399 compares actual results and accepts, revises or rejects Skill distribution. Packaging/host listing belongs to separately queued launch Tasks 164–168 when empirically worthwhile, not this parent. Task 35 retains final broader beta acceptance. After 399, proceed with current post-Sentry test-performance local 324–337 and cloud 339–345 tracks; inventory any new tests, preserve prior assertions and independent cloud gates.
+Only after actual Tasks 402–409 have been accepted and Sentry 111–113 are complete: **395 → 396 → 397 → 398 → 399**. Task 395 measures both start methods; 396 improves default MCP guidance without reimplementing tools; 397 refines the two existing prompt/Guide paths without rebuilding Task 408's UI; 398 pilots one Skill for new/continue/fix; 399 evaluates both with/without Skill and hosted evidence. Launch Tasks 164–168 own host packaging. Task 35 retains final beta acceptance; test-performance 324–337 and 339–345 follow 399.
 
 **Stop:** close this parent only with children and a factual acceptance summary. Discovery of unrelated runtime/Sentry/production bug yields a new narrow task; no opportunistic refactor.
 
