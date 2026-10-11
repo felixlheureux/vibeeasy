@@ -2,7 +2,7 @@
 
 **Status:** Queued — 2026-10-11
 **Priority:** P0 — current dogfood agents cannot complete interactive verification.
-**Depends on:** completed Tasks 258 and 270; current Game/Basic starter and Browser Run paths.
+**Depends on:** completed Tasks 258 and 270, **Tasks 387–388 (human-only preview issuance and agent URL nondisclosure)**, and current Game/Basic starter and Browser Run paths.
 **Successor:** [384 — Browser Run failure repair](384-browser-run-open-failure-repair.md); then [385 — browser-specific failure semantics](385-browser-open-failure-semantics.md).
 
 ## Task-size gate — before implementation
@@ -21,7 +21,7 @@ If a product defect reproduces, preserve the failing assertion and route the **p
 Reuse `tests/cloud/workspace-readiness.cloud.test.ts`, `tests/cloud/browser-loop.cloud.test.ts`, `CloudAcceptanceWorld`, `CloudMcpClient` and existing exact cleanup. Avoid creating a second browser or OAuth test harness.
 
 **C — state/race/retry.**
-Ready/running/`preview.available` is a point-in-time authenticated HTTP HEAD observation, not a successful Browser Run session or proof that JS executed. A new cloud test must open **before any manual checkpoint or deployment**. If workspace retires between status and open, record that changed state separately; do not retry the original unknown operation or treat a cold state as the same failure.
+Ready/running/`preview.available` is a point-in-time authenticated HTTP HEAD observation, not a successful Browser Run session or proof that JS executed. After Task 388, `workspace.ensure` intentionally has **no** `preview_url`; use a server-internal Browser Run navigation capability, not a public agent result. A new cloud test must open **before any manual checkpoint or deployment**. Adapt existing `ensured.preview_url` consumers and any preexisting `browser.inspect.url` assertion to the new agent-safe result schemas. If workspace retires between status and open, record that changed state separately; do not retry the original unknown operation or treat a cold state as the same failure.
 
 **D — trust.**
 Use a disposable Project and synthetic browser content; Project-scoped preview token/cookie never appears in test diagnostics. Browser session IDs, cookies, page text, Playwright traces, and raw network URLs stay private. Test-only user/Project credentials follow existing fixture ownership.
@@ -67,7 +67,7 @@ Read `AGENTS.md`, `docs/README.md`, `docs/project-vocabulary.md`, `docs/debuggin
 ## Locked decisions, scope and non-goals
 
 - Add the smallest positive browser-open/inspect/screenshot assertions to a **selected existing hosted scenario** or one independently selectable sibling; do not duplicate an entire OAuth/bootstrap fixture.
-- Correct the stale hostname assertion through the canonical build/parse helper or exact canonical regex, preserving a meaningful identity/origin assertion.
+- Correct the stale hostname assertion through the canonical build/parse helper or exact canonical regex, preserving a meaningful identity/origin assertion **inside the authorized human dashboard fixture only**; the agent MCP result must not disclose a preview URL.
 - Test status availability and Browser Run success as **different observations**. An HTML 200/HEAD 200 must not count as browser validation.
 - Reuse existing negative preview rejection, session cleanup, private diagnostics and Project isolation. Preserve the original tests and all assertions; no skip/softening.
 - Do not change Platform routing, Browser Run production code, generated Game source, Cloudflare bindings/permissions or customer Project state. Do not create a new Cloudflare Worker, API, timer, mock browser, or retry framework.
@@ -77,7 +77,7 @@ Read `AGENTS.md`, `docs/README.md`, `docs/project-vocabulary.md`, `docs/debuggin
 
 ### Milestone 1 — truthful positive hosted assertion
 
-Fix the old `p-` expectation, prove that the preview URL's host is the selected Project's canonical hostname, and extend the existing restored-ready journey to use actual `browser.open` then `browser.inspect` and bounded screenshot. Assert an observable rendered app marker/semantic element; `open` returning `open` alone is insufficient. No checkpoint or deployment before this success.
+Fix the old `p-` expectation against the canonical selected Project host without reading a URL from `workspace.ensure`: use the existing human-cookie-backed dashboard/BFF test fixture only when a signed browser-navigation capability is required. Extend the restored-ready journey to use actual `browser.open`, then `browser.inspect` and bounded screenshot. Never expose a signed capability or preview origin in agent-facing structured/text output. Assert an observable rendered app marker/semantic element; `open` returning `open` alone is insufficient. No checkpoint or deployment before this success.
 
 **Gate:** focused static/cloud TypeScript and helper checks preserve existing negative and isolation assertions.
 
