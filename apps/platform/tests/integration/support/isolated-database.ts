@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
 import { migrate } from "drizzle-orm/node-postgres/migrator";

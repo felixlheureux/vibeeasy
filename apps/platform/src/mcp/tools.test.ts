@@ -1098,6 +1098,26 @@ describe("MCP domain adapters", () => {
           if (disposition.category === "image")
             expect(result.structuredContent).not.toHaveProperty("bytes");
         }
+        for (const code of [
+          "project.entitlement_required",
+          "project.entitlement_unknown",
+        ] as const) {
+          projects.enableDatabase.mockRejectedValueOnce(
+            new VibeEasyError(code),
+          );
+          const result = await request("tools/call", {
+            name: "projects.database.enable",
+            arguments: selection,
+          });
+          expect(result.isError).toBe(true);
+          // Content-only hosts receive the same actionable denial as structured hosts.
+          expect(JSON.parse(String(result.content?.[0]?.text))).toMatchObject({
+            code,
+            retry: "after_user_action",
+            next_action: "open_dashboard",
+          });
+          expect(result.structuredContent).toBeUndefined();
+        }
         expect(ide.listFiles).toHaveBeenLastCalledWith(
           { userId: "user-1" },
           "prj_1",

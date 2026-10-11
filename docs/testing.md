@@ -1740,3 +1740,18 @@ than skipping Firefox; browser contexts and the exact container settle in finall
 Exact source objects precede PostgreSQL ownership deletion, and any private operator
 reopened during source cleanup is also closed. No source/ZIP archive is retained
 in test logs or outside the temporary owned download directory.
+
+## Project entitlement policy proof
+
+`project-entitlements.integration.test.ts` uses migrated isolated PostgreSQL and
+independent request clients for concurrent transactions. Only the internal rights
+resolver is controlled: excluded/unknown fixtures prove stale catalog rejection,
+optional versus required capabilities, existing-grant response-loss recovery,
+authorization/archive rechecks after actual lock waits and zero source/deployment
+metadata effects. Lock observation uses a separate connection outside the gate's
+transaction. The test is included in Platform typechecking. Existing quota,
+publication, dashboard and capability integration proofs remain retained.
+Retained REST/modern/legacy Database concurrency proof uses an independent Client
+per caller and compares all committed resource responses, matching real request
+composition. Modern/legacy SDK HTTP tool tests check canonical denial in model-visible content;
+this is local policy/transport proof, not a real paid account or hosted acceptance.

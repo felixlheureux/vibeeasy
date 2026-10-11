@@ -172,6 +172,14 @@ Do not introduce new `BETA_QUOTA_*`, `BetaPolicy`, `BetaBrowserPolicy`, or simil
 
 Quotas are product safety policy, not billing plans, pricing entitlements, or provider maximums.
 
+Starter/capability inclusion belongs to the Projects domain's internal entitlement
+policy, separate from `QuotaPolicy.projects`. Current code includes the four beta
+starters and supported Database/App accounts; unknown future rights fail closed
+for new grants. These authorization defaults have no environment override, price,
+plan name, provider ID or billing secret. Future durable rights must be read from
+the mutation's PostgreSQL scope under the existing Workspace lock. Public catalog
+availability and canonical entitlement errors belong to contracts, not RuntimeConfig.
+
 ## RuntimeConfig ownership
 
 Runtime tuning belongs in one typed object instead of repeated literals across adapters/services.

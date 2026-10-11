@@ -18,7 +18,7 @@ import {
   parseProjectId as protocolParseProjectId,
   type WorkspaceInternalId,
 } from "@vibeeasy/contracts";
-import { type Database, resolveUserWorkspace, schema } from "@vibeeasy/db";
+import { resolveUserWorkspace, schema } from "@vibeeasy/db";
 import {
   and,
   desc,
@@ -33,6 +33,12 @@ import {
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
 import { PROJECT_CREATION_PRESENTATION } from "./creation-catalog.js";
+import {
+  type ProjectPolicyDatabase,
+  type ResolveProjectEntitlements,
+  requireProjectInclusion,
+  resolveIncludedBetaEntitlements,
+} from "./entitlements.js";
 import { normalizeProjectName } from "./name.js";
 import { templateSource } from "./templates/registry.js";
 
@@ -143,10 +149,9 @@ function pendingProjectId(value: unknown): string {
 
 export class ProjectsService {
   constructor(
-    private readonly db:
-      | Database
-      | Parameters<Parameters<Database["transaction"]>[0]>[0],
+    private readonly db: ProjectPolicyDatabase,
     private readonly quotaPolicy: Readonly<ProjectQuota> = DEFAULT_QUOTA_POLICY.projects,
+    private readonly resolveEntitlements: ResolveProjectEntitlements = resolveIncludedBetaEntitlements,
   ) {}
 
   private async requireMember(
@@ -169,6 +174,10 @@ export class ProjectsService {
   async creationCatalog(actor: Actor): Promise<ProjectCreationCatalog> {
     const workspace = await resolveUserWorkspace(this.db, actor.userId);
     if (!workspace) throw new VibeEasyError("workspace.not_found");
+    const entitlements = await this.resolveEntitlements(
+      this.db,
+      workspace.id as WorkspaceInternalId,
+    );
     const keys = ProjectCreationTemplateKeySchema.options;
     const rows = await this.db
       .select({
@@ -204,15 +213,22 @@ export class ProjectsService {
       templates: keys.flatMap((key) => {
         const row = rows.find((entry) => entry.key === key);
         if (!row) return [];
+        if (
+          entitlements.starters[key] !== "included" ||
+          (row.databaseRequired && entitlements.database !== "included") ||
+          (row.accountsEnabled && entitlements.accounts !== "included")
+        )
+          return [];
         templateSource(row.versionId, row.sourceRef);
         return [
           {
             key,
             ...PROJECT_CREATION_PRESENTATION[key],
             database: {
-              available: true,
+              available: entitlements.database === "included",
               required: row.databaseRequired,
-              default_enabled: row.databaseDefault,
+              default_enabled:
+                row.databaseDefault && entitlements.database === "included",
             },
             accounts: {
               available: row.accountsEnabled,
@@ -420,7 +436,8 @@ export class ProjectsService {
                     eq(schema.projectTemplates.createEnabled, true),
                   ),
                 )
-                .limit(1);
+                .limit(1)
+                .for("share");
           if (priorProject && selectedVersion?.templateKey !== templateKey)
             throw new VibeEasyError("project.slug_conflict");
           if (!selectedVersion || selectedVersion.templateKey !== templateKey)
@@ -429,9 +446,16 @@ export class ProjectsService {
             throw new VibeEasyError("request.validation_failed");
           const databaseEnabled =
             databaseSelection ?? selectedVersion.databaseEnabled;
-          if (!priorProject)
-            templateSource(selectedVersion.id, selectedVersion.sourceRef);
           if (!priorProject) {
+            const entitlements = await this.resolveEntitlements(
+              tx,
+              workspaceId as WorkspaceInternalId,
+            );
+            requireProjectInclusion(entitlements.starters[templateKey]);
+            if (databaseEnabled) requireProjectInclusion(entitlements.database);
+            if (selectedVersion.accountsEnabled)
+              requireProjectInclusion(entitlements.accounts);
+            templateSource(selectedVersion.id, selectedVersion.sourceRef);
             // All durable intents count: archive and provisioning failure do not free capacity.
             const [usage] = await tx
               .select({ count: sql<number>`count(*)::int` })
@@ -609,33 +633,58 @@ export class ProjectsService {
     publicId: string | ProjectId,
   ): Promise<ProjectResource> {
     const project = await this.getAuthorizedActiveProject(actor, publicId);
-    const now = new Date();
-    const [updated] = await this.db
-      .update(schema.projects)
-      .set({
-        databaseEnabled: true,
-        databaseEnabledAt: sql`coalesce(${schema.projects.databaseEnabledAt}, ${now})`,
-        updatedAt: now,
-        lastActivityAt: now,
-      })
-      .where(
-        and(
-          eq(schema.projects.id, project.id),
-          eq(schema.projects.databaseEnabled, false),
-          isNull(schema.projects.archivedAt),
-          // Authorization and active state are checked again at the write boundary.
-          sql`exists (select 1 from ${schema.workspaceMembers} where
-            ${schema.workspaceMembers.workspaceId} = ${schema.projects.workspaceId}
-            and ${schema.workspaceMembers.userId} = ${actor.userId})`,
-        ),
-      )
-      .returning();
-    if (updated) return publicProject(updated);
-
-    // A competing enable/archive/delete may have settled while UPDATE waited.
-    const current = await this.get(actor, publicId);
-    if (current.archived_at) throw new VibeEasyError("project.archived");
-    return current;
+    return this.db.transaction(async (tx) => {
+      // Use the same Workspace lock order as creation and future policy writers.
+      const [workspace] = await tx
+        .select({ id: schema.workspaces.id })
+        .from(schema.workspaces)
+        .where(eq(schema.workspaces.id, project.workspaceId))
+        .for("no key update");
+      if (!workspace) throw new VibeEasyError("workspace.not_found");
+      const [member] = await tx
+        .select({ userId: schema.workspaceMembers.userId })
+        .from(schema.workspaceMembers)
+        .where(
+          and(
+            eq(schema.workspaceMembers.workspaceId, project.workspaceId),
+            eq(schema.workspaceMembers.userId, actor.userId),
+          ),
+        )
+        .for("share");
+      if (!member) throw new VibeEasyError("workspace.not_found");
+      const [current] = await tx
+        .select()
+        .from(schema.projects)
+        .where(
+          and(
+            eq(schema.projects.id, project.id),
+            eq(schema.projects.workspaceId, project.workspaceId),
+          ),
+        )
+        .for("no key update");
+      if (!current) throw new VibeEasyError("project.not_found");
+      if (current.archivedAt) throw new VibeEasyError("project.archived");
+      // A retry observes an existing grant, even if new grants are now blocked.
+      if (current.databaseEnabled) return publicProject(current);
+      const entitlements = await this.resolveEntitlements(
+        tx,
+        project.workspaceId,
+      );
+      requireProjectInclusion(entitlements.database);
+      const now = new Date();
+      const [updated] = await tx
+        .update(schema.projects)
+        .set({
+          databaseEnabled: true,
+          databaseEnabledAt: sql`coalesce(${schema.projects.databaseEnabledAt}, ${now})`,
+          updatedAt: now,
+          lastActivityAt: now,
+        })
+        .where(eq(schema.projects.id, project.id))
+        .returning();
+      if (!updated) throw new Error("Locked Project disappeared");
+      return publicProject(updated);
+    });
   }
 
   async rename(

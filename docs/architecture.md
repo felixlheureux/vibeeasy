@@ -250,6 +250,22 @@ Only App, Basic, Website and Game have executable source artifacts. Legacy Start
 The internal admission command retains a default `app` template for domain callers; the public dashboard creation contract requires an explicit catalog starter and initial database choice.
 Explicit `basic` selects immutable Basic v1 with database and Accounts capabilities disabled. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
 
+Starter and capability inclusion is an independent server-owned authorization
+check in `ProjectsService`, separate from membership, publication and safety quota.
+The current beta includes App, Basic, Website, Game, Database and App accounts;
+other starter keys have unknown rights until explicitly defined. The internal
+DB-scoped resolver reads rights after Workspace admission locking for each new
+creation or Database grant. Future durable policy writers must use the same
+Workspace lock; providers cannot run inside the transaction. Catalog reads are
+advisory: excluded starters or required capabilities are omitted and an optional
+unavailable Database is marked unavailable. Mutations recheck current rights;
+excluded and unknown rights fail closed with canonical errors and human dashboard
+guidance, without purchasing or granting access. Unsupported/unpublished starters
+remain validation failures. Successful keyed/natural creation replay and existing
+Database enablement return committed state even if new grants are blocked.
+No policy change disables/deletes existing Project source or data. Billing,
+prices and detailed downgrade rules remain undecided.
+
 PostgreSQL also owns `accounts_enabled` on immutable template versions and
 Projects. App v1 declares true; other template families declare false. New Project admission copies the selected version's
 capability once in the same transaction. Existing Projects backfill false,

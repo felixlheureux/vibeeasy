@@ -1,6 +1,6 @@
 # Task 401 — Agent Project Creation and Account Entitlements (Parent Plan)
 
-**Status:** Queued 2026-10-11; **P0 after completed Task 400**, before late Task 37. **Parent plan, not executable.** Children: 402 → 403 → 404 → 405 → 406; close only on accepted evidence.
+**Status:** In progress 2026-10-11; Task 402 locally complete, next executable 403; **P0 after completed Task 400**, before late Task 37. **Parent plan, not executable.** Children: 402 → 403 → 404 → 405 → 406; close only on accepted evidence.
 
 ## Product goal and target
 

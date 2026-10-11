@@ -54,6 +54,14 @@ Project router has no creation handler. MCP consumes a Projects capability that 
 `create`; its manifest and modern/legacy discovery must agree. Removing machine
 creation does not duplicate or remove the shared PostgreSQL admission service.
 
+The Projects-owned entitlement resolver accepts only the current PostgreSQL scope
+and authorized Workspace identity. It returns internal starter/Database/accounts
+inclusion facts, with unknown rights denied for new grants. Creation and Database
+enablement hold the Workspace lock through fresh policy admission and commit;
+future policy writers must use that lock. No transport owns a second entitlement
+check or accepts plan/paid/approval fields. Beta inclusion is immutable server code,
+not a billing provider, generic feature factory or second persistence system.
+
 ## 2. Canonical Project domain vocabulary
 
 Active Project-owned code uses:

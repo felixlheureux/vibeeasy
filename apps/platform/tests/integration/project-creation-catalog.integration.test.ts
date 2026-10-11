@@ -136,14 +136,14 @@ describe("Project creation catalog and admission policy (PostgreSQL)", () => {
       .update(schema.projectTemplates)
       .set({ createEnabled: true })
       .where(eq(schema.projectTemplates.key, "retained-fixture"));
-    expect(
-      (
-        await service.create(actor, {
-          name: "Explicitly eligible fixture",
-          template: "retained-fixture",
-        })
-      ).database_enabled,
-    ).toBe(false);
+    // Publication is necessary, but an unknown future starter is not implicitly included.
+    await expect(
+      service.create(actor, {
+        name: "Explicitly eligible fixture",
+        template: "retained-fixture",
+      }),
+    ).rejects.toMatchObject({ code: "project.entitlement_unknown" });
+    expect(await db.select().from(schema.projects)).toHaveLength(0);
     // Durable eligibility hides Basic even though its exact executable artifact is retained.
     await db
       .update(schema.projectTemplates)

@@ -346,6 +346,9 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const archivedId = newUuidV7();
       const publicId = formatProjectId(id);
       const service = new ProjectsService(db);
+      // Each concurrent application request owns its own PostgreSQL Client.
+      const concurrentDb = createDb(inject("databaseUrl"));
+      const concurrentService = new ProjectsService(concurrentDb);
       const { client, transport } = createConnectedClient(mode);
       const network = vi
         .spyOn(globalThis, "fetch")
@@ -450,13 +453,15 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
 
         const results = await Promise.all([
           service.enableDatabase({ userId: actorId }, publicId),
-          service.enableDatabase({ userId: actorId }, publicId),
+          concurrentService.enableDatabase({ userId: actorId }, publicId),
           rest(publicId, "{}").then(async (response) => {
             expect(response.status).toBe(200);
             return ProjectResourceSchema.parse(await response.json());
           }),
         ]);
         expect(results.every((result) => result.database_enabled)).toBe(true);
+        expect(results[1]).toEqual(results[0]);
+        expect(results[2]).toEqual(results[0]);
         const [row] = await db
           .select()
           .from(schema.projects)
@@ -514,6 +519,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       } finally {
         network.mockRestore();
         await client.close();
+        await concurrentDb.$client.end();
         for (const ownedId of [id, foreignId, archivedId]) {
           await db
             .delete(schema.projects)

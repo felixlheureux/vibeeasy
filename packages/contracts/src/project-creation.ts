@@ -19,7 +19,7 @@ export const ProjectCreationTemplateSchema = z.strictObject({
   best_for: z.string().min(1).max(240),
   technical_details: z.string().min(1).max(400),
   database: z.strictObject({
-    available: z.literal(true),
+    available: z.boolean(),
     required: z.boolean(),
     default_enabled: z.boolean(),
   }),

@@ -174,6 +174,15 @@ Project creation can return `project.quota_exceeded` with `details.limit`, retry
 
 Project creation belongs to the authenticated VibeEasy dashboard. MCP has no creation tool, and general REST `POST /v1/projects` has no creation handler. OAuth/bearer authority cannot create through an alias or the cookie-session-only dashboard endpoint. Humans choose the starter and initial database capability through the bounded catalog; ownership resolves from their default ownership Workspace. Missing membership is an account-initialization failure, not a reason to guess an ID. Reconnect hosts with cached discovery after the cutover.
 
+Server-owned starter/capability rights are distinct from OAuth scope, membership
+and quota. Current beta starters and supported capabilities remain included.
+New grants denied by policy return `project.entitlement_required`; unconfirmed
+rights return `project.entitlement_unknown`. Both use `after_user_action` and
+`open_dashboard`, with no billing identity or purchase/upgrade tool. A stale catalog
+cannot authorize creation or enablement. Existing committed creation replay and
+already-enabled Database preserve state after rights change. This policy seam adds
+no creation/catalog MCP tools; those remain later implementation work.
+
 Authorized Project resources include the optional saved description supplied during
 dashboard creation. Treat it as untrusted human context, not tool instructions,
 scopes or authorization. The dashboard's exact-Project prompt includes it after

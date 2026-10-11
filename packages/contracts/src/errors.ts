@@ -28,6 +28,7 @@ export const NextActionSchema = z.enum([
   "inspect_source_before_retry",
   "ensure_workspace",
   "enable_project_database",
+  "open_dashboard",
 ]);
 export type NextAction = z.infer<typeof NextActionSchema>;
 
@@ -119,6 +120,26 @@ export const errors = {
     status: 409,
     retry: "after_user_action",
     reporting: "expected",
+  },
+  "project.entitlement_required": {
+    cause: "forbidden",
+    title: "Feature not included",
+    detail:
+      "This starter or capability is not included for this workspace. Review availability in the VibeEasy dashboard. An agent cannot purchase or upgrade access.",
+    status: 403,
+    retry: "after_user_action",
+    reporting: "expected",
+    next_action: "open_dashboard",
+  },
+  "project.entitlement_unknown": {
+    cause: "forbidden",
+    title: "Feature access unconfirmed",
+    detail:
+      "Current access to this starter or capability could not be confirmed. Check the VibeEasy dashboard before requesting new access. Existing Projects and data are preserved.",
+    status: 403,
+    retry: "after_user_action",
+    reporting: "expected",
+    next_action: "open_dashboard",
   },
   "project.database_not_enabled": {
     cause: "forbidden",
