@@ -216,16 +216,33 @@ Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-syst
 
 Generic maintenance/reconciliation Tasks 34/104–109 and Task110 OTLP export remain cancelled. Do not revive them during cleanup. Cloudflare native diagnostics remain the current server observation layer.
 
+## Post-Sentry P1 — Nontechnical agent guidance, optional Skill and user-outcome evaluation
+
+**New human direction (2026-10-11):** VibeEasy's customers are **nontechnical people**. The connected AI assistant is their developer: users explain the goal, requested behavior and preferences; agents choose routine technical details, preserve existing source, implement usable applications, **actually verify** behavior and report in plain language. No local terminal, technical prompt engineering or Skills installation may be required for the baseline. Existing OAuth/Project security, disposable Working source, dashboard-only preview and explicit **manual checkpoint = production release request** rules remain unchanged.
+
+**After Sentry Tasks 111 → 112 → 113, complete this new focused sequence BEFORE existing post-Sentry test-performance Tasks 324–337 and 339–345.** This overrides the earlier "start test improvements immediately after Sentry" placement; it does not cancel/reopen either test track.
+
+1. [ ] [`394-nontechnical-agent-experience-guidance-plan.md`](394-nontechnical-agent-experience-guidance-plan.md) — **Parent plan, not executable.** One canonical design, existing owners, research and integration conditions.
+2. [ ] [`395-nontechnical-agent-journey-baseline.md`](395-nontechnical-agent-journey-baseline.md) — **First executable after Sentry.** Realistic novice-language fixtures and measured baseline of Project selection, useful app output, question burden, verification and truthfulness.
+3. [ ] [`396-universal-mcp-agent-guidance.md`](396-universal-mcp-agent-guidance.md) — Compact default instructions and only needed tool metadata, essential first-512-character guidance; no-Skill and optional-discovery host compatibility.
+4. [ ] [`397-nontechnical-project-handoff-guidance.md`](397-nontechnical-project-handoff-guidance.md) — Update existing Project-specific prompt/Guide for plain-language goals, correct dashboard Working review and honest release instructions; no wizard.
+5. [ ] [`398-optional-build-with-vibeeasy-skill.md`](398-optional-build-with-vibeeasy-skill.md) — **One optional Skill pilot.** Small portable `SKILL.md`, accurate triggering, relevant workflow/recovery, no mandatory Skill or publication.
+6. [ ] [`399-nontechnical-agent-guidance-acceptance.md`](399-nontechnical-agent-guidance-acceptance.md) — Compare baseline vs improved universal guidance vs optional Skill with real source/browser/host evidence; accept/rework/reject Skill; preserve Task 35 full beta gate.
+
+**Execution:** Sentry **111–113 → 395 → 396 → 397 → 398 → 399** (close parent 394 only after evidence) → local test-performance **324–337** and cloud **339–345** in their existing independent order. Task 324 inventories new deterministic AX assertions; 328 preserves meaningful instruction/discovery tests, and 339 inventories any hosted test additions before optimizing Cloud E2E. Complete launch installation Tasks 165–168 independently when their providers actually support the selected installation/Skill path; do not claim unsupported hosts load Skills. The product does not gain a new onboarding service, orchestrator, MCP extension, memory backend or provider dependency.
+
+Official research: [MCP 2026-07-28 discovery](https://blog.modelcontextprotocol.io/posts/2026-07-28/), [OpenAI MCP server instructions](https://developers.openai.com/plugins/build/mcp-server), [Agent Skills format](https://agentskills.io/specification), [Anthropic Skill authoring](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and [progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/). Validate against current pinned packages/client versions during implementation; these instructions are **planned, not deployed**.
+
 ## Post-Sentry — test performance with no coverage loss
 
-Start both test-improvement workstreams **after Sentry integration Tasks 111–113 are complete**, per human queue direction on 2026-10-08. **324** starts local/deterministic work and **339** starts cloud work; neither depends on all of the other track finishing. Their existing technical dependencies and coverage obligations remain unchanged.
+Start both test-improvement workstreams **after Sentry Tasks 111–113 and the new nontechnical-agent acceptance Task 399 are complete**, per later human direction on 2026-10-11; the older immediate-after-Sentry placement is superseded. **324** starts local/deterministic work and **339** starts cloud work; neither depends on all of the other track finishing. Their existing technical dependencies and coverage obligations remain unchanged.
 
 Coverage for retained behavior remains mandatory. The deliberate feature retirement in 346 is different from dropping tests for a still-exposed feature: each affected task must map retained / removed-with-feature / migrated proofs and confirm retired privileged endpoints are unreachable. No numerical test-count target overrides the approved product scope. Preserve full validation for retained behavior and all unrelated cloud freshness/repetition requirements.
 
 ### Local/deterministic test execution — Task 323, children 324–337
 
 - [ ] [`323-test-performance-without-coverage-loss-plan.md`](323-test-performance-without-coverage-loss-plan.md) — **Parent plan; not executable.** Owns scoped local/deterministic optimizations and final acceptance.
-- [ ] [`324-test-performance-baseline-and-proof-inventory.md`](324-test-performance-baseline-and-proof-inventory.md) — **First local executable after Sentry.** Baseline timings, discovered test owners and assertion/path-preservation ledger.
+- [ ] [`324-test-performance-baseline-and-proof-inventory.md`](324-test-performance-baseline-and-proof-inventory.md) — **First local test-performance executable after Task 399.** Baseline timings, discovered test owners and assertion/path-preservation ledger.
 - [ ] [`325-reuse-immutable-workflow-test-bundles.md`](325-reuse-immutable-workflow-test-bundles.md) — Compile unchanged Workflow fixture bytes once per file; retain fresh mutable state.
 - [ ] [`326-single-execution-ax-baseline-results.md`](326-single-execution-ax-baseline-results.md) — Reuse actual baseline results without losing detailed assertions or fault-injected executions.
 - [ ] [`327-static-checker-positive-fixture-isolation.md`](327-static-checker-positive-fixture-isolation.md) — Controlled positive fixtures plus one real-checkout scan per checker/full gate; retain negative cases.
@@ -240,12 +257,12 @@ Coverage for retained behavior remains mandatory. The deliberate feature retirem
 - [ ] [`336-measured-validation-concurrency-policy.md`](336-measured-validation-concurrency-policy.md) — Adopt only a measured safe scheduling policy; no timeout/retry/isolation shortcut.
 - [ ] [`337-test-performance-and-coverage-preservation-acceptance.md`](337-test-performance-and-coverage-preservation-acceptance.md) — **Integrated local acceptance.** Reconcile retained scope and execute the complete fresh deterministic gate.
 
-Default review order: **324 → 325 → 326 → 327 → 328 → 329 → 330 → 331 → 332 → 333 → 334 → 335 → 336 → 337**, subject to each file's technical dependencies. These tasks are not prerequisites to the earlier product, API-audit or Sentry work.
+Default review order: **324 → 325 → 326 → 327 → 328 → 329 → 330 → 331 → 332 → 333 → 334 → 335 → 336 → 337**, subject to each file's technical dependencies. Begin only after 399; 324 inventories new AX fixtures and 328 retains meaningful MCP instruction/discovery assertions. These tasks are not prerequisites to the earlier product, API-audit or Sentry work.
 
 ### Cloud E2E execution — Task 338, children 339–345
 
 - [ ] [`338-cloud-e2e-performance-plan.md`](338-cloud-e2e-performance-plan.md) — **Cloud parent plan; not executable.** Owns cloud-harness efficiency and acceptance.
-- [ ] [`339-cloud-e2e-baseline-and-proof-inventory.md`](339-cloud-e2e-baseline-and-proof-inventory.md) — **First cloud executable after Sentry.** Full current scenario/repetition/owner/phase inventory; classify 346's retired feature explicitly.
+- [ ] [`339-cloud-e2e-baseline-and-proof-inventory.md`](339-cloud-e2e-baseline-and-proof-inventory.md) — **First cloud test-performance executable after Task 399.** Full current scenario/repetition/owner/phase inventory; classify 346's retired feature explicitly.
 - [ ] [`340-cloud-preview-readiness-without-networkidle.md`](340-cloud-preview-readiness-without-networkidle.md) — Real rendered readiness instead of incidental network-idle gating; preserve load/HMR failure evidence.
 - [ ] [`341-cloud-oauth-fixture-ownership.md`](341-cloud-oauth-fixture-ownership.md) — Reuse world-owned PostgreSQL fixture and own identities before signup/admission effects.
 - [ ] [`342-cloud-browser-process-ownership.md`](342-cloud-browser-process-ownership.md) — World-owned Chromium reuse with isolated contexts and real OAuth, not shared sessions.
@@ -253,7 +270,7 @@ Default review order: **324 → 325 → 326 → 327 → 328 → 329 → 330 → 
 - [ ] [`344-cloud-focused-selection-and-complete-suite.md`](344-cloud-focused-selection-and-complete-suite.md) — Correct file/title forwarding, preflight and nonempty selection; full command remains complete.
 - [ ] [`345-cloud-e2e-performance-and-coverage-acceptance.md`](345-cloud-e2e-performance-and-coverage-acceptance.md) — **Integrated hosted acceptance.** Complete uncached real-cloud proof, resource cleanup and comparable measurements.
 
-Default cloud order: **339 → 340 → 341 → 342 → 343 → 344 → 345**. Preserve three fresh cold-ensure Projects × three physical resets, distinct golden recovery states, actual OAuth/HMR/DB/release boundaries, serial uncached execution and exact cleanup. Focused runs are partial; new reduced App-account product scope does not waive unrelated cold/reliability coverage. Missing cloud prerequisites are blockers, not passes, and do not block useful independent local work.
+Default cloud order: **339 → 340 → 341 → 342 → 343 → 344 → 345**. Begin only after 399; 339 inventories new hosted agent-proof fixtures without substituting for existing real-cloud coverage. Preserve three fresh cold-ensure Projects × three physical resets, distinct golden recovery states, actual OAuth/HMR/DB/release boundaries, serial uncached execution and exact cleanup. Focused runs are partial; new reduced App-account product scope does not waive unrelated cold/reliability coverage. Missing cloud prerequisites are blockers, not passes, and do not block useful independent local work.
 
 ## Post-Sentry runtime investigation
 
