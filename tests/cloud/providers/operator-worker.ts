@@ -1,5 +1,4 @@
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
-import { errors } from "@vibeeasy/contracts";
 
 interface PlatformOperations {
   destroyWorkspaceCompute(
@@ -74,22 +73,9 @@ export default {
         !env.MAINTENANCE
       )
         return new Response(null, { status: 400 });
-      try {
-        return Response.json(
-          await env.MAINTENANCE.checkpoint(input.project_id, input.intent_id),
-        );
-      } catch (error) {
-        // RPC errors are untrusted. Report only a catalog-owned classification,
-        // never the provider message, source, stack or credentials.
-        const code = Object.entries(errors).find(
-          ([, definition]) =>
-            error instanceof Error && definition.detail === error.message,
-        )?.[0];
-        return Response.json(
-          { checkpoint_error: code ?? "unclassified_rpc_error" },
-          { status: 500 },
-        );
-      }
+      return Response.json(
+        await env.MAINTENANCE.checkpoint(input.project_id, input.intent_id),
+      );
     }
     if (
       request.method === "POST" &&

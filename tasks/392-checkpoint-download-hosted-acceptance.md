@@ -1,6 +1,6 @@
 # Task 392 — Hosted Acceptance of the Dashboard Checkpoint ZIP Download
 
-**Status:** Pending — 2026-10-11; hosted acceptance blocked by [Task 400](400-consecutive-automatic-checkpoint-failure.md).
+**Status:** Closed by human direction — 2026-10-11; remaining hosted acceptance waived, not a full pass.
 **Priority:** P1
 **Depends on:** [389](389-checkpoint-archive-stream-endpoint.md) → [390](390-browser-checkpoint-tar-to-zip.md) → [391](391-dashboard-source-download-button.md).
 **Followed by:** late Task 37 and existing release gates.
@@ -201,3 +201,15 @@ No new provider run, deployment, image build or source reset. Audit removes scra
 archives/downloads and owned operator children first; retain only private logs and
 exact unresolved C-receipt evidence. Hosted acceptance cannot be called complete
 regardless of the deterministic result.
+
+## Closure — 2026-10-11
+
+Human explicitly requested closing Tasks 400 and 392 if the checkpoint failure is intermittent, then stopping after cleanup. The unchanged isolated consecutive-checkpoint path passed with distinct ready source SHAs in run `cloud-8482b621`; Task 400 retains exact IDs and the limits of this evidence. Earlier failures remain recorded.
+
+The already-running full download case (`cloud-7c40657d`) reached acknowledged C finalization and failed at the next `save(c, "c")` success-message assertion (5-second browser matcher clock). No timeout increase or speculative correction followed. Earlier A/dirty-B ZIP fidelity, cancellation and raw archive integrity passed. C ZIP completion, Firefox, staged/cold/security/malformed/integrity cases after that assertion remain unverified. Private evidence: `/private/tmp/vibeeasy-400-download-diagnostic.log`. Existing cleanup reported verified=true, zero failures; browser, temporary ZIP directory, recorded Project/source/identity resources and reopened private operator were settled. No Firefox container was started by this run.
+
+Fresh `corepack pnpm check` passed all 32 tasks, zero cached (7m22s); the gate predates removal of temporary diagnostic-only test-operator classification. Cleanup-only type/static checks are recorded separately below. This deterministic result does not convert the hosted failure or unchecked requirements into passes.
+
+No checkpoint product fix was made. Task closure is the human's accepted disposition; no further cloud test, deployment or next queue task is authorized by it. Debug residues: temporary diagnostic code/raw provider dumps removed; private evidence logs and the permanent acceptance/regression tests intentionally retained. Earlier failed C receipts/unregistered source artifacts remain unresolved exactly as documented in Task 400; only recorded-resource teardown is verified.
+
+Cleanup verification: tooling TypeScript, Biome on the restored private fixture files, documentation checks and `git diff --check` passed. Read-only process inspection found no owned source-download runner, private operator or Firefox helper process. No new broad gate/cloud run followed the stop instruction. The separate queued guide-correction file also numbered 400 remains untouched.

@@ -1,6 +1,6 @@
 # Task 400 — Diagnose and Repair Consecutive Automatic Checkpoint Failure
 
-**Status:** Queued — 2026-10-11
+**Status:** Closed by human direction — 2026-10-11; intermittent failure accepted, no product repair claimed.
 **Priority:** P0 — blocks Task 392 hosted acceptance.
 **Depends on:** Task 392's retained isolated reproduction and existing checkpoint protocol.
 **Next:** Resume [Task 392](392-checkpoint-download-hosted-acceptance.md); then the existing late Task 37 queue.
@@ -134,3 +134,17 @@ here. Debug-residue cleanup and focused tests on the clean candidate are mandato
 Stop with this checkpoint prerequisite repaired and proven, or with a precise
 external blocker and safe cleanup. Report actual passed/failed/unselected scopes;
 no full source-download, production or broad release certification is implied.
+
+## Closure — 2026-10-11
+
+Human direction: “ok if its intermittent close 400 and 392 and stop working after cleanup”. This explicitly closes the investigation and waives further repair/acceptance; unchecked requirements above are not passes. No checkpoint product code, timeout, retry or provider configuration was changed.
+
+The unchanged development checkpoint path passed the isolated two-checkpoint case in run `cloud-8482b621`: Project `prj_01m4pab8k2ev5vf5fvce2m4x38`, intents `01a12ca6-0a05-7428-b3b8-fdc134e8aabc` / `01a12ca6-610e-7a67-ad92-fa42f1795d57`, distinct ready SHAs `a86c9c6e207bca8f4513616c2d6bafc4bf1f5698` / `67ae176a155abb09609e2b0caf79d786b2358d92`, no release intent. Recorded-resource cleanup verified=true, zero failures; private operator settled. This establishes intermittency, not a root cause or repair. Private evidence: `/private/tmp/vibeeasy-400-classification.log`.
+
+A bounded read-only provider lookup in the earlier exact failure window did not recover the owned inner cause; unrelated events were excluded from the retained record and the two temporary raw provider JSON files were removed. Temporary test-operator error classification was removed. The proper independently selectable checkpoint regression remains intentional coverage.
+
+The already-running Task-392 journey also finalized C, then failed waiting for its download success message; known owned teardown verified=true, zero failures. No subsequent provider test/deployment/repair was started. See Task 392 for scope and retained evidence.
+
+Debug residues: temporary diagnostic code and raw provider dumps removed; private redacted failure/run logs intentionally retained as evidence. Earlier unregistered source-artifact/native-receipt absence remains unresolved for the exact failed C intent/Project recorded above; metadata cleanup cannot certify it. Safe future action is read-only inspection of those exact durable receipts before any object cleanup, never guessed keys or bucket scans. Closure does not assert these unknown artifacts are absent.
+
+Final cleanup verification: the in-flight deterministic and hosted runners exited; fixture cleanup verified=true, zero failures; exact owned runner/operator process inspection found no survivors. Tooling types, restored-fixture Biome, docs and diff checks passed. No follow-on task was started. The independently queued assistant-guide Task 400 is unrelated and remains queued.

@@ -419,15 +419,10 @@ export class CloudflareFixture {
       body: JSON.stringify({ project_id: projectId, intent_id: intentId }),
       signal: AbortSignal.timeout(150_000),
     });
-    if (!response.ok) {
-      const diagnostic = await response.json().catch(() => null);
-      const code = z
-        .object({ checkpoint_error: z.string().regex(/^[a-z_.]{1,80}$/) })
-        .safeParse(diagnostic);
+    if (!response.ok)
       throw new Error(
-        `PROVIDER_ASSERTION: safety checkpoint HTTP ${response.status} (${code.success ? code.data.checkpoint_error : "unclassified"})`,
+        `PROVIDER_ASSERTION: safety checkpoint HTTP ${response.status}`,
       );
-    }
     return response.json();
   }
 
