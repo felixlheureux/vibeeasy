@@ -94,6 +94,8 @@ Human direction on 2026-10-09 schedules this work **after Task 302 and before la
 → remaining-view quality 370–382 (parent 369)
 → Working preview capability isolation 387–388
 → immediate dogfood reliability 383–386
+→ checkpoint source ZIP download 389–392
+→ checkpoint source ZIP download 389–392
 → late Task 37 and its release-blocking findings
 → Sentry 111 → 112 → 113
 → existing test-performance work 323–345
@@ -154,6 +156,8 @@ Human direction on 2026-10-09 extends the approved creation-flow quality to the 
 → 377 → 378 → 379 → 380 → 381 → 382
 → Working preview capability isolation 387–388
 → immediate dogfood reliability 383–386
+→ checkpoint source ZIP download 389–392
+→ checkpoint source ZIP download 389–392
 → late API audit 37 and release-blocking findings
 → Sentry 111–113 → existing test-performance work 323–345
 ```
@@ -161,6 +165,17 @@ Human direction on 2026-10-09 extends the approved creation-flow quality to the 
 **Open full size removal is implemented and locked.** No Expand/Fullscreen/icon-only replacement, popup or raw Working URL. Task 372 keeps the useful app canvas in canonical overview; old `/projects/:projectId/app` bookmarks replace to authorized Working without a duplicate viewer or back loop. Earlier full-size preservation statements are superseded only for this deliberate removal; existing preview isolation, frame lifetime, HMR and Live open/copy remain mandatory. Active descriptions are reconciled; completed history remains intact.
 
 No copied Sentry palette, new UI library, generic page/form engine, fake metrics/thumbnails/profile, provider connection detector or additional deployment/account functionality. Reuse semantic tokens and existing components/queries/forms. Every view has a changed/preserved/retired disposition with real inspected states; an unviewed screenshot is not a visual review. Use focused local iterations and required cleaned-candidate acceptance, not a full hosted recovery loop per CSS edit. If unrelated work is already running, preserve it and coordinate the next safe task boundary rather than overwriting another agent.
+
+## P1 — Download latest finalized Project checkpoint as ZIP (human dashboard)
+
+**Human direction 2026-10-11:** Download source code means **the current successfully finalized checkpoint**, never uncheckpointed live source, original starter fallback or latest deployment. The selected implementation sends the **existing immutable `tar.zst`** source backup from private R2 through a human-cookie-only Platform endpoint and same-origin dashboard BFF, then the **browser validates SHA-256, decompresses TAR/zstd, removes `.git/`, and creates the downloadable ZIP locally**. No server-side ZIP conversion, extra backup object, Sandbox wake, checkpoint creation, production deployment, public R2 link or agent export tool. A checkpoint is durable, not necessarily CI-tested.
+
+1. [ ] [`389-checkpoint-archive-stream-endpoint.md`](389-checkpoint-archive-stream-endpoint.md) — Human-only current-ready-checkpoint selection and streamed private R2 archive with exact size/SHA; no compute.
+2. [ ] [`390-browser-checkpoint-tar-to-zip.md`](390-browser-checkpoint-tar-to-zip.md) — Pinned browser-compatible zstd/TAR/ZIP converter, SHA, filename/link/path controls, exclusions, memory/expansion bounds and tests.
+3. [ ] [`391-dashboard-source-download-button.md`](391-dashboard-source-download-button.md) — **Download source code** in the existing Project header; BFF stream, ZIP Blob save, disabled no-checkpoint, truthful errors and account/Project teardown.
+4. [ ] [`392-checkpoint-download-hosted-acceptance.md`](392-checkpoint-download-hosted-acceptance.md) — Real Cloudflare R2→dashboard→ZIP proof, unsaved edits excluded, second checkpoint, cold Project, authorization, integrity and resource cleanup.
+
+Execution: **387 → 388 → 383 → 384 → 385 → 386 → 389 → 390 → 391 → 392 → late Task 37 → Sentry 111–113 → post-Sentry 323–345**. All four are planned, not implemented. Preserve completed task records and do not disturb in-flight tasks. [Cloudflare DirectoryBackup](https://developers.cloudflare.com/sandbox/reference/directory-backups/), [R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/), [Workers Streams](https://developers.cloudflare.com/workers/runtime-apis/streams/) and [MDN DecompressionStream](https://developer.mozilla.org/en-US/docs/Web/API/DecompressionStream/DecompressionStream) must be rechecked with pinned SDK/browser versions before coding.
 
 ## Immediate P0 — Working preview access is human-dashboard-only (2026-10-11)
 
@@ -171,7 +186,7 @@ Two small executable tasks are required because the existing exposure includes *
 1. [x] [`387-dashboard-only-preview-capability-issuance.md`](387-dashboard-only-preview-capability-issuance.md) — **Complete locally 2026-10-11; not deployed.** Independently verified human Cookie-only Platform minting, bearer/mixed rejection and trusted BFF origin framing; warm-only Project/iframe behavior retained. Focused PostgreSQL/BFF, final real-local Chromium/Auth and fresh gate 32/32 tasks, zero cached, passed; owned cleanup complete. **Next executable: 388.**
 2. [ ] [`388-agent-preview-url-nondisclosure.md`](388-agent-preview-url-nondisclosure.md) — **Immediately after 387.** Remove signed `workspace.ensure.preview_url` and browser preview origins from all agent-facing content/structured/REST outputs; keep internal Browser Run, dashboard iframe/HMR and test coverage. Migrate existing hosted fixtures to human-only issuance rather than restoring agent links.
 
-**Execution:** 382 and 387 complete → **388 → 383 → 384 → 385 → 386** → late audit 37 → Sentry 111–113 → existing post-Sentry test-performance work 323–345. Task 383's older `ensure.preview_url` fixture assumptions are superseded. Do not deploy an intermediate result as though the whole security policy were enforced; stage the final test-backed cutover. Preserve completed Tasks 248, 258, 261 and 270 as historical evidence. Task 387 is implemented and accepted locally; Task 388 remains queued and the complete policy is not deployed.
+**Execution:** 382 and 387 complete → **388 → 383 → 384 → 385 → 386** → source ZIP 389–392 → late audit 37 → Sentry 111–113 → existing post-Sentry test-performance work 323–345. Task 383's older `ensure.preview_url` fixture assumptions are superseded. Do not deploy an intermediate result as though the whole security policy were enforced; stage the final test-backed cutover. Preserve completed Tasks 248, 258, 261 and 270 as historical evidence. Task 387 is implemented and accepted locally; Task 388 remains queued and the complete policy is not deployed.
 
 Cloudflare [Sandbox preview guidance](https://developers.cloudflare.com/sandbox/previews/) requires authenticated Worker ingress; [Browser Run](https://developers.cloudflare.com/browser-run/reference/browser-binding-api/) keeps browser navigation inside the server boundary. `frame-ancestors` restricts embedding **but does not prevent top-level visits**: a dashboard-authorized human can still inspect/copy an unexpired signed iframe capability, and previously leaked links remain usable until expiry. The locked policy is **no agent-issued/surfaced preview credential**, not an unproven claim of impossible browser-level copying.
 
@@ -187,7 +202,7 @@ Implement the following narrowly **before late parent audit 37**, without reopen
 3. [ ] [`385-browser-open-failure-semantics.md`](385-browser-open-failure-semantics.md) — **P0, after 384.** Give Browser Run/session failures a truthful canonical public error distinct from an unreachable preview; preserve typed private phase diagnostics, quota/unknown ownership and agent-safe guidance.
 4. [ ] [`386-checkpoint-source-coherence-investigation.md`](386-checkpoint-source-coherence-investigation.md) — **Independent P0 evidence audit**, scheduled after the browser work unless resources permit isolated investigation. Distinguish expected loss of uncheckpointed edits from a proven violated ready checkpoint/DirectoryBackup + D1 pair. Any confirmed repair is a new scoped task, not an assumption in this audit.
 
-Execution: **382 and 387 complete → 388 → 383 → 384 → 385 → 386 → late parent audit 37 (and any audit findings) → Sentry 111–113 → existing test-performance tasks 323–345**. Task 386 may be investigated separately if its read-only/fixture resource ownership is independent; do not overlap unresolved cloud resource cleanup. The older completed-task "next executable: 37" lines are preserved as historical status and superseded by this current queue entry. No code fix, cloud deployment, provider provisioning, source reset or browser success is claimed by planning alone.
+Execution: **382 and 387 complete → 388 → 383 → 384 → 385 → 386 → 389 → 390 → 391 → 392 → late parent audit 37 (and any audit findings) → Sentry 111–113 → existing test-performance tasks 323–345**. Task 386 may be investigated separately if its read-only/fixture resource ownership is independent; do not overlap unresolved cloud resource cleanup. The older completed-task "next executable: 37" lines are preserved as historical status and superseded by this current queue entry. No code fix, cloud deployment, provider provisioning, source reset or browser success is claimed by planning alone.
 
 
 ## Phase M — Sentry observability and beta release proof
