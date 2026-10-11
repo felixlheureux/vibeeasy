@@ -42,6 +42,10 @@ describe("typed policy ownership", () => {
     });
     expect(DEFAULT_QUOTA_POLICY.workspace).toEqual({
       maxSourceArchiveBytes: 16_777_216,
+      maxExpandedSourceArchiveBytes: 33_554_432,
+      maxSourceArchiveEntryBytes: 8_388_608,
+      maxSourceArchiveEntries: 4096,
+      maxSourceArchivePathBytes: 4096,
       maxOutputBytes: 1_048_576,
       maxOutputLines: 2_000,
       maxPreviewConnections: 32,

@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { sourceArchivePolicy } from "./source-archive-policy.ts";
 
 const positive = z.number().int().safe().positive();
 
@@ -15,6 +16,10 @@ export const QuotaPolicySchema = z.object({
   }),
   workspace: z.object({
     maxSourceArchiveBytes: positive,
+    maxExpandedSourceArchiveBytes: positive,
+    maxSourceArchiveEntryBytes: positive,
+    maxSourceArchiveEntries: positive,
+    maxSourceArchivePathBytes: positive,
     maxOutputBytes: positive,
     maxOutputLines: positive,
     maxPreviewConnections: positive,
@@ -206,7 +211,7 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
     maxBuildFiles: 1024,
   }),
   workspace: Object.freeze({
-    maxSourceArchiveBytes: 16 * 1024 * 1024,
+    ...sourceArchivePolicy,
     maxOutputBytes: 1024 * 1024,
     maxOutputLines: 2_000,
     maxPreviewConnections: 32,

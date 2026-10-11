@@ -615,3 +615,36 @@ is authorized by the dashboard retirement.
 Links that look like actions use the shared `buttonVariants` recipe on actual
 Router Links/anchors. Base UI Button remains for button behavior; replacing its
 tag with an anchor does not preserve link semantics under the installed API.
+
+
+## Browser checkpoint source conversion
+
+`features/projects/source-download/archive.ts` accepts an owned private archive
+stream, recorded compressed size/SHA-256 and caller AbortSignal. It validates size
+before allocating or reading, checks actual length, transfers the bounded buffer
+to one same-origin Vite Worker, and returns only a completed ZIP Blob. It does not
+fetch, retry, create URLs, persist source or mutate a Project. Account/Project
+teardown must abort this operation; the eventual save action owns its Blob URL.
+The human BFF/header action is separate queued work, not implemented by this codec.
+
+The Worker verifies compressed SHA before decoding. Pinned `fzstd` 0.1.1,
+`it-tar` 6.0.6 and `@zip.js/zip.js` 2.23.0 run without CDN, native zstd assumptions,
+WASM or auxiliary Blob workers. ZIP uses stored entries to bound CPU and preserve
+binary bytes and Unix executable/link modes. Framing validation precedes decoder
+window allocation and rejects incomplete TAR endings and malformed PAX records.
+[Archive allocations](configuration.md#browser-checkpoint-archive-allocations)
+apply during read/decode/entry processing, including omitted recovery entries.
+
+Source paths remain relative and portable: traversal, absolute/drive/backslash
+paths, reserved filenames, invalid UTF-8, case/Unicode collisions and entries below
+files/links fail before output. A bounded trie includes implicit directories.
+Direct contained symlinks to existing files/directories retain their link bytes;
+chains, dangling links, hardlinks, device/sparse files, privileged modes, global
+PAX, binary-name/base-256 headers and unknown semantic extensions fail explicitly.
+`.git` path segments (including recovery metadata therein) are omitted, while
+ordinary hidden committed files such as `.gitignore` and `.env` remain. Existing
+backup policy already excludes ignored caches; the converter does not guess
+additional secret-like filenames. Any failure discards the partial result and
+uses fixed local errors, without archive names/content in telemetry.
+Cancellation terminates the Worker even during synchronous decode and releases
+the source reader/listeners. No object URL is created by conversion.

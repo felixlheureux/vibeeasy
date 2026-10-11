@@ -13,6 +13,7 @@ overrides:
 allowBuilds:
   cpu-features: false
   esbuild: true
+  iso-constants: false
   protobufjs: false
   sharp: true
   ssh2: false

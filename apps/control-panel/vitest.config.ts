@@ -29,7 +29,7 @@ export default mergeConfig(
           extends: true,
           test: {
             name: "worker",
-            include: ["src/**/*.test.ts"],
+            include: ["src/**/*.test.ts", "test/**/*.test.ts"],
             environment: "node",
           },
         },

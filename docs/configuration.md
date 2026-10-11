@@ -608,3 +608,29 @@ framing ceiling at dashboard BFF and independently reachable Platform creation.
 Both count streamed bytes before parsing, including requests with misleading
 Content-Length. Name/starter/boolean semantic validation remains in the strict
 shared dashboard schema. This is a fixed public contract bound, with no env knob.
+
+
+## Browser checkpoint archive allocations
+
+`sourceArchivePolicy` is a browser-safe projection of the default
+`QuotaPolicy.workspace` archive allocations, defined once in `@vibeeasy/config`.
+The human archive endpoint retains the 16 MiB compressed cap. Conversion admits
+32 MiB expanded TAR/window bytes, 8 MiB per entry, 4,096 raw entries (including
+PAX/recovery records) and 4,096 UTF-8 path/link bytes. Its containment trie also
+caps explicit/implicit source nodes at 4,096 to avoid path-prefix memory growth.
+No new environment override or conversion timeout is introduced. Browser admission
+uses the conservative default even if a backend test/operator supplies a larger
+quota; that does not authorize the browser to allocate more memory.
+
+The initial allocations cover a genuine 17,738-byte synthetic checkpoint and a
+28 MiB source fixture measured in compiled Chromium, including a narrow viewport
+and renderer CPU throttling. The latter sampled about 97 MiB of Worker heap plus
+backing storage, with conversion below one second on the measured development
+host. These are local observations, not a hardware/browser memory guarantee.
+Buffers remain capped even when zstd omits frame content size; declared windows
+and expansion are separately admitted. Stored ZIP output avoids another
+compression window and codec worker. Increasing caps requires new representative
+memory/CPU proof, rather than responding to an unexplained allocation failure.
+TAR block sizes, complete end markers, exact compressed SHA, relative containment
+and ZIP Unix file types are correctness invariants. The decoder's 64 KiB push
+chunk is a local staging detail, not a separate product limit.

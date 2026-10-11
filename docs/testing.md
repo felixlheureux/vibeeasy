@@ -103,6 +103,7 @@ Install:
 ```text
 Node.js 24 LTS
 Corepack
+Python 3 (standard zipfile for independent dashboard source ZIP verification)
 Docker or another Testcontainers-supported container runtime
 OpenTofu for infrastructure validation
 ```
@@ -1655,3 +1656,31 @@ translated durable deadline across polls/cancellation, late-response fencing and
 no action after abandoned admission. Real workerd coordinator tests retain invalid
 deadline rejection and unchanged durable state; hosted Browser Run/HMR/session
 acceptance remains separate.
+
+
+## Browser checkpoint codec proof
+
+The dashboard's Node Vitest project also discovers `test/**/*.test.ts`.
+`test/source-download/converter.test.ts` runs real pinned codecs against a retained
+synthetic DirectoryBackup/R2 fixture and uses Python 3 standard `zipfile` to
+independently compare source/binary/PAX bytes and Unix executable/link attributes.
+Adversarial fixtures cover integrity, framing, expansion/windows, entries/path/tree
+bounds, portable collisions, links, malformed PAX and truncated TAR. These tests
+use local Node zstd only to create synthetic negative fixtures; no Docker/provider
+is required by the ordinary dashboard test. `tsconfig.tests.json` isolates their
+Node types from the browser graph. Source-transfer tests substitute only the
+owned Worker constructor and prove cancellation, buffer transfer, safe failures,
+late Blob discard and reader/Worker/listener settlement.
+
+`corepack pnpm --filter @vibeeasy/control-panel test:source-download` explicitly
+builds a separate codec fixture through pinned Vite and runs actual Chromium under
+the unchanged dashboard asset CSP. It disables native DecompressionStream, checks
+the real Worker/ZIP and wrong-SHA/cancel paths at desktop and narrow widths,
+samples Worker heap/backing storage through CDP, and measures a 28 MiB source
+fixture with responsive page heartbeats. The narrow context applies renderer CPU
+throttling; it is not a physical-phone or Firefox/WebKit certification. Requests
+stay on the owned loopback origin; no scripts, WASM or workers come from a CDN or
+Blob URL. The browser, contexts, CDP sampling, listener and temporary build/archive
+files settle in finally. The fixture is outside product entries and is never a
+hidden deployed route. This command is explicit rather than cloud/provider proof;
+Task 392 owns actual hosted R2→human dashboard→ZIP acceptance.
