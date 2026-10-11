@@ -137,3 +137,26 @@ Deployed revision and actual hosted Browser Run:
 Cleanup, secrets and debug residues:
 Outstanding provider uncertainty:
 ~~~
+
+## Fresh Task 393 handoff — 2026-10-11
+
+Matched complete development deployment/actual Auth+Platform release:
+`cc71e2b8d23b034aff02a5bd2f4cb6176b146ec3`, contract 1. Browser-loop passed real
+private `browser.open`, scoped OAuth/mixed mint denial and discovery nondisclosure,
+then subsequent `workspace.ensure` failed at Project lease admission (not a
+confirmed navigation failure). Error `064e0b96-c11d-40bd-81c1-b5cb5900ee2e`,
+operation `acdb7397-a71c-4278-ab8a-dcf916a9ce83`, 16:10:35.154Z. Existing telemetry
+cause: `TypeError: Invalid admission deadline`; stack `acquireProjectLease →
+cancelOnce`. Inspect `ide/lease-admission.ts` and
+`sandbox/coordinator.ts:validateAdmissionDeadline` plus actual caller/coordinator
+clock/configuration before correction. Timing skew/configuration mismatch is an
+unproven hypothesis. Do not raise deadlines, remove validation, add retries or
+infer Browser Run acquisition/CDP/guardrail failure from this result.
+
+Reproducer: `corepack pnpm test:cloud tests/cloud/browser-loop.cloud.test.ts
+--silent=false --reporter=verbose`. Test-only Task-393 diff uses safe public
+results/private browser tools; no product changes. Exact owned Project/provider
+cleanup succeeded (`prj_01m4nvm70wes6b4g6n0qt44208`, 16:10:42.887Z), followed by
+row/identity teardown. Separate hosted dashboard iframe/HMR/security proof passed
+without Browser Run. Task 393 retains failed full machine acceptance and does not
+claim Task 383's positive-before-checkpoint gap complete. No repair attempted here.

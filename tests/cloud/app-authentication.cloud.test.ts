@@ -400,13 +400,19 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
     expect(
       typeof git.stdout === "string" && git.stdout.trim() === APP_INITIAL_SHA,
     ).toBe(true);
-    expect(typeof ensured.preview_url).toBe("string");
+    expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
+    expect(ensured.preview).toMatchObject({ status: "available" });
     const working = await world.browser.newPage();
     report("fresh Working browser navigation");
-    await working.goto(String(ensured.preview_url), {
-      waitUntil: "domcontentloaded",
-      timeout: 60_000,
-    });
+    await world.dashboardPreview.navigate(
+      working,
+      oauth.identity(),
+      project.id,
+      {
+        waitUntil: "domcontentloaded",
+        timeout: 60_000,
+      },
+    );
     report("fresh Working ordinary signup and public health assertions");
     await openSignup(working);
     const workingOrigin = new URL(working.url()).origin;
@@ -547,10 +553,20 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       const savedPolicy = await read("src/shared/auth-policy.ts");
       await world.cloudflare.destroyPhysicalState(project.internalId);
       const recovered = await call("workspace.ensure");
-      await working.goto(String(recovered.preview_url), {
-        waitUntil: "domcontentloaded",
-        timeout: 60_000,
+      expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
+      expect(recovered).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
       });
+      await world.dashboardPreview.navigate(
+        working,
+        oauth.identity(),
+        project.id,
+        {
+          waitUntil: "domcontentloaded",
+          timeout: 60_000,
+        },
+      );
       if (
         await working
           .getByRole("heading", { name: "Sign in", exact: true })

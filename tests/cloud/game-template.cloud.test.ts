@@ -126,6 +126,11 @@ describe("hosted immutable Game starter", () => {
         ProductionResourceSchema.parse(await call("production.inspect"));
       report("exact hydration, frozen install and check");
       const ensured = await call("workspace.ensure");
+      expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
+      expect(ensured).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
+      });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(GAME_INITIAL_SHA);
       const files = templateSource(GAME_VERSION_ID, GAME_SOURCE_REF).files;
       // Compare every retained line through bounded public reads, including the lockfile.
@@ -172,10 +177,15 @@ describe("hosted immutable Game starter", () => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.name));
       await observeGame(page);
-      await page.goto(field(ensured, "preview_url"), {
-        waitUntil: "domcontentloaded",
-        timeout: 30_000,
-      });
+      await world.dashboardPreview.navigate(
+        page,
+        oauth.identity(),
+        project.id,
+        {
+          waitUntil: "domcontentloaded",
+          timeout: 30_000,
+        },
+      );
       await play(page);
       expect(
         await (
@@ -252,10 +262,20 @@ describe("hosted immutable Game starter", () => {
         checkpoint.source.gitCommitSha,
       );
       const recovered = await call("workspace.ensure");
-      await page.goto(field(recovered, "preview_url"), {
-        waitUntil: "domcontentloaded",
-        timeout: 30_000,
+      expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
+      expect(recovered).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
       });
+      await world.dashboardPreview.navigate(
+        page,
+        oauth.identity(),
+        project.id,
+        {
+          waitUntil: "domcontentloaded",
+          timeout: 30_000,
+        },
+      );
       await browserExpect(page.locator("#status")).toHaveText(marker);
       await start(page);
       await page.keyboard.down("ArrowRight");

@@ -55,7 +55,7 @@ export class PreviewBrowser {
       });
       if (response?.status() !== 200) {
         throw new Error(
-          `Preview navigation failed: HTTP ${response?.status() ?? "no response"} at ${new URL(page.url()).origin}`,
+          `Preview navigation failed: HTTP ${response?.status() ?? "no response"}`,
         );
       }
       await expect
@@ -64,12 +64,14 @@ export class PreviewBrowser {
         })
         .toBe(expectedMarker);
       return page;
-    } catch (cause) {
+    } catch {
       console.info(
         "CLOUD_PREVIEW_LOAD_FAILURE",
         JSON.stringify({ failedResponses, failedRequests, pageErrors }),
       );
-      throw cause;
+      throw new Error(
+        "PRODUCT: human preview load failed; credential details suppressed",
+      );
     } finally {
       page.off("response", responseListener);
       page.off("requestfailed", requestListener);

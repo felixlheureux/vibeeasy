@@ -24,6 +24,14 @@ function resources(order: string[]): CloudResourceOwnership {
 }
 
 describe("secret redaction utility", () => {
+  it("redacts signed preview navigation and reserved cookies from failure evidence", () => {
+    const input =
+      "goto https://prj-example.preview.vibeeasy.dev/s/v2.private-token Cookie: __Host-ve_preview=v2.cookie-token; theme=dark";
+    const redacted = redactSecrets(input);
+    expect(redacted).not.toContain("private-token");
+    expect(redacted).not.toContain("cookie-token");
+    expect(redacted).toContain("theme=dark");
+  });
   it("redacts GitHub personal access tokens, app tokens, and fine-grained PATs", () => {
     const input =
       "Auth failed with ghp_123456789012345678901234567890123456 and fine-grained github_pat_11AAAAAAA0123456789012_abcdef1234567890";
@@ -185,6 +193,24 @@ describe("diagnostic block formatter", () => {
 });
 
 describe("cloud fixture ownership and failure diagnostics", () => {
+  it("signs out its dashboard session before client/provider/row cleanup", async () => {
+    const order: string[] = [];
+    const owned = resources(order);
+    owned.dashboardPreview = {
+      close: async () => {
+        order.push("dashboard");
+      },
+    };
+    await cleanupCloudResources(owned);
+    expect(order).toEqual([
+      "browser",
+      "dashboard",
+      "client",
+      "compute",
+      "rows",
+      "database",
+    ]);
+  });
   it("cleans resources in dependency order after partial setup", async () => {
     const order: string[] = [];
     const owned = resources(order);

@@ -186,7 +186,12 @@ describe("real-development process lifecycle", () => {
           });
           expect(result).toMatchObject({ workspace: { status: "ready" } });
           await exec(["node", "-e", roleScript("dev")]);
-          await world.browser.open(field(result, "preview_url"), marker);
+          expect(Object.hasOwn(result ?? {}, "preview_url")).toBe(false);
+          expect(result.preview).toMatchObject({ status: "available" });
+          await world.browser.open(
+            await world.dashboardPreview.url(oauth.identity(), projectId),
+            marker,
+          );
           await world.browser.close();
         };
         expect(
@@ -326,13 +331,16 @@ describe("real-development process lifecycle", () => {
         );
         expect(nextDev.token).not.toBe(firstDev.token);
         expect(nextDev.generation).toBe(firstDev.generation);
+        const resumed = await client.callTool("workspace.ensure", {
+          project_id: projectId,
+        });
+        expect(Object.hasOwn(resumed ?? {}, "preview_url")).toBe(false);
+        expect(resumed).toMatchObject({
+          workspace: { status: "ready" },
+          preview: { status: "available" },
+        });
         await world.browser.open(
-          field(
-            await client.callTool("workspace.ensure", {
-              project_id: projectId,
-            }),
-            "preview_url",
-          ),
+          await world.dashboardPreview.url(oauth.identity(), projectId),
           marker,
         );
         await world.browser.close();

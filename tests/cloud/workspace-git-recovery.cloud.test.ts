@@ -82,7 +82,8 @@ describe("real-cloud Git workspace recovery", () => {
             project_id: projectId,
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
-          expect(field(first, "preview_url")).toMatch(/^https:\/\//);
+          expect(Object.hasOwn(first ?? {}, "preview_url")).toBe(false);
+          expect(first.preview).toMatchObject({ status: "available" });
           await prepareBasicTestApplication(client, projectId);
           const initialSha = await git(["rev-parse", "HEAD"]);
           expect(initialSha).toMatch(/^[0-9a-f]{40}$/);

@@ -96,19 +96,20 @@ describe("real-cloud golden development loop", () => {
       expect(originalSha).toMatch(/^[0-9a-f]{40}$/);
       expect(providerFieldNames(ensured1)).toEqual([]);
       expect(providerFieldNames(ensured2)).toEqual([]);
+      expect(Object.hasOwn(ensured1 ?? {}, "preview_url")).toBe(false);
       expect(ensured1).toMatchObject({
         workspace: { status: "ready" },
       });
       expect(ensured2).toMatchObject({
         workspace: { status: "ready" },
       });
-      expect(stringField(ensured1, "preview_url")).toMatch(
-        /^https:\/\/[^/]+\/s\/v[12]\./,
+      expect(Object.hasOwn(ensured2 ?? {}, "preview_url")).toBe(false);
+      expect(ensured1.preview).toMatchObject({ status: "available" });
+      expect(ensured2.preview).toMatchObject({ status: "available" });
+      const previewUrl = await world.dashboardPreview.url(
+        oauth.identity(),
+        projectId,
       );
-      expect(stringField(ensured2, "preview_url")).toMatch(
-        /^https:\/\/[^/]+\/s\/v[12]\./,
-      );
-      const previewUrl = stringField(ensured1, "preview_url");
 
       const initial = await client.callTool("workspace.read", {
         project_id: projectId,
@@ -266,11 +267,13 @@ describe("real-cloud golden development loop", () => {
         project_id: projectId,
       });
       expect(providerFieldNames(recovered)).toEqual([]);
+      expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
+      expect(recovered.preview).toMatchObject({ status: "available" });
       expect(recovered).toMatchObject({
         workspace: { status: "ready" },
       });
       page = await world.browser.open(
-        stringField(recovered, "preview_url"),
+        await world.dashboardPreview.url(oauth.identity(), projectId),
         baselineMarker,
       );
 
@@ -311,11 +314,13 @@ describe("real-cloud golden development loop", () => {
         project_id: projectId,
       });
       expect(providerFieldNames(restored)).toEqual([]);
+      expect(Object.hasOwn(restored ?? {}, "preview_url")).toBe(false);
+      expect(restored.preview).toMatchObject({ status: "available" });
       expect(restored).toMatchObject({
         workspace: { status: "ready" },
       });
       page = await world.browser.open(
-        stringField(restored, "preview_url"),
+        await world.dashboardPreview.url(oauth.identity(), projectId),
         baselineMarker,
       );
 

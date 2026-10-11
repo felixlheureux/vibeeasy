@@ -562,7 +562,7 @@ modes = ["default", "autoEdit"]
 
 These are static tool rules across authorized Projects, not a persisted per-Project approval state. Higher-priority user rules and administrator policy may override them. Plan mode retains its own policy; noninteractive `ask_user` denies the call. Use the user policy directory: current Gemini documentation reports workspace policy loading disabled. Keep whole-server trust and yolo disabled, and review existing “always allow” rules if lifecycle calls no longer prompt. Restart the CLI and inspect `/mcp` discovery after changes.
 
-Verify with explicit new-build intent: the agent directs the human to dashboard Project creation, then discovers/selects the resulting Project and proceeds through the requested source/edit/exec/browser loop. `browser.open` prepares preview itself; call `workspace.ensure` separately only when a preview URL/runtime is independently needed. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
+Verify with explicit new-build intent: the agent directs the human to dashboard Project creation, then discovers/selects the resulting Project and proceeds through the requested source/edit/exec/browser loop. `browser.open` prepares preview itself; call `workspace.ensure` separately only when development runtime readiness is independently needed; it returns no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
 
 ## Local LLM MCP acceptance
 
@@ -1612,9 +1612,22 @@ service/runtime/observer tests retain acquisition, origin confinement, quota,
 unknown outcomes, event bounds and cleanup. PostgreSQL MCP contract regression
 checks private readiness probe capabilities while public results omit URLs.
 
-The cloud consumer migration and matched development Browser Run/dashboard iframe
-and HMR proof remain with [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md).
-Old cloud fixtures reading `workspace.ensure.preview_url` are pending migration;
-they must use real human-session issuance or the agent browser tools and must
-never restore the field or use a bearer fallback. Local tests do not certify the
-hosted cutover.
+Hosted HTML, HMR, template, authentication and recovery consumers use the shared
+`tests/cloud/dashboard-preview.ts` fixture: ordinary dashboard sign-in establishes
+its own Cookie jar, then each navigation requests a fresh warm-only capability
+through the canonical dashboard BFF. It never copies the OAuth flow's Cookie or
+bearer token into that jar or the generated application browser. Capabilities and
+responses remain private/transient; sign-out and context disposal precede provider
+and PostgreSQL cleanup. Failed/unknown requests are not automatically repeated.
+Loopback HTTP fixture tests prove this framing/lifetime, not real authorization.
+Machine browser tests use private browser tools and assert safe readiness plus
+nondisclosure in discovery, MCP text/structured and ordinary REST responses.
+
+`tests/cloud/preview-private-boundary.cloud.test.ts` selects the actual human
+iframe/HMR, cold non-waking mint, revoked session and account-switch boundary
+without a checkpoint or production release. The existing Browser Run loop retains
+interaction, HMR, observer/session, failure/recovery and screenshot assertions;
+the full dashboard App/release journey remains separate and unchanged in scope.
+Matched development rollout/results and retained failures are recorded in
+[Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md).
+Local tests do not certify the hosted cutover.

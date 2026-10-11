@@ -78,9 +78,16 @@ describe("real-cloud layered workspace readiness", () => {
           path: "vite.config.ts",
           content: source,
         });
+        const ensured = await client.callToolResult(
+          "workspace.ensure",
+          selection,
+        );
         expect(
-          await client.callTool("workspace.ensure", selection),
-        ).toMatchObject({
+          /preview_url|https?:\/\/[^\s"\\]+\.preview\.vibeeasy\.dev/.test(
+            JSON.stringify(ensured),
+          ),
+        ).toBe(false);
+        expect(ensured.structuredContent).toMatchObject({
           workspace: { status: "ready" },
           development_process: { status: "running" },
           preview: { status: "available", reason: "none" },

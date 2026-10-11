@@ -129,6 +129,11 @@ describe("hosted immutable Website starter", () => {
         ProductionResourceSchema.parse(await call("production.inspect"));
       report("exact hydration, frozen install and check");
       const ensured = await call("workspace.ensure");
+      expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
+      expect(ensured).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
+      });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
         WEBSITE_INITIAL_SHA,
       );
@@ -194,10 +199,15 @@ describe("hosted immutable Website starter", () => {
       page.on("console", (message) => {
         if (message.text() === "[vite] connected.") hmrConnected = true;
       });
-      await page.goto(field(ensured, "preview_url"), {
-        waitUntil: "domcontentloaded",
-        timeout: 30_000,
-      });
+      await world.dashboardPreview.navigate(
+        page,
+        oauth.identity(),
+        project.id,
+        {
+          waitUntil: "domcontentloaded",
+          timeout: 30_000,
+        },
+      );
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.name));
       await browserExpect(
@@ -293,10 +303,20 @@ describe("hosted immutable Website starter", () => {
           checkpoint.source.gitCommitSha,
         );
         const recovered = await call("workspace.ensure");
-        await page.goto(field(recovered, "preview_url"), {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
+        expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
+        expect(recovered).toMatchObject({
+          workspace: { status: "ready" },
+          preview: { status: "available" },
         });
+        await world.dashboardPreview.navigate(
+          page,
+          oauth.identity(),
+          project.id,
+          {
+            waitUntil: "domcontentloaded",
+            timeout: 30_000,
+          },
+        );
         await browserExpect(
           page.getByRole("heading", { level: 1 }),
         ).toContainText(heading);

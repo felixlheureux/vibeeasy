@@ -199,6 +199,11 @@ describe("hosted optional database lifecycle", () => {
       };
       report("A: never-DB hydration and Working");
       const ensured = await call("workspace.ensure");
+      expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
+      expect(ensured).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
+      });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(BASIC_INITIAL_SHA);
       const originalConfig = await read("wrangler.jsonc");
       // Author the observation endpoint on the exact supported Basic source.
@@ -213,11 +218,15 @@ export default app;
       );
       const originalServer = await read("src/server/index.ts");
       const page = await world.browser.newPage();
-      const preview = field(ensured, "preview_url");
-      await page.goto(preview, {
-        waitUntil: "domcontentloaded",
-        timeout: 30_000,
-      });
+      await world.dashboardPreview.navigate(
+        page,
+        oauth.identity(),
+        project.id,
+        {
+          waitUntil: "domcontentloaded",
+          timeout: 30_000,
+        },
+      );
       await browserExpect(
         page.getByRole("heading", {
           name: "Temperature studio",

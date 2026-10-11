@@ -269,6 +269,7 @@ describe("dashboard canonical Project preview", () => {
         project_id: projectId,
       });
       expect(ensured).toMatchObject({ workspace: { status: "ready" } });
+      expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       report("exact initial source and generated check");
       expect((await exec(["git", "rev-parse", "HEAD"])).trim()).toBe(
         APP_INITIAL_SHA,
@@ -316,7 +317,9 @@ describe("dashboard canonical Project preview", () => {
           exact: true,
         })
         .click();
-      expect((await previewResponse).status()).toBe(200);
+      const capabilityResponse = await previewResponse;
+      expect(capabilityResponse.status()).toBe(200);
+      expect(capabilityResponse.headers()["cache-control"]).toBe("no-store");
       expect(dashboardEnsureRequests).toBe(0);
       const iframe = page.locator('iframe[title="Working app"]');
       await browserExpect(iframe).toHaveAttribute(
@@ -353,7 +356,7 @@ describe("dashboard canonical Project preview", () => {
       expect(assetResponses.every((response) => response.status < 400)).toBe(
         true,
       );
-      expect(new URL(preview.url()).pathname).toBe("/");
+      expect(new URL(preview.url()).pathname === "/").toBe(true);
       expect(
         await preview.evaluate(() => {
           try {

@@ -1,6 +1,6 @@
 # Task 388 — Keep Working Preview URLs out of Agent-Facing Results
 
-**Status:** Complete — local implementation scope after required size split, 2026-10-11. Hosted policy acceptance remains pending in Task 393; not deployed.
+**Status:** Complete — local implementation scope after required size split, 2026-10-11. Complete policy deployed to development by Task 393; full hosted machine acceptance remains pending on its recorded lease-admission failure.
 **Priority:** P0 — human-only Working preview, agent-only internal browser verification.
 **Depends on:** [387 — Dashboard-only preview capability issuance](387-dashboard-only-preview-capability-issuance.md).
 **Successor:** [393 — Preview consumer migration and hosted proof](393-preview-consumer-migration-and-hosted-proof.md), then [383 — Hosted Browser Run proof](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37. **Do not publish a partial "fixed" migration before this task's complete acceptance.**
@@ -134,9 +134,9 @@ Update active `docs/agent-interface.md`, `docs/architecture.md`/`docs/control-pa
 ## Original full-policy acceptance ledger — hosted proof retained in Task 393
 
 - [ ] No signed `preview_url` or absolute Project-preview origin appears in any agent MCP text/structured result, ordinary REST ensure/browser response or advertised tool instruction.
-- [ ] Direct general REST minting is human-cookie-only per 387; no OAuth bearer/mixed/auth bypass, and dashboard still gets one fresh warm-only capability.
+- [x] Direct general REST minting is human-cookie-only per 387; no OAuth bearer/mixed/auth bypass, and dashboard still gets one fresh warm-only capability.
 - [ ] `browser.open/inspect/interact/screenshot` still verify real Working app with private navigation, retained exact-host/Project/session/lease safety and no public URL.
-- [ ] Human Working iframe, cross-origin CSP/cookies, account switch, HMR and no-store/no-visible-link protections pass actual browser/backend and selected development-hosted tests.
+- [x] Human Working iframe, cross-origin CSP/cookies, account switch, HMR and no-store/no-visible-link protections pass actual browser/backend and selected development-hosted tests.
 - [ ] Only confirmed current Live URL from `production.inspect` is offered by agents; no pending/candidate/preview URL substitution.
 - [ ] Relevant previous cloud test consumers are migrated without dropped assertions, fresh deterministic gate and scoped cloud proof completed with exact resource cleanup and no debug residue.
 
@@ -259,3 +259,17 @@ inspection returned no Testcontainers-labelled running containers. Final tracked
 untracked audit contains intentional product/tests/docs/task changes plus the
 preserved unrelated tasks/_notes.md edit. No unresolved owned resources or debug
 residues remain. No commit or deployment was performed.
+
+## Task 393 hosted policy evidence — 2026-10-11
+
+Complete development rollout verified actual Auth/Platform release
+`cc71e2b8d23b034aff02a5bd2f4cb6176b146ec3`, contract 1. Scoped bearer/mixed
+mint denial and discovery checks passed in real browser-loop; private browser.open
+succeeded before later ensure failed at lease admission (`064e0b96-c11d-40bd-81c1-b5cb5900ee2e`,
+`Invalid admission deadline`). Complete machine text/structured/ordinary REST,
+interaction/screenshot proof remains pending, with exact correlation in 393/384.
+Human hosted `preview-private-boundary` passed real iframe/CSP/cookies/HMR,
+warm-only/cold rejection, no visible links, revoked/foreign authority and account
+switch. Both runs completed exact owned teardown. Only the two demonstrated
+hosted policy rows above are marked; no full-policy completion or Task-383 proof
+is claimed. Existing local production URL tests remain unchanged.

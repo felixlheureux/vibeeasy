@@ -363,7 +363,12 @@ export default app;`,
             const ensured = await client.callTool("workspace.ensure", {
               project_id: projectId,
             });
-            await world.browser.open(field(ensured, "preview_url"), markerA);
+            expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
+            expect(ensured.preview).toMatchObject({ status: "available" });
+            await world.browser.open(
+              await world.dashboardPreview.url(oauth.identity(), projectId),
+              markerA,
+            );
             await world.browser.close();
             console.info(
               "CLOUD_DEVELOPMENT_DB_RECOVERY",

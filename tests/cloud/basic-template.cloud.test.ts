@@ -125,6 +125,11 @@ describe("hosted immutable Basic starter", () => {
         ProductionResourceSchema.parse(await call("production.inspect"));
       report("exact hydration, frozen install and check");
       const ensured = await call("workspace.ensure");
+      expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
+      expect(ensured).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
+      });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(BASIC_INITIAL_SHA);
       const files = templateSource(BASIC_VERSION_ID, BASIC_SOURCE_REF).files;
       // Compare every retained line through bounded public reads, including the lockfile.
@@ -168,10 +173,15 @@ describe("hosted immutable Basic starter", () => {
       ).toBe(false);
       report("Working UI/API and real HMR");
       const page = await world.browser.newPage();
-      await page.goto(field(ensured, "preview_url"), {
-        waitUntil: "domcontentloaded",
-        timeout: 30_000,
-      });
+      await world.dashboardPreview.navigate(
+        page,
+        oauth.identity(),
+        project.id,
+        {
+          waitUntil: "domcontentloaded",
+          timeout: 30_000,
+        },
+      );
       await browserExpect(
         page.getByRole("heading", { name: "Temperature studio", exact: true }),
       ).toBeVisible();
@@ -239,10 +249,20 @@ describe("hosted immutable Basic starter", () => {
         checkpoint.source.gitCommitSha,
       );
       const recovered = await call("workspace.ensure");
-      await page.goto(field(recovered, "preview_url"), {
-        waitUntil: "domcontentloaded",
-        timeout: 30_000,
+      expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
+      expect(recovered).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
       });
+      await world.dashboardPreview.navigate(
+        page,
+        oauth.identity(),
+        project.id,
+        {
+          waitUntil: "domcontentloaded",
+          timeout: 30_000,
+        },
+      );
       await browserExpect(
         page.getByRole("heading", { name: heading, exact: true }),
       ).toBeVisible();

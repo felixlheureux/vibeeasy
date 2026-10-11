@@ -30,7 +30,7 @@ function assertDedicatedDevelopmentPreview(url: string): URL {
   expect(parsed.hostname.split(".")).toHaveLength(4);
   expect(parsed.hostname).not.toContain("sandbox-dev");
   expect(parsed.hostname).not.toContain("workers.dev");
-  expect(parsed.pathname).toMatch(/^\/s\/[^/]+/);
+  expect(/^\/s\/[^/]+/.test(parsed.pathname)).toBe(true);
   return parsed;
 }
 
@@ -75,19 +75,25 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
       const ensuredA = await client.callTool("workspace.ensure", {
         project_id: projectIdA,
       });
+      expect(Object.hasOwn(ensuredA ?? {}, "preview_url")).toBe(false);
       expect(ensuredA).toMatchObject({
         workspace: { status: "ready" },
       });
-      const previewUrlA = stringField(ensuredA, "preview_url");
+      const previewUrlA = await world.dashboardPreview.url(
+        oauth.identity(),
+        projectIdA,
+      );
       const previewOriginA =
         assertDedicatedDevelopmentPreview(previewUrlA).origin;
       const bootstrapA = await fetch(previewUrlA, { redirect: "manual" });
       expect(bootstrapA.status).toBe(302);
       expect(bootstrapA.headers.get("location")).toBe("/");
-      expect(bootstrapA.headers.get("set-cookie")).toMatch(
-        /^__Host-ve_preview=/,
-      );
-      expect(bootstrapA.headers.get("set-cookie")).not.toMatch(/;\s*Domain=/i);
+      expect(
+        /^__Host-ve_preview=/.test(bootstrapA.headers.get("set-cookie") ?? ""),
+      ).toBe(true);
+      expect(
+        /;\s*Domain=/i.test(bootstrapA.headers.get("set-cookie") ?? ""),
+      ).toBe(false);
 
       // =======================================================================
       // Milestone 1 — HTTP/SPA/assets acceptance
@@ -351,37 +357,49 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
           const ensuredB = await client.callTool("workspace.ensure", {
             project_id: projectIdB,
           });
+          expect(Object.hasOwn(ensuredB ?? {}, "preview_url")).toBe(false);
           expect(ensuredB).toMatchObject({
             workspace: { status: "ready" },
           });
-          const previewUrlB = stringField(ensuredB, "preview_url");
+          const previewUrlB = await world.dashboardPreview.url(
+            oauth.identity(),
+            projectIdB,
+          );
           const previewOriginB =
             assertDedicatedDevelopmentPreview(previewUrlB).origin;
 
           // Verify Project A and Project B have distinct preview URLs
-          expect(previewUrlA).not.toBe(previewUrlB);
+          expect(previewUrlA !== previewUrlB).toBe(true);
           expect(previewOriginA).not.toBe(previewOriginB);
           const bootstrapB = await fetch(previewUrlB, { redirect: "manual" });
           expect(bootstrapB.status).toBe(302);
           expect(bootstrapB.headers.get("location")).toBe("/");
-          expect(bootstrapB.headers.get("set-cookie")).toMatch(
-            /^__Host-ve_preview=/,
-          );
-          expect(bootstrapB.headers.get("set-cookie")).not.toMatch(
-            /;\s*Domain=/i,
-          );
+          expect(
+            /^__Host-ve_preview=/.test(
+              bootstrapB.headers.get("set-cookie") ?? "",
+            ),
+          ).toBe(true);
+          expect(
+            /;\s*Domain=/i.test(bootstrapB.headers.get("set-cookie") ?? ""),
+          ).toBe(false);
           const tokenA = new URL(previewUrlA).pathname.slice(3);
           const crossProject = await fetch(`${previewOriginB}/s/${tokenA}`, {
             redirect: "manual",
           });
           expect(crossProject.status).toBe(404);
-          expect(crossProject.headers.get("set-cookie")).toBeNull();
+          expect(crossProject.headers.get("set-cookie") === null).toBe(true);
           const pageB = await second.browser.open(previewUrlB, initialMarker);
           expect(new URL(pageB.url()).origin).toBe(previewOriginB);
-          expect(new URL(pageB.url()).pathname).toBe("/");
+          expect(new URL(pageB.url()).pathname === "/").toBe(true);
           const cookiesB = await pageB.context().cookies(previewOriginB);
           expect(
-            cookiesB.find((c) => c.name === "__Host-ve_preview"),
+            cookiesB
+              .filter((c) => c.name === "__Host-ve_preview")
+              .map(({ domain, httpOnly, secure }) => ({
+                domain,
+                httpOnly,
+                secure,
+              }))[0],
           ).toMatchObject({
             domain: new URL(previewOriginB).hostname,
             httpOnly: true,

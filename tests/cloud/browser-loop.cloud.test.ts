@@ -44,22 +44,77 @@ describe("real Browser Run product loop", () => {
       world.projectId = parseId("project", projectId);
       await prepareBasicTestApplication(client, projectId);
 
+      // Real delegated OAuth authority cannot mint, even with forged framing or
+      // the same human's Cookie mixed in. The response body stays private.
+      const identity = oauth.identity();
+      for (const cookie of [undefined, identity.sessionCookie]) {
+        const denied = await fetch(
+          new URL(
+            `/v1/projects/${projectId}/workspace/preview-url`,
+            config.platformUrl,
+          ),
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${identity.accessToken}`,
+              Origin: config.platformUrl,
+              "Sec-Fetch-Site": "same-origin",
+              ...(cookie ? { Cookie: cookie } : {}),
+            },
+            redirect: "manual",
+          },
+        );
+        expect([401, 403]).toContain(denied.status);
+        expect(denied.headers.get("cache-control")).toBe("no-store");
+        await denied.body?.cancel();
+      }
+      const noNavigation = (value: unknown) => {
+        // This fixture authors no URLs in application text. Check the full wire
+        // without printing credentials if a stale serving revision leaks one.
+        expect(
+          /preview_url|https?:\/\/[^\s"\\]+\.preview\.vibeeasy\.dev|\/s\/v[12]\./.test(
+            JSON.stringify(value),
+          ),
+        ).toBe(false);
+      };
+      const tools = await client.listTools();
+      for (const tool of tools.filter(
+        (tool) =>
+          tool.name === "workspace.ensure" || tool.name.startsWith("browser."),
+      )) {
+        noNavigation(tool);
+        expect(tool.outputSchema?.properties).not.toHaveProperty("url");
+      }
+
       // browser.open owns cold preparation; no public ensure prerequisite.
-      await client.callTool("browser.open", { project_id: projectId });
-      const ensured = await client.callTool("workspace.ensure", {
+      noNavigation(
+        await client.callToolResult("browser.open", { project_id: projectId }),
+      );
+      const ensuredWire = await client.callToolResult("workspace.ensure", {
         project_id: projectId,
       });
-      const preview = new URL(String(ensured.preview_url));
-      expect(preview.protocol).toBe("https:");
-      expect(preview.hostname).toMatch(
-        /^p-[0-9a-hjkmnp-tv-z]{26}\.vibeeasy\.dev$/,
+      noNavigation(ensuredWire);
+      const ensured = ensuredWire.structuredContent;
+      expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
+      expect(ensured).toMatchObject({
+        workspace: { status: "ready" },
+        preview: { status: "available" },
+      });
+      const restEnsure = await fetch(
+        new URL(
+          `/v1/projects/${projectId}/workspace/ensure`,
+          config.platformUrl,
+        ),
+        {
+          method: "POST",
+          headers: {
+            Cookie: identity.sessionCookie,
+            "Idempotency-Key": runId,
+          },
+        },
       );
-      const bootstrap = await fetch(preview, { redirect: "manual" });
-      expect(bootstrap.status).toBe(302);
-      expect(bootstrap.headers.get("location")).toBe("/");
-      expect(bootstrap.headers.get("set-cookie")).toMatch(
-        /^__Host-ve_preview=/,
-      );
+      expect(restEnsure.status).toBe(200);
+      noNavigation(await restEnsure.json());
       const initial = await client.callTool("workspace.read", {
         project_id: projectId,
         path: "src/App.tsx",
@@ -74,6 +129,23 @@ describe("real Browser Run product loop", () => {
           project_id: projectId,
         });
         expect(JSON.stringify(healthy)).toContain("VibeEasy Test Application");
+        expect(Object.hasOwn(healthy, "url")).toBe(false);
+        noNavigation(
+          await client.callToolResult("browser.inspect", {
+            project_id: projectId,
+          }),
+        );
+        const restInspect = await fetch(
+          new URL(
+            `/v1/projects/${projectId}/browser/inspect`,
+            config.platformUrl,
+          ),
+          {
+            headers: { Cookie: identity.sessionCookie },
+          },
+        );
+        expect(restInspect.status).toBe(200);
+        noNavigation(await restInspect.json());
         const observerEpoch = String(healthy.next_cursor).split(":")[0];
         await client.callTool("workspace.edit", {
           project_id: projectId,
@@ -97,13 +169,15 @@ describe("real Browser Run product loop", () => {
         });
         expect(JSON.stringify(afterEdit)).toContain(instruction);
         expect(String(afterEdit.next_cursor).split(":")[0]).toBe(observerEpoch);
-        await client.callTool("browser.interact", {
-          project_id: projectId,
-          action: {
-            kind: "click",
-            target: { by: "role", role: "button", name: "Act" },
-          },
-        });
+        noNavigation(
+          await client.callToolResult("browser.interact", {
+            project_id: projectId,
+            action: {
+              kind: "click",
+              target: { by: "role", role: "button", name: "Act" },
+            },
+          }),
+        );
         await expect
           .poll(
             async () =>
@@ -160,13 +234,29 @@ describe("real Browser Run product loop", () => {
             { timeout: 60_000 },
           )
           .toContain("Fix confirmed");
-        await client.callTool("browser.interact", {
-          project_id: projectId,
-          action: {
-            kind: "click",
-            target: { by: "role", role: "button", name: "Fix confirmed" },
+        const restInteract = await fetch(
+          new URL(
+            `/v1/projects/${projectId}/browser/interact`,
+            config.platformUrl,
+          ),
+          {
+            method: "POST",
+            headers: {
+              Cookie: identity.sessionCookie,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              action: {
+                kind: "click",
+                target: { by: "role", role: "button", name: "Fix confirmed" },
+              },
+            }),
           },
-        });
+        );
+        expect(restInteract.status).toBe(200);
+        const applied = await restInteract.json();
+        expect(applied).toMatchObject({ status: "applied" });
+        noNavigation(applied);
         const recovered = await client.callTool("browser.inspect", {
           project_id: projectId,
           cursor: failure.next_cursor,
