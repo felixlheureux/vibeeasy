@@ -20,7 +20,7 @@ const dashboardUrl = getEnvironmentConfig("development").dashboardUrl;
 if (config.platformUrl !== getEnvironmentConfig("development").platformUrl)
   throw new Error("PREFLIGHT: creation acceptance targets development only");
 
-describe("dashboard-only Project creation", () => {
+describe("human dashboard Project creation", () => {
   it("creates the four starter policies atomically, inspects response loss and hands existing Projects to MCP", async () => {
     const observer = new ProductionReleaseFixture(config);
     const database = new OptionalDatabaseFixture(observer);
@@ -54,13 +54,14 @@ describe("dashboard-only Project creation", () => {
         );
         const client = world.client;
         const names = (await client.listTools()).map((tool) => tool.name);
-        expect(names).not.toContain("projects.create");
+        expect(names).toContain("projects.create");
+        expect(names).toContain("projects.catalog");
         expect(names).toContain("projects.database.enable");
         expect((await client.callTool("projects.list", {})).projects).toEqual(
           [],
         );
         expect(client.instructions()).toContain(
-          "zero matches directs user to create a Project in the VibeEasy dashboard",
+          "Connection, brainstorming and continuation never authorize creation/reopen",
         );
 
         const page = await world.browser.newPage();
@@ -70,11 +71,12 @@ describe("dashboard-only Project creation", () => {
         await page.getByLabel("Password").fill(oauth.password);
         await page.getByLabel("Password").press("Enter");
         await browserExpect(
-          page.getByRole("heading", { name: "Welcome to VibeEasy" }),
+          page.getByRole("heading", { name: "Create your first Project" }),
         ).toBeVisible();
         await browserExpect(
-          page.getByRole("link", { name: "New Project", exact: true }),
-        ).toHaveAttribute("href", "/projects/new");
+          page.getByRole("heading", { name: "Choose a starter" }),
+        ).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe("/projects/new");
         expect(await page.locator("main").innerText()).not.toMatch(
           /assistant creates|ask.*assistant.*create/i,
         );
@@ -85,6 +87,11 @@ describe("dashboard-only Project creation", () => {
         const catalog = ProjectCreationCatalogSchema.parse(
           await catalogResponse.json(),
         );
+        expect(
+          ProjectCreationCatalogSchema.parse(
+            await client.callTool("projects.catalog", {}),
+          ),
+        ).toEqual(catalog);
         expect(catalog.templates.map((entry) => entry.key).sort()).toEqual([
           "app",
           "basic",
@@ -180,10 +187,13 @@ describe("dashboard-only Project creation", () => {
             page.getByRole("heading", { name: "Capabilities and summary" }),
           ).toBeFocused();
           const checkbox = page.getByRole("checkbox");
-          await browserExpect(checkbox).toHaveCount(1);
           if (key === "app") {
-            await browserExpect(checkbox).toBeChecked();
-            await browserExpect(checkbox).toBeDisabled();
+            await browserExpect(checkbox).toHaveCount(0);
+            await browserExpect(
+              page.getByText("Database — included and required", {
+                exact: true,
+              }),
+            ).toBeVisible();
             await browserExpect(
               page.getByText("Accounts included — required", { exact: true }),
             ).toBeVisible();
@@ -191,6 +201,7 @@ describe("dashboard-only Project creation", () => {
               page.getByText(/Public signup starts open/),
             ).toBeVisible();
           } else {
+            await browserExpect(checkbox).toHaveCount(1);
             await browserExpect(checkbox).not.toBeChecked();
             if (enabled) {
               await checkbox.focus();
@@ -234,8 +245,8 @@ describe("dashboard-only Project creation", () => {
             await browserExpect(checkbox).toBeChecked();
           } else {
             await browserExpect(
-              page.getByRole("heading", { name: "Project created" }),
-            ).toBeFocused();
+              page.getByText("Project created. Continue with your assistant."),
+            ).toBeVisible();
             await page
               .context()
               .grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -244,7 +255,7 @@ describe("dashboard-only Project creation", () => {
               .focus();
             await page.keyboard.press("Enter");
             await browserExpect(
-              page.getByText("Copied. Paste it in your assistant."),
+              page.getByText("Copied—paste it into your assistant."),
             ).toBeVisible();
             const prompt = await page.evaluate(() =>
               navigator.clipboard.readText(),
@@ -257,6 +268,7 @@ describe("dashboard-only Project creation", () => {
           expect(inputBodies.length).toBe(before + 1);
           expect(inputBodies.at(-1)).toEqual({
             name,
+            description: "A shared reading list",
             template: key,
             database_enabled: enabled,
           });
@@ -266,6 +278,7 @@ describe("dashboard-only Project creation", () => {
           if (!project) throw new Error("PRODUCT: created Project missing");
           expect(project.databaseEnabled).toBe(enabled);
           expect(project.accountsEnabled).toBe(key === "app");
+          expect(project.description).toBe("A shared reading list");
           expect(project.currentDevelopmentCheckpointId).toBeNull();
           expect(project.desiredDeploymentId).toBeNull();
           expect(project.activeDeploymentId).toBeNull();
@@ -279,16 +292,16 @@ describe("dashboard-only Project creation", () => {
           expect(version?.templateKey).toBe(key);
           await noEffects(project.id);
           if (!loseResponse) {
-            expect(new URL(page.url()).searchParams.get("project_id")).toBe(
-              formatProjectId(project.id),
+            expect(new URL(page.url()).pathname).toBe(
+              `/projects/${formatProjectId(project.id)}`,
             );
             expect(new URL(page.url()).search).not.toContain("idea");
             await page.reload();
             await browserExpect(
-              page.getByText(/Ask me what I want to build/),
+              page.getByText(/A shared reading list/),
             ).toBeVisible();
             await browserExpect(
-              page.getByText(/A shared reading list/),
+              page.getByText("Project created. Continue with your assistant."),
             ).toHaveCount(0);
           }
           expect(inputBodies.length).toBe(before + 1);

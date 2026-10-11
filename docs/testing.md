@@ -1792,3 +1792,16 @@ immutable version and restricted/unknown policy/lock-race proof. The scripted AX
 new-game fixture separates read-only brainstorm from catalog-guided explicit creation
 and lost-result inspection. It proves contract decisions, not model inference of
 consent or a hosted host. Task 406 owns integrated hosted acceptance.
+
+Task 406's `agent-project-creation.cloud.test.ts` exercises the actual development
+OAuth MCP boundary: catalog content, concurrent natural-intent convergence,
+lost-response search/replay, all included starter policies, archived quota,
+strict fake-payment rejection and metadata-only Database enablement. Only the
+selected Project starts compute; ordinary human dashboard Working and HMR then
+verify its source edits, without checkpoint or production release. A fresh SDK
+session continues through explicit identity. Exact newly admitted identity-owned
+rows recover cleanup ownership after lost responses. The retained dashboard
+four-starter journey also compares the same MCP and human catalog. Excluded and
+unknown policy remain real PostgreSQL/resolver/modern-and-legacy transport proof;
+no deployed paid tier or cloud policy override exists. Scripted SDK/AX evidence
+is distinct from named external assistant-host or inference-model acceptance.
