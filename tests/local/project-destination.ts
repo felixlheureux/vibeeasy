@@ -49,7 +49,8 @@ export async function reviewProjectDestination(
     page.getByRole("link", { name: "Open Project", exact: true }),
   ).toHaveCount(0);
   await expect(page.getByText(/Synthetic private idea/)).toBeVisible();
-  expect(bodies.join()).not.toContain(idea);
+  expect(project.description).toBe(idea);
+  expect(JSON.parse(bodies[0] ?? "{}").description).toBe(idea);
   expect(
     await page.evaluate(() => JSON.stringify(history.state)),
   ).not.toContain(idea);
@@ -91,11 +92,14 @@ export async function reviewProjectDestination(
   await expect(page.getByText(/Synthetic private idea/)).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Copy prompt" })).toBeVisible();
-  await expect(page.getByText(/Synthetic private idea/)).toHaveCount(0);
+  await expect(page.getByText(/Synthetic private idea/)).toBeVisible();
   await expect(
     page.getByText("Project created. Continue with your assistant."),
   ).toHaveCount(0);
-  await expect(page.getByText(/Ask me what I want to build/)).toBeVisible();
+  await page.getByRole("button", { name: "Copy prompt" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    JSON.stringify(idea),
+  );
   await page.goto(`${origin}/projects/new?project_id=${project.id}`);
   await expect(page).toHaveURL(path);
   await expect(

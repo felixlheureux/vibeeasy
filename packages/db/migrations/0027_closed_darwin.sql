@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "description" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_description_length_check" CHECK (char_length("projects"."description") <= 2000);

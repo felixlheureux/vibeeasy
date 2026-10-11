@@ -9,12 +9,14 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   asProjectId,
   ControlPanelCreateProjectInputSchema,
+  MAX_PROJECT_DESCRIPTION_LENGTH,
   type ProjectCreationTemplateKey,
+  ProjectDescriptionSchema,
   ProjectNameSchema,
   type ProjectResource,
 } from "@vibeeasy/contracts";
 import { useEffect, useRef, useState } from "react";
-import { z } from "zod";
+import type { z } from "zod";
 import { panelVariants, SectionHeader } from "@/components/shell/content";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -44,11 +46,9 @@ import { creationCatalogQuery } from "./queries";
 
 const creationWidth = "mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 lg:px-6";
 
-// Client-only handoff context; never passed to a mutation, cache, URL or storage.
-const IDEA_LIMIT = 2000;
-const ideaSchema = z
-  .string()
-  .max(IDEA_LIMIT, "Keep your idea to 2,000 characters or fewer.");
+// Form input becomes the durable Project description on confirmed creation.
+const IDEA_LIMIT = MAX_PROJECT_DESCRIPTION_LENGTH;
+const ideaSchema = ProjectDescriptionSchema;
 const formSchema = ControlPanelCreateProjectInputSchema.extend({
   idea: ideaSchema,
 });
@@ -154,9 +154,10 @@ export function NewProjectPage({
       controller.current = request;
       setFeedback(null);
       try {
-        // Explicit selection excludes all UI-only fields, including idea and roadmap copy.
+        // Explicitly map the Form idea to the canonical Project description.
         const input = ControlPanelCreateProjectInputSchema.parse({
           name: value.name,
+          description: value.idea,
           template: value.template,
           database_enabled: value.database_enabled,
         });
@@ -172,7 +173,6 @@ export function NewProjectPage({
         setCreated({ id: result.id, name: result.name });
         handoff.publish({
           projectId: asProjectId(result.id),
-          idea: value.idea,
         });
         form.resetField("idea");
         // The mutation is committed. Navigation must never re-enter create recovery.
@@ -490,8 +490,8 @@ export function NewProjectPage({
                               aria-describedby="idea-help idea-error"
                             />
                             <FieldDescription id="idea-help">
-                              Stays in this browser flow and is copied for your
-                              agent; it is not saved to your Project.
+                              Saved to your Project and included in the prompt
+                              you copy for your agent.
                             </FieldDescription>
                             <FieldError
                               id="idea-error"

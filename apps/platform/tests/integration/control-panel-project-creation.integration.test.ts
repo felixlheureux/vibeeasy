@@ -1,5 +1,9 @@
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
-import { newUuidV7, parseProjectId } from "@vibeeasy/contracts";
+import {
+  MAX_PROJECT_CREATION_REQUEST_BYTES,
+  newUuidV7,
+  parseProjectId,
+} from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
@@ -134,7 +138,9 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
       { name: "Invalid", template: "basic" },
       { ...input("Invalid"), database_enabled: "true" },
       { ...input("Invalid"), template: "starter" },
-      { ...input("Invalid"), idea: "local only" },
+      { ...input("Invalid"), idea: "use description" },
+      { ...input("Invalid"), description: "a".repeat(2001) },
+      { ...input("Invalid"), description: 42 },
       { ...input("Invalid"), accounts_enabled: true },
       { ...input("Invalid"), idempotency_key: "forbidden" },
       { ...input("Invalid"), workspace_id: workspaceId },
@@ -150,8 +156,12 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
         .status,
     ).toBe(400);
     expect(
-      (await create({ ...input("Oversized"), padding: "a".repeat(4096) }))
-        .status,
+      (
+        await create({
+          ...input("Oversized"),
+          padding: "a".repeat(MAX_PROJECT_CREATION_REQUEST_BYTES + 1),
+        })
+      ).status,
     ).toBe(400);
   });
 
@@ -170,7 +180,7 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
             new TextEncoder().encode(
               JSON.stringify({
                 ...input("Stream bound"),
-                padding: "a".repeat(4096),
+                padding: "a".repeat(MAX_PROJECT_CREATION_REQUEST_BYTES + 1),
               }),
             ),
           );
@@ -185,6 +195,55 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
         where: eq(schema.projects.slug, "stream-bound"),
       }),
     ).toBeUndefined();
+  });
+
+  it("persists bounded multiline descriptions and returns them through authorized reads", async () => {
+    // Worst-case JSON escaping proves the byte ceiling admits the full text bound.
+    const description = "\u0001".repeat(2000);
+    const response = await create({
+      ...input("Saved description"),
+      description,
+    });
+    expect(response.status).toBe(201);
+    const project = await response.json();
+    expect(project.description).toBe(description);
+    const service = new ProjectsService(db);
+    expect((await service.get(actor, project.id)).description).toBe(
+      description,
+    );
+    await expect(
+      service.get({ userId: newUuidV7() }, project.id),
+    ).rejects.toMatchObject({ code: "workspace.not_found" });
+    expect(
+      (await service.search(actor, { query: "Saved description" })).projects[0]
+        ?.description,
+    ).toBe(description);
+    expect(
+      (await create({ ...input("Saved description"), description })).status,
+    ).toBe(201);
+    expect(
+      (
+        await create({
+          ...input("Saved description"),
+          description: "different",
+        })
+      ).status,
+    ).toBe(409);
+    expect((await service.get(actor, project.id)).description).toBe(
+      description,
+    );
+    const [row] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, parseProjectId(project.id)));
+    expect(row?.description).toBe(description);
+    await expect(
+      db
+        .update(schema.projects)
+        .set({ description: "x".repeat(2001) })
+        .where(eq(schema.projects.id, parseProjectId(project.id))),
+    ).rejects.toThrow();
+    expect(provider).not.toHaveBeenCalled();
   });
 
   it("rechecks revoked membership after waiting for admission, before insertion", async () => {
@@ -245,6 +304,7 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
         expect(response.headers.get("Cache-Control")).toBe("no-store");
         const project = await response.json();
         expect(project.database_enabled).toBe(enabled);
+        expect(project.description).toBeNull();
         const row = await db.query.projects.findFirst({
           where: eq(schema.projects.id, parseProjectId(project.id)),
         });
@@ -289,7 +349,10 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
           Cookie: "valid",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(input("Lost dashboard response")),
+        body: JSON.stringify({
+          ...input("Lost dashboard response"),
+          description: "Saved despite response loss\nContinue building",
+        }),
       });
     const lost = await handleControlPanel(request(), runtime);
     expect((await lost.json()).retry).toBe("inspect_first");
@@ -298,12 +361,18 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
       query: "Lost dashboard response",
     });
     expect(found.projects).toHaveLength(1);
+    expect(found.projects[0]?.description).toBe(
+      "Saved despite response loss\nContinue building",
+    );
     const replays = await Promise.all([
       handleControlPanel(request(), runtime),
       handleControlPanel(request(), runtime),
     ]);
     for (const response of replays)
-      expect((await response.json()).id).toBe(found.projects[0]?.id);
+      expect(await response.json()).toMatchObject({
+        id: found.projects[0]?.id,
+        description: "Saved despite response loss\nContinue building",
+      });
     expect(
       (await service.search(actor, { query: "Lost dashboard response" }))
         .projects,

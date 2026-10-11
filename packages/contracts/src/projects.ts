@@ -21,6 +21,19 @@ export const ProjectNameSchema = z
   .min(2, "Project name must be at least 2 characters")
   .max(80, "Project name must be at most 80 characters");
 
+// Public text bound shared by creation, resources and the dashboard Form.
+export const MAX_PROJECT_DESCRIPTION_LENGTH = 2000;
+export const ProjectDescriptionSchema = z
+  .string()
+  .max(
+    MAX_PROJECT_DESCRIPTION_LENGTH,
+    "Keep your idea to 2,000 characters or fewer.",
+  )
+  .refine(
+    (value) => !value.includes("\u0000"),
+    "Project description cannot contain a null character.",
+  );
+
 export const ProjectDevelopmentStateSchema = z.enum([
   "not_started",
   "started",
@@ -32,6 +45,7 @@ export const ProjectResourceSchema = z.object({
   object: z.literal("project"),
   name: z.string(),
   slug: z.string(),
+  description: ProjectDescriptionSchema.nullable().optional(),
   database_enabled: z.boolean(),
   // Older servers omit history; absence must never claim a newly created Project.
   development_state: ProjectDevelopmentStateSchema.default("unknown"),

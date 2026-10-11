@@ -35,11 +35,15 @@ const project = {
   updated_at: "2026-10-09T00:00:00Z",
   last_activity_at: "2026-10-09T00:00:00Z",
 };
+let savedDescription: string | null = null;
+const persistedProject = () => ({ ...project, description: savedDescription });
 const server = setupServer(
   http.get("/api/identity", () =>
     HttpResponse.json({ authenticated: true, accountScope: "a".repeat(64) }),
   ),
-  http.get(`/api/projects/${project.id}`, () => HttpResponse.json(project)),
+  http.get(`/api/projects/${project.id}`, () =>
+    HttpResponse.json(persistedProject()),
+  ),
   http.get("/api/projects/:id/workspace", () =>
     HttpResponse.json({ workspace: { status: "cold" } }),
   ),
@@ -58,6 +62,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   server.resetHandlers();
+  savedDescription = null;
   window.history.replaceState({}, "", "/");
 });
 afterAll(() => server.close());
@@ -117,7 +122,7 @@ it("offers catalog error recovery and never treats failure as an empty catalog",
   await screen.findByRole("radio", { name: "App", exact: true });
 });
 
-it("rejects an invalid name without a request, then sends once by Enter without idea or locked capabilities", async () => {
+it("rejects an invalid name without a request, then sends once by Enter with description and without locked capabilities", async () => {
   let calls = 0;
   let release: () => void = () => {};
   server.use(
@@ -126,12 +131,13 @@ it("rejects an invalid name without a request, then sends once by Enter without 
       expect(await request.json()).toEqual({
         name: "My Project",
         template: "app",
+        description: "Private idea for my assistant",
         database_enabled: true,
       });
       await new Promise<void>((resolve) => {
         release = resolve;
       });
-      return HttpResponse.json(project, { status: 201 });
+      return HttpResponse.json(persistedProject(), { status: 201 });
     }),
   );
   open();
@@ -170,7 +176,7 @@ it.each(["Basic", "Website", "Game"])(
     server.use(
       http.post("/api/projects", async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json(project);
+        return HttpResponse.json(persistedProject());
       }),
     );
     open();
@@ -189,6 +195,7 @@ it.each(["Basic", "Website", "Game"])(
     expect(body).toEqual({
       name: "My Project",
       template: starter.toLowerCase(),
+      description: "",
       database_enabled: true,
     });
   },
@@ -234,7 +241,10 @@ it("blocks replay after response loss and only permits explicit retry after comp
     reads = 0;
   let inspectionFails = true;
   server.use(
-    http.post("/api/projects", () => {
+    http.post("/api/projects", async ({ request }) => {
+      savedDescription =
+        ((await request.json()) as { description?: string }).description ??
+        null;
       writes++;
       return HttpResponse.error();
     }),
@@ -280,7 +290,10 @@ it.each([false, true])(
   async (more) => {
     let writes = 0;
     server.use(
-      http.post("/api/projects", () => {
+      http.post("/api/projects", async ({ request }) => {
+        savedDescription =
+          ((await request.json()) as { description?: string }).description ??
+          null;
         writes++;
         return HttpResponse.error();
       }),
@@ -334,6 +347,7 @@ it("submits a source-only Project when optional Database stays off", async () =>
   expect(body).toEqual({
     name: "My Project",
     template: "basic",
+    description: "",
     database_enabled: false,
   });
 });
@@ -381,7 +395,7 @@ it("discards transient values and a late success after route teardown", async ()
       await new Promise<void>((resolve) => {
         release = resolve;
       });
-      return HttpResponse.json(project);
+      return HttpResponse.json(persistedProject());
     }),
   );
   open();
@@ -430,18 +444,23 @@ it("rechecks identity when the catalog discovers an expired human session", asyn
   expect(screen.queryByRole("radio")).toBeNull();
 });
 
-it("hands off exact transient idea, accessible copy feedback and navigation; refresh uses durable identity only", async () => {
+it("copies the saved description with accessible feedback before and after refresh", async () => {
   const user = userEvent.setup();
   const clipboard = vi
     .spyOn(navigator.clipboard, "writeText")
     .mockRejectedValueOnce(new Error("denied"));
   let writes = 0;
   server.use(
-    http.post("/api/projects", () => {
+    http.post("/api/projects", async ({ request }) => {
+      savedDescription =
+        ((await request.json()) as { description?: string }).description ??
+        null;
       writes++;
-      return HttpResponse.json(project);
+      return HttpResponse.json(persistedProject());
     }),
-    http.get(`/api/projects/${project.id}`, () => HttpResponse.json(project)),
+    http.get(`/api/projects/${project.id}`, () =>
+      HttpResponse.json(persistedProject()),
+    ),
   );
   open();
   await choose("App", "My Project", "<script>raw idea</script>");
@@ -478,11 +497,9 @@ it("hands off exact transient idea, accessible copy feedback and navigation; ref
   expect(
     screen.queryByText("Project created. Continue with your assistant."),
   ).toBeNull();
-  expect(screen.queryByText(/raw idea/)).toBeNull();
+  expect(screen.getByText(/raw idea/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Copy prompt" }));
-  expect(clipboard).toHaveBeenLastCalledWith(
-    buildProjectPrompt({ name: project.name, projectId: project.id }),
-  );
+  expect(clipboard).toHaveBeenLastCalledWith(exact);
   expect(writes).toBe(1);
   expect(window.localStorage.length).toBe(0);
   expect(window.sessionStorage.length).toBe(0);
@@ -491,9 +508,12 @@ it("hands off exact transient idea, accessible copy feedback and navigation; ref
 it("keeps multiline Enter native and preserves values through review Edit actions", async () => {
   let writes = 0;
   server.use(
-    http.post("/api/projects", () => {
+    http.post("/api/projects", async ({ request }) => {
+      savedDescription =
+        ((await request.json()) as { description?: string }).description ??
+        null;
       writes++;
-      return HttpResponse.json(project);
+      return HttpResponse.json(persistedProject());
     }),
   );
   open();
@@ -572,9 +592,12 @@ it.each(["removed", "required"])(
             ),
         });
       }),
-      http.post("/api/projects", () => {
+      http.post("/api/projects", async ({ request }) => {
+        savedDescription =
+          ((await request.json()) as { description?: string }).description ??
+          null;
         writes++;
-        return HttpResponse.json(project);
+        return HttpResponse.json(persistedProject());
       }),
     );
     const client = new QueryClient({
@@ -649,9 +672,12 @@ it.each(["removed", "required"])(
 it("rejects an over-limit idea before review and sends no creation request", async () => {
   let writes = 0;
   server.use(
-    http.post("/api/projects", () => {
+    http.post("/api/projects", async ({ request }) => {
+      savedDescription =
+        ((await request.json()) as { description?: string }).description ??
+        null;
       writes++;
-      return HttpResponse.json(project);
+      return HttpResponse.json(persistedProject());
     }),
   );
   open();
@@ -693,9 +719,12 @@ it.each(["rejected", "cancelled"])(
   async (failure) => {
     let writes = 0;
     server.use(
-      http.post("/api/projects", () => {
+      http.post("/api/projects", async ({ request }) => {
+        savedDescription =
+          ((await request.json()) as { description?: string }).description ??
+          null;
         writes++;
-        return HttpResponse.json(project);
+        return HttpResponse.json(persistedProject());
       }),
     );
     const { router, client } = openScoped();
@@ -724,12 +753,15 @@ it.each(["rejected", "cancelled"])(
   },
 );
 
-it("preserves idempotent StrictMode reads through Project revalidation and tabs, then clears on exit", async () => {
+it("preserves the saved description through StrictMode revalidation, tabs and returning from Guide", async () => {
   let writes = 0;
   server.use(
-    http.post("/api/projects", () => {
+    http.post("/api/projects", async ({ request }) => {
+      savedDescription =
+        ((await request.json()) as { description?: string }).description ??
+        null;
       writes++;
-      return HttpResponse.json(project);
+      return HttpResponse.json(persistedProject());
     }),
     http.get(`/api/projects/${project.id}/production`, () =>
       HttpResponse.json({ current: null, desired: null, latest: null }),
@@ -760,7 +792,7 @@ it("preserves idempotent StrictMode reads through Project revalidation and tabs,
         .getAll()
         .map((query) => query.state.data),
     ),
-  ).not.toContain(idea);
+  ).toContain(idea);
   expect(
     JSON.stringify(
       client
@@ -768,7 +800,7 @@ it("preserves idempotent StrictMode reads through Project revalidation and tabs,
         .getAll()
         .map((mutation) => mutation.state.variables),
     ),
-  ).not.toContain(idea);
+  ).toContain(idea);
   expect(JSON.stringify(router.state.location)).not.toContain(idea);
   await act(async () => {
     await router.navigate({ to: "/guide" });
@@ -782,7 +814,7 @@ it("preserves idempotent StrictMode reads through Project revalidation and tabs,
     });
   });
   await screen.findByRole("button", { name: "Copy prompt" });
-  expect(screen.queryByText(new RegExp(idea))).toBeNull();
+  expect(screen.getByText(new RegExp(idea))).toBeTruthy();
   expect(
     screen.queryByText("Project created. Continue with your assistant."),
   ).toBeNull();
@@ -804,7 +836,7 @@ it("discards a delayed old-account success before cache or destination publicati
       await new Promise<void>((resolve) => {
         release = resolve;
       });
-      return HttpResponse.json(project);
+      return HttpResponse.json(persistedProject());
     }),
   );
   const { router, client } = openScoped();
@@ -837,9 +869,12 @@ it.each(["authorized", "forbidden", "malformed"])(
     let writes = 0,
       reads = 0;
     server.use(
-      http.post("/api/projects", () => {
+      http.post("/api/projects", async ({ request }) => {
+        savedDescription =
+          ((await request.json()) as { description?: string }).description ??
+          null;
         writes++;
-        return HttpResponse.json(project);
+        return HttpResponse.json(persistedProject());
       }),
       http.get(`/api/projects/${project.id}`, () => {
         reads++;
@@ -877,7 +912,17 @@ it.each(["Project", "account"])(
       http.get("/api/identity", () =>
         HttpResponse.json({ authenticated: true, accountScope }),
       ),
-      http.post("/api/projects", () => HttpResponse.json(project)),
+      http.post("/api/projects", async ({ request }) => {
+        savedDescription =
+          ((await request.json()) as { description?: string }).description ??
+          null;
+        return HttpResponse.json(persistedProject());
+      }),
+      http.get(`/api/projects/${project.id}`, () =>
+        HttpResponse.json(
+          accountScope === "a".repeat(64) ? persistedProject() : project,
+        ),
+      ),
       http.get(`/api/projects/${otherId}`, () =>
         HttpResponse.json({ ...project, id: otherId, name: "Another Project" }),
       ),
@@ -912,11 +957,18 @@ it.each(["Project", "account"])(
           await client.invalidateQueries({ queryKey: queryKeys.identity() });
         });
         await screen.findByRole("button", { name: "Copy prompt" });
-        expect(screen.queryByText(/Never carry between identities/)).toBeNull();
+        if (next === "b".repeat(64))
+          expect(
+            screen.queryByText(/Never carry between identities/),
+          ).toBeNull();
+        else
+          expect(
+            await screen.findByText(/Never carry between identities/),
+          ).toBeTruthy();
       }
     }
     await screen.findByRole("button", { name: "Copy prompt" });
-    expect(screen.queryByText(/Never carry between identities/)).toBeNull();
+    expect(screen.getByText(/Never carry between identities/)).toBeTruthy();
     expect(
       screen.queryByText("Project created. Continue with your assistant."),
     ).toBeNull();

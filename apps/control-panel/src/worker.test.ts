@@ -1,4 +1,8 @@
-import { MAX_SIGN_IN_REQUEST_BYTES, newId } from "@vibeeasy/contracts";
+import {
+  MAX_PROJECT_CREATION_REQUEST_BYTES,
+  MAX_SIGN_IN_REQUEST_BYTES,
+  newId,
+} from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { handleControlPanel } from "./worker.js";
 
@@ -895,7 +899,7 @@ describe("dashboard Project creation BFF", () => {
       { ...input, accounts_enabled: true },
       { ...input, database_enabled: "false" },
       "{broken",
-      "a".repeat(4096),
+      "a".repeat(MAX_PROJECT_CREATION_REQUEST_BYTES + 1),
     ])
       expect((await handleControlPanel(creation(body), env)).status).toBe(400);
     expect(
@@ -926,7 +930,10 @@ describe("dashboard Project creation BFF", () => {
         start(controller) {
           controller.enqueue(
             new TextEncoder().encode(
-              JSON.stringify({ ...input, padding: "a".repeat(4096) }),
+              JSON.stringify({
+                ...input,
+                padding: "a".repeat(MAX_PROJECT_CREATION_REQUEST_BYTES + 1),
+              }),
             ),
           );
           controller.close();

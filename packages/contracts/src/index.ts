@@ -151,6 +151,8 @@ export {
   InspectProjectInputSchema,
   type ListProjectsInput,
   ListProjectsInputSchema,
+  MAX_PROJECT_DESCRIPTION_LENGTH,
+  ProjectDescriptionSchema,
   ProjectDevelopmentStateSchema,
   ProjectIdSchema,
   ProjectNameSchema,

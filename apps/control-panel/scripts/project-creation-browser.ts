@@ -55,6 +55,7 @@ export async function reviewProjectCreation(
       const input = request.postDataJSON();
       expect(Object.keys(input).sort()).toEqual([
         "database_enabled",
+        "description",
         "name",
         "template",
       ]);
@@ -70,6 +71,7 @@ export async function reviewProjectCreation(
         json: {
           ...project,
           name: input.name,
+          description: input.description,
           database_enabled: input.database_enabled,
         },
       });

@@ -174,12 +174,15 @@ and Game default database off, permit initial opt-in and include no Accounts.
 Accounts truth always copies immutable `accounts_enabled`, with no creation toggle.
 Dashboard creation uses cookie-session-only `POST /v1/control-panel/projects`
 through the exact same-origin dashboard `POST /api/projects` BFF mapping. Its strict
-shared input contains only name, required starter and required initial database
-selection. Platform rejects Authorization, including mixed cookie/bearer requests;
+shared input contains name, optional bounded description, required starter and required
+initial database selection. Platform rejects Authorization, including mixed cookie/bearer requests;
 the BFF forwards only the cookie and validated bounded JSON, discarding Authorization.
 Both mutation boundaries require their own origin and reject cross-site/same-site
 fetch metadata. Workspace resolution and membership locking, source/policy selection,
 quota and Project admission share one PostgreSQL transaction in `ProjectsService`.
+The description is persisted in that transaction and projected through authorized
+Project reads for the dashboard prompt. It is user context, never authorization.
+Natural replay preserves it; a different description conflicts rather than replacing it.
 Lost responses require list/search/name inspection; natural intent replay converges
 without caller idempotency controls. General REST has no creation handler and MCP has no creation tool; OAuth/bearer delegation cannot create Projects. Agents discover/select existing Projects after human dashboard creation.
 Creation commits capability state with Project admission and causes no runtime or

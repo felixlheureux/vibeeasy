@@ -137,8 +137,8 @@ Authorization and caller identity/idempotency headers are discarded. Response
 headers are limited to content type and BFF no-store/security headers; Platform
 independently verifies the session and owns atomic initial capability admission.
 A lost response is `inspect_first`: discover the existing Project by list/search/name
-before retrying. Optional idea text stays browser-local and is rejected by this
-contract. `GET /api/project-creation` maps exactly to the session-only catalog, forwarding
+before retrying. Optional description text is validated by the shared contract and
+persisted atomically with Project admission. `GET /api/project-creation` maps exactly to the session-only catalog, forwarding
 only Accept and the human session cookie with no-store responses.
 
 `/projects/new` is a dedicated three-step Starter → Name/idea → Review flow.
@@ -157,8 +157,9 @@ TanStack Query owns the scoped server catalog and creation mutation; TanStack Fo
 owns editable choices and shared name validation. Only catalog-selectable starters
 render. Database defaults/required locking come from the selected catalog entry;
 Accounts and Coming later entries are read-only copy, never request fields. App
-signup is application-owned and starts open. The optional idea is bounded local
-Form state, excluded from mutation variables, transport, storage, URLs and reporting.
+signup is application-owned and starts open. The optional idea is bounded Form state mapped to the canonical Project description
+in the creation command. PostgreSQL owns the saved text; authorized Project Query
+data exposes it. Browser storage, URLs and reporting never contain it.
 Pending creation blocks duplicate submission; safe errors preserve choices. Unknown
 acknowledgements lock creation until explicit authoritative name search. A complete
 empty search permits an explicit retry; a match offers inspection of the existing
@@ -171,15 +172,15 @@ extra Open Project click. Post-commit routing failures offer a typed link to the
 known Project and never unlock another create request.
 One typed builder owns destination and compatible Guide/start copy. A small React
 provider beneath verified, account-keyed SessionView and above sibling routes holds
-at most one canonical Project ID/idea record; Query owns all product data. Committed
-Router matches own its contiguous same-Project lifetime, including tabs, theme
-changes and revalidation. Unrelated navigation, account/logout teardown, explicit
-clear or document reload discard it. Reads are idempotent under StrictMode. No idea
-enters Query/mutation data, history state, URLs, storage, telemetry or the backend.
-Refresh/deep links use authorized identity and a generic prompt, with no invented
-success announcement. Legacy `/projects/new?project_id=…` validates the canonical ID,
-reads the authorized Project and redirects with replacement; malformed/forbidden
-selectors remain safe errors and never reopen creation or recover private text.
+only the canonical Project ID for a temporary creation acknowledgement. Query owns
+all product data, including the saved description. Committed Router matches own
+the acknowledgement's contiguous same-Project lifetime; unrelated navigation,
+account/logout teardown, explicit clear or document reload discard it. Reads are
+idempotent under StrictMode. Refresh/deep links use authorized identity and saved
+description, or a generic prompt when absent, without an invented success announcement.
+Legacy `/projects/new?project_id=…` validates the canonical ID, reads the authorized
+Project and redirects with replacement; malformed/forbidden selectors remain safe
+errors and never reopen creation.
 
 ## Guide and assistant setup
 
@@ -205,9 +206,9 @@ provider's connection instructions, and an always-available exact Project prompt
 The same choices/instructions power Guide. Already connected hides explanations
 and focuses the prompt; Show connection steps reopens them. Neither records
 connection or development truth. Public Project ID and JSON-escaped name identify
-the existing Project; optional JSON-escaped idea is explicitly user context, never
-authorization. Generic Guide recipes remain name-based. The scoped memory handoff
-is the only idea owner. Account/Project keys reset local selection and pending
+the existing Project; optional JSON-escaped description is explicitly user context, never
+authorization. Generic Guide recipes remain name-based. PostgreSQL and the authorized
+Project Query own the description. Account/Project keys reset local selection and pending
 copy feedback; prompt changes reset prompt feedback. Copy failure leaves readable,
 selectable text and an announced manual fallback. No provider probe or runtime
 mutation runs from setup. Official external links are fixed URLs with safe new-tab

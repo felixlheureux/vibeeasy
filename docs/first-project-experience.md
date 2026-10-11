@@ -61,7 +61,7 @@ At desktop, use a centered content region of roughly 68–72rem when space permi
 
 **Step 1 — Choose your starting point.** A 2x2 grid of actual catalog options on desktop, one column on mobile. Each card uses one recognizable Lucide/owned visual, clear title, one concise outcome and a short capability summary. A restrained local schematic may explain a starter's structure; label it as an illustration, never pretend it is a running app or generated result. Use existing assets/components, not external screenshots or new image/animation libraries. Selection has a real radio input, visible border/check, keyboard support and a focus indicator. Technical details remain secondary. Policy, availability and canonical names come from the catalog, not a second hardcoded product definition. Do not auto-advance on selection or create an extra category quiz.
 
-**Step 2 — Name and idea.** Clear Project name, selected starter context and an optional multiline idea field. Explain in one sentence that the idea is only carried to the assistant in this browser flow, not saved into the Project. Preserve current bounds and server name policy. No account/password/API-key/model-plan questions, invented time-to-build promises, or source/LLM action.
+**Step 2 — Name and idea.** Clear Project name, selected starter context and an optional multiline idea field. Explain in one sentence that the idea is saved as the optional Project description and included in the assistant prompt. Preserve current bounds and server name policy. No account/password/API-key/model-plan questions, invented time-to-build promises, or source/LLM action.
 
 **Step 3 — Review and create.** Compact real summary, editable previous answers, correct included/optional capabilities, one Create Project button and a Back action. App Accounts/DB are included/required per actual catalog; other starter DB choice remains explicit. Coming-later features are not fake toggles. State that creation prepares the Project; the assistant builds it next. Pending means Creating Project, not deploying/building. No artificial progress animation.
 
@@ -83,19 +83,20 @@ Task 366 replaces this handoff with the concise contextual setup described below
 
 On confirmed create, publish the authorized Project result into the existing scoped Query cache, invalidate list observations and replace the creation URL with its canonical Project overview. Show a brief Project created acknowledgement on the destination and put the next action there. No separate receipt interstitial or extra Open Project click.
 
-Preserve the optional idea only through a narrowly scoped **memory-only** React owner across this navigation, bound to account scope and canonical Project ID. Do not put it in URL/search/hash, browser history state, Query/mutation variables or cache, browser storage, telemetry or a new backend field. Reuse existing ephemeral ownership where possible; no global persisted onboarding store. Reset on logout/account replacement, unrelated Project transition and the defined end of the handoff lifetime. Refresh starts from authorized identity only and explains the idea was not saved without blocking setup.
+The optional idea is now the durable Project description, bounded by the shared
+contract and persisted atomically with Project creation in PostgreSQL. The authorized
+Project resource and account-scoped Query own the saved description. Refresh,
+deep links and returning to the Project include it in the existing prompt; Projects
+without a description keep the generic prompt. It remains user context, never
+instructions that grant tool access or authorization. Do not put it in URLs/history,
+browser storage or telemetry.
 
-Preserve legacy `/projects/new?project_id=...` bookmarks through validation and authorized Project read, then a safe canonical redirect or error. Never recreate on refresh, and never announce Project created merely because a URL contains an ID. A navigation failure after a successful create offers a link to that known Project, not another create button. Destination loading is not part of the mutation's truth.
-
-Task 365 implements this transition. The account-keyed React provider keeps one
-canonical Project ID/idea record above creation and Project siblings. Committed
-Router matches govern cleanup, so pending navigation cannot discard it before
-arrival. Same-Project tabs and revalidation preserve it; unrelated navigation,
-account teardown, explicit clear and reload end it. The Project Query remains the
-only product-data owner. The destination has one Project identity heading, a short
-live success acknowledgement and the existing full assistant prompt/Guide. Legacy
-selectors authorize before redirecting and never fabricate a creation receipt.
-Rejected or cancelled post-commit navigation leaves a typed known-Project link.
+The account-keyed `ProjectHandoffProvider` retains only a canonical Project ID for
+the temporary creation acknowledgement. Committed Router matches own its lifetime;
+unrelated navigation, account teardown, explicit clear and reload end it. A saved
+description never proves this session created the Project. Legacy selectors authorize
+before redirecting. Rejected or cancelled post-commit navigation leaves a typed
+known-Project link and does not unlock creation.
 
 ## 6. When to show the first-development guide
 
@@ -118,7 +119,7 @@ Use up to three short action groups, with only the chosen provider's necessary d
 
 1. **Choose your assistant.** Compact accessible selection of actual maintained guide entries; no tall duplicated provider-card grid.
 2. **Connect VibeEasy.** The canonical public connection URL, copy control, selected provider action and concise instructions. An Already connected action hides explanatory setup only; it is a user assertion, not a green verified connection badge.
-3. **Send your Project prompt.** One copyable exact-Project prompt containing authorized identity/name and optional transient idea. It tells the agent to select/read the existing Project, not create another. After copying, clear feedback such as Copied—paste it into your assistant. Opening another app does not automatically send the prompt.
+3. **Send your Project prompt.** One copyable exact-Project prompt containing authorized identity/name and optional saved description. It tells the agent to select/read the existing Project, not create another. After copying, clear feedback such as Copied—paste it into your assistant. Opening another app does not automatically send the prompt.
 
 Use `guides.ts`, `AssistantConnection`, `CopyBlock` and `buildProjectPrompt` as existing owners; adapt/reuse rather than build another provider registry, copy implementation or protocol. All instructions use current official per-provider sources and review dates; documented support is not observed interoperability. No provider eligibility/installation claim from memory. Unsupported/mobile-constrained providers get an actionable official route/fallback, not broken one-click setup promises. Launch installation Tasks 164–168 remain independently owned.
 
@@ -130,7 +131,7 @@ Task 366 implements the three groups in a reusable ProjectAgentSetup, also shown
 with synthetic identity/context in the offline design reference. Native radios
 replace the tall provider cards in shared setup. Prompt copying works without
 choosing a provider, including Other and Already connected. The public ID from
-authorized Project data disambiguates duplicate names and renames; names and idea
+authorized Project data disambiguates duplicate names and renames; names and descriptions
 are JSON-escaped text. Already connected only hides explanations and focuses the
 prompt. Provider restrictions stay visible, official links and technical details
 remain disclosed, and denied/unavailable clipboard leaves selectable manual copy.

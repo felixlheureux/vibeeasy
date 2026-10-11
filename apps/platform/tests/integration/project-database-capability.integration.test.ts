@@ -141,6 +141,7 @@ it("upgrades historical Projects and copies immutable template capability once t
     const input = { name: "New App", idempotency_key: "capability-intent" };
     const created = await instance.create(actor, input);
     expect(created.database_enabled).toBe(true);
+    expect(created.description).toBeNull();
     expect(ProjectResourceSchema.parse(created)).toEqual(created);
     expect(Object.keys(created).sort()).toEqual(
       [
@@ -149,6 +150,7 @@ it("upgrades historical Projects and copies immutable template capability once t
         "name",
         "slug",
         "database_enabled",
+        "description",
         "development_state",
         "created_at",
         "updated_at",

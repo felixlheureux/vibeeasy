@@ -12,7 +12,6 @@ import { useAccountScope } from "@/lib/query/scope";
 
 interface Handoff {
   readonly projectId: ProjectId;
-  readonly idea: string;
 }
 interface HandoffScope {
   publish(record: Handoff): void;

@@ -9,6 +9,7 @@ import {
   type ProjectCreationCatalog,
   ProjectCreationCatalogSchema,
   ProjectCreationTemplateKeySchema,
+  ProjectDescriptionSchema,
   type ProjectId,
   type ProjectInternalId,
   type ProjectResource,
@@ -40,6 +41,7 @@ export type Actor = Principal;
 // Internal admission command; only the cookie-session dashboard adapter exposes creation.
 export type CreateProjectCommand = {
   name: string;
+  description?: string;
   template?: string;
   idempotency_key?: string;
   database_enabled?: boolean;
@@ -78,6 +80,7 @@ function publicProject(
     id: formatProjectId(row.id),
     object: "project",
     name: row.name,
+    description: row.description,
     slug: row.slug,
     database_enabled: row.databaseEnabled,
     development_state: row.developmentState ?? "unknown",
@@ -227,6 +230,14 @@ export class ProjectsService {
     input: CreateProjectCommand,
   ): Promise<ProjectResource> {
     const { name, slug } = normalizeProjectName(input.name);
+    const parsedDescription = ProjectDescriptionSchema.optional().safeParse(
+      input.description,
+    );
+    if (!parsedDescription.success)
+      throw new VibeEasyError("request.validation_failed");
+    const description = parsedDescription.data?.trim()
+      ? parsedDescription.data
+      : null;
     const key = input.idempotency_key;
     if (key !== undefined && (key.length === 0 || key.length > 255)) {
       throw new VibeEasyError("request.validation_failed");
@@ -244,6 +255,7 @@ export class ProjectsService {
       slug,
       templateKey,
       databaseSelection: input.database_enabled,
+      description,
       key,
     });
 
@@ -264,6 +276,7 @@ export class ProjectsService {
     slug,
     templateKey,
     databaseSelection,
+    description,
     key,
   }: {
     actorId: string;
@@ -271,6 +284,7 @@ export class ProjectsService {
     slug: string;
     templateKey: string;
     databaseSelection: boolean | undefined;
+    description: string | null;
     key: string | undefined;
   }): Promise<{ projectId: string }> {
     try {
@@ -285,6 +299,7 @@ export class ProjectsService {
             name,
             templateKey,
             databaseEnabled: databaseSelection,
+            ...(description !== null ? { description } : {}),
           });
           const scope = key
             ? and(
@@ -348,6 +363,7 @@ export class ProjectsService {
             .select({
               id: schema.projects.id,
               name: schema.projects.name,
+              description: schema.projects.description,
               archivedAt: schema.projects.archivedAt,
               templateVersionId: schema.projects.templateVersionId,
             })
@@ -361,7 +377,9 @@ export class ProjectsService {
             .limit(1);
           if (
             priorProject &&
-            (priorProject.archivedAt !== null || priorProject.name !== name)
+            (priorProject.archivedAt !== null ||
+              priorProject.name !== name ||
+              priorProject.description !== description)
           )
             throw new VibeEasyError("project.slug_conflict");
           const [selectedVersion] = priorProject
@@ -437,6 +455,7 @@ export class ProjectsService {
                   id: proposedId,
                   workspaceId,
                   name,
+                  description,
                   slug,
                   templateVersionId: selectedVersion.id,
                   databaseEnabled,
@@ -466,7 +485,11 @@ export class ProjectsService {
             if (!existing) {
               throw new Error("Project conflict resolution failed");
             }
-            if (existing.archivedAt !== null || existing.name !== name) {
+            if (
+              existing.archivedAt !== null ||
+              existing.name !== name ||
+              existing.description !== description
+            ) {
               throw new VibeEasyError("project.slug_conflict");
             }
             if (existing.templateVersionId !== selectedVersion.id)

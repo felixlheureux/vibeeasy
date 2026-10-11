@@ -28,6 +28,7 @@ try {
       const input = request.postDataJSON();
       expect(Object.keys(input).sort()).toEqual([
         "database_enabled",
+        "description",
         "name",
         "template",
       ]);
@@ -35,6 +36,7 @@ try {
         id: newId("project"),
         object: "project",
         name: input.name,
+        description: input.description,
         slug: "browser-fixture",
         database_enabled: input.database_enabled,
         development_state: "not_started",
@@ -180,10 +182,8 @@ try {
         await expect(
           page.getByRole("button", { name: "Copy prompt" }),
         ).toBeVisible();
-        await expect(page.getByText(/Transient browser idea/)).toHaveCount(0);
-        await expect(
-          page.getByText(/Ask me what I want to build/),
-        ).toBeVisible();
+        await expect(page.getByText(/Transient browser idea/)).toBeVisible();
+        await expect(page.getByText(/User-provided idea/)).toBeVisible();
         expect(writes).toBe(before + 1);
         await checkReflow();
         expect(
@@ -220,7 +220,7 @@ try {
     /assistant creates|Create a new VibeEasy app/,
   );
   console.log(
-    "Creation Chromium UI proof passed: four starters × desktop/375px/320px × light/dark; keyboard selection/focus, validation, summary, one exact request, idea privacy, generic refresh, clipboard handoff, entry links and reflow. HTTP fixtures only; no backend/provider claim.",
+    "Creation Chromium UI proof passed: four starters × desktop/375px/320px × light/dark; keyboard selection/focus, validation, summary, one exact request, description persistence, refresh, clipboard handoff, entry links and reflow. HTTP fixtures only; no backend/provider claim.",
   );
 } finally {
   await context.close();

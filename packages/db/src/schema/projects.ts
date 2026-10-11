@@ -1,3 +1,4 @@
+import { MAX_PROJECT_DESCRIPTION_LENGTH } from "@vibeeasy/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -24,6 +25,7 @@ export const projects = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    description: text("description"),
     slug: text("slug").notNull(),
     developmentState: text("development_state", {
       enum: ["not_started", "started"],
@@ -55,6 +57,10 @@ export const projects = pgTable(
     archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
   (table) => [
+    check(
+      "projects_description_length_check",
+      sql`char_length(${table.description}) <= ${sql.raw(String(MAX_PROJECT_DESCRIPTION_LENGTH))}`,
+    ),
     check(
       "projects_development_state_check",
       sql`${table.developmentState} in ('not_started', 'started')`,

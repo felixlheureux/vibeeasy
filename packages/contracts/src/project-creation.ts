@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { ProjectNameSchema } from "./projects.js";
+import { ProjectDescriptionSchema, ProjectNameSchema } from "./projects.js";
 
 export const ProjectCreationTemplateKeySchema = z.enum([
   "app",
@@ -42,11 +42,13 @@ export type ProjectCreationCatalog = z.infer<
   typeof ProjectCreationCatalogSchema
 >;
 
-// Shared byte framing ceiling for the dashboard creation mutation.
-export const MAX_PROJECT_CREATION_REQUEST_BYTES = 2048;
+// Allows 2,000 UTF-16 description units even when JSON escaping uses six bytes
+// per unit, plus bounded name and framing. Enforced while streaming in both adapters.
+export const MAX_PROJECT_CREATION_REQUEST_BYTES = 16384;
 
 export const ControlPanelCreateProjectInputSchema = z.strictObject({
   name: ProjectNameSchema,
+  description: ProjectDescriptionSchema.optional(),
   template: ProjectCreationTemplateKeySchema,
   database_enabled: z.boolean(),
 });

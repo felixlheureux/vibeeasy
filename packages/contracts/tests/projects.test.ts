@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
 import {
+  ControlPanelCreateProjectInputSchema,
+  MAX_PROJECT_CREATION_REQUEST_BYTES,
+} from "../src/project-creation.js";
+import {
+  MAX_PROJECT_DESCRIPTION_LENGTH,
   ProjectResourceSchema,
   ProjectSummarySchema,
 } from "../src/projects.js";
@@ -58,6 +63,32 @@ it("parses missing history as unknown and rejects false development-history clai
   for (const development_state of [null, "ready", true, ""])
     expect(
       ProjectResourceSchema.safeParse({ ...resource, development_state })
+        .success,
+    ).toBe(false);
+});
+
+it("shares bounded description validation and admits worst-case JSON framing", () => {
+  const input = { name: "Project", template: "basic", database_enabled: false };
+  const description = "\u0001".repeat(MAX_PROJECT_DESCRIPTION_LENGTH);
+  expect(
+    ControlPanelCreateProjectInputSchema.parse({ ...input, description })
+      .description,
+  ).toBe(description);
+  expect(
+    new TextEncoder().encode(JSON.stringify({ ...input, description }))
+      .byteLength,
+  ).toBeLessThan(MAX_PROJECT_CREATION_REQUEST_BYTES);
+  expect(
+    ControlPanelCreateProjectInputSchema.parse(input).description,
+  ).toBeUndefined();
+  for (const description of [
+    42,
+    null,
+    "\u0000",
+    "x".repeat(MAX_PROJECT_DESCRIPTION_LENGTH + 1),
+  ])
+    expect(
+      ControlPanelCreateProjectInputSchema.safeParse({ ...input, description })
         .success,
     ).toBe(false);
 });

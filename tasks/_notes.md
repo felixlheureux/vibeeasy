@@ -18,19 +18,12 @@ In app secrets for external services.
 
 ## Before BETA?
 
-Agent upload image MCP.
-
-The preview button for open full size is ambiguous since its clickable when the preview is not available. It should be disabled when the preview is not available. And its not clear what it does. is it really necessary?
+Agent upload image MCP. An agent should be able to uoload image to the codebase while developing an app.
 
 Download source code button in the dashboard.
 
-We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid.
+We need better guidelines for agents either be through SKills or through a more structured onboarding process. This should include clear instructions on how to use the platform, best practices, and common pitfalls to avoid for agents.
 
-CHange Icon and Favicon to new V logo, we need to create favicon with minimal padding in the image without distortion. Remove the current V from the brand logo used in the dashboard we only keep the text logo, rework de CSS.
-
-Preview should be available as soon as the dev sandox is ready.
-
-Project description should be in hte prompt on the project page.
 
 ## Prioritized test-performance follow-up — 2026-10-08
 
@@ -45,5 +38,3 @@ scoped implementation or evidence unit; do not execute the parent as an epic.
 No tests have been removed by this planning change. The full gate, fresh acceptance,
 trust-boundary proofs and coverage policies remain intact. Resume the existing
 product queue after this workstream; this request does not approve unrelated product changes.
-
-Change logo icon and favicon for the new V.
