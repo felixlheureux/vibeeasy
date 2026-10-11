@@ -1,6 +1,6 @@
 # Task 393 — Migrate Preview Consumers and Prove the Hosted Private Boundary
 
-**Status:** In progress — 2026-10-11. Consumer migration and matched development rollout implemented; hosted human proof passed, full machine proof pending on recorded lease-admission failure.
+**Status:** Pending integrated closure — 2026-10-11. Consumer migration and development rollout implemented; hosted human proof passed, unchanged full machine loop now passed after Task 384’s lease-clock repair. Resume final closure after 385–386 per queue direction.
 **Priority:** P0 — complete the human-only Working policy before browser reliability work.
 **Depends on:** [387](387-dashboard-only-preview-capability-issuance.md) and [388](388-agent-preview-url-nondisclosure.md).
 **Queue direction — 2026-10-11:** Human instruction prioritizes the hosted browser reliability/source-recovery section (383 → 384 → 385 → 386) next. Resume this task’s pending machine acceptance afterward. This supersedes earlier queue-blocking instructions, without marking failed acceptance complete.
@@ -320,3 +320,17 @@ development deployment and applied committed additive migration remain in place.
 Tracked/untracked review contains only intentional test/fixture/docs/task changes.
 Post-residue-removal focused fixture/cleanup rerun passed 21/21 (1.15s);
 docs check and diff whitespace checks pass. Exact task scratch inventory is empty.
+
+## Task-384 repair handoff — 2026-10-11
+
+The unchanged retained `browser-loop.cloud.test.ts` passed 1/1 after the
+coordinator-clock correction, including former post-open ensure admission, all
+nondisclosure/authorization, HMR, interaction, observer continuity, failure/recovery
+and JPEG/event bounds assertions. Platform version
+`4859f7de-f506-4820-9393-19ca9cb76644`, base release
+`dc4b1923d87232754b331ccf251ffcf085d46428` plus the exact code diff recorded in
+[Task 384](384-browser-run-open-failure-repair.md); Auth unchanged. Exact cleanup
+`prj_01m4nz0h55f67sjatmtjzz8d7w` at 17:10:17.351Z, all teardown settled.
+Fresh deterministic gate passed 32/32 tasks, zero cached. Preserve the earlier
+failures above; this removes the recorded lease-admission blocker, without
+executing Task 393 final integrated closure or changing its queued order.

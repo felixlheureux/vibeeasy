@@ -1,6 +1,6 @@
 # Task 384 — Repair the Confirmed Browser Run Open Failure
 
-**Status:** Queued — 2026-10-11
+**Status:** Complete — 2026-10-11. Confirmed lease-clock defect repaired; unchanged full Browser Run loop and independent readiness proof passed on development. Historical dogfood causes remain unverified.
 **Priority:** P0 — blocked interactive verification for live coding agents.
 **Depends on:** [383 — hosted Browser Run positive proof](383-hosted-browser-open-positive-proof.md) establishes a runnable success case or preserved first failing boundary.
 **Successor:** [385 — browser failure semantics](385-browser-open-failure-semantics.md).
@@ -10,7 +10,7 @@
 [x] One intended product outcome: a reachable, already-ready Project preview can be opened and inspected through hosted Browser Run.
 [x] One provider/session lifecycle boundary, not preview-routing redesign.
 [x] Up to three milestones (diagnose, narrowly correct, verify) and one browser-open failure/reconciliation model.
-[ ] Re-check size **after** the first failing phase is identified. If multiple independently failing provider/route/lease mechanisms exist, split concrete fixes before coding.
+[x] Re-check size **after** the first failing phase is identified. If multiple independently failing provider/route/lease mechanisms exist, split concrete fixes before coding.
 
 Do not treat this as permission for an omnibus browser/session rewrite.
 
@@ -117,11 +117,11 @@ Hosted: `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`
 
 ## Acceptance / stop condition
 
-- [ ] Real provider evidence identifies the failing acquisition/connection/navigation/observer/lifecycle boundary and falsifies rejected hypotheses.
-- [ ] One measured, causal change repairs that boundary without loosening Project/host/cookie/session/lease security.
-- [ ] Focused failure/cleanup regressions and unchanged positive hosted Browser Run acceptance pass for the final deployed revision.
-- [ ] No leak/unknown-session overwrite, blind retry, timeout increase, provider token/HTML logging, or suppressed existing assertion.
-- [ ] Cleanup, private diagnostics, actual command results and debug-residue state recorded.
+- [x] Real provider evidence identifies the failing acquisition/connection/navigation/observer/lifecycle boundary and falsifies rejected hypotheses.
+- [x] One measured, causal change repairs that boundary without loosening Project/host/cookie/session/lease security.
+- [x] Focused failure/cleanup regressions and unchanged positive hosted Browser Run acceptance pass for the final deployed revision.
+- [x] No leak/unknown-session overwrite, blind retry, timeout increase, provider token/HTML logging, or suppressed existing assertion.
+- [x] Cleanup, private diagnostics, actual command results and debug-residue state recorded.
 
 **If neither historical evidence nor a fresh provider repro can identify a failing mechanism, stop with the exact blocker and preserved evidence. Do not mark "fixed" or ship a speculative diff.**
 
@@ -180,3 +180,200 @@ deadline cause before assuming this new error has the same cause. Same unchanged
 regression remains available for repair verification. Complete machine-loop
 acceptance and historical dogfood failures remain unresolved. See Task 383 for
 separate test scope/results and exact deployed/image evidence.
+
+## Task-384 investigation — 2026-10-11
+
+Docs impact before edits: task evidence only until a causal product change is
+demonstrated. Initial worktree clean; repository HEAD
+`dc4b1923d87232754b331ccf251ffcf085d46428`.
+
+Read-only remote diagnostics for `b2bf4847-bdc7-429a-b377-3f304d75d365`,
+`064e0b96-c11d-40bd-81c1-b5cb5900ee2e` and historical
+`6c00b0ef-43f8-4dcd-b406-b6146c28e846` returned `found: false` over seven
+days. This is not proof that the operations or errors did not occur. Sandbox
+keyring access initially failed; the allowed external invocation then exposed
+the diagnostic wrapper losing its TypeScript loader on Doppler re-execution.
+Workaround: `doppler run -p platform -c dev_ops -- node --import tsx
+scripts/diagnose.ts <id> --env development --kind error_id --since 7d --json`.
+No tooling or product patch retained.
+
+Last-good/first-bad remains Task 383's successful private browser open followed
+by workspace ensure admission failure. Hypothesis: the caller's absolute
+deadline can exceed the coordinator's independently observed time plus budget;
+`validateAdmissionDeadline` rejects before durable admission. Configuration or
+clock differences are unproven. A fresh failure in another phase or a successful
+full loop disconfirms an unconditional admission defect. Current official
+Workers timer documentation says deployed clocks advance after I/O, but does
+not guarantee cross-isolate clock equality; that alone is not causal proof.
+
+Expensive-run checkpoint: run unchanged `browser-loop.cloud.test.ts` once against
+normal test-config development preflight, with verbose bounded harness output.
+Question: reproduce and correlate the first failing boundary on the actual
+matched serving release. New evidence: existing historical queries returned no
+events; code inspection identifies the strict deadline comparison. Local tests
+cannot prove deployed clocks/session behavior. Scope retains every original
+HMR/interaction/failure/recovery/screenshot assertion; no checkpoint/release.
+Budget: one disposable synthetic identity/Basic Project/Sandbox/browser session;
+normal exact-owned World teardown. Preserve error/time/cleanup before any further
+provider run. No patch, retry, widened guardrail or timeout change authorized by
+the hypothesis.
+
+Fresh unchanged loop failed 1/1 in 61.412s on the same serving release,
+2026-10-11 16:49:19–16:50:21Z. Last good: private open. First bad: subsequent
+ensure, line 114, error `3d2ab167-a132-4f73-9290-967b5305a541`, operation
+`df2c428e-2a05-4950-8944-0451523961ff`, 16:50:10.746Z. Private telemetry
+confirms `TypeError: Invalid admission deadline`, `acquireProjectLease →
+cancelOnce`; request duration 146ms rules out the 60-second admission expiry.
+Cloudflare nests dotted exception attributes under `source.exception`; the CLI
+model omits that shape. A bounded read-only query through the existing adapter
+read only redacted exception fields and field names, without a scratch file.
+Exact owned cleanup: `prj_01m4nxx3p0fkxrxdt0p2r6tf5t`, 16:50:21.800Z;
+remaining World teardown settled.
+
+Size recheck: one confirmed lease-admission validation boundary; no independently
+failing CDP/navigation/route mechanism demonstrated. Diagnostic-only change in
+the existing coordinator exception: safe-integer rejection stays fixed; budget
+rejection includes only numeric remaining/budget milliseconds. No validation,
+policy, mutation or public error change. Retain only if useful permanent bounded
+diagnostics; otherwise remove after preserving evidence. Focused workerd 19/19,
+browser/runtime/admission unit 39/39 and architecture passed. First workerd run
+reported caught RPC rejections as unhandled; assertions now execute inside the
+actual DO using `runInDurableObject`, with no runner suppression; clean rerun passed.
+
+Next expensive checkpoint: diagnostic development-only Platform rollout through
+existing `deploy:development --platform-only`, then one unchanged browser-loop.
+Question: does rejection show a correct 60-second budget with a deadline ahead
+of the owning clock, or a real policy mismatch? New evidence: confirmed validation
+error in 146ms; original event lacks numeric cause. Cheaper local tests cannot
+measure hosted cross-isolate timing. Deployment includes existing unchanged
+Dispatch/preview and cached container build paths; no Auth/dashboard changes,
+schema reset, source mutation or production publication. Record actual version
+and diagnostic diff on base HEAD; do not call this a final repair or acceptance.
+One disposable loop fixture, exact-owned cleanup; inspect uncertain deploy before
+repetition. Full gate remains final-candidate acceptance after causal repair.
+
+Diagnostic rollout completed: Platform version
+`aab02153-485c-4b60-a64f-3a869fa6386d`, release label base HEAD
+`dc4b1923d87232754b331ccf251ffcf085d46428` plus the uncommitted numeric
+validation diagnostic above. Dispatch `3f56c67d-7b6e-4472-92b7-fa307f874168`,
+preview `12e6aa7f-4599-4d22-b122-354756f8e319`; Auth unchanged at
+`cc71e2b8d23b034aff02a5bd2f4cb6176b146ec3`. All three container digests
+reused; no image/source/runtime dependency change. Docs check and Platform
+TypeScript passed. No final repair is claimed.
+
+Diagnostic loop failed at the same subsequent ensure, 67.672s, 16:54:43–
+16:55:52Z, error `26ccd3eb-d42a-492d-8e2e-3b37c2d979f2`. Exact cleanup
+`prj_01m4ny70w7e5rtsdxjkcxxabew`, 16:55:52.012Z, all teardown settled.
+Initial immediate lookup returned no event; allow ingestion and use bounded
+read-only observation rather than another costly loop. No third hosted attempt
+without new causal evidence. The owning error remains the evidence target.
+
+Additional exact-ID/message-index queries, including a unique query ID and exact
+one-minute window without service restriction, still found no diagnostic event.
+No raw telemetry export, capture file or additional cloud loop retained. Magnitude
+of clock disagreement remains unmeasured; historical dogfood causes stay unknown.
+
+Causal classification for the confirmed first run: the caller constructs a safe
+integer from its current epoch milliseconds plus `admissionWaitMs`; the verified
+deployed Worker projects no runtime override and both owners consume the same
+60,000ms default. Therefore the confirmed validation rejection establishes that
+the caller clock was ahead of the coordinator clock, rather than budget expiry
+(146ms request duration). No contractual cross-isolate clock-equality guarantee
+exists. Exact skew/frozen-clock implementation cause is not claimed.
+
+Retained correction: existing epoch lookup returns its owning coordinator clock;
+the shared workspace/browser client translates only its remaining original local
+budget onto that clock once. Poll/cancel carry that one durable deadline, while
+local cancellation/poll clocks remain unchanged. No extra RPC, durable state,
+retry, validation removal, timeout increase, guardrail or provider/session change.
+Temporary numeric exception diagnostic removed from candidate. Focused 68/68
+unit and 19/19 real-workerd tests passed, including positive/negative clock
+offsets, delayed lookup, independent expiry, cancellation/lost replies and
+unchanged invalid-deadline rejection before storage mutation. Existing narrow
+integration coordinator seams migrated to the same private return shape.
+Docs impact: architecture.md + configuration.md + testing.md for clock ownership
+and proof; no public REST/MCP shape or retry taxonomy change.
+
+Final-candidate expensive checkpoint: fresh full `corepack pnpm check` verifies
+all deterministic owners after the cleaned causal correction and focused proofs.
+No provider credentials/resources; existing local Testcontainers/runtime teardown.
+Then existing development Platform-only rollout replaces diagnostic version with
+the cleaned candidate, recording exact version/diff; cached image inputs unchanged.
+Finally unchanged browser-loop and independently selectable workspace-readiness
+prove hosted HMR/session/DOM/JPEG and positive-before-checkpoint behavior. Local
+clock-offset tests cannot certify Cloudflare behavior. Each hosted fixture owns
+one exact synthetic Project/user/Sandbox/session and normal teardown; no further
+run until prior cleanup settles. A new failure returns to focused diagnosis.
+
+Fresh deterministic gate passed: **32/32 tasks, zero cached**, 5m25.351s,
+2026-10-11 17:01–17:07Z. Product diff SHA-256 on the recorded base HEAD:
+`b1706c5634e142f75630b80738257f12e5ca8ba215cf80b05ed5e61f84ca5a98`
+(`git diff -- apps/platform/src/ide/lease-admission.ts
+apps/platform/src/sandbox/coordinator.ts | shasum -a 256`). This identifies the
+cleaned uncommitted code beyond the shared base release label; capture actual
+Cloudflare version for hosted proof. Normal generated/build outputs only;
+temporary deterministic/deploy logs under `/private/tmp` are owned by this task
+and will be removed after bounded evidence is retained here.
+
+Cleaned candidate development rollout succeeded: Platform version
+`4859f7de-f506-4820-9393-19ca9cb76644`, Dispatch
+`9cf60a1d-716c-464f-8d7b-bdcc17f31900`, preview
+`87b871ef-e831-499c-81ab-9a068ac84a01`. Platform release label remains the
+recorded base HEAD plus the exact product diff above; Auth remains unchanged.
+All existing container digests reused. Diagnostic exception strings no longer
+exist in the serving candidate. Next selected run is unchanged full browser-loop,
+not a provider/session replacement implementation.
+
+Unchanged full hosted browser-loop **passed 1/1**, 97.671s (98.84s file),
+2026-10-11 17:08:38–17:10:17Z. Preflight confirms actual Platform base release
+label and unchanged Auth release; corrected Platform version above. Former first
+failure (`workspace.ensure` after private open), REST ensure, canonical human
+hostname, bearer/mixed denial and discovery/result nondisclosure passed, followed
+by HMR, application interaction, deliberately induced page failure, recovery,
+same observer epoch, bounded JPEG and event-ring gap/truncation assertions.
+No original assertion, timeout or provider/session policy changed. Exact owned
+cleanup: `prj_01m4nz0h55f67sjatmtjzz8d7w`, 17:10:17.351Z; all World teardown
+settled without aggregate errors. This is causal hosted confirmation of the
+deadline-clock correction, not proof of the ten historical dogfood causes.
+
+Now select workspace-readiness unchanged against the same serving candidate;
+last fixture cleanup is settled. This retained independent real-cloud proof
+covers ready HEAD rejection, positive rendered DOM/JPEG before checkpoint and
+cleanup, without a production release. All prior acceptance evidence is retained.
+
+Independent unchanged hosted workspace-readiness **passed 1/1**, 74.601s
+(75.77s file), 17:10:57–17:12:12Z. Same serving candidate; cold observation,
+HEAD-503 rejection/negative open, restored ready/running/available, first private
+open, React-rendered Basic heading and bounded JPEG passed before any checkpoint
+or deployment. Exact cleanup: `prj_01m4nz4s4sez5rjk1yd9g7ts80`,
+17:12:12.964Z; all remaining fixture teardown settled. This also closes Task 383's
+post-repair rerun condition. Task 393 remains queued for integrated closure after
+385–386; its failure history is preserved.
+
+Research: installed `@cloudflare/playwright` 1.3.6 persistent-CDP forwarding,
+Wrangler 4.147.0 and existing compatibility date 2026-09-21 inspected. Current
+[Workers timers](https://developers.cloudflare.com/workers/runtime-apis/performance/),
+[Browser binding](https://developers.cloudflare.com/browser-run/reference/browser-binding-api/),
+[guardrails](https://developers.cloudflare.com/browser-run/features/guardrails/) and
+[changelog](https://developers.cloudflare.com/browser-run/changelog/) checked.
+Deployed clocks advance after I/O; no cross-isolate equality guarantee was found.
+No SDK upgrade, keepAlive/timeout increase, new knob or guardrail change.
+Private Observability query shape verified against current official API docs;
+CLI loader/nested-exception issues are preserved as outside-scope tooling findings.
+
+Debug residues: temporary numeric exception diagnostic removed and its serving
+version replaced. No probe, trace, screenshot, bypass, scratch script, credential,
+source export or runtime override retained. Exact-owned cloud resources settled;
+normal local test/container teardown completed. Only intentional product/tests,
+clock-ownership docs and queue/evidence updates remain. Task-owned temporary logs
+removed after these bounded first-failure/results/cleanup records were preserved.
+Magnitude and runtime origin of clock disagreement, and the ten historical Pew
+Pew errors, remain unverified; do not equate this repair with their diagnosis.
+**Next executable: 385.**
+
+After residue removal, focused browser/admission unit regression reran **68/68**;
+docs check, changed-file Biome (11 files) and diff whitespace checks passed.
+Final status review found only the intentional product/test/documentation changes,
+no untracked task residue. Product diff digest remains unchanged from hosted proof.
+Docs impact also includes agent-interface.md and docs/README.md to remove the
+resolved blocker from current descriptions, plus 383/393 handoff and queue records.

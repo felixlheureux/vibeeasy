@@ -10,7 +10,7 @@ import { withProjectLease } from "./coordinator-client.js";
 
 function fixture() {
   const stub = {
-    queueEpoch: vi.fn(async () => 0),
+    queueEpoch: vi.fn(async () => ({ epoch: 0, now: Date.now() })),
     acquire: vi.fn(async (_ticket: string, _queueEpoch: number) => ({
       status: "acquired",
       token: "token",
@@ -34,7 +34,7 @@ function fixture() {
 describe("Project lease completion fencing", () => {
   it("stops a queued caller after an operator changes its queue epoch", async () => {
     const { stub, namespace } = fixture();
-    stub.queueEpoch.mockResolvedValue(7);
+    stub.queueEpoch.mockResolvedValue({ epoch: 7, now: Date.now() });
     stub.acquire
       .mockResolvedValueOnce({ status: "waiting", retryAfterMs: 0 } as never)
       .mockResolvedValueOnce({ status: "cancelled" } as never);

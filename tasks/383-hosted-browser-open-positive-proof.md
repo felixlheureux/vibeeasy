@@ -1,6 +1,6 @@
 # Task 383 — Prove Hosted Browser Run Can Open a Ready Preview
 
-**Status:** Implemented — positive hosted proof passed 2026-10-11; broader machine-loop failure handed to 384, final closure pending its repair and unchanged rerun
+**Status:** Complete — 2026-10-11. Positive hosted proof and unchanged post-repair full machine-loop/readiness reruns passed in Task 384; prior failure evidence preserved.
 **Priority:** P0 — current dogfood agents cannot complete interactive verification.
 **Depends on:** completed Tasks 258 and 270, **implemented/deployed Tasks 387–388 and Task 393’s implemented consumer migration (human-only preview issuance and agent URL nondisclosure)**, and current Game/Basic starter and Browser Run paths.
 **Queue direction — 2026-10-11:** Next executable by explicit human instruction. Task 393’s full hosted machine acceptance remains pending and resumes after 383–386; it does not block this evidence task. Reuse its actual deployed revision, human proof and correlated lease-admission failure.
@@ -255,3 +255,14 @@ Final post-cleanup focused fixture/docs/diff checks recorded below.
 Post-cleanup fixture regression 16/16 (1.16s), docs check, Biome on both changed
 cloud tests and diff whitespace checks passed. Final tracked/untracked review
 contains only the six intentional test/guidance/task files; no scratch artifacts.
+
+## Post-repair closure — 2026-10-11
+
+[Task 384](384-browser-run-open-failure-repair.md) repaired the confirmed private
+lease-deadline clock comparison. Fresh full gate passed 32/32 tasks, zero cached;
+unchanged browser-loop passed 1/1 (97.671s) and workspace-readiness passed 1/1
+(74.601s), with all original assertions on corrected Platform version
+`4859f7de-f506-4820-9393-19ca9cb76644`. Exact-owned cleanup receipts are recorded
+there; both World teardowns settled. This satisfies the remaining rerun/closure
+condition without changing these tests or erasing the earlier failed boundary.
+Historical dogfood causes remain unverified. Next executable is 385 per queue.

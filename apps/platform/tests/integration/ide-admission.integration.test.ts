@@ -113,7 +113,7 @@ function fixture(
     return true;
   });
   const stub = {
-    queueEpoch: async () => 0,
+    queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
     cancelWaiter: async () => ({ status: "cancelled" as const }),
     acquire: async () => {
       expect(live).toBe(0);

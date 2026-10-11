@@ -34,8 +34,11 @@ export class ProjectCoordinator extends DurableObject<Env> {
   private browserObserver?: BrowserObserver;
   private recycling?: Promise<boolean>;
 
-  async queueEpoch(): Promise<number> {
-    return (await this.ctx.storage.get<number>(QUEUE_EPOCH_KEY)) ?? 0;
+  async queueEpoch(): Promise<{ epoch: number; now: number }> {
+    const epoch = (await this.ctx.storage.get<number>(QUEUE_EPOCH_KEY)) ?? 0;
+    // Admission deadlines and their validation use this owning clock, not a
+    // timestamp from a different Worker isolate.
+    return { epoch, now: Date.now() };
   }
 
   async admitRecycle(id: string): Promise<boolean> {

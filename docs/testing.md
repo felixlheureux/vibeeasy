@@ -1631,3 +1631,10 @@ the full dashboard App/release journey remains separate and unchanged in scope.
 Matched development rollout/results and retained failures are recorded in
 [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md).
 Local tests do not certify the hosted cutover.
+
+Project admission unit regressions use coordinator clocks both ahead of and behind
+the caller, with delayed epoch lookup. They prove unchanged local expiry, one
+translated durable deadline across polls/cancellation, late-response fencing and
+no action after abandoned admission. Real workerd coordinator tests retain invalid
+deadline rejection and unchanged durable state; hosted Browser Run/HMR/session
+acceptance remains separate.

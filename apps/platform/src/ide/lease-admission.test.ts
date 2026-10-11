@@ -13,20 +13,23 @@ const timing = {
   ...DEFAULT_RUNTIME_CONFIG.coordinator,
   admissionWaitMs: 2_000,
 };
-function fixture() {
+function fixture(coordinatorOffsetMs = 0) {
+  const now = () => Date.now() + coordinatorOffsetMs;
   let state = acquireLease(
     emptyState(),
     "holder",
-    Date.now(),
+    now(),
     () => "holder-token",
   ).state;
   const stub = {
-    queueEpoch: vi.fn(async () => 3),
+    queueEpoch: vi.fn(async () => ({ epoch: 3, now: now() })),
     acquire: vi.fn(async (ticket: string, _epoch: number, deadline: number) => {
+      if (deadline > now() + timing.admissionWaitMs)
+        throw new TypeError("Invalid admission deadline");
       const next = acquireLease(
         state,
         ticket,
-        Date.now(),
+        now(),
         () => "granted",
         timing,
         deadline,
@@ -36,14 +39,14 @@ function fixture() {
     }),
     cancelWaiter: vi.fn(
       async (ticket: string, _epoch: number, deadline: number) => {
-        const next = cancelLeaseWaiter(state, ticket, Date.now(), deadline);
+        const next = cancelLeaseWaiter(state, ticket, now(), deadline);
         state = next.state;
         return next.result;
       },
     ),
     sourceGeneration: vi.fn(async () => 0),
     release: vi.fn(async (token: string) => {
-      state = releaseLease(state, token, Date.now()).state;
+      state = releaseLease(state, token, now()).state;
       return true;
     }),
     heartbeat: vi.fn(async () => true),
@@ -57,6 +60,35 @@ function fixture() {
 
 afterEach(() => vi.useRealTimers());
 describe("bounded Project admission", () => {
+  it.each([-5_000, 5_000])(
+    "admits using the coordinator clock offset by %sms without changing the local budget",
+    async (offset) => {
+      vi.useFakeTimers();
+      const f = fixture(offset);
+      await f.stub.release("holder-token");
+      const localStart = Date.now();
+      const coordinatorStart = localStart + offset;
+      f.stub.queueEpoch.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return { epoch: 3, now: coordinatorStart };
+      });
+      const action = vi.fn(async () => "done");
+      const pending = withProjectLease(
+        f.namespace as never,
+        "project",
+        action,
+        timing,
+      );
+      await vi.advanceTimersByTimeAsync(300);
+      await expect(pending).resolves.toBe("done");
+      expect(f.stub.acquire.mock.calls[0]?.[2]).toBe(
+        coordinatorStart + timing.admissionWaitMs - 300,
+      );
+      expect(action).toHaveBeenCalledOnce();
+      expect(f.stub.cancelWaiter).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
   it.each(["workspace", "browser"])(
     "removes an aborted %s waiter and never executes its action",
     async (kind) => {
@@ -112,28 +144,31 @@ describe("bounded Project admission", () => {
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
     expect(f.stub.queueEpoch).not.toHaveBeenCalled();
   });
-  it("expires once without refreshing its absolute budget", async () => {
-    vi.useFakeTimers();
-    const f = fixture();
-    const action = vi.fn();
-    const pending = withProjectLease(
-      f.namespace as never,
-      "project",
-      action,
-      timing,
-    );
-    const rejected = expect(pending).rejects.toMatchObject({
-      code: "workspace.unavailable",
-    });
-    await vi.advanceTimersByTimeAsync(timing.admissionWaitMs);
-    await rejected;
-    expect(new Set(f.stub.acquire.mock.calls.map((call) => call[2])).size).toBe(
-      1,
-    );
-    expect(f.state().waiters).toHaveLength(0);
-    expect(action).not.toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(0);
-  });
+  it.each([-5_000, 0, 5_000])(
+    "expires once without refreshing its budget at clock offset %sms",
+    async (offset) => {
+      vi.useFakeTimers();
+      const f = fixture(offset);
+      const action = vi.fn();
+      const pending = withProjectLease(
+        f.namespace as never,
+        "project",
+        action,
+        timing,
+      );
+      const rejected = expect(pending).rejects.toMatchObject({
+        code: "workspace.unavailable",
+      });
+      await vi.advanceTimersByTimeAsync(timing.admissionWaitMs);
+      await rejected;
+      expect(
+        new Set(f.stub.acquire.mock.calls.map((call) => call[2])).size,
+      ).toBe(1);
+      expect(f.state().waiters).toHaveLength(0);
+      expect(action).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
   it.each(["failed", "stalled"])(
     "does not execute or poll after a %s cancellation RPC",
     async (kind) => {
@@ -283,10 +318,10 @@ it("does not propagate caller abort after admission into the operation context",
 it("bounds epoch lookup without creating a waiter after a late reply", async () => {
   vi.useFakeTimers();
   const f = fixture();
-  let finish!: (epoch: number) => void;
+  let finish!: (window: { epoch: number; now: number }) => void;
   f.stub.queueEpoch.mockImplementation(
     () =>
-      new Promise<number>((resolve) => {
+      new Promise<{ epoch: number; now: number }>((resolve) => {
         finish = resolve;
       }),
   );
@@ -302,7 +337,7 @@ it("bounds epoch lookup without creating a waiter after a late reply", async () 
   });
   await vi.advanceTimersByTimeAsync(timing.admissionWaitMs);
   await rejected;
-  finish(3);
+  finish({ epoch: 3, now: Date.now() });
   await vi.advanceTimersByTimeAsync(0);
   expect(f.stub.acquire).not.toHaveBeenCalled();
   expect(f.stub.cancelWaiter).not.toHaveBeenCalled();

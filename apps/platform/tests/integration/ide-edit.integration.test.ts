@@ -107,7 +107,7 @@ describe("HeadlessIdeService editFile", () => {
     let leaseClock = 0;
     const effects = new Map<string, string>();
     const stub = {
-      queueEpoch: async () => 0,
+      queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
       acquire: async (ticket: string) => {
         const transition = acquireLease(leaseState, ticket, leaseClock, () =>
           crypto.randomUUID(),

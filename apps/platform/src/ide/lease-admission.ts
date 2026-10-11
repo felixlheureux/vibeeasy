@@ -25,7 +25,7 @@ export async function acquireProjectLease(
   if (signal?.aborted) throw unavailable();
   const fresh = () => namespace.get(namespace.idFromName(projectId));
   const ticket = crypto.randomUUID();
-  const deadline = Date.now() + timing.admissionWaitMs;
+  const localDeadline = Date.now() + timing.admissionWaitMs;
   let cancelAdmission: (() => Promise<Granted>) | undefined;
   let stop!: () => void;
   const stopped = new Promise<null>((resolve) => {
@@ -45,7 +45,7 @@ export async function acquireProjectLease(
   signal?.addEventListener("abort", stop, { once: true });
   let delayTimer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const epoch = await Promise.race([
+    const window = await Promise.race([
       fresh()
         .queueEpoch()
         .catch((error: unknown) => {
@@ -54,7 +54,11 @@ export async function acquireProjectLease(
         }),
       stopped,
     ]);
-    if (epoch === null) throw unavailable();
+    if (window === null) throw unavailable();
+    const epoch = window.epoch;
+    // Lookup/transport time consumes the original local budget. Translate only
+    // its remainder onto the coordinator's clock, once; polls never renew it.
+    const deadline = window.now + Math.max(0, localDeadline - Date.now());
     let cancellation: Promise<Granted> | undefined;
     const cancel = (): Promise<Granted> => (cancellation ??= cancelOnce());
     const cancelOnce = async (): Promise<Granted> => {
@@ -84,7 +88,7 @@ export async function acquireProjectLease(
     };
     cancelAdmission = cancel;
     for (;;) {
-      if (signal?.aborted || Date.now() >= deadline) return await cancel();
+      if (signal?.aborted || Date.now() >= localDeadline) return await cancel();
       const result = await Promise.race([
         fresh()
           .acquire(ticket, epoch, deadline)
@@ -96,14 +100,17 @@ export async function acquireProjectLease(
       ]);
       if (result === null) return await cancel();
       if (result.status === "acquired") return result;
-      if (result.status === "cancelled" && Date.now() >= deadline)
+      if (result.status === "cancelled" && Date.now() >= localDeadline)
         throw unavailable();
       if (result.status === "effects_pending" || result.status === "cancelled")
         throw ownershipLost();
       const delay = new Promise<void>((resolve) => {
         delayTimer = setTimeout(
           resolve,
-          Math.min(result.retryAfterMs, Math.max(0, deadline - Date.now())),
+          Math.min(
+            result.retryAfterMs,
+            Math.max(0, localDeadline - Date.now()),
+          ),
         );
       });
       await Promise.race([delay, stopped]);

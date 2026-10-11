@@ -9,6 +9,25 @@ const coordinator = (id: string) =>
   env.PROJECT_COORDINATOR.get(env.PROJECT_COORDINATOR.idFromName(id));
 
 describe("ProjectCoordinator binding", () => {
+  it("rejects invalid admission before changing state", async () => {
+    const stub = coordinator(ticket());
+    await runInDurableObject(stub, async (instance, state) => {
+      await expect(instance.acquire(ticket(), 0, Number.NaN)).rejects.toThrow(
+        "Invalid admission deadline",
+      );
+      const budget = DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+      const deadline = Date.now() + budget * 2;
+      const message = "Invalid admission deadline";
+      await expect(instance.acquire(ticket(), 0, deadline)).rejects.toThrow(
+        message,
+      );
+      await expect(
+        instance.cancelWaiter(ticket(), 0, deadline),
+      ).rejects.toThrow(message);
+      expect(await state.storage.get("lease-queue")).toBeUndefined();
+    });
+  });
+
   it.each(["expired", "revoked"])(
     "refuses an %s token and preserves recycle state on final release",
     async (failure) => {
@@ -62,7 +81,7 @@ describe("ProjectCoordinator binding", () => {
     if (next.status !== "acquired") throw new Error("next lease missing");
     expect(next.epoch).toBe(2);
     expect(await stub.sourceGeneration(next.token)).toBe(0);
-    expect(await stub.queueEpoch()).toBe(0);
+    expect(await stub.queueEpoch()).toMatchObject({ epoch: 0 });
     await stub.release(next.token);
   });
 
@@ -149,7 +168,7 @@ describe("ProjectCoordinator binding", () => {
     });
     await evictDurableObject(stub);
     const reloaded = coordinator(id);
-    expect(await reloaded.queueEpoch()).toBe(1);
+    expect(await reloaded.queueEpoch()).toMatchObject({ epoch: 1 });
     expect(
       await reloaded.acquire(
         queued,
@@ -167,7 +186,9 @@ describe("ProjectCoordinator binding", () => {
     expect(await reloaded.sourceGeneration(fresh.token)).toBe(1);
     expect(await reloaded.heartbeat(first.token)).toBe(false);
     await reloaded.release(fresh.token);
-    expect(await coordinator(ticket()).queueEpoch()).toBe(0);
+    expect(await coordinator(ticket()).queueEpoch()).toMatchObject({
+      epoch: 0,
+    });
   });
   it("persists source generations across eviction and fences stale lease tokens", async () => {
     const id = ticket();

@@ -82,7 +82,7 @@ function coordinatorBinding() {
   const binding = {
     idFromName: (name: string) => name,
     get: (projectId: string) => ({
-      queueEpoch: async () => 0,
+      queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
       acquire: (ticket: string) => acquire(projectId, ticket),
       heartbeat: vi.fn(async () => true),
       admitEffect: async (token: string, id: string) => {
