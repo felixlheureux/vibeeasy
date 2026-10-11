@@ -3,7 +3,9 @@
 **Status:** In progress — 2026-10-11. Consumer migration and matched development rollout implemented; hosted human proof passed, full machine proof pending on recorded lease-admission failure.
 **Priority:** P0 — complete the human-only Working policy before browser reliability work.
 **Depends on:** [387](387-dashboard-only-preview-capability-issuance.md) and [388](388-agent-preview-url-nondisclosure.md).
-**Successor:** [383](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37.
+**Queue direction — 2026-10-11:** Human instruction prioritizes the hosted browser reliability/source-recovery section (383 → 384 → 385 → 386) next. Resume this task’s pending machine acceptance afterward. This supersedes earlier queue-blocking instructions, without marking failed acceptance complete.
+
+**Successor (original sequence):** [383](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37.
 
 ## Task-size gate
 
@@ -94,7 +96,7 @@ No OAuth/preview routing/DNS/TLS/provider redesign or extra UI feature.
 Record fixture paths, consumer/coverage ledger, exact focused/fresh commands and
 results, matched serving revision, first failing boundary if any, cleanup receipts,
 research and docs impact. Update Task 388's original policy ledger only with real
-proof and advance the queue to 383 only after acceptance.
+proof and resume full hosted acceptance after the human-prioritized 383–386 section; mark completion only after acceptance.
 
 ## Implementation and verification record — 2026-10-11
 

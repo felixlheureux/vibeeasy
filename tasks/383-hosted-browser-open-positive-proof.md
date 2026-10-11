@@ -2,7 +2,9 @@
 
 **Status:** Queued — 2026-10-11
 **Priority:** P0 — current dogfood agents cannot complete interactive verification.
-**Depends on:** completed Tasks 258 and 270, **Tasks 387–388 and 393 (human-only preview issuance, agent URL nondisclosure and hosted consumer migration/proof)**, and current Game/Basic starter and Browser Run paths.
+**Depends on:** completed Tasks 258 and 270, **implemented/deployed Tasks 387–388 and Task 393’s implemented consumer migration (human-only preview issuance and agent URL nondisclosure)**, and current Game/Basic starter and Browser Run paths.
+**Queue direction — 2026-10-11:** Next executable by explicit human instruction. Task 393’s full hosted machine acceptance remains pending and resumes after 383–386; it does not block this evidence task. Reuse its actual deployed revision, human proof and correlated lease-admission failure.
+
 **Successor:** [384 — Browser Run failure repair](384-browser-run-open-failure-repair.md); then [385 — browser-specific failure semantics](385-browser-open-failure-semantics.md).
 
 ## Task-size gate — before implementation
