@@ -40,6 +40,11 @@ export async function reviewSourceDownload(
   await expect(page).toHaveURL(`${origin}/projects/${project.id}`);
   await expect(
     page.getByRole("button", { name: "Download source code" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Code", exact: true }).click();
+  await expect(page).toHaveURL(`${origin}/projects/${project.id}/code`);
+  await expect(
+    page.getByRole("button", { name: "Download source code" }),
   ).toBeDisabled();
   await expect(
     page.getByText("Save a checkpoint before downloading."),

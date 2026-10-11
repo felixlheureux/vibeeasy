@@ -136,8 +136,29 @@ try {
             throw new Error(`Unexpected fixture request: ${path}`);
           });
           await page.goto(`${origin}projects/${projectId}/settings`);
+          await expect(
+            page.getByRole("button", { name: "Download source code" }),
+          ).toHaveCount(0);
+          await page.getByRole("link", { name: "Code", exact: true }).click();
+          await expect(page).toHaveURL(`${origin}projects/${projectId}/code`);
+          await expect(
+            page.getByRole("link", { name: "Code", exact: true }),
+          ).toHaveAttribute("aria-current", "page");
+          await expect(
+            page.getByRole("heading", { name: "Source code", exact: true }),
+          ).toBeVisible();
+          expect(archiveReads).toBe(0);
           for (const width of [1440, 375, 320]) {
             await page.setViewportSize({ width, height: 900 });
+            const settings = await page
+              .getByRole("link", { name: "Settings", exact: true })
+              .boundingBox();
+            const code = await page
+              .getByRole("link", { name: "Code", exact: true })
+              .boundingBox();
+            expect(settings).not.toBeNull();
+            expect(code).not.toBeNull();
+            expect(code?.y).toBe(settings?.y);
             const button = page.getByRole("button", {
               name: "Download source code",
             });
@@ -217,15 +238,16 @@ try {
             .getByRole("button", { name: "Download source code" })
             .click();
           await expect.poll(() => delayed.release !== undefined).toBe(true);
-          await page.getByRole("button", { name: "Open navigation" }).click();
-          await page.getByRole("link", { name: "Guide", exact: true }).click();
+          await page
+            .getByRole("link", { name: "Settings", exact: true })
+            .click();
           settle();
           await expect(
-            page.getByRole("heading", { name: "Guide", exact: true }),
+            page.getByRole("heading", { name: "Database", exact: true }),
           ).toBeVisible();
           await expect(page.getByText(/Source ZIP prepared/)).toHaveCount(0);
           expect(downloads).toBe(3);
-          await page.goto(`${origin}projects/${projectId}/settings`);
+          await page.goto(`${origin}projects/${projectId}/code`);
           await page
             .getByRole("button", { name: "Download source code" })
             .click();

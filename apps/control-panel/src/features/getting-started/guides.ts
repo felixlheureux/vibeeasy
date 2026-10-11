@@ -6,6 +6,7 @@ export interface AssistantGuide {
   availability: string;
   steps: readonly string[];
   openUrl?: string;
+  openLabel?: string;
   source: string;
   reviewedAt: string;
 }
@@ -22,11 +23,12 @@ export const assistantGuides: readonly AssistantGuide[] = [
       "Open Plugins in ChatGPT on the web. Select the plus button → Add custom MCP server.",
       "Name it VibeEasy, add a description and enter the URL below under Connection.",
       "Configure sign-in, review the warning and permissions, and choose Create as a plugin. Authorize with your VibeEasy account.",
-      "Install the connection as a plugin, start a new chat, type @ and select VibeEasy before sending your prompt.",
+      "Install the connection as a plugin. On the ChatGPT homepage, switch from Chat to Work, start a new Work chat, type @ and select VibeEasy before sending your prompt.",
     ],
     openUrl: "https://chatgpt.com/plugins",
+    openLabel: "Open ChatGPT Plugins",
     source: "https://developers.openai.com/plugins/deploy/connect-chatgpt",
-    reviewedAt: "2026-10-09",
+    reviewedAt: "2026-10-11",
   },
   {
     id: "claude",
@@ -43,23 +45,24 @@ export const assistantGuides: readonly AssistantGuide[] = [
     openUrl: "https://claude.ai",
     source:
       "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
-    reviewedAt: "2026-10-09",
+    reviewedAt: "2026-10-11",
   },
   {
     id: "gemini",
     name: "Gemini",
-    intro: "Add VibeEasy as a custom app in Gemini on the web.",
+    intro:
+      "Use VibeEasy in a Gemini Spark task. These steps cover Spark, rather than an ordinary Gemini chat.",
     availability:
-      "Google currently requires a personal account, age 18 or over, US location, English and Keep Activity on. Work and school accounts are unavailable. If you do not meet these requirements or cannot see Custom apps, choose another assistant.",
+      "Custom apps currently require a personal Google account, age 18 or over, US location, English and Keep Activity on. Spark also requires a Google AI Pro or Ultra subscription. Work and school accounts are unavailable. Outside the US (including Canada), or if Spark or Custom apps is unavailable, choose another assistant.",
     steps: [
       "On the Gemini website, open Settings → Connected Apps (sometimes under Personal Intelligence).",
       "Under Custom apps, choose Add a custom app and paste the connection URL below.",
       "Choose Next and follow the sign-in and authorization instructions for VibeEasy.",
-      "In your chat, type @ and select VibeEasy before sending your prompt.",
+      "Choose Switch to Spark in the sidebar. Describe your task, type @ and select VibeEasy before sending your prompt.",
     ],
     openUrl: "https://gemini.google.com",
     source: "https://support.google.com/gemini/answer/17209137",
-    reviewedAt: "2026-10-09",
+    reviewedAt: "2026-10-11",
   },
   {
     id: "other",

@@ -255,6 +255,7 @@ describe("hosted dashboard checkpoint source download", () => {
       await page
         .getByRole("link", { name: resource.name, exact: true })
         .click();
+      await page.getByRole("link", { name: "Code", exact: true }).click();
       const button = page.getByRole("button", {
         name: "Download source code",
         exact: true,
@@ -484,6 +485,9 @@ describe("hosted dashboard checkpoint source download", () => {
           await firefoxPage.getByLabel("Password").press("Enter");
           await firefoxPage
             .getByRole("link", { name: resource.name, exact: true })
+            .click();
+          await firefoxPage
+            .getByRole("link", { name: "Code", exact: true })
             .click();
           const before = await state();
           const downloadEvent = firefoxPage.waitForEvent("download");

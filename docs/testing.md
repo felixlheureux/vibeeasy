@@ -1560,7 +1560,8 @@ the existing owning command's finally teardown.
 Guide presentation proof extends the existing explicit compiled-browser owner with
 `apps/control-panel/scripts/guide-browser.ts`: 1440/375/320/640px in light/dark,
 closed recipe descriptions, native summary Enter/focus, hash navigation/Back/reload,
-all selected provider prerequisites/source links, expanded help, unavailable
+all selected provider prerequisites/source links, ordered setup steps and primary HTTPS
+entry-link labels/targets/keyboard focus/external-link attributes, expanded help, unavailable
 clipboard fallback and repeated literal native clipboard copy. Synthetic identity
 fixtures reject extra API/provider requests; storage contains only theme preference.
 Optional captures support actual visual inspection and stay outside product assets.
@@ -1688,7 +1689,9 @@ Task 392 owns actual hosted R2→human dashboard→ZIP acceptance.
 
 ## Dashboard source download proof
 
-Focused header/BFF/transport tests cover absence/legacy-unknown/archived metadata,
+Focused Code-route/BFF/transport tests cover URL-owned selection, the absence of
+source download in the shared header, pending cancellation on section navigation,
+and absence/legacy-unknown/archived metadata,
 private credential and Origin/Sec-Fetch admission, header allowlists, safe errors,
 bounded metadata validation before conversion, pending duplicates, cancellation
 and late account/route results. Existing codec tests own archive fidelity and
@@ -1704,7 +1707,8 @@ Project/identity teardown. Task 392 owns hosted R2 and cold-source acceptance.
 After the normal dashboard build, `corepack pnpm --filter @vibeeasy/control-panel
 test:source-download-ui` serves actual emitted product assets under the canonical
 asset CSP. Chromium/Firefox synthetic HTTP fixtures exercise saved ZIP extraction,
-light/dark desktop/phone/reflow, archived/absence/unknown metadata and
+light/dark desktop/phone/reflow, Code beside Settings on the same row at 320px,
+archived/absence/unknown metadata and
 integrity/size/authorization failures, cancellation and route teardown. This is
 compiled browser behavior proof; the fixtures do not establish backend
 authorization or hosted R2. Contexts/listener and temporary ZIPs settle in finally.

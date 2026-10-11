@@ -123,6 +123,19 @@ export async function reviewGuide(
         await expect(
           page.getByText(guide.availability, { exact: true }),
         ).toBeVisible();
+        for (const step of guide.steps)
+          await expect(page.getByText(step, { exact: true })).toBeVisible();
+        if (guide.openUrl) {
+          const link = page.getByRole("link", {
+            name: guide.openLabel ?? `Open ${guide.name}`,
+            exact: true,
+          });
+          await expect(link).toHaveAttribute("href", guide.openUrl);
+          await expect(link).toHaveAttribute("target", "_blank");
+          await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+          await link.focus();
+          await expect(link).toBeFocused();
+        }
         await page
           .locator("summary", {
             hasText: "Advanced details and official setup guide",
@@ -132,6 +145,10 @@ export async function reviewGuide(
           page.getByRole("link", { name: `Official ${guide.name} guide` }),
         ).toHaveAttribute("href", guide.source);
         await reflow();
+        await capture?.(
+          page,
+          `${guide.id}-${width}-${dark ? "dark" : "light"}`,
+        );
       }
       await capture?.(page, `provider-${width}-${dark ? "dark" : "light"}`);
       await page.getByRole("link", { name: "Help", exact: true }).click();

@@ -106,7 +106,7 @@ export function AssistantInstructions({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Open {guide.name}
+              {guide.openLabel ?? `Open ${guide.name}`}
               <ExternalLink aria-hidden="true" className="size-4" />
             </a>
           )}

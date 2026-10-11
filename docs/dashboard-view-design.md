@@ -159,3 +159,11 @@ treatment as the dashboard. Responsive table guidance describes wrapping and
 conditional overflow. The final fresh deterministic gate passed; this evidence
 does not certify exhaustive accessibility or a new hosted source-recovery/release
 journey. Parent 369 is complete; late Task 37 follows.
+
+
+The Project Code section sits beside Settings in the existing URL-owned section
+navigation. A compact Source code panel uses the shared section-header/surface
+recipes, explains finalized-checkpoint ZIP scope, and contains the existing
+cancellable download action. Source download is absent from the shared identity
+header and other sections; Code is a read-only checkpoint action, not an editor
+or source browser.

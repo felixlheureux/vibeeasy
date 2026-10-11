@@ -569,7 +569,7 @@ not replace Form validation, session inspection, account isolation or native POS
 
 ## Project Database setting
 
-The selected-Project navigation exposes Overview, Deployments and Settings.
+The selected-Project navigation exposes Overview, Deployments, Settings and Code.
 `/projects/<public Project ID>/settings` contains only Database and reads
 `database_enabled` from the existing account-scoped Project query. The parent
 blocks initial loading, no-data failure and lost access before mounting the
@@ -625,7 +625,12 @@ before allocating or reading, checks actual length, transfers the bounded buffer
 to one same-origin Vite Worker, and returns only a completed ZIP Blob. It does not
 fetch, retry, create URLs, persist source or mutate a Project. Account/Project
 teardown must abort this operation; the eventual save action owns its Blob URL.
-The Project header exposes **Download source code** beside Refresh Project.
+The URL-owned Project **Code** section (`/projects/:projectId/code`), beside
+Settings, exposes **Download source code** in a compact Source code panel. The
+shared Project header retains Refresh Project. Code consumes the selected Project
+context and its existing scoped query; it does not fetch a second metadata copy
+or inspect live source. Leaving Code unmounts the download owner and aborts its
+pending transfer/conversion.
 Only `checkpoint_available: true` enables it; false explains checkpointing and
 omission remains unknown. Archived owned Projects can download. The helper makes
 unsaved-source exclusion explicit. This fieldless read owns one local cancellable

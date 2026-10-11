@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { ProjectResource } from "@vibeeasy/contracts";
 import { RefreshCwIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
@@ -12,7 +12,6 @@ import { useAccountScope } from "@/lib/query/scope";
 import { projectQuery } from "../queries";
 import { projectLifecycleStates } from "../status";
 import { ReadError } from "./read-error";
-import { SourceDownload } from "./source-download";
 
 const SelectedProject = createContext<ProjectResource | null>(null);
 
@@ -30,7 +29,6 @@ export function ProjectSelection({
   children: ReactNode;
 }) {
   const scope = useAccountScope();
-  const pathname = useLocation({ select: (location) => location.pathname });
   const handoff = useProjectHandoff().read(projectId);
   const result = useQuery(projectQuery(scope.accountScope, projectId));
   const errorStatus =
@@ -87,10 +85,6 @@ export function ProjectSelection({
                   <RefreshCwIcon aria-hidden="true" />
                   Refresh Project
                 </Button>
-                <SourceDownload
-                  key={`${scope.accountScope}:${projectId}:${pathname}`}
-                  project={result.data}
-                />
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -104,13 +98,14 @@ export function ProjectSelection({
           </header>
           <nav
             aria-label="Project sections"
-            className="flex flex-wrap gap-2 border-b"
+            className="flex flex-wrap gap-0 border-b sm:gap-2"
           >
             {(
               [
                 ["/projects/$projectId", "Overview"],
                 ["/projects/$projectId/deployments", "Deployments"],
                 ["/projects/$projectId/settings", "Settings"],
+                ["/projects/$projectId/code", "Code"],
               ] as const
             ).map(([to, label]) => (
               <Link
@@ -125,7 +120,7 @@ export function ProjectSelection({
                 className={buttonVariants({
                   variant: "ghost",
                   className:
-                    "h-11 rounded-none border-0 border-b-2 border-transparent aria-[current=page]:border-foreground aria-[current=page]:font-semibold",
+                    "h-11 min-w-11 rounded-none border-0 border-b-2 border-transparent max-sm:px-1 aria-[current=page]:border-foreground aria-[current=page]:font-semibold",
                 })}
               >
                 {label}

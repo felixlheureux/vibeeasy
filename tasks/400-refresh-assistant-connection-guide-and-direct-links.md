@@ -1,6 +1,6 @@
 # Task 400 — Refresh Assistant Connection Instructions and Direct Links
 
-**Status:** Queued — 2026-10-11.  
+**Status:** Complete — 2026-10-11.
 **Priority:** P1 — quick pre-beta correction for nontechnical users.  
 **Placement:** After current checkpoint-download hosted acceptance [Task 392](392-checkpoint-download-hosted-acceptance.md), **before** late API audit Task 37 and Sentry 111–113. Safe to implement independently only when no other agent owns overlapping Guide code.  
 **Related:** completed Task 157 (first-project onboarding), Task 158 (agent workflow), Task 378 (Guide refinements); separate launch-install tasks 164–168 and post-Sentry agent-quality Tasks 394–399. Don't reopen or preempt those workstreams.
@@ -10,7 +10,7 @@
 [x] **One outcome:** update the existing dashboard **Connect your AI assistant** instructions, availability notes and outbound entry links to match official ChatGPT, Gemini Spark and Claude flows.
 [x] One shared guide-content owner and a tiny existing link-label rendering change if needed; **two milestones** and one stale/inaccessible-provider-guidance failure model.
 [x] No new onboarding page, login flow, OAuth transport, MCP tool, assistant-integration package, framework, dynamic provider API or connection-state detector.
-[ ] Before editing, inspect current content and tests on the chosen branch. If the existing UI already satisfies a requirement, **retain** it rather than rewriting to claim work.
+[x] Before editing, inspect current content and tests on the chosen branch. If the existing UI already satisfies a requirement, **retain** it rather than rewriting to claim work.
 
 ## Engineering-quality gate
 
@@ -116,11 +116,11 @@ Update the existing guide source/review dates and `docs/control-panel-frontend.m
 
 ## Acceptance criteria
 
-- [ ] The ChatGPT primary link visibly identifies Plugins and targets verified `chatgpt.com/plugins`; steps say `+ → Add custom MCP server` without requiring developer mode.
-- [ ] Gemini expressly says **Spark-only for MCP custom apps**, shows documented custom-app addition navigation, US/English/Pro-or-Ultra/age/personal-account/Keep-Activity requirements, and a truthful alternative when unsupported.
-- [ ] Claude stays accurate; primary links and official source links have real verified destinations and accessible labels. Unverified deep links aren't invented.
-- [ ] Existing copy URL, provider switch, account/security and responsive Guide/first-Project UX keep their previous behaviors with focused/browser proof.
-- [ ] Only guide content and optional small presentation/test code changes; fresh deterministic gate and actual source/date evidence documented.
+- [x] The ChatGPT primary link visibly identifies Plugins and targets verified `chatgpt.com/plugins`; steps say `+ → Add custom MCP server` without requiring developer mode.
+- [x] Gemini directs this guide to **Spark tasks**, shows current documented custom-app addition navigation, US/English/Pro-or-Ultra/age/personal-account/Keep-Activity requirements, and a truthful alternative when unsupported. The original provider-wide Spark-only claim is superseded by current official evidence recorded below.
+- [x] Claude stays accurate; primary links and official source links have real verified destinations and accessible labels. Unverified deep links aren't invented.
+- [x] Existing copy URL, provider switch, account/security and responsive Guide/first-Project UX keep their previous behaviors with focused/browser proof.
+- [x] Only guide content and optional small presentation/test code changes; fresh deterministic gate and actual source/date evidence documented.
 
 ## Stop condition
 
@@ -136,3 +136,40 @@ Stop after the single guide/documented link correction. **No** new Project/onboa
 `Docs:` source/review dates + any stable frontend architecture change  
 `Debug residues:` removed / intentionally retained / unresolved  
 `Not claimed:` host connection success, installation availability across all plans/regions, new published plugin.
+
+
+## Implementation evidence — 2026-10-11
+
+Authoritative path: the existing `assistantGuides` → `AssistantInstructions`, shared by Guide and Project handoff. Copy-only state remains React-owned; canonical browser config owns the connection URL. There are no database/provider mutations, atomicity/race/retry changes or new authority. External destinations are fixed HTTPS metadata; copied text remains public and account/selection fences stay unchanged. Docs impact: testing.md for the added compiled link/step proof; no architecture/configuration change.
+
+Research checked the current official OpenAI connect-chatgpt and quickstart pages, Google custom-app and Spark pages, and Claude custom-connector help (links above). No host SDK/runtime dependency changes. ChatGPT Plugins/+ and Claude instructions remain current. OpenAI quickstart additionally specifies Chat → Work before invoking a plugin; the guide now includes that step.
+
+**Task assumption corrected by current upstream evidence:** Google's custom-app help now explicitly documents use in both Spark workflows and chats; its menu is Settings → Connected Apps → Custom apps, and it links to `https://gemini.google.com/apps`. Therefore the shipped guide directs this journey to Spark and names Spark's Pro/Ultra requirement, without falsely claiming Google prohibits custom apps in ordinary chats or calling the section “Custom apps for Spark”. Custom-app US/English/personal/18+/Keep Activity requirements remain distinct from Spark availability. The approved Gemini homepage CTA and Claude homepage CTA are retained; no speculative deep links or interoperability claims. This follows the task's research reconciliation rule and AGENTS §22.
+
+Verification plan: focused Guide/Project setup/Projects/first-routing tests first, then normal dashboard build and an owned loopback compiled Chromium review using the existing Guide and Project setup fixtures under canonical asset CSP. Screenshots use synthetic identity/content outside the repository; no host OAuth or cloud resource is needed. Focused tests cannot prove actual button reflow/keyboard/popup behavior, hence the browser run. After clean-candidate inspection, the required fresh full repository gate proves integration across all deterministic owners; package-only tests cannot substitute for it. Owned browsers/listeners/temp runner and screenshots will be settled/removed; no remote effects or production deployment.
+
+
+Focused regression: four files, 40/40 tests passed. Normal dashboard build passed (sandbox denied Wrangler's optional preference-log write; emitted assets succeeded). Compiled Chromium: Guide at 1440/375/320/640px in light/dark, actual ordered steps/primary links/focus/source/reflow/clipboard; Project handoff at 1440/320px with synthetic external popup/return passed. Actual screenshots inspected: desktop ChatGPT link/Work instructions and narrow Gemini eligibility-before-steps; readable reflow and unclipped controls. No external host login/installation tested. First browser attempt was blocked before startup by sandbox loopback EPERM; approved local execution passed. A concurrent typecheck saw the temporary browser runner's HttpServer-union cleanup typing; the runner is now removed before final typechecks. Browser/context/listener teardown completed; twelve owned synthetic screenshots and runner removed. No provider resources created.
+
+Clean-candidate validation: complete control-panel test 21 files / 372 tests passed; control-panel typecheck and architecture check passed. Fresh `corepack pnpm check` passed: 32/32 tasks, zero cached, 5m41.765s; private terminal-output evidence `/private/tmp/vibeeasy-task-400-check.log`.
+
+
+## Completion report — 2026-10-11
+
+Implemented: one guide-owned optional `openLabel` renders “Open ChatGPT Plugins”; ChatGPT includes the official Work-chat step. Gemini directs the user to a Spark task, distinguishes US custom-app eligibility from Pro/Ultra Spark access, explicitly includes Canada in the unavailable case, and offers another assistant. Claude's correct setup/source/home CTA are retained; all three researched review dates advanced. No prompt recipes or connection URL changes.
+
+Research: official OpenAI connect-chatgpt/quickstart, Google 17209137/17094507 and Claude 11175166 pages checked on 2026-10-11. The Google help's Connected Apps link resolves to `/apps`, but the approved home entry is retained. Provider-specific conclusions and two task-prose discrepancies are recorded above. Documentation establishes these flows; no authenticated provider setup or OAuth handshake was externally tested.
+
+Engineering: existing guide metadata/component owners reused, native semantic ordered instructions and safe outbound links retained, no new state/authority/config/dependency/service. Canonical browser configuration still owns the copied endpoint. No new atomic/provider effect or retry model; current selection/account fences remain covered.
+
+Tests: focused 40/40; full frontend 372/372 across 21 files; dashboard build, clean typecheck, architecture and fresh full deterministic gate passed (32/32 tasks, zero cached). Compiled Chromium Guide eight width/theme combinations and Project handoff two widths passed, including actual external-link labels/targets/focus, reflow, clipboard failure/literal copy and synthetic popup/return. Inspected narrow Gemini and desktop ChatGPT screens. No provider/cloud suite required or run for this copy-only task.
+
+Failure/UX: Gemini eligibility and choose-another fallback precede ordered steps; organization-managed Claude is preserved. Denied clipboard retains selectable text, switching assistant resets feedback, delayed account/Project results remain fenced, and no link/copy action claims authorization. Browser synthetic HTTP is presentation evidence, not backend/host compatibility proof.
+
+Docs impact: updated `docs/testing.md` for the compiled step/entry-link proof and task/queue evidence. No stable frontend architecture or configuration changed, so `control-panel-frontend.md` is unaffected.
+
+Deviations: current Google docs contradict the original provider-wide Spark-only claim/menu; the guide keeps the requested Spark journey without inventing that restriction. Official OpenAI quickstart adds Work mode. No unrelated scope or retired checkpoint investigation reopened.
+
+Debug residues: temporary runner, twelve synthetic screenshots, and the redundant frontend log removed; owned browsers/contexts/loopback listener settled in finally. The private full-gate terminal log is intentionally retained as validation evidence; no credentials/screenshots/source archives or provider resources created. Initial sandbox startup and temporary-runner typing observations are recorded above, with final clean checks passing. Worktree/diff inspected; only intentional product/test/doc/task changes remain.
+
+Not claimed: real host connection, installation across every plan/region, new published plugin, hosted rollout or production deployment. Tasks 164–168 retain their separate install/compatibility proof. Next executable work remains late Task 37 and its release-blocking findings; no adjacent audit/Sentry/Skill work started.

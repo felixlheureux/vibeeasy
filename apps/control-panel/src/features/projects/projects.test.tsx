@@ -279,7 +279,9 @@ it("teaches each client and exposes its advanced guidance", async () => {
     if (guide.openUrl)
       expect(
         screen
-          .getByRole("link", { name: `Open ${guide.name}` })
+          .getByRole("link", {
+            name: guide.openLabel ?? `Open ${guide.name}`,
+          })
           .getAttribute("href"),
       ).toBe(guide.openUrl);
     const disclosure = screen.getByText(

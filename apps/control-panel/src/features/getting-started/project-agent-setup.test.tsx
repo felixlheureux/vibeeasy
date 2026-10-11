@@ -64,7 +64,9 @@ it("selects one guide, copies only public text, opens safe fixed links and skips
     );
     expect(clipboard).toHaveBeenLastCalledWith(assistantConnectionUrl);
     if (guide.openUrl) {
-      const link = screen.getByRole("link", { name: `Open ${guide.name}` });
+      const link = screen.getByRole("link", {
+        name: guide.openLabel ?? `Open ${guide.name}`,
+      });
       expect(link).toHaveAttribute("href", guide.openUrl);
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
       expect(link).toHaveAttribute("target", "_blank");

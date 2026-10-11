@@ -13,6 +13,7 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { assistantConnectionUrl } from "@/lib/env";
 import { assistantGuides, guideHelp, promptRecipes } from "./guides";
 
 function disclosure(title: string) {
@@ -203,6 +204,14 @@ it("keeps copy failures inline and clears feedback on assistant replacement", as
       screen.getByRole("radio", { name: guide.name, exact: true }),
     );
     expect(screen.getByText(guide.availability)).toBeTruthy();
+    if (guide.openUrl) {
+      const link = screen.getByRole("link", {
+        name: guide.openLabel ?? `Open ${guide.name}`,
+      });
+      expect(link).toHaveAttribute("href", guide.openUrl);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
     await user.click(
       screen.getByText("Advanced details and official setup guide"),
     );
@@ -212,6 +221,76 @@ it("keeps copy failures inline and clears feedback on assistant replacement", as
         .getAttribute("href"),
     ).toBe(guide.source);
   }
+});
+
+it("renders current host setup and eligibility before steps without claiming authorization", async () => {
+  window.history.replaceState({}, "", "/guide");
+  render(<App />);
+  const user = userEvent.setup();
+  const clipboard = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockResolvedValue();
+  await user.click(await screen.findByText("Connect your AI assistant"));
+  await user.click(screen.getByRole("radio", { name: "ChatGPT", exact: true }));
+  expect(
+    screen.getByRole("link", { name: "Open ChatGPT Plugins" }),
+  ).toHaveAttribute("href", "https://chatgpt.com/plugins");
+  expect(screen.getByText(/plus button → Add custom MCP server/)).toBeVisible();
+  expect(screen.getByText(/switch from Chat to Work/)).toBeVisible();
+  expect(document.body.textContent).not.toMatch(/developer mode/i);
+  await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
+  expect(clipboard).toHaveBeenLastCalledWith(assistantConnectionUrl);
+  await user.click(screen.getByRole("radio", { name: "Gemini", exact: true }));
+  expect(
+    screen.getByRole("button", { name: "Copy connection URL" }),
+  ).toHaveTextContent("Copy");
+  expect(screen.getByText(/These steps cover Spark/)).toBeVisible();
+  const eligibility = screen.getByText(/Custom apps currently require/);
+  for (const requirement of [
+    "personal Google account",
+    "age 18",
+    "US location",
+    "English",
+    "Keep Activity on",
+    "Google AI Pro or Ultra",
+    "including Canada",
+    "choose another assistant",
+  ])
+    expect(eligibility).toHaveTextContent(requirement);
+  const step = screen.getByText(
+    /On the Gemini website, open Settings → Connected Apps/,
+  );
+  expect(
+    eligibility.compareDocumentPosition(step) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/Under Custom apps, choose Add a custom app/),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/Choose Switch to Spark in the sidebar/),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open Gemini" })).toHaveAttribute(
+    "href",
+    "https://gemini.google.com",
+  );
+  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
+  expect(
+    screen.getByText(/organization accounts may need an owner/),
+  ).toBeVisible();
+  expect(screen.getByText(/Open Customize → Connectors/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open Claude" })).toHaveAttribute(
+    "href",
+    "https://claude.ai",
+  );
+  expect(
+    screen.getByText(
+      /Dashboard sign-in alone does not authorize your assistant/,
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByText(/Connected|Authorized/, { exact: true }),
+  ).toBeNull();
 });
 
 it("discards selected setup and pending prompt feedback when the verified account changes", async () => {
