@@ -48,11 +48,13 @@ Sandbox / Cloudflare/provider adapters
 
 Transport adapters do not own business semantics. Provider adapters do not become generic business services.
 
-Project creation is exposed only by the cookie-session dashboard adapter, which calls
-`ProjectsService.create` after its independent session/origin checks. The general REST
-Project router has no creation handler. MCP consumes a Projects capability that omits
-`create`; its manifest and modern/legacy discovery must agree. Removing machine
-creation does not duplicate or remove the shared PostgreSQL admission service.
+Project creation uses the shared `ProjectsService.create` through the cookie-session
+dashboard adapter and authorized MCP `projects.create`. MCP receives `create` from
+`createScopedProjects`; the scope runner enforces `projects:write` before service
+admission. Both adapters use one strict semantic creation schema, without caller
+Workspace/provider/billing identity. The general REST Project router has no creation
+handler, and the dashboard endpoint retains independent cookie/session/origin checks.
+MCP manifest, modern/legacy discovery and content-only continuation must agree.
 
 The Projects-owned entitlement resolver accepts only the current PostgreSQL scope
 and authorized Workspace identity. It returns internal starter/Database/accounts

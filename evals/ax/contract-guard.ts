@@ -26,7 +26,10 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "Auth/transport failures",
   "VibeEasy dashboard",
   "zero matches",
-  "then list/search/select and continue",
+  "projects.create",
+  "brainstorming",
+  "never purchase/upgrade/charge",
+  "Lost create response",
   "No REST creation workaround",
   "host policy remains authoritative",
   "browser.open directly",
@@ -35,7 +38,6 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
 ] as const;
 
 export const FORBIDDEN_INSTRUCTION_TERMS = [
-  "projects.create",
   "vibeeasy/dev",
   "main branch",
   "Sandbox",
@@ -85,10 +87,10 @@ export const EXPECTED_BOUNDED_TOOLS = [
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-// Task 403 adds one read decision (299 characters); retain narrow headroom.
-export const MAX_MANIFEST_CHARACTERS = 7100;
-export const MAX_MANIFEST_TOKENS = 1775;
-export const EXPECTED_TOOL_COUNT = 32;
+// Task 404 adds one bounded description for explicit creation/inspection guidance.
+export const MAX_MANIFEST_CHARACTERS = 7400;
+export const MAX_MANIFEST_TOKENS = 1850;
+export const EXPECTED_TOOL_COUNT = 33;
 
 export interface RemoteToolSummary {
   readonly name: string;

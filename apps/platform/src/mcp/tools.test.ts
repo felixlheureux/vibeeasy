@@ -96,6 +96,16 @@ const observationDeployment = {
   })),
 };
 const presentation = {
+  "projects.create": {
+    category: "identity",
+    fields: ["id", "database_enabled"],
+    values: [
+      "prj_1",
+      "Creation does not establish Working or Live readiness",
+      "workspace.read",
+      "No runtime or release started",
+    ],
+  },
   "projects.catalog": {
     category: "collection",
     fields: ["templates"],
@@ -736,6 +746,7 @@ describe("MCP domain adapters", () => {
           "production.inspect",
           "projects.archive",
           "projects.catalog",
+          "projects.create",
           "projects.database.enable",
           "projects.inspect",
           "projects.list",
@@ -1102,6 +1113,11 @@ describe("MCP domain adapters", () => {
           },
           "deployments.list": { project_id: observationProjectId },
           "projects.catalog": {},
+          "projects.create": {
+            name: "Project 1",
+            template: "app",
+            database_enabled: true,
+          },
           "projects.list": {},
           "projects.search": { query: "Project" },
           "projects.inspect": selection,
@@ -1339,6 +1355,79 @@ describe("MCP domain adapters", () => {
         });
         expect(browser.interact).toHaveBeenCalledTimes(2);
         ide.ensure.mockClear();
+        const createInput = {
+          name: "Project 1",
+          template: "app",
+          database_enabled: true,
+        };
+        const createTool = listed.tools.find(
+          (tool) => tool.name === "projects.create",
+        );
+        expect(createTool?.annotations).toEqual({
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        });
+        projects.create.mockClear();
+        const creation = await request("tools/call", {
+          name: "projects.create",
+          arguments: createInput,
+        });
+        expect(creation.isError).not.toBe(true);
+        expect(projects.create).toHaveBeenCalledWith(
+          { userId: "user-1" },
+          createInput,
+        );
+        expect(creation.structuredContent).toEqual(sampleProject);
+        expect(creation.content?.[0]?.text).toContain(
+          "Creation does not establish Working or Live readiness",
+        );
+        projects.create.mockClear();
+        for (const invalid of [
+          { name: "Only name" },
+          { ...createInput, workspace_id: "forged" },
+          { ...createInput, paid: true },
+          { ...createInput, accounts_enabled: true },
+          { ...createInput, template: "premium" },
+        ]) {
+          expect(
+            (
+              await request("tools/call", {
+                name: "projects.create",
+                arguments: invalid,
+              })
+            ).isError,
+          ).toBe(true);
+        }
+        expect(projects.create).not.toHaveBeenCalled();
+        scopes.delete("projects:write");
+        expect(
+          (
+            await request("tools/call", {
+              name: "projects.create",
+              arguments: createInput,
+            })
+          ).isError,
+        ).toBe(true);
+        expect(projects.create).not.toHaveBeenCalled();
+        scopes.add("projects:write");
+        for (const code of [
+          "project.entitlement_required",
+          "project.entitlement_unknown",
+          "project.quota_exceeded",
+          "project.slug_conflict",
+          "workspace.not_found",
+        ] as const) {
+          projects.create.mockRejectedValueOnce(new VibeEasyError(code));
+          const denied = await request("tools/call", {
+            name: "projects.create",
+            arguments: createInput,
+          });
+          expect(denied.isError).toBe(true);
+          expect(denied.content?.[0]?.text).toContain(code);
+        }
+
         scopes.delete("workspace:write");
         const denied = await request("tools/call", {
           name: "workspace.ensure",
@@ -1446,6 +1535,7 @@ describe("MCP domain adapters", () => {
         "code.references",
         "projects.archive",
         "projects.catalog",
+        "projects.create",
         "projects.database.enable",
         "projects.inspect",
         "projects.list",

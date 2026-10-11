@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   ControlPanelCreateProjectInputSchema,
+  CreateProjectInputSchema,
   MAX_PROJECT_CREATION_REQUEST_BYTES,
 } from "../src/project-creation.js";
 import {
@@ -105,4 +106,29 @@ it("shares bounded description validation and admits worst-case JSON framing", (
       ControlPanelCreateProjectInputSchema.safeParse({ ...input, description })
         .success,
     ).toBe(false);
+});
+
+it("shares strict creation semantics across dashboard and MCP without billing selectors", () => {
+  expect(CreateProjectInputSchema).toBe(ControlPanelCreateProjectInputSchema);
+  const input = {
+    name: "New booking site",
+    template: "app",
+    database_enabled: true,
+  };
+  expect(CreateProjectInputSchema.parse(input)).toEqual(input);
+  for (const field of [
+    "workspace_id",
+    "accounts_enabled",
+    "paid",
+    "plan",
+    "approved",
+    "idempotency_key",
+    "template_sha",
+    "provider_billing_id",
+  ]) {
+    expect(
+      CreateProjectInputSchema.safeParse({ ...input, [field]: "forged" })
+        .success,
+    ).toBe(false);
+  }
 });

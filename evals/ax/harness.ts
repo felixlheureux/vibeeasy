@@ -71,6 +71,17 @@ export class AxHarness {
     let projectAvailable = true;
     const mockProjects = {
       creationCatalog: async () => FIXTURE_CREATION_CATALOG,
+      create: async (
+        _principal: Principal,
+        input: { name: string; database_enabled: boolean },
+      ) => {
+        projectAvailable = true;
+        return {
+          ...(await mockProjects.get(_principal, FIXTURE_PROJECT_ID)),
+          name: input.name,
+          database_enabled: input.database_enabled,
+        };
+      },
       markDevelopmentStarted: async () => {}, // AX fixture; real PostgreSQL admission owns history proof.
       getAuthorizedProject: async (
         _principal: Principal,

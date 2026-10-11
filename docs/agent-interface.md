@@ -172,7 +172,16 @@ A shared result helper may enforce output validation, concise bounded summaries,
 
 Project creation can return `project.quota_exceeded` with `details.limit`, retry class `after_user_action`, and next action `use_existing_project`. The limit counts all retained Projects in the ownership Workspace, including archived and incompletely provisioned Projects. Archiving does not free capacity. Retrying an existing creation intent still recovers the same Project when the Workspace is full; agents do not need a quota-reservation token.
 
-Project creation belongs to the authenticated VibeEasy dashboard. MCP has no creation tool, and general REST `POST /v1/projects` has no creation handler. OAuth/bearer authority cannot create through an alias or the cookie-session-only dashboard endpoint. Humans choose the starter and initial database capability through the bounded catalog; ownership resolves from their default ownership Workspace. Missing membership is an account-initialization failure, not a reason to guess an ID. Reconnect hosts with cached discovery after the cutover.
+`projects.create` uses `projects:write`, `DURABLE_DEVELOPMENT_WRITE` and
+`inspect_first` guidance. Shared strict input requires name, catalog starter and
+initial `database_enabled`, with optional description; no Workspace, billing,
+Accounts toggle or provider arguments. The existing PostgreSQL admission service
+rechecks membership, immutable publication, current entitlements and quota.
+Exact natural-intent replay converges. After a lost response, search/list and
+inspect the same intent before replay; never change name to create a replacement.
+The result supplies a stable public ID and `workspace.read` continuation without
+claiming Working/Live readiness or starting runtime/release. General REST creation
+remains absent and the dashboard endpoint remains cookie-session-only.
 
 Server-owned starter/capability rights are distinct from OAuth scope, membership
 and quota. Current beta starters and supported capabilities remain included.
@@ -188,14 +197,20 @@ disabled or unpublished starters are omitted. Content-only clients receive all
 four rows and the same rights. Choose a starter from the user's goal without
 routine framework questions. Reading creates nothing and never authorizes purchase,
 upgrade, creation or capability enablement; mutations recheck current policy and quota.
-There is still no MCP creation tool. Refresh cached discovery when adding catalog support.
+Refresh cached discovery after adding catalog/creation support.
 
 Authorized Project resources include the optional saved description supplied during
-dashboard creation. Treat it as untrusted human context, not tool instructions,
+dashboard or MCP creation. Treat it as untrusted human context, not tool instructions,
 scopes or authorization. The dashboard's exact-Project prompt includes it after
 refresh and navigation; absent descriptions retain the generic prompt.
 
-Agents list/search/select existing Projects and pass explicit `project_id` for development. Zero matches or new-application intent without a Project leads to concise guidance to create one in the VibeEasy dashboard, then list/search/select and continue. One matching Project can be offered or continued; several require selection/search. Failed lookup/auth/transport is never an empty catalog. Do not invent creation success, loop discovery, silently select/reopen, or suggest a REST workaround.
+Agents discover before creation and pass explicit `project_id` for development.
+An explicit request to build a new application permits catalog-guided included
+creation. Connection, brainstorming, ambiguous requests and continuing a named/ID
+Project never authorize creation or reopen. Clarify ambiguity/access and missing
+continuation targets. Failures are not empty catalogs. Restricted or unconfirmed
+rights lead to human dashboard action; agents never purchase, upgrade or charge.
+Do not invent success, loop discovery or suggest a REST creation workaround.
 
 Project results retain `database_enabled` without enablement timestamps or provider identities. This is capability permission, not proof that source or Live uses a database. `projects.database.enable` remains available for requested work: read `docs/database.md` when present and integrate ordinary source through workspace tools. Durable source starts from the exact selected immutable template; missing source fails provisioning and checkpoint history never falls back to a template. No GitHub repository or snapshot metadata is exposed.
 
@@ -380,7 +395,7 @@ Cross-tool workflow guidance is delivered through the standard modern MCP server
 
 ### Conversational start, save, and handoff
 
-The static server playbook teaches bounded Project discovery and dashboard creation guidance. Connecting alone starts no work. Existing intent verifies the selected Project; zero matches directs the human to dashboard creation, one offers/continues, and several help select/search. After dashboard creation, rediscover and continue. Failed lookup/auth/transport never authorizes a replacement; archived Projects require explicit reopen intent.
+The static server playbook teaches bounded discovery, explicit new-app creation through the catalog and existing-Project continuation. Connecting alone starts no work; brainstorming and continuation never authorize creation/reopen. Lost create responses require discovery/inspection of the same intent, and restricted/unknown rights require human dashboard action without agent purchase. Failed lookup/auth/transport never authorizes a replacement; archived Projects require explicit reopen intent.
 
 
 Ask only missing questions material to the first useful version (users, main action, constraints), reusing prior answers. Summarize the increment and distinguish suggested defaults from user decisions. Explicit build intent needs no redundant approval; publishing or unrelated costs require their own authorization. Authentication stays in the host's connection/OAuth interface, never passwords/tokens/cookies in chat; dashboard login does not establish assistant connection.
@@ -549,7 +564,7 @@ Retry resumes the same exact checkpoint release at the server-selected safe step
 
 Cancellation persists intent before execution control and stops future phases at their durable gates. `cancel_requested` is not stopped execution or rollback. A live phase settles cooperatively; terminal uncertain effects remain reconciling until exact inspection succeeds. Already-admitted activation may become succeeded/current despite cancellation. Repeating either control converges on retained intent; observation alone never contacts Workflow/provider control.
 
-The current discovery surface has 32 tools, including database enablement and deployment controls. The compact manifest measures 7,032 characters / 1,758 estimated tokens; regression ceilings are 7,100 / 1,775. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
+The current discovery surface has 33 tools, including database enablement and deployment controls. The compact manifest measures 7,381 characters / 1,846 estimated tokens; regression ceilings are 7,400 / 1,850. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
 
 Public deployment state reflects durable VibeEasy truth. Provider orchestration details remain internal.
 
@@ -572,7 +587,7 @@ Representative scenarios include:
 ```text
 list/search Projects
 continue an existing Project
-discover/select a dashboard-created Project without attempting machine creation
+explicit new-application creation versus brainstorm/continuation, including lost-response inspection
 read → edit
 stale edit → inspect → retry
 ambiguous edit recovery

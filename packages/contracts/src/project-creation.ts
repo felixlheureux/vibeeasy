@@ -73,12 +73,15 @@ export type ProjectCreationCatalog = z.infer<
 // per unit, plus bounded name and framing. Enforced while streaming in both adapters.
 export const MAX_PROJECT_CREATION_REQUEST_BYTES = 16384;
 
-export const ControlPanelCreateProjectInputSchema = z.strictObject({
+export const CreateProjectInputSchema = z.strictObject({
   name: ProjectNameSchema,
   description: ProjectDescriptionSchema.optional(),
   template: ProjectCreationTemplateKeySchema,
   database_enabled: z.boolean(),
 });
+// Dashboard and MCP share one semantic creation contract.
+export const ControlPanelCreateProjectInputSchema = CreateProjectInputSchema;
+export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 export type ControlPanelCreateProjectInput = z.infer<
   typeof ControlPanelCreateProjectInputSchema
 >;

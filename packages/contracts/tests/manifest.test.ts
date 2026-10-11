@@ -25,9 +25,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 32 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 33 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(32);
+    expect(manifest.length).toBe(33);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -47,6 +47,7 @@ describe("Public contract manifest and schemas", () => {
       "production.inspect",
       "projects.archive",
       "projects.catalog",
+      "projects.create",
       "projects.database.enable",
       "projects.inspect",
       "projects.list",
@@ -92,11 +93,11 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(32);
+    expect(cost.toolCount).toBe(33);
     expect(cost.totalCharacters).toBeGreaterThan(500);
-    expect(cost.totalCharacters).toBeLessThan(7100);
+    expect(cost.totalCharacters).toBeLessThan(7400);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
-    expect(cost.totalEstimatedTokens).toBeLessThan(1775);
+    expect(cost.totalEstimatedTokens).toBeLessThan(1850);
   });
 
   it("accepts no catalog selectors or client billing authority and bounds safe availability output", () => {
@@ -470,9 +471,7 @@ describe("Public contract manifest and schemas", () => {
   it("enforces Task 65 tool contract invariants across manifest entries", () => {
     const manifest = getPublicContractManifest();
 
-    expect(manifest.some((tool) => tool.name === "projects.create")).toBe(
-      false,
-    );
+    expect(manifest.some((tool) => tool.name === "projects.create")).toBe(true);
 
     // 2. projects.* outputSchemaKeys do not expose workspace_id
     const projectTools = manifest.filter((t) => t.name.startsWith("projects."));

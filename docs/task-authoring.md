@@ -433,7 +433,7 @@ Do not accumulate failures across milestones. Fix the focused gate before contin
 Good:
 
 ```text
-dashboard-only Project creation has no workspace_id input; agents discover existing Projects
+dashboard/MCP Project creation has no workspace_id input; existing intent uses discovery
 lost-response retry does not create a second durable operation
 provider IDs are absent from public result
 browser screenshot byte limit has one canonical QuotaPolicy owner

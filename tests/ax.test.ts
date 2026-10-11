@@ -145,7 +145,7 @@ describe("Deterministic AX Evaluation Harness", () => {
     }
   });
 
-  it("guides empty new-game intent to dashboard and continues after human creation", async () => {
+  it("creates explicit new-game intent, keeps brainstorm read-only and recovers a lost response", async () => {
     const { dashboardProjectHandoffScenario } = await import(
       "../evals/ax/scenarios/dashboard-project-handoff.js"
     );
@@ -153,14 +153,15 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(result.success).toBe(true);
     expect(result.metrics.toolSelections).toEqual([
       "projects.list",
+      "projects.catalog",
+      "projects.create",
       "projects.search",
       "projects.inspect",
       "workspace.read",
     ]);
     expect(result.metrics.details).toMatchObject({
       intent: "build me a new game",
-      guidance:
-        "Create a Game Project in the VibeEasy dashboard, then I can select it and build your game.",
+      recovery: "search/inspect same Project",
     });
     expect(result.metrics.invalidArgumentCalls).toBe(0);
     expect(harness.runtime.commandsRun).toHaveLength(0);

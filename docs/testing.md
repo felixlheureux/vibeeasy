@@ -1770,3 +1770,16 @@ and exclude explicitly restricted rows. The AX fixture omits server instructions
 and discards structured content to map novice calculator/portfolio/game/shared-data
 goals to included starters in one read; this is scripted contract evidence, not
 an inference-model or hosted-client evaluation. Hosted proof remains Task 406.
+
+## Agent Project creation proof
+
+Modern/legacy SDK HTTP tests cover strict shared creation inputs, scope-before-action,
+canonical policy/quota/conflict failures, advisory annotations and truthful content-only
+continuation. Real PostgreSQL MCP regression uses independent clients for same-intent
+concurrency, search recovery after real cancelled SSE response delivery, unchanged replay, conflicting
+starter/description choice and archived-name rejection; replay preserves capability even when a caller changes its Database choice; creation contacts no Sandbox and
+inserts no checkpoint/deployment. Existing service suites retain membership, quota,
+immutable version and restricted/unknown policy/lock-race proof. The scripted AX
+new-game fixture separates read-only brainstorm from catalog-guided explicit creation
+and lost-result inspection. It proves contract decisions, not model inference of
+consent or a hosted host. Task 406 owns integrated hosted acceptance.

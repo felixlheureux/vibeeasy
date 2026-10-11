@@ -7,7 +7,7 @@ import type { AxScenario } from "../types.js";
 export const dashboardProjectHandoffScenario: AxScenario = {
   name: "dashboard-project-handoff",
   description:
-    "New game intent with no Project stops at dashboard guidance; a later Project is selected and read",
+    "Explicit new game creates after discovery/catalog; brainstorm stays read-only and lost response recovers by search",
   async run(harness) {
     harness.reset();
     const { agent, metrics, projectId } = harness;
@@ -19,21 +19,38 @@ export const dashboardProjectHandoffScenario: AxScenario = {
       const projects = listed.structuredContent?.projects;
       if (!Array.isArray(projects) || projects.length)
         throw new Error("Expected empty catalog");
-      const guidance =
-        "Create a Game Project in the VibeEasy dashboard, then I can select it and build your game.";
-      const discovered = await agent.listTools();
-      if (discovered.tools.some((tool) => tool.name === "projects.create"))
-        throw new Error("Machine creation remains exposed");
+      // Brainstorm/continuation uses discovery only; explicit new-game intent
+      // selects an included catalog row before creation. These are scripted
+      // contract decisions, not proof that the backend can infer chat consent.
       if (
         !MCP_SERVER_INSTRUCTIONS.includes(
-          "zero matches directs user to create a Project in the VibeEasy dashboard",
+          "brainstorming and continuation never authorize creation",
         )
       )
-        throw new Error("Missing empty/new intent guidance");
-      if (metrics.finalizeScenario("empty", true).metrics.totalToolCalls !== 1)
-        throw new Error("Empty intent looped or mutated");
-      // A subsequent human dashboard creation makes a Project available.
-      harness.setProjectAvailable(true);
+        throw new Error("Missing no-create intent guidance");
+      if (
+        metrics.finalizeScenario("brainstorm", true).metrics.totalToolCalls !==
+        1
+      )
+        throw new Error("Brainstorm mutated");
+      const catalog = await agent.callTool("projects.catalog", {});
+      if (catalog.isError) throw new Error("Catalog failed");
+      const created = await agent.callTool("projects.create", {
+        name: "Fixture Project",
+        template: "game",
+        database_enabled: false,
+      });
+      const text = created.content
+        .filter((block) => block.type === "text")
+        .map((block) => block.text)
+        .join("\n");
+      if (
+        created.isError ||
+        !text.includes(projectId) ||
+        !text.includes("Creation does not establish Working or Live readiness")
+      )
+        throw new Error("Creation lacked truthful content-only continuation");
+      // Discard the response and recover by discovery, never a renamed create.
       const found = await agent.callTool("projects.search", {
         query: "Fixture Project",
         limit: 3,
@@ -53,7 +70,10 @@ export const dashboardProjectHandoffScenario: AxScenario = {
       if (inspected.isError || source.isError)
         throw new Error("Existing development failed");
       return metrics.finalizeScenario("dashboard-project-handoff", true, {
-        details: { intent: "build me a new game", guidance },
+        details: {
+          intent: "build me a new game",
+          recovery: "search/inspect same Project",
+        },
       });
     } catch (error) {
       return metrics.finalizeScenario("dashboard-project-handoff", false, {

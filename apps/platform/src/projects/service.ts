@@ -44,7 +44,7 @@ import { templateSource } from "./templates/registry.js";
 
 export type Actor = Principal;
 
-// Internal admission command; only the cookie-session dashboard adapter exposes creation.
+// Shared admission command for dashboard and authorized MCP creation.
 export type CreateProjectCommand = {
   name: string;
   description?: string;

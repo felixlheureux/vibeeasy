@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
   ArchiveProjectInputSchema,
+  CreateProjectInputSchema,
   EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
@@ -36,6 +37,7 @@ export function registerProjectsMcpTools(
   projects: Pick<
     ProjectsService,
     | "creationCatalog"
+    | "create"
     | "list"
     | "search"
     | "get"
@@ -71,6 +73,32 @@ export function registerProjectsMcpTools(
               `- ${modelValue(entry.name)}; key: ${entry.key}; best_for: ${modelValue(entry.best_for)}; description: ${modelValue(entry.description)}; inclusion: ${entry.inclusion ?? "unknown"}; available: ${entry.availability?.available ?? false}; reason: ${entry.availability?.reason ?? "none"}; Database supported: ${entry.database.supported ?? false}, inclusion: ${entry.database.inclusion ?? "unknown"}, available: ${entry.database.available}, required: ${entry.database.required}, default_enabled: ${entry.database.default_enabled}; Accounts supported: ${entry.accounts.supported ?? false}, inclusion: ${entry.accounts.inclusion ?? "unknown"}, available: ${entry.accounts.available}, required: ${entry.accounts.required}, default_enabled: ${entry.accounts.default_enabled}, public_signup_default: ${entry.accounts.public_signup_default ?? "none"}; coming_later: ${entry.coming_later.join(", ") || "none"}`,
           ),
           "Read the catalog again for current policy; absence is not a transport error.",
+        ),
+    },
+  );
+
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "projects.create",
+      description:
+        "Explicit new-app intent after discovery/catalog; never brainstorm/continue or purchase. Lost response: search/inspect same intent, never rename to retry.",
+      scope: "projects:write",
+      inputSchema: CreateProjectInputSchema,
+      outputSchema: ProjectResourceSchema,
+      consequence: "DURABLE_DEVELOPMENT_WRITE",
+      retry: "inspect_first",
+      bounded: false,
+      annotations: { openWorldHint: false, idempotentHint: false },
+    },
+    (input) => projects.create(actor, input),
+    {
+      summary: (project) =>
+        modelRows(
+          `Project ${modelValue(project.name)}; project_id: ${project.id}; database_enabled: ${project.database_enabled}. Metadata created or recovered; Creation does not establish Working or Live readiness. Continue with workspace.read using this project_id. No runtime or release started.`,
+          [],
+          "Inspect this Project before continuing.",
         ),
     },
   );

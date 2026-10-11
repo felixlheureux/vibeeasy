@@ -1,6 +1,6 @@
 # Task 404 — Authorized MCP Project Creation for Explicit New-App Requests
 
-**Status:** P0 queued after 403; parent 401; successor 405.
+**Status:** Complete locally — 2026-10-11. Parent 401; successor 405. Hosted acceptance remains Task 406.
 ## Task-size gate
 One mergeable outcome: register authorized agent Project creation through **existing** `ProjectsService.create`, not a parallel REST/dashboard session. Three tightly coupled milestones and one unknown-create/replay model; no billing/payment implementation.
 
@@ -39,9 +39,28 @@ Read parent 401, Tasks 402/403, completed 301/302 (historical), `apps/platform/s
 **Milestone 3:** test concurrent same slug, response lost, conflict, cap, unauthorized/archived/plan-denied, content-only and modern/legacy. Run fresh full gate; hosted Task 406.
 
 ## Failure and acceptance
-- [ ] Agent creates an included Project **only upon explicit new-app request**, returns stable ID; no automatic publish/runtime.
-- [ ] Membership, immutable template, quota, idempotent natural recovery and paid denial enforced identically by dashboard/MCP.
-- [ ] Existing/ambiguous intent doesn't create a duplicate; unknown response gets inspection guidance.
-- [ ] No agent checkout or billing upgrade, no forged authorization.
-- [ ] Focused Postgres/AX/MCP and clean fresh full check recorded.
+- [x] Agent creates an included Project **only upon explicit new-app request**, returns stable ID; no automatic publish/runtime.
+- [x] Membership, immutable template, quota, idempotent natural recovery and paid denial enforced identically by dashboard/MCP.
+- [x] Existing/ambiguous intent doesn't create a duplicate; unknown response gets inspection guidance.
+- [x] No agent checkout or billing upgrade, no forged authorization.
+- [x] Focused Postgres/AX/MCP and clean fresh full check recorded.
 Stop at creation tool and agent guidance; Task 405 handles capability.
+
+## Implementation and validation record
+
+- Authoritative path: shared strict `CreateProjectInputSchema` (dashboard alias retains the same schema object) → MCP scope runner → existing `createScopedProjects`/`ProjectsService.create`. PostgreSQL Workspace lock, membership, natural slug recovery, immutable starter, entitlement and quota remain the only admission authority; no provider/network work or new business state.
+- Tool: `projects:write`, durable development consequence, conservative `inspect_first` retry and non-idempotent advisory hint; no open-world side effects. Exact service replay converges but agents inspect a lost response before repeating. Stable public ID/Database and source-read continuation do not certify Working/Live readiness.
+- Guidance: explicit new-app intent permits catalog-guided included creation; connection, brainstorm and existing/ambiguous continuation do not. Restricted/unknown policy directs human dashboard action; no purchase, billing fields or bearer dashboard bypass. No hosted deployment.
+- Research: checked official [current MCP tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)/[authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), versioning and legacy changelog, plus Stripe entitlements (pattern only), pinned server/client 2.0.0 and existing registration/runner. Annotations are advisory; actual scope/service admission enforce authority. No SDK/protocol or billing-provider change. Modern/legacy SDK HTTP tests prove both protocol paths.
+- Context: 33 tools, compact manifest 7,381 characters / 1,846 estimated tokens; narrow ceilings 7,400 / 1,850 account for one new tool. Instructions measure 1,976 bytes within the unchanged 2,048-byte bound.
+- First failures: initial unit registration inventory omitted the new tool; subsequent new denial fixture used an invalid error-code name. Exact inventory and canonical `project.entitlement_required` fixed. Initial AX context exceeded proposed headroom; shortened only the new description rather than expanding the measured ceiling again.
+- PostgreSQL preflight initially failed because sandbox denied the Docker socket; authorized local Docker access allowed real tests. First executed PostgreSQL run: 35/38 passed; new test incorrectly expected Database-choice replay to conflict, plus stale 32-tool discovery assertion. Existing service intentionally preserves capability on replay; corrected test proves preservation plus starter/description conflicts, and updated exact inventory. No service semantics, timeouts or coverage weakened.
+- Focused proof: Platform modern/legacy unit file 34/34; contracts manifest/Project files 19/19; real PostgreSQL `mcp-contract-regression`, `projects`, `project-entitlements` files 39/39, including independent concurrent clients, cancelled SSE create response followed by search/replay, archive conflict, membership/quota/rights and no Sandbox/checkpoint/deployment effects. AX root 18/18 and explicit runner 17/17 pass; scripted decisions are not inference-model acceptance. Platform TypeScript and architecture/docs checks pass.
+- Cleanup: existing finally/global teardown owns exact Project identities, SDK clients and disposable PostgreSQL containers. No cloud resource, deployment, native runtime, source reset or persistent probe is created. Temporary test logs under `/tmp` are removed after recording results.
+- Docs impact: architecture, agent-interface, code-architecture, testing, documentation index and task-authoring example updated for shared authorized creation; historical completed Tasks 301/302 preserved. Configuration/runtime limits unchanged.
+- Full-gate preflight: question is whether the cleaned creation contract/registration/instructions and migrated consumers integrate across the complete deterministic graph. New evidence is focused protocol/PostgreSQL/AX/contracts/type/static passes and reviewed diff. Cheaper selected tests cannot prove all retained owners and compiled consumers. Target: local fresh `corepack pnpm check`, using Docker only for existing isolated fixtures; no SaaS/deploy/image reset. Existing teardown owns resources; temporary log removed on completion. Hosted/OAuth provider acceptance remains Task 406.
+
+- Final fresh `corepack pnpm check`: **32/32 tasks passed, zero cached**, 3m29.829s. Entire retained deterministic graph/type/build/static gate passed; Platform PostgreSQL 503/503, Platform unit 608/608, plus all other owners. Base revision: `930eec8d30f6cc3592431c5bea1d818b41e2bdfc` with this Task-404 diff; no serving revision changed. No broader cloud/provider or inference-model proof claimed.
+- Final review caught misleading readiness wording on an existing-Project replay; the result now says creation does not establish Working/Live readiness, rather than asserting either is unavailable. Focused clean-candidate protocol/AX proof passed before the fresh full gate.
+- Cleanup verified: no temporary code/probes/flags or untracked repository files; exact `/tmp/vibeeasy-task-404-{postgres,full-check}.log` removed after summary recording. Existing fixture teardown settled owned clients/Project rows/PostgreSQL containers. No intentionally retained or unresolved Task-404 debug residue. Earlier task resource limits remain untouched.
+- Current next executable: **405**.

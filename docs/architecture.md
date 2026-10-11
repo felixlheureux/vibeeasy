@@ -190,7 +190,7 @@ The description is persisted in that transaction and projected through authorize
 Project reads for the dashboard prompt. It is user context, never authorization.
 Natural replay preserves it; a different description conflicts rather than replacing it.
 Lost responses require list/search/name inspection; natural intent replay converges
-without caller idempotency controls. General REST has no creation handler and MCP has no creation tool; OAuth/bearer delegation cannot create Projects. Agents discover/select existing Projects after human dashboard creation.
+without caller idempotency controls. General REST has no creation handler; authorized MCP `projects.create` calls the same PostgreSQL service after `projects:write` authorization. Its strict shared input requires name, published starter and initial Database selection, with optional description. Explicit new-application intent permits included creation after discovery/catalog selection; brainstorming and continuation do not. A lost result requires search/list inspection of the same intent, never a renamed duplicate. Creation starts no workspace, checkpoint or release and never purchases access. Dashboard creation remains cookie-only, with no bearer alias.
 Creation commits capability state with Project admission and causes no runtime or
 provider work. Recovering an existing intent preserves its selected source and current
 capability state, including when its template later becomes unavailable for creation.
@@ -253,7 +253,7 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 Only App, Basic, Website and Game have executable source artifacts. Legacy Starter source, cache inputs and catalog records are retired. The additive retirement migration holds table writer locks and rejects every active or archived Starter-backed Project; exact owned-resource cleanup precedes catalog deletion. Applied migration history is preserved. The Project template-column default is App, matching the internal admission default.
 
-The internal admission command retains a default `app` template for domain callers; the public dashboard creation contract requires an explicit catalog starter and initial database choice.
+The internal admission command retains a default `app` template for domain callers; the shared public dashboard/MCP creation contract requires an explicit catalog starter and initial database choice.
 Explicit `basic` selects immutable Basic v1 with database and Accounts capabilities disabled. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
 
 Starter and capability inclusion is an independent server-owned authorization

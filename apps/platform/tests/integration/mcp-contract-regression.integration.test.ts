@@ -864,7 +864,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
   });
 
   it.each(["modern", "legacy"] as const)(
-    "excludes creation and rejects stale calls over %s SDK HTTP",
+    "creates and recovers exact intent without provider effects over %s SDK HTTP",
     async (mode) => {
       const { client, transport } = createConnectedClient(mode);
       await client.connect(transport);
@@ -872,7 +872,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         expect(client.getProtocolEra()).toBe(mode);
         const tools = (await client.listTools()).tools;
         expect(tools.some((tool) => tool.name === "projects.create")).toBe(
-          false,
+          true,
         );
         for (const name of [
           "projects.catalog",
@@ -917,15 +917,112 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           .from(schema.projects)
           .where(eq(schema.projects.workspaceId, workspaceId))
           .orderBy(schema.projects.id);
-        const result = await client
-          .callTool({
+        const input = {
+          name: `MCP create ${mode}`,
+          template: "basic",
+          database_enabled: false,
+        };
+        const second = createConnectedClient(mode);
+        await second.client.connect(second.transport);
+        let createdId: string | undefined;
+        try {
+          const results = await Promise.all(
+            [client, second.client].map((caller) =>
+              caller.callTool({ name: "projects.create", arguments: input }),
+            ),
+          );
+          expect(results.every((result) => !result.isError)).toBe(true);
+          const created = ProjectResourceSchema.parse(
+            results[0]?.structuredContent,
+          );
+          createdId = parseProjectId(created.id);
+          expect(results[1]?.structuredContent).toEqual(created);
+          expect(created.database_enabled).toBe(false);
+          expect(created.development_state).toBe("not_started");
+          expect(results[0]?.content).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                type: "text",
+                text: expect.stringContaining(created.id),
+              }),
+            ]),
+          );
+          // Simulate lost response: inspect durable intent via search, then replay unchanged.
+          const found = await client.callTool({
+            name: "projects.search",
+            arguments: { query: input.name },
+          });
+          expect(
+            ProjectsListResultSchema.parse(
+              found.structuredContent,
+            ).projects.map((row) => row.id),
+          ).toEqual([created.id]);
+          expect(
+            (
+              await client.callTool({
+                name: "projects.create",
+                arguments: input,
+              })
+            ).structuredContent,
+          ).toEqual(created);
+          // Creation replay preserves capability; it is never an enable operation.
+          expect(
+            (
+              await client.callTool({
+                name: "projects.create",
+                arguments: { ...input, database_enabled: true },
+              })
+            ).structuredContent,
+          ).toEqual(created);
+          for (const conflict of [
+            { ...input, template: "game" },
+            { ...input, description: "Different intent" },
+          ]) {
+            expect(
+              (
+                await client.callTool({
+                  name: "projects.create",
+                  arguments: conflict,
+                })
+              ).isError,
+            ).toBe(true);
+          }
+          await new ProjectsService(db).archive(
+            { userId: actorId },
+            created.id,
+          );
+          const archived = await client.callTool({
             name: "projects.create",
-            arguments: { name: "Unavailable machine creation" },
-          })
-          .catch((error: unknown) => error);
-        if (result instanceof Error)
-          expect(result.message).toMatch(/tool|method/i);
-        else expect(result).toMatchObject({ isError: true });
+            arguments: input,
+          });
+          expect(archived.isError).toBe(true);
+          expect(archived.content).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                text: expect.stringContaining("project.slug_conflict"),
+              }),
+            ]),
+          );
+          expect(mockProjectSandbox.mock.calls).toHaveLength(runtimeCalls);
+          expect(
+            await db
+              .select()
+              .from(schema.deployments)
+              .where(eq(schema.deployments.projectId, createdId)),
+          ).toEqual([]);
+          expect(
+            await db
+              .select()
+              .from(schema.developmentCheckpoints)
+              .where(eq(schema.developmentCheckpoints.projectId, createdId)),
+          ).toEqual([]);
+        } finally {
+          await second.client.close();
+          if (createdId)
+            await db
+              .delete(schema.projects)
+              .where(eq(schema.projects.id, createdId));
+        }
         expect(
           await db
             .select()
@@ -1007,6 +1104,98 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     }
   });
 
+  it("recovers committed legacy creation after its response is cancelled", async () => {
+    const input = {
+      name: `Disconnected create ${newUuidV7()}`,
+      template: "basic",
+      database_enabled: false,
+    };
+    const runtimeCalls = mockProjectSandbox.mock.calls.length;
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let createdId: string | undefined;
+    const originalCreate = ProjectsService.prototype.create;
+    const pending = vi
+      .spyOn(ProjectsService.prototype, "create")
+      .mockImplementationOnce(async function (actor, command) {
+        const result = await originalCreate.call(this, actor, command);
+        createdId = parseProjectId(result.id);
+        entered.resolve();
+        await release.promise;
+        return result;
+      });
+    const response = await app.request(
+      resource,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-11-25",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 176,
+          method: "tools/call",
+          params: {
+            name: "projects.create",
+            arguments: input,
+          },
+        }),
+      },
+      env,
+    );
+    let cancellation: Promise<void> | undefined;
+    try {
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain(
+        "text/event-stream",
+      );
+      if (!response.body) throw new Error("Expected streamed response");
+      await entered.promise;
+      cancellation = response.body.cancel();
+      release.resolve();
+      await cancellation;
+      const [project] = await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, createdId ?? "missing"));
+      expect(project?.name).toBe(input.name);
+      const { client, transport } = createConnectedClient("legacy");
+      await client.connect(transport);
+      try {
+        const found = await client.callTool({
+          name: "projects.search",
+          arguments: { query: input.name },
+        });
+        expect(
+          ProjectsListResultSchema.parse(found.structuredContent).projects.map(
+            (row) => row.id,
+          ),
+        ).toEqual([formatProjectId(createdId ?? "missing")]);
+        const replay = await client.callTool({
+          name: "projects.create",
+          arguments: input,
+        });
+        expect(ProjectResourceSchema.parse(replay.structuredContent).id).toBe(
+          formatProjectId(createdId ?? "missing"),
+        );
+        expect(mockProjectSandbox.mock.calls).toHaveLength(runtimeCalls);
+      } finally {
+        await client.close();
+      }
+    } finally {
+      release.resolve();
+      await cancellation;
+      pending.mockRestore();
+      if (createdId)
+        await db
+          .delete(schema.projects)
+          .where(eq(schema.projects.id, createdId));
+    }
+  });
+
   it("proves server instructions satisfy semantic guidance and budget invariants", async () => {
     const { client, transport } = createConnectedClient();
     await client.connect(transport);
@@ -1070,7 +1259,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(32);
+      expect(toolList.tools.length).toBe(33);
       console.info("Task 283 SDK discovery", {
         tools: toolList.tools.length,
         jsonBytes: new TextEncoder().encode(JSON.stringify(toolList))

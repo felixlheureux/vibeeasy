@@ -49,6 +49,33 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     outputSchemaKeys: ["templates"],
   },
   {
+    name: "projects.create",
+    description:
+      "Explicit new-app intent after discovery/catalog; never brainstorm/continue or purchase. Lost response: search/inspect same intent, never rename to retry.",
+    scope: "projects:write",
+    consequence: "DURABLE_DEVELOPMENT_WRITE",
+    retry: "inspect_first",
+    bounded: false,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["name", "description", "template", "database_enabled"],
+    outputSchemaKeys: [
+      "id",
+      "object",
+      "name",
+      "slug",
+      "database_enabled",
+      "created_at",
+      "updated_at",
+      "last_activity_at",
+      "archived_at",
+    ],
+  },
+  {
     name: "projects.list",
     description: "List recent projects. Errors are not empty lists.",
     scope: "projects:read",
