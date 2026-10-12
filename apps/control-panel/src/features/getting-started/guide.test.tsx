@@ -15,6 +15,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 import { assistantConnectionUrl } from "@/lib/env";
 import { assistantGuides, guideHelp, promptRecipes } from "./guides";
+import { buildNewProjectPrompt, buildProjectPrompt } from "./project-prompt";
 
 function disclosure(title: string) {
   const summary = screen
@@ -91,14 +92,21 @@ it("redirects old bookmarks to the canonical Guide and exposes recurring prompts
   expect(
     screen.getByRole("link", { name: "New Project" }).getAttribute("href"),
   ).toBe("/projects/new");
-  expect(document.body.textContent).not.toMatch(
-    /assistant creates|Create a new VibeEasy app/,
-  );
+  expect(screen.getByText(/Choose Let my AI set it up/)).toBeVisible();
+  expect(
+    promptRecipes.find((recipe) => recipe.id === "first-app")?.prompt,
+  ).toBe(buildNewProjectPrompt());
+  expect(
+    promptRecipes.find((recipe) => recipe.id === "new-project")?.prompt,
+  ).toBe(buildNewProjectPrompt());
+  expect(
+    promptRecipes.find((recipe) => recipe.id === "continue-project")?.prompt,
+  ).toBe(buildProjectPrompt({ name: "<name>" }));
   expect(screen.getByText(/Saving queues an update/)).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Help", exact: true }));
   await waitFor(() => expect(window.location.hash).toBe("#help"));
   await user.click(screen.getByText("My Working app is resting"));
-  expect(screen.getByText(/it will start it when needed/)).toBeTruthy();
+  expect(screen.getByText(/it will start Working when needed/)).toBeTruthy();
 });
 
 it("preserves every section bookmark and help answer with generic prompts", async () => {

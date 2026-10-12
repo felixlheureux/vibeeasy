@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { newId } from "@vibeeasy/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { assistantConnectionUrl } from "@/lib/env";
 import { assistantGuides } from "./guides";
@@ -27,6 +28,7 @@ it("distinguishes new intent from existing continuation and bounds creation and 
   expect(prompt).toContain("Never purchase upgrades, incur charges");
   expect(prompt).toContain("passwords or payment tokens");
   expect(prompt).toContain("quota is full");
+  expect(prompt).toContain("If creation is unconfirmed, check my Projects");
   expect(prompt).not.toMatch(
     /prj_|public ID|already exists|<name>|https?:|workspace\.|projects\./,
   );
@@ -95,7 +97,9 @@ it("leaves manual copy after denial or missing clipboard and resets selection on
   expect(
     await screen.findByText(/Could not copy. Select the text/),
   ).toBeVisible();
-  expect(screen.getByText(buildNewProjectPrompt())).toBeVisible();
+  expect(
+    screen.getByText(buildNewProjectPrompt(), { normalizer: (text) => text }),
+  ).toBeVisible();
   await user.click(screen.getByRole("radio", { name: "ChatGPT" }));
   let finish: (() => void) | undefined;
   write.mockImplementationOnce(
@@ -136,4 +140,32 @@ it("leaves manual copy after denial or missing clipboard and resets selection on
   expect(
     await screen.findByText(/Could not copy. Select the text/),
   ).toBeVisible();
+});
+
+it("keeps both handoffs focused on product preferences, verified interactions and truthful release consequences", () => {
+  for (const prompt of [
+    buildNewProjectPrompt(),
+    buildProjectPrompt({ name: "Existing", projectId: newId("project") }),
+    buildProjectPrompt({ name: "Existing", idea: "Show salon services" }),
+  ]) {
+    expect(prompt).toContain(
+      "Ask only missing questions about my goals, users, features and appearance",
+    );
+    expect(prompt).toContain("choose routine technical details yourself");
+    expect(prompt).toContain("Inspect current source");
+    expect(prompt).toContain("including its requested interactions");
+    expect(prompt).toContain("what remains unverified");
+    expect(prompt).toContain("Working in the VibeEasy dashboard");
+    expect(prompt).toContain("do not share a private preview link");
+    expect(prompt).toContain(
+      "You may save and release stable work when appropriate",
+    );
+    expect(prompt).toContain("saving queues an update");
+    expect(prompt).toContain("Only call it Live after confirming the release");
+    expect(prompt).toContain("Never purchase upgrades, incur charges");
+    expect(prompt).toContain("included option is unavailable or quota is full");
+    expect(prompt).not.toMatch(
+      /React|Astro|D1|Git|framework|https?:|workspace\.|projects\./,
+    );
+  }
 });

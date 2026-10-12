@@ -67,12 +67,12 @@ export function Guide() {
         />
         <ol className="grid list-inside list-decimal gap-2 text-sm text-muted-foreground sm:grid-cols-2">
           <li>
-            Create a Project in the dashboard, then paste its handoff prompt
-            into your assistant.
+            Choose AI setup or choose the setup yourself, then send the prompt
+            to your connected assistant.
           </li>
-          <li>Watch the Working app change.</li>
-          <li>Ask to save and release stable work.</li>
-          <li>Check Live, then share your app.</li>
+          <li>Review the private Working app in your Project.</li>
+          <li>Your assistant can save and release stable work.</li>
+          <li>Confirm the update is Live before sharing it.</li>
         </ol>
       </section>
       <section
@@ -88,8 +88,9 @@ export function Guide() {
           }
         />
         <p className="text-muted-foreground">
-          Create a Project in the dashboard, then use its Project-specific
-          prompt to start building with your assistant.
+          Choose Let my AI set it up to have your assistant choose the included
+          setup and create a Project. Or Choose the setup myself, then send the
+          prompt inside your created Project. Both use AI to build your app.
         </p>
         <Link to="/projects/new" className={buttonVariants()}>
           New Project
@@ -97,13 +98,15 @@ export function Guide() {
         <SetupDetails title="Connect your AI assistant">
           <p>
             Choose your assistant for setup steps. Connecting does not create a
-            Project; create it in the dashboard, then paste its handoff prompt.
+            Project. Copying a prompt does not create one either; send it in
+            your authorized assistant, then check Projects for the result.
           </p>
           <AssistantConnection />
         </SetupDetails>
         <p className="text-muted-foreground">
-          Guide prompts use placeholders. Replace them before sending; your
-          Project’s agent setup provides a prompt for that exact Project.
+          Guide prompts use placeholders only for existing Projects. Replace
+          them before sending, or copy the prompt inside your Project to select
+          that exact Project without creating another.
         </p>
         <Recipes category="start" />
       </section>
@@ -143,8 +146,10 @@ export function Guide() {
           you can share, and shows the last successful release.
         </p>
         <p className="text-sm text-muted-foreground">
-          When you are ready, ask your assistant to save and release your work.
-          Saving queues an update; it does not mean the update is live yet.
+          Your assistant can save and release stable work as it builds. You can
+          also ask it to save your progress. Saving queues an update; it does
+          not mean the update is Live yet. If checks or browser testing could
+          not finish, your assistant should explain what remains unverified.
           Automatic saves before Working rests are for recovery and do not
           publish updates. A failed release keeps the previous Live version
           available.

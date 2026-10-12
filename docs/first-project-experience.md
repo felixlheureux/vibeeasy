@@ -138,7 +138,12 @@ Use up to three short action groups, with only the chosen provider's necessary d
 
 1. **Choose your assistant.** Compact accessible selection of actual maintained guide entries; no tall duplicated provider-card grid.
 2. **Connect VibeEasy.** The canonical public connection URL, copy control, selected provider action and concise instructions. An Already connected action hides explanatory setup only; it is a user assertion, not a green verified connection badge.
-3. **Send your Project prompt.** One copyable exact-Project prompt containing authorized identity/name and optional saved description. It tells the agent to select/read the existing Project, not create another. After copying, clear feedback such as Copied—paste it into your assistant. Opening another app does not automatically send the prompt.
+3. **Send your Project prompt.** One copyable exact-Project prompt containing authorized identity/name and optional saved description. It tells the agent to select/read the existing Project, not create another. After copying, clear feedback such as Copied—paste it into your assistant. Opening another app does not automatically send the prompt. Both new and existing
+Project prompts ask only missing product/appearance questions and delegate routine
+technology choices. They ask for source inspection and interaction tests, dashboard
+Working review without private links, and separate unverified work, saved/queued
+updates and confirmed Live. Agents may decide when to save and release stable work;
+copying does not perform or confirm any of those actions.
 
 Use `guides.ts`, `AssistantConnection`, `CopyBlock` and `buildProjectPrompt` as existing owners; adapt/reuse rather than build another provider registry, copy implementation or protocol. All instructions use current official per-provider sources and review dates; documented support is not observed interoperability. No provider eligibility/installation claim from memory. Unsupported/mobile-constrained providers get an actionable official route/fallback, not broken one-click setup promises. Launch installation Tasks 164–168 remain independently owned.
 

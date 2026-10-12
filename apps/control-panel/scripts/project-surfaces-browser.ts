@@ -21,6 +21,7 @@ export async function reviewProjectSurfaces(
     object: "project",
     name: "Long readable Project 長い 🦊 ".repeat(6),
     slug: "synthetic-project",
+    description: "Show my salon services 長い 🦊 and booking information.",
     development_state: "not_started" as "not_started" | "started" | "unknown",
     database_enabled: false,
     created_at: "2026-10-09T00:00:00Z",
@@ -112,12 +113,14 @@ export async function reviewProjectSurfaces(
       const input = request.postDataJSON();
       expect(Object.keys(input).sort()).toEqual([
         "database_enabled",
+        "description",
         "name",
         "template",
       ]);
       observedProject = {
         ...project,
         name: input.name,
+        description: input.description,
         development_state: "not_started",
         database_enabled: input.database_enabled,
       };

@@ -1869,3 +1869,14 @@ independently. Real PostgreSQL MCP regressions verify discovery delivery,
 manifest parity and retained creation/error/unknown-outcome semantics. These
 are metadata and scripted contract proofs; unchanged AX call counts do not
 establish better model conversations, useful generated apps or hosted support.
+
+
+Dashboard handoff/Guide regressions check that new-app recipes use the ID-free
+creation builder and existing/manual continuation uses the verified selector
+without replacement creation. Both builders retain product/appearance questions,
+routine technical decisions, actual interaction checks, unverified-work reporting,
+private Working review and autonomous save/queued/confirmed-Live distinctions.
+Existing copy, identity/context escaping, account/Project replacement and no-effect
+fixtures remain the owners; compiled Guide/creation/Project browser reviews and
+real-local session/BFF/PostgreSQL journeys prove their respective boundaries.
+Copy assertions do not measure actual model question counts or host adoption.

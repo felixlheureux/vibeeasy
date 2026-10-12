@@ -1,4 +1,4 @@
-import { buildProjectPrompt } from "./project-prompt";
+import { buildNewProjectPrompt, buildProjectPrompt } from "./project-prompt";
 export interface AssistantGuide {
   id: string;
   name: string;
@@ -91,7 +91,7 @@ export interface PromptRecipe {
 }
 
 /** Product copy only: copying a recipe never runs it or grants authorization. */
-const entryCreationPrompt = buildProjectPrompt({ name: "<name>" });
+const entryCreationPrompt = buildNewProjectPrompt();
 
 export const promptRecipes = [
   {
@@ -99,7 +99,7 @@ export const promptRecipes = [
     category: "start",
     title: "Start your first app",
     description:
-      "Create your Project in the dashboard, then copy its handoff prompt into your connected assistant. Replace <name> below to continue an existing Project.",
+      "Let your AI choose the included setup and create one Project. If you chose the setup yourself, use the prompt inside that existing Project instead.",
     prompt: entryCreationPrompt,
   },
   {
@@ -115,16 +115,15 @@ export const promptRecipes = [
     category: "build",
     title: "Continue an existing Project",
     description:
-      "Replace <name> with the Project name shown in your dashboard.",
-    prompt:
-      'Continue working on my VibeEasy Project "<name>".\nRead the Project brief and current app first, then ask me what I want to change.',
+      "Replace <name> with your existing Project’s name, or use its exact Project prompt from the dashboard.",
+    prompt: buildProjectPrompt({ name: "<name>" }),
   },
   {
     id: "new-project",
     category: "build",
     title: "Start a new Project",
     description:
-      "Create it in the dashboard, copy the handoff prompt, then let your assistant continue the existing Project.",
+      "Use this for a separate new app. To change an app you already have, continue its existing Project instead.",
     prompt: entryCreationPrompt,
   },
   {
@@ -143,16 +142,16 @@ export const promptRecipes = [
     description:
       "Open your Project in the dashboard and choose Working. Try the parts you asked to change.",
     prompt:
-      'Show me the Working app for my VibeEasy Project "<name>" and help me review the latest changes.',
+      'Test the latest changes in my VibeEasy Project "<name>". Tell me what you checked, what remains unverified and where to review Working in the VibeEasy dashboard; do not share a private preview link.',
   },
   {
     id: "check-live",
     category: "live",
     title: "Check whether an update is live",
     description:
-      "A saved update can still be updating. Ask your assistant to check the result.",
+      "Saving queues a release. Ask your assistant to confirm whether that update is Live.",
     prompt:
-      'Check whether the latest version of "<name>" is live.\nIf it is still updating or failed, explain that in plain language.',
+      'Check whether the latest version of "<name>" is live.\nOnly call the update Live if its release is confirmed. If it is still queued, updating, failed or unverified, explain that in plain language.',
   },
 ] as const satisfies readonly PromptRecipe[];
 
@@ -167,7 +166,7 @@ export const guideHelp = [
     id: "resting",
     title: "My Working app is resting",
     answer:
-      "Working rests when you are not using it. Continue building in your AI assistant and ask it to show the Working app; it will start it when needed. Then refresh Working app status in the dashboard.",
+      "Working rests when you are not using it. Continue building in your AI assistant; it will start Working when needed. Review it inside your Project in the dashboard. Then refresh Working app status in the dashboard.",
   },
   {
     id: "not-updated",
@@ -179,6 +178,6 @@ export const guideHelp = [
     id: "new-chat",
     title: "I changed chats or computers",
     answer:
-      "Connect and authorize VibeEasy with the same account, then use Continue an existing Project above. Your assistant can read the saved Project brief and app; it does not need the old conversation. Changes since the last completed save can be lost, so ask to save and release stable work before leaving.",
+      "Connect and authorize VibeEasy with the same account, then copy the prompt inside your existing Project. If you cannot find it, use Find a Project to continue above; do not start a replacement. Your assistant can read the saved Project brief and app; it does not need the old conversation. Changes since the last completed save can be lost, so ask to save and release stable work before leaving.",
   },
 ] as const;

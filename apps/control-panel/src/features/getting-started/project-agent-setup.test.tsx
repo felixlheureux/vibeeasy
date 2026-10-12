@@ -29,9 +29,12 @@ it("copies an exact existing public identity with escaped user context, or a use
   );
   expect(prompt).toContain("do not overwrite source blindly");
   expect(buildProjectPrompt({ projectId, name })).toContain(
-    "Ask me what I want to build",
+    "Ask only missing questions about my goals, users, features and appearance",
   );
-  expect(buildProjectPrompt({ name: "<name>" })).not.toContain("public ID:");
+  expect(prompt).toContain("do not create a replacement");
+  const generic = buildProjectPrompt({ name: "<name>" });
+  expect(generic).not.toContain("public ID:");
+  expect(generic).toContain("If the name is ambiguous or cannot be found");
 });
 
 it("selects one guide, copies only public text, opens safe fixed links and skips explanations without claiming connection", async () => {
@@ -78,7 +81,7 @@ it("selects one guide, copies only public text, opens safe fixed links and skips
     screen.getByRole("heading", { name: "3. Send your Project prompt" }),
   ).toHaveFocus();
   expect(
-    screen.queryByText(/verified|Building|Connected/, { exact: true }),
+    screen.queryByText(/^(verified|Building|Connected)$/, { exact: true }),
   ).toBeNull();
   await user.click(
     screen.getByRole("button", { name: "Show connection steps" }),

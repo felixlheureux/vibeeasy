@@ -203,7 +203,7 @@ errors and never reopen creation.
 
 ## Guide and assistant setup
 
-The authenticated shell keeps Guide discoverable on every Project page. New Project links to dashboard creation from populated Projects views. A verified empty default landing enters creation directly, with Guide/account utilities still available. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The dedicated Guide owns ongoing assistant setup and the existing-Project handoff recipe; creation leads directly to the Project with its current assistant handoff. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
+The authenticated shell keeps Guide discoverable on every Project page. New Project links to dashboard creation from populated Projects views. A verified empty default landing enters creation directly, with Guide/account utilities still available. `/guide` is the ongoing Start / Build / Live / Help destination; `/getting-started` redirects there. The dedicated Guide owns ongoing assistant setup and distinct new-Project and existing-Project recipes; creation leads directly to the Project with its current assistant handoff. Section anchors belong to the Router; assistant selection and copy feedback are local React state. Setup is disclosed on demand so recurring start/continue/change/review/live-check prompts stay discoverable. Choosing an assistant is transient React state, discarded with private rendering on session/account changes; it never records connection or completion truth.
 
 Guide uses goal headings Create and connect / Continue and review / Release and
 share / Troubleshoot under the retained Start / Build / Live / Help jump links.
@@ -219,7 +219,7 @@ and browser history retain the same canonical section destinations.
 
 Project appearance comes only from the existing scoped, cancellable query with normal focus/reconnect/manual refresh. There is no onboarding polling, optimistic Project, localStorage completion flag or client authorization inference.
 
-Creation comes first. The authorized Project destination reuses a feature-local
+For manual setup, creation comes first. The authorized Project destination reuses a feature-local
 `ProjectAgentSetup`: compact native single-selection radios, only the selected
 provider's connection instructions, and an always-available exact Project prompt.
 The same choices/instructions power Guide. Already connected hides explanations
@@ -238,8 +238,13 @@ from exact-ID continuation. Both compose `AssistantHandoff` with the same provid
 choices, instructions and CopyBlock; `project-prompt.ts` owns both prompt builders.
 The new prompt needs no identity or form input: it asks for clear creation intent,
 a check for an existing match, current included catalog choices, build/test and
-dashboard Working review. It grants neither paid actions nor implicit saving or
-publication. Already connected hides explanations only. Consumers mount handoff
+dashboard Working review. Both builders ask only missing product/appearance
+questions, delegate routine technology, require source inspection and interaction
+tests, and separate unverified work, queued updates and confirmed Live. Agents
+may save and release stable work without another approval loop; prompt copying
+performs none of these actions and never grants paid actions. Guide’s new-app
+recipes reuse the ID-free builder; continuation reuses the existing-Project
+builder, with ambiguity/read failure stopping replacement creation. Already connected hides explanations only. Consumers mount handoff
 state within the private session/route lifetime; teardown resets provider selection
 and fences clipboard feedback. The AI method on the creation route mounts this
 component directly; the manual method retains the exact-ID post-create handoff.
@@ -489,8 +494,8 @@ Project content is primary once Projects exist. A verified empty default landing
 enters the existing dashboard creation form directly. Search/filter emptiness and
 failed reads remain distinct. Guide retains assistant setup, recurring prompts
 and Working/Live guidance. Choosing/copying instructions does not establish a
-connection or development history. Dashboard Project creation is human-owned;
-agents select and develop existing Projects. Confirmed creation opens the canonical Project directly with its assistant
+connection or development history. Humans may choose AI setup to delegate included Project creation, or create
+manually and give their assistant the exact existing-ID prompt. Confirmed creation opens the canonical Project directly with its assistant
 handoff and concise announced acknowledgement.
 
 Projects uses the shell title with concise feature context, a dominant search filter and secondary archive/refresh controls. Initial loading preserves table geometry with decorative skeletons and one status announcement; background refresh retains real rows and does not move focus. Search-empty and active-only-empty offer filter recovery; failed reads never render account onboarding. The loaded count describes retrieved rows, not an account total. The semantic table retains server order, real Project links and a keyboard-scrollable region on narrow screens.
