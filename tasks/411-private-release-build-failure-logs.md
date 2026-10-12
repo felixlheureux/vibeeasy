@@ -292,7 +292,7 @@ request; changed to .mts, then one actual query succeeded. DB client closed;
 owned /tmp query scripts and private filtered log artifact removed after preserving
 this bounded evidence. No external fixture created or unresolved owned cleanup.
 
-## Human-authorized bracket-route correction (2026-10-12, in progress)
+## Human-authorized bracket-route correction (2026-10-12, complete and deployed)
 
 Human explicitly requested fixing the diagnosed release blocker. This is subsequent
 scope beyond the completed diagnostic feature: accept literal square brackets in
@@ -410,3 +410,40 @@ image; no unknown Worker publication or Project release is blindly repeated.
 Runtime source/tests remain identical to the accepted candidate; only this rollout
 receipt changes in the next commit. Maps/registry objects remain owned release
 artifacts. Project source remains clean SHA 0f40bff5; no new checkpoint sent yet.
+
+
+Correction rollout and hosted completion:
+- Second canonical rollout succeeded after exact-image ready reconciliation.
+  Serving release 5bc6f86e58eecbc76196c517050fc70c492441fd; /ready confirmed
+  ready/development with this SHA. Runtime source is identical to tested correction
+  45c21d81; intervening source-integrity queue commits changed docs/tasks only and
+  were preserved, not overwritten or represented as runtime implementation.
+- Platform version 4e2b3fc8-a5cf-447a-a07a-9be47c1208b8;
+  Dispatch c122b787-084f-4cb4-b9da-732397078a0b;
+  preview 6e77b964-bdaa-4fe1-900e-c1a8cdba8ecd.
+  Prepared build image abfea00c6ca1c1c274a64adbb2fd817e001897f38325ab66fa04f23ad863eada.
+  Exact map debug ID fd16995e-4f33-5a52-9fe7-54a600e3f5ba,
+  acknowledged Sentry bundle dade500d-84d7-54b1-9fb9-683bd0b141ff.
+- Before checkpoint, Project Git HEAD again matched unchanged clean source
+  0f40bff576275b0ee9929c82d14c337af6ead1e1. One authorized manual checkpoint
+  saved and accepted release dep_01m4rspn2qfjx8bskj37tt8t82.
+  No source edits, failed-release reset or Workflow retry bypass.
+- Hosted release succeeded: build 19:33:49.891Z–19:34:31.703Z (41.812s),
+  database/migrate appropriately skipped for source-only Website; publication,
+  exact candidate health and activation succeeded; finished 19:34:45.692Z.
+  production.inspect confirms succeeded/current/desired.
+- Independent bounded PostgreSQL READ ONLY observation confirms ready-source Git
+  SHA and immutable build artifact Git SHA both equal the same unchanged 0f40bff5
+  revision, and projects.active_deployment_id equals the new succeeded release.
+  Client closed. This is exact-source hosted proof, not a changed app workaround.
+- Public Dispatch URL https://prj-01m4rkszdhekws4paxd9wfmtfr.apps.vibeeasy.dev
+  returned HTTP 200, text/html, 9,940 bytes. Current application is now Live.
+  No permanent customer source change or production-environment platform rollout.
+- Debug residues: exact two owned temporary source-map directories disposed and
+  absence verified; exact /tmp image/query/test/deployment logs and scripts removed
+  after preserving first failures and these bounded receipts. Native harness
+  cleanup verified; no unresolved owned test resources or debug product code.
+  Reusable local native image and published platform/image/map/checkpoint/active
+  application resources intentionally retained under their existing owners.
+  Wrangler's standard managed log records remain under its normal local retention;
+  no arbitrary raw customer source/output/request/secret was added to repo notes.
