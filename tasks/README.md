@@ -8,6 +8,14 @@ The previous complete queue and all its completion summaries are preserved **byt
 
 The [closed-beta contract](CLOSED_BETA.md) remains applicable except for the explicit App-account scope supersession recorded in [Task 346](346-app-owned-authentication-simplification-plan.md). App-owned authentication implementation, development rollout and revised Task-310 hosted proof are complete; later recipe/starter work remains queued.
 
+## Immediate beta invitation prerequisite — Task 410 (2026-10-12)
+
+**Newest human direction:** Before sending invitation links to friends, complete **one small task** using the **existing Dashboard signup page** and current Auth Worker admission system. The maintainer CLI already creates random beta tokens; it must print a copyable `https://dash.vibeeasy.dev/signup?invite=...` URL for the **development** beta. The current signup must forward that token in its ordinary request and Auth must verify/consume it once. **No production infrastructure exists yet**, and no new signup page, invitation service or email sender is wanted.
+
+1. [ ] [`410-beta-invitation-link-signup.md`](410-beta-invitation-link-signup.md) — **Next executable before inviting anyone.** Generate link in existing admission CLI; forward optional signup token through current Dashboard/BFF/Platform/Auth request; validate existing one-time token and personal Workspace using a few focused tests. No new schema/table/framework or production deployment.
+
+**Execution override:** Task **410** takes precedence over the prior post-Sentry Task 324/339 recommendations **for issuing friend invitations only**. Existing in-flight agent work is not canceled; resume other independent queue items afterward. Don't issue real tokens, email anybody, or claim a deployed signup flow until 410 is implemented and verified.
+
 ## Immediate agent debugging policy — applies to all active tasks
 
 [docs/debugging.md](../docs/debugging.md) is authoritative. Preserve the first failure, actual serving revision and owned-resource evidence. Test one falsifiable hypothesis with the smallest sufficient reproduction; complete required fresh gates once a credible final candidate is ready. Do not rerun the full cloud journey after every speculative edit. Clear debugging residue safely and record intentionally retained or unresolved evidence/resources.
