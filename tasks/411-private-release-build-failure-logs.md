@@ -207,3 +207,17 @@ Final results and cleanup:
   intentionally refreshed/retained for regression; shared build caches and unrelated
   work untouched. Permanent private operator log and proper regression tests are
   intentional product diagnostics, not temporary debugging instrumentation.
+
+## Authorized development rollout (2026-10-12, in progress)
+
+Human requested "deploy now" after local acceptance. Target development via
+canonical launcher --platform-only (Platform plus required Dispatch/preview
+siblings), including Wrangler's deployment build-image publication and exact
+Sentry artifact upload. No Auth/dashboard behavior changed. Tested source will be
+committed before launch so VIBEEASY_RELEASE equals exact source identity. Question:
+can the verified fix be published with matching native image and Worker metadata?
+Cheaper local tests cannot prove provider publication/configuration. Inspect live
+version/configuration after rollout; no retry on uncertain publication, no
+customer Project release retry, no DB/infrastructure changes. Temporary upload
+artifacts are owned/disposed by existing tooling; preserve bounded rollout receipts
+and remove the owned temporary deploy log after verification.
