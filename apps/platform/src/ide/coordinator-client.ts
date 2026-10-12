@@ -1,6 +1,6 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 import { acquireProjectLease } from "./lease-admission.js";
 import {
   ownershipLost,
@@ -31,6 +31,18 @@ export async function withProjectLease<T>(
   let unresolvedEffect = false;
   let heartbeatPending = false;
   let closed = false;
+  let ordinarySuccess = false;
+  let checkpointSaved = false;
+  let primaryError: unknown;
+  let failed = false;
+  let result!: T;
+  let completed = false;
+  const completionUnknown = () =>
+    checkpointSaved
+      ? new VibeEasyError("workspace.checkpoint_completion_unknown", {
+          cause: new Error("project_lease_completion_unconfirmed"),
+        })
+      : ownershipLost();
   const loseOwnership = () => {
     if (closed || controller.signal.aborted) return;
     controller.abort(ownershipLost());
@@ -108,7 +120,7 @@ export async function withProjectLease<T>(
       }
       return generation;
     };
-    const result = await projectOperations.run(operation, () =>
+    result = await projectOperations.run(operation, () =>
       action({
         current: async () => {
           requireOwnership();
@@ -122,6 +134,9 @@ export async function withProjectLease<T>(
         },
         signal: controller.signal,
         effect: operation.effect,
+        recordFinalizedCheckpoint: () => {
+          checkpointSaved = true;
+        },
         rejectSettled: (error) => {
           throw error;
         },
@@ -133,23 +148,41 @@ export async function withProjectLease<T>(
       "execution_outcome" in result &&
       result.execution_outcome === "unknown";
     if (!unknownExecution) {
-      if (unresolvedEffect) throw ownershipLost();
-      requireOwnership();
-      requireGeneration(await fresh().sourceGeneration(token));
+      try {
+        if (unresolvedEffect) throw ownershipLost();
+        requireOwnership();
+        requireGeneration(await fresh().sourceGeneration(token));
+      } catch (error) {
+        if (checkpointSaved) throw completionUnknown();
+        throw error;
+      }
+      ordinarySuccess = true;
     }
-    return result;
+  } catch (error) {
+    primaryError = error;
+    failed = true;
   } finally {
     closed = true;
     clearInterval(heartbeatInterval);
-    // The coordinator atomically checks ownership and durable admitted effects.
-    // Exceptions and guest results cannot prove settlement or override refusal.
+    // One release attempt; only exact owner evidence reconciles a lost reply.
     try {
-      await fresh().release(token);
-    } catch {
-      // A lost release response cannot establish success. Keep existing fencing
-      // and preserve the operation's original result/error without replay.
+      completed = await fresh().release(token, lease.epoch);
+    } catch {}
+    if (!completed) {
+      try {
+        completed = await fresh().completion(token, lease.epoch);
+      } catch {}
+    }
+    if (!completed) {
+      enrichError(primaryError, {
+        reconciliation_status: "lease_completion_unknown",
+      });
     }
   }
+  // Preserve the primary application error and historically unknown command.
+  if (failed) throw primaryError;
+  if (ordinarySuccess && !completed) throw completionUnknown();
+  return result;
 }
 
 export interface SourceGenerationLease {
@@ -157,6 +190,8 @@ export interface SourceGenerationLease {
   effect: ProjectOperation["effect"];
   current(): Promise<number>;
   advance(): Promise<number>;
+  /** Trusted checkpoint owner only, after authoritative durable finalization. */
+  recordFinalizedCheckpoint?(): void;
   /** Compatibility helper; durable coordinator state still decides release. */
   rejectSettled(error: unknown): never;
 }

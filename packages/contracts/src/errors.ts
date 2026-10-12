@@ -236,6 +236,16 @@ export const errors = {
     reporting: "reportable",
     next_action: "ensure_workspace",
   },
+  "workspace.checkpoint_completion_unknown": {
+    cause: "required",
+    title: "Checkpoint saved; workspace completion unknown",
+    detail:
+      "The checkpoint is durable, but workspace coordination cleanup is unconfirmed. Inspect workspace and release state before further work; do not repeat the save blindly.",
+    status: 504,
+    retry: "inspect_first",
+    reporting: "reportable",
+    next_action: "inspect_workspace_before_retry",
+  },
   "workspace.snapshot_unsupported": {
     cause: "required",
     title: "Development database snapshot unsupported",

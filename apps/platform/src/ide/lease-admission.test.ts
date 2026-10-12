@@ -226,7 +226,7 @@ describe("bounded Project admission", () => {
       ),
     ).resolves.toBe("settled");
     expect(action).toHaveBeenCalledOnce();
-    expect(f.stub.release).toHaveBeenLastCalledWith("granted");
+    expect(f.stub.release).toHaveBeenLastCalledWith("granted", 2);
     expect(vi.getTimerCount()).toBe(0);
   });
 });
@@ -312,7 +312,7 @@ it("does not propagate caller abort after admission into the operation context",
     ),
   ).resolves.toBe("completed");
   expect(f.stub.cancelWaiter).not.toHaveBeenCalled();
-  expect(f.stub.release).toHaveBeenLastCalledWith("granted");
+  expect(f.stub.release).toHaveBeenLastCalledWith("granted", 2);
 });
 
 it("bounds epoch lookup without creating a waiter after a late reply", async () => {

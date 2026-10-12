@@ -1880,3 +1880,17 @@ Existing copy, identity/context escaping, account/Project replacement and no-eff
 fixtures remain the owners; compiled Guide/creation/Project browser reviews and
 real-local session/BFF/PostgreSQL journeys prove their respective boundaries.
 Copy assertions do not measure actual model question counts or host adoption.
+
+## Project lease completion proof
+
+Imported coordinator-client and pure lease-state unit tests exercise release refusal,
+request loss, acknowledgement loss, unavailable observation, saved-checkpoint distinction,
+primary-error preservation and late callbacks. These RPC-boundary doubles simulate
+transport timing; they do not establish a hosted provider history. The local Worker
+coordinator suite executes actual storage transactions/RPC and eviction to prove exact
+token/epoch evidence, outstanding-effect refusal, legacy/missing state, successor
+protection and bounded receipt replacement. Real PostgreSQL checkpoint integration
+proves the trusted save notification follows confirmed finalization or ready-history
+inspection, including lost commit replies, and never follows uncommitted finalization.
+Task 416 owns native source/D1/R2 continuity and the development-cloud A/B/C journey;
+completion-handshake tests alone do not certify source-preserving recovery.

@@ -93,9 +93,11 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
   const verifyObject = vi.fn(async () => true);
   const backups = new DevelopmentSourceBackupService(db, verifyObject);
   const ledger = new DevelopmentCheckpointLedger(db);
+  const recordFinalizedCheckpoint = vi.fn();
   const coordinator: WorkspaceCoordinator = {
     withProjectLease: async (_id, action) =>
       action({
+        recordFinalizedCheckpoint,
         current: async () => 0,
         advance: async () => 1,
         effect: async (
@@ -1196,6 +1198,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
                 );
       await expect(checkpoint()).resolves.toMatchObject({ commit_sha: sha });
       expect(spy).toHaveBeenCalledOnce();
+      expect(recordFinalizedCheckpoint).toHaveBeenCalledOnce();
       expect(await current()).toBeTruthy();
     },
   );
@@ -1209,6 +1212,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     });
     expect(await current()).toBeNull();
     expect((await rows())[0]?.status).toBe("staged");
+    expect(recordFinalizedCheckpoint).not.toHaveBeenCalled();
     expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
   });
 
@@ -1355,6 +1359,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(snapshots.create).not.toHaveBeenCalled();
     expect(stage).not.toHaveBeenCalled();
     expect(finalize).not.toHaveBeenCalled();
+    expect(recordFinalizedCheckpoint).toHaveBeenCalledTimes(2);
   });
 
   it("returns old completed history without rewinding a newer current pair", async () => {

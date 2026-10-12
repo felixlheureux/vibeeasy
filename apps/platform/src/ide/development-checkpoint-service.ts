@@ -118,6 +118,7 @@ export class DevelopmentCheckpointService {
           throw new VibeEasyError("workspace.outcome_unknown", {
             cause: new Error("checkpoint_reason_mismatch"),
           });
+        lease.recordFinalizedCheckpoint?.();
         await input.retireAfterVerified?.();
         const deployment =
           input.reason === "manual"
@@ -330,6 +331,7 @@ export class DevelopmentCheckpointService {
             () => this.ledger.inspectFinalized(projectId, staged.id),
           );
           finalized = true;
+          lease.recordFinalizedCheckpoint?.();
           const deployment =
             input.reason === "manual"
               ? await this.releaseResult(projectId, staged.id)

@@ -15,6 +15,8 @@ export type LeaseState = {
   currentEpoch: number;
   needsRecycle: boolean;
   cancelledTickets?: Waiter[];
+  /** One latest clean completion; superseded evidence never implies success. */
+  completion?: { token: string; epoch: number };
 };
 
 export type AcquireResult =
@@ -124,6 +126,7 @@ export function acquireLease(
     };
     return {
       state: {
+        ...previous,
         active: granted,
         waiters,
         currentEpoch: nextEpoch,
@@ -202,6 +205,9 @@ export function releaseLease(
     state: {
       ...previous,
       active: isHolder ? null : active,
+      completion: isHolder
+        ? { token, epoch: active.epoch }
+        : previous.completion,
       waiters: previous.waiters.filter((waiter) => waiter.expiresAt > now),
       needsRecycle,
     },

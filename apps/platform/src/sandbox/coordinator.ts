@@ -484,7 +484,22 @@ export class ProjectCoordinator extends DurableObject<Env> {
     });
   }
 
-  async release(token: string): Promise<boolean> {
+  /** Read-only exact completion evidence; absence/legacy/pruned state is unknown. */
+  async completion(token: string, epoch: number): Promise<boolean> {
+    if (
+      typeof token !== "string" ||
+      !/^[0-9a-f-]{36}$/.test(token) ||
+      !Number.isSafeInteger(epoch) ||
+      epoch < 1
+    )
+      return false;
+    const state = await this.ctx.storage.get<LeaseState>(STATE_KEY);
+    return (
+      state?.completion?.token === token && state.completion.epoch === epoch
+    );
+  }
+
+  async release(token: string, epoch?: number): Promise<boolean> {
     if (typeof token !== "string" || !/^[0-9a-f-]{36}$/.test(token))
       return false;
     return this.ctx.storage.transaction(async (transaction) => {
@@ -495,6 +510,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
           .length
       )
         return false;
+      if (epoch !== undefined && current.active?.epoch !== epoch) return false;
       const { state, released } = releaseLease(current, token, Date.now());
       // Epochs survive clean release and DO eviction. Tokens are never reused.
       await transaction.put(STATE_KEY, state);

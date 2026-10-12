@@ -46,6 +46,35 @@ describe("error adapters", () => {
       );
     },
   );
+  it.each([
+    "workspace.outcome_unknown",
+    "workspace.checkpoint_completion_unknown",
+  ] as const)(
+    "shares safe inspect-first completion semantics across transports: %s",
+    async (code) => {
+      const error = new VibeEasyError(code, {
+        cause: new Error("private-lease-token provider-id"),
+        diagnostic: { reconciliation_status: "lease_completion_unknown" },
+      });
+      const rest = ProblemDetailsSchema.parse(await restError(error).json());
+      const mcp = PublicErrorSchema.parse(
+        JSON.parse(mcpToolError(error).content[0]?.text ?? "null"),
+      );
+      const { type, status, ...restPublic } = rest;
+      expect(restPublic).toEqual(mcp);
+      expect(status).toBe(504);
+      expect(type).toBe(`https://vibeeasy.dev/problems/${code}`);
+      expect(mcp).toMatchObject({
+        retry: "inspect_first",
+        next_action: "inspect_workspace_before_retry",
+      });
+      expect(JSON.stringify(mcp)).not.toMatch(
+        /private-lease-token|provider-id|lease_completion_unknown|cause|stack/,
+      );
+      if (code === "workspace.checkpoint_completion_unknown")
+        expect(mcp.detail).toContain("checkpoint is durable");
+    },
+  );
   it("enforces catalog cause policy at type and runtime boundaries", () => {
     const compileOnly = () => {
       // @ts-expect-error Operational wrappers require an explicit cause.

@@ -648,3 +648,119 @@ it("expires queued admission with a safe error and removes its waiter", async ()
     await stub.release(holder.token);
   }
 });
+
+it("persists exact clean-completion evidence across eviction and successor admission, pruning only on later completion", async () => {
+  const id = ticket();
+  let stub = coordinator(id);
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const first = await stub.acquire(ticket(), 0, deadline);
+  if (first.status !== "acquired") throw new Error("Missing holder");
+  expect(await stub.completion(first.token, first.epoch)).toBe(false);
+  expect(await stub.release(first.token, first.epoch + 1)).toBe(false);
+  const effect = ticket();
+  await stub.admitEffect(first.token, effect, "durable");
+  expect(await stub.release(first.token, first.epoch)).toBe(false);
+  expect(await stub.completion(first.token, first.epoch)).toBe(false);
+  await stub.settleEffect(first.token, effect, false);
+  expect(await stub.release(first.token, first.epoch)).toBe(true);
+  await evictDurableObject(stub);
+  stub = coordinator(id);
+  for (let i = 0; i < 2; i++)
+    expect(await stub.completion(first.token, first.epoch)).toBe(true);
+  expect(await stub.completion(first.token, first.epoch + 1)).toBe(false);
+  const next = await stub.acquire(ticket(), 0, deadline);
+  if (next.status !== "acquired") throw new Error("Missing successor");
+  expect(await stub.release(first.token, first.epoch)).toBe(false);
+  expect(await stub.heartbeat(first.token)).toBe(false);
+  expect(await stub.revoke(first.token)).toBe(false);
+  expect(await stub.completion(first.token, first.epoch)).toBe(true);
+  expect(await stub.sourceGeneration(next.token)).toBe(0);
+  await stub.release(next.token, next.epoch);
+  expect(await stub.completion(first.token, first.epoch)).toBe(false);
+  expect(await stub.completion(next.token, next.epoch)).toBe(true);
+});
+
+it.each([
+  "normal",
+  "request_lost",
+  "reply_lost",
+  "expired",
+  "observation_lost",
+])(
+  "reconciles actual coordinator completion without action replay: %s",
+  async (failure) => {
+    const id = ticket();
+    const stub = coordinator(id);
+    let admitted: { token: string; epoch: number } | undefined;
+    const namespace = {
+      idFromName: () => env.PROJECT_COORDINATOR.idFromName(id),
+      get: () =>
+        new Proxy(stub, {
+          get(target, property) {
+            if (property === "release")
+              return async (token: string, epoch: number) => {
+                admitted = { token, epoch };
+                if (
+                  failure === "request_lost" ||
+                  failure === "observation_lost"
+                )
+                  throw new Error("request lost before commit");
+                if (failure === "expired")
+                  await runInDurableObject(stub, async (_instance, state) => {
+                    const lease =
+                      await state.storage.get<LeaseState>("lease-queue");
+                    if (!lease?.active) throw new Error("Missing holder");
+                    lease.active.expiresAt = 0;
+                    await state.storage.put("lease-queue", lease);
+                  });
+                const released = await target.release(token, epoch);
+                if (failure === "reply_lost") {
+                  await evictDurableObject(stub);
+                  throw new Error("reply lost after commit");
+                }
+                return released;
+              };
+            if (property === "completion")
+              return async (token: string, epoch: number) => {
+                if (failure === "observation_lost")
+                  throw new Error("read unavailable");
+                return coordinator(id).completion(token, epoch);
+              };
+            return (...args: unknown[]) =>
+              Reflect.get(target, property)(...args);
+          },
+        }),
+    };
+    const action = vi.fn(async () => "edited");
+    const pending = withProjectLease(namespace as never, id, action);
+    if (failure === "normal" || failure === "reply_lost")
+      await expect(pending).resolves.toBe("edited");
+    else
+      await expect(pending).rejects.toMatchObject({
+        code: "workspace.outcome_unknown",
+      });
+    expect(action).toHaveBeenCalledOnce();
+    if (!admitted) throw new Error("Missing completion attempt");
+    const { token, epoch } = admitted;
+    expect(await coordinator(id).completion(token, epoch)).toBe(
+      failure === "normal" || failure === "reply_lost",
+    );
+    // Exact fixture cleanup only; expired test is fenced and owns no compute.
+    await coordinator(id).release(token, epoch);
+  },
+);
+
+it("does not treat absent or legacy coordinator state as completion", async () => {
+  const stub = coordinator(ticket());
+  expect(await stub.completion(ticket(), 1)).toBe(false);
+  await runInDurableObject(stub, async (_instance, state) => {
+    await state.storage.put("lease-queue", {
+      active: null,
+      waiters: [],
+      currentEpoch: 1,
+      needsRecycle: false,
+    });
+  });
+  expect(await stub.completion(ticket(), 1)).toBe(false);
+});

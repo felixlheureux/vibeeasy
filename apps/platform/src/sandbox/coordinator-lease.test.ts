@@ -301,3 +301,18 @@ it("removes an expired admission without touching the active holder", () => {
   expect(expired.state.waiters).toHaveLength(0);
   expect(expired.state.active).toEqual(holder.state.active);
 });
+
+it("retains only the latest exact completion, with no evidence for expired or replacement owners", () => {
+  const first = acquireLease(empty(), "first", 0, token("one"));
+  const released = releaseLease(first.state, "one", 1);
+  expect(released.state.completion).toEqual({ token: "one", epoch: 1 });
+  const next = acquireLease(released.state, "next", 2, token("two"));
+  expect(next.state.completion).toEqual(released.state.completion);
+  expect(releaseLease(next.state, "one", 3).state).toEqual(next.state);
+  expect(heartbeatLease(next.state, "one", 3).heartbeated).toBe(false);
+  const completed = releaseLease(next.state, "two", 4);
+  expect(completed.state.completion).toEqual({ token: "two", epoch: 2 });
+  const expired = releaseLease(first.state, "one", LEASE_MS);
+  expect(expired.released).toBe(false);
+  expect(expired.state.completion).toBeUndefined();
+});

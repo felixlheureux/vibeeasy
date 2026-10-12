@@ -14,8 +14,10 @@ function fixture() {
     acquire: vi.fn(async (_ticket: string, _queueEpoch: number) => ({
       status: "acquired",
       token: "token",
+      epoch: 1,
     })),
     sourceGeneration: vi.fn(async () => 1),
+    completion: vi.fn(async (_token: string, _epoch: number) => false),
     release: vi.fn(async (_token: string) => true),
     heartbeat: vi.fn(async () => true),
     revoke: vi.fn(async () => true),
@@ -32,6 +34,95 @@ function fixture() {
   };
 }
 describe("Project lease completion fencing", () => {
+  it.each(["request_lost", "refused", "observation_lost"])(
+    "rejects ordinary success after unconfirmed release: %s",
+    async (failure) => {
+      const { stub, namespace } = fixture();
+      if (failure === "refused") stub.release.mockResolvedValue(false);
+      else stub.release.mockRejectedValue(new Error("release lost"));
+      if (failure === "observation_lost")
+        stub.completion.mockRejectedValue(new Error("inspection lost"));
+      const action = vi.fn(async () => "edited");
+      await expect(
+        withProjectLease(namespace as never, "project", action),
+      ).rejects.toMatchObject({
+        code: "workspace.outcome_unknown",
+        definition: { retry: "inspect_first" },
+      });
+      expect(action).toHaveBeenCalledOnce();
+      expect(stub.acquire).toHaveBeenCalledOnce();
+      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
+      expect(stub.completion).toHaveBeenCalledExactlyOnceWith("token", 1);
+    },
+  );
+
+  it("reconciles committed release with a lost acknowledgement without replay", async () => {
+    const { stub, namespace } = fixture();
+    stub.release.mockRejectedValue(new Error("reply lost after commit"));
+    stub.completion.mockResolvedValue(true);
+    const action = vi.fn(async () => "edited");
+    await expect(
+      withProjectLease(namespace as never, "project", action),
+    ).resolves.toBe("edited");
+    expect(action).toHaveBeenCalledOnce();
+    expect(stub.acquire).toHaveBeenCalledOnce();
+  });
+
+  it("keeps normal completion cheap", async () => {
+    const { stub, namespace } = fixture();
+    await expect(
+      withProjectLease(namespace as never, "project", async () => "edited"),
+    ).resolves.toBe("edited");
+    expect(stub.completion).not.toHaveBeenCalled();
+  });
+
+  it.each(["refused", "lost"])(
+    "preserves a primary error with %s cleanup evidence",
+    async (failure) => {
+      const { stub, namespace } = fixture();
+      if (failure === "refused") stub.release.mockResolvedValue(false);
+      else stub.release.mockRejectedValue(new Error("lost"));
+      const error = new VibeEasyError("edit.context_not_found");
+      await expect(
+        withProjectLease(namespace as never, "project", async () => {
+          throw error;
+        }),
+      ).rejects.toBe(error);
+      expect(error.diagnostic).toMatchObject({
+        reconciliation_status: "lease_completion_unknown",
+      });
+    },
+  );
+
+  it.each([false, true])(
+    "reports known saved truth with unconfirmed completion (stale generation %s)",
+    async (stale) => {
+      const { stub, namespace } = fixture();
+      stub.release.mockResolvedValue(false);
+      if (stale) stub.sourceGeneration.mockResolvedValue(null as never);
+      await expect(
+        withProjectLease(namespace as never, "project", async (lease) => {
+          lease.recordFinalizedCheckpoint?.();
+          return { commit_sha: "saved" };
+        }),
+      ).rejects.toMatchObject({
+        code: "workspace.checkpoint_completion_unknown",
+        definition: { retry: "inspect_first" },
+      });
+    },
+  );
+
+  it("cannot infer a save from guest returned fields", async () => {
+    const { stub, namespace } = fixture();
+    stub.release.mockResolvedValue(false);
+    await expect(
+      withProjectLease(namespace as never, "project", async () => ({
+        commit_sha: "forged",
+        finalized: true,
+      })),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+  });
+
   it("stops a queued caller after an operator changes its queue epoch", async () => {
     const { stub, namespace } = fixture();
     stub.queueEpoch.mockResolvedValue({ epoch: 7, now: Date.now() });
@@ -61,7 +152,7 @@ describe("Project lease completion fencing", () => {
       await withProjectLease(namespace as never, "project", action).catch(
         () => {},
       );
-      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
     },
   );
   it.each(["completed", "known_error", "historically_unknown", "nonzero"])(
@@ -84,7 +175,7 @@ describe("Project lease completion fencing", () => {
           exit_code: kind === "nonzero" ? 1 : 0,
         };
       }).catch(() => {});
-      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
     },
   );
 
@@ -98,7 +189,7 @@ describe("Project lease completion fencing", () => {
         throw error;
       }),
     ).rejects.toBe(error);
-    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
   });
 
   it("releases after a settled effect followed by an ordinary exception", async () => {
@@ -113,7 +204,7 @@ describe("Project lease completion fencing", () => {
       }),
     ).rejects.toBe(error);
     expect(stub.settleEffect).toHaveBeenCalledOnce();
-    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
   });
 
   it.each(["refused", "lost"])(
@@ -126,7 +217,7 @@ describe("Project lease completion fencing", () => {
       await expect(
         withProjectLease(namespace as never, "project", async () => result),
       ).resolves.toBe(result);
-      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
       expect(stub.acquire).toHaveBeenCalledOnce();
     },
   );
@@ -166,13 +257,56 @@ describe("Project lease completion fencing", () => {
       await vi.advanceTimersByTimeAsync(
         DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs * 2,
       );
-      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+      expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
       expect(stub.heartbeat).toHaveBeenCalledTimes(1);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
+
+  it.each(["resolved", "rejected"])(
+    "ignores a late heartbeat %s after clean completion",
+    async (reply) => {
+      vi.useFakeTimers();
+      try {
+        const { stub, namespace } = fixture();
+        let resolveHeartbeat!: (value: boolean) => void;
+        let rejectHeartbeat!: (error: Error) => void;
+        stub.heartbeat.mockImplementation(
+          () =>
+            new Promise<boolean>((resolve, reject) => {
+              resolveHeartbeat = resolve;
+              rejectHeartbeat = reject;
+            }),
+        );
+        let finish!: () => void;
+        const held = new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        const pending = withProjectLease(
+          namespace as never,
+          "project",
+          async () => {
+            await held;
+            return "edited";
+          },
+        );
+        await vi.advanceTimersByTimeAsync(
+          DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs,
+        );
+        finish();
+        await expect(pending).resolves.toBe("edited");
+        if (reply === "resolved") resolveHeartbeat(false);
+        else rejectHeartbeat(new Error("late heartbeat loss"));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(stub.revoke).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("cannot release a replacement owner during stale action cleanup", async () => {
     const { stub, namespace } = fixture();
@@ -195,7 +329,7 @@ describe("Project lease completion fencing", () => {
         throw error;
       }),
     ).rejects.toBe(error);
-    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
     expect(state.active?.token).toBe("replacement-token");
   });
 });
@@ -238,7 +372,7 @@ describe("revoked Project continuations", () => {
         await rejected;
         expect(write).not.toHaveBeenCalled();
         expect(stub.admitEffect).not.toHaveBeenCalled();
-        expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+        expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
       } finally {
         vi.useRealTimers();
       }
@@ -319,7 +453,7 @@ describe("revoked Project continuations", () => {
       ),
     ).rejects.toBe(lost);
     expect(stub.settleEffect).not.toHaveBeenCalled();
-    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token");
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
   });
 
   it("rejects an obsolete completed response and preserves an explicitly unknown command", async () => {
