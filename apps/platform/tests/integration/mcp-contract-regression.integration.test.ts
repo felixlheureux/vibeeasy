@@ -135,6 +135,10 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       virtualFiles.set(path, new TextDecoder().decode(content));
     });
     const mockSandbox = {
+      admitSourceContinuity: vi.fn(async () => {}),
+      establishSourceContinuity: vi.fn(async () => {}),
+      sourceContinuityRequiresBaseline: vi.fn(async () => false),
+      exists: vi.fn(async () => ({ exists: true })),
       inspectGeneration: vi.fn(async () => "fixture-generation"),
       readFile: read,
       readSource: read,

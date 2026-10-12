@@ -573,6 +573,10 @@ positions; lost acknowledgements use read-only exact receipt inspection. Missing
 legacy evidence remains uncertainty; new Project admission supplies the only
 trusted bootstrap provenance. These internal records are not public DTOs, source
 history, a second business database or a distributed commit framework.
+Its passive preparation projection distinguishes established warm source from a
+required cold baseline, so an unfinished first stage cannot force a warm capture
+to select or restore older source. An absent established directory requires covered
+baseline admission even within the same compute generation.
 
 DevelopmentCheckpointService owns the DirectoryBackup-source + optional D1-snapshot protocol under the Project lease. Its trusted internal caller supplies a durable intent UUID and semantic reason; the UUID is also the source operation/backup identity. HeadlessIdeService retains fresh pre/post-admission authorization, and its admitted manual adapter generates the intent, records public telemetry and reports durable checkpoint plus public deployment identity/state. Internal callers must likewise construct DB-scoped capabilities after admission; no DB client may survive a queue wait.
 
