@@ -9,6 +9,13 @@ export default defineConfig({
   root: fileURLToPath(new URL("./", import.meta.url)),
   publicDir: false,
   define: {
+    __VIBEEASY_SENTRY_CONFIG__: JSON.stringify({
+      dsn: "",
+      release: "local",
+      environment: "local",
+      ingestion: "",
+    }),
+    __VIBEEASY_SENTRY_INGESTION__: JSON.stringify(""),
     __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
       getEnvironmentConfig("local").previewDomain,
     ),

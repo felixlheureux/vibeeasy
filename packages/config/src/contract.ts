@@ -29,6 +29,7 @@ export type ConfigDestination =
   | "auth_var"
   | "platform_secret"
   | "platform_var"
+  | "dashboard_public_build"
   | "dashboard_var"
   | "dispatch_var"
   | "preview_var"
@@ -50,6 +51,16 @@ export interface ConfigKeyDefinition {
 }
 
 export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
+  {
+    key: "SENTRY_CONTROL_PANEL_DSN",
+    kind: "public_config",
+    source: "doppler",
+    owner: "dashboard",
+    destinations: ["dashboard_public_build"],
+    optional: true,
+    description:
+      "Intentionally public browser ingestion DSN; required for dashboard deployment",
+  },
   ...(["auth", "platform"] as const).map((service) => ({
     key: `SENTRY_${service.toUpperCase()}_DSN`,
     kind: "secret" as const,
@@ -92,7 +103,12 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "Read-only Sentry event inspection for hosted verification, never deployed",
   },
   ...(
-    ["SENTRY_ORG", "SENTRY_AUTH_PROJECT", "SENTRY_PLATFORM_PROJECT"] as const
+    [
+      "SENTRY_ORG",
+      "SENTRY_AUTH_PROJECT",
+      "SENTRY_PLATFORM_PROJECT",
+      "SENTRY_CONTROL_PANEL_PROJECT",
+    ] as const
   ).map((key) => ({
     key,
     kind: "public_config" as const,
@@ -454,7 +470,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "derived",
     source: "provider",
     owner: "deploy",
-    destinations: ["auth_var", "platform_var"],
+    destinations: ["auth_var", "platform_var", "dashboard_public_build"],
     description: "Execution environment name (local, development, production)",
   },
   {
@@ -462,7 +478,7 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     kind: "derived",
     source: "git_sha",
     owner: "deploy",
-    destinations: ["auth_var", "platform_var"],
+    destinations: ["auth_var", "platform_var", "dashboard_public_build"],
     description: "Current Git commit SHA or 'local'",
   },
   {

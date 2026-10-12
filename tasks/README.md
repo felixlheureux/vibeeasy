@@ -2,7 +2,7 @@
 
 This file is the current execution index. Take **one executable task at a time**. Parent plans coordinate their children; acceptance tasks validate the completed scope and do not authorize broad implementation. Read the selected file completely and follow [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task authoring](../docs/task-authoring.md) and [TEMPLATE.md](TEMPLATE.md).
 
-**Current human override — 2026-10-11:** [Task 111](111-sentry-defect-capture-and-source-maps.md) is complete: separate server Sentry capture, exact source maps, real development privacy/symbolication proof, clean rollout and fresh gate 32/32 passed. **Next executable: [Task 112](112-control-panel-observability-and-privacy.md), then 113.** Task 37 remains deferred; older pointers below do not override this instruction.
+**Current human override — 2026-10-11:** [Task 111](111-sentry-defect-capture-and-source-maps.md) is complete: separate server Sentry capture, exact source maps, real development privacy/symbolication proof, clean rollout and fresh gate 32/32 passed. [Task 112](112-control-panel-observability-and-privacy.md) is complete: privacy-constrained browser capture, exact hosted source maps, clean dashboard rollout and fresh gate 32/32 passed; its initial probe retry limitation is retained in the task record. **Next executable: [Task 113](113-beta-observability-alerts-and-runbook.md).** Task 37 remains deferred; older pointers below do not override this instruction.
 
 The previous complete queue and all its completion summaries are preserved **byte-for-byte** in [the pre-simplification queue record](queue-record-before-app-auth-simplification.md), from commit `81fb8dac77e4a8c158c74d9ca15acf67b7589483`. That record is historical; its repeated old “next Task 310” and dashboard-enrollment instructions do not override the current order below. Individual completed task files and their actual evidence remain unchanged. This index does not convert historical waived/unverified checks into passes.
 
@@ -241,7 +241,7 @@ Cloudflare [Sandbox preview guidance](https://developers.cloudflare.com/sandbox/
 Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-system acceptance 359, first-Project acceptance 368, remaining-view acceptance 382 and late API-audit findings:
 
 1. [x] [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — **Complete 2026-10-11.** Auth/Platform capture-once, strict privacy, exact maps and real hosted symbolication; clean development rollout and fresh 32/32 gate passed.
-2. [ ] [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — Existing frontend reporting seam and source maps. pnpm add @sentry/react
+2. [x] [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — Restricted manual browser capture, private exact source maps, hosted privacy/recovery proof and clean rollout complete.
 3. [ ] [`113-beta-observability-alerts-and-runbook.md`](113-beta-observability-alerts-and-runbook.md) — Minimal alerts and operator runbook.
 
 Generic maintenance/reconciliation Tasks 34/104–109 and Task110 OTLP export remain cancelled. Do not revive them during cleanup. Cloudflare native diagnostics remain independent; server Sentry adds the errors-only issue workflow completed in Task 111.

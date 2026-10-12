@@ -49,6 +49,8 @@
       "tests/native-container-events.test.ts",
       "scripts/deploy-platform.ts",
       "scripts/worker-source-maps.ts",
+      "scripts/dashboard-source-maps.ts",
+      "tests/dashboard-source-maps.test.ts",
       "tests/worker-source-maps.test.ts",
       "tests/server-sentry-artifact.test.ts",
       "apps/auth/src/entrypoint.ts",

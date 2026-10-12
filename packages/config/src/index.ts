@@ -1,5 +1,6 @@
 export * from "./contract.ts";
 export * from "./dashboard-development.ts";
+export * from "./dashboard-sentry.ts";
 export * from "./environments.ts";
 export * from "./generated-app-auth.ts";
 export * from "./load-node.ts";

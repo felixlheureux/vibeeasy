@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import {
   assertDashboardDevelopmentSelection,
+  buildDashboardSentryConfig,
   dashboardDevelopmentProfile,
   getDerivedCoordinates,
   getEnvironmentConfig,
@@ -30,8 +31,16 @@ export default defineConfig(({ command }) => {
     throw new Error(
       "Dashboard builds use base or explicit deployment configuration",
     );
+  const sentry = buildDashboardSentryConfig(
+    process.env,
+    configSelection === "deploy",
+  );
   return {
+    envDir: false,
+    build: { sourcemap: configSelection === "deploy" ? "hidden" : false },
     define: {
+      __VIBEEASY_SENTRY_CONFIG__: JSON.stringify(sentry),
+      __VIBEEASY_SENTRY_INGESTION__: JSON.stringify(sentry.ingestion),
       __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
         getEnvironmentConfig(
           configSelection === "deploy" || configSelection === "cloud"

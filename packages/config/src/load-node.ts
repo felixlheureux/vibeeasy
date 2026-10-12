@@ -273,7 +273,7 @@ export function buildWranglerDeployEnv(
 
 /** Mandatory before any explicit server deployment; this projection never reaches Wrangler. */
 export function buildSentryUploadEnv(
-  service: "auth" | "platform",
+  service: "auth" | "platform" | "control_panel",
   sourceEnv: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
   const dsnKey = `SENTRY_${service.toUpperCase()}_DSN`;

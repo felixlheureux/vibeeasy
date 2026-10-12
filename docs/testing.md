@@ -326,6 +326,8 @@ The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound 
 
 Worker binding/runtime types are generated from the current Wrangler configuration and committed as the corresponding `worker-configuration.d.ts`.
 
+Dashboard defect tests exercise the actual SDK envelope with a narrow synthetic transport: capture once across boundaries, expected-error suppression, absence of private messages/context/URLs, and render fallback/reset under transport rejection. Public-build projection and exact CLI handoff tests prove credential isolation and map removal on success/failure. Task 112 also requires hosted browser ingestion counts, exact symbolication and full-event privacy inspection; mocked transports and upload logs cannot establish those facts.
+
 ## Platform Worker
 
 Local Platform Worker secrets live in ignored:

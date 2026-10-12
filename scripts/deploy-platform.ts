@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import {
   assertSeparateServerSentryProjects,
   buildAuthSecretProjection,
+  buildDashboardSentryConfig,
   buildPlatformSecretProjection,
   buildSentryUploadEnv,
   buildWranglerDeployEnv,
@@ -11,6 +12,7 @@ import {
   getEnvironmentConfig,
   getSanitizedBaseEnv,
 } from "@vibeeasy/config";
+import { prepareDashboardSourceMaps } from "./dashboard-source-maps.js";
 import {
   exactWorkerDeployArgs,
   prepareWorkerSourceMaps,
@@ -19,6 +21,11 @@ import {
 const [env = "development"] = process.argv.slice(2);
 const platformOnly = process.argv.includes("--platform-only");
 const serversOnly = process.argv.includes("--servers-only");
+const dashboardOnly = process.argv.includes("--dashboard-only");
+if (dashboardOnly && (env !== "development" || platformOnly || serversOnly))
+  throw new Error(
+    "Dashboard-only rollout requires development and no other scope flag",
+  );
 
 const validEnvs = ["development", "production"];
 if (!validEnvs.includes(env)) {
@@ -37,19 +44,98 @@ ensureDopplerEnvironment({
     env,
     ...(platformOnly ? ["--platform-only"] : []),
     ...(serversOnly ? ["--servers-only"] : []),
+    ...(dashboardOnly ? ["--dashboard-only"] : []),
   ],
   preferOps: true,
 });
 
 // Fail before any secret synchronization/publication when defect ingestion or maps are unconfigured.
-const sentryPlatformEnv = buildSentryUploadEnv("platform", process.env);
-const sentryAuthEnv = platformOnly
+const sentryPlatformEnv = dashboardOnly
   ? undefined
-  : buildSentryUploadEnv("auth", process.env);
+  : buildSentryUploadEnv("platform", process.env);
+const sentryAuthEnv =
+  platformOnly || dashboardOnly
+    ? undefined
+    : buildSentryUploadEnv("auth", process.env);
 if (sentryAuthEnv) assertSeparateServerSentryProjects(process.env);
 const release = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
 }).trim();
+
+const deployDashboard = env === "development" && !platformOnly && !serversOnly;
+const sentryDashboardEnv = deployDashboard
+  ? buildSentryUploadEnv("control_panel", process.env)
+  : undefined;
+const dashboardSentry = deployDashboard
+  ? buildDashboardSentryConfig(
+      {
+        SENTRY_CONTROL_PANEL_DSN: process.env.SENTRY_CONTROL_PANEL_DSN,
+        VIBEEASY_RELEASE: release,
+        VIBEEASY_ENVIRONMENT: env,
+      },
+      true,
+    )
+  : undefined;
+
+const wranglerDeployEnv = buildWranglerDeployEnv(process.env);
+
+function publishDashboard() {
+  if (!sentryDashboardEnv || !dashboardSentry)
+    throw new Error("Dashboard deployment was not preflighted");
+  console.log("Deploying Control Panel (apps/control-panel)");
+  const dashboardBuildEnv = {
+    ...wranglerDeployEnv,
+    VIBEEASY_ENVIRONMENT: dashboardSentry.environment,
+    VIBEEASY_RELEASE: dashboardSentry.release,
+    SENTRY_CONTROL_PANEL_DSN: dashboardSentry.dsn,
+    VIBEEASY_DASHBOARD_CONFIG: "deploy",
+  };
+  for (const [command, args] of [
+    [
+      process.execPath,
+      ["--import", "tsx", "scripts/wrangler-config.ts", "deploy"],
+    ],
+    ["corepack", ["pnpm", "build"]],
+  ] as const) {
+    const result = spawnSync(command, args, {
+      cwd: "apps/control-panel",
+      stdio: "inherit",
+      env: dashboardBuildEnv,
+    });
+    if (result.status !== 0)
+      throw new Error("Dashboard build failed; no publication attempted");
+  }
+  prepareDashboardSourceMaps({
+    directory: resolve("apps/control-panel/dist/client"),
+    release,
+    uploadEnv: sentryDashboardEnv,
+  });
+  const result = spawnSync(
+    "corepack",
+    [
+      "pnpm",
+      "exec",
+      "wrangler",
+      "deploy",
+      "--config",
+      "dist/dash_dev/wrangler.json",
+    ],
+    {
+      cwd: "apps/control-panel",
+      stdio: "inherit",
+      env: wranglerDeployEnv,
+    },
+  );
+  if (result.status !== 0)
+    throw new Error(
+      "Unconfirmed dashboard publication; inspect serving version before retry",
+    );
+}
+
+if (dashboardOnly) {
+  publishDashboard();
+  process.exit(0);
+}
 
 // 2. Get Hyperdrive ID from OpenTofu output
 console.log(`Resolving Hyperdrive ID from ${env} infrastructure...`);
@@ -97,7 +183,6 @@ if (!platformOnly) {
   }
 }
 
-const wranglerDeployEnv = buildWranglerDeployEnv(process.env);
 const baseChildEnv = getSanitizedBaseEnv(process.env);
 // Both serving Workers receive exactly the same OpenTofu-owned coordinates.
 function infrastructureOutput(name: string): string {
@@ -272,38 +357,7 @@ if (env === "development" && !serversOnly)
   });
 
 // 6. Deploy the control panel for a full development rollout.
-if (env === "development" && !platformOnly && !serversOnly) {
-  console.log("\n=== Deploying Control Panel (apps/control-panel) ===");
-  for (const [command, args] of [
-    [
-      process.execPath,
-      ["--import", "tsx", "scripts/wrangler-config.ts", "deploy"],
-    ],
-    ["corepack", ["pnpm", "build"]],
-    [
-      "corepack",
-      [
-        "pnpm",
-        "exec",
-        "wrangler",
-        "deploy",
-        "--config",
-        "dist/dash_dev/wrangler.json",
-      ],
-    ],
-  ] as const) {
-    const result = spawnSync(command, args, {
-      cwd: "apps/control-panel",
-      stdio: "inherit",
-      env: {
-        ...wranglerDeployEnv,
-        VIBEEASY_ENVIRONMENT: "development",
-        VIBEEASY_DASHBOARD_CONFIG: "deploy",
-      },
-    });
-    if (result.status !== 0) process.exit(result.status ?? 1);
-  }
-}
+if (deployDashboard) publishDashboard();
 
 console.log(`\n✅ Platform deployment complete for ${env}!`);
 process.exit(0);

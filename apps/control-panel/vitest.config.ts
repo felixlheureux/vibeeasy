@@ -8,6 +8,13 @@ export default mergeConfig(
   sharedConfig,
   defineConfig({
     define: {
+      __VIBEEASY_SENTRY_CONFIG__: JSON.stringify({
+        dsn: "",
+        release: "local",
+        environment: "local",
+        ingestion: "",
+      }),
+      __VIBEEASY_SENTRY_INGESTION__: JSON.stringify(""),
       __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
         getEnvironmentConfig("development").previewDomain,
       ),

@@ -78,6 +78,10 @@ credentials are isolated from Wrangler's environment. Private temporary
 artifact directories are removed on success/failure. An uncertain Worker
 publication requires serving-version inspection before replay.
 
+Dashboard deployment adds `SENTRY_CONTROL_PANEL_DSN`, an intentionally public Doppler ingestion coordinate, and tooling-only `SENTRY_CONTROL_PANEL_PROJECT`. `buildDashboardSentryConfig` projects only DSN, exact existing Git release, development environment and the validated Sentry envelope endpoint through Vite defines and `lib/env.ts`; local/cloud-backed development omits browser ingestion. No `VITE_*` or dotenv input exists. The same build defines the Worker CSP's single additional `connect-src` endpoint. Upload/read tokens never reach Vite or dashboard Worker vars. The existing pinned Sentry CLI injects/uploads the completed `dist/client` bytes, validates debug IDs, removes all client maps even on failure, and publication proceeds only after successful upload, without rebuilding the client. Ordinary deterministic builds require no Sentry access. `scripts/deploy-platform.ts development --dashboard-only` limits rollout/probe cleanup to the dashboard, without touching Auth, Platform or customer resources.
+
+The browser event policy preserves an explicitly empty `user.geo` to prevent Relay from adding connection-derived location; [frontend architecture](control-panel-frontend.md#errors-recovery-and-sentry) owns that privacy boundary and its hosted proof.
+
 Sentry collection is a code-owned privacy invariant, not operator tuning.
 Request/header/cookie/body/query/user/SQL/source/locals collection is disabled;
 default integrations, tracing, logs, metrics and client reports are disabled or

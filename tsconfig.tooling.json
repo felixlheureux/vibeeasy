@@ -20,6 +20,7 @@
     "scripts/cloud-test.ts",
     "scripts/d1-provider-test.ts",
     "scripts/deploy-platform.ts",
+    "tests/dashboard-source-maps.test.ts",
     "tests/worker-source-maps.test.ts",
     "tests/server-sentry-artifact.test.ts",
     "scripts/dashboard-dev.ts",

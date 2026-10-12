@@ -285,7 +285,7 @@ The core stack must be installed/configured by the foundation tasks, not silentl
 
 Approved **on-demand**, not day-one: Query devtools (development-only), TanStack Table for genuinely rich tables, TanStack Virtual for measured large lists, `next-themes` for a real theme preference, `cmdk`/`vaul` when selected primitives need them, `react-resizable-panels`, `@dnd-kit/core`/sortable, `react-dropzone`, `recharts`, `react-markdown`/`remark-gfm`, `shiki`, and `motion` when an actual feature justifies them. Markdown remains untrusted; arbitrary HTML is off. Prefer CSS transitions first. Accessibility tooling such as `@axe-core/playwright` is allowed; coverage tooling follows existing root ownership.
 
-`better-auth/react` is conditional on the existing auth topology, not required to replace native secure form POSTs. Native auth POST remains a transport option after Form validation, never an exemption from it. Sentry adoption belongs to Tasks 111–112 after capture/privacy/source-map policy. No browser analytics SDK by default.
+`better-auth/react` is conditional on the existing auth topology, not required to replace native secure form POSTs. Native auth POST remains a transport option after Form validation, never an exemption from it. Sentry uses the restricted manual client and single reporting seam documented below. No browser analytics SDK by default.
 
 No competing state/router/form/request stack: Axios, Redux, React Router, React Hook Form, Formik, SWR, MobX, generic XState, tRPC/GraphQL client, CSS-in-JS, Next.js/Remix/TanStack Start, DI/container/repository frameworks, generated SDK frameworks, or query-key-factory dependency without a reviewed concrete need. Storybook, Monaco, and CodeMirror are not MVP dependencies.
 
@@ -455,7 +455,7 @@ No persistence of authenticated Query caches in localStorage/IndexedDB for MVP. 
 
 The identity response carries a stable opaque `accountScope` from the server-verified Principal. Feature mutation callbacks use `useAccountScope().isCurrent()` before cache writes or notifications. The guard closes while identity is being rechecked, and cross-tab broadcasts carry only an invalidation signal. The dashboard does not claim instant detection of a server-side account change that produces no browser event.
 
-## Errors, recovery, and eventual Sentry
+## Errors, recovery, and Sentry
 
 Expected API/validation failures stay inline near the owning feature/form. Route loader/render failures use TanStack Router recovery; a small outer `react-error-boundary` fallback protects the app/provider shell. Add local boundaries only for independently recoverable regions. Boundaries do not replace async request/event-handler error handling.
 
@@ -470,7 +470,14 @@ errors without moving focus. Reporting exceptions are contained at render bounda
 so the original safe failure and explicit recovery remain available. Feature read
 errors stay inline, and unknown writes keep their feature-owned inspection path.
 
-Tasks 111–112 connect that seam to Sentry with capture-once policy and restricted source-map upload. No credentials, raw bodies, customer source/prompts, full query strings, or signed preview links in events/breadcrumbs. Source-map credentials stay in CI; production maps are not publicly served by default. Replay/analytics require explicit privacy approval. Reporting failures never replace the original UI outcome.
+Task 112 connects `reportUnexpectedError` to an isolated official Sentry React/browser client initialized once at bootstrap. Only the existing boundaries call the seam. A WeakSet suppresses repeated exception objects across boundaries; expected API/HTTP/network/contract/form failures, unknown mutations and cancellations stay quiet. No global error handlers, automatic sessions, DOM/console/network breadcrumbs, tracing, Replay, logs, metrics or user identity are installed. SDK 11 data-collection controls disable every private category, and outbound events are reconstructed with fixed defect text, boundary, release/environment and same-origin compiled asset stack coordinates/debug IDs only. Ingestion fetches omit credentials and referrers; recovery is independent of initialization/transport failure. Local/test builds omit ingestion. Task 111 owns server capture. No credentials, raw bodies, customer source/prompts, full query strings, or signed preview links in events/breadcrumbs. Source-map credentials stay in CI; production maps are not publicly served by default. Replay/analytics require explicit privacy approval. Reporting failures never replace the original UI outcome.
+
+Dashboard events include only an explicitly empty `user.geo` privacy marker,
+without identity/IP data. Hosted Sentry/Relay otherwise enriches events with
+connection-derived location even when SDK `infer_ip` is `never`. Official Relay
+normalization and a focused real-ingestion contract establish that the empty geo
+prevents enrichment; no `setUser`, fake identity/IP or project-settings permission
+is required. This marker is reconstructed rather than copied from scope data.
 
 ## UI, accessibility, and preview
 
