@@ -52,6 +52,7 @@ For platform UI, theme, primitive or navigation changes, read [design-system.md]
 | --- | --- |
 | [`../AGENTS.md`](../AGENTS.md) | Engineering rules, architecture invariants, security/testing/change discipline |
 | [`project-vocabulary.md`](project-vocabulary.md) | Canonical Project vs application naming; `project_id`, ProjectsService, ProjectCoordinator, `/workspace/project`, and legitimate app/application exceptions |
+| [`beta-defect-runbook.md`](beta-defect-runbook.md) | First-party Sentry beta alert settings, delivery proof and issue-to-source/private-diagnostic triage; Task 113 records configuration status |
 | [`architecture.md`](architecture.md) | Runtime boundaries, transport/domain adapters, source model, Sandbox/production model, public architecture contracts |
 | [`agent-interface.md`](agent-interface.md) | Agent-first public interface architecture: tool intent, derivable context, canonical schemas, progressive disclosure, retry semantics, context/tool budgets, trust/consequence/cancellation/compatibility rules, editing principles, and Agent Experience evaluation |
 | [`code-architecture.md`](code-architecture.md) | Code-structure enforcement: public/internal separation, principal ownership, narrow capabilities, provider-leak firewall, typed IDs, bounded results, trust boundaries, architecture tests, and contract evolution guardrails |

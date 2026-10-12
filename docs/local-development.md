@@ -433,6 +433,8 @@ Do not copy runtime secrets into the cloud harness unless the harness itself gen
 
 ## Diagnostic CLI
 
+For first-party Sentry notifications, follow the [beta defect runbook](beta-defect-runbook.md) from the issue's actual environment/release to source and server diagnostics. Task 113 records whether the desired alert rules and mailbox delivery are verified.
+
 Use the repository's `diagnose` command to correlate safe `error_id` / `operation_id` telemetry when needed.
 Development Platform deployments explicitly enable Workers Logs, invocation logs, and full log sampling. Remote `pnpm diagnose` requires an operator `CLOUDFLARE_API_TOKEN` scoped to the same Cloudflare account as `CLOUDFLARE_ACCOUNT_ID` with **Account → Workers Observability → Write** permission. This token belongs only in operator tooling; it is not a Worker binding.
 

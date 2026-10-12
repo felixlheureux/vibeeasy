@@ -1,0 +1,135 @@
+# Beta defect alerts and diagnosis
+
+Sentry owns first-party defect grouping and notifications. Auth, Platform and the
+control-panel browser have separate projects; Cloudflare private diagnostics
+support server investigation. PostgreSQL and provider records remain business
+truth. Expected auth, validation and domain outcomes stay quiet at the existing
+capture owners. This runbook adds no collection or runtime configuration.
+
+## Alert settings
+
+**Configured as of 2026-10-11:** the operator received all three new-defect alerts
+without repeat spam. Further regression-delivery testing was explicitly waived;
+that result is unverified, not passed.
+[Task 113](../tasks/113-beta-observability-alerts-and-runbook.md) records actual
+settings and delivery evidence. The operator explicitly selected the existing
+Slack integration and `#alerts` channel instead of email.
+
+In the `vibeeasy` organization, open **Monitors → Alerts**. Edit the existing
+project-specific alerts. Their saved beta settings are:
+
+| Service / Sentry project | Alert ID | Rule name |
+| --- | --- | --- |
+| Auth / `vibeeasy-auth` | `6151959` | `Beta Auth — new or regressed defect` |
+| Platform / `vibeeasy-platform` | `6151961` | `Beta Platform — new or regressed defect` |
+| Control panel / `vibeeasy-dashboard` | `6151963` | `Beta control panel — new or regressed defect` |
+
+For each rule:
+
+- Source: **all issues in selected projects**, selecting only its owning project.
+- Environment: **All Environments**, covering the existing `development` events
+  and future production events. Check the actual environment on each issue.
+- When (ANY): **A new issue is created** and **A resolved issue regresses** only.
+- If: no priority, frequency, event-count or expected-error ignore filters.
+- Then: one **Slack** action through existing integration `538672`, targeting the
+  operator-requested **#alerts** channel, verified ID `C0C8D91UZ8W`. The corrected
+  test notification was received by the operator. Verify exact channel identity
+  on future edits: the previous `sentry` configuration fell back to user/bot
+  `@sentry` and its accepted test was not received. No email alert action is configured.
+- Throttling: **5 minutes** per issue. This is a beta notification policy in
+  Sentry, not a runtime timeout. A regression inside that window may be suppressed;
+  wait until it has elapsed before the regression proof. Ordinary unresolved
+  repeats match neither trigger, even after the window expires.
+- Keep the rule enabled and record its ID, selected project and recipient in
+  Task 113. The existing owning team is `vibeeasy` for all three projects.
+
+Previous alert `6152144` (**Notify #sentry via Slack**) covered all three projects
+and also triggered on resolution/reappearance. It is disabled after the three
+project rules replaced it, avoiding duplicate/broader notifications. The unrelated
+Seer pull-request alert remains outside this task. Sentry's separate
+workflow notifications can also email project members about regressions; inspect
+the notification's originating rule/type before attributing a duplicate.
+
+Current Sentry alerts are organization-owned and scoped through project Issue
+Streams. Reuse those existing streams; no metrics, uptime or other monitor is
+needed. The legacy project `/rules/` API returned 404 here. Current alert writes
+require `alerts:write` or `org:write`; the existing upload token has only `org:ci`.
+The operator explicitly updated the tooling-only verification token to permit
+alert configuration; it remains absent from runtime/browser artifacts. Do not
+broaden scopes automatically or add another secret. Use the UI if existing
+credentials cannot manage alerts. See the official [alert creation guide](https://docs.sentry.io/product/monitors-and-alerts/alerts/create-alerts/),
+[notifications guide](https://docs.sentry.io/product/notifications/) and
+[alert API](https://docs.sentry.io/api/monitors/create-an-alert-for-an-organization/).
+
+## Diagnose and fix
+
+1. Open the issue from the notification. Check its Sentry project, event time,
+   environment and exact `release` Git SHA. Select the event that triggered the
+   notification; an issue may contain events from several releases. Confirm the
+   actual serving Worker/browser revision before reproducing.
+2. Inspect the symbolicated first-party stack and source location for that release.
+   Generic defect messages are deliberate privacy protection. If only compiled
+   coordinates appear, inspect event processing errors, debug IDs and the exact
+   project's uploaded artifact before assuming a code cause. Upload success alone
+   does not prove symbolication. Keep upload/read credentials out of runtime and
+   browser builds; see [configuration](configuration.md).
+3. Record the issue/event IDs, UTC time window, release, first failing source frame
+   and safe `error_id` / `operation_id` tags where present. For a Platform defect,
+   query existing private diagnostics from the repository root:
+
+   ```bash
+   corepack pnpm diagnose "$ERROR_ID" --env development --since 30m --limit 50 --json
+   corepack pnpm diagnose "$OPERATION_ID" --kind operation_id --env development --since 30m --limit 50 --json
+   ```
+
+   Set those shell variables to the copied tag values. Run only the useful lookup;
+   use the event's actual environment and a window covering its timestamp. Remote
+   lookup resolves the corresponding Doppler ops config and needs the existing
+   account-level Workers Observability Write operator permission. A missing record
+   can mean retention, sampling, the wrong target/window or unavailable diagnostics;
+   it does not disprove the defect. `diagnose` queries Platform, not Auth or the
+   browser. Inspect the owning Auth Worker separately when needed. Browser defects
+   need their client stack/recovery behavior; absent server correlation is normal.
+4. Identify expected versus actual behavior and the last good/first failing
+   boundary. If an expected product outcome reached Sentry, fix its existing
+   capture/classification owner instead of hiding it with an alert ignore list.
+   Preserve bounded, redacted evidence **before** cleanup, resets or reproduction.
+   Never paste raw source/output, auth data or provider payloads into issue notes.
+5. Link the defect to a code issue/fix. Follow [debugging.md](debugging.md): state a
+   falsifiable hypothesis, run the smallest meaningful test, make one coherent
+   correction, then affected regression and required final acceptance. Inspect
+   unknown provider outcomes rather than replaying mutations or destroying state.
+6. Deploy through the existing exact-artifact/source-map tooling. Observe the fixed
+   behavior in development at the actual serving revision, including expected-error
+   silence and the relevant recovery path. Resolve the Sentry issue only after
+   that deployed fix is observed; record the fixed release and proof. Remove owned
+   fault injection and debug resources according to the cleanup contract.
+
+## Verify delivery and noise
+
+After the rules and Slack destination are confirmed, use owned synthetic
+development diagnostics at the existing capture boundaries. Do not introduce a
+public fault endpoint, customer data or a parallel direct-ingestion capture path.
+Tasks [111](../tasks/111-sentry-defect-capture-and-source-maps.md) and
+[112](../tasks/112-control-panel-observability-and-privacy.md) retain the existing
+symbolication/privacy proof and clean rollout receipts.
+
+For each service, record one controlled **new** issue, its event/release and the
+actual Slack notification's originating rule and receipt time. A test notification
+checks the action wiring only; an alert run or ingested event does not prove
+delivery to the operator's channel. Repeat the same logical defect while unresolved and verify
+grouping into that issue with no per-event rule messages, including a repeat after
+the throttle window. Check expected API/auth/domain outcomes remain quiet.
+
+Resolve only the owned synthetic test issue, allow the throttle window to elapse,
+then reproduce it through the same boundary. Observe the same issue regress and
+the operator receive its regression Slack notification. Manually unresolving an issue is not
+a regression test. Confirm the issue actually becomes regressed; if it stays
+resolved, inspect resolution activity/release eligibility before sending more
+events. [Release-based resolutions](https://www.sentry.help/en/articles/13964279-why-didn-t-my-issue-regress-after-i-resolved-it-in-a-release)
+need an eligible release; do not relabel an artifact's release to force a result.
+Preserve redacted issue/event/rule IDs, counts, receipt times
+and diagnostic correlation in Task 113; never commit conversation contents or tokens.
+Remove probes locally and from served bytes, close owned processes/browser
+contexts and inspect the final worktree before claiming completion. Synthetic
+Sentry evidence can remain under normal provider retention with an explicit note.

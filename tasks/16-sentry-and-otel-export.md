@@ -2,6 +2,11 @@
 
 **Priority:** P1 — pre-beta blocker
 
+**Status:** Complete with human-directed Task 113 regression-verification waiver
+— 2026-10-11. Tasks 111–112 hosted capture/privacy/source-map proof and Task 113
+actual Slack new-alert/noise proof are accepted; further regression delivery
+testing was waived, not passed. See the child evidence records.
+
 > **Parent plan — do not assign directly.**
 >
 > The beta observability goal is intentionally narrow: actionable Sentry defects for VibeEasy's first-party Auth Worker, Platform Worker and control-panel browser, exact source maps, strict privacy, and a minimal operator alert/runbook loop. Cloudflare's existing native Workers Logs/traces remain available for deeper diagnostics; this plan does not add a custom OpenTelemetry/Logpush pipeline.
@@ -23,12 +28,12 @@ Platform
 
 Auth
 → dedicated Worker/Hono/OAuth/session boundary
-→ no Sentry integration yet
+→ Task 111 complete: unexpected-defect Sentry capture and exact source maps
 
 Control panel
 → React/TanStack error boundaries
 → one deliberate reportUnexpectedError(...) seam
-→ Sentry integration intentionally deferred until now
+→ Task 112 complete: private browser Sentry capture and exact source maps
 ~~~
 
 This means Phase M does **not** need a new logging framework, OTel library, metrics service or generic observability package.
@@ -134,6 +139,19 @@ Re-check current official Sentry/Cloudflare docs and exact package versions in e
 3. [`113-beta-observability-alerts-and-runbook.md`](113-beta-observability-alerts-and-runbook.md) — minimal Sentry new-issue/regression alerts and operator diagnosis runbook.
 
 Task 110's Cloudflare→Sentry OTLP export plan is cancelled for beta. Native Cloudflare observability remains in place and can be exported later if actual operating evidence justifies it.
+
+Current status (2026-10-11): Tasks 111–112 are complete with clean development
+rollout and real privacy/symbolication evidence. Task 113's
+[beta defect runbook](../docs/beta-defect-runbook.md) and three project-specific
+new/regression Slack rules are configured. The operator explicitly authorized
+the existing verification-token update and chose existing Slack integration
+`#alerts`; its test and all three controlled new-defect notifications were received.
+Unresolved repeats, including after throttling elapsed, produced no extra rule
+runs. The operator stopped further provider-feature testing; regression delivery
+remains unverified with its unsuccessful attempt preserved in Task 113. This
+human waiver closes the remaining proof obligation without claiming a pass.
+Current Sentry uses organization-owned alerts scoped to existing project Issue
+Streams, without new collection or monitor resources.
 
 ## Parent completion condition
 

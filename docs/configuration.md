@@ -64,12 +64,19 @@ and `SENTRY_PLATFORM_DSN`. Local/test runs may omit them; explicit server
 deployments require valid, distinct projects and DSNs. Each secret projection
 contains only its owning DSN. `SENTRY_AUTH_TOKEN` is a Doppler tooling-only
 credential. Optional `SENTRY_VERIFICATION_TOKEN` is a separate tooling-only
-read credential for hosted event and symbolication acceptance; deployment
+verification credential for hosted event and symbolication acceptance; deployment
 does not require it. `SENTRY_ORG`, `SENTRY_AUTH_PROJECT` and `SENTRY_PLATFORM_PROJECT` are
 tooling-only Doppler coordinates. The upload projection translates the selected
 project into the CLI's `SENTRY_PROJECT`; it never reaches Worker vars, secret
 bulk, containers or browser code. Existing `VIBEEASY_RELEASE` is also the Sentry
 release, without a service suffix.
+
+Beta alert configuration reuses the existing Sentry projects and notification
+integration. Task 113 used the operator's explicitly updated verification token
+for alert writes and owned synthetic-issue regression tests; tooling must never
+broaden scopes automatically or forward this credential to runtime/browser code.
+The [beta defect runbook](beta-defect-runbook.md) owns the configured rules,
+channel and issue diagnosis; alert throttling is Sentry policy, not runtime config.
 
 Deployment fails before publication when Sentry configuration is missing.
 It builds once with maps, injects debug IDs, uploads to the selected project
