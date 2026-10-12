@@ -1,6 +1,6 @@
 # Task 411 — Preserve Failed Deployment Build Output in Private Cloudflare Logs
 
-**Status:** Complete locally — 2026-10-12. Development rollout/hosted ingestion unverified; historical release untouched.
+**Status:** Complete and deployed to development — 2026-10-12. Hosted failed-build log ingestion not exercised; historical release untouched.
 **Priority:** P0 — fix build-error evidence loss before further release-failure debugging.
 **Scope:** ONE executable, reviewable deployment-build diagnostic fix. No new log storage, dashboard log viewer, public API, retry policy or customer Project mutation.
 **Incident:** Failed Build application on `dep_01m4rmhp92fzqajdmxdhygr83p` (Project `prj_01m4rkszdhekws4paxd9wfmtfr`), October 12, 2026. Production-style development build passed; isolated checkpoint release build failed. Underlying release error is **unknown**, and previously discarded output **cannot be recovered** by this change. Do not retry that Project's release in this task.
@@ -208,7 +208,7 @@ Final results and cleanup:
   work untouched. Permanent private operator log and proper regression tests are
   intentional product diagnostics, not temporary debugging instrumentation.
 
-## Authorized development rollout (2026-10-12, in progress)
+## Authorized development rollout (2026-10-12)
 
 Human requested "deploy now" after local acceptance. Target development via
 canonical launcher --platform-only (Platform plus required Dispatch/preview
@@ -221,3 +221,39 @@ version/configuration after rollout; no retry on uncertain publication, no
 customer Project release retry, no DB/infrastructure changes. Temporary upload
 artifacts are owned/disposed by existing tooling; preserve bounded rollout receipts
 and remove the owned temporary deploy log after verification.
+
+Rollout succeeded once through the canonical development --platform-only launcher.
+Serving release: `4a0bad0602cfda6eaf1f73f58ea2dcab9624080e` (tested implementation
+already committed as `b8008b18`, followed by the rollout-preflight note commit).
+Published receipts:
+- Platform `api-dev`: `09735ba0-5909-4431-b48c-96d3cbc6ce8f`, confirmed 100% traffic.
+- Dispatch: `9326c37a-1f7d-4e9a-a40c-85912d0b1283`.
+- Preview `sandbox-dev`: `a9c432f5-0412-4a3f-849c-a410c5a24892`.
+- Build image prepared ready and pushed by Wrangler:
+  `sha256:60f15a48c77676bf9ba11bc385bc678239c6e286701060c8e5289350b6daddae`.
+- Exact Platform source-map debug ID `728019ac-6c32-578b-8718-299884a35bbd`,
+  Sentry bundle `3b1afb25-97a2-549f-99c3-71f2c7eb6f4c`; upload acknowledged for
+  this exact release, not a new symbolication test.
+
+Read-only live verification passed: `/ready` reports ready/development with the
+exact release; current deployment metadata confirms the version and 100% traffic;
+live Worker settings confirm logs enabled, sampling 1, no tail consumers or log
+export destinations. Build namespace maps to application
+`04e4f97845364fe09fd3891956d4ad07`. Its current API configuration projection is
+empty; the legacy single-image lookup assumption is inapplicable. Image publication
+is evidenced by the successful canonical multi-image Wrangler push/preparation and
+deployment receipts, not a fabricated configuration.image readback or an invoked build.
+Optional source-package downloads exceeded the 8 MiB owning read cap and were
+canceled; they were not used as acceptance and no publication was repeated.
+Verification narrowed to current release/configuration/readiness metadata.
+
+No customer Project/checkpoint/release retry, cloud failed-build smoke, production
+rollout, Auth/dashboard publication, DB migration/reset or infrastructure apply.
+Actual ingestion of a new failed-build event remains unverified; the new code/image
+is now published for subsequent builds. Earlier local-only notes above describe
+the pre-rollout evidence rather than the current deployment status.
+
+Debug residues: exact source-map temporary directory disposed by launcher;
+owned /tmp verification script and deployment log removed after these redacted
+receipts. No fault injection or remote test fixture created. Published Worker,
+image and private source-map artifacts intentionally retained as release resources.
