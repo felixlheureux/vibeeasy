@@ -265,6 +265,16 @@ export const errors = {
     reporting: "reportable",
     next_action: "inspect_workspace_before_retry",
   },
+  "workspace.recovery_required": {
+    cause: "required",
+    title: "Workspace recovery requires inspection",
+    detail:
+      "Working files have been left untouched and further workspace operations are fenced. Ask the operator to inspect recovery evidence before resuming or explicitly resetting this Project. Do not retry edits or checkpoint an older recovered tree.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
+    next_action: "inspect_workspace_before_retry",
+  },
   "auth.unavailable": {
     cause: "required",
     title: "Authentication unavailable",

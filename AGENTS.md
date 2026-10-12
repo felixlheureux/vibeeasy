@@ -332,7 +332,7 @@ Project workspace mutation/hydration serialization is Project-scoped and uses `P
 
 Do not use comments or caller discipline as the concurrency model. Operations that need one coherent source/runtime mutation sequence must hold the authoritative Project coordination lease across that sequence.
 
-A lease timeout/overrun does not magically stop already-running compute. Follow the established recycle/fencing/recovery model rather than granting overlapping mutations.
+A lease timeout/overrun does not stop already-running compute. Revoke old admission and retain pending effects. Lease recovery must preserve extant source/local D1: only authoritative settlement plus an exact non-destructive native barrier may admit a successor. Native execution without a proven source-preserving barrier stays fenced for operator inspection; expiry, empty effect maps and process-group exit never authorize automatic destruction or restore-over-existing. Explicit operator destruction and verified idle retirement remain separate attributed authorities.
 
 ---
 

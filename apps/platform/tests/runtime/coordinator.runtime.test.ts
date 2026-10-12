@@ -764,3 +764,69 @@ it("does not treat absent or legacy coordinator state as completion", async () =
   });
   expect(await stub.completion(ticket(), 1)).toBe(false);
 });
+
+it("persists native participation and blocks expired settled work across eviction", async () => {
+  const id = ticket();
+  let stub = coordinator(id);
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const first = await stub.acquire(ticket(), 0, deadline);
+  if (first.status !== "acquired") throw Error("Missing holder");
+  const effect = ticket();
+  expect(await stub.admitEffect(first.token, effect, "compute", true)).toBe(
+    true,
+  );
+  await stub.settleEffect(first.token, effect, false);
+  await stub.revoke(first.token);
+  expect(await stub.acquire(ticket(), 0, deadline)).toEqual({
+    status: "recovery_required",
+  });
+  const evidence = await stub.inspectSourceRecovery();
+  expect(evidence).toMatchObject({
+    status: "blocked",
+    reason: "native_barrier_required",
+    owner: { token: first.token, epoch: first.epoch, nativeEffects: true },
+    sourceGeneration: 0,
+  });
+  await evictDurableObject(stub);
+  stub = coordinator(id);
+  expect(await stub.inspectSourceRecovery()).toEqual(evidence);
+  expect(await stub.acquire(ticket(), 0, deadline)).toEqual({
+    status: "recovery_required",
+  });
+  if (!evidence) throw Error("Missing evidence");
+  expect(await stub.admitRecycle(evidence.id)).toBe(false);
+  expect(await stub.completeRecycle(evidence.id, ticket())).toBe(false);
+  expect(await stub.admitEffect(first.token, ticket(), "compute", true)).toBe(
+    false,
+  );
+  await expect(
+    withProjectLease(env.PROJECT_COORDINATOR, id, async () => "unexpected"),
+  ).rejects.toMatchObject({
+    code: "workspace.recovery_required",
+    definition: { retry: "inspect_first" },
+  });
+});
+
+it("missing legacy owner evidence blocks recovery without inventing no-work proof", async () => {
+  const stub = coordinator(ticket());
+  await runInDurableObject(stub, async (_instance, state) => {
+    await state.storage.put("lease-queue", {
+      active: null,
+      waiters: [],
+      currentEpoch: 1,
+      needsRecycle: true,
+    });
+  });
+  expect(
+    await stub.acquire(
+      ticket(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    ),
+  ).toEqual({ status: "recovery_required" });
+  expect(await stub.inspectSourceRecovery()).toMatchObject({
+    status: "blocked",
+    reason: "native_barrier_required",
+  });
+});

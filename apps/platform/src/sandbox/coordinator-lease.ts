@@ -8,6 +8,8 @@ export type ActiveLease = {
   token: string;
   epoch: number;
   expiresAt: number;
+  /** Absence is legacy/unknown, never proof that no native receiver ran. */
+  nativeEffects?: boolean;
 };
 export type LeaseState = {
   active: ActiveLease | null;
@@ -17,11 +19,13 @@ export type LeaseState = {
   cancelledTickets?: Waiter[];
   /** One latest clean completion; superseded evidence never implies success. */
   completion?: { token: string; epoch: number };
+  recoveryOwner?: Pick<ActiveLease, "token" | "epoch" | "nativeEffects">;
 };
 
 export type AcquireResult =
   | { status: "acquired"; token: string; epoch: number; expiresAt: number }
   | { status: "effects_pending" }
+  | { status: "recovery_required" }
   | { status: "cancelled" }
   | { status: "recycle_pending"; retryAfterMs: number }
   | { status: "waiting"; position: number; retryAfterMs: number };
@@ -60,12 +64,14 @@ export function acquireLease(
       result: { status: "cancelled" },
     };
   }
-  // If active lease expired before clean release, physical compute was active and needs recycle
+  // Expiry revokes admission. It never proves physical execution stopped.
   const activeExpired =
     previous.active !== null && previous.active.expiresAt <= now;
   const active =
     previous.active && previous.active.expiresAt > now ? previous.active : null;
   const needsRecycle = previous.needsRecycle || activeExpired;
+  if (activeExpired && !previous.recoveryOwner && previous.active)
+    previous = { ...previous, recoveryOwner: previous.active };
 
   const waiters = previous.waiters
     .filter((waiter) => waiter.expiresAt > now)
@@ -102,7 +108,7 @@ export function acquireLease(
     });
   }
 
-  // If physical recycle is required, do NOT grant next lease until recycled
+  // Recovery must establish settlement without destroying potentially newer files.
   if (needsRecycle) {
     return {
       state: { ...previous, active, waiters, needsRecycle },
@@ -123,6 +129,7 @@ export function acquireLease(
       token: newToken(),
       epoch: nextEpoch,
       expiresAt: now + timing.leaseDurationMs,
+      nativeEffects: false,
     };
     return {
       state: {
@@ -162,6 +169,8 @@ export function heartbeatLease(
   const activeExpired =
     previous.active !== null && previous.active.expiresAt <= now;
   const needsRecycle = previous.needsRecycle || activeExpired;
+  if (activeExpired && !previous.recoveryOwner && previous.active)
+    previous = { ...previous, recoveryOwner: previous.active };
 
   if (!active || active.token !== token) {
     return {
@@ -200,6 +209,12 @@ export function releaseLease(
   const activeExpired =
     previous.active !== null && previous.active.expiresAt <= now;
   const needsRecycle = previous.needsRecycle || (activeExpired && !isHolder);
+  if (
+    (activeExpired || needsRecycle) &&
+    !previous.recoveryOwner &&
+    previous.active
+  )
+    previous = { ...previous, recoveryOwner: previous.active };
 
   return {
     state: {

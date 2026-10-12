@@ -1,6 +1,6 @@
 # Task 412 — Stop Silent Source Regression During Recovery — Parent Plan
 
-**Status:** In progress — 2026-10-12. Task 413 locally complete; 414–416 remain open. **Priority:** P0 / beta blocker. **Parent plan, not executable.**
+**Status:** In progress — 2026-10-12. Tasks 413–414 locally complete; 415–416 remain open. **Priority:** P0 / beta blocker. **Parent plan, not executable.**
 **Execute immediately:** [413 completion](413-project-lease-completion-reconciliation.md) → [414 source-preserving recovery](414-source-preserving-lease-recovery.md) → [415 checkpoint continuity](415-checkpoint-source-continuity.md) → [416 integrated acceptance](416-source-integrity-native-cloud-acceptance.md). These precede independent test-performance Tasks 324/339. Do not interrupt an already-admitted operation or another agent's cleanup.
 **Planning baseline:** `main` at `b8008b18d3d8bcab96a12afcf6713673337cb202`. Task 411's build-diagnostic changes have landed; they do not change coordinator/checkpoint recovery. Preserve its completion evidence and all other completed tasks.
 

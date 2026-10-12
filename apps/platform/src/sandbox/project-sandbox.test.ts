@@ -132,6 +132,63 @@ function fixture(running = false) {
 }
 
 describe("native ProjectSandbox lifecycle", () => {
+  it("records cold bookkeeping completion without starting or destroying compute", async () => {
+    const f = fixture();
+    const id = crypto.randomUUID();
+    const admit = vi.fn(async () => true);
+    const complete = vi.fn(async () => true);
+    Object.assign(f.authority, {
+      inspectSourceRecovery: async () => ({
+        id,
+        status: "pending",
+        owner: { nativeEffects: false },
+      }),
+      admitSourceRecovery: admit,
+      completeSourceRecovery: complete,
+    });
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    expect(await sandbox.recycleCompute(id)).toBe(true);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(id, null);
+    expect(f.container.start).not.toHaveBeenCalled();
+    expect(f.container.exec).not.toHaveBeenCalled();
+    expect(f.container.destroy).not.toHaveBeenCalled();
+  });
+
+  it("a failed native barrier retains exact admission and cannot reset compute", async () => {
+    const f = fixture(true);
+    const id = crypto.randomUUID();
+    const complete = vi.fn(async () => true);
+    Object.assign(f.authority, {
+      inspectSourceRecovery: async () => ({
+        id,
+        status: "pending",
+        owner: { nativeEffects: false },
+      }),
+      admitSourceRecovery: async () => true,
+      completeSourceRecovery: complete,
+    });
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    vi.spyOn(sandbox, "inspectGeneration").mockRejectedValue(
+      new Error("Physical state unavailable"),
+    );
+    await expect(sandbox.recycleCompute(id)).rejects.toThrow(
+      "Physical state unavailable",
+    );
+    expect(complete).not.toHaveBeenCalled();
+    expect(f.container.destroy).not.toHaveBeenCalled();
+  });
+
+  it("refuses attributed lease-recovery destruction even with native admission", async () => {
+    const f = fixture(true);
+    await expect(
+      f.create().destroyCompute({
+        purpose: "lease_recovery",
+        correlationId: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow("requires inspection");
+    expect(f.container.destroy).not.toHaveBeenCalled();
+    expect(f.data.get("last-destruction")).toBeUndefined();
+  });
   it("refuses revoked receiver admission before waking compute", async () => {
     const f = fixture();
     f.authority.admitEffect.mockResolvedValue(false);
@@ -163,6 +220,7 @@ describe("native ProjectSandbox lifecycle", () => {
       token,
       expect.any(String),
       "durable",
+      true,
     );
     expect(f.authority.settleEffect).not.toHaveBeenCalled();
     expect(f.authority.durableReceiverSettled).toHaveBeenCalledWith(
@@ -344,12 +402,7 @@ describe("native ProjectSandbox lifecycle", () => {
     expect(f.data.get("last-destruction")).toMatchObject(reason);
   });
 
-  it.each([
-    "owned_test_reset",
-    "cleanup",
-    "lease_recovery",
-    "operator_retirement",
-  ] as const)(
+  it.each(["owned_test_reset", "cleanup", "operator_retirement"] as const)(
     "correlates %s destruction with bounded typed telemetry",
     async (purpose) => {
       const log = vi.spyOn(console, "log").mockImplementation(() => {});

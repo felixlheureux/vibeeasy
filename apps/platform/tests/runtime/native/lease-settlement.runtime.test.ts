@@ -34,7 +34,7 @@ import { assertNativeCancellation } from "./cancellation-fixture.js";
 import { nativePhase } from "./phase-fixture.js";
 import { assertSemanticRestart } from "./semantic-restart-fixture.js";
 
-it("releases a settled native rejection without rejectSettled", async () => {
+it("releases a settled native rejection but blocks unproven recovery without destroying compute", async () => {
   const id = newUuidV7();
   const coordinator = env.PROJECT_COORDINATOR.getByName(id);
   const compute = env.PROJECT_SANDBOX.getByName(id);
@@ -64,8 +64,9 @@ it("releases a settled native rejection without rejectSettled", async () => {
       0,
       Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
     );
-    if (next.status !== "acquired") throw new Error("Settled lease retained");
-    expect(await coordinator.release(next.token)).toBe(true);
+    expect(next).toEqual({ status: "recovery_required" });
+    expect(await compute.inspectCompute()).not.toEqual({ status: "cold" });
+    expect(await compute.inspectDestruction()).toBeNull();
   } finally {
     await compute.destroyCompute({
       purpose: "owned_test_reset",
@@ -249,8 +250,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
         await service.readFile(actor, projectId, "unsaved.txt"),
       ),
     ).toBe(source);
-    // F3: revoke a settled A, then admit B on this same Project. Revocation's
-    // deliberate recycle is separate from ordinary conflict handling above.
+    // F3: revoke bookkeeping-only A, then admit B without discarding source.
     const a = await coordinator.acquire(
       crypto.randomUUID(),
       0,
@@ -307,7 +307,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
         await service.readFile(actor, projectId, "unsaved.txt"),
       ),
     ).toBe("B source");
-    expect(await generation()).not.toBe(originalGeneration);
+    expect(await generation()).toBe(originalGeneration);
     // F2: obtain a genuine exit-zero unknown receipt from the native supervisor.
     // Feed that observation into the production preparation consumer, never
     // rerun the command to infer success. Git hydration alone is out of scope.

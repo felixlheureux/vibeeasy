@@ -80,6 +80,12 @@ export type ComputeDestruction = {
     | "idle_retirement";
   correlationId: string;
 };
+type ComputeDestructionReceipt = ComputeDestruction & {
+  requestedAtMs: number;
+  continuity?: "verified_retirement" | "potentially_lost";
+  /** Omitted legacy evidence remains unknown; later retirement cannot erase risk. */
+  continuityRisk?: boolean;
+};
 
 type WorkHold = { token: string; deadlineMs: number };
 const WORK_KEY = "active-work";
@@ -98,6 +104,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   private initialized = false;
   private generation = 0;
   private destroying = false;
+  private recovering = false;
   private previewSockets = 0;
   private previewRequests = 0;
   private physicalActivity = 0;
@@ -183,6 +190,7 @@ export class ProjectSandbox extends DurableObject<Env> {
         token,
         effectId,
         durable ? "durable" : "compute",
+        true,
       ))
     )
       return { kind: "ownership_revoked" };
@@ -1225,11 +1233,13 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async destroyCompute(reason: ComputeDestruction): Promise<void> {
-    if (
-      reason?.purpose === "lease_recovery" ||
-      reason?.purpose === "idle_retirement"
-    )
-      this.requireOperation();
+    if (this.recovering)
+      throw new Error("ProjectSandbox recovery barrier is in progress");
+    // No caller, including a delayed pre-upgrade recovery RPC, may use lease
+    // bookkeeping as authority to discard newer source or local D1.
+    if (reason?.purpose === "lease_recovery")
+      throw new Error("Source-preserving recovery requires inspection");
+    if (reason?.purpose === "idle_retirement") this.requireOperation();
     if (
       !reason ||
       ![
@@ -1258,9 +1268,19 @@ export class ProjectSandbox extends DurableObject<Env> {
     this.initialized = false;
     try {
       // Durable intent precedes the side effect; no source or credentials stored.
+      const previous =
+        await this.ctx.storage.get<ComputeDestructionReceipt>(DESTRUCTION_KEY);
       await this.ctx.storage.put(DESTRUCTION_KEY, {
         ...reason,
         requestedAtMs: Date.now(),
+        continuity:
+          reason.purpose === "idle_retirement"
+            ? "verified_retirement"
+            : "potentially_lost",
+        continuityRisk:
+          reason.purpose !== "idle_retirement" ||
+          previous?.continuityRisk === true ||
+          (previous !== undefined && previous.continuityRisk === undefined),
       });
       await this.container.destroy();
       await this.ctx.storage.delete(WORK_KEY);
@@ -1279,20 +1299,57 @@ export class ProjectSandbox extends DurableObject<Env> {
     }
   }
 
-  /** A queued old recovery RPC cannot destroy a newly admitted generation. */
+  /** Existing explicit destruction attribution; never inspects or wakes disk. */
+  async inspectDestruction(): Promise<ComputeDestructionReceipt | null> {
+    return (
+      (await this.ctx.storage.get<ComputeDestructionReceipt>(
+        DESTRUCTION_KEY,
+      )) ?? null
+    );
+  }
+
+  /** Exact bookkeeping barrier; never starts, restores, or destroys compute. */
   async recycleCompute(identity: string): Promise<boolean> {
     const projectId = this.ctx.id.name;
     if (!projectId) throw new Error("Project identity is missing");
     const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);
-    if (!(await authority().admitRecycle(identity))) return false;
-    await nativeAdmissions.run({ token: identity, pending: new Set() }, () =>
-      this.destroyCompute({
-        purpose: "lease_recovery",
-        correlationId: identity,
-      }),
-    );
-    // A failed/unknown destroy retains admission; a connectivity reset cannot
-    // turn that request into proof of physical settlement.
-    return authority().completeRecycle(identity);
+    const recovery = await authority().inspectSourceRecovery();
+    // With no native admission under this owner, delayed receivers still have
+    // to pass revoked coordinator admission. Native participation is unknown:
+    // drained promises/process-group exit cannot exclude detached writers.
+    if (
+      recovery?.id !== identity ||
+      recovery.owner?.nativeEffects !== false ||
+      recovery.status !== "pending" ||
+      this.destroying ||
+      this.retirementUncertain
+    )
+      return false;
+    if (this.recovering) return false;
+    this.recovering = true;
+    try {
+      if (!(await authority().admitSourceRecovery(identity))) return false;
+      const generation = this.generation;
+      const running = this.container.running;
+      const deadline = this.roleDeadline();
+      const runtimeGeneration = running
+        ? await this.inspectGeneration(deadline)
+        : null;
+      if (
+        this.destroying ||
+        generation !== this.generation ||
+        running !== this.container.running ||
+        (running &&
+          (!runtimeGeneration ||
+            runtimeGeneration !== (await this.inspectGeneration(deadline))))
+      )
+        return false;
+      return await authority().completeSourceRecovery(
+        identity,
+        runtimeGeneration,
+      );
+    } finally {
+      this.recovering = false;
+    }
   }
 }

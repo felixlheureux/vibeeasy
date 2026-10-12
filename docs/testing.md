@@ -716,7 +716,7 @@ The deterministic suite starts native containers with `enableInternet:false`, ve
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 
-The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and lease recycle proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
+The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and source-preserving lease recovery proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
@@ -1894,3 +1894,6 @@ proves the trusted save notification follows confirmed finalization or ready-his
 inspection, including lost commit replies, and never follows uncommitted finalization.
 Task 416 owns native source/D1/R2 continuity and the development-cloud A/B/C journey;
 completion-handshake tests alone do not certify source-preserving recovery.
+
+
+Focused native recovery proof uses the existing `project-sandbox.runtime.test.ts` foundation file: synthetic committed A, newer tracked/added/deleted B and actual local SQLite sentinel, exact Git/status/hash equality across bookkeeping recovery, then blocked expired native write and DO recreation. Existing native DB lease/stale-caller fixtures retain delayed RPC, admitted process, real PostgreSQL finalization and cleanup assertions. Completed native execution now proves non-destructive blocked recovery rather than automatic physical recycle. This is offline local Container evidence; Task 416 owns integrated R2/development-cloud source-to-release proof.

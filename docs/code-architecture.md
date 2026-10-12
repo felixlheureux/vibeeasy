@@ -560,7 +560,7 @@ Supervisor identity inspection reobserves process birth/state after reading its 
 
 `CloudflareWorkspaceRuntime` resolves `ProjectSandbox` through `getProjectSandbox` per operation and freshly for safe readiness observation after transport loss. `WorkspaceManager` owns ordered policy/admission/source/dependency/D1/runtime preparation. `SandboxIo` also owns bounded streamed snapshot artifact transfer; SDK Files responses, process handles and native ports remain inside the Durable Object. Initialization and prepared markers distinguish a newly hydrated checkout from arbitrary existing source. Prepared state is bound to physical generation; dependency invalidation retains D1 provenance.
 
-`withProjectLease` asks the coordinator to release after completion or failure; outstanding effects and lost release responses preserve the existing expiry/recycle/reconciliation fence. Physical recycle cannot establish durable effect settlement. ProjectCoordinator persists pending intent before native destruction and clears it afterward, without provider calls inside storage transactions. Typed destruction events distinguish owned reset, cleanup, lease recovery, operator retirement and checkpoint-covered idle retirement using the caller's validated correlation ID. No automatic error-triggered destruction is introduced.
+`withProjectLease` asks the coordinator to release after completion or failure; outstanding effects and lost release responses preserve the existing expiry/recycle/reconciliation fence. Physical destruction cannot establish durable effect settlement. ProjectCoordinator persists an exact source-preserving recovery classification before its non-destructive native barrier and confirms it afterward, without provider calls inside storage transactions. Older destructive admission/completion RPCs refuse all callers during rolling upgrades. Typed destruction events retain owned reset, cleanup, operator retirement and checkpoint-covered idle retirement with validated correlation; lease recovery cannot destroy compute. Destruction receipts retain sticky continuity risk, including unknown legacy evidence, and a later idle retirement cannot erase it.
 
 ## Checkpoint source boundary
 
@@ -613,3 +613,6 @@ expectation. Inspection checks its exact value/type alongside unchanged DB/auth,
 provenance, artifact and total binding checks. Remove this observation only after
 Task 350 accounts for every retained legacy candidate; unrelated extra bindings
 remain rejected. New runtime inputs contain only session secret and origin.
+
+
+Project lease recovery uses the existing coordinator/native receiver boundary. Durable native-participation evidence is written in the same transaction as effect admission; legacy omitted classification is conservative. No-native bookkeeping recovery keeps the exact recovery effect admitted across its non-destructive physical-generation barrier and coordinator confirmation. Native uncertainty never grants overlapping work or invokes destruction. Private recovery/destruction observations are non-waking and contain only bounded identities/classifications, never source bytes.

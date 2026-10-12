@@ -22,6 +22,21 @@ const SOURCE_GENERATION_KEY = "source-generation";
 const EFFECTS_KEY = "admitted-effects";
 const RECYCLE_KEY = "recycle-identity";
 const QUEUE_EPOCH_KEY = "queue-epoch";
+const RECOVERY_KEY = "source-recovery";
+export type SourceRecovery = {
+  id: string;
+  owner: LeaseState["recoveryOwner"];
+  sourceGeneration: number;
+  status: "pending" | "blocked" | "preserved" | "cold";
+  reason:
+    | "settlement_required"
+    | "native_barrier_required"
+    | "physical_state_unknown"
+    | "bookkeeping_only";
+  runtimeGeneration?: string;
+  /** Sticky across later recoveries; only verified continuity may resolve it. */
+  continuityRisk: boolean;
+};
 type AdmittedEffect = {
   token: string;
   kind: ProjectEffectKind;
@@ -34,6 +49,11 @@ export class ProjectCoordinator extends DurableObject<Env> {
   private browserObserver?: BrowserObserver;
   private recycling?: Promise<boolean>;
 
+  /** Private, non-waking evidence for operator inspection and checkpoint continuity. */
+  async inspectSourceRecovery(): Promise<SourceRecovery | null> {
+    return (await this.ctx.storage.get<SourceRecovery>(RECOVERY_KEY)) ?? null;
+  }
+
   async queueEpoch(): Promise<{ epoch: number; now: number }> {
     const epoch = (await this.ctx.storage.get<number>(QUEUE_EPOCH_KEY)) ?? 0;
     // Admission deadlines and their validation use this owning clock, not a
@@ -41,15 +61,32 @@ export class ProjectCoordinator extends DurableObject<Env> {
     return { epoch, now: Date.now() };
   }
 
-  async admitRecycle(id: string): Promise<boolean> {
+  /** Older physical-reset receivers must fail closed during a rolling upgrade. */
+  async admitRecycle(_id: string): Promise<boolean> {
+    return false;
+  }
+
+  async completeRecycle(
+    _id: string,
+    _runtimeGeneration?: string | null,
+  ): Promise<boolean> {
+    return false;
+  }
+
+  async admitSourceRecovery(id: string): Promise<boolean> {
     return this.ctx.storage.transaction(async (tx) => {
       const state = await tx.get<LeaseState>(STATE_KEY);
       const identity = await tx.get<string>(RECYCLE_KEY);
+      const recovery = await tx.get<SourceRecovery>(RECOVERY_KEY);
       const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
       if (
         !state?.needsRecycle ||
         state.active ||
         identity !== id ||
+        recovery?.id !== id ||
+        recovery.status !== "pending" ||
+        recovery.owner?.nativeEffects !== false ||
+        recovery.owner.epoch !== state.currentEpoch ||
         Object.keys(effects).length
       )
         return false;
@@ -59,22 +96,37 @@ export class ProjectCoordinator extends DurableObject<Env> {
     });
   }
 
-  async completeRecycle(id: string): Promise<boolean> {
+  async completeSourceRecovery(
+    id: string,
+    runtimeGeneration: string | null,
+  ): Promise<boolean> {
     return this.ctx.storage.transaction(async (tx) => {
       const state = await tx.get<LeaseState>(STATE_KEY);
       const effects = (await tx.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+      const recovery = await tx.get<SourceRecovery>(RECOVERY_KEY);
       if (
-        !state ||
+        !state?.needsRecycle ||
         state.active ||
         (await tx.get<string>(RECYCLE_KEY)) !== id ||
-        effects[id]?.token !== id
+        effects[id]?.token !== id ||
+        recovery?.id !== id ||
+        recovery.status !== "pending" ||
+        recovery.owner?.epoch !== state.currentEpoch
       )
         return false;
       delete effects[id];
       if (Object.keys(effects).length)
         throw new Error("work_admitted_during_recycle");
       await tx.delete(EFFECTS_KEY);
+      await tx.put(RECOVERY_KEY, {
+        ...recovery,
+        status: runtimeGeneration ? "preserved" : "cold",
+        reason: "bookkeeping_only",
+        continuityRisk: recovery.continuityRisk || runtimeGeneration === null,
+        ...(runtimeGeneration ? { runtimeGeneration } : {}),
+      } satisfies SourceRecovery);
       state.needsRecycle = false;
+      delete state.recoveryOwner;
       await tx.put(STATE_KEY, state);
       await tx.delete(RECYCLE_KEY);
       return true;
@@ -86,6 +138,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
     token: string,
     id: string,
     kind: ProjectEffectKind,
+    native?: boolean,
   ): Promise<boolean> {
     if (!/^[0-9a-f-]{36}$/.test(id) || !["compute", "durable"].includes(kind))
       throw new TypeError("Invalid Project effect");
@@ -100,6 +153,12 @@ export class ProjectCoordinator extends DurableObject<Env> {
       // No effect replay, even under the same lease.
       if (effects[id]) return false;
       effects[id] = { token, kind };
+      // Older receivers omit this field. Only the current trusted application
+      // callback owner can explicitly declare a non-native effect.
+      if (native !== false) {
+        state.active.nativeEffects = true;
+        await tx.put(STATE_KEY, state);
+      }
       await tx.put(EFFECTS_KEY, effects);
       return true;
     });
@@ -156,6 +215,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
       if (state?.active?.token !== token) return false;
       state.active.expiresAt = 0;
       state.needsRecycle = true;
+      state.recoveryOwner ??= { ...state.active };
       await tx.put(STATE_KEY, state);
       return true;
     });
@@ -328,6 +388,22 @@ export class ProjectCoordinator extends DurableObject<Env> {
   }
 
   private async recycleSandboxIfPending(): Promise<boolean> {
+    let identity: string | undefined;
+    const block = async () =>
+      this.ctx.storage.transaction(async (tx) => {
+        const recovery = await tx.get<SourceRecovery>(RECOVERY_KEY);
+        if (
+          recovery &&
+          recovery.id === identity &&
+          recovery.status === "pending"
+        )
+          await tx.put(RECOVERY_KEY, {
+            ...recovery,
+            status: "blocked",
+            reason: "physical_state_unknown",
+            continuityRisk: true,
+          });
+      });
     try {
       // A pending reply may have been produced before another caller finished
       // recycling. Recheck durable truth before a new physical side effect.
@@ -342,10 +418,13 @@ export class ProjectCoordinator extends DurableObject<Env> {
         return false;
       const projectId = this.getProjectId();
       const sandbox = this.env.PROJECT_SANDBOX.getByName(projectId);
-      const identity = await this.ctx.storage.get<string>(RECYCLE_KEY);
+      identity = await this.ctx.storage.get<string>(RECYCLE_KEY);
       if (!identity) return false;
-      return sandbox.recycleCompute(identity);
+      const recovered = await sandbox.recycleCompute(identity);
+      if (!recovered) await block();
+      return recovered;
     } catch {
+      if (identity) await block().catch(() => {});
       return false;
     }
   }
@@ -374,6 +453,51 @@ export class ProjectCoordinator extends DurableObject<Env> {
         getRuntimeConfig(this.env).coordinator,
         admissionDeadline,
       );
+      if (next.result.status === "recycle_pending" && !next.state.active) {
+        const id =
+          (await transaction.get<string>(RECYCLE_KEY)) ?? crypto.randomUUID();
+        await transaction.put(RECYCLE_KEY, id);
+        const effects =
+          (await transaction.get<AdmittedEffects>(EFFECTS_KEY)) ?? {};
+        const previous = await transaction.get<SourceRecovery>(RECOVERY_KEY);
+        const recovery: SourceRecovery =
+          previous?.id === id
+            ? previous
+            : {
+                id,
+                owner: next.state.recoveryOwner,
+                sourceGeneration:
+                  (await transaction.get<number>(SOURCE_GENERATION_KEY)) ?? 0,
+                status: "pending",
+                reason: "bookkeeping_only",
+                continuityRisk: previous?.continuityRisk ?? false,
+              };
+        if (
+          Object.keys(effects).length &&
+          recovery.reason !== "physical_state_unknown"
+        ) {
+          recovery.status = "blocked";
+          recovery.reason = "settlement_required";
+        } else if (next.state.recoveryOwner?.nativeEffects !== false) {
+          recovery.status = "blocked";
+          recovery.reason = "native_barrier_required";
+        } else if (recovery.reason === "settlement_required") {
+          recovery.status = "pending";
+          recovery.reason = "bookkeeping_only";
+        }
+        await transaction.put(RECOVERY_KEY, recovery);
+        if (
+          recovery.status === "blocked" &&
+          (!Object.keys(effects).length ||
+            recovery.reason === "physical_state_unknown")
+        ) {
+          next.state.waiters = next.state.waiters.filter(
+            (waiter) => waiter.ticket !== ticket,
+          );
+          await transaction.put(STATE_KEY, next.state);
+          return { status: "recovery_required" } as const;
+        }
+      }
       if (
         next.result.status === "recycle_pending" &&
         Object.keys((await transaction.get<AdmittedEffects>(EFFECTS_KEY)) ?? {})
@@ -387,23 +511,29 @@ export class ProjectCoordinator extends DurableObject<Env> {
         return { status: "effects_pending" } as const;
       }
       await transaction.put(STATE_KEY, next.state);
-      if (
-        next.result.status === "recycle_pending" &&
-        !next.state.active &&
-        !(await transaction.get<string>(RECYCLE_KEY))
-      )
-        await transaction.put(RECYCLE_KEY, crypto.randomUUID());
       return next.result;
     });
     if (result.status !== "recycle_pending") return result;
-    // Provider mutation stays outside the durable transaction. Pending state
-    // blocks every arrival until physical shutdown is confirmed.
-    // Only completeRecycle(identity) clears the durable recycle fence. A late
+    if ((await this.ctx.storage.get<LeaseState>(STATE_KEY))?.active)
+      return result;
+    // The exact non-destructive native barrier runs outside the transaction.
+    // Only completeSourceRecovery(identity) clears the durable recovery fence. A late
     // caller continuation must never clear a newer recovery's state.
     this.recycling ??= this.recycleSandboxIfPending().finally(() => {
       this.recycling = undefined;
     });
-    if (!(await this.recycling)) return result;
+    if (!(await this.recycling)) {
+      await this.ctx.storage.transaction(async (tx) => {
+        const state = await tx.get<LeaseState>(STATE_KEY);
+        if (state) {
+          state.waiters = state.waiters.filter(
+            (waiter) => waiter.ticket !== ticket,
+          );
+          await tx.put(STATE_KEY, state);
+        }
+      });
+      return { status: "recovery_required" };
+    }
     return this.ctx.storage.transaction(async (transaction) => {
       if (
         queueEpoch !== ((await transaction.get<number>(QUEUE_EPOCH_KEY)) ?? 0)

@@ -77,7 +77,7 @@ export async function withProjectLease<T>(
     ) {
       requireOwnership();
       const id = crypto.randomUUID();
-      if (!(await fresh().admitEffect(token, id, kind))) {
+      if (!(await fresh().admitEffect(token, id, kind, false))) {
         loseOwnership();
         throw ownershipLost();
       }

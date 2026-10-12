@@ -100,6 +100,10 @@ export async function acquireProjectLease(
       ]);
       if (result === null) return await cancel();
       if (result.status === "acquired") return result;
+      if (result.status === "recovery_required")
+        throw new VibeEasyError("workspace.recovery_required", {
+          cause: new Error("source_preserving_recovery_blocked"),
+        });
       if (result.status === "cancelled" && Date.now() >= localDeadline)
         throw unavailable();
       if (result.status === "effects_pending" || result.status === "cancelled")

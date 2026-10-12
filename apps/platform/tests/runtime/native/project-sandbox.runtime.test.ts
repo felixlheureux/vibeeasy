@@ -3,6 +3,8 @@ import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
+import { withProjectLease } from "../../../src/ide/coordinator-client.js";
+import type { LeaseState } from "../../../src/sandbox/coordinator-lease.js";
 import { execNative, waitForNative } from "../../../src/sandbox/native-exec.js";
 import {
   nativeFiles,
@@ -17,6 +19,191 @@ import {
   rawNativeSandbox,
 } from "./lease-fixture.js";
 import { nativePhase } from "./phase-fixture.js";
+
+it("records already-cold bookkeeping recovery without claiming source preservation", async () => {
+  const id = newUuidV7();
+  const authority = env.PROJECT_COORDINATOR.getByName(id);
+  const compute = env.PROJECT_SANDBOX.getByName(id);
+  const acquire = () =>
+    authority.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+    );
+  const first = await acquire();
+  if (first.status !== "acquired") throw Error("Missing holder");
+  await authority.revoke(first.token);
+  const next = await acquire();
+  if (next.status !== "acquired") throw Error("Missing recovered holder");
+  expect(await compute.inspectCompute()).toEqual({ status: "cold" });
+  expect(await compute.inspectDestruction()).toBeNull();
+  const receipt = await authority.inspectSourceRecovery();
+  expect(receipt).toMatchObject({
+    status: "cold",
+    continuityRisk: true,
+    owner: { token: first.token, epoch: first.epoch },
+  });
+  await authority.revoke(next.token);
+  await evictDurableObject(authority);
+  const later = await acquire();
+  if (later.status !== "acquired") throw Error("Missing later holder");
+  expect(await authority.inspectSourceRecovery()).toMatchObject({
+    status: "cold",
+    continuityRisk: true,
+    owner: { token: next.token, epoch: next.epoch },
+  });
+  expect(await compute.inspectCompute()).toEqual({ status: "cold" });
+  if (!receipt) throw Error("Missing cold evidence");
+  expect(
+    await authority.completeSourceRecovery(receipt.id, crypto.randomUUID()),
+  ).toBe(false);
+  await authority.release(later.token, later.epoch);
+});
+
+it("preserves newer Git/source/local SQLite through bookkeeping recovery and blocks uncertain native recovery", async () => {
+  const id = newUuidV7();
+  const authority = env.PROJECT_COORDINATOR.getByName(id);
+  const compute = env.PROJECT_SANDBOX.getByName(id);
+  const deadline = () =>
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const expire = async () =>
+    runInDurableObject(authority, async (_instance, state) => {
+      const lease = await state.storage.get<LeaseState>("lease-queue");
+      if (!lease?.active) throw Error("Missing owner");
+      lease.active.expiresAt = 0;
+      await state.storage.put("lease-queue", lease);
+    });
+  const inspect = () =>
+    runInDurableObject(compute, async (_instance, state) => {
+      if (!state.container?.running) throw Error("Expected extant source");
+      const process = await state.container.exec(
+        [
+          "node",
+          "-e",
+          `const f=require('node:fs'),c=require('node:crypto'),{execFileSync:e}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync('/workspace/.vibeeasy/d1/sentinel.sqlite');console.log(JSON.stringify({hash:c.createHash('sha256').update(f.readFileSync('tracked')).update(f.readFileSync('added')).digest('hex'),deleted:!f.existsSync('deleted'),head:e('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),status:e('git',['status','--porcelain'],{encoding:'utf8'}),sentinel:d.prepare('select value from sentinel').get().value}));d.close();`,
+        ],
+        { cwd: "/workspace/project", env: executionEnvironment() },
+      );
+      const output = await process.output();
+      expect(output.exitCode).toBe(0);
+      return JSON.parse(new TextDecoder().decode(output.stdout));
+    });
+  try {
+    await withProjectLease(env.PROJECT_COORDINATOR, id, async (lease) => {
+      await lease.advance();
+      const owned = (
+        await import("../../../src/sandbox/runtime.js")
+      ).getProjectSandbox(env, id);
+      await owned.mkdir("/workspace/project");
+      const result = await owned.runCommand({
+        argv: [
+          "node",
+          "-e",
+          `const f=require('node:fs'),{execFileSync:e}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');f.writeFileSync('tracked','A');f.writeFileSync('deleted','A');e('git',['init','-b','vibeeasy/dev']);e('git',['config','user.name','Fixture']);e('git',['config','user.email','fixture@example.com']);e('git',['add','.']);e('git',['commit','-m','A']);f.writeFileSync('tracked','B tracked');f.writeFileSync('added','B added');f.unlinkSync('deleted');f.mkdirSync('/workspace/.vibeeasy/d1',{recursive:true});const d=new DatabaseSync('/workspace/.vibeeasy/d1/sentinel.sqlite');d.exec("create table sentinel(value text);insert into sentinel values('B database')");d.close();`,
+        ],
+        cwd: "/workspace/project",
+        env: executionEnvironment(),
+        deadlineMs: Date.now() + 10_000,
+        maxOutputBytes: 4096,
+      });
+      expect(result).toMatchObject({
+        kind: "result",
+        exit_code: 0,
+        execution_outcome: "completed",
+      });
+    });
+    const before = await nativePhase("source_recovery.baseline", inspect);
+    expect(before).toMatchObject({
+      deleted: true,
+      sentinel: "B database",
+      hash: "0887a1851739c59f05bcf55868463483a8173b61ef89f163d162343d608f00c6",
+    });
+    expect(before.status).toContain(" M tracked");
+    expect(before.status).toContain(" D deleted");
+    expect(before.status).toContain("?? added");
+    const generation = await compute.inspectGeneration(Date.now() + 10_000);
+    // Lost release before commit on an owner with no native participation.
+    const old = await authority.acquire(crypto.randomUUID(), 0, deadline());
+    if (old.status !== "acquired") throw Error("Missing old owner");
+    await expire();
+    expect(await authority.release(old.token, old.epoch)).toBe(false);
+    await evictDurableObject(authority);
+    const ticket = crypto.randomUUID();
+    const [next, duplicate] = await nativePhase(
+      "source_recovery.bookkeeping_barrier",
+      () =>
+        Promise.all([
+          authority.acquire(ticket, 0, deadline()),
+          authority.acquire(ticket, 0, deadline()),
+        ]),
+    );
+    expect(duplicate).toEqual(next);
+    if (next.status !== "acquired")
+      throw Error(`Bookkeeping recovery refused: ${next.status}`);
+    expect(await compute.inspectGeneration(Date.now() + 10_000)).toBe(
+      generation,
+    );
+    expect(
+      await nativePhase("source_recovery.preserved_disk", inspect),
+    ).toEqual(before);
+    expect(await authority.inspectSourceRecovery()).toMatchObject({
+      status: "preserved",
+      runtimeGeneration: generation,
+      owner: { token: old.token, epoch: old.epoch },
+      continuityRisk: false,
+      sourceGeneration: 1,
+    });
+    const recovery = await authority.inspectSourceRecovery();
+    if (!recovery) throw Error("Missing recovery receipt");
+    expect(await compute.recycleCompute(recovery.id)).toBe(false);
+    expect(await authority.admitRecycle(recovery.id)).toBe(false);
+    expect(
+      await authority.completeSourceRecovery(recovery.id, generation),
+    ).toBe(false);
+    expect(
+      await compute.perform(old.token, "writeSource", [
+        "/workspace/project/tracked",
+        new TextEncoder().encode("stale"),
+        Date.now() + 10_000,
+      ]),
+    ).toEqual({ kind: "ownership_revoked" });
+    expect(await authority.heartbeat(old.token)).toBe(false);
+    // An acknowledged native write followed by expired release is ambiguous.
+    await compute.perform(next.token, "writeSource", [
+      "/workspace/project/tracked",
+      new TextEncoder().encode("B tracked"),
+      Date.now() + 10_000,
+    ]);
+    await expire();
+    expect(await authority.release(next.token, next.epoch)).toBe(false);
+    expect(await authority.acquire(crypto.randomUUID(), 0, deadline())).toEqual(
+      { status: "recovery_required" },
+    );
+    await evictDurableObject(authority);
+    // Native DO restart is covered by the retained stale-caller fixture with
+    // authoritative active work retention, independently of expired ownership.
+    expect(await authority.acquire(crypto.randomUUID(), 0, deadline())).toEqual(
+      { status: "recovery_required" },
+    );
+    expect(
+      await nativePhase("source_recovery.preserved_disk", inspect),
+    ).toEqual(before);
+    expect(await compute.inspectDestruction()).toBeNull();
+    await compute.destroyCompute({
+      purpose: "owned_test_reset",
+      correlationId: crypto.randomUUID(),
+    });
+    expect(await compute.inspectDestruction()).toMatchObject({
+      purpose: "owned_test_reset",
+      continuity: "potentially_lost",
+    });
+  } finally {
+    await compute.destroyCompute({
+      purpose: "owned_test_reset",
+      correlationId: crypto.randomUUID(),
+    });
+  }
+});
 
 describe("native ProjectSandbox with real local Container", () => {
   it("cannot complete public HTTPS with native internet disabled", async () => {

@@ -89,16 +89,20 @@ it("rejects paused A's effects and old recovery/cleanup after B and both DOs res
     resume = barrier();
   let oldToken!: string;
   let old!: ReturnType<typeof getProjectSandbox>;
-  const a = withProjectLease(env.PROJECT_COORDINATOR, id, async (lease) => {
-    await lease.current();
-    old = getProjectSandbox(env, id);
-    await old.mkdir("/workspace/project");
-    // Existing source is settled before the suspended continuation.
-    await old.writeSource(
+  await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+    const prepared = getProjectSandbox(env, id);
+    await prepared.mkdir("/workspace/project");
+    await prepared.writeSource(
       "/workspace/project/value",
       encoder.encode("A"),
       Date.now() + 10_000,
     );
+  });
+  const a = withProjectLease(env.PROJECT_COORDINATOR, id, async (lease) => {
+    await lease.current();
+    old = getProjectSandbox(env, id);
+    // A has admitted no native work. Its delayed effects must be rejected even
+    // when bookkeeping-only recovery preserves the existing physical runtime.
     // Only test control data is read from the private ownership store.
     await runInDurableObject(authority(id), async (_instance, state) => {
       const ownership = await state.storage.get<{ active: { token: string } }>(
@@ -263,15 +267,34 @@ it("keeps a real admitted native process fenced until exit after A's ownership e
       exit_code: 0,
       execution_outcome: "completed",
     });
-    const b = await owner(id, waiting);
-    await raw(id).perform(b.token, "ensureCompute", []);
-    expect(await raw(id).inspectGeneration(Date.now() + 10_000)).not.toBe(
+    expect(
+      await authority(id).acquire(
+        waiting,
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      ),
+    ).toEqual({ status: "recovery_required" });
+    expect(await authority(id).inspectSourceRecovery()).toMatchObject({
+      status: "blocked",
+      reason: "native_barrier_required",
+      owner: { token: a.token, epoch: a.epoch },
+    });
+    expect(await raw(id).inspectGeneration(Date.now() + 10_000)).toBe(
       originalGeneration,
     );
     await expect(
       raw(id).perform(a.token, "runCommand", [command(["touch", "stale"])]),
     ).resolves.toEqual({ kind: "ownership_revoked" });
-    await authority(id).release(b.token);
+    await runInDurableObject(raw(id), async (_instance, state) => {
+      if (!state.container) throw Error("Container missing");
+      expect(
+        await (
+          await nativeFiles(state.container).readFile(
+            "/workspace/project/settled",
+          )
+        ).text(),
+      ).toBe("A");
+    });
   } finally {
     await destroy(id);
     await call.catch(() => {});
@@ -657,6 +680,43 @@ export default app;
         }
       });
       await evictDurableObject(maintenance);
+      if (mode === "retirement" && databaseUsed) {
+        // B is newer than the manual checkpoint: real Working D1 has two rows
+        // and automatic.txt is still unsaved. Recover only bookkeeping ownership.
+        const generation = await raw(id).inspectGeneration(deadline.deadlineMs);
+        const bookkeeping = await owner(id);
+        await authority(id).revoke(bookkeeping.token);
+        await evictDurableObject(authority(id));
+        await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+          const sandbox = getProjectSandbox(env, id);
+          expect(await sandbox.inspectGeneration(deadline.deadlineMs)).toBe(
+            generation,
+          );
+          expect(
+            new TextDecoder().decode(
+              (await sandbox.readSource(
+                "/workspace/project/automatic.txt",
+                1024,
+                deadline.deadlineMs,
+              )) ?? undefined,
+            ),
+          ).toBe("automatic source");
+          const response = await sandbox.fetch(
+            new Request("http://localhost:5173/api/database"),
+          );
+          expect(await response.json()).toMatchObject({
+            status: "ok",
+            count: 2,
+          });
+        });
+        expect(await authority(id).inspectSourceRecovery()).toMatchObject({
+          status: "preserved",
+          runtimeGeneration: generation,
+          owner: { token: bookkeeping.token, epoch: bookkeeping.epoch },
+          continuityRisk: false,
+        });
+        expect(await raw(id).inspectDestruction()).toBeNull();
+      }
       await runInDurableObject(maintenance, async (instance, state) => {
         const localEnv = Reflect.get(instance, "env") as Env;
         const operations = new WorkspaceOperations(
