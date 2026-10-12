@@ -1,6 +1,6 @@
 # Task 411 — Preserve Failed Deployment Build Output in Private Cloudflare Logs
 
-**Status:** Complete and deployed to development — 2026-10-12. Hosted failed-build log ingestion not exercised; historical release untouched.
+**Status:** Complete and deployed to development — 2026-10-12. Hosted materialize-stage failure ingestion verified; nonempty command tails proven locally. Historical release untouched.
 **Priority:** P0 — fix build-error evidence loss before further release-failure debugging.
 **Scope:** ONE executable, reviewable deployment-build diagnostic fix. No new log storage, dashboard log viewer, public API, retry policy or customer Project mutation.
 **Incident:** Failed Build application on `dep_01m4rmhp92fzqajdmxdhygr83p` (Project `prj_01m4rkszdhekws4paxd9wfmtfr`), October 12, 2026. Production-style development build passed; isolated checkpoint release build failed. Underlying release error is **unknown**, and previously discarded output **cannot be recovered** by this change. Do not retry that Project's release in this task.
@@ -97,7 +97,7 @@ Use **focused** `tests/deployment-build-tooling.test.ts`, selected native/worker
 
 Add **one concise operator instruction** to `docs/beta-defect-runbook.md` or owning `docs/debugging.md`: open development `api-dev` Workers Observability / DeploymentBuildRunner logs, filter event `deployment.build_failed` and canonical `dep_...` during available retention. Do not direct beta users to Cloudflare or promise retroactive recovery.
 
-- [x] Actual bounded stdout/stderr failure lines, stage, canonical release ID, exit and truncation emitted through the private structured console boundary in real local native/workerd proof. Hosted Cloudflare ingestion unverified.
+- [x] Actual bounded stdout/stderr failure lines, stage, canonical release ID, exit and truncation emitted through the private structured console boundary in real local native/workerd proof. Hosted materialize-stage ingestion verified in the subsequent diagnostic below; nonempty command tails remain locally proven.
 - [x] Only one failure event per attempt, no full-output accumulation or unrelated provider/exporter/Sentry/public leak, recognized credential redaction and strict byte caps.
 - [x] Existing artifact stdout, process lifetime/output kill threshold, checkpoint Git SHA/source, cleanup, Workflow/receipt and safe/never/unknown retry semantics preserved.
 - [x] Public `deployments.inspect`/MCP/REST/Dashboard remains strict generic `deployment.failed`; the historical incident stays untouched.
@@ -257,3 +257,136 @@ Debug residues: exact source-map temporary directory disposed by launcher;
 owned /tmp verification script and deployment log removed after these redacted
 receipts. No fault injection or remote test fixture created. Published Worker,
 image and private source-map artifacts intentionally retained as release resources.
+
+## Subsequent human release diagnostic (2026-10-12)
+
+Human reported a newly checkpointed failed release and requested its platform log.
+No restart or new checkpoint was initiated by this agent. Canonical inspection of
+`dep_01m4rq99yxe7h97pfv4tb23k0k` confirmed failed/desired, build failed with never
+retry, downstream steps pending. A bounded private Workers Observability lookup
+by exact deployment_id and api-dev returned **one** deployment.build_failed event
+at `2026-10-12T18:52:24.630Z`: stage materialize, reason stage, no observed child
+exit, stdout_bytes=0, stderr_bytes=0, both tails empty, truncated=false. This proves
+actual hosted ingestion/correlation of the new diagnostic; a hosted pnpm/compile
+failure with nonempty tails is still not exercised.
+
+Read-only Project inspection found clean Git HEAD
+`0f40bff576275b0ee9929c82d14c337af6ead1e1`, 30 tracked files / 242,981 bytes,
+largest file 183,370 bytes, matching supported pinned package/build versions,
+lockfile and Astro configuration. Exact bounded PostgreSQL READ ONLY query
+confirmed this failed release's ready checkpoint owns that same source SHA
+(the current checkpoint pointer has since advanced). Manifest validation found
+one unavoidable platform build-source blocker: `src/pages/blog/[slug].astro`
+is rejected by runner.mjs safePath's ASCII whitelist, which omits square brackets.
+Astro uses bracket parameters for valid dynamic route filenames. The private event
+locates the failure before pnpm install/compile; materialize currently emits no
+finer failed-check identity, so the log alone cannot prove which earlier guard
+ran first. Bracket-path rejection is independently confirmed against exact source,
+not a package version, output quota or customer source repair hypothesis.
+
+No product correction, relaxed path policy, source mutation, release retry,
+provider reset or timeout change performed. Fixing build path acceptance belongs
+to a subsequent focused correction, preserving traversal/link/bounds protections.
+Optional /tmp log lookup initially selected CommonJS and failed before any network
+request; changed to .mts, then one actual query succeeded. DB client closed;
+owned /tmp query scripts and private filtered log artifact removed after preserving
+this bounded evidence. No external fixture created or unresolved owned cleanup.
+
+## Human-authorized bracket-route correction (2026-10-12, in progress)
+
+Human explicitly requested fixing the diagnosed release blocker. This is subsequent
+scope beyond the completed diagnostic feature: accept literal square brackets in
+existing build-source/collected-artifact paths and the deployment payload parser.
+Authoritative path: immutable backup → materialize/collect → buildPayload → exact
+artifact publication. Existing per-component traversal/absolute/empty checks,
+no-shell execution, regular-file/no-follow/link policy and byte/file bounds remain
+mandatory. No business-state, retry, source, Workflow, checkpoint or activation
+mutation is needed for the correction. Literal brackets are ordinary filenames,
+never glob/shell patterns. Official Astro routing docs establish bracket dynamic
+parameters; pinned Astro 6.4.8 and current source use that syntax.
+
+Hypothesis: exact ready source SHA 0f40bff576275b0ee9929c82d14c337af6ead1e1
+cannot materialize because src/pages/blog/[slug].astro fails the narrow ASCII
+allowlist. Reproducer: real Git fixture containing the same route syntax,
+materialize exact SHA and build pinned Astro, then collect/validate/render output.
+Falsifier: bracket path still rejects or existing traversal/link/output protections
+stop holding after adding only [] to the existing character class. Lowest-cost
+proof comes first; then selected real native Astro backup/build/recovery and fresh
+repository check. Only after green, publish matching development Worker/build
+image through canonical launcher and verify exact serving SHA/readiness. Existing
+terminal never-retry deployments must not be reset or bypassed; no new customer
+checkpoint/release is needed to deploy this platform correction.
+
+Correction focused proof: root build tooling 23/23 passed, including exact Git
+literal [slug]/[...slug] materialization, real pinned Astro static dynamic route
+output, bracket module/asset collection, shell/backslash/symlink/hardlink rejection.
+Artifact/reader/composition suites 26/26 passed, including bracket traversal,
+absolute, empty/dot, backslash, newline, shell and encoded-traversal rejection.
+Only [] was added to the existing source/artifact character class; no shell/glob
+execution, output quota, retry, lifecycle or process-clock changes.
+
+Next costly gate: refresh only the changed native image layer, select existing
+real Astro backup/build/eviction/reconciliation case with the new bracket route,
+and run fresh corepack pnpm check. Node-only proof cannot establish native source
+restore/clean build and receipt cleanup; focused passes cannot establish the
+required final deterministic gate. Targets local Docker/workerd/PostgreSQL only;
+existing fixture receipt ownership and teardown remove exact native/DB resources.
+Final diff inspected; no temporary probes/overrides. After green, human-authorized
+canonical development rollout will use exact committed source/Sentry identity;
+no blanket rerun, provider reset or terminal retry bypass.
+
+First native correction run failed: selected Astro test 107.47s; build reached
+runner, emitted fallback stage runner with empty tails, then artifact-upload spy
+observed zero calls. The assertion displayed undefined cause, so no compile error
+or exact primary exception was recovered from that run. The 90-second inner build
+budget is the suspected expired clock (fixture setup accounts for remaining time),
+not the 120-second Vitest case clock. Native image ea07e83d… was confirmed;
+4 exact owned creations cleaned, zero residue. Concurrent repository integration
+startup was delayed until native completion, suggesting contention worth testing,
+not proving it. No timeout/worker cap/retry/product correction applied.
+
+Next discriminating experiment: let the already-running fresh repository gate
+settle, then reproduce this exact native case unchanged in isolation on the same
+image. A root Astro pass cannot identify native scheduling/pipe lifetime failure;
+current native cleanup evidence permits a fresh owned fixture safely. Predicted:
+isolated pass supports scheduling contention; same runner failure rejects that
+hypothesis and requires observing the exact native exception/process phase.
+No provider/customer release replay; no blanket broad-gate repetition.
+
+Isolation result: unchanged native Astro case passed in 39.01s (34.81s case),
+including dynamic-route generated HTML, lost acknowledgement/eviction/artifact
+recovery; 4 owned creations cleaned, zero residue. This supports scheduling
+contention as the first native timeout contributor; no timeout increase or
+product patch needed. External host CPU load was observed read-only and untouched.
+
+First repository gate also failed: 23 tasks succeeded; Platform integration had
+497 pass / 8 fail across deployment-workflow and production-workflow suites,
+with statuses still running at existing expect.poll bounds. None of these
+application/provider Workflow paths changed in this correction. Preserve this
+failure rather than accepting partial gate. Next cheapest test is those exact two
+unchanged real PostgreSQL/workerd suites after native resources have settled;
+only if green, rerun full gate with no concurrent native run. No test clocks,
+coverage, polling or runtime concurrency policy changed.
+
+Focused Workflow diagnosis: the exact two unchanged PostgreSQL/workerd suites
+passed 22/22 in 16.69s after native cleanup, with original poll/test clocks.
+Together with unchanged isolated native success, this supports overlap/contention
+rather than a semantic regression in the bracket correction. New evidence now
+justifies one fresh full gate with no parallel owned native run. Existing runner
+concurrency remains unchanged; no sleeps/retries/worker caps were added to tests.
+
+Correction final local acceptance: unchanged fresh corepack pnpm check passed
+32/32 tasks, zero cache, 4m30.348s; Platform integration 43 files / 505 tests
+passed. The earlier overlapping failures remain evidence, not silent passes.
+Affected types/generated types, architecture, docs and diff checks passed. Proper
+regression fixture is retained; no product/test timing or concurrency tuning changed.
+
+Authorized correction rollout: commit only this tested path-rule correction,
+regressions, owning architecture docs and current diagnostic receipts, then use
+canonical development --platform-only launcher once. It owns temporary exact
+Sentry bundles/images; verify serving /ready release and acknowledged image push.
+Human's earlier request to restart the build/test persists: after deployed fix,
+inspect current source and use a new manual checkpoint/release through the normal
+application path because the prior build is terminal never-retry. Preserve
+source, do not reset a failed deployment/Workflow or write DB state manually.
+Inspect any unknown checkpoint/release outcome before any further mutation.

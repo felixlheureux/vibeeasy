@@ -14,7 +14,7 @@ const hash = z.string().regex(/^[0-9a-f]{64}$/);
 const path = z
   .string()
   .max(1024)
-  .regex(/^[A-Za-z0-9_@+.,/-]+$/)
+  .regex(/^[A-Za-z0-9_@+.,/[\]-]+$/)
   .refine(
     (value) =>
       !value.startsWith("/") &&

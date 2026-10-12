@@ -31,6 +31,24 @@ const payload = () => ({
     { path: "index.html", bytes: Buffer.from("hello").toString("base64") },
   ],
 });
+it.each([
+  "../[slug].js",
+  "routes/../[slug].js",
+  "/[slug].js",
+  "routes//[slug].js",
+  "routes/./[slug].js",
+  "routes\\[slug].js",
+  "[slug];bad.js",
+  "[slug]\n.js",
+  "%2e%2e/[slug].js",
+])("rejects unsafe bracket artifact path %j", (path) => {
+  const value = payload();
+  value.modules.push({
+    path,
+    bytes: Buffer.from("export default {}").toString("base64"),
+  });
+  expect(() => buildPayload(value, DEFAULT_QUOTA_POLICY.deployments)).toThrow();
+});
 it.each(["path", "duplicate", "missing", "bytes", "base64"])(
   "rejects %s artifact before persistence",
   (kind) => {

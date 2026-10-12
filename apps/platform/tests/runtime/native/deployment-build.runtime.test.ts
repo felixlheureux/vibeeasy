@@ -302,6 +302,12 @@ ${files[configFile]}`;
         true,
       );
       if (profile === "astro") {
+        const dynamicHtml = atob(
+          payload.assets.find(
+            (file) => file.path === "blog/checkpoint/index.html",
+          )?.bytes ?? "",
+        );
+        expect(dynamicHtml).toContain("Dynamic checkpoint route checkpoint");
         const html = atob(
           payload.assets.find((file) => file.path === "index.html")?.bytes ??
             "",

@@ -27,6 +27,7 @@ export default defineConfig({
                 "wrangler.json",
                 "src/pages/index.astro",
                 "src/pages/health.ts",
+                "src/pages/blog/[slug].astro",
               ].map((name) => [
                 name,
                 readFileSync(

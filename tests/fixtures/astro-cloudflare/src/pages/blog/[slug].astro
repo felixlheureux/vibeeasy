@@ -1,0 +1,8 @@
+---
+export function getStaticPaths() {
+  return [{ params: { slug: "checkpoint" } }];
+}
+const { slug } = Astro.params;
+---
+<!doctype html>
+<html lang="en"><head><title>Dynamic route fixture</title></head><body><h1>Dynamic checkpoint route {slug}</h1></body></html>

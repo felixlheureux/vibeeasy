@@ -173,6 +173,9 @@ it("builds exact Astro mixed static/on-demand source into the existing artifact"
   const deadline = Date.now() + 20_000;
   const profile = materialize(f.root, f.target, exactSha, limits, deadline);
   expect(profile).toBe("astro-cloudflare-v1");
+  expect(
+    readFileSync(join(f.target, "src/pages/blog/[slug].astro"), "utf8"),
+  ).toBe(readFileSync(join(source, "src/pages/blog/[slug].astro"), "utf8"));
   writeFileSync(join(f.root, "src/pages/index.astro"), "dirty later source");
   expect(readFileSync(join(f.target, "pnpm-lock.yaml"), "utf8")).toBe(
     readFileSync(join(source, "pnpm-lock.yaml"), "utf8"),
@@ -208,6 +211,13 @@ it("builds exact Astro mixed static/on-demand source into the existing artifact"
     },
   );
   const payload = buildPayload(collect(f.target, limits, profile), limits);
+  expect(
+    Buffer.from(
+      payload.assets.find((file) => file.path === "blog/checkpoint/index.html")
+        ?.bytes ?? "",
+      "base64",
+    ).toString(),
+  ).toContain("Dynamic checkpoint route checkpoint");
   expect(
     Buffer.from(
       payload.assets.find((file) => file.path === "index.html")?.bytes ?? "",
@@ -352,6 +362,50 @@ function fixture() {
   );
   return { root, target, sha: git("rev-parse", "HEAD").trim() };
 }
+it.each(["bracket", "rest", "shell", "backslash", "symlink", "hardlink"])(
+  "materializes literal route names while preserving %s path/file policy",
+  (kind) => {
+    const f = fixture();
+    const name =
+      kind === "rest"
+        ? "[...slug].astro"
+        : kind === "shell"
+          ? "[slug];bad.astro"
+          : kind === "backslash"
+            ? "[slug]\\bad.astro"
+            : "[slug].astro";
+    const file = join(f.root, name);
+    if (kind === "symlink") symlinkSync("package.json", file);
+    else writeFileSync(file, "checkpoint route");
+    execFileSync("git", ["add", "."], { cwd: f.root });
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=f@example.invalid",
+        "commit",
+        "-m",
+        "route fixture",
+      ],
+      { cwd: f.root, stdio: "pipe" },
+    );
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: f.root,
+      encoding: "utf8",
+    }).trim();
+    if (kind === "hardlink") linkSync(file, join(f.root, "untracked-alias"));
+    const run = () =>
+      materialize(f.root, f.target, sha, limits, Date.now() + 5000);
+    if (["bracket", "rest"].includes(kind)) {
+      expect(run()).toBe("vite-worker-v1");
+      expect(readFileSync(join(f.target, name), "utf8")).toBe(
+        "checkpoint route",
+      );
+    } else expect(run).toThrow();
+  },
+);
 it("materializes only exact committed bytes and excludes untracked secrets", () => {
   const f = fixture();
   writeFileSync(join(f.root, ".dev.vars"), "SECRET=not-a-build-input");
@@ -416,8 +470,16 @@ it("collects modules/assets but rejects links, missing output and artifact bound
     JSON.stringify({ main: "index.js", compatibility_date: "2026-09-18" }),
   );
   writeFileSync(join(worker, "index.js"), "export default {};");
+  writeFileSync(
+    join(worker, "[slug].js"),
+    "export const route = 'literal brackets';",
+  );
   writeFileSync(join(assets, "index.html"), "exact checkpoint");
-  expect(collect(f.root, limits).assets[0].path).toBe("index.html");
+  writeFileSync(join(assets, "[icon].svg"), "<svg/>");
+  const result = buildPayload(collect(f.root, limits), limits);
+  expect(result.assets.some((entry) => entry.path === "index.html")).toBe(true);
+  expect(result.modules.some((entry) => entry.path === "[slug].js")).toBe(true);
+  expect(result.assets.some((entry) => entry.path === "[icon].svg")).toBe(true);
   expect(() =>
     collect(f.root, { ...limits, maxBuildArtifactBytes: 1 }),
   ).toThrow();

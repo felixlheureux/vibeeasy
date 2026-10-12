@@ -780,6 +780,10 @@ files into a separate build directory, then runs the fixed frozen pnpm install
 and a fixed production build as an unprivileged user. Committed source selects
 exactly `vite-worker-v1` (`vite build`) or `astro-cloudflare-v1` (`astro build`);
 package scripts are never executed. Frozen installation disables lifecycle hooks.
+Build source and artifact paths accept literal square brackets for framework route
+filenames such as Astro `[slug].astro` and `[...slug].astro`. They are filesystem
+names, never shell/glob input; absolute paths, empty/dot/traversal components,
+links and existing file/byte bounds remain rejected at their owning boundaries.
 Trusted deployment composition derives `VIBEEASY_PUBLIC_URL` using the canonical
 Project public ID and committed applications domain. Only the fixed production
 build process receives this public origin, alongside the existing safe process

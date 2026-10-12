@@ -68,7 +68,8 @@ export function buildDiagnosticFrame(stage, error) {
   })}`;
 }
 const safePath = (value) =>
-  /^[A-Za-z0-9_@+.,/-]+$/.test(value) &&
+  // Brackets are literal filename characters (Astro dynamic routes), never globs.
+  /^[A-Za-z0-9_@+.,/[\]-]+$/.test(value) &&
   !value.startsWith("/") &&
   value.split("/").every((p) => p && p !== "." && p !== "..");
 function regular(path, maxBytes) {
