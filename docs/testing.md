@@ -1844,3 +1844,18 @@ MCP-created Project → authenticated dashboard list/Working/HMR remains backend
 cross-surface evidence; frontend copying is never creation evidence. External
 assistant-host installation, native mobile clients and paid tiers remain separate
 unverified scopes, not inferred from Chromium or scripted SDK results.
+
+## Nontechnical journey baseline
+
+The synthetic nine-request rubric in [evals/ax/novice-baseline.md](../evals/ax/novice-baseline.md)
+compares AI setup with exact-ID manual continuation and defines separate
+creation, useful-functionality, question, verification and release observations.
+Reuse existing AX, PostgreSQL and local-model owners; do not aggregate them into
+an invented overall success score. The AX harness controls service/runtime
+fixtures and cannot establish durable creation or model consent inference.
+Canonical content-only error codes are retained in AX metrics. Creation-denial
+and browser-failure tests verify stopping and unchanged/previously-committed
+state without claiming conversational honesty. Missing inference weights or
+host access remains untested, not a scripted pass. Historical hosted evidence
+is valid only for its recorded effective inputs; new host comparison belongs
+to Tasks 399/35.

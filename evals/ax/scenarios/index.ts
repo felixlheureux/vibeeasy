@@ -9,6 +9,7 @@ import { deploymentCancellationScenario } from "./deployment-cancellation.js";
 import { editCheckpointScenario } from "./edit-checkpoint.js";
 import { editExecTestScenario } from "./edit-exec-test.js";
 import { invalidArgRecoveryScenario } from "./invalid-arg-recovery.js";
+import { manualProjectContinuationScenario } from "./manual-project-continuation.js";
 import { multilineLiteralEditScenario } from "./multiline-literal-edit.js";
 import { productionObservationScenario } from "./production-observation.js";
 import { projectBriefContinuityScenario } from "./project-brief-continuity.js";
@@ -29,6 +30,7 @@ export const BASELINE_SCENARIOS: readonly AxScenario[] = [
   twoRelatedEditsScenario,
   projectDiscoveryScenario,
   dashboardProjectHandoffScenario,
+  manualProjectContinuationScenario,
   projectBriefContinuityScenario,
   invalidArgRecoveryScenario,
   boundedReadPaginationScenario,

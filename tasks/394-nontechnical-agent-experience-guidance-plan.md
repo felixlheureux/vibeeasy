@@ -1,6 +1,6 @@
 # Task 394 — Post-Sentry Nontechnical Agent Guidance — Parent Plan
 
-**Status:** Planned — 2026-10-11. **Parent planning file; not an executable task.**
+**Status:** In progress — 2026-10-11; Task395 baseline complete, children 396–399 remain queued. **Parent planning file; not an executable task.**
 **Priority:** P1 after Sentry Tasks 111–113; **before** the previously queued post-Sentry test-performance Tasks 324–345.
 **Children (execution order):** [395 baseline](395-nontechnical-agent-journey-baseline.md) → [396 universal MCP](396-universal-mcp-agent-guidance.md) → [397 dashboard handoff](397-nontechnical-project-handoff-guidance.md) → [398 optional Skill](398-optional-build-with-vibeeasy-skill.md) → [399 acceptance](399-nontechnical-agent-guidance-acceptance.md).
 **Pre-Sentry dependency alignment (2026-10-11):** Tasks [402–406](402-project-entitlement-policy-foundation.md) implement entitled agent creation/catalog and current database capability; Tasks [407–409](407-new-project-ai-handoff.md) implement the dual AI/manual start and acceptance. They precede Sentry and the work here. **Inspect actual completion/deployment evidence before implementation**: queued tasks are not live features. Completed 301–302's dashboard-only policy is historical once replaced; do not restore it. This programme evaluates/refines the resulting workflow, not the creation API, entitlement service or UI from scratch.

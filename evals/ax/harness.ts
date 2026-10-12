@@ -54,6 +54,14 @@ export class AxHarness {
     private readonly resetRelease: () => void,
     public readonly observeSourceOnlyRelease: () => void,
     public readonly setProjectAvailable: (available: boolean) => void,
+    public readonly denyCreation: (
+      code:
+        | "project.entitlement_required"
+        | "project.entitlement_unknown"
+        | "project.quota_exceeded"
+        | null,
+    ) => void,
+    public readonly denyBrowserOpen: () => void,
   ) {
     this.runtime = runtime;
     this.metrics = metrics;
@@ -71,12 +79,19 @@ export class AxHarness {
     const metrics = new MetricCollector();
 
     let projectAvailable = true;
+    let browserUnavailable = false;
+    let creationDenial:
+      | "project.entitlement_required"
+      | "project.entitlement_unknown"
+      | "project.quota_exceeded"
+      | null = null;
     const mockProjects = {
       creationCatalog: async () => FIXTURE_CREATION_CATALOG,
       create: async (
         _principal: Principal,
         input: { name: string; database_enabled: boolean },
       ) => {
+        if (creationDenial) throw new VibeEasyError(creationDenial);
         projectAvailable = true;
         return {
           ...(await mockProjects.get(_principal, FIXTURE_PROJECT_ID)),
@@ -384,7 +399,13 @@ export class AxHarness {
     registerBrowserMcpTools(
       server,
       {
-        open: async () => ({ status: "open" as const }),
+        open: async () => {
+          if (browserUnavailable)
+            throw new VibeEasyError("browser.unavailable", {
+              cause: new Error("Synthetic Browser Run acquisition failure"),
+            });
+          return { status: "open" as const };
+        },
         close: async () => ({ status: "closed" as const }),
         inspect: async () => ({
           url: "https://preview.example/",
@@ -425,6 +446,8 @@ export class AxHarness {
       () => {
         release = pendingRelease;
         projectAvailable = true;
+        creationDenial = null;
+        browserUnavailable = false;
       },
       () => {
         release = {
@@ -443,6 +466,12 @@ export class AxHarness {
       },
       (available) => {
         projectAvailable = available;
+      },
+      (code) => {
+        creationDenial = code;
+      },
+      () => {
+        browserUnavailable = true;
       },
     );
   }

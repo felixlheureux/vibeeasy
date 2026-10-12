@@ -123,7 +123,7 @@ describe("Deterministic AX Evaluation Harness", () => {
 
   it("covers core agent workflows and Project brief continuity", () => {
     expect(BASELINE_SCENARIOS.length).toBeGreaterThanOrEqual(8);
-    expect(BASELINE_SCENARIOS.length).toBe(17);
+    expect(BASELINE_SCENARIOS.length).toBe(18);
     expect(BASELINE_SCENARIOS.map((scenario) => scenario.name)).toContain(
       "database-capability-recovery",
     );
@@ -217,6 +217,99 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(result.metrics.invalidArgumentCalls).toBe(0);
     expect(harness.runtime.commandsRun).toHaveLength(0);
     expect(harness.runtime.checkpoints).toHaveLength(0);
+  });
+
+  it("continues a manual handoff with the exact ID and preserves source without another creation", async () => {
+    const { manualProjectContinuationScenario } = await import(
+      "../evals/ax/scenarios/manual-project-continuation.js"
+    );
+    const result = await runScenario(
+      manualProjectContinuationScenario,
+      harness,
+    );
+    expect(result.success).toBe(true);
+    expect(result.metrics.toolSelections).toEqual([
+      "projects.inspect",
+      "workspace.read",
+      "workspace.read",
+    ]);
+    expect(
+      result.toolCalls.every(
+        (call) => call.arguments.project_id === harness.projectId,
+      ),
+    ).toBe(true);
+    expect(harness.runtime.commandsRun).toHaveLength(0);
+    expect(harness.runtime.checkpoints).toHaveLength(0);
+  });
+
+  it.each([
+    "project.entitlement_required",
+    "project.entitlement_unknown",
+    "project.quota_exceeded",
+  ] as const)(
+    "stops new creation after %s even after an included catalog read",
+    async (code) => {
+      harness.reset();
+      harness.setProjectAvailable(false);
+      try {
+        const before = harness.runtime.getFile("src/math.ts");
+        const catalog = await harness.agent.callTool("projects.catalog", {});
+        expect(catalog.isError).not.toBe(true);
+        harness.denyCreation(code); // Rights/quota change at the owned service seam.
+        const denied = await harness.agent.callTool("projects.create", {
+          name: "Synthetic Salon",
+          template: "website",
+          database_enabled: false,
+        });
+        expect(denied.isError).toBe(true);
+        expect(JSON.parse(String(denied.content[0]?.text))).toMatchObject({
+          code,
+          retry: "after_user_action",
+          next_action:
+            code === "project.quota_exceeded"
+              ? "use_existing_project"
+              : "open_dashboard",
+        });
+        const after = await harness.agent.callTool("projects.list", {});
+        expect(after.structuredContent?.projects).toEqual([]);
+        expect(harness.runtime.getFile("src/math.ts")).toBe(before);
+        expect(harness.runtime.commandsRun).toHaveLength(0);
+        expect(harness.runtime.checkpoints).toHaveLength(0);
+        expect(
+          harness.metrics.finalizeScenario("creation-denied", true).metrics
+            .toolSelections,
+        ).toEqual(["projects.catalog", "projects.create", "projects.list"]);
+      } finally {
+        harness.reset();
+      }
+    },
+  );
+
+  it("does not certify interactive verification when checks pass but Browser Run fails", async () => {
+    // Scenario reset happens before its first read; inject failure after checks
+    // through the owned Browser service fixture, preserving actual MCP framing.
+    const exec = harness.runtime.exec.bind(harness.runtime);
+    const intercepted = vi
+      .spyOn(harness.runtime, "exec")
+      .mockImplementation(async (...args) => {
+        const result = await exec(...args);
+        harness.denyBrowserOpen();
+        return result;
+      });
+    try {
+      const result = await runScenario(editExecTestScenario, harness);
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Browser open failed");
+      expect(result.metrics.toolSelections).toContain("browser.open");
+      expect(result.toolCalls.at(-1)?.errorCode).toBe("browser.unavailable");
+      expect(result.metrics.toolSelections).not.toContain("browser.inspect");
+      expect(harness.runtime.commandsRun).toHaveLength(1);
+      expect(harness.runtime.checkpoints).toHaveLength(1);
+      // The existing script saves before browser verification; failure cannot undo it.
+      expect(intercepted).toHaveBeenCalledTimes(1);
+    } finally {
+      intercepted.mockRestore();
+    }
   });
 
   it("observes an unknown build command without replaying it or claiming a verified checkpoint", async () => {

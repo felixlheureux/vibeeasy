@@ -6,6 +6,7 @@ import {
   InspectProjectInputSchema,
   ListDeploymentsInputSchema,
   ListProjectsInputSchema,
+  PublicErrorSchema,
   SearchProjectsInputSchema,
   WorkspaceCheckpointInputSchema,
   WorkspaceEditInputSchema,
@@ -130,7 +131,16 @@ export class ScriptedAxAgent {
         isConflict = true;
         errorCode = "edit.context_ambiguous";
       } else if (isError) {
-        errorCode = (structured?.type as string) ?? "unknown_error";
+        // Canonical errors are supplied as model-visible JSON, including on
+        // content-only hosts. Preserve their code in the baseline taxonomy.
+        let modelError: unknown;
+        try {
+          modelError = JSON.parse(textContent);
+        } catch {
+          modelError = undefined;
+        }
+        const parsed = PublicErrorSchema.safeParse(modelError);
+        errorCode = parsed.success ? parsed.data.code : "unknown_error";
       }
     } catch (error) {
       isError = true;
