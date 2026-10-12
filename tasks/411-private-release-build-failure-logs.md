@@ -390,3 +390,23 @@ inspect current source and use a new manual checkpoint/release through the norma
 application path because the prior build is terminal never-retry. Preserve
 source, do not reset a failed deployment/Workflow or write DB state manually.
 Inspect any unknown checkpoint/release outcome before any further mutation.
+
+Correction rollout first attempt: source commit 45c21d812c9ec6145d350be98f5a156ec1100478,
+exact maps uploaded (bundle c7b58eed-88d7-5795-bf6e-bfd1e33f2de8), build image
+abfea00c6ca1c1c274a64adbb2fd817e001897f38325ab66fa04f23ad863eada pushed.
+Wrangler then failed fetching preparation status, before a Worker script upload
+request; launcher stopped without publication replay. /ready and account settings
+confirmed old source release 4a0bad06 still serving (version 474b1869-0fa3-40b6-b31b-67b53b4992a9
+at 100%, reflecting secret synchronization of the old script).
+
+Reconciliation: current official Cloudflare Containers images.prepare API is
+explicitly idempotent: starts or observes one digest-pinned image preparation.
+Pinned Wrangler 4.147.0 uses this same POST for status polling. One exact-image
+status observation now confirms ready, runtime artifact digest
+3f6ac301d6c88d1b651eeb3e30785952537cbd074b643e91e8ebdd029ea1ccbb.
+No infrastructure/reset/clock change. This new provider state and confirmed old
+Worker code justify resuming canonical deployment once with the already-prepared
+image; no unknown Worker publication or Project release is blindly repeated.
+Runtime source/tests remain identical to the accepted candidate; only this rollout
+receipt changes in the next commit. Maps/registry objects remain owned release
+artifacts. Project source remains clean SHA 0f40bff5; no new checkpoint sent yet.
