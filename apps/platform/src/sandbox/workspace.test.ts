@@ -55,6 +55,8 @@ function sandbox(prepared?: object) {
   const events: string[] = [];
   return {
     events,
+    admitSourceContinuity: vi.fn(async () => {}),
+    establishSourceContinuity: vi.fn(async () => {}),
     inspectGeneration: vi.fn(async () => "generation"),
     exists: vi.fn(async () => ({ exists: false })),
     configureGitAccess: vi.fn(async () => {
@@ -115,6 +117,30 @@ function sandbox(prepared?: object) {
 
 describe("native prepared Project workspace", () => {
   beforeEach(() => vi.restoreAllMocks());
+
+  it("denies uncertain continuity before waking, quiescing, restoring or committing", async () => {
+    const runtime = sandbox();
+    runtime.admitSourceContinuity.mockRejectedValueOnce(
+      new VibeEasyError("workspace.source_continuity_unknown", {
+        cause: new Error("uncovered B"),
+      }),
+    );
+    const recover = vi.fn(async () => checkpointSpec);
+    await expect(
+      new WorkspaceManager().prepareLocalCheckpoint(
+        runtime as never,
+        checkpointSpec,
+        undefined,
+        undefined,
+        undefined,
+        recover,
+      ),
+    ).rejects.toMatchObject({ code: "workspace.source_continuity_unknown" });
+    expect(runtime.events).toEqual([]);
+    expect(runtime.readFile).not.toHaveBeenCalled();
+    expect(runtime.stopRole).not.toHaveBeenCalled();
+    expect(recover).not.toHaveBeenCalled();
+  });
 
   it.each([
     { enabled: false, used: false },

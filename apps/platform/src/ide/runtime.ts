@@ -20,8 +20,14 @@ export type WorkspaceSource = {
     versionId: string;
     sourceRef: string;
     bootstrapAllowed: boolean;
+    /** Trusted admission provenance; omitted legacy evidence fails closed. */
+    continuityBootstrapAllowed?: boolean;
   };
-  checkpoint?: { record: SourceBackupRecord; commitSha: string };
+  checkpoint?: {
+    record: SourceBackupRecord;
+    commitSha: string;
+    checkpointId?: string;
+  };
 };
 
 export interface WorkspaceState {
@@ -116,6 +122,21 @@ export interface WorkspaceRuntime {
 
 /** Internal source durability capability; callers own authorization, lease and writer quiescence. */
 export interface WorkspaceSourceRuntime {
+  checkpointContinuityPosition(
+    projectId: string,
+    deadline?: IOperationDeadline,
+  ): Promise<{ generation: string; activity: number }>;
+  coverCheckpointContinuity(
+    projectId: string,
+    position: { generation: string; activity: number },
+    checkpoint: {
+      checkpointId: string;
+      backupId: string;
+      commitSha: string;
+      archiveSha256: string;
+    },
+    deadline?: IOperationDeadline,
+  ): Promise<boolean>;
   inspectSourceCapture(
     projectId: string,
     operationId: string,

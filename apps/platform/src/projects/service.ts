@@ -501,6 +501,7 @@ export class ProjectsService {
                   templateVersionId: selectedVersion.id,
                   databaseEnabled,
                   accountsEnabled: selectedVersion.accountsEnabled,
+                  sourceContinuityBootstrap: true,
                   databaseEnabledAt: databaseEnabled ? new Date() : null,
                 })
                 .onConflictDoNothing({

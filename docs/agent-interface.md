@@ -264,6 +264,17 @@ Do not merge unrelated tools solely to reduce a count; use deterministic AX evid
 
 ## 8. Keep general coding mechanics in the Project workspace
 
+`workspace.source_continuity_unknown` means Working source cannot be verified as
+a continuation of the latest work. Stop ordinary save/release retries and ask the
+operator to inspect retained checkpoint and recovery evidence. The prior saved
+checkpoint is unchanged; the error does not claim missing edits were recovered or
+prove that they were lost. Safe cold recovery remains transparent, but a normal
+checkpoint never accepts an older recovered baseline on the user's behalf.
+`workspace.checkpoint_completion_unknown` instead means the checkpoint is already
+durable while source coverage, retirement or coordination completion is unconfirmed.
+Inspect saved/release state rather than repeating the save. Neither error exposes
+native generations, archive/provider identities, tokens or source.
+
 The shell in `/workspace/project` remains the general-purpose coding environment.
 
 Semantic tools are justified where they add capabilities the shell cannot safely/efficiently derive:

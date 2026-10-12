@@ -25,7 +25,11 @@ import {
 export type WorkspaceSandbox = SandboxIo &
   Pick<
     import("./project-sandbox.js").ProjectSandbox,
-    "restoreSource" | "verifySource" | "inspectGeneration"
+    | "restoreSource"
+    | "verifySource"
+    | "inspectGeneration"
+    | "admitSourceContinuity"
+    | "establishSourceContinuity"
   >;
 
 export interface WorkspaceTimings {
@@ -221,12 +225,39 @@ export class WorkspaceManager {
     options.deadline?.ensureHeadroom(2_000);
     const admissionStarted = Date.now();
     options.onPhase?.("container_admission");
+    await sandbox.admitSourceContinuity(
+      spec.template.bootstrapAllowed &&
+        spec.template.continuityBootstrapAllowed === true,
+      spec.checkpoint
+        ? {
+            ...spec.checkpoint.record,
+            commitSha: spec.checkpoint.commitSha,
+            checkpointId: spec.checkpoint.checkpointId,
+          }
+        : null,
+      options.deadline?.deadlineMs ??
+        Date.now() + this.runtimeConfig.operations.defaultOperationTimeoutMs,
+    );
     await sandbox.mkdir("/workspace", options.deadline?.deadlineMs);
     const containerReadyMs = Date.now() - admissionStarted;
     const deadlineMs =
       options.deadline?.deadlineMs ??
       Date.now() + this.runtimeConfig.operations.defaultOperationTimeoutMs;
     const prepared = await this.preparedState(sandbox, spec, deadlineMs);
+    if (!prepared && !(await sandbox.exists(PROJECT_DIR, deadlineMs)).exists)
+      await sandbox.admitSourceContinuity(
+        spec.template.bootstrapAllowed &&
+          spec.template.continuityBootstrapAllowed === true,
+        spec.checkpoint
+          ? {
+              ...spec.checkpoint.record,
+              commitSha: spec.checkpoint.commitSha,
+              checkpointId: spec.checkpoint.checkpointId,
+            }
+          : null,
+        deadlineMs,
+        true,
+      );
     const needsDependencies =
       options.dependencies === true ||
       (!prepared && Boolean(options.restoreDevelopmentDb));
@@ -244,6 +275,7 @@ export class WorkspaceManager {
     }
 
     if (prepared && !needsDependencies) {
+      await sandbox.establishSourceContinuity(deadlineMs);
       return {
         warm: true,
         databaseUsed: Boolean(prepared.localD1Fingerprint),
@@ -417,6 +449,7 @@ export class WorkspaceManager {
         `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
         deadlineMs,
       );
+    await sandbox.establishSourceContinuity(deadlineMs);
     return {
       warm: Boolean(prepared),
       databaseUsed: d1Fingerprint !== null,
@@ -627,6 +660,19 @@ export class WorkspaceManager {
     recoverSource?: () => Promise<WorkspaceSpec>,
   ) {
     deadline?.ensureHeadroom();
+    await sandbox.admitSourceContinuity(
+      source.template.bootstrapAllowed &&
+        source.template.continuityBootstrapAllowed === true,
+      source.checkpoint
+        ? {
+            ...source.checkpoint.record,
+            commitSha: source.checkpoint.commitSha,
+            checkpointId: source.checkpoint.checkpointId,
+          }
+        : null,
+      deadline?.deadlineMs ??
+        Date.now() + this.runtimeConfig.operations.checkpointTimeoutMs,
+    );
     const wasRunning = await quiesceDevServer(
       sandbox,
       deadline?.remainingMs(

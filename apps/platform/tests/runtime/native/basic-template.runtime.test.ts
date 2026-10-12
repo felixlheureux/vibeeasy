@@ -29,6 +29,7 @@ it("starts exact immutable Basic offline through the managed Vite role without D
         versionId: BASIC_VERSION_ID,
         sourceRef: BASIC_SOURCE_REF,
         bootstrapAllowed: true,
+        continuityBootstrapAllowed: true,
       },
     };
     let result: Awaited<ReturnType<typeof manager.ensure>>;

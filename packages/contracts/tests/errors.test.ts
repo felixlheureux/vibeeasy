@@ -13,6 +13,19 @@ import {
 } from "../src/index.js";
 
 describe("public error registry and schemas", () => {
+  it("distinguishes uncertain Working continuity from an already durable save", () => {
+    expect(errors["workspace.source_continuity_unknown"]).toMatchObject({
+      status: 409,
+      retry: "inspect_first",
+      reporting: "expected",
+    });
+    expect(errors["workspace.source_continuity_unknown"].detail).toContain(
+      "Previously saved checkpoints have not been changed",
+    );
+    expect(errors["workspace.checkpoint_completion_unknown"].detail).toContain(
+      "checkpoint is durable",
+    );
+  });
   it("separates browser verification, absent session and HTTP preview recovery", () => {
     expect(errors["browser.unavailable"]).toMatchObject({
       status: 503,

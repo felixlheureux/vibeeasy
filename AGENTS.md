@@ -310,7 +310,7 @@ start generated application dev server if required
 
 Physical Sandbox compute is disposable. Uncheckpointed changes are intentionally ephemeral. `workspace.checkpoint` is the durable development boundary and persists exact local Git source through DirectoryBackup/R2.
 
-Operations requiring source must recover a cold/recreated runtime transparently. Do not force callers to manually call `ensure` before normal read/write/edit/exec/checkpoint operations unless the public contract explicitly requires it.
+Operations requiring source must recover a cold/recreated runtime transparently when source continuity is verified. Missing legacy evidence or possible loss of newer uncovered work requires inspection before hydration or checkpoint promotion. Do not force callers to manually call `ensure` before normal read/write/edit/exec/checkpoint operations unless the public contract explicitly requires it.
 
 Observation-only operations should not wake compute when they can truthfully inspect state without doing so.
 

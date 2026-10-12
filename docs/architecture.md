@@ -442,6 +442,39 @@ Tool descriptions/annotations are guidance, not enforcement. Application service
 
 ## Project source and development workspace
 
+Checkpoint promotion requires Working source continuity as well as archive integrity.
+The native Project Sandbox owner retains one bounded durable record of physical
+generation, potential-writer activity and exact verified ready checkpoint coverage.
+Replacement with uncovered activity, recovery/destruction risk, or missing/corrupt
+legacy evidence blocks preparation and checkpointing with
+`workspace.source_continuity_unknown` before restore, capture or a new release.
+Clean cold recovery requires the exact covered archive/SHA selected by PostgreSQL;
+warm source is never replaced. Potential activity is uncertainty, not proof of lost
+bytes. Uncheckpointed edits remain ephemeral.
+After first complete preparation, an absent source directory also requires covered
+baseline admission even if compute generation is unchanged. Interrupted initial
+template staging remains recoverable under trusted new-Project provenance before
+ordinary source acknowledgement; preparation itself grants no checkpoint coverage.
+Modern no-native bookkeeping cold observations can be matched once to the exact
+current ready pair and native coverage. A proven preserved bookkeeping barrier uses
+its exact physical identity. Neither case relaxes native-writer or legacy fencing.
+
+New Project admission alone sets trusted bootstrap provenance in PostgreSQL.
+The additive migration leaves existing Projects unverified; missing native evidence
+does not authorize template bootstrap even when no checkpoint history exists.
+Native continuity records are never expired or pruned into safety. Apply the
+additive schema before rolling out the Worker, and keep uncertain legacy Projects
+fenced for operator inspection; an ordinary checkpoint cannot accept an older baseline.
+
+The checkpoint owner acknowledges coverage only after verified PostgreSQL
+finalization, for the captured native generation/activity and exact checkpoint,
+archive and SHA. Native admission/comparison rejects stale continuations.
+A lost acknowledgement is inspected by its exact receipt without repeating the
+write. Refused/missing coverage leaves uncertainty; an already-finalized pair and
+manual release intent remain durable. Ready-history replay never covers subsequent
+activity or rewinds current/desired pointers. PostgreSQL and native storage remain
+separate authorities, without a distributed transaction.
+
 Project checkpoint source truth is an immutable DirectoryBackup object in R2, with an optional D1 snapshot selected by the PostgreSQL current-checkpoint pointer. Normal IDE authorization and hydration consume authorized internal source metadata and the private backup gateway, with no repository identity or GitHub credentials. The Platform has no GitHub Project-source client, credential mediation, configuration or dependency. Deployment source verification and clean builds receive the exact Project revision through their existing narrow capabilities; the queued service reads no provider repository identity. This contract does not establish deployed production acceptance.
 
 The mutable Project checkout lives at:
@@ -481,7 +514,7 @@ Source selection happens after Project lease acquisition. A ready current checkp
 DirectoryBackup restore requires an absent target and stopped managed roles. An intact target after a lost restore response is inspected against the expected SHA rather than restored again. Template materialization uses disposable staging with no-clobber promotion. Local Git needs no remote. An initialization marker permits the exact source-paired D1 restore before publishing preparation; an arbitrary existing unprepared checkout cannot authorize a D1 reset. Successful preparation removes the marker. Active prepared source is never implicitly replaced. Checkpoint capture uses its existing Project lease and prepared local source without selecting cold recovery, so a known unfinished checkpoint does not prevent an explicit new capture from that checkout. Development uses the finalized source architecture and the clean PostgreSQL baseline after its intentional reset.
 
 
-Workspace operations that require source recover cold/recreated compute transparently rather than forcing callers to call a separate preparation primitive first.
+Workspace operations that require source recover cold/recreated compute transparently when continuity is verified, rather than forcing callers to call a separate preparation primitive first. Uncovered loss or missing legacy evidence requires inspection.
 
 `code.outline` uses a separate IDE-owned code-intelligence capability. A small HTTP bridge and pinned `typescript-language-server` 6.0.1 run inside the current Project Sandbox, with the language server selecting that checkout's installed TypeScript/tsserver explicitly. The bridge is disposable with the physical Sandbox; its process is discovered and checked on each request, so a new physical generation cannot reuse a stale session. Project source and its PostgreSQL current checkpoint remain authoritative. The bridge synchronizes the requested source generation through a TypeScript project-info response before returning bounded workspace-relative symbols.
 

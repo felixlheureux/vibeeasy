@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "source_continuity_bootstrap" boolean DEFAULT false NOT NULL;

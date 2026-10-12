@@ -240,7 +240,7 @@ export const errors = {
     cause: "required",
     title: "Checkpoint saved; workspace completion unknown",
     detail:
-      "The checkpoint is durable, but workspace coordination cleanup is unconfirmed. Inspect workspace and release state before further work; do not repeat the save blindly.",
+      "The checkpoint is durable, but Working source coverage or coordination cleanup is unconfirmed. Inspect workspace and release state before further work; do not repeat the save blindly.",
     status: 504,
     retry: "inspect_first",
     reporting: "reportable",
@@ -263,6 +263,16 @@ export const errors = {
     status: 504,
     retry: "inspect_first",
     reporting: "reportable",
+    next_action: "inspect_workspace_before_retry",
+  },
+  "workspace.source_continuity_unknown": {
+    cause: "required",
+    title: "Working source requires inspection",
+    detail:
+      "The current Working files cannot be verified as a continuation of your latest work. Previously saved checkpoints have not been changed. Ask the operator to inspect the saved source and recovery evidence before saving or releasing again; do not retry this save automatically.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
     next_action: "inspect_workspace_before_retry",
   },
   "workspace.recovery_required": {

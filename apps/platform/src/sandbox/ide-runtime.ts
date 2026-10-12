@@ -231,6 +231,31 @@ export class CloudflareWorkspaceRuntime
     recoverSource?: () => Promise<WorkspaceSource>,
   ) {
     const sandbox = this.sandbox(projectId);
+    // Warm capture must not require complete cold history: a prepared checkout
+    // can finish a new save after a staged first attempt. Only recovery needs
+    // the exact current pair, resolved before waking/quiescing.
+    if (
+      recoverSource &&
+      (await sandbox.sourceContinuityRequiresBaseline(
+        deadline?.deadlineMs ??
+          Date.now() +
+            getRuntimeConfig(this.env).operations.checkpointTimeoutMs,
+      ))
+    )
+      source = await recoverSource();
+    await sandbox.admitSourceContinuity(
+      source.template.bootstrapAllowed &&
+        source.template.continuityBootstrapAllowed === true,
+      source.checkpoint
+        ? {
+            ...source.checkpoint.record,
+            commitSha: source.checkpoint.commitSha,
+            checkpointId: source.checkpoint.checkpointId,
+          }
+        : null,
+      deadline?.deadlineMs ??
+        Date.now() + getRuntimeConfig(this.env).operations.checkpointTimeoutMs,
+    );
     return this.workspace.prepareLocalCheckpoint(
       sandbox,
       source,
@@ -239,6 +264,44 @@ export class CloudflareWorkspaceRuntime
       this.restore(projectId),
       recoverSource,
     );
+  }
+
+  checkpointContinuityPosition(
+    projectId: string,
+    deadline?: IOperationDeadline,
+  ) {
+    return this.sandbox(projectId).checkpointContinuityPosition(
+      deadline?.deadlineMs ??
+        Date.now() + getRuntimeConfig(this.env).operations.checkpointTimeoutMs,
+    );
+  }
+
+  async coverCheckpointContinuity(
+    projectId: string,
+    position: { generation: string; activity: number },
+    checkpoint: {
+      checkpointId: string;
+      backupId: string;
+      commitSha: string;
+      archiveSha256: string;
+    },
+    deadline?: IOperationDeadline,
+  ) {
+    try {
+      return await this.sandbox(projectId).coverCheckpointContinuity(
+        position,
+        checkpoint,
+        deadline?.deadlineMs ??
+          Date.now() +
+            getRuntimeConfig(this.env).operations.checkpointTimeoutMs,
+      );
+    } catch {
+      // A lost reply never causes another coverage write or action replay.
+      return this.sandbox(projectId).inspectCheckpointCoverage(
+        position,
+        checkpoint,
+      );
+    }
   }
 
   async resumeAfterCheckpoint(

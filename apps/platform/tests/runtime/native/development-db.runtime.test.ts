@@ -48,7 +48,7 @@ describe("native supported-application D1 snapshot integration", () => {
     { databaseUsed: true, authenticated: false },
     { databaseUsed: true, authenticated: true },
   ])(
-    "manual checkpoint recovers exact saved source and optional D1 after physical retirement (DB=$databaseUsed, App=$authenticated)",
+    "blocks uncovered-loss checkpoint and verifies explicitly selected archive/D1 restoration (DB=$databaseUsed, App=$authenticated)",
     async ({ databaseUsed, authenticated }) => {
       const id = newUuidV7();
       await leasedNativeSandbox(id);
@@ -71,6 +71,7 @@ describe("native supported-application D1 snapshot integration", () => {
               ? BASIC_SOURCE_REF
               : SOURCE_ONLY_ACCEPTANCE_REF,
           bootstrapAllowed: true,
+          continuityBootstrapAllowed: true,
         },
       };
       let sourceKey: string | undefined;
@@ -182,44 +183,66 @@ describe("native supported-application D1 snapshot integration", () => {
           purpose: "owned_test_reset",
           correlationId: newUuidV7(),
         });
-        const recovered = await manager.prepareLocalCheckpoint(
-          resolve(),
-          source,
-          "recovered",
-          deadline,
-          async (sha) => {
-            expect(sha).toBe(warm.commitSha);
-            if (!databaseUsed) return;
-            const object = await env.DEVELOPMENT_DB_SNAPSHOTS.get(sqlKey);
-            if (!object || !snapshot) throw Error("owned SQL snapshot missing");
-            const staged = await snapshots.stageVerifiedSql(
+        // The operator-owned reset discarded newer source/D1. An ordinary
+        // checkpoint must refuse to promote the historical baseline. This
+        // fixture separately authorizes restoring the exact selected archive
+        // through provider ports solely to retain byte/SQL fidelity proof.
+        await expect(
+          manager.prepareLocalCheckpoint(
+            resolve(),
+            source,
+            "recovered",
+            deadline,
+          ),
+        ).rejects.toMatchObject({
+          code: "workspace.source_continuity_unknown",
+        });
+        await resolve().holdWork(nativeLeaseToken(id), deadline.deadlineMs);
+        await resolve().restoreSource(
+          captured.record,
+          warm.commitSha,
+          deadline.deadlineMs,
+        );
+        await command([
+          "pnpm",
+          "install",
+          "--prefer-offline",
+          "--frozen-lockfile",
+          "--store-dir",
+          "/pnpm/store",
+        ]);
+        if (databaseUsed) {
+          const object = await env.DEVELOPMENT_DB_SNAPSHOTS.get(sqlKey);
+          if (!object || !snapshot) throw Error("owned SQL snapshot missing");
+          const staged = await snapshots.stageVerifiedSql(
+            id,
+            object.body,
+            snapshot.sizeBytes,
+            snapshot.sha256,
+            DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes,
+            deadline,
+          );
+          try {
+            await new SandboxDevelopmentDbImporter(resolve).importVerifiedSql(
               id,
-              object.body,
-              snapshot.sizeBytes,
-              snapshot.sha256,
-              DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes,
+              staged.path,
               deadline,
             );
-            try {
-              await new SandboxDevelopmentDbImporter(resolve).importVerifiedSql(
-                id,
-                staged.path,
-                deadline,
-              );
-            } finally {
-              await staged.cleanup();
-            }
-          },
-          async () => ({
-            ...source,
-            template: { ...source.template, bootstrapAllowed: false },
-            checkpoint: { record: captured.record, commitSha: warm.commitSha },
-          }),
-        );
-        expect(recovered).toEqual({
-          commitSha: warm.commitSha,
-          databaseUsed,
-          wasRunning: false,
+          } finally {
+            await staged.cleanup();
+          }
+        }
+        await resolve().verifySource(warm.commitSha, deadline.deadlineMs);
+        // Explicit provider restore does not erase the loss evidence or admit a save.
+        await expect(
+          manager.prepareLocalCheckpoint(
+            resolve(),
+            source,
+            "recovered",
+            deadline,
+          ),
+        ).rejects.toMatchObject({
+          code: "workspace.source_continuity_unknown",
         });
         expect(
           (await command(["cat", `${PROJECT_DIR}/retained.txt`])).stdout,
@@ -395,6 +418,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
       versionId: SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
       sourceRef: SOURCE_ONLY_ACCEPTANCE_REF,
       bootstrapAllowed: true,
+      continuityBootstrapAllowed: true,
     },
   };
   const config = {

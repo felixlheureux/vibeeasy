@@ -108,6 +108,12 @@ function normalizePath(p: string): string {
 export class FixtureWorkspaceRuntime
   implements WorkspaceRuntime, WorkspaceSourceRuntime
 {
+  async checkpointContinuityPosition() {
+    return { generation: "019b0000-0000-7000-8000-000000000000", activity: 0 };
+  }
+  async coverCheckpointContinuity() {
+    return true;
+  }
   private files = new Map<string, Uint8Array>();
   private preparedCheckpoint: {
     message?: string;

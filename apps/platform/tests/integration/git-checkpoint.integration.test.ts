@@ -65,6 +65,11 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     verify: vi.fn(async () => {}),
   };
   const runtime = {
+    checkpointContinuityPosition: vi.fn(async () => ({
+      generation: crypto.randomUUID(),
+      activity: 1,
+    })),
+    coverCheckpointContinuity: vi.fn(async () => true),
     prepareLocalCheckpoint: vi.fn(
       async (
         _project: string,
@@ -945,7 +950,9 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
         reason: "automatic",
         retireAfterVerified: retire,
       }),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    ).rejects.toMatchObject({
+      code: "workspace.checkpoint_completion_unknown",
+    });
     const pointer = await current();
     expect(pointer).not.toBeNull();
     expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
@@ -1583,6 +1590,53 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     await expect(replay(intent)).resolves.toMatchObject({ commit_sha: sha });
     expect(await rows()).toHaveLength(1);
     expect(runtime.resumeAfterCheckpoint).toHaveBeenCalledOnce();
+  });
+
+  it("blocks uncertain continuity before capture, pairing or a manual release", async () => {
+    await checkpoint();
+    const pointer = await current();
+    const desiredRelease = await desired();
+    const history = await rows();
+    runtime.captureSource.mockClear();
+    snapshots.create.mockClear();
+    runtime.prepareLocalCheckpoint.mockRejectedValueOnce(
+      new VibeEasyError("workspace.source_continuity_unknown", {
+        cause: new Error("newer Working B may be missing; saved A retained"),
+      }),
+    );
+    await expect(checkpoint()).rejects.toMatchObject({
+      code: "workspace.source_continuity_unknown",
+    });
+    expect(await current()).toBe(pointer);
+    expect(await desired()).toBe(desiredRelease);
+    expect(await rows()).toEqual(history);
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(snapshots.create).not.toHaveBeenCalled();
+  });
+
+  it("retains a finalized save when coverage is refused and replay never covers newer activity", async () => {
+    const intentId = newUuidV7();
+    runtime.coverCheckpointContinuity.mockResolvedValueOnce(false);
+    const service = releaseService();
+    await expect(
+      service.checkpoint({ projectId, intentId, reason: "manual" }),
+    ).rejects.toMatchObject({
+      code: "workspace.checkpoint_completion_unknown",
+    });
+    const saved = await current();
+    const release = await desired();
+    expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    expect(saved).toBeTruthy();
+    expect(release).toBeTruthy();
+    const coverageCalls = runtime.coverCheckpointContinuity.mock.calls.length;
+    await expect(
+      service.checkpoint({ projectId, intentId, reason: "manual" }),
+    ).resolves.toMatchObject({ commit_sha: sha });
+    expect(await current()).toBe(saved);
+    expect(await desired()).toBe(release);
+    expect(runtime.coverCheckpointContinuity).toHaveBeenCalledTimes(
+      coverageCalls,
+    );
   });
 
   it("allows empty initialization only when no checkpoint metadata exists", async () => {

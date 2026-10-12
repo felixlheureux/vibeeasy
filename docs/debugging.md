@@ -117,3 +117,16 @@ This follows [Google SRE effective troubleshooting](https://sre.google/sre-book/
 For `workspace.recovery_required`, stop ordinary ensure/read/write/exec/checkpoint replay. For a local reproduction, an authorized operator uses existing local Explorer/DO inspection to read `lease-queue`, `admitted-effects`, `source-recovery` and native `last-destruction`, or the private non-waking `inspectSourceRecovery`/`inspectDestruction` RPCs. Correlate exact owner token/epoch, recovery identity, source generation and physical generation. These internal identities must not enter public errors. Hosted inspection uses the existing authorized operator diagnostics/provider tooling for available metadata and archives; no public RPC endpoint is added. If hosted DO state cannot be inspected through authorized tooling, leave it fenced rather than inventing a repair command. Do not use a source read that hydrates compute, empty the ledger, expire receipts, or checkpoint unknown writers to regain availability. Inspect retained archive/metadata read-only first; if safety cannot be proved, leave the fence and files intact.
 
 Current automatic resumption is limited to modern owners with proven zero native receiver admission and authoritative effect settlement. Native participation, including completed arbitrary commands, requires inspection because detached writers are not excluded by process-group supervision. The non-destructive barrier observes cold state without claiming disk preservation; its continuity risk persists for checkpoint validation. An explicit operator reset needs separate authority for the exact owned Project and loss risk, preserves prior recovery evidence and records attributed `potentially_lost` destruction with sticky continuity risk; subsequent retirement cannot erase missing/legacy or loss-risk evidence. Reset alone does not settle provider effects or authorize clearing coordinator state. There is no public reset endpoint, automatic checkpoint, or claim that uncheckpointed bytes survive external/provider loss.
+
+For `workspace.source_continuity_unknown`, inspect the private non-waking
+`source-continuity` record alongside recovery/destruction evidence and PostgreSQL's
+exact current source/D1 pair. Its coverage identifies one verified ready checkpoint,
+archive/SHA, runtime generation and captured potential-writer position; it is not
+source history or proof that uncovered bytes were lost. Preserve sticky risk and the
+exact-baseline requirement even if another operation already woke replacement
+compute. Missing/corrupt records do not authorize bootstrap. Do not edit this record
+or ordinary-checkpoint an older baseline to clear uncertainty. A separately
+attributed operator decision remains necessary. For
+`workspace.checkpoint_completion_unknown`, the checkpoint is already durable;
+coverage/retirement/coordination uncertainty does not undo the saved pair or release
+intent. Inspect exact persisted truth without replaying the save.

@@ -29,6 +29,7 @@ it("starts exact immutable Website offline through the managed Astro role withou
         versionId: WEBSITE_VERSION_ID,
         sourceRef: WEBSITE_SOURCE_REF,
         bootstrapAllowed: true,
+        continuityBootstrapAllowed: true,
       },
     };
     let result: Awaited<ReturnType<typeof manager.ensure>>;

@@ -119,7 +119,13 @@ export class DevelopmentCheckpointService {
             cause: new Error("checkpoint_reason_mismatch"),
           });
         lease.recordFinalizedCheckpoint?.();
-        await input.retireAfterVerified?.();
+        try {
+          await input.retireAfterVerified?.();
+        } catch (cause) {
+          throw new VibeEasyError("workspace.checkpoint_completion_unknown", {
+            cause,
+          });
+        }
         const deployment =
           input.reason === "manual"
             ? await this.releaseResult(projectId, existing.checkpoint.id)
@@ -323,6 +329,11 @@ export class DevelopmentCheckpointService {
         deadline.ensureHeadroom();
         if (snapshotId !== null)
           await requireSnapshots().verify(projectId, snapshotId, deadline);
+        const continuity =
+          await checkpointSource.runtime.checkpointContinuityPosition(
+            projectId,
+            deadline,
+          );
         try {
           deadline.ensureHeadroom();
           await lease.effect(
@@ -332,6 +343,28 @@ export class DevelopmentCheckpointService {
           );
           finalized = true;
           lease.recordFinalizedCheckpoint?.();
+          // This exact ready pair is saved even if coverage/cleanup is uncertain.
+          // No ready-history replay can acknowledge newer runtime activity.
+          try {
+            if (
+              !(await checkpointSource.runtime.coverCheckpointContinuity(
+                projectId,
+                continuity,
+                {
+                  checkpointId: staged.id,
+                  backupId: captured.record.id,
+                  commitSha: prepared.commitSha,
+                  archiveSha256: captured.record.sha256,
+                },
+                deadline,
+              ))
+            )
+              throw new Error("checkpoint_coverage_unconfirmed");
+          } catch (cause) {
+            throw new VibeEasyError("workspace.checkpoint_completion_unknown", {
+              cause,
+            });
+          }
           const deployment =
             input.reason === "manual"
               ? await this.releaseResult(projectId, staged.id)
@@ -342,11 +375,18 @@ export class DevelopmentCheckpointService {
             branch: source.branch,
           };
         } catch (error) {
-          throw error instanceof VibeEasyError
-            ? error
-            : new VibeEasyError("workspace.outcome_unknown", {
-                cause: error,
-              });
+          throw finalized
+            ? error instanceof VibeEasyError &&
+              error.code === "workspace.checkpoint_completion_unknown"
+              ? error
+              : new VibeEasyError("workspace.checkpoint_completion_unknown", {
+                  cause: error,
+                })
+            : error instanceof VibeEasyError
+              ? error
+              : new VibeEasyError("workspace.outcome_unknown", {
+                  cause: error,
+                });
         }
       } catch (error) {
         failure = error;
@@ -355,13 +395,25 @@ export class DevelopmentCheckpointService {
       if (
         failure instanceof VibeEasyError &&
         (failure.code === "workspace.outcome_unknown" ||
+          failure.code === "workspace.source_continuity_unknown" ||
+          failure.code === "workspace.checkpoint_completion_unknown" ||
           failure.code === "execution.outcome_unknown")
       )
         throw failure;
       // Retirement runs only after verified finalization, while controlled writers
       // remain quiesced and the original Project lease still excludes IDE work.
-      const retired =
-        !failure && finalized && (await input.retireAfterVerified?.());
+      let retired = false;
+      if (!failure && finalized) {
+        try {
+          retired = !!(await input.retireAfterVerified?.());
+        } catch (cause) {
+          // An uncertain retirement may still own compute: keep quiescence and
+          // report the exact save as durable, without restarting or replaying it.
+          throw new VibeEasyError("workspace.checkpoint_completion_unknown", {
+            cause,
+          });
+        }
+      }
       try {
         if (!retired)
           await this.runtime.resumeAfterCheckpoint(

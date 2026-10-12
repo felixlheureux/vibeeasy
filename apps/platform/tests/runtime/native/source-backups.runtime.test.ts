@@ -145,6 +145,43 @@ async function command(
   return result;
 }
 
+// Narrow native coverage-port proof; actual PostgreSQL finalization is covered
+// by checkpoint integration. This is not a fabricated public save response.
+async function coverNativeCapture(
+  stub: Stub,
+  capture: Awaited<ReturnType<Stub["backupSource"]>>,
+) {
+  const position = await stub.checkpointContinuityPosition(Date.now() + 10_000);
+  const checkpointId = crypto.randomUUID();
+  expect(
+    await stub.coverCheckpointContinuity(
+      position,
+      {
+        checkpointId,
+        backupId: capture.record.id,
+        commitSha: capture.commit_sha,
+        archiveSha256: capture.record.sha256,
+      },
+      Date.now() + 10_000,
+    ),
+  ).toBe(true);
+  return checkpointId;
+}
+async function loseFixtureCompute(stub: Stub) {
+  const hold = await runInDurableObject(
+    rawNativeSandbox(stub),
+    async (_instance, state) =>
+      state.storage.get<{ token: string }>("active-work"),
+  );
+  if (hold) expect(await stub.releaseWork(hold.token)).toBe(true);
+  await runInDurableObject(rawNativeSandbox(stub), async (_instance, state) => {
+    if (!state.container) throw Error("Missing owned container");
+    // Exact owned instance loss, distinct from an attributed operator reset
+    // whose intentionally sticky loss-risk receipt must remain blocking.
+    await state.container.destroy();
+  });
+}
+
 describe("DirectoryBackup with real native compute and R2 gateway", () => {
   it("retains cancelled fixture ownership until its callback and cleanup settle", async () => {
     const cancellation = new AbortController();
@@ -300,10 +337,8 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
               "HEAD",
             ]),
           ).toMatchObject({ stdout: "2\n" });
-          await stub.destroyCompute({
-            purpose: "owned_test_reset",
-            correlationId: crypto.randomUUID(),
-          });
+          const checkpointId = await coverNativeCapture(stub, first);
+          await loseFixtureCompute(stub);
           const fresh = currentNativeSandbox(id);
           await fresh.ensureCompute();
           await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
@@ -330,7 +365,11 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
               sourceRef: BASIC_SOURCE_REF,
               bootstrapAllowed: false,
             },
-            checkpoint: { record: first.record, commitSha: first.commit_sha },
+            checkpoint: {
+              record: first.record,
+              commitSha: first.commit_sha,
+              checkpointId,
+            },
           };
           await new WorkspaceManager().prepare(internal, source, {
             deadline: new OperationDeadline(30_000),
@@ -491,11 +530,9 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
             stub.releaseWork(nativeLeaseToken(id)),
           ),
         ).toBe(true);
+        const checkpointId = await coverNativeCapture(stub, capture);
         await nativePhase("replacement physical destroy", () =>
-          stub.destroyCompute({
-            purpose: "owned_test_reset",
-            correlationId: crypto.randomUUID(),
-          }),
+          loseFixtureCompute(stub),
         );
         await inspectRecycle("after physical destroy");
         expect(
@@ -566,6 +603,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
             checkpoint: {
               record: capture.record,
               commitSha: capture.commit_sha,
+              checkpointId,
             },
           },
           { deadline: new OperationDeadline(30_000) },
@@ -1182,6 +1220,7 @@ describe("immutable template bootstrap with real native Git", () => {
       versionId: BASIC_VERSION_ID,
       sourceRef: BASIC_SOURCE_REF,
       bootstrapAllowed: true,
+      continuityBootstrapAllowed: true,
     },
   };
   function fresh(work: (stub: Stub) => Promise<void>) {
@@ -1643,3 +1682,191 @@ describe("immutable template bootstrap with real native Git", () => {
       });
     }));
 });
+
+for (const savedB of [false, true]) {
+  it(
+    `checkpoint continuity ${savedB ? "recovers verified saved B" : "blocks older A after unsaved B loss"} with actual source and R2 bytes`,
+    async () =>
+      owned(async (stub, id) => {
+        const captures: Awaited<ReturnType<Stub["backupSource"]>>[] = [];
+        try {
+          await command(stub, [
+            "sh",
+            "-c",
+            "printf A > /workspace/project/tracked; printf delete-me > /workspace/project/deleted",
+          ]);
+          const a = await stub.backupSource(
+            crypto.randomUUID(),
+            Date.now() + 30_000,
+          );
+          captures.push(a);
+          await coverNativeCapture(stub, a);
+          await command(stub, [
+            "sh",
+            "-c",
+            "printf B > /workspace/project/tracked; printf added-B > /workspace/project/added; rm /workspace/project/deleted",
+          ]);
+          const selected = savedB
+            ? await stub.backupSource(crypto.randomUUID(), Date.now() + 30_000)
+            : a;
+          let checkpointId: string | undefined;
+          if (savedB) {
+            captures.push(selected);
+            expect(selected.commit_sha).not.toBe(a.commit_sha);
+            expect(selected.record.sha256).not.toBe(a.record.sha256);
+            expect(
+              await new SourceBackupStore(
+                env.DEVELOPMENT_SOURCE_BACKUPS,
+              ).verify(selected.record, new OperationDeadline(10_000)),
+            ).toBe(true);
+            checkpointId = await coverNativeCapture(stub, selected);
+          }
+          await loseFixtureCompute(stub);
+          await evictDurableObject(rawNativeSandbox(stub));
+          const fresh = currentNativeSandbox(id);
+          const source = {
+            branch: "vibeeasy/dev",
+            databaseEnabled: false,
+            accountsEnabled: false,
+            template: {
+              versionId: BASIC_VERSION_ID,
+              sourceRef: BASIC_SOURCE_REF,
+              bootstrapAllowed: false,
+            },
+            checkpoint: {
+              record: selected.record,
+              commitSha: selected.commit_sha,
+              checkpointId,
+            },
+          };
+          const manager = new WorkspaceManager();
+          if (!savedB) {
+            const recover = vi.fn(async () => source);
+            await expect(
+              manager.prepareLocalCheckpoint(
+                fresh,
+                source,
+                undefined,
+                new OperationDeadline(30_000),
+                undefined,
+                recover,
+              ),
+            ).rejects.toMatchObject({
+              code: "workspace.source_continuity_unknown",
+            });
+            expect(recover).not.toHaveBeenCalled();
+            expect(await fresh.inspectCompute()).toEqual({ status: "cold" });
+          } else {
+            await fresh.admitSourceContinuity(
+              false,
+              {
+                ...selected.record,
+                commitSha: selected.commit_sha,
+                checkpointId,
+              },
+              Date.now() + 10_000,
+            );
+            await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
+            await manager.prepare(fresh, source, {
+              deadline: new OperationDeadline(30_000),
+            });
+            const read = (path: string) =>
+              fresh.readSource(
+                `/workspace/project/${path}`,
+                1024,
+                Date.now() + 10_000,
+              );
+            expect(
+              new TextDecoder().decode(
+                (await read("tracked")) ?? new Uint8Array(),
+              ),
+            ).toBe("B");
+            expect(
+              new TextDecoder().decode(
+                (await read("added")) ?? new Uint8Array(),
+              ),
+            ).toBe("added-B");
+            expect(await read("deleted")).toBeNull();
+            await fresh.verifySource(selected.commit_sha, Date.now() + 10_000);
+            const b = await fresh.backupSource(
+              crypto.randomUUID(),
+              Date.now() + 30_000,
+            );
+            captures.push(b);
+            expect(b.commit_sha).toBe(selected.commit_sha);
+            expect(
+              await new SourceBackupStore(
+                env.DEVELOPMENT_SOURCE_BACKUPS,
+              ).verify(b.record, new OperationDeadline(10_000)),
+            ).toBe(true);
+          }
+        } finally {
+          for (const capture of captures)
+            await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+              `${SOURCE_BACKUP_STORAGE.prefix}${capture.record.id}.tar.zst`,
+            );
+        }
+      }),
+    60_000,
+  );
+}
+
+it(
+  "checkpoint continuity refuses same-generation root loss without restoring an older archive",
+  async () =>
+    owned(async (stub) => {
+      await command(stub, [
+        "sh",
+        "-c",
+        "printf A > /workspace/project/tracked",
+      ]);
+      const saved = await stub.backupSource(
+        crypto.randomUUID(),
+        Date.now() + 30_000,
+      );
+      try {
+        const checkpointId = await coverNativeCapture(stub, saved);
+        const generation = await stub.inspectGeneration(Date.now() + 10_000);
+        await command(stub, [
+          "sh",
+          "-c",
+          "printf B > /workspace/project/tracked; rm -rf /workspace/project /workspace/.vibeeasy-prepared.json",
+        ]);
+        expect(await stub.inspectGeneration(Date.now() + 10_000)).toBe(
+          generation,
+        );
+        await expect(
+          new WorkspaceManager().prepare(
+            stub,
+            {
+              branch: "vibeeasy/dev",
+              databaseEnabled: false,
+              accountsEnabled: false,
+              template: {
+                versionId: BASIC_VERSION_ID,
+                sourceRef: BASIC_SOURCE_REF,
+                bootstrapAllowed: false,
+              },
+              checkpoint: {
+                checkpointId,
+                record: saved.record,
+                commitSha: saved.commit_sha,
+              },
+            },
+            { deadline: new OperationDeadline(30_000) },
+          ),
+        ).rejects.toMatchObject({
+          code: "workspace.source_continuity_unknown",
+        });
+        expect(await stub.exists("/workspace/project")).toEqual({
+          exists: false,
+        });
+        expect(await stub.inspectCompute()).toEqual({ status: "available" });
+      } finally {
+        await env.DEVELOPMENT_SOURCE_BACKUPS.delete(
+          `${SOURCE_BACKUP_STORAGE.prefix}${saved.record.id}.tar.zst`,
+        );
+      }
+    }),
+  60_000,
+);

@@ -700,6 +700,28 @@ describe("MCP domain adapters", () => {
         // Both protocol generations consume the canonical error catalog; no
         // provider/session details become model text or structured results.
         for (const code of [
+          "workspace.source_continuity_unknown",
+          "workspace.checkpoint_completion_unknown",
+        ] as const) {
+          const error = new VibeEasyError(code, {
+            cause: new Error("private-source-generation-token"),
+          });
+          ide.checkpoint.mockRejectedValueOnce(error);
+          const failed = await request("tools/call", {
+            name: "workspace.checkpoint",
+            arguments: { project_id: observationProjectId },
+          });
+          expect(failed.isError).toBe(true);
+          const text = String(failed.content?.[0]?.text);
+          expect(JSON.parse(text)).toMatchObject({
+            code,
+            retry: "inspect_first",
+            detail: error.definition.detail,
+          });
+          expect(text).not.toContain("private-source-generation-token");
+          expect(failed.structuredContent).toBeUndefined();
+        }
+        for (const code of [
           "browser.unavailable",
           "browser.session_not_found",
           "preview.unavailable",

@@ -32,6 +32,10 @@ export const projects = pgTable(
     }).default("not_started"),
     databaseEnabled: boolean("database_enabled").notNull(),
     accountsEnabled: boolean("accounts_enabled").notNull().default(false),
+    /** Only new admissions may initialize missing native continuity evidence. */
+    sourceContinuityBootstrap: boolean("source_continuity_bootstrap")
+      .notNull()
+      .default(false),
     databaseEnabledAt: timestamp("database_enabled_at", { withTimezone: true }),
     templateVersionId: uuid("template_version_id")
       .notNull()

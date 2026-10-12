@@ -70,6 +70,12 @@ import {
   SourceBackupReceipts,
   SourceCaptureRejected,
 } from "./source-backups.js";
+import {
+  type CheckpointCoverage,
+  type ContinuityPosition,
+  continuityUnknown,
+  SourceContinuity,
+} from "./source-continuity.js";
 
 export type ComputeDestruction = {
   purpose:
@@ -112,12 +118,14 @@ export class ProjectSandbox extends DurableObject<Env> {
   private retirementUncertain = false;
   private sourceBackupsValue: DirectoryBackup | null = null;
   private readonly sourceBackupReceipts: SourceBackupReceipts;
+  private readonly sourceContinuity: SourceContinuity;
   private readonly settledSourceFailures = new WeakSet<object>();
   private readonly unknownSourceHelpers = new WeakSet<NativeAdmission>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sourceBackupReceipts = new SourceBackupReceipts(ctx.storage);
+    this.sourceContinuity = new SourceContinuity(ctx.storage);
     // A waiting monitor disables native inactivity shutdown. Reinitialization
     // changes runtime policy, never prepared Project files.
     if (ctx.container)
@@ -216,6 +224,13 @@ export class ProjectSandbox extends DurableObject<Env> {
       return result;
     } catch (error) {
       failed = true;
+      // A continuity denial is an admitted observation, not an unknown writer.
+      // Its sticky owner evidence already fences unsafe source promotion.
+      if (
+        error instanceof VibeEasyError &&
+        error.code === "workspace.source_continuity_unknown"
+      )
+        preserveSource = true;
       // Retirement owns a persistent inspect-first fence. Storage/RPC failure
       // cannot authorize lease-recovery to issue a second destructive action.
       if (operation === "retireIdleCompute") preserveSource = true;
@@ -416,13 +431,130 @@ export class ProjectSandbox extends DurableObject<Env> {
   /** Exact validation for lost-restore response recovery; never writes or removes source. */
   async verifySource(expectedSha: string, deadlineMs: number): Promise<void> {
     this.requireOperation();
-    if (!this.container.running) throw new Error("Source compute is cold");
+    if (!this.container.running) throw continuityUnknown("source_compute_cold");
     await this.localSource(deadlineMs).verify(expectedSha);
   }
 
   /** Passive durable inspection remains available after RPC loss or compute destruction. */
   inspectSourceBackup(operationId: string) {
     return this.sourceBackupReceipts.inspect(operationId);
+  }
+
+  /** Before any hydration or checkpoint preparation; observation never wakes compute. */
+  async sourceContinuityRequiresBaseline(deadlineMs: number): Promise<boolean> {
+    this.requireOperation();
+    const projectId = this.ctx.id.name;
+    if (!projectId) throw new Error("Project identity is missing");
+    const generation = this.container.running
+      ? await this.inspectGeneration(deadlineMs)
+      : null;
+    const recovery =
+      await this.env.PROJECT_COORDINATOR.getByName(
+        projectId,
+      ).inspectSourceRecovery();
+    const coldRecoveryId =
+      recovery?.status === "cold" &&
+      recovery.reason === "bookkeeping_only" &&
+      recovery.owner?.nativeEffects === false
+        ? recovery.id
+        : undefined;
+    if (
+      await this.sourceContinuity.requiresBaseline(generation, coldRecoveryId)
+    )
+      return true;
+    try {
+      await withNativeDeadline(deadlineMs, (signal) =>
+        nativeFiles(this.container).lstat(PROJECT_DIR, { signal }),
+      );
+      return false;
+    } catch (error) {
+      if (missingFile(error)) return true;
+      throw continuityUnknown("source_directory_observation_unknown");
+    }
+  }
+
+  /** Before any hydration or checkpoint preparation; observation never wakes compute. */
+  async admitSourceContinuity(
+    bootstrap: boolean,
+    baseline: {
+      id: string;
+      sha256: string;
+      commitSha: string;
+      checkpointId: string | undefined;
+    } | null,
+    deadlineMs: number,
+    sourceAbsent = false,
+  ): Promise<void> {
+    this.requireOperation();
+    const projectId = this.ctx.id.name;
+    if (!projectId) throw new Error("Project identity is missing");
+    const recovery =
+      await this.env.PROJECT_COORDINATOR.getByName(
+        projectId,
+      ).inspectSourceRecovery();
+    const destruction = await this.inspectDestruction();
+    const coveredColdRecovery =
+      recovery?.continuityRisk === true &&
+      recovery.status === "cold" &&
+      recovery.reason === "bookkeeping_only" &&
+      recovery.owner?.nativeEffects === false;
+    const generation = this.container.running
+      ? await this.inspectGeneration(deadlineMs)
+      : null;
+    const preservedBookkeeping =
+      recovery?.continuityRisk === true &&
+      recovery.status === "preserved" &&
+      recovery.reason === "bookkeeping_only" &&
+      recovery.owner?.nativeEffects === false &&
+      generation !== null &&
+      recovery.runtimeGeneration === generation;
+    await this.sourceContinuity.admit(
+      generation,
+      bootstrap,
+      baseline,
+      (recovery !== null &&
+        recovery.continuityRisk !== false &&
+        !coveredColdRecovery &&
+        !preservedBookkeeping) ||
+        (destruction !== null && destruction.continuityRisk !== false),
+      coveredColdRecovery ? recovery.id : undefined,
+      sourceAbsent,
+    );
+  }
+
+  async checkpointContinuityPosition(
+    deadlineMs: number,
+  ): Promise<ContinuityPosition> {
+    this.requireOperation();
+    const generation = await this.inspectGeneration(deadlineMs);
+    if (!generation) throw continuityUnknown("checkpoint_compute_cold");
+    return this.sourceContinuity.position(generation);
+  }
+
+  async establishSourceContinuity(deadlineMs: number): Promise<void> {
+    this.requireOperation();
+    const generation = await this.inspectGeneration(deadlineMs);
+    if (!generation) throw continuityUnknown("prepared_source_compute_cold");
+    await this.sourceContinuity.establish(generation);
+  }
+
+  async coverCheckpointContinuity(
+    position: ContinuityPosition,
+    checkpoint: CheckpointCoverage,
+    deadlineMs: number,
+  ): Promise<boolean> {
+    this.requireOperation();
+    if ((await this.inspectGeneration(deadlineMs)) !== position.generation)
+      return false;
+    return this.sourceContinuity.cover(position, checkpoint);
+  }
+
+  /** Exact read-only receipt for a lost coverage response. */
+  inspectCheckpointCoverage(
+    position: ContinuityPosition,
+    checkpoint: CheckpointCoverage,
+  ) {
+    return this.sourceContinuity.covered(position, checkpoint);
   }
 
   private async forwardPort(
@@ -525,6 +657,7 @@ export class ProjectSandbox extends DurableObject<Env> {
         const projectId = this.ctx.id.name;
         if (!projectId) throw new Error("Project identity is missing");
         await markProjectMutableActivity(this.env, projectId);
+        await this.sourceContinuity.dirty();
       }
       const response = await this.forwardPort(request, DEV_SERVER_PORT);
       if (response.webSocket) {
@@ -616,7 +749,9 @@ export class ProjectSandbox extends DurableObject<Env> {
     this.requireOperation();
     if (this.destroying)
       throw new Error("ProjectSandbox destruction is in progress");
+    let observeGeneration = false;
     if (this.setup === null || (!this.container.running && this.initialized)) {
+      observeGeneration = true;
       this.initialized = false;
       const generation = ++this.generation;
       this.setup = this.startAndConfigure(generation, deadlineMs).catch(
@@ -631,6 +766,14 @@ export class ProjectSandbox extends DurableObject<Env> {
       );
     }
     await this.setup;
+    // Retain replacement evidence before any subsequent source I/O can hide it.
+    const continuity = observeGeneration
+      ? await this.ctx.storage.get("source-continuity")
+      : undefined;
+    if (continuity !== undefined)
+      await this.sourceContinuity.observe(
+        await this.physicalGeneration(deadlineMs),
+      );
     return { status: "available" };
   }
 
@@ -675,6 +818,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       this.ensureCompute(input.deadlineMs),
     );
     if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
+    await this.sourceContinuity.dirty();
     const cleanupMs = Math.min(
       GROUP_CLEANUP_MS,
       Math.floor((input.deadlineMs - Date.now()) / 4),
@@ -731,6 +875,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (content.byteLength > MAX_FILE_BYTES)
       throw new TypeError("Source file bound exceeded");
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    await this.sourceContinuity.dirty();
     await pinnedSource(
       this.container,
       "write",
@@ -950,6 +1095,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     await withNativeDeadline(input.deadlineMs, () =>
       this.ensureCompute(input.deadlineMs),
     );
+    await this.sourceContinuity.dirty();
     const generation = await this.physicalGeneration(input.deadlineMs);
     const value = await supervisedJson(
       this.container,

@@ -202,10 +202,17 @@ async function createTestServices(options?: {
       commit_sha: "a".repeat(40),
     })),
     inspectSourceCapture: async () => null,
+    checkpointContinuityPosition: async () => ({
+      generation: crypto.randomUUID(),
+      activity: 1,
+    }),
+    coverCheckpointContinuity: async () => true,
     verifySource: async () => {},
     restoreSource: async () => {},
   };
   const mockSandbox = {
+    admitSourceContinuity: vi.fn(async () => {}),
+    sourceContinuityRequiresBaseline: vi.fn(async () => true),
     readSource: vi.fn(async () => new TextEncoder().encode("hello")),
     writeSource: vi.fn(async () => {}),
     runCommand: vi.fn(async ({ argv }: { argv: string[] }) => ({
@@ -517,7 +524,8 @@ describe("sandbox hydration semantics", () => {
             template: {
               versionId: APP_VERSION_ID,
               sourceRef: APP_SOURCE_REF,
-              bootstrapAllowed: false,
+              bootstrapAllowed: true,
+              continuityBootstrapAllowed: false,
             },
             branch: "vibeeasy/dev",
           }),
@@ -534,6 +542,7 @@ describe("sandbox hydration semantics", () => {
               versionId: APP_VERSION_ID,
               sourceRef: APP_SOURCE_REF,
               bootstrapAllowed: true,
+              continuityBootstrapAllowed: false,
             },
             branch: "vibeeasy/dev",
           }),

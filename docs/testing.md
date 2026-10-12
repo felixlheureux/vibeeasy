@@ -1897,3 +1897,23 @@ completion-handshake tests alone do not certify source-preserving recovery.
 
 
 Focused native recovery proof uses the existing `project-sandbox.runtime.test.ts` foundation file: synthetic committed A, newer tracked/added/deleted B and actual local SQLite sentinel, exact Git/status/hash equality across bookkeeping recovery, then blocked expired native write and DO recreation. Existing native DB lease/stale-caller fixtures retain delayed RPC, admitted process, real PostgreSQL finalization and cleanup assertions. Completed native execution now proves non-destructive blocked recovery rather than automatic physical recycle. This is offline local Container evidence; Task 416 owns integrated R2/development-cloud source-to-release proof.
+
+## Checkpoint continuity proof
+
+The existing coordinator runtime file exercises the bounded continuity ledger with
+real Durable Object transactions and eviction, including sticky uncertainty,
+missing/corrupt legacy records, exact archive selection and stale coverage. The
+source-backup native file uses actual Git/files and DirectoryBackup/R2 to compare
+tracked edits, additions and deletion across covered cold recovery, and to prove
+uncovered loss blocks save preparation without waking compute. Its owned provider
+loss helper releases the exact work hold before destroying the fixture instance;
+this is distinct from an attributed operator reset that retains sticky loss risk.
+
+The native PostgreSQL lane also discovers `checkpoint-continuity.runtime.test.ts`.
+It uses real checkpoint services/ledger, native Working D1 export/import and local
+R2 to commit tracked A, save B, recover exact B files plus the B sentinel, then block lost C without
+a new pair/release. Ordinary provider ports remain production implementations;
+fixtures own exact database rows, archive objects, holds, alarms and compute cleanup.
+REST and modern/legacy MCP regressions check the shared inspect-first errors and
+private-evidence exclusion. This is local evidence; Task 416 owns deployed source
+to release acceptance and historical read-only inspection.

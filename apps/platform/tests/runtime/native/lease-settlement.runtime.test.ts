@@ -111,6 +111,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     });
     await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
       const owned = getProjectSandbox(env, id);
+      await owned.admitSourceContinuity(true, null, Date.now() + 10_000);
       await owned.ensureCompute();
       await owned.mkdir("/workspace/project");
       await writeWorkspaceFile(
@@ -362,6 +363,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
               versionId: "fixture-version",
               sourceRef: "fixture-source",
               bootstrapAllowed: true,
+              continuityBootstrapAllowed: true,
             },
             branch: "vibeeasy/dev",
             databaseEnabled: true,

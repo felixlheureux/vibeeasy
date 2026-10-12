@@ -92,6 +92,7 @@ describe("native Project network boundary", () => {
             versionId: APP_VERSION_ID,
             sourceRef: APP_SOURCE_REF,
             bootstrapAllowed: true,
+            continuityBootstrapAllowed: true,
           },
         });
         expect(ready.status).toBe("ready");

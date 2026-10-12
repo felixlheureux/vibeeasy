@@ -74,6 +74,7 @@ function fixture(running = false) {
     },
   };
   const authority = {
+    inspectSourceRecovery: vi.fn(async () => null),
     admitEffect: vi.fn(async () => true),
     settleEffect: vi.fn(async () => true),
     durableReceiverSettled: vi.fn(async () => true),
@@ -198,6 +199,33 @@ describe("native ProjectSandbox lifecycle", () => {
     ).resolves.toEqual({ kind: "ownership_revoked" });
     expect(f.container.start).not.toHaveBeenCalled();
     expect(f.container.exec).not.toHaveBeenCalled();
+  });
+
+  it("refuses missing legacy continuity before waking and does not initialize it", async () => {
+    const f = fixture();
+    await expect(
+      f.create().admitSourceContinuity(false, null, Date.now() + 10_000),
+    ).rejects.toMatchObject({ code: "workspace.source_continuity_unknown" });
+    expect(f.container.start).not.toHaveBeenCalled();
+    expect(f.container.exec).not.toHaveBeenCalled();
+    expect(f.data.get("source-continuity")).toBeUndefined();
+  });
+
+  it("persists recovery risk before denial and never clears it by new bootstrap admission", async () => {
+    const f = fixture();
+    const sandbox = f.create();
+    await sandbox.admitSourceContinuity(true, null, Date.now() + 10_000);
+    f.authority.inspectSourceRecovery.mockResolvedValueOnce({
+      continuityRisk: true,
+    } as never);
+    await expect(
+      sandbox.admitSourceContinuity(true, null, Date.now() + 10_000),
+    ).rejects.toMatchObject({ code: "workspace.source_continuity_unknown" });
+    expect(f.data.get("source-continuity")).toMatchObject({ risk: true });
+    await expect(
+      f.create().admitSourceContinuity(true, null, Date.now() + 10_000),
+    ).rejects.toMatchObject({ code: "workspace.source_continuity_unknown" });
+    expect(f.container.start).not.toHaveBeenCalled();
   });
 
   it("retains unknown command effects even when publication is hidden inside a shell", async () => {

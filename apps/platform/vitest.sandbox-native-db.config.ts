@@ -11,7 +11,7 @@ export default defineConfig({
       "./tests/integration/support/integration-setup.ts",
     ],
     include: [
-      "tests/runtime/native/{lease-settlement,stale-caller}.runtime.test.ts",
+      "tests/runtime/native/{checkpoint-continuity,lease-settlement,stale-caller}.runtime.test.ts",
     ],
   },
 });

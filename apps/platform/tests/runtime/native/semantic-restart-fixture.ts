@@ -179,6 +179,7 @@ export async function assertSemanticRestart(stub: Stub, id: string) {
           versionId: "fixture-version",
           sourceRef: "fixture-source",
           bootstrapAllowed: true,
+          continuityBootstrapAllowed: true,
         },
         branch: "vibeeasy/dev",
         databaseEnabled: true,

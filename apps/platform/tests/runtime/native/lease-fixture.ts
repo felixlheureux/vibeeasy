@@ -22,7 +22,9 @@ export async function leasedNativeSandbox(
   id: string,
   signal?: AbortSignal,
 ): Promise<Stub> {
+  let freshFixture = false;
   if (!leases.has(id)) {
+    freshFixture = true;
     const authority = env.PROJECT_COORDINATOR.getByName(id);
     const lease = await authority.acquire(
       crypto.randomUUID(),
@@ -38,7 +40,17 @@ export async function leasedNativeSandbox(
     }, DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs);
     leases.set(id, { token: lease.token, heartbeat });
   }
-  return currentNativeSandbox(id, signal);
+  const sandbox = currentNativeSandbox(id, signal);
+  if (freshFixture) {
+    // IDs are newly owned synthetic Projects. Initialize through the admitted
+    // receiver before source/commands, as new durable Project admission permits.
+    await sandbox.admitSourceContinuity(
+      true,
+      null,
+      Date.now() + DEFAULT_RUNTIME_CONFIG.operations.defaultOperationTimeoutMs,
+    );
+  }
+  return sandbox;
 }
 export function nativeLeaseToken(id: string): string {
   const lease = leases.get(id);

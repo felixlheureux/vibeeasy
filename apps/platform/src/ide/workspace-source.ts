@@ -19,6 +19,7 @@ export class WorkspaceSourceService {
         sourceRef: schema.projectTemplateVersions.sourceRef,
         databaseEnabled: schema.projects.databaseEnabled,
         accountsEnabled: schema.projects.accountsEnabled,
+        continuityBootstrapAllowed: schema.projects.sourceContinuityBootstrap,
       })
       .from(schema.projects)
       .innerJoin(
@@ -39,6 +40,7 @@ export class WorkspaceSourceService {
         versionId: selected.versionId,
         sourceRef: selected.sourceRef,
         bootstrapAllowed: false,
+        continuityBootstrapAllowed: selected.continuityBootstrapAllowed,
       },
     };
   }
@@ -62,6 +64,7 @@ export class WorkspaceSourceService {
         cause: new Error("checkpoint_source_backup_missing_or_invalid"),
       });
     return {
+      checkpointId: checkpoint.id,
       record: sourceBackupRecord(backup),
       commitSha: backup.gitCommitSha,
     };

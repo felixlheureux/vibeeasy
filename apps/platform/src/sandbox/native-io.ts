@@ -187,6 +187,11 @@ export async function boundedBytes(
 }
 
 export const NATIVE_OPERATIONS = [
+  "admitSourceContinuity",
+  "sourceContinuityRequiresBaseline",
+  "establishSourceContinuity",
+  "checkpointContinuityPosition",
+  "coverCheckpointContinuity",
   "backupSource",
   "restoreSource",
   "verifySource",
@@ -214,6 +219,7 @@ export type { IdleRetirementOutcome } from "../ide/idle-retirement.js";
 
 import type { IdleRetirementOutcome } from "../ide/idle-retirement.js";
 export type NativeOperationResult =
+  | import("./source-continuity.js").ContinuityPosition
   | SourceCapture
   | CommandReply
   | RoleRecord

@@ -564,6 +564,16 @@ Supervisor identity inspection reobserves process birth/state after reading its 
 
 ## Checkpoint source boundary
 
+The native Sandbox owner retains bounded continuity evidence beside existing
+recovery/destruction receipts. The checkpoint service consumes only a narrow
+generation/activity position and exact ready-pair acknowledgement through its
+source-runtime port. It grants coverage after PostgreSQL finalization, never on
+staged failure or ready-history replay. Native comparison/admission rejects stale
+positions; lost acknowledgements use read-only exact receipt inspection. Missing
+legacy evidence remains uncertainty; new Project admission supplies the only
+trusted bootstrap provenance. These internal records are not public DTOs, source
+history, a second business database or a distributed commit framework.
+
 DevelopmentCheckpointService owns the DirectoryBackup-source + optional D1-snapshot protocol under the Project lease. Its trusted internal caller supplies a durable intent UUID and semantic reason; the UUID is also the source operation/backup identity. HeadlessIdeService retains fresh pre/post-admission authorization, and its admitted manual adapter generates the intent, records public telemetry and reports durable checkpoint plus public deployment identity/state. Internal callers must likewise construct DB-scoped capabilities after admission; no DB client may survive a queue wait.
 
 Whole-intent inspection precedes runtime work. A ready checkpoint returns completion from immutable PostgreSQL history, even after a newer checkpoint or physical compute loss, without advancing the current pointer or restarting compute. A current staged intent reuses its exact source/DB pair and retains verification and sequence fencing; a superseded staged intent fails closed. Completed source receipts/metadata avoid recapture, while pending/retiring receipts remain inspect-first and failed receipts are terminal. Before a pair is staged, DB export continues through the existing content-addressed snapshot convergence, rather than a new intent store or storage protocol.

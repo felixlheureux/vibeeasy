@@ -116,6 +116,33 @@ describe("workspace REST surface", () => {
     });
   });
 
+  it.each([
+    "workspace.source_continuity_unknown",
+    "workspace.checkpoint_completion_unknown",
+  ] as const)(
+    "projects %s through checkpoint REST without private evidence",
+    async (code) => {
+      mocks.checkpoint.mockRejectedValueOnce(
+        new VibeEasyError(code, {
+          cause: new Error("private-source-generation-token"),
+        }),
+      );
+      const response = await request("/checkpoint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      expect(response.status).toBe(
+        code === "workspace.source_continuity_unknown" ? 409 : 504,
+      );
+      const problem = await response.json();
+      expect(problem).toMatchObject({ code, retry: "inspect_first" });
+      expect(JSON.stringify(problem)).not.toContain(
+        "private-source-generation-token",
+      );
+    },
+  );
+
   it("requires authentication before calling the IDE service", async () => {
     mocks.session = null;
     const response = await request("/exec", {
