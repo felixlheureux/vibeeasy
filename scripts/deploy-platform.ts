@@ -1,17 +1,24 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import {
+  assertSeparateServerSentryProjects,
   buildAuthSecretProjection,
   buildPlatformSecretProjection,
+  buildSentryUploadEnv,
   buildWranglerDeployEnv,
   type EnvironmentName,
   ensureDopplerEnvironment,
   getEnvironmentConfig,
   getSanitizedBaseEnv,
 } from "@vibeeasy/config";
+import {
+  exactWorkerDeployArgs,
+  prepareWorkerSourceMaps,
+} from "./worker-source-maps.js";
 
 const [env = "development"] = process.argv.slice(2);
 const platformOnly = process.argv.includes("--platform-only");
+const serversOnly = process.argv.includes("--servers-only");
 
 const validEnvs = ["development", "production"];
 if (!validEnvs.includes(env)) {
@@ -26,9 +33,23 @@ ensureDopplerEnvironment({
   environment: env as EnvironmentName,
   scriptPath: "scripts/deploy-platform.ts",
   nodeArgs: ["--import", "tsx"],
-  args: platformOnly ? [env, "--platform-only"] : [env],
+  args: [
+    env,
+    ...(platformOnly ? ["--platform-only"] : []),
+    ...(serversOnly ? ["--servers-only"] : []),
+  ],
   preferOps: true,
 });
+
+// Fail before any secret synchronization/publication when defect ingestion or maps are unconfigured.
+const sentryPlatformEnv = buildSentryUploadEnv("platform", process.env);
+const sentryAuthEnv = platformOnly
+  ? undefined
+  : buildSentryUploadEnv("auth", process.env);
+if (sentryAuthEnv) assertSeparateServerSentryProjects(process.env);
+const release = execFileSync("git", ["rev-parse", "HEAD"], {
+  encoding: "utf8",
+}).trim();
 
 // 2. Get Hyperdrive ID from OpenTofu output
 console.log(`Resolving Hyperdrive ID from ${env} infrastructure...`);
@@ -128,6 +149,7 @@ function deployWorker({
             }
           : {}),
         VIBEEASY_ENVIRONMENT: env,
+        VIBEEASY_RELEASE: release,
         CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
       },
     },
@@ -141,46 +163,77 @@ function deployWorker({
 
   const wranglerConfigPath = resolve(`${appDir}/wrangler.generated.jsonc`);
 
-  if (secretsToPush && Object.keys(secretsToPush).length > 0) {
-    console.log(
-      `Syncing ${Object.keys(secretsToPush).length} required secrets to ${name}...`,
-    );
-    const secretResult = spawnSync(
-      "corepack",
-      [
-        "pnpm",
-        "exec",
-        "wrangler",
-        "secret",
-        "bulk",
-        "--config",
-        wranglerConfigPath,
-      ],
-      {
-        input: JSON.stringify(secretsToPush),
-        stdio: ["pipe", "inherit", "inherit"],
-        env: wranglerDeployEnv,
-      },
-    );
-    if (secretResult.status !== 0) {
-      console.error(`Failed to sync secrets for ${name}`);
-      process.exit(1);
-    }
-  }
+  const uploadEnv =
+    appDir === "apps/auth"
+      ? sentryAuthEnv
+      : appDir === "apps/platform"
+        ? sentryPlatformEnv
+        : undefined;
+  const artifact = uploadEnv
+    ? prepareWorkerSourceMaps({
+        configPath: wranglerConfigPath,
+        release,
+        wranglerEnv: wranglerDeployEnv,
+        uploadEnv,
+      })
+    : undefined;
 
-  console.log(`Deploying ${name} to Cloudflare...`);
-  // A lost deploy response may already have published a version. Stop so the
-  // operator can inspect that version/configuration before retrying.
-  const deployResult = spawnSync(
-    "corepack",
-    ["pnpm", "exec", "wrangler", "deploy", "--config", wranglerConfigPath],
-    { stdio: "inherit", env: wranglerDeployEnv },
-  );
-  if (deployResult.status !== 0) {
-    console.error(
-      `Inspect the deployed ${name} version/configuration before retrying.`,
+  try {
+    if (secretsToPush && Object.keys(secretsToPush).length > 0) {
+      console.log(
+        `Syncing ${Object.keys(secretsToPush).length} required secrets to ${name}...`,
+      );
+      const secretResult = spawnSync(
+        "corepack",
+        [
+          "pnpm",
+          "exec",
+          "wrangler",
+          "secret",
+          "bulk",
+          "--config",
+          wranglerConfigPath,
+        ],
+        {
+          input: JSON.stringify(secretsToPush),
+          stdio: ["pipe", "inherit", "inherit"],
+          env: wranglerDeployEnv,
+        },
+      );
+      if (secretResult.status !== 0) {
+        throw new Error(
+          `Unconfirmed secret synchronization for ${name}; inspect before retry`,
+        );
+      }
+    }
+
+    console.log(`Deploying ${name} to Cloudflare...`);
+    // A lost deploy response may already have published a version. Stop so the
+    // operator can inspect that version/configuration before retrying.
+    const deployResult = spawnSync(
+      "corepack",
+      artifact
+        ? exactWorkerDeployArgs(wranglerConfigPath, artifact.entrypoint)
+        : [
+            "pnpm",
+            "exec",
+            "wrangler",
+            "deploy",
+            "--config",
+            wranglerConfigPath,
+          ],
+      { stdio: "inherit", env: wranglerDeployEnv },
     );
-    process.exit(deployResult.status ?? 1);
+    if (deployResult.status !== 0) {
+      console.error(
+        `Inspect the deployed ${name} version/configuration before retrying.`,
+      );
+      throw new Error(
+        `Unconfirmed ${name} deployment; inspect the serving version before retry`,
+      );
+    }
+  } finally {
+    artifact?.dispose();
   }
 }
 
@@ -203,14 +256,15 @@ deployWorker({
 });
 
 // Production ingress uses the same KV namespace as Platform, including platform-only rollouts.
-deployWorker({
-  name: "Dispatch Worker",
-  appDir: "apps/dispatch",
-  secretsToPush: {},
-});
+if (!serversOnly)
+  deployWorker({
+    name: "Dispatch Worker",
+    appDir: "apps/dispatch",
+    secretsToPush: {},
+  });
 
 // Preview ingress receives only the Working hostname contract.
-if (env === "development")
+if (env === "development" && !serversOnly)
   deployWorker({
     name: "Project Ingress Worker",
     appDir: "apps/preview",
@@ -218,7 +272,7 @@ if (env === "development")
   });
 
 // 6. Deploy the control panel for a full development rollout.
-if (env === "development" && !platformOnly) {
+if (env === "development" && !platformOnly && !serversOnly) {
   console.log("\n=== Deploying Control Panel (apps/control-panel) ===");
   for (const [command, args] of [
     [

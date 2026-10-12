@@ -1,5 +1,15 @@
 ## Debugging cadence is distinct from completion
 
+Server Sentry regressions exercise the real SDK with fake transport at existing
+capture owners: capture once, expected outcomes quiet, transport failure
+independence, correlation and exclusion of credentials, customer/provider
+messages, requests, locals and source context. A local compiled artifact is
+debug-ID-injected by the pinned CLI and imported to prove both service adapters
+retain matching map IDs and stack coordinates. Config tests enforce DSN and
+upload credential isolation; handoff tests reject release skew and rebundling.
+These deterministic checks need no Sentry credentials. Hosted ingestion and
+source symbolication require separate development event inspection in Task 111.
+
 Read [debugging.md](debugging.md) for failed tests and cloud/runtime investigation. **Task verification commands specify completion obligations, not commands to repeat after each edit.** Observe the first failure and serving revision, reproduce the smallest meaningful case, make a falsifiable correction, run the selected regression and related security/race checks, then affected checks and required fresh full/hosted acceptance on the final candidate. A failed broad gate returns to focused diagnosis. Never drop cases, cold repetitions, negative variants, trust boundaries or required acceptance.
 
 Before expensive runs, record new evidence, scope, why a cheaper check is insufficient, target and cleanup. Uninformative repeats require reassessment, not longer timeouts/retries. Focused results are partial.

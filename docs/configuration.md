@@ -59,6 +59,33 @@ it never reuses `ProductionMigrationRunner` or the mutable Project Sandbox.
 
 ## Central rule
 
+Server defect capture uses separate optional runtime secrets `SENTRY_AUTH_DSN`
+and `SENTRY_PLATFORM_DSN`. Local/test runs may omit them; explicit server
+deployments require valid, distinct projects and DSNs. Each secret projection
+contains only its owning DSN. `SENTRY_AUTH_TOKEN` is a Doppler tooling-only
+credential. Optional `SENTRY_VERIFICATION_TOKEN` is a separate tooling-only
+read credential for hosted event and symbolication acceptance; deployment
+does not require it. `SENTRY_ORG`, `SENTRY_AUTH_PROJECT` and `SENTRY_PLATFORM_PROJECT` are
+tooling-only Doppler coordinates. The upload projection translates the selected
+project into the CLI's `SENTRY_PROJECT`; it never reaches Worker vars, secret
+bulk, containers or browser code. Existing `VIBEEASY_RELEASE` is also the Sentry
+release, without a service suffix.
+
+Deployment fails before publication when Sentry configuration is missing.
+It builds once with maps, injects debug IDs, uploads to the selected project
+and deploys those same bytes without another bundle/minify step. Upload
+credentials are isolated from Wrangler's environment. Private temporary
+artifact directories are removed on success/failure. An uncertain Worker
+publication requires serving-version inspection before replay.
+
+Sentry collection is a code-owned privacy invariant, not operator tuning.
+Request/header/cookie/body/query/user/SQL/source/locals collection is disabled;
+default integrations, tracing, logs, metrics and client reports are disabled or
+dropped. Outbound events contain only safe operational correlation and compiled
+stack coordinates with generic defect messages. Native private logs retain their
+existing redacted exception detail. The adapter uses the SDK's bounded two-second
+flush in `waitUntil`; it introduces no product timeout or retry.
+
 `deploymentWorkflowConfig` in `@vibeeasy/config` owns the Platform Workflow
 projection shared by base/local/type/deploy configuration. Wrangler deploys the
 domain class and Workflow resource together; no OpenTofu Workflow or Queue is

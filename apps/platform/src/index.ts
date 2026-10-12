@@ -58,7 +58,13 @@ app.all("*", async (c) => {
           ...c.env,
           PROJECT_PREVIEW: classification.project,
         };
-        return await preview.fetch(c.req.raw, envWithProject);
+        let executionCtx: ExecutionContext | undefined;
+        try {
+          executionCtx = c.executionCtx as ExecutionContext;
+        } catch {
+          /* Node request harness. */
+        }
+        return await preview.fetch(c.req.raw, envWithProject, executionCtx);
       }
 
       default:
@@ -68,7 +74,19 @@ app.all("*", async (c) => {
         });
     }
   } catch (err) {
-    const errorId = requestTelemetry(c.env).capture(err);
+    let lifetime: Pick<ExecutionContext, "waitUntil"> | undefined;
+    try {
+      lifetime = c.executionCtx;
+    } catch {
+      /* Node request harness. */
+    }
+    const errorId = requestTelemetry(
+      c.env,
+      undefined,
+      undefined,
+      undefined,
+      lifetime,
+    ).capture(err);
     return restError(err, errorId);
   }
 });

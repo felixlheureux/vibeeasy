@@ -2,6 +2,7 @@ import { CONTROL_PLANE_CONTRACT_VERSION } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { createAuth } from "./auth.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
@@ -9,10 +10,30 @@ import {
   type AuthContext,
   createAuthPages,
 } from "./pages.js";
+import { authDefectCapture } from "./sentry.js";
 import { uiAssets } from "./ui-assets.gen.js";
 
 export function createAuthApp() {
   const app = new Hono<AuthBindings>();
+  app.onError((error, c) => {
+    // Hono's existing HTTPException behavior is preserved; expected auth/validation responses stay quiet.
+    if (!(error instanceof HTTPException && error.status < 500)) {
+      try {
+        authDefectCapture(c.env, c.executionCtx)(error, {
+          error_code: "internal.unexpected",
+          request_id: crypto.randomUUID(),
+        });
+      } catch {
+        /* Diagnostic failure never changes the product result. */
+      }
+    }
+    if (error instanceof HTTPException) {
+      const response = error.getResponse();
+      return c.newResponse(response.body, response);
+    }
+    console.error(error);
+    return c.text("Internal Server Error", 500);
+  });
 
   app.get("*", async (c, next) => {
     const asset = uiAssets[new URL(c.req.url).pathname];

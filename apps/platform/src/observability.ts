@@ -6,6 +6,7 @@ import {
   redactDiagnosticString,
   VibeEasyError,
 } from "./errors.js";
+import { platformDefectCapture } from "./sentry.js";
 
 export type Level = "info" | "warn" | "error";
 type EmitStatus = "emitted" | "rejected" | "sink_failed";
@@ -362,6 +363,10 @@ export class Telemetry {
     private readonly context: TelemetryContext = {},
     private readonly sink: TelemetrySink = consoleSink,
     captured?: WeakMap<object, string>,
+    private readonly captureDefect?: (
+      exception: Error,
+      fields: Record<string, unknown>,
+    ) => void,
   ) {
     this.captured = captured ?? new WeakMap();
   }
@@ -418,6 +423,7 @@ export class Telemetry {
       { ...this.context, ...parseResult.data },
       this.sink,
       this.captured,
+      this.captureDefect,
     );
   }
 
@@ -428,6 +434,7 @@ export class Telemetry {
       { ...this.context, attempt: (this.context.attempt ?? 1) + 1 },
       this.sink,
       this.captured,
+      this.captureDefect,
     );
   }
 
@@ -587,6 +594,13 @@ export class Telemetry {
       if (key) this.captured.set(key, errorId);
       if (cause) this.captured.set(cause, errorId);
       if (normalized !== key) this.captured.set(normalized, errorId);
+      if (level === "error") {
+        try {
+          this.captureDefect?.(exception, payload);
+        } catch {
+          /* Diagnostic failure never changes the response. */
+        }
+      }
       return errorId;
     } catch {
       // Telemetry failure never replaces the product error or creates a dangling ID.
@@ -596,10 +610,17 @@ export class Telemetry {
 }
 
 export function requestTelemetry(
-  env: { VIBEEASY_ENVIRONMENT?: string; VIBEEASY_RELEASE?: string } | undefined,
+  env:
+    | {
+        VIBEEASY_ENVIRONMENT?: string;
+        VIBEEASY_RELEASE?: string;
+        SENTRY_PLATFORM_DSN?: string;
+      }
+    | undefined,
   requestId = newId("request"),
   operationId: string = crypto.randomUUID(),
   sink: TelemetrySink = consoleSink,
+  lifetime?: Pick<ExecutionContext, "waitUntil">,
 ): Telemetry {
   return new Telemetry(
     {
@@ -611,5 +632,7 @@ export function requestTelemetry(
     },
     { operation_id: operationId, attempt: 1 },
     sink,
+    undefined,
+    platformDefectCapture(env, lifetime),
   );
 }

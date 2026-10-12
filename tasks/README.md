@@ -2,6 +2,8 @@
 
 This file is the current execution index. Take **one executable task at a time**. Parent plans coordinate their children; acceptance tasks validate the completed scope and do not authorize broad implementation. Read the selected file completely and follow [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task authoring](../docs/task-authoring.md) and [TEMPLATE.md](TEMPLATE.md).
 
+**Current human override — 2026-10-11:** [Task 111](111-sentry-defect-capture-and-source-maps.md) is complete: separate server Sentry capture, exact source maps, real development privacy/symbolication proof, clean rollout and fresh gate 32/32 passed. **Next executable: [Task 112](112-control-panel-observability-and-privacy.md), then 113.** Task 37 remains deferred; older pointers below do not override this instruction.
+
 The previous complete queue and all its completion summaries are preserved **byte-for-byte** in [the pre-simplification queue record](queue-record-before-app-auth-simplification.md), from commit `81fb8dac77e4a8c158c74d9ca15acf67b7589483`. That record is historical; its repeated old “next Task 310” and dashboard-enrollment instructions do not override the current order below. Individual completed task files and their actual evidence remain unchanged. This index does not convert historical waived/unverified checks into passes.
 
 The [closed-beta contract](CLOSED_BETA.md) remains applicable except for the explicit App-account scope supersession recorded in [Task 346](346-app-owned-authentication-simplification-plan.md). App-owned authentication implementation, development rollout and revised Task-310 hosted proof are complete; later recipe/starter work remains queued.
@@ -193,7 +195,7 @@ Execution: **383 → 384 → 385 → 386 → resume 393 → 389 → 390 → 391 
 
 ## Immediate P0 — Working preview access is human-dashboard-only (2026-10-11)
 
-**New human decision superseding Task 248's model-visible preview URL:** Agents must **never receive or share** a Working/preview navigation URL. The authenticated dashboard alone offers the private Working iframe; agents keep their `browser.open/inspect/interact/screenshot` verification tools using **server-internal** preview capabilities. Only a *confirmed current Live* `production.inspect.production_url` is shareable as an application URL. Browser Runtime readiness and URL authorization are independent.
+**New human decision superseding Task 248's model-visible preview URL:** Agents must **never receive or share** a Working/preview navigation URL. The authenticated dashboard alone offers the private Working iframe; agents keep their `browser.open/inspect/interact/screenshot` verification tools using **server-internal** preview capabilities. Only a _confirmed current Live_ `production.inspect.production_url` is shareable as an application URL. Browser Runtime readiness and URL authorization are independent.
 
 Two product changes address **both** a general Platform REST capability-minting route and public MCP/REST/browser result schemas; a required consumer-migration/proof follow-up completes the required size split. This is one security policy, not permission for an omnibus endpoint/provider rewrite:
 
@@ -206,7 +208,6 @@ Two product changes address **both** a general Platform REST capability-minting 
 
 Cloudflare [Sandbox preview guidance](https://developers.cloudflare.com/sandbox/previews/) requires authenticated Worker ingress; [Browser Run](https://developers.cloudflare.com/browser-run/reference/browser-binding-api/) keeps browser navigation inside the server boundary. `frame-ancestors` restricts embedding **but does not prevent top-level visits**: a dashboard-authorized human can still inspect/copy an unexpired signed iframe capability, and previously leaked links remain usable until expiry. The locked policy is **no agent-issued/surfaced preview credential**, not an unproven claim of impossible browser-level copying.
 
-
 ## Quick pre-beta P1 — Update assistant connection guide (Task 400)
 
 **New human direction 2026-10-11:** The in-dashboard "Connect your AI assistant" Guide must match actual **current** host setup for nontechnical users. ChatGPT now uses **[Plugins](https://chatgpt.com/plugins) → + → Add custom MCP server** without developer-mode enablement. Gemini custom MCP apps are **only usable in Gemini Spark tasks**, with documented restricted custom-app eligibility and distinct US/English/access requirements; normal Gemini chats must not be advertised as supported. Claude's Customize → Connectors path remains generally correct. Entry buttons should link as close as **verified** (ChatGPT's actual Plugins page; Gemini/Claude home + clear in-product navigation unless a real stable deep link is confirmed), and the existing official sources remain accessible. Do not promise an unsupported region/plan or completed OAuth from merely opening a link.
@@ -214,7 +215,6 @@ Cloudflare [Sandbox preview guidance](https://developers.cloudflare.com/sandbox/
 1. [x] [`400-refresh-assistant-connection-guide-and-direct-links.md`](400-refresh-assistant-connection-guide-and-direct-links.md) — **Complete 2026-10-11.** ChatGPT Plugins CTA/Work-chat step and Gemini Spark journey with distinct US/custom-app and Pro/Ultra eligibility; Claude retained. Current official Google docs supersede the planned provider-wide Spark-only claim. Focused 40/40, frontend 372/372, compiled Chromium Guide/Project handoff and fresh gate 32/32, zero cached, passed; owned cleanup verified. **Next executable: late Task 37.**
 
 **Execution (superseded after 400):** 392 and 400 closed → **402 → 403 → 404 → 405 → 406 → 407 → 408 → 409 → late Task 37** → Sentry 111–113 → 395–399 → test-performance 324–345. The new 401 parent defines agent creation/entitlement permissions; no historical completed task is reopened. This completed local copy correction is independent of launch packaging Tasks 164–168 (still must verify real installation/host availability) and doesn't expand their scope or completed Tasks 157/158/378. No hosted rollout or host installation is claimed.
-
 
 ## Immediate after 400 — Agent Project creation and paid-entitlement boundaries
 
@@ -240,13 +240,14 @@ Cloudflare [Sandbox preview guidance](https://developers.cloudflare.com/sandbox/
 
 Parent [16](16-sentry-and-otel-export.md) remains a plan. After 302, design-system acceptance 359, first-Project acceptance 368, remaining-view acceptance 382 and late API-audit findings:
 
-1. [ ] [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — Auth/Platform defects and source maps with strict privacy.
-2. [ ] [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — Existing frontend reporting seam and source maps.
+1. [x] [`111-sentry-defect-capture-and-source-maps.md`](111-sentry-defect-capture-and-source-maps.md) — **Complete 2026-10-11.** Auth/Platform capture-once, strict privacy, exact maps and real hosted symbolication; clean development rollout and fresh 32/32 gate passed.
+2. [ ] [`112-control-panel-observability-and-privacy.md`](112-control-panel-observability-and-privacy.md) — Existing frontend reporting seam and source maps. pnpm add @sentry/react
 3. [ ] [`113-beta-observability-alerts-and-runbook.md`](113-beta-observability-alerts-and-runbook.md) — Minimal alerts and operator runbook.
 
-Generic maintenance/reconciliation Tasks 34/104–109 and Task110 OTLP export remain cancelled. Do not revive them during cleanup. Cloudflare native diagnostics remain the current server observation layer.
+Generic maintenance/reconciliation Tasks 34/104–109 and Task110 OTLP export remain cancelled. Do not revive them during cleanup. Cloudflare native diagnostics remain independent; server Sentry adds the errors-only issue workflow completed in Task 111.
 
 ## Post-Sentry P1 — Nontechnical agent guidance, optional Skill and user-outcome evaluation
+
 **Alignment with Tasks 401–409 (2026-10-11):** This programme begins only **after** the entitlement-safe agent-create backend (402–406) and **Let my AI set it up / Choose the setup myself** dashboard UX (407–409) are implemented and accepted. Evaluate **both** agent-created new Projects and human-manually-created exact-ID continuation; also test existing-ID continuation and brainstorming without creation. Task397 reviews existing prompt/Guide copy rather than duplicating Tasks407–408; Task399 reuses Task406/409 proof where applicable. Paid upgrades remain human-only and the Skill remains optional. Completed dashboard-only 301/302 is historical once superseded; current live product truth governs until implementation.
 
 **New human direction (2026-10-11):** VibeEasy's customers are **nontechnical people**. The connected AI assistant is their developer: users explain the goal, requested behavior and preferences; agents choose routine technical details, preserve existing source, implement usable applications, **actually verify** behavior and report in plain language. No local terminal, technical prompt engineering or Skills installation may be required for the baseline. Existing OAuth/Project security, disposable Working source, dashboard-only preview and explicit **manual checkpoint = production release request** rules remain unchanged.

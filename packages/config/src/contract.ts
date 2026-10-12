@@ -50,6 +50,58 @@ export interface ConfigKeyDefinition {
 }
 
 export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
+  ...(["auth", "platform"] as const).map((service) => ({
+    key: `SENTRY_${service.toUpperCase()}_DSN`,
+    kind: "secret" as const,
+    source: "doppler" as const,
+    owner: service,
+    destinations: [`${service}_secret` as const],
+    description: `${service} defect ingestion DSN; required for explicit deployments, optional locally`,
+    optional: true,
+  })),
+  {
+    key: "SENTRY_AUTH_TOKEN",
+    kind: "operator_credential",
+    source: "doppler",
+    owner: "deploy",
+    destinations: ["tooling_env"],
+    forbiddenDestinations: [
+      "auth",
+      "platform",
+      "dashboard",
+      "dispatch",
+      "browser",
+    ],
+    description: "Sentry source-map upload credential, tooling only",
+  },
+  {
+    key: "SENTRY_VERIFICATION_TOKEN",
+    kind: "operator_credential",
+    source: "doppler",
+    owner: "deploy",
+    destinations: ["tooling_env"],
+    forbiddenDestinations: [
+      "auth",
+      "platform",
+      "dashboard",
+      "dispatch",
+      "browser",
+    ],
+    optional: true,
+    description:
+      "Read-only Sentry event inspection for hosted verification, never deployed",
+  },
+  ...(
+    ["SENTRY_ORG", "SENTRY_AUTH_PROJECT", "SENTRY_PLATFORM_PROJECT"] as const
+  ).map((key) => ({
+    key,
+    kind: "public_config" as const,
+    source: "doppler" as const,
+    owner: "deploy" as const,
+    destinations: ["tooling_env" as const],
+    description:
+      "Sentry source-map deployment coordinate, never a runtime binding",
+  })),
   // 1. Secrets (Doppler)
   {
     key: "BETTER_AUTH_SECRET",

@@ -62,7 +62,20 @@ it("isolates local KV and requires a real deploy coordinate without exposing it 
         getDerivedCoordinates(environment).mcpResourceUrl,
       );
       expect(config.vars).not.toHaveProperty("VIBEEASY_OAUTH_KV_ID");
-      expect(config.secrets.required).toEqual(["BETTER_AUTH_SECRET"]);
+      expect(config.secrets.required).toEqual([
+        "BETTER_AUTH_SECRET",
+        ...(mode === "deploy" ? ["SENTRY_AUTH_DSN"] : []),
+      ]);
+      expect(config.upload_source_maps).toBe(
+        mode === "deploy" ? true : undefined,
+      );
+      for (const key of [
+        "SENTRY_AUTH_DSN",
+        "SENTRY_AUTH_TOKEN",
+        "SENTRY_VERIFICATION_TOKEN",
+      ]) {
+        expect(config.vars).not.toHaveProperty(key);
+      }
     }
     const deployed = readFileSync(deployedPath);
     for (const invalid of [undefined, placeholder, "invalid", "1".repeat(31)]) {

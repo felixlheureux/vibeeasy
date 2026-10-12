@@ -297,7 +297,7 @@ export class ProjectMaintenance extends DurableObject<Env> {
           );
       });
     } catch (cause) {
-      requestTelemetry(this.env)
+      requestTelemetry(this.env, undefined, undefined, undefined, this.ctx)
         .child({ project_id: formatProjectId(projectId) })
         .capture(cause);
       // Retain even terminal/unknown intents; only verified completion advances

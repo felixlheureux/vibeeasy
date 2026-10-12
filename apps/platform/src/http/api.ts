@@ -37,7 +37,16 @@ export function createApiApp() {
         ? suppliedOperationId
         : crypto.randomUUID();
 
-    c.set("telemetry", requestTelemetry(c.env, requestId, operationId));
+    let lifetime: Pick<ExecutionContext, "waitUntil"> | undefined;
+    try {
+      lifetime = c.executionCtx;
+    } catch {
+      /* Node request harness. */
+    }
+    c.set(
+      "telemetry",
+      requestTelemetry(c.env, requestId, operationId, undefined, lifetime),
+    );
     await next();
     c.header("Request-Id", requestId);
     c.header("Operation-Id", operationId);

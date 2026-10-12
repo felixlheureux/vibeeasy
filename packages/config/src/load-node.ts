@@ -138,6 +138,9 @@ export function buildAuthSecretProjection(
   }
   return {
     BETTER_AUTH_SECRET: secret,
+    ...(sourceEnv.SENTRY_AUTH_DSN?.trim()
+      ? { SENTRY_AUTH_DSN: sourceEnv.SENTRY_AUTH_DSN.trim() }
+      : {}),
   };
 }
 
@@ -156,6 +159,9 @@ export function buildPlatformSecretProjection(
 
   return {
     SANDBOX_ACCESS_SECRET: sandboxSecret,
+    ...(sourceEnv.SENTRY_PLATFORM_DSN?.trim()
+      ? { SENTRY_PLATFORM_DSN: sourceEnv.SENTRY_PLATFORM_DSN.trim() }
+      : {}),
     ...(sourceEnv.VIBEEASY_APP_AUTH_ROOT_SECRET !== undefined
       ? {
           VIBEEASY_APP_AUTH_ROOT_SECRET: validateAppAuthRootSecret(
@@ -263,4 +269,87 @@ export function buildWranglerDeployEnv(
     out.CLOUDFLARE_ACCOUNT_ID = sourceEnv.CLOUDFLARE_ACCOUNT_ID;
   }
   return out;
+}
+
+/** Mandatory before any explicit server deployment; this projection never reaches Wrangler. */
+export function buildSentryUploadEnv(
+  service: "auth" | "platform",
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const dsnKey = `SENTRY_${service.toUpperCase()}_DSN`;
+  const dsn = sourceEnv[dsnKey]?.trim();
+  let url: URL;
+  try {
+    url = new URL(dsn ?? "");
+    if (
+      url.protocol !== "https:" ||
+      !url.username ||
+      !/^\w+$/.test(url.username) ||
+      url.password ||
+      !/^\/[0-9]+$/.test(url.pathname) ||
+      url.search ||
+      url.hash
+    )
+      throw new Error();
+  } catch {
+    throw new Error(`CONFIGURATION: Missing or invalid ${dsnKey}`);
+  }
+  const token = sourceEnv.SENTRY_AUTH_TOKEN?.trim();
+  if (!token) throw new Error("CONFIGURATION: Missing SENTRY_AUTH_TOKEN");
+  const projectKey = `SENTRY_${service.toUpperCase()}_PROJECT`;
+  return {
+    ...getSanitizedBaseEnv(sourceEnv),
+    SENTRY_AUTH_TOKEN: token,
+    SENTRY_ORG: requiredCoordinate(
+      sourceEnv,
+      "SENTRY_ORG",
+      /^[a-z0-9][a-z0-9_-]*$/,
+    ),
+    SENTRY_PROJECT: requiredCoordinate(
+      sourceEnv,
+      projectKey,
+      /^[a-z0-9][a-z0-9_-]*$/,
+    ),
+  };
+}
+
+export function assertSeparateServerSentryProjects(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): void {
+  const auth = new URL(sourceEnv.SENTRY_AUTH_DSN ?? "");
+  const platform = new URL(sourceEnv.SENTRY_PLATFORM_DSN ?? "");
+  if (
+    (auth.host === platform.host && auth.pathname === platform.pathname) ||
+    sourceEnv.SENTRY_AUTH_PROJECT === sourceEnv.SENTRY_PLATFORM_PROJECT
+  )
+    throw new Error(
+      "CONFIGURATION: Auth and Platform require separate Sentry projects/DSNs",
+    );
+}
+
+export function buildSentryVerificationEnv(
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const token = sourceEnv.SENTRY_VERIFICATION_TOKEN?.trim();
+  if (!token)
+    throw new Error("CONFIGURATION: Missing SENTRY_VERIFICATION_TOKEN");
+  return {
+    ...getSanitizedBaseEnv(sourceEnv),
+    SENTRY_VERIFICATION_TOKEN: token,
+    SENTRY_ORG: requiredCoordinate(
+      sourceEnv,
+      "SENTRY_ORG",
+      /^[a-z0-9][a-z0-9_-]*$/,
+    ),
+    SENTRY_AUTH_PROJECT: requiredCoordinate(
+      sourceEnv,
+      "SENTRY_AUTH_PROJECT",
+      /^[a-z0-9][a-z0-9_-]*$/,
+    ),
+    SENTRY_PLATFORM_PROJECT: requiredCoordinate(
+      sourceEnv,
+      "SENTRY_PLATFORM_PROJECT",
+      /^[a-z0-9][a-z0-9_-]*$/,
+    ),
+  };
 }

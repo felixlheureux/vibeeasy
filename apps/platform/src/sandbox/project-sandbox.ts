@@ -1248,6 +1248,8 @@ export class ProjectSandbox extends DurableObject<Env> {
       this.env,
       undefined,
       reason.correlationId,
+      undefined,
+      this.ctx,
     );
     let outcome: "succeeded" | "unknown" = "unknown";
     this.destroying = true;

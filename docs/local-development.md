@@ -1,5 +1,19 @@
 # Local development
 
+Server Sentry is optional locally. Explicit deployments require separate
+Auth/Platform DSNs and tooling-only `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`,
+`SENTRY_AUTH_PROJECT` and `SENTRY_PLATFORM_PROJECT` in the selected Doppler ops
+config. Project coordinates are slugs from Sentry project settings, not titles
+or numeric IDs. Upload tokens never enter Worker secrets/vars.
+
+From the repository root, `node --import tsx scripts/deploy-platform.ts development --servers-only`
+deploys only Auth/Platform with exact injected/uploaded maps. It resolves normal
+OpenTofu coordinates and never applies infrastructure or migrates databases.
+Full deployment retains the usual ingress/dashboard steps. Missing Sentry
+configuration or failed map upload stops publication; inspect uncertain Worker
+publication before replay. Hosted event inspection needs Sentry read access
+in addition to upload permission.
+
 The explicit production-migration source proof has its own offline native lane:
 
 ```bash

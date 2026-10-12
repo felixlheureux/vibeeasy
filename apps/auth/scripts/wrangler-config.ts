@@ -57,6 +57,8 @@ if (mode === "deploy" && !/^[0-9a-f]{40}$/.test(release))
   throw new Error("VIBEEASY_RELEASE must be a full Git commit SHA");
 
 if (mode === "deploy") {
+  base.upload_source_maps = true;
+  base.secrets.required.push("SENTRY_AUTH_DSN");
   base.minify = true;
   base.workers_dev = targetEnvironment !== "development";
   if (targetEnvironment === "development") {

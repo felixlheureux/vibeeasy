@@ -21,6 +21,9 @@ projects:
 
     secrets:
       dev:
+        SENTRY_AUTH_DSN: ''
+        SENTRY_PLATFORM_DSN: ''
+        SENTRY_AUTH_TOKEN: ''
         BETTER_AUTH_SECRET: ''
         SANDBOX_ACCESS_SECRET: ''
         VIBEEASY_APP_AUTH_ROOT_SECRET: ''
@@ -36,6 +39,9 @@ projects:
         VIBEEASY_CLOUD_TEST_CONTAINER_APPLICATION_ID: ''
 
       prd:
+        SENTRY_AUTH_DSN: ''
+        SENTRY_PLATFORM_DSN: ''
+        SENTRY_AUTH_TOKEN: ''
         BETTER_AUTH_SECRET: ''
         SANDBOX_ACCESS_SECRET: ''
         VIBEEASY_APP_AUTH_ROOT_SECRET: ''

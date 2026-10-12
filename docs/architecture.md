@@ -930,6 +930,17 @@ Checkpoint dev-process quiescence attaches fixed inspection, shutdown or confirm
 
 Public error mapping is a strict product contract. Private capture receives the original exception and keeps its native type, stack, and cause chain after targeted credential redaction. Handled provider exceptions may be WARN even when their public code has expected reporting; pure domain outcomes without an underlying exception need no exception event. Logs/traces/Sentry/OTel are diagnostics, never business truth.
 
+Server Sentry capture is a best-effort side effect at Platform's existing
+capture-once owner and Auth's unexpected Hono/RPC failure boundaries. Expected
+outcomes stay quiet. It does not wrap product requests or instrument bindings,
+providers, customer applications or consoles. Unlike native private logs,
+Sentry uses generic defect messages and an outbound allowlist for correlation
+and compiled stack coordinates: arbitrary exception messages can contain
+customer content even after credential redaction. Separate Auth/Platform
+projects receive release/environment identity and debug-ID-linked maps for
+the exact prepared Worker artifact. Diagnostic failure does not change product
+responses, authorization, retry or cancellation.
+
 Public `error_id` is optional and appears only after a private diagnostic occurrence is accepted by the telemetry sink. A malformed operational field is omitted individually; it cannot discard the exception. If the sink fails, the original product error remains unchanged and no ID is returned. Sink acceptance is an emission guarantee, not synchronous Cloudflare Observability query durability. `pnpm diagnose` reads the structured fields from that occurrence.
 
 ## Infrastructure ownership

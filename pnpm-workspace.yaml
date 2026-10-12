@@ -11,6 +11,7 @@ overrides:
   '@astrojs/cloudflare>@cloudflare/vite-plugin': 1.57.0
 
 allowBuilds:
+  '@sentry/cli': false # Uses the published platform binary; no installer download.
   cpu-features: false
   esbuild: true
   iso-constants: false

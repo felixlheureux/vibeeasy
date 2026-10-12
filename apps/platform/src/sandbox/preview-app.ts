@@ -57,7 +57,16 @@ export function createPreviewApp() {
   const proxy = new SandboxProxyHandler();
 
   preview.use("*", async (c, next) => {
-    c.set("telemetry", requestTelemetry(c.env));
+    let lifetime: Pick<ExecutionContext, "waitUntil"> | undefined;
+    try {
+      lifetime = c.executionCtx;
+    } catch {
+      /* Node request harness. */
+    }
+    c.set(
+      "telemetry",
+      requestTelemetry(c.env, undefined, undefined, undefined, lifetime),
+    );
     if (c.env.PROJECT_PREVIEW) {
       c.set("projectPreview", c.env.PROJECT_PREVIEW);
     }

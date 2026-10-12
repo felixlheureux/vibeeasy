@@ -403,6 +403,17 @@ Do not force one generic long-running operation state machine across unrelated d
 
 ## 15. Project coordination and filesystem ownership
 
+Server Sentry adapters belong to Auth/Platform composition. Platform Telemetry
+retains shared duplicate identity through children/retries and forwards only
+reportable defects. Auth captures unexpected failures at its HTTP/RPC boundaries.
+The SDK receives a copied generic exception and a credential-free diagnostic
+invocation, never a product Request. AsyncLocalStorage isolates concurrent
+captures; client reuse and default/automatic instrumentation are disabled.
+Outbound events are reconstructed rather than relying on an SDK field denylist.
+Deploy tooling alone builds/injects/uploads maps and hands the exact artifact to
+Wrangler without rebundling. No general observability package or alternate
+product error owner is introduced.
+
 Project mutation serialization uses `ProjectCoordinator` and Project identity. The private invocation context captures its exact token and cancellation signal. Native receivers admit effects durably at that coordinator before accessing compute; tracked continuations and durable checkpoint effects block replacement until settled. Revocation forbids new admission, while settlement can report already-committed work under the original token. Empty queues retain the monotonic epoch. Recovery destruction uses a separately persisted identity and cannot target a newer owner. Unresolved durable outcomes remain fenced for inspection, rather than being cleared by expiry or physical destruction.
 
 Every acquired `withProjectLease` invocation attempts one release on completion or failure. The coordinator transaction checks the active token and durable admitted-effects ledger before releasing. Application exceptions, public retry codes, guest results and `rejectSettled` do not establish settlement. A refusal or lost release RPC response preserves the existing fence without replay; expiry, revocation and stale cleanup cannot clear newer ownership or unresolved effects.

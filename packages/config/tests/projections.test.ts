@@ -1,6 +1,8 @@
 import {
   buildAuthSecretProjection,
   buildPlatformSecretProjection,
+  buildSentryUploadEnv,
+  buildSentryVerificationEnv,
   buildTofuChildEnv,
   buildWranglerDeployEnv,
   CONFIG_BY_KEY,
@@ -27,6 +29,72 @@ describe("configuration projections and allowlisting", () => {
     SECRET_ACCIDENTAL_LEAK: "do-not-forward-me",
     TF_VAR_cloudflare_account_id: "ffffffffffffffffffffffffffffffff",
   };
+
+  it("isolates runtime DSNs from tooling credentials and sibling Workers", () => {
+    const source = {
+      ...dummySecrets,
+      SENTRY_AUTH_DSN: "https://auth@o1.ingest.sentry.io/1",
+      SENTRY_PLATFORM_DSN: "https://platform@o1.ingest.sentry.io/2",
+      SENTRY_CONTROL_PANEL_DSN: "dashboard-only",
+      SENTRY_AUTH_TOKEN: "upload-only",
+      SENTRY_VERIFICATION_TOKEN: "read-only",
+      SENTRY_ORG: "org",
+      SENTRY_AUTH_PROJECT: "auth",
+      SENTRY_PLATFORM_PROJECT: "platform",
+    };
+    expect(buildAuthSecretProjection(source)).toHaveProperty(
+      "SENTRY_AUTH_DSN",
+      source.SENTRY_AUTH_DSN,
+    );
+    expect(buildPlatformSecretProjection(source)).toHaveProperty(
+      "SENTRY_PLATFORM_DSN",
+      source.SENTRY_PLATFORM_DSN,
+    );
+    for (const projection of [
+      buildAuthSecretProjection(source),
+      buildPlatformSecretProjection(source),
+      buildWranglerDeployEnv(source),
+      buildTofuChildEnv(source),
+    ]) {
+      expect(projection).not.toHaveProperty("SENTRY_AUTH_TOKEN");
+      expect(projection).not.toHaveProperty("SENTRY_VERIFICATION_TOKEN");
+      expect(projection).not.toHaveProperty("SENTRY_CONTROL_PANEL_DSN");
+    }
+    expect(buildAuthSecretProjection(source)).not.toHaveProperty(
+      "SENTRY_PLATFORM_DSN",
+    );
+    expect(buildPlatformSecretProjection(source)).not.toHaveProperty(
+      "SENTRY_AUTH_DSN",
+    );
+    expect(buildSentryUploadEnv("auth", source)).toEqual({
+      PATH: source.PATH,
+      HOME: source.HOME,
+      SENTRY_AUTH_TOKEN: "upload-only",
+      SENTRY_ORG: "org",
+      SENTRY_PROJECT: "auth",
+    });
+    expect(buildSentryVerificationEnv(source)).toEqual({
+      PATH: source.PATH,
+      HOME: source.HOME,
+      SENTRY_VERIFICATION_TOKEN: "read-only",
+      SENTRY_ORG: "org",
+      SENTRY_AUTH_PROJECT: "auth",
+      SENTRY_PLATFORM_PROJECT: "platform",
+    });
+    expect(() =>
+      buildSentryVerificationEnv({ ...source, SENTRY_VERIFICATION_TOKEN: "" }),
+    ).toThrow("CONFIGURATION:");
+    for (const key of [
+      "SENTRY_AUTH_DSN",
+      "SENTRY_AUTH_TOKEN",
+      "SENTRY_ORG",
+      "SENTRY_AUTH_PROJECT",
+    ] as const) {
+      expect(() =>
+        buildSentryUploadEnv("auth", { ...source, [key]: "" }),
+      ).toThrow("CONFIGURATION:");
+    }
+  });
 
   it("builds auth secret projection with only auth-owned secrets", () => {
     const projected = buildAuthSecretProjection(dummySecrets);
