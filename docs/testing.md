@@ -1859,3 +1859,13 @@ state without claiming conversational honesty. Missing inference weights or
 host access remains untested, not a scripted pass. Historical hosted evidence
 is valid only for its recorded effective inputs; new host comparison belongs
 to Tasks 399/35.
+
+
+Universal MCP guidance regressions retain the first-512 selection, remote-work,
+source-inspection, verification and checkpoint consequence rules within the
+existing instruction budget. The modern/legacy SDK HTTP fixture deliberately
+omits server instructions and checks create/checkpoint/browser descriptions
+independently. Real PostgreSQL MCP regressions verify discovery delivery,
+manifest parity and retained creation/error/unknown-outcome semantics. These
+are metadata and scripted contract proofs; unchanged AX call counts do not
+establish better model conversations, useful generated apps or hosted support.

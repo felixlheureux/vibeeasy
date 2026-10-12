@@ -127,7 +127,7 @@ export function registerBrowserMcpTools(
     {
       name: "browser.open",
       description:
-        "Prepare preview and open/reuse Project browser; no ensure or URL needed. Browser failure is independent of preview availability. Follow per-error retry guidance.",
+        "Open preview/browser; no ensure/URL needed. Verify interactions. Failure: unverified, not undone saves or preview failure. Follow error retry.",
       scope: "workspace:write",
       inputSchema: BrowserOpenInputSchema,
       outputSchema: BrowserOpenResultSchema,

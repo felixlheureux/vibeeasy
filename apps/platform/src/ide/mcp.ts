@@ -424,7 +424,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.checkpoint",
       description:
-        "Save source/D1; queue, not live. Use deployments.inspect with deployment_id. Inspect unknown durability.",
+        "Save source/D1; queue, not Live/browser proof. Agents decide when. deployments.inspect: deployment_id. Inspect unknown durability.",
       scope: "workspace:write",
       inputSchema: WorkspaceCheckpointInputSchema,
       outputSchema: WorkspaceCheckpointResultSchema,

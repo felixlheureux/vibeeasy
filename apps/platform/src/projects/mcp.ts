@@ -83,7 +83,7 @@ export function registerProjectsMcpTools(
     {
       name: "projects.create",
       description:
-        "Explicit new-app intent after discovery/catalog; never brainstorm/continue or purchase. Lost response: search/inspect same intent, never rename to retry.",
+        "Explicit new-app intent: included catalog. Manual/existing: verify ID; never recreate. No brainstorm/buy. Lost response: search/inspect same intent; never rename to retry.",
       scope: "projects:write",
       inputSchema: CreateProjectInputSchema,
       outputSchema: ProjectResourceSchema,

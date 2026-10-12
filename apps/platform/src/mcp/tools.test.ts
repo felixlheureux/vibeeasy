@@ -765,6 +765,41 @@ describe("MCP domain adapters", () => {
           "workspace.write",
         ]);
 
+        // This server supplies no cross-tool instructions. These descriptions
+        // must carry the consequential decisions for tool-only hosts in both eras.
+        expect(client.getInstructions()).toBeUndefined();
+        for (const [name, concepts] of [
+          [
+            "projects.create",
+            [
+              "Explicit new-app intent",
+              "Manual/existing",
+              "never recreate",
+              "No brainstorm",
+              "buy",
+              "Lost response",
+            ],
+          ],
+          [
+            "workspace.checkpoint",
+            [
+              "Agents decide when",
+              "not Live/browser proof",
+              "Inspect unknown durability",
+            ],
+          ],
+          [
+            "browser.open",
+            ["Verify interactions", "not undone saves", "Follow error retry"],
+          ],
+        ] as const) {
+          const description = listed.tools.find(
+            (tool) => tool.name === name,
+          )?.description;
+          for (const concept of concepts)
+            expect(description).toContain(concept);
+        }
+
         // Verify all tools advertise outputSchema
         for (const tool of listed.tools) {
           expect(tool.outputSchema).toBeDefined();

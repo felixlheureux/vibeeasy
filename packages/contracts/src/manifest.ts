@@ -51,7 +51,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "projects.create",
     description:
-      "Explicit new-app intent after discovery/catalog; never brainstorm/continue or purchase. Lost response: search/inspect same intent, never rename to retry.",
+      "Explicit new-app intent: included catalog. Manual/existing: verify ID; never recreate. No brainstorm/buy. Lost response: search/inspect same intent; never rename to retry.",
     scope: "projects:write",
     consequence: "DURABLE_DEVELOPMENT_WRITE",
     retry: "inspect_first",
@@ -489,7 +489,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.checkpoint",
     description:
-      "Save source/D1; queue, not live. Use deployments.inspect with deployment_id. Inspect unknown durability.",
+      "Save source/D1; queue, not Live/browser proof. Agents decide when. deployments.inspect: deployment_id. Inspect unknown durability.",
     scope: "workspace:write",
     consequence: "PRODUCTION_WRITE",
     retry: "durable_intent",
@@ -506,7 +506,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "browser.open",
     description:
-      "Prepare preview and open/reuse Project browser; no ensure or URL needed. Browser failure is independent of preview availability. Follow per-error retry guidance.",
+      "Open preview/browser; no ensure/URL needed. Verify interactions. Failure: unverified, not undone saves or preview failure. Follow error retry.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",

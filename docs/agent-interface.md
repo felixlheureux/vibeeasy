@@ -397,14 +397,25 @@ connect/authenticate
 
 Legacy/modern protocol support must adapt into the same Project/application services, not create separate business semantics.
 
-Cross-tool workflow guidance is delivered through the standard modern MCP server `instructions` capability advertised on `server/discover`. Instructions teach essential cross-tool rules (discover existing Projects and direct missing/new Projects to the dashboard, explicit `project_id`, inspect before edit, focused exact replacement with re-read on conflict, disposable workspace vs durable `workspace.checkpoint`, and safe recovery) without private prompt mechanisms or provider coaching. Tool-specific schemas and error contracts remain authoritative machine-readable facts.
+Cross-tool workflow guidance is delivered through the standard modern MCP server `instructions` capability advertised on `server/discover`. Instructions teach essential cross-tool rules (explicit new-app intent through the included catalog/create path, verified exact-ID existing/manual continuation without replacement creation, explicit `project_id`, inspect before edit, focused exact replacement with re-read on conflict, disposable workspace vs durable `workspace.checkpoint`, and safe recovery) without private prompt mechanisms or provider coaching. Tool-specific schemas and error contracts remain authoritative machine-readable facts.
 
 ### Conversational start, save, and handoff
 
 The static server playbook teaches bounded discovery, explicit new-app creation through the catalog and existing-Project continuation. Connecting alone starts no work; brainstorming and continuation never authorize creation/reopen. Lost create responses require discovery/inspection of the same intent, and restricted/unknown rights require human dashboard action without agent purchase. Failed lookup/auth/transport never authorizes a replacement; archived Projects require explicit reopen intent.
 
 
-Ask only missing questions material to the first useful version (users, main action, constraints), reusing prior answers. Summarize the increment and distinguish suggested defaults from user decisions. Explicit build intent needs no redundant approval; publishing or unrelated costs require their own authorization. Authentication stays in the host's connection/OAuth interface, never passwords/tokens/cookies in chat; dashboard login does not establish assistant connection.
+Ask only missing questions material to the first useful version (users, main action, constraints), reusing prior answers. Summarize the increment and distinguish suggested defaults from user decisions. Explicit build intent needs no redundant approval. Agents may checkpoint without separate release confirmation; that saves and queues production. Unrelated costs and lifecycle actions need their own authorization. Authentication stays in the host's connection/OAuth interface, never passwords/tokens/cookies in chat; dashboard login does not establish assistant connection.
+
+Front-load selection, remote development, source inspection, verification and
+checkpoint consequences within the first 512 characters of the bounded server
+instructions. Choose routine technology from the user’s goal unless they give a
+technical constraint; ask only material missing audience, appearance or product
+questions. Build a useful increment and test its requested interactions. Report
+implementation, checks, browser evidence and limitations separately from saved,
+queued and confirmed Live state. A failed browser acquisition means interactions
+remain unverified; it does not undo an earlier save or prove preview unavailability.
+The create, checkpoint and browser-open descriptions retain their consequential
+rules independently for hosts that omit server instructions.
 
 The development loop uses existing tools: discover/select → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when the agent decides → show the actual preview and explain. Source/code tools prepare cold source; browser.open prepares preview for browser testing. Use ensure independently when runtime readiness is needed. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Agents may decide when to checkpoint without separate release confirmation; the checkpoint still queues production. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
 

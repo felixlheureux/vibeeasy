@@ -478,6 +478,36 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(MCP_SERVER_INSTRUCTIONS).toContain("edit.context_not_found");
     expect(MCP_SERVER_INSTRUCTIONS).toContain("edit.context_ambiguous");
 
+    // A host may retain only the start of the instructions. Keep the complete
+    // selection, verification and save/release boundary in that prefix.
+    const lead = MCP_SERVER_INSTRUCTIONS.slice(0, 512);
+    for (const essential of [
+      "Explicit new-app intent",
+      "projects.catalog",
+      "included projects.create",
+      "Existing/manual",
+      "verify exact Project ID",
+      "brainstorming",
+      "never create/reopen",
+      "no local terminal",
+      "inspect source before edits",
+      "verify behavior before success claims",
+      "workspace.checkpoint",
+      "without extra confirmation",
+      "queues production, not Live",
+    ])
+      expect(lead).toContain(essential);
+    for (const essential of [
+      "goals/audience/appearance/material constraints",
+      "routine technology unless specified",
+      "useful increment",
+      "Failed browser means unverified, not undone work",
+      "Report implementation/checks/browser evidence/limitations",
+      "keep preview links private",
+      "inspect unknown outcomes",
+    ])
+      expect(MCP_SERVER_INSTRUCTIONS).toContain(essential);
+
     // Prohibits internal/provider vocabulary leaks
     expect(MCP_SERVER_INSTRUCTIONS).not.toContain("vibeeasy/dev");
     expect(MCP_SERVER_INSTRUCTIONS).not.toContain("Sandbox");
