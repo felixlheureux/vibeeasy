@@ -1,6 +1,6 @@
 # Task 399 — Nontechnical Agent Guidance and Optional Skill Acceptance
 
-**Status:** Queued after Tasks 395–398 and Sentry. **Priority:** P1. **Parent:** 394. **Type:** acceptance/audit, NOT omnibus remediation. **Next:** existing test-performance Task 324 and Task 339, and final beta Task 35.
+**Status:** Complete by direct human instruction — 2026-10-11; unrun model/host acceptance remains explicitly unverified. **Priority:** P1. **Parent:** 394. **Type:** acceptance/audit, NOT omnibus remediation. **Next:** existing test-performance Task 324 and Task 339, and final beta Task 35.
 **Prerequisite:** Tasks 406 and 409 own the actual server and dashboard **new agent create / manual create** acceptance. Reuse their evidence rather than rebuilding their implementation inside Task399.
 
 ## Task-size gate
@@ -47,3 +47,32 @@ Selected AX + available local LLM, modern/legacy MCP content/structured discover
 
 ## Stop condition / report
 Stop at measured acceptance; don't ship broad SDK/provider fixes. Report baseline vs revised vs Skill table, source/Browser Run evidence, nontechnical questions, true tests and Live outcomes, host versions/eligibility, security negatives, owned cleanup/debug residues and Task 35 blockers.
+
+
+## Human-directed closure — 2026-10-11
+
+The operator instructed: **“mark 399 complete”** after Task398's candidate,
+validation and development deployment. This closes the task administratively on
+the existing evidence. It does not certify the unchecked acceptance items above
+or convert unrun checks into passes. No new implementation, inference evaluation,
+hosted journey or deployment was performed for this closure.
+
+| Scope | Actual evidence / disposition |
+| --- | --- |
+| Baseline and universal guidance | Tasks395–396: scripted AX and modern/legacy protocol/real PostgreSQL proof; real conversational improvement unmeasured. |
+| Dashboard handoff | Task397: both prompt paths, compiled Chromium and real-local session/BFF/PostgreSQL proof. |
+| Optional Skill | Task398: valid repository candidate and current tool names; not installed or published. Retain as an unevaluated candidate; publication is not justified by this closure. |
+| Latest development rollout | Task398: fresh gate 32/32, zero cached, full development deployment, read-only readiness and exact dashboard asset hashes passed. No new Task399 gate claimed. |
+| Matched baseline/new/loaded-Skill comparison | Unrun: no configured inference model or Skill-aware evaluation path. Usefulness, technical-question counts, report honesty and model token costs remain unknown. |
+| Named hosted clients and actual mobile surface | Unrun: no new two-host/mobile evaluation. Prior Tasks406/409 evidence remains valid only for its recorded inputs; scripted SDK/desktop Chromium is not this proof. |
+| Skill direct/indirect/negative activation | Authored cases only, no actual loaded-Skill host evaluation. |
+
+Parent394 closes with the same limitations. Tasks324 and339 are now the next
+independent test-performance entry points; Task35 retains final beta host/mobile
+acceptance, and Tasks165–168 retain separately scoped installation/distribution
+work. This closure grants no Skill publication or expanded runtime authority.
+
+Docs impact: task/parent/queue and documentation index reconciled; runtime and
+public contracts unchanged. Debug residues: none created; no owned resources
+or unresolved cleanup added. Verification for this status-only change is docs
+and diff validation, not a repeated full gate or cloud run.

@@ -1,6 +1,6 @@
 # Task 394 — Post-Sentry Nontechnical Agent Guidance — Parent Plan
 
-**Status:** In progress — 2026-10-11; Task395 baseline complete, children 396–399 remain queued. **Parent planning file; not an executable task.**
+**Status:** Complete by direct human closure of Task399 — 2026-10-11; Tasks395–397 locally accepted and Task398 candidate validated/development rollout complete. Model differential, loaded-Skill activation and new named-host/mobile proof remain unrun. **Parent planning file; not an executable task.**
 **Priority:** P1 after Sentry Tasks 111–113; **before** the previously queued post-Sentry test-performance Tasks 324–345.
 **Children (execution order):** [395 baseline](395-nontechnical-agent-journey-baseline.md) → [396 universal MCP](396-universal-mcp-agent-guidance.md) → [397 dashboard handoff](397-nontechnical-project-handoff-guidance.md) → [398 optional Skill](398-optional-build-with-vibeeasy-skill.md) → [399 acceptance](399-nontechnical-agent-guidance-acceptance.md).
 **Pre-Sentry dependency alignment (2026-10-11):** Tasks [402–406](402-project-entitlement-policy-foundation.md) implement entitled agent creation/catalog and current database capability; Tasks [407–409](407-new-project-ai-handoff.md) implement the dual AI/manual start and acceptance. They precede Sentry and the work here. **Inspect actual completion/deployment evidence before implementation**: queued tasks are not live features. Completed 301–302's dashboard-only policy is historical once replaced; do not restore it. This programme evaluates/refines the resulting workflow, not the creation API, entitlement service or UI from scratch.
@@ -63,3 +63,16 @@ Only after actual Tasks 402–409 have been accepted and Sentry 111–113 are co
 ## Completion report
 
 Record exact revisions, baseline/delta with and without optional Skill, host/plan/mobile availability, developer-tool and real-browser verification, security/release errors and fixes, tested/blocked/unrun cases, cleanup and debug residue, documentation owners, whether Skill publication is justified, and dependent task handoff.
+
+
+## Closure — 2026-10-11
+
+The human instructed **“mark 399 complete”**. Child399 records administrative
+closure on existing evidence, preserving unchecked/unrun acceptance rather than
+claiming model or host success. Tasks395–397 delivered the baseline, universal MCP
+guidance and dual-path dashboard copy; Task398 delivered one optional unpublished
+Skill candidate, fresh 32/32 gate and the requested latest development rollout.
+No measured conversational improvement, matched loaded-Skill differential, two
+named hosts or actual mobile acceptance is established. Skill publication remains
+unsupported; final beta host/mobile proof belongs to Task35 and distribution to
+Tasks165–168. Next independent workstream entries are Tasks324 and339.

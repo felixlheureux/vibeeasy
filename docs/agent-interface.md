@@ -632,6 +632,14 @@ There is intentionally no normal-CI dependency on OpenAI/Anthropic/Gemini/local-
 
 ## 21. Review checklist
 
+The optional [Build with VibeEasy Skill candidate](../skills/build-with-vibeeasy/SKILL.md)
+coaches requested new, continued and repair work. It is repository guidance, not
+installed or published by the platform, and grants no authorization. Live tool
+contracts, server-owned entitlements and host/user policies remain authoritative;
+plain MCP use needs no Skill. Imported host copies may be snapshots and require
+explicit refresh. Static validity and scripted AX proof do not establish actual
+Skill activation or improved user outcomes; those need separate host evaluation.
+
 Before adding or changing an agent tool, answer:
 
 ```text
