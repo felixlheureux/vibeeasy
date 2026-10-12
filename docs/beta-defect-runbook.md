@@ -105,6 +105,18 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    that deployed fix is observed; record the fixed release and proof. Remove owned
    fault injection and debug resources according to the cleanup contract.
 
+For new isolated release-build failures, operators can open development `api-dev`
+Workers Observability (or its `DeploymentBuildRunner` Durable Object logs) and
+filter `event = deployment.build_failed` and the canonical `deployment_id = dep_…`
+within available [Workers Logs retention](https://developers.cloudflare.com/workers/observability/logs/workers-logs/).
+The record contains the known stage/exit and two bounded, sanitized, credential-redacted
+8 KiB output tails with explicit truncation; encoded records are capped at 112 KiB.
+This restricted operator diagnostic is excluded from Sentry, generic telemetry and
+public release details. Pattern redaction cannot guarantee arbitrary customer-printed
+secrets are absent: account-authorized access and retention remain part of this boundary.
+Missing/malformed evidence falls back to the generic error; inspection does not rerun
+the build or emit another event. Previously discarded output cannot be recovered.
+
 ## Verify delivery and noise
 
 After the rules and Slack destination are confirmed, use owned synthetic

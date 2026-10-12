@@ -2,6 +2,7 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DirectoryBackup } from "@cloudflare/sandbox";
 import { DEFAULT_QUOTA_POLICY, PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
+import { formatDeploymentId, newUuidV7 } from "@vibeeasy/contracts";
 import { expect, it, vi } from "vitest";
 import {
   artifactFingerprint,
@@ -35,10 +36,13 @@ it.each([
   { profile: "vite", databaseRequired: false },
   { profile: "astro", databaseRequired: false },
   { profile: "game", databaseRequired: false },
+  { profile: "compile-failure", databaseRequired: false },
+  { profile: "install-failure", databaseRequired: false },
+  { profile: "success", databaseRequired: false },
 ])(
   "restores an exact real backup, builds offline with $profile and DB applicability $databaseRequired and recovers after eviction",
   async ({ profile, databaseRequired }) => {
-    const id = crypto.randomUUID();
+    const id = newUuidV7();
     const runner = env.DEPLOYMENT_BUILD_RUNNER.getByName(id);
     let backup: SourceBackupRecord | undefined;
     const key = `deployment-build/v1/${id}.json`;
@@ -89,6 +93,17 @@ accessSync("/opt/build-tooling/astro-profile.mjs", fsConstants.R_OK);
 let wrapperWritable = true; try { accessSync("/opt/build-tooling/astro-profile.mjs", fsConstants.W_OK); } catch { wrapperWritable = false; }
 if (wrapperWritable) throw new Error("fixture_astro_tooling_mutable");
 ${files[configFile]}`;
+      if (profile === "compile-failure")
+        files[configFile] = `
+process.stdout.write('é'.repeat(10000) + '\\nstdout failure marker\\n');
+process.stderr.write('\\u001b[31mCannot resolve module fixture\\u001b[0m\\nBearer synthetic-token\\ncookie=synthetic-cookie\\ntoken=synthetic-secret\\npostgres://user:synthetic-password@host/db\\n');
+throw Error('Cannot resolve module fixture');
+${files[configFile]}`;
+      if (profile === "install-failure") {
+        const pkg = JSON.parse(files["package.json"] ?? "{}");
+        pkg.dependencies["nonexistent-fixture-module"] = "1.0.0";
+        files["package.json"] = JSON.stringify(pkg);
+      }
       const capture = await runInDurableObject(
         runner,
         async (_instance, state) => {
@@ -149,6 +164,96 @@ ${files[configFile]}`;
         publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
       };
       const source = backup;
+      if (profile === "success") {
+        await runInDurableObject(runner, async (instance) => {
+          const logger = vi
+            .spyOn(console, "error")
+            .mockImplementation(() => {});
+          try {
+            const built = await instance.build(
+              identity,
+              source,
+              Date.now() + 90_000,
+              false,
+            );
+            expect(
+              await instance.inspect(identity, Date.now() + 10_000),
+            ).toEqual({ status: "ready", artifact: built });
+            expect(
+              await instance.build(
+                identity,
+                source,
+                Date.now() + 10_000,
+                false,
+              ),
+            ).toEqual(built);
+            expect(logger).not.toHaveBeenCalled();
+          } finally {
+            logger.mockRestore();
+          }
+        });
+        return;
+      }
+      if (profile.endsWith("-failure")) {
+        await runInDurableObject(runner, async (instance, state) => {
+          const logger = vi
+            .spyOn(console, "error")
+            .mockImplementation(() => {});
+          try {
+            await expect(
+              instance.build(identity, source, Date.now() + 90_000, false),
+            ).rejects.toMatchObject({
+              code: "deployment.failed",
+              outcome: "never",
+            });
+            expect(logger).toHaveBeenCalledTimes(1);
+            const event = logger.mock.calls[0]?.[0];
+            expect(event).toMatchObject({
+              event: "deployment.build_failed",
+              deployment_id: formatDeploymentId(id),
+              stage: profile === "compile-failure" ? "compile" : "install",
+              exit_code: 1,
+            });
+            if (profile === "compile-failure") {
+              expect(event.stdout_tail).toContain("stdout failure marker");
+              expect(event.stderr_tail).toContain(
+                "Cannot resolve module fixture",
+              );
+              expect(event.truncated).toBe(true);
+            } else
+              expect(`${event.stdout_tail}${event.stderr_tail}`).toContain(
+                "ERR_PNPM_",
+              );
+            const encoded = JSON.stringify(event);
+            for (const secret of [
+              "synthetic-token",
+              "synthetic-cookie",
+              "synthetic-secret",
+              "synthetic-password",
+              "\\u001b",
+            ])
+              expect(encoded).not.toContain(secret);
+            expect(
+              new TextEncoder().encode(event.stdout_tail).length,
+            ).toBeLessThanOrEqual(8192);
+            expect(
+              new TextEncoder().encode(event.stderr_tail).length,
+            ).toBeLessThanOrEqual(8192);
+            expect(state.container?.running).toBe(false);
+            expect(
+              (await state.storage.get<{ status: string }>("build"))?.status,
+            ).toBe("settled");
+            expect(
+              await instance.inspect(identity, Date.now() + 10_000),
+            ).toEqual({ status: "retry_safe" });
+            expect(logger).toHaveBeenCalledTimes(1);
+          } finally {
+            logger.mockRestore();
+          }
+        });
+        expect(await env.DEPLOYMENT_ARTIFACTS.head(artifactKey(id))).toBeNull();
+        return;
+      }
       await runInDurableObject(runner, async (instance) => {
         const seams = instance as unknown as {
           storeArtifact(

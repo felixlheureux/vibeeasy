@@ -23,6 +23,50 @@ import { readBundle } from "../migration-tooling/runner.mjs";
 const fail = () => {
   throw new Error("build_runner_rejected");
 };
+// Private diagnostics only: two fixed 8 KiB tails, independent of the kill quota.
+export const BUILD_DIAGNOSTIC_TAIL_BYTES = 8 * 1024;
+function outputTail() {
+  const buffer = Buffer.alloc(BUILD_DIAGNOSTIC_TAIL_BYTES);
+  let size = 0,
+    total = 0;
+  return {
+    append(data) {
+      total += data.length;
+      const keep = Math.min(data.length, buffer.length);
+      const previous = Math.min(size, buffer.length - keep);
+      buffer.copy(buffer, 0, size - previous, size);
+      data.copy(buffer, previous, data.length - keep);
+      size = previous + keep;
+    },
+    value() {
+      // Ignore an incomplete leading UTF-8 codepoint after rolling the buffer.
+      let start = 0;
+      while (start < size && (buffer[start] & 0xc0) === 0x80) start++;
+      // Invalid UTF-8 can expand into replacement characters; cap decoded bytes too.
+      let text = buffer.subarray(start, size).toString("utf8");
+      while (Buffer.byteLength(text) > buffer.length) text = text.slice(1);
+      return {
+        text,
+        bytes: total,
+        truncated: total > size || start > 0 || Buffer.byteLength(text) < size,
+      };
+    },
+  };
+}
+export function buildDiagnosticFrame(stage, error) {
+  const detail = error?.buildDiagnostic;
+  return `build_${stage}_rejected\n${JSON.stringify({
+    version: 1,
+    stage,
+    reason: detail?.reason ?? "stage",
+    exit_code: detail?.exit_code ?? null,
+    stdout_tail: detail?.stdout_tail ?? "",
+    stderr_tail: detail?.stderr_tail ?? "",
+    stdout_bytes: detail?.stdout_bytes ?? 0,
+    stderr_bytes: detail?.stderr_bytes ?? 0,
+    truncated: detail?.truncated ?? false,
+  })}`;
+}
 const safePath = (value) =>
   /^[A-Za-z0-9_@+.,/-]+$/.test(value) &&
   !value.startsWith("/") &&
@@ -205,6 +249,12 @@ export async function command(
   let bytes = 0,
     overflow = false,
     expired = false;
+  const stdout = outputTail(),
+    stderr = outputTail();
+  let deadlineReached;
+  const drainDeadline = new Promise((resolve) => {
+    deadlineReached = resolve;
+  });
   const kill = () => {
     try {
       if (child.pid) process.kill(-child.pid, "SIGKILL");
@@ -216,27 +266,53 @@ export async function command(
     () => {
       expired = true;
       kill();
+      deadlineReached();
     },
     Math.max(1, deadlineMs - Date.now()),
   );
-  const drain = (data) => {
+  const drain = (tail, data) => {
+    tail.append(data);
     bytes += data.length;
-    if (bytes > maxOutputBytes) {
+    if (bytes > maxOutputBytes && !overflow) {
       overflow = true;
       kill();
     }
   };
-  child.stdout.on("data", drain);
-  child.stderr.on("data", drain);
+  child.stdout.on("data", (data) => drain(stdout, data));
+  child.stderr.on("data", (data) => drain(stderr, data));
+  let observedExit = null;
+  const closed = new Promise((resolve) => child.on("close", resolve));
   try {
     const exit = await new Promise((resolve, reject) => {
       child.on("error", reject);
       child.on("exit", resolve);
     });
+    observedExit = exit;
     // Retire ordinary descendants before collecting files; physical destruction
     // is still mandatory (detached/hostile descendants are not trusted).
     kill();
+    // Escaped descendants can retain pipes; draining cannot extend the original deadline.
+    await Promise.race([closed, drainDeadline]);
     if (exit !== 0 || overflow || expired) fail();
+  } catch (error) {
+    const out = stdout.value(),
+      err = stderr.value();
+    error.buildDiagnostic = {
+      reason: expired
+        ? "deadline"
+        : overflow
+          ? "output_limit"
+          : observedExit === null
+            ? "process"
+            : "exit",
+      exit_code: observedExit,
+      stdout_tail: out.text,
+      stderr_tail: err.text,
+      stdout_bytes: out.bytes,
+      stderr_bytes: err.bytes,
+      truncated: out.truncated || err.truncated,
+    };
+    throw error;
   } finally {
     clearTimeout(timer);
     kill();
@@ -442,8 +518,12 @@ if (
   try {
     const result = await build(JSON.parse(readFileSync(0, "utf8")));
     process.stdout.write(JSON.stringify(result));
-  } catch {
-    process.stderr.write(`build_${buildStage}_rejected`);
+  } catch (error) {
+    try {
+      process.stderr.write(buildDiagnosticFrame(buildStage, error));
+    } catch {
+      // Evidence failure must never change the build outcome.
+    }
     process.exitCode = 1;
   }
 }

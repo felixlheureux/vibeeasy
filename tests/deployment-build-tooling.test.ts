@@ -15,7 +15,9 @@ import { join, resolve } from "node:path";
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { afterEach, expect, it } from "vitest";
 import {
+  BUILD_DIAGNOSTIC_TAIL_BYTES,
   buildArgv,
+  buildDiagnosticFrame,
   buildProfile,
   collect,
   command,
@@ -27,8 +29,102 @@ import {
 import { buildPayload } from "../apps/platform/src/deployments/build-artifact.js";
 
 import { MIGRATION_LIMITS } from "../apps/platform/src/deployments/migration-bundle.js";
+import {
+  BUILD_DIAGNOSTIC_FRAME_BYTES,
+  parseBuildDiagnostic,
+} from "../apps/platform/src/sandbox/build-diagnostic.js";
 
 const directories: string[] = [];
+it("bounds both tails and the worst-case JSON-escaped frame while draining every byte", async () => {
+  const f = fixture();
+  const error = await command(
+    [
+      process.execPath,
+      "-e",
+      "process.stdout.write(Buffer.alloc(20000,0));process.stderr.write(Buffer.alloc(20000,1));process.exitCode=9",
+    ],
+    f.root,
+    Date.now() + 5000,
+    100000,
+  ).catch((error: unknown) => error);
+  const frame = new TextEncoder().encode(
+    buildDiagnosticFrame("compile", error),
+  );
+  expect(frame.length).toBeLessThanOrEqual(BUILD_DIAGNOSTIC_FRAME_BYTES);
+  const diagnostic = parseBuildDiagnostic(frame);
+  expect(diagnostic).toMatchObject({
+    stdout_bytes: 20000,
+    stderr_bytes: 20000,
+    truncated: true,
+    exit_code: 9,
+  });
+  expect(Buffer.byteLength(diagnostic?.stdout_tail ?? "")).toBe(8192);
+  expect(Buffer.byteLength(diagnostic?.stderr_tail ?? "")).toBe(8192);
+});
+it("preserves actual command failure lines in a bounded stderr frame", async () => {
+  const f = fixture();
+  const error = await command(
+    [
+      process.execPath,
+      "-e",
+      "process.stdout.write('é'.repeat(10000)+'\\nstdout failure marker\\n');process.stderr.write('Cannot resolve module fixture\\n');process.exitCode=7",
+    ],
+    f.root,
+    Date.now() + 5000,
+    100000,
+  ).catch((error: unknown) => error);
+  const frame = new TextEncoder().encode(
+    buildDiagnosticFrame("compile", error),
+  );
+  expect(frame.length).toBeLessThanOrEqual(BUILD_DIAGNOSTIC_FRAME_BYTES);
+  const diagnostic = parseBuildDiagnostic(frame);
+  expect(diagnostic).toMatchObject({
+    stage: "compile",
+    exit_code: 7,
+    reason: "exit",
+    truncated: true,
+    stderr_tail: "Cannot resolve module fixture\n",
+  });
+  expect(diagnostic?.stdout_tail).toContain("stdout failure marker");
+  expect(diagnostic?.stdout_tail).not.toContain("�");
+  expect(Buffer.byteLength(diagnostic?.stdout_tail ?? "")).toBeLessThanOrEqual(
+    BUILD_DIAGNOSTIC_TAIL_BYTES,
+  );
+});
+
+it.each(["output_limit", "deadline", "empty"])(
+  "retains %s failure evidence without changing command limits",
+  async (kind) => {
+    const f = fixture();
+    const error = await command(
+      [
+        process.execPath,
+        "-e",
+        kind === "output_limit"
+          ? "process.stderr.write('x'.repeat(100000));setInterval(()=>{},1)"
+          : kind === "deadline"
+            ? "process.stderr.write('blocked command');setInterval(()=>{},1)"
+            : "process.exitCode=3",
+      ],
+      f.root,
+      Date.now() + (kind === "deadline" ? 200 : 5000),
+      kind === "output_limit" ? 10 : 1000,
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(Error);
+    const diagnostic = parseBuildDiagnostic(
+      new TextEncoder().encode(buildDiagnosticFrame("install", error)),
+    );
+    expect(diagnostic?.reason).toBe(kind === "empty" ? "exit" : kind);
+    if (kind === "empty")
+      expect(diagnostic).toMatchObject({
+        exit_code: 3,
+        stdout_tail: "",
+        stderr_tail: "",
+        truncated: false,
+      });
+    if (kind === "output_limit") expect(diagnostic?.truncated).toBe(true);
+  },
+);
 afterEach(() => {
   for (const path of directories.splice(0))
     rmSync(path, { recursive: true, force: true });

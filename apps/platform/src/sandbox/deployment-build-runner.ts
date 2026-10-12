@@ -20,6 +20,11 @@ import {
   SourceBackupRecordSchema,
 } from "../development-source-backups/record.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import {
+  BUILD_DIAGNOSTIC_FRAME_BYTES,
+  logBuildFailure,
+  parseBuildDiagnostic,
+} from "./build-diagnostic.js";
 import { OperationDeadline } from "./deadlines.js";
 import { execNative, waitForNative } from "./native-exec.js";
 import { boundedBytes, GROUP_CLEANUP_MS } from "./native-io.js";
@@ -149,6 +154,8 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
     let artifact: BuildArtifact | undefined;
     let failure: unknown;
     let admitted = false;
+    let stage = "source";
+    let diagnostic: ReturnType<typeof parseBuildDiagnostic>;
     const workDeadlineMs = deadlineMs - GROUP_CLEANUP_MS;
     try {
       const prior = await this.ctx.storage.get<Receipt>("build");
@@ -189,6 +196,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
         throw buildFailure("build_backup_integrity");
       // Destroy before every admitted attempt. No live Project compute is used.
       await this.destroy(deadlineMs);
+      stage = "restore";
       this.container.start({
         image: this.container.images.build,
         instance: "standard-2",
@@ -204,6 +212,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
         SOURCE_BACKUP_STORAGE,
       ).restore(record, { signal: this.signal(workDeadlineMs) });
       const quota = getQuotaPolicy(this.env);
+      stage = "runner";
       const process = await execNative(
         this.container,
         ["node", "/opt/build-tooling/runner.mjs"],
@@ -233,7 +242,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
       );
       await writer.close();
       // Base64 expansion plus bounded migration SQL/JSON; never collect unlimited output.
-      const [output, exit, diagnostic] = await Promise.all([
+      const [output, exit, diagnosticBytes] = await Promise.all([
         boundedBytes(
           process.stdout,
           quota.deployments.maxBuildArtifactBytes * 2 +
@@ -241,10 +250,17 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
           this.signal(workDeadlineMs),
         ),
         waitForNative(process.exitCode, this.signal(workDeadlineMs)),
-        boundedBytes(process.stderr, 128, this.signal(workDeadlineMs)),
+        boundedBytes(
+          process.stderr,
+          BUILD_DIAGNOSTIC_FRAME_BYTES,
+          this.signal(workDeadlineMs),
+        ).catch(() => undefined),
       ]);
       if (exit !== 0) {
-        const reason = new TextDecoder().decode(diagnostic);
+        diagnostic = parseBuildDiagnostic(diagnosticBytes);
+        const reason =
+          diagnostic?.category ??
+          new TextDecoder().decode(diagnosticBytes?.subarray(0, 128));
         throw buildFailure(
           /^build_(source|materialize|install|compile|collect)_rejected$/.test(
             reason,
@@ -254,6 +270,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
         );
       }
       const result = JSON.parse(new TextDecoder().decode(output));
+      stage = "artifact";
       const bundle = migrationBundle(result.migrations);
       const payload = new TextEncoder().encode(
         JSON.stringify(buildPayload(result.payload, quota.deployments)),
@@ -296,7 +313,10 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
       this.releaseTimers();
       this.busy = false;
     }
-    if (failure) throw failure;
+    if (failure) {
+      logBuildFailure(identity.deploymentId, stage, diagnostic);
+      throw failure;
+    }
     if (!artifact) throw buildFailure("build_artifact_missing", "unknown");
     return artifact;
   }

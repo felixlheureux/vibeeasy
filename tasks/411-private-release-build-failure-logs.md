@@ -1,6 +1,6 @@
 # Task 411 — Preserve Failed Deployment Build Output in Private Cloudflare Logs
 
-**Status:** Queued — 2026-10-12
+**Status:** Complete locally — 2026-10-12. Development rollout/hosted ingestion unverified; historical release untouched.
 **Priority:** P0 — fix build-error evidence loss before further release-failure debugging.
 **Scope:** ONE executable, reviewable deployment-build diagnostic fix. No new log storage, dashboard log viewer, public API, retry policy or customer Project mutation.
 **Incident:** Failed Build application on `dep_01m4rmhp92fzqajdmxdhygr83p` (Project `prj_01m4rkszdhekws4paxd9wfmtfr`), October 12, 2026. Production-style development build passed; isolated checkpoint release build failed. Underlying release error is **unknown**, and previously discarded output **cannot be recovered** by this change. Do not retry that Project's release in this task.
@@ -11,7 +11,7 @@
 [x] Two coupled implementation seams: `apps/platform/build-tooling/runner.mjs` + `apps/platform/src/sandbox/deployment-build-runner.ts`; focused existing tests and small operator docs. Two milestones.
 [x] One failure model: command exit/stage failure whose child stdout/stderr was drained but discarded.
 [x] No broad observability redesign, event exporter, DB/R2 log store, API/UI change, new provider or Workflow mutation.
-[ ] Stop/split if implementation requires 4+ independent owners rather than a narrow existing-build-path fix.
+[x] Scope remained within the existing runner/native diagnostic seam; no additional independent domain owners.
 
 ## Engineering-quality gate
 
@@ -97,12 +97,113 @@ Use **focused** `tests/deployment-build-tooling.test.ts`, selected native/worker
 
 Add **one concise operator instruction** to `docs/beta-defect-runbook.md` or owning `docs/debugging.md`: open development `api-dev` Workers Observability / DeploymentBuildRunner logs, filter event `deployment.build_failed` and canonical `dep_...` during available retention. Do not direct beta users to Cloudflare or promise retroactive recovery.
 
-- [ ] New failed build has **actual bounded stdout/stderr failure lines**, stage, canonical release ID, available exit code and truncation in **private** Cloudflare log, not merely `build_compile_rejected`.
-- [ ] Only one failure event per attempt, no full-output accumulation or unrelated provider/exporter/Sentry/public leak, recognized credential redaction and strict byte caps.
-- [ ] Existing artifact stdout, process lifetime/output kill, checkpoint Git SHA/source, cleanup, Workflow/receipt and safe/never/unknown retry semantics unchanged.
-- [ ] Public `deployments.inspect`/MCP/REST/Dashboard remains strict generic `deployment.failed`; the historical incident stays untouched.
-- [ ] Focused child/native/public-error tests and clean deterministic gate pass; actual hosted Cloudflare collection labeled tested or unverified and resources reconciled.
+- [x] Actual bounded stdout/stderr failure lines, stage, canonical release ID, exit and truncation emitted through the private structured console boundary in real local native/workerd proof. Hosted Cloudflare ingestion unverified.
+- [x] Only one failure event per attempt, no full-output accumulation or unrelated provider/exporter/Sentry/public leak, recognized credential redaction and strict byte caps.
+- [x] Existing artifact stdout, process lifetime/output kill threshold, checkpoint Git SHA/source, cleanup, Workflow/receipt and safe/never/unknown retry semantics preserved.
+- [x] Public `deployments.inspect`/MCP/REST/Dashboard remains strict generic `deployment.failed`; the historical incident stays untouched.
+- [x] Focused child/native/public-error tests and clean deterministic gate pass; actual hosted Cloudflare collection labeled unverified and resources reconciled.
 
 ## Stop condition / completion report
 
 Stop at **private operator evidence for new failed builds**. Do not build a customer log product, change deployment semantics or repair the unknown incident without new facts. Report changed files/owners, redacted synthetic error example, measured byte bounds and truncation, stage/correlation, unchanged public/retry evidence, focused/full/provider results, docs update and exact cleanup/debug residue.
+
+## Implementation evidence (2026-10-12)
+
+Authoritative runner → native stderr → deployment-scoped DO seam confirmed; no
+business state, public error, Workflow or retry owner changes. Local tail constant:
+8 KiB per stream (16 KiB combined), with 112 KiB encoded frame/event ceiling for
+JSON escaping. Cloudflare official Workers Logs and DO observability docs confirm
+structured console fields and declaring-Worker collection; pinned Wrangler
+4.147.0 / Miniflare 5.20261001.0-alpha inspected. Development generator enables
+sampling=1; no tail consumer/export destination; Sentry disables default
+integrations/breadcrumbs and drops logs/metrics. Hosted ingestion remains unverified.
+
+First focused run: 15/16 root tests passed; unchanged Astro fixture listener failed
+with sandbox EPERM on port 9229. Unsandboxed rerun: all 16 assertions passed, but
+huge-output regression exposed unhandled kill EPERM from a subsequent data chunk
+attempting another kill after output overflow. Hypothesis: the original drain
+repeatedly kills the same retired group. Smallest correction: trigger the unchanged
+kill threshold once, continue draining/counting/retaining every chunk. Falsifier:
+focused huge-output case still reports kill EPERM after that change.
+
+Next expensive experiment: rebuild the existing local deployment-builds fixture
+image with only changed runner layers, then select synthetic install/compile
+failures and clean success in native build suite. A Node-only test cannot prove
+native stderr IPC, Worker logging, receipt settlement and physical cleanup. Target:
+local Docker/workerd only; no customer release/provider mutation. Existing native
+harness owns unique image tags/container creation receipts and exact R2 fixture
+cleanup. Cached base image positively inspected before build. No timeouts raised.
+
+Focused evidence: clean root run passed all 16 then-existing tests; diagnostic,
+artifact and build-composition unit suites passed 15 tests. Real PostgreSQL builder
+and public observation passed 16 tests. Platform typecheck including Wrangler
+4.147.0 generated-types consistency passed. Native selected three actual cases
+passed in 45.58s: frozen install ERR_PNPM_*; compile Cannot resolve module fixture,
+both tails/truncation and masking; successful build/artifact + cached return silence.
+Failure inspection emits no duplicate and preserves settled receipt/retry-safe
+inspection with terminal public deployment.failed. Exact native cleanup verified
+10 owned creations, zero residue. Earlier zero-selected filter was not acceptance;
+its one owned observer creation was cleaned before corrected selection.
+
+Image setup: stopped host-default arm64 build on pinned amd64 shim mismatch,
+then explicit linux/amd64 rebuild reused all dependency layers successfully.
+Updated local fixture image: sha256:9bbf8cf7abeddeb9bb03fa7945bbc85c10bf8350c319e16e2518951316e2e274.
+No cloud rollout/smoke: matching deployed revision containing this change does not
+exist yet; hosted ingestion unverified. Incident Project/release untouched.
+
+Final expensive gate question: does the cleaned candidate preserve deterministic
+repository behavior beyond focused release tests? New evidence: focused real
+child/Container/DB cases and affected typecheck now pass; an additional worst-case
+JSON-escape real-child regression covers both exact 8 KiB tails and full byte counts.
+Cheaper tests cannot certify required repository acceptance. Run corepack pnpm check
+(cache=false in existing Turbo tasks), local tests/builds only, plus full existing
+native build runner regression for lost-acknowledgement/cleanup evidence. Existing
+harnesses own DBs/Containers/fixture artifacts and exact cleanup. No clock/policy
+changes or external deployment. Removed owned /tmp context scratch; permanent
+operator event and regression tests intentionally retained under their code owners.
+
+Final review identified a drain-lifetime edge: an escaped descendant can keep a
+pipe open after the direct child exits. The added close wait now races the original
+command deadline's existing timer (no new clock), so output fidelity cannot extend
+build lifetime. This is new evidence for the narrow correction, not a timeout
+increase. Rebuild only the changed image layer and rerun focused/native proof;
+the repository gate's root tests have not yet begun and will load final source.
+
+Final results and cleanup:
+- Final root command/tooling suite: 17/17 passed, including both-stream byte counts,
+  UTF-8 fidelity, output kill, command deadline, real Astro output and worst JSON
+  escaping. Measured 16,384 retained bytes → 98,481-byte worst escaped frame,
+  below the 114,688-byte ceiling.
+- Final native image sha256:caff5bb92caee0fc1505ec93f1ff99faa613b049e1d976418f0d654942d1e714:
+  selected install/compile/success cases 3/3 passed (45.60s), 10 exact owned
+  creations cleaned. Full native suite before the final deadline-race adjustment:
+  13/13 passed (149.12s), including source integrity, lost upload acknowledgement,
+  eviction, unknown cleanup and retained artifact reconciliation; 22 creations cleaned.
+- Additional network-disabled Linux Container probe of final runner: escaped child
+  retained pipes after observed exit 0; command failed with reason deadline at
+  1,004ms for its original 1,000ms budget. Exact child killed, auto-removed
+  e2e-task411-drain-proof absence positively verified. No shell/build retry.
+- Fresh corepack pnpm check: 32/32 tasks successful, zero cached, 4m48.662s.
+  Relevant final-source root lane ran after the deadline correction: 35 files,
+  344 tests passed. Platform types/generated types, architecture, docs, lint,
+  configuration scan, Sandbox parity and other deterministic lanes passed.
+- Synthetic private example: stage compile, exit_code 1, stdout failure marker,
+  stderr Cannot resolve module fixture / Bearer [REDACTED] / cookie=[REDACTED]
+  / token=[REDACTED] / [REDACTED_DATABASE_URL], truncated true. Public error
+  remains deployment.failed with never outcome; safe/never/unknown composition
+  and real DB public observations passed without output fields.
+- Docs: operator lookup/access/privacy/retention in beta-defect-runbook;
+  configuration distinguishes local diagnostic caps from unchanged kill quota.
+  No source, output, log object or diagnostic metadata added to DB/R2/public APIs.
+- Research: official Workers Logs structured indexing/limits, Durable Object
+  observability, Workers best practices, and Node child-process exit-vs-close
+  documentation; close can follow exit, hence the existing-deadline drain bound.
+- Hosted/provider smoke not run: no matching deployed Worker/build-image revision
+  containing this change. No remote resources created; historical failure output
+  remains unrecoverable and the incident release/Project was untouched.
+- Debug residues: temporary context/check log removed after preserving this bounded
+  evidence; no probe in source or deployed bytes. Native/test DB harness resources
+  cleaned; no unresolved owned resource. Existing reusable local build-test image
+  intentionally refreshed/retained for regression; shared build caches and unrelated
+  work untouched. Permanent private operator log and proper regression tests are
+  intentional product diagnostics, not temporary debugging instrumentation.

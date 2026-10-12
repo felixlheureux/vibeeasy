@@ -46,8 +46,12 @@ The provider's `onError` hook suppresses default wire-error warnings, but pinned
 
 `QuotaPolicy.deployments` owns build allocations: 8 MiB total decoded source/artifact
 bytes, 4 MiB per regular file and 1,024 files/entries. Encoded artifact transport is
-bounded separately for base64/JSON expansion. Build log collection reuses the workspace
-output allocation, and build lifetime reuses the deployment timeout. The existing
+bounded separately for base64/JSON expansion. The command kill policy reuses the workspace
+output allocation, and build lifetime reuses the deployment timeout. Private failed-build
+diagnostics retain two fixed 8 KiB tails in `build-tooling/runner.mjs`; the native
+reader/event ceiling is 112 KiB for JSON escaping. These local diagnostic bounds
+are independent of the unchanged command kill quota and have no environment override.
+The [operator runbook](beta-defect-runbook.md) owns access/privacy instructions. The existing
 native group-cleanup budget is reserved within that absolute deadline. These defaults
 have no environment-variable overrides. Package manager, build command, user isolation,
 regular-file policy, format and cryptographic provenance are correctness contracts.
