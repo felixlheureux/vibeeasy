@@ -276,6 +276,27 @@ describe("SPA credential mutations", () => {
       );
     },
   );
+  it("forwards the invitation signup field without echoing Auth errors", async () => {
+    const token = "vbe_beta_test-invitation";
+    const { env, fetch } = environment(() =>
+      Response.json({ error: token }, { status: 401 }),
+    );
+    const response = await handleControlPanel(
+      credentials("sign-up", {
+        body: JSON.stringify({
+          email: "friend@example.com",
+          password: "ValidPassword123!",
+          invite_token: token,
+        }),
+      }),
+      env,
+    );
+    expect(await fetch.mock.calls[0]?.[0]?.json()).toMatchObject({
+      invite_token: token,
+    });
+    expect(response.status).toBe(401);
+    expect(await response.text()).not.toContain(token);
+  });
   it.each(["sign-in", "sign-up", "sign-out"])(
     "rejects foreign Origin and fetch metadata before %s",
     async (operation) => {

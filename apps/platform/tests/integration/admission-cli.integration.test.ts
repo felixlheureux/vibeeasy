@@ -108,6 +108,10 @@ describe("Task 60 — Closed-Beta Admission Maintainer CLI Integration", () => {
     expect(parsedIssue.has_token).toBe(true);
     expect(parsedIssue.raw_token).toMatch(/^vbe_beta_[a-zA-Z0-9_-]+$/);
     expect(parsedIssue.tokenHash).toBeUndefined();
+    const invite = new URL(parsedIssue.invite_url);
+    expect(invite.origin).toBe("https://dash.vibeeasy.dev");
+    expect(invite.pathname).toBe("/signup");
+    expect(invite.searchParams.get("invite")).toBe(parsedIssue.raw_token);
     createdAdmissionIds.push(parsedIssue.id);
 
     // Inspect by raw token
@@ -127,6 +131,9 @@ describe("Task 60 — Closed-Beta Admission Maintainer CLI Integration", () => {
     expect(parsedInspect.id).toBe(parsedIssue.id);
     expect(parsedInspect.status).toBe("active");
     expect(parsedInspect.tokenHash).toBeUndefined();
+    expect(parsedInspect.raw_token).toBeUndefined();
+    expect(parsedInspect.invite_url).toBeUndefined();
+    expect(inspectOutput).not.toContain(parsedIssue.raw_token);
   });
 
   it("rejects issuing a duplicate admission for an active email without --force, but allows with --force", async () => {

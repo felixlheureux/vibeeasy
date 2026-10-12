@@ -20,7 +20,13 @@ import { MutationOutcomeUnknown } from "@/lib/api/client";
 import { SessionRequired, signIn, signUp } from "../api";
 import { inspectSessionChange } from "../session-change";
 
-export function CredentialsForm({ signup = false }: { signup?: boolean }) {
+export function CredentialsForm({
+  signup = false,
+  inviteToken,
+}: {
+  signup?: boolean;
+  inviteToken?: string | undefined;
+}) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [failure, setFailure] = useState<"credentials" | "unknown" | null>(
@@ -46,7 +52,14 @@ export function CredentialsForm({ signup = false }: { signup?: boolean }) {
       setFailure(null);
       let committed = false;
       try {
-        await (signup ? signUp : signIn)(schema.parse(value));
+        if (signup) {
+          await signUp(
+            ControlPanelSignUpSchema.parse({
+              ...value,
+              invite_token: inviteToken,
+            }),
+          );
+        } else await signIn(ControlPanelSignInSchema.parse(value));
         committed = true;
         form.resetField("password");
         await inspect();

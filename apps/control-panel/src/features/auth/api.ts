@@ -2,6 +2,7 @@ import {
   ControlPanelIdentitySchema,
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,
+  type ControlPanelSignUpInput,
   ControlPanelSignUpSchema,
   SessionSignOutSchema,
 } from "@vibeeasy/contracts";
@@ -40,7 +41,7 @@ export async function signIn(input: ControlPanelSignInInput) {
   );
 }
 
-export async function signUp(input: ControlPanelSignInInput) {
+export async function signUp(input: ControlPanelSignUpInput) {
   await sessionMutation(() =>
     postNoContent("/api/sign-up", input, ControlPanelSignUpSchema),
   );

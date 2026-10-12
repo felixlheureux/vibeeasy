@@ -9,6 +9,7 @@ export {
   ControlPanelRevokeOtherSessionsSchema,
   type ControlPanelSignInInput,
   ControlPanelSignInSchema,
+  type ControlPanelSignUpInput,
   ControlPanelSignUpSchema,
   MAX_SIGN_IN_REQUEST_BYTES,
   SessionSignInSchema,

@@ -30,6 +30,7 @@ export interface AdmissionRecordView {
   revoked_at: string | null;
   note: string | null;
   created_at: string;
+  invite_url?: string;
   raw_token?: string | undefined;
   already_revoked?: boolean | undefined;
 }

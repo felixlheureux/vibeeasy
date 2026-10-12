@@ -97,6 +97,7 @@ export function renderAdmissionPlain(
     lines.push(`Token:       ${view.has_token ? "enabled" : "none"}`);
     if (view.raw_token) {
       lines.push(`Raw Token:   ${view.raw_token}`);
+      if (view.invite_url) lines.push(`Invite URL:  ${view.invite_url}`);
       lines.push("");
       lines.push("⚠️  Save the raw token now. It will not be shown again and cannot be recovered.");
     }

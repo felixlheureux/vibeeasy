@@ -1,6 +1,6 @@
 # Task 410 — Invite Link for Existing Dashboard Signup
 
-**Status:** Queued — 2026-10-12
+**Status:** Complete — implemented, locally accepted and deployed to development on 2026-10-12.
 **Priority:** P0 — required before the first friend receives a beta invite.
 **Scope:** **One small executable task**, two milestones. Development beta only; **no production infrastructure yet**.
 
@@ -51,14 +51,30 @@ Use current \`tests/admission.test.ts\`, \`apps/platform/tests/integration/admis
 
 ## Acceptance and stop
 
-- [ ] One CLI command outputs a usable development Dashboard signup URL; secret stored only as existing verifier.
-- [ ] Existing form automatically sends token with normal signup, with correct Auth one-time claim and Workspace creation.
-- [ ] Invalid/reused/expired/revoked/email-mismatched tokens denied; previously supported email admission and sign-in unchanged.
-- [ ] No new UX flow, token persistence/log leakage, extra Auth service, DB table, production infrastructure or Project mutation.
-- [ ] Focused tests and fresh deterministic gate recorded with exact result; any development deployment status stated accurately.
+- [x] One CLI command outputs a usable development Dashboard signup URL; secret stored only as existing verifier.
+- [x] Existing form automatically sends token with normal signup, with correct Auth one-time claim and Workspace creation.
+- [x] Invalid/reused/expired/revoked/email-mismatched tokens denied; previously supported email admission and sign-in unchanged.
+- [x] No new UX flow, token persistence/log leakage, extra Auth service, DB table, production infrastructure or Project mutation.
+- [x] Focused tests and fresh deterministic gate recorded with exact result; any development deployment status stated accurately.
 
 **Stop after this single beta invitation flow.** No email delivery, user management panel, extra token exchange, checkout, password reset, cohort automation, production rollout or additional tasks.
 
 ## Completion report
 
 Actual files; **redacted** example invite link (never commit real token); verified request/DB claim path; tests passed/failed/unrun; errors/cleanup; deployment not claimed unless separately verified.
+
+## Completion evidence — 2026-10-12
+
+Human direction during implementation explicitly added development deployment before completion. Production remains out of scope.
+
+Implemented files: `scripts/admission.ts` and `scripts/admission/{cli,render,types}.ts`; `packages/contracts/src/{auth,index}.ts`; Dashboard `routes/signup.tsx`, auth API and CredentialsForm; existing Auth `lifecycle.ts`. The existing BFF and Platform facade forward the shared validated signup field without a separate business path. Tests extend the existing admission, CLI PostgreSQL, Auth lifecycle, SPA form, BFF and session-facade fixtures.
+
+- Development issue prints `https://dash.vibeeasy.dev/signup?invite=<REDACTED>`; issue JSON includes `invite_url`, while inspect excludes URL/token and redacts failed token selectors. Other environments advertise no link.
+- Pinned Better Auth preserves the extra signup body key and passes its request-local endpoint context to validation and database hooks. Verification includes token plus email; claims use the existing PostgreSQL atomic helper. Session-before and post-create hooks converge the same admitted user and personal Workspace, including idempotent same-user claim recognition. Concurrent redemption admitted one account and denied the other.
+- The real user command initially exposed two previously untested launcher boundaries: Doppler re-execution omitted `--import tsx`, producing `ERR_MODULE_NOT_FOUND`; after that correction, `dev_ops` had no `DATABASE_URL`. The launcher now preserves the loader and reads development's existing sensitive OpenTofu `database_url` output without printing it or applying infrastructure. A subprocess regression covers the Doppler relaunch; the exact command was then executed against development and its generated URL, verifier and seven-day expiry verified.
+- Focused acceptance passed: admission unit/subprocess (22), CLI real PostgreSQL (7), Auth lifecycle real PostgreSQL (13, including concurrent redemption and negative invitations), session facade (13), Dashboard worker/form (87). Dashboard/Auth/Platform and tooling typechecks passed; architecture and docs checks passed. Fresh `corepack pnpm check` passed: **32 successful tasks, zero cached**, including 339 root tests. Initial sandboxed PostgreSQL attempts failed Docker access preflight; authorized executions passed without test bypasses.
+- Canonical development releases completed, using `development --servers-only` followed by `development --dashboard-only`: Auth `c9012b7e-b464-4839-9dbe-92e42e14da93`, Platform `6531978b-cc70-47fb-8802-c9ff2536bb26`, Dashboard `451a4039-8eb0-4c18-9703-98918c4d124d`. Source-map uploads succeeded. The release marker uses repository HEAD `266064fa10836e8f1a6a2dea3b517ad406c77838`; this task's source changes were deployed from the working tree, without a new commit.
+- Hosted Chromium proof passed on the actual development Dashboard: real CLI-generated link → existing form → signup HTTP 204 → authenticated session → PostgreSQL admission claim and personal Workspace. Reuse returned safe HTTP 401 and created no second account. Signup page returned HTTP 200 with `same-origin` referrer policy. Earlier temporary-harness failures were a CommonJS import shape and attempted retrieval of a body for HTTP 204; they were isolated and corrected without product changes or relaxed timeouts.
+- Exact owned admissions, synthetic accounts and personal Workspaces were removed and absence verified after every hosted attempt. No Project, Sandbox, checkpoint or customer deployment was created. Temporary verification scripts/configuration/logs were removed; no unresolved debug residue remains. Unrelated queue edits were preserved.
+
+Docs impact: updated `docs/architecture.md`, `docs/configuration.md` and `docs/local-development.md` for the signup token boundary, launcher/database-coordinate ownership and usable operator command. No production deployment, email delivery or new auth service/table was introduced.

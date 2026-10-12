@@ -1066,3 +1066,9 @@ changes do not advance history. Failures after admission, archive/reopen and
 compute sleep/replacement/restore never reset it. Persistence failure prevents
 runtime entry through the existing service error boundary; no replay establishes
 a UI flag. Migration rollout remains separate from local implementation.
+
+## Closed-beta invitation signup
+
+Development admission tooling derives an invitation URL from the typed development Dashboard origin. The existing `/signup` form reads `invite` and sends it as optional bounded `invite_token` in signup JSON through Dashboard BFF → Platform session facade → Auth. The field is excluded from sign-in forwarding and is never a persistent user field, cookie or Auth URL query. Existing same-origin/no-store, referrer and telemetry protections apply.
+
+Better Auth 1.7.7 preserves the extra signup body key and provides request-local endpoint context to user validation and database lifecycle hooks (verified against pinned signup schema and hook implementation; [official hook reference](https://better-auth.com/docs/concepts/hooks)). The existing admission verifier checks token plus email before provisioning; the atomic PostgreSQL claim and session admission gate permit one admitted account and converge its personal Workspace. Email-only admission and returning sign-in remain supported. Unknown successful signup responses use existing session inspection, without automatic replay. Admission creates no Project or provider compute.

@@ -74,6 +74,37 @@ describe("session facade unit logic", () => {
     });
   });
 
+  it.each(["sign-up", "sign-in"])(
+    "forwards invitation only on %s signup",
+    async (operation) => {
+      const token = "vbe_beta_test-invitation";
+      const fetch = vi.fn(async (request: Request) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        expect(body.invite_token).toBe(
+          operation === "sign-up" ? token : undefined,
+        );
+        expect(new URL(request.url).search).toBe("");
+        return Response.json({ error: token }, { status: 403 });
+      });
+      const response = await createSessionFacade().request(
+        `/${operation}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "friend@example.com",
+            password: "ValidPassword123!",
+            invite_token: token,
+          }),
+        },
+        { AUTH: { fetch } },
+      );
+      expect(response.status).toBe(401);
+      expect(await response.text()).not.toContain(token);
+      expect(fetch).toHaveBeenCalledOnce();
+    },
+  );
+
   it("rejects malformed or invalid direct sign-in requests before Auth", async () => {
     const fetch = vi.fn();
     const app = createSessionFacade();

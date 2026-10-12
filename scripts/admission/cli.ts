@@ -325,6 +325,12 @@ export async function runCli(
           rawToken: created.rawToken,
         });
 
+        if (created.rawToken && cliOpts.env === "development") {
+          const inviteUrl = new URL("/signup", getEnvironmentConfig("development").dashboardUrl);
+          inviteUrl.searchParams.set("invite", created.rawToken);
+          view.invite_url = inviteUrl.href;
+        }
+
         if (cliOpts.json) {
           stdout(renderAdmissionJson(view));
         } else {
@@ -354,7 +360,7 @@ export async function runCli(
         });
 
         if (!admission) {
-          const identifier = id ?? email ?? token ?? userId;
+          const identifier = id ?? email ?? (token ? "[REDACTED_TOKEN]" : userId);
           const msg = `Admission not found for identifier: ${identifier}`;
           if (cliOpts.json) {
             stdout(

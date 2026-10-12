@@ -22,7 +22,9 @@ export const ControlPanelSignInSchema = z.object({
 /** Canonical interactive signup credentials; Auth owns registration. */
 export const ControlPanelSignUpSchema = ControlPanelSignInSchema.extend({
   password: z.string().min(8, "Must be at least 8 characters long."),
-});
+  invite_token: z.string().min(1).max(MAX_SIGN_IN_REQUEST_BYTES).optional(),
+}).strict();
+export type ControlPanelSignUpInput = z.input<typeof ControlPanelSignUpSchema>;
 
 /** Better Auth's configured default ceiling; password bytes are never normalized. */
 export const ControlPanelChangePasswordSchema = z

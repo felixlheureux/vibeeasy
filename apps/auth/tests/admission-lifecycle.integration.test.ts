@@ -69,6 +69,68 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
     await db.$client.end();
   });
 
+  it("redeems a token-only invite once and recovers the admitted session", async () => {
+    const { admission, rawToken } = await createBetaAdmission(db, { generateToken: true });
+    cleanupAdmissionIds.push(admission.id);
+    const signup = async (email: string) => {
+      cleanupEmails.push(email);
+      return request("/api/auth/sign-up/email", {
+        method: "POST", headers: { "Content-Type": "application/json", Origin: base },
+        body: JSON.stringify({ name: "Invited friend", email, password: "ValidPassword123!", invite_token: rawToken }),
+      });
+    };
+    const email = `invited-${newUuidV7()}@example.invalid`;
+    const response = await signup(email);
+    expect(response.status).toBe(200);
+    const body = await response.json() as { user: { id: string } };
+    expect(JSON.stringify(body)).not.toContain(rawToken);
+    expect((await checkUserAdmission(db, body.user.id)).id).toBe(admission.id);
+    expect(await resolveUserWorkspace(db, body.user.id)).toBeTruthy();
+    const session = await request("/api/auth/get-session", { headers: { Cookie: sessionCookie(response) } });
+    expect(await session.json()).toMatchObject({ user: { email } });
+    const reused = await signup(`reused-${newUuidV7()}@example.invalid`);
+    expect(reused.status).toBe(403);
+    expect(await reused.text()).not.toContain(rawToken);
+  });
+
+  it("admits at most one concurrent token redemption", async () => {
+    const { admission, rawToken } = await createBetaAdmission(db, { generateToken: true });
+    cleanupAdmissionIds.push(admission.id);
+    const emails = [0, 1].map(() => `race-${newUuidV7()}@example.invalid`);
+    cleanupEmails.push(...emails);
+    const responses = await Promise.all(emails.map(email => request("/api/auth/sign-up/email", {
+      method: "POST", headers: { "Content-Type": "application/json", Origin: base },
+      body: JSON.stringify({ name: "Concurrent friend", email, password: "ValidPassword123!", invite_token: rawToken }),
+    })));
+    expect(responses.map(r => r.status).sort()).toEqual([200, 403]);
+    const winner = await responses.find(r => r.status === 200)!.json() as { user: { id: string } };
+    expect((await checkUserAdmission(db, winner.user.id)).id).toBe(admission.id);
+    expect(await resolveUserWorkspace(db, winner.user.id)).toBeTruthy();
+    const loser = responses.find(r => r.status !== 200)!;
+    expect(loser.headers.get("set-cookie")).toBeNull();
+    expect(await loser.text()).not.toContain(rawToken);
+  });
+
+  it.each(["invalid", "expired", "revoked", "wrong-email"])("denies %s invitations safely", async (kind) => {
+    const email = `denied-${newUuidV7()}@example.invalid`;
+    cleanupEmails.push(email);
+    const { admission, rawToken } = await createBetaAdmission(db, {
+      generateToken: true,
+      email: kind === "wrong-email" ? `bound-${newUuidV7()}@example.invalid` : undefined,
+      expiresAt: kind === "expired" ? new Date(0) : undefined,
+    });
+    cleanupAdmissionIds.push(admission.id);
+    if (kind === "revoked") await revokeBetaAdmission(db, admission.id);
+    const token = kind === "invalid" ? "vbe_beta_invalid" : rawToken;
+    const response = await request("/api/auth/sign-up/email", {
+      method: "POST", headers: { "Content-Type": "application/json", Origin: base },
+      body: JSON.stringify({ name: "Denied friend", email, password: "ValidPassword123!", invite_token: token }),
+    });
+    expect(response.status).toBe(403);
+    expect(await response.text()).not.toContain(token);
+    expect(await db.select().from(schema.user).where(eq(schema.user.email, email))).toHaveLength(0);
+  });
+
   it("1. admitted account and session establishment succeeds and converges personal workspace", async () => {
     const email = `admitted-${newUuidV7()}@example.invalid`;
     const password = "ValidPassword123!";

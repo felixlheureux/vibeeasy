@@ -444,6 +444,8 @@ Diagnostics must remain bounded/redacted and must not expose customer source, pr
 
 Maintainer admission tooling must require explicit target environment and production confirmation for production mutations. Token/database/auth secrets are never printed except for the intentionally one-time generated admission token case defined by the tool.
 
+`corepack pnpm admission issue --env development --generate-token --expires-in 7d` prints a copyable **Invite URL** for the existing Dashboard signup form (redacted example: `https://dash.vibeeasy.dev/signup?invite=<REDACTED>`). The launcher preserves its TypeScript loader when entering Doppler `dev_ops` and resolves a missing direct development database URL from read-only OpenTofu `database_url` output; it does not require a new Doppler secret or apply infrastructure. An explicit ambient `DATABASE_URL` remains supported. Treat the URL as a bearer secret; issue output is its only recovery point. Development issue JSON includes `invite_url`; inspect/revoke never return the token or URL. Other environments do not advertise an invitation URL, and the production mutation guard remains required. Optional `--email` restricts the invitation to that signup email. No email delivery is performed.
+
 ## Agent Experience evaluation
 
 VibeEasy's normal AX harness is deterministic and does **not** require local/provider LLM credentials.

@@ -680,3 +680,7 @@ memory/CPU proof, rather than responding to an unexplained allocation failure.
 TAR block sizes, complete end markers, exact compressed SHA, relative containment
 and ZIP Unix file types are correctness invariants. The decoder's 64 KiB push
 chunk is a local staging detail, not a separate product limit.
+
+## Development admission tooling coordinate
+
+The maintainer admission launcher preserves `--import tsx` through the existing Doppler operator relaunch. When development tooling has no explicit ambient `DATABASE_URL`, it captures the selected OpenTofu environment's existing sensitive `database_url` output read-only and passes it only to the admission DB client. It never prints that output, applies infrastructure, adds a Doppler secret or projects direct database credentials into Workers/browser code. Local/test retain their existing database inputs; production mutations retain explicit confirmation and do not advertise an invitation URL.

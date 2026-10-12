@@ -353,7 +353,7 @@ it("preserves validated search and archive filters", async () => {
   ).toBe("false");
 });
 
-it.each([false, true])(
+it.each([false, true, "invite"])(
   "validates SPA credentials and prevents duplicate pending submits (signup=%s)",
   async (signup) => {
     let authenticated = false;
@@ -382,7 +382,14 @@ it.each([false, true])(
         },
       ),
     );
-    if (signup) window.history.replaceState({}, "", "/signup");
+    if (signup)
+      window.history.replaceState(
+        {},
+        "",
+        signup === "invite"
+          ? "/signup?invite=vbe_beta_test-invitation"
+          : "/signup",
+      );
     render(<App />);
     const user = userEvent.setup();
     await screen.findByRole("heading", {
@@ -434,6 +441,9 @@ it.each([false, true])(
     expect(submitted).toEqual({
       email: "person@example.com",
       password: " unchanged password ",
+      ...(signup === "invite"
+        ? { invite_token: "vbe_beta_test-invitation" }
+        : {}),
     });
     release?.();
     await screen.findByRole("heading", { name: "Projects" });

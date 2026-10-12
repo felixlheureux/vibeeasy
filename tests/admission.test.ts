@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import type { BetaAdmission, Database } from "@vibeeasy/db";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -13,6 +17,30 @@ import {
 } from "../scripts/admission/render.js";
 
 describe("Task 60 — Closed-Beta Admission Maintainer Tooling", () => {
+  it("preserves the TypeScript loader when Doppler relaunches the CLI", () => {
+    const directory = mkdtempSync(join(tmpdir(), "admission-launcher-"));
+    try {
+      const doppler = join(directory, "doppler");
+      writeFileSync(doppler, `#!/bin/sh
+if [ "$1" = "--version" ]; then exit 0; fi
+while [ "$1" != "--" ]; do shift; done
+shift
+export DOPPLER_CONFIG=dev_ops
+exec "$@"
+`);
+      chmodSync(doppler, 0o700);
+      const env = { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}` };
+      delete env.DATABASE_URL;
+      delete env.DOPPLER_CONFIG;
+      const result = spawnSync(process.execPath, ["--import", "tsx", "scripts/admission.ts", "inspect", "fixture", "--env", "development"], { env, encoding: "utf8" });
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain("Cannot resolve the development admission database from OpenTofu output");
+      expect(result.stderr).not.toContain("ERR_MODULE_NOT_FOUND");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   describe("Duration parsing", () => {
     it("parses valid duration formats correctly", () => {
       expect(parseDuration("30s")).toBe(30 * 1000);
@@ -182,6 +210,19 @@ describe("Task 60 — Closed-Beta Admission Maintainer Tooling", () => {
       const redacted = redactOutputString(raw);
       expect(redacted).not.toContain(hash);
       expect(redacted).toContain("[REDACTED_VERIFIER_HASH]");
+    });
+
+    it("prints a copyable invitation URL only on issue", () => {
+      const token = "vbe_beta_test-invitation";
+      const invite_url = `https://dash.vibeeasy.dev/signup?invite=${token}`;
+      const view = {
+        id: "test", status: "active" as const, email: null, has_token: true,
+        claimed_by_user_id: null, expires_at: null, consumed_at: null,
+        revoked_at: null, note: null, created_at: new Date(0).toISOString(),
+        raw_token: token, invite_url,
+      };
+      expect(renderAdmissionPlain(view, "issue")).toContain(`Invite URL:  ${invite_url}`);
+      expect(renderAdmissionPlain(view, "inspect")).not.toContain(token);
     });
 
     it("formatAdmissionView never exposes tokenHash", () => {
