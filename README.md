@@ -56,8 +56,9 @@ Historical migration/design material is not an implementation contract. The [doc
 
 The requested coverage-preserving performance work is queued under
 [Task 323](tasks/323-test-performance-without-coverage-loss-plan.md). Preserve any
-already-running task, then start with [Task 324 — baseline and proof inventory](tasks/324-test-performance-baseline-and-proof-inventory.md)
-before additional feature work. Task 323 is the ordered index for Tasks 324–337;
+already-running task and finish the higher-priority source-integrity, browser-reliability
+and agent-guidance sequence in the [current queue](tasks/README.md). When that queue
+reaches this workstream, start with [Task 324 — baseline and proof inventory](tasks/324-test-performance-baseline-and-proof-inventory.md). Task 323 is the ordered index for Tasks 324–337;
 execute one child at a time, not the parent as one large implementation.
 
 The complementary real-cloud track is indexed by
@@ -68,9 +69,9 @@ Task 337's deterministic/local acceptance. Cloud prerequisites must not block
 unrelated local improvements, and neither track substitutes for the other.
 Preserve in-flight work and all existing cloud scenarios, freshness and repetitions.
 
-This explicitly prioritized workstream takes precedence over older next-feature
-pointers in the product queue until it is resolved. The existing product queue and
-historical completion evidence remain intact; resume that queue afterward.
+The [current execution queue](tasks/README.md) owns precedence over older next-feature
+pointers. The product queue and historical completion evidence remain intact;
+resume their applicable sequence after the prioritized work.
 
 These are planned improvements, not implemented speedups. Every consolidation
 requires a retained assertion/path map; complete validation and fresh acceptance

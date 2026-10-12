@@ -1,6 +1,6 @@
 # Task 418 — Deliver Current Agent Guidance and a Verifiable Work Context
 
-**Status:** Queued — 2026-10-12. **Priority:** P0 after [416](416-source-integrity-native-cloud-acceptance.md). **Parent:** [417](417-required-agent-guidance-plan.md). **Next:** [419](419-required-guidance-agent-admission.md).
+**Status:** Queued — 2026-10-12. **Priority:** P0 after [426](426-browser-reliability-hosted-acceptance.md), following source-integrity acceptance416 and browser fixes422–425. **Parent:** [417](417-required-agent-guidance-plan.md). **Next:** [419](419-required-guidance-agent-admission.md).
 
 ## Task-size gate
 
