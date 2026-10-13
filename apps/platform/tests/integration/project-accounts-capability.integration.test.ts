@@ -19,6 +19,7 @@ import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
+  RETAINED_APP_SOURCE_REF,
 } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
@@ -227,6 +228,44 @@ it("backfills old Projects false and copies immutable Accounts capability only o
           newUuidV7(),
           workspaceId,
           `ordinary-auth-${archived}`,
+          APP_VERSION_ID,
+          archived ? new Date() : null,
+        ],
+      );
+    await rejectCutover();
+    await db.$client.query(
+      "delete from projects where workspace_id = $1 and archived_at is null",
+      [workspaceId],
+    );
+    await rejectCutover();
+    await db
+      .delete(schema.projects)
+      .where(eq(schema.projects.workspaceId, workspaceId));
+    // Independently prove the local-origin v1 cutover preserves all referenced source.
+    const through28 = JSON.parse(
+      await readFile(join(migrationsFolder, "meta/_journal.json"), "utf8"),
+    );
+    through28.entries = through28.entries.filter(
+      (entry: { idx: number }) => entry.idx <= 28,
+    );
+    for (const { tag } of through28.entries)
+      await copyFile(
+        join(migrationsFolder, `${tag}.sql`),
+        join(oldMigrations, `${tag}.sql`),
+      );
+    await writeFile(
+      join(oldMigrations, "meta/_journal.json"),
+      JSON.stringify(through28),
+    );
+    await migrate(db, { migrationsFolder: oldMigrations });
+    oldSourceRef = RETAINED_APP_SOURCE_REF;
+    for (const archived of [false, true])
+      await db.$client.query(
+        "insert into projects (id, workspace_id, name, slug, template_version_id, database_enabled, archived_at) values ($1, $2, $3, $3, $4, true, $5)",
+        [
+          newUuidV7(),
+          workspaceId,
+          `local-origin-${archived}`,
           APP_VERSION_ID,
           archived ? new Date() : null,
         ],

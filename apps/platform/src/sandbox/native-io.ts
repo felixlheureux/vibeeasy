@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { SourceCapture } from "../development-source-backups/record.js";
 import { waitForNative } from "./native-exec.js";
 
-export const DEV_SERVER_PORT = 5173;
+export { DEV_SERVER_PORT } from "@vibeeasy/config";
 export const SEMANTIC_PORT = 5174;
 export const PROJECT_DIR = "/workspace/project";
 export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";

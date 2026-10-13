@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { URL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   APP_INITIAL_SHA,
@@ -10,6 +12,8 @@ import {
   GAME_INITIAL_SHA,
   GAME_SOURCE_REF,
   GAME_VERSION_ID,
+  RETAINED_APP_INITIAL_SHA,
+  RETAINED_APP_SOURCE_REF,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_SHA,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
@@ -166,6 +170,40 @@ describe("immutable bundled template source", () => {
     expect(() =>
       templateSource(APP_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF),
     ).toThrow();
+  });
+  it("retains the previous App v1 bytes and packages the canonical development contract", () => {
+    const retained = templateSource(APP_VERSION_ID, RETAINED_APP_SOURCE_REF);
+    expect(
+      `app/1/sha256:${createHash("sha256").update(JSON.stringify(retained.files)).digest("hex")}`,
+    ).toBe(RETAINED_APP_SOURCE_REF);
+    expect(retained.initialSha).toBe(RETAINED_APP_INITIAL_SHA);
+    expect(retained.files["src/server/auth.ts"]).toContain(
+      "createAuth(env: AppBindings)",
+    );
+    const source = templateSource(APP_VERSION_ID, APP_SOURCE_REF);
+    for (const [path, text] of Object.entries(source.files))
+      expect(text, path).toBe(
+        readFileSync(
+          new URL(`../../../../../templates/app/${path}`, import.meta.url),
+          "utf8",
+        ),
+      );
+    expect(source.files["src/shared/development-app.ts"]).toBe(
+      readFileSync(
+        new URL(
+          "../../../../../packages/config/src/development-app.ts",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    expect(source.files["pnpm-lock.yaml"]).toBe(
+      retained.files["pnpm-lock.yaml"],
+    );
+    expect(source.files["pnpm-workspace.yaml"]).toBe(
+      retained.files["pnpm-workspace.yaml"],
+    );
+    expect(source.files["package.json"]).toBe(retained.files["package.json"]);
   });
   it("binds immutable App v1 to its complete standalone manifest", () => {
     const { files, initialSha } = templateSource(

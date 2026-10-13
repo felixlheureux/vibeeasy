@@ -24,7 +24,7 @@ authRoutes.all("/admin/*", (c) =>
   c.json({ error: { code: "not_found" } }, 404),
 );
 authRoutes.all("/*", async (c) => {
-  const response = await createAuth(c.env).handler(c.req.raw);
+  const response = await createAuth(c.env, c.req.raw).handler(c.req.raw);
   if (response.ok) return response;
   await response.body?.cancel();
   const code =

@@ -811,3 +811,24 @@ Dashboard development eagerly optimizes the pinned source-download Worker codecs
 Vite otherwise discovers these imports on the first download and reloads the page,
 which correctly aborts the private attempt. This affects local dependency discovery
 only; production uses the normal same-origin compiled Worker and unchanged CSP.
+
+### Generated App local browser authentication
+
+App's Vite-serve-only capability admits exactly `http://127.0.0.1:5173` for native
+browser scripts without replacing the managed `VIBEEASY_APP_ORIGIN` (the human
+Working preview). Local and preview clients use one running Working app/D1/key,
+with independent ordinary sign-ins and host-only cookies. No environment override,
+TLS proxy, CSRF bypass or credential copying is needed. Live has no local capability.
+The [application standard](app-standard.md#exact-local-development-authentication)
+owns request admission and existing-source adaptation limits. New image tooling
+does not upgrade old Project source during ensure, recovery or rollout.
+
+Run the explicit Docker-backed proof from the repository root:
+
+```sh
+corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.sandbox-native.config.ts tests/runtime/native/local-app-auth.runtime.test.ts
+```
+
+It uses the prepared development image and one disposable fixture, with actual
+Chromium, local workerd/D1 and exact owned cleanup; no hosted credentials or customer
+Project. External dashboard preview acceptance remains separate.

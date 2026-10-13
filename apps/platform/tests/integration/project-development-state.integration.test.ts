@@ -19,6 +19,10 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
+import {
+  APP_VERSION_ID,
+  RETAINED_APP_SOURCE_REF,
+} from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 it("preserves legacy unknown, defaults only future Projects and admits one monotonic transition", async () => {
@@ -73,7 +77,24 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
       "insert into projects (id, workspace_id, name, slug, database_enabled) values ($1, $2, 'Legacy', 'legacy', false)",
       [legacyId, workspaceId],
     );
-    await migrate(db, { migrationsFolder });
+    // Preserve the historical App source while applying this fixture's state
+    // migration/current schema; the later App replacement owns a separate guard.
+    const stateJournal = JSON.parse(
+      await readFile(join(migrationsFolder, "meta/_journal.json"), "utf8"),
+    );
+    stateJournal.entries = stateJournal.entries.filter(
+      (entry: { idx: number }) => entry.idx <= 28,
+    );
+    for (const { tag } of stateJournal.entries)
+      await copyFile(
+        join(migrationsFolder, `${tag}.sql`),
+        join(oldMigrations, `${tag}.sql`),
+      );
+    await writeFile(
+      join(oldMigrations, "meta/_journal.json"),
+      JSON.stringify(stateJournal),
+    );
+    await migrate(db, { migrationsFolder: oldMigrations });
     const service = new ProjectsService(db);
     const concurrentService = new ProjectsService(concurrentDb);
     const id = formatProjectId(legacyId);
@@ -137,6 +158,18 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
       .from(schema.projects)
       .where(eq(schema.projects.id, legacyId));
     expect(row?.developmentState).toBe("started");
+    const beforeCutover = await service.get(actor, id);
+    await expect(migrate(db, { migrationsFolder })).rejects.toThrow(
+      /App v1 artifact cutover requires zero Project references/,
+    );
+    expect(
+      (
+        await db.query.projectTemplateVersions.findFirst({
+          where: eq(schema.projectTemplateVersions.id, APP_VERSION_ID),
+        })
+      )?.sourceRef,
+    ).toBe(RETAINED_APP_SOURCE_REF);
+    expect(await service.get(actor, id)).toEqual(beforeCutover);
   } finally {
     await concurrentDb?.$client.end();
     await db?.$client.end();

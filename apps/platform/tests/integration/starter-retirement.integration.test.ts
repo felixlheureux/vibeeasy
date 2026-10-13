@@ -105,8 +105,23 @@ it("retires Starter only after active and archived ownership is removed, preserv
       .select(sourceColumns)
       .from(schema.projectTemplateVersions)
       .where(eq(schema.projectTemplateVersions.templateKey, "app"));
+    // This historical fixture owns Starter retirement and its subsequent schema,
+    // not the later zero-reference App replacement. Its surviving App must remain
+    // on the exact prior source while exercising current service projections.
+    const retirementJournal = JSON.parse(
+      await readFile(join(folder, "meta/_journal.json"), "utf8"),
+    );
+    retirementJournal.entries = retirementJournal.entries.filter(
+      (entry: { idx: number }) => entry.idx <= 28,
+    );
+    for (const { tag } of retirementJournal.entries)
+      await copyFile(join(folder, `${tag}.sql`), join(previous, `${tag}.sql`));
+    await writeFile(
+      join(previous, "meta/_journal.json"),
+      JSON.stringify(retirementJournal),
+    );
     for (const id of oldIds) {
-      await expect(migrate(db, { migrationsFolder: folder })).rejects.toThrow(
+      await expect(migrate(db, { migrationsFolder: previous })).rejects.toThrow(
         /Starter retirement requires zero Project references/,
       );
       expect(
@@ -125,8 +140,8 @@ it("retires Starter only after active and archived ownership is removed, preserv
       ).toBe(24);
       await db.delete(schema.projects).where(eq(schema.projects.id, id));
     }
-    await migrate(db, { migrationsFolder: folder });
-    await migrate(db, { migrationsFolder: folder });
+    await migrate(db, { migrationsFolder: previous });
+    await migrate(db, { migrationsFolder: previous });
     expect(
       (
         await db
@@ -183,6 +198,24 @@ it("retires Starter only after active and archived ownership is removed, preserv
     expect(defaultProject?.templateVersionId).toBe(APP_VERSION_ID);
     for (const row of await db.select().from(schema.projectTemplateVersions))
       expect(templateSource(row.id, row.sourceRef)).toBeDefined();
+    // The separately owned newer v1 cutover must refuse this surviving Project.
+    await expect(migrate(db, { migrationsFolder: folder })).rejects.toThrow(
+      /App v1 artifact cutover requires zero Project references/,
+    );
+    expect(
+      await db
+        .select(sourceColumns)
+        .from(schema.projectTemplateVersions)
+        .where(eq(schema.projectTemplateVersions.templateKey, "app")),
+    ).toEqual(before);
+    expect(
+      (
+        await db.$client.query(
+          `select ${historicalColumns} from projects where id = $1`,
+          [survivingId],
+        )
+      ).rows[0],
+    ).toEqual(surviving);
     await expect(
       db
         .update(schema.projectTemplateVersions)

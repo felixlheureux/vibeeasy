@@ -204,6 +204,13 @@
       "when": 1791838166879,
       "tag": "0028_slippery_morg",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1791901394287,
+      "tag": "0029_app_local_origin",
+      "breakpoints": true
     }
   ]
 }

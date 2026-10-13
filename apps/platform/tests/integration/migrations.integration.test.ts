@@ -27,7 +27,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(29);
+    expect(migrations.rows[0]?.count).toBe(30);
     const legacyColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'deployments' and column_name = 'worker_name'`,
     );

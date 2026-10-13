@@ -615,18 +615,22 @@ session provider gates private routes, and user-keyed Queries plus cancellation
 and cache clearing prevent previous accounts' data from being reused. Generated
 source imports no private Platform/auth/database package or control-plane secret.
 
+Generated App auth/session lookup shares one app-owned origin admission function
+before its request-aware Better Auth factory. Only the fixed Vite-serve capability
+adds local origin admission; untrusted request/forwarded values never expand the
+allowlist. The browser-safe development port/origin module has one config owner
+and an exact standalone packaging copy, verified by registry tests.
+
 Platform has no App-user administration domain or credential DTOs. Removed private
 control-panel URLs reach canonical not-found middleware. The Sandbox native-effect
 allowlist contains no account forwarding operation; generic preview activity and
 Project writer fencing remain unchanged.
 
-Deployment alone owns a deferred read-only legacy public-verifier expectation for
-immutable candidates published before retirement. The resolver exposes no signer,
-envelope or invocation capability, and upload metadata never consumes the legacy
-expectation. Inspection checks its exact value/type alongside unchanged DB/auth,
-provenance, artifact and total binding checks. Remove this observation only after
-Task 350 accounts for every retained legacy candidate; unrelated extra bindings
-remain rejected. New runtime inputs contain only session secret and origin.
+Deployment publication and read-only candidate inspection accept only supported
+DB/auth bindings alongside exact artifact/provenance and total binding checks.
+Retired account verifiers and unrelated extra bindings are rejected. Live receives
+only the session secret and canonical origin auth inputs; the local capability is
+injected solely by App Vite serve.
 
 
 Project lease recovery uses the existing coordinator/native receiver boundary. Durable native-participation evidence is written in the same transaction as effect admission; legacy omitted classification is conservative. No-native bookkeeping recovery keeps the exact recovery effect admitted across its non-destructive physical-generation barrier and coordinator confirmation. Native uncertainty never grants overlapping work or invokes destruction. Private recovery/destruction observations are non-waking and contain only bounded identities/classifications, never source bytes.

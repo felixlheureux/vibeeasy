@@ -1095,6 +1095,14 @@ manifest was replaced through an additive guarded migration, with applied histor
 unchanged. Source publication and development rollout belong to Task 350; hosted
 application authentication acceptance belongs to Task 310.
 
+App's development-only fixed local-origin capability permits native Chromium to
+authenticate against the same Working application/D1 as the human preview. Exact
+request/proxy admission precedes auth/session lookup; per-request static Better
+Auth configuration retains independent cookie scopes and CSRF. Live has no local
+capability. See [the application standard](app-standard.md#exact-local-development-authentication)
+for origin admission and retained-source compatibility; no platform identity or
+preview authorization is reused as application login.
+
 ## Project first-development history
 
 PostgreSQL owns Project development history independently of current compute,

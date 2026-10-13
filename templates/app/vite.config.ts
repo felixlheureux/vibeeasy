@@ -4,6 +4,10 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import {
+  DEV_SERVER_PORT,
+  LOCAL_APP_ORIGIN,
+} from "./src/shared/development-app";
 import { workingAppBridge } from "./working-app-bridge";
 
 export default defineConfig(({ command }) => {
@@ -27,6 +31,7 @@ export default defineConfig(({ command }) => {
           ? {
               vars: {
                 VIBEEASY_APP_ORIGIN: appOrigin,
+                VIBEEASY_APP_LOCAL_ORIGIN: LOCAL_APP_ORIGIN,
               },
             }
           : undefined,
@@ -40,7 +45,7 @@ export default defineConfig(({ command }) => {
     },
     server: {
       host: "0.0.0.0",
-      port: 5173,
+      port: DEV_SERVER_PORT,
       strictPort: true,
       allowedHosts: true,
     },

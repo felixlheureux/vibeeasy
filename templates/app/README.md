@@ -8,7 +8,7 @@ Use Node.js 24 and the package's pinned pnpm through Corepack. Run commands from
 
 ```sh
 corepack pnpm install --frozen-lockfile
-VIBEEASY_APP_ORIGIN=http://localhost:5173 BETTER_AUTH_SECRET='replace-with-a-local-high-entropy-secret-of-at-least-32-characters' corepack pnpm dev
+VIBEEASY_APP_ORIGIN=http://127.0.0.1:5173 BETTER_AUTH_SECRET='replace-with-a-local-high-entropy-secret-of-at-least-32-characters' corepack pnpm dev
 ```
 
 Open port **5173** locally, or the Project's Working preview in VibeEasy. VibeEasy prepares dependencies and applies committed local database migrations when starting the workspace. For a standalone checkout, apply migrations before starting development:
@@ -148,3 +148,26 @@ files. Build/check require no auth secret or origin; runtime bindings come from
 publication. Working and Live sessions/data are separate.
 
 See the [application authentication responsibilities](https://github.com/vibeeasy/platform/blob/main/docs/app-standard.md#authentication-responsibilities) for platform versus application ownership.
+
+### Local browser verification
+
+During Vite serve only, the fixed `VIBEEASY_APP_LOCAL_ORIGIN` capability admits
+`http://127.0.0.1:5173` alongside the injected Working preview origin. Use that exact
+URL for container Playwright scripts. Both clients use the same running application,
+Working D1 and secret; each browser signs in independently. Never copy dashboard
+or preview credentials. No restart or global origin replacement is needed.
+
+The server validates exact request/proxy origins before Better Auth and session
+lookup. Each factory trusts only that request's admitted origin for auth and
+callbacks. Local HTTP cookies are host-only HttpOnly SameSite=Lax; HTTPS preview
+and Live retain Secure cookies and the `__Secure-` prefix. Production receives no
+local capability and admits only its configured HTTPS origin. Forwarded headers
+cannot add trusted hosts. Do not enable broad proxy trust or disable CSRF.
+
+Existing Projects keep their selected source. Image tooling does not upgrade old
+auth source. During authorized development, inspect the actual auth factory and
+Vite binding path before adapting the same origin admission, request-aware
+`createAuth`/session calls and fixed development binding. Preserve applied migrations,
+secret, accounts and data. Merely adding localhost to `trustedOrigins` is insufficient;
+run signup/login/session/protected-data and origin/callback regressions. A fenced
+or incompatible Project remains blocked rather than receiving an automatic repair.

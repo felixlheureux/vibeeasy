@@ -3,14 +3,20 @@ import sourceOnlyAcceptance from "./acceptance-source-only-v1.json" with {
   type: "json",
 };
 import appV1 from "./app-v1.json" with { type: "json" };
+import retainedAppV1 from "./app-v1-retained.json" with { type: "json" };
 import basicV1 from "./basic-v1.json" with { type: "json" };
 import gameV1 from "./game-v1.json" with { type: "json" };
 import websiteV1 from "./website-v1.json" with { type: "json" };
 
 export const APP_VERSION_ID = "01995b6f-0000-7000-8000-000000000004";
-export const APP_SOURCE_REF =
+export const RETAINED_APP_SOURCE_REF =
   "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0";
-export const APP_INITIAL_SHA = "26409f92603be24c6c8ec13f08a90a7d60d3448e";
+export const RETAINED_APP_INITIAL_SHA =
+  "26409f92603be24c6c8ec13f08a90a7d60d3448e";
+Object.freeze(retainedAppV1);
+export const APP_SOURCE_REF =
+  "app/1/sha256:3b02ebd05a03590e9a078101bea2aee77e1918e779fa6828aa94318c96d3142e";
+export const APP_INITIAL_SHA = "e0fa8137f591867a92d629479e62237ac8f826b0";
 Object.freeze(appV1);
 export const BASIC_VERSION_ID = "01995b6f-0000-7000-8000-000000000006";
 export const BASIC_SOURCE_REF =
@@ -40,6 +46,13 @@ Object.freeze(sourceOnlyAcceptance);
 
 // Exact retained artifacts only; authoring directories are never runtime inputs.
 const versions = [
+  {
+    versionId: APP_VERSION_ID,
+    templateKey: "app",
+    sourceRef: RETAINED_APP_SOURCE_REF,
+    files: retainedAppV1,
+    initialSha: RETAINED_APP_INITIAL_SHA,
+  },
   {
     versionId: GAME_VERSION_ID,
     templateKey: "game",

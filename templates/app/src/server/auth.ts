@@ -2,28 +2,27 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { drizzle } from "drizzle-orm/d1";
 import { PUBLIC_SIGNUP_ENABLED } from "../shared/auth-policy";
+import { applicationAuthOrigin } from "./auth-origin";
 import * as schema from "./db/schema";
 import type { AppBindings } from "./env";
 
 const MIN_AUTH_SECRET_BYTES = 32;
 
-export function createAuth(env: AppBindings) {
+export function createAuth(env: AppBindings, request: Request) {
   // Fail closed rather than letting Better Auth infer runtime inputs from a host
   // or a broader process environment when the narrow binding contract is absent.
-  const origin = new URL(env.VIBEEASY_APP_ORIGIN);
   if (
-    origin.origin !== env.VIBEEASY_APP_ORIGIN ||
-    !["http:", "https:"].includes(origin.protocol) ||
     !env.BETTER_AUTH_SECRET ||
     new TextEncoder().encode(env.BETTER_AUTH_SECRET).byteLength <
       MIN_AUTH_SECRET_BYTES
   ) {
     throw new Error("Application authentication is not configured.");
   }
+  const origin = applicationAuthOrigin(env, request);
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
-    baseURL: env.VIBEEASY_APP_ORIGIN,
-    trustedOrigins: [env.VIBEEASY_APP_ORIGIN],
+    baseURL: origin,
+    trustedOrigins: [origin],
     database: drizzleAdapter(drizzle(env.DB, { schema }), {
       provider: "sqlite",
       schema,
@@ -52,7 +51,7 @@ export function createAuth(env: AppBindings) {
   });
 }
 export function getSession(request: Request, env: AppBindings) {
-  return createAuth(env).api.getSession({ headers: request.headers });
+  return createAuth(env, request).api.getSession({ headers: request.headers });
 }
 export async function requireUser(request: Request, env: AppBindings) {
   return (await getSession(request, env))?.user ?? null;

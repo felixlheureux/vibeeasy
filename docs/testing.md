@@ -1994,3 +1994,21 @@ decoder before exact run cleanup. Hosted ChatGPT/Claude rendering and the retain
 human preview are separate integrated acceptance, not inferred from JSON or
 local image bytes. Native fixtures remain explicit Docker tiers and use no
 customer Project or provider credentials.
+
+## Local generated-App authentication proof
+
+The native foundation lane discovers `local-app-auth.runtime.test.ts`: exact retained
+App v1 materialization, offline frozen install, real local D1 migrations, image-owned
+Chromium ordinary signup/login/session/logout and protected Notes. Canonical preview
+proxy requests then sign in to the same running app and read those same rows, with
+Secure host-only cookie assertions and unchanged managed-process identity. This
+local proxy-shape evidence does not certify external preview TLS, iframe, HMR or
+hosted cookie acceptance; Task434 owns that matching hosted path. Exact fixture
+compute, browser/profile and verification files are cleaned by existing owners.
+App's workerd/D1 tests independently reject foreign hosts/origins, ports, forwarded
+values, callback targets, invalid capability and production loopback, while retaining
+two-user ownership, closed signup, rate limits and error privacy. PostgreSQL migration
+proof refuses active/archived v1 references, preserves immutability on rejection and
+admits the exact new descriptor only after zero references. Registry tests retain
+prior artifact integrity and compare the new source/standalone constant copy with
+its canonical packaging inputs.

@@ -475,7 +475,7 @@ beta has no rotation protocol.
 For Accounts-enabled Projects, the IDE runtime requires the root before managed
 dev launch and derives only the Working key. `VIBEEASY_APP_ORIGIN` uses
 `PREVIEW_BASE_HOST`/`PREVIEW_HOST_PREFIX` through the existing canonical host
-contract. No new origin configuration or request-host inference exists.
+contract. No caller origin override exists.
 The managed dev process receives both values without broad process-environment
 import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
 and projects `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
@@ -719,3 +719,16 @@ quota allocation, browser session, paid provider resource or timeout is added.
 The additive image operation makes the compact discovery manifest34 tools,
 7636 characters/1909 estimated tokens. Its context regression budget is7650/1920;
 this increase covers the added operation without expanding existing descriptions.
+
+## Fixed local generated-App origin
+
+`packages/config/src/development-app.ts` owns `DEV_SERVER_PORT` and the exact
+`LOCAL_APP_ORIGIN` (`http://127.0.0.1:5173`). App artifact packaging copies this
+standalone browser-safe module; registry tests verify source parity. Vite serve
+projects the fixed `VIBEEASY_APP_LOCAL_ORIGIN` binding without reading an environment
+override. Its presence enables exact local admission; invalid values fail
+configuration. Auth/session factories validate the effective request origin and
+existing canonical preview proxy shape before giving Better Auth a static baseURL.
+Each request trusts only its selected origin for callbacks and CSRF. Production
+builds/publication do not receive this capability and retain HTTPS-only single-origin
+auth. These are security constants, not RuntimeConfig or EnvironmentConfig knobs.

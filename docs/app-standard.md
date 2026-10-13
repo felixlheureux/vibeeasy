@@ -111,8 +111,8 @@ it never imports private monorepo UI or platform packages.
 ## Application-user authentication
 
 App source pins Better Auth 1.7.7 and its Drizzle adapter 1.7.6. One server
-`createAuth(env)` factory uses Drizzle SQLite over DB with native relations, the
-exact injected origin as base URL and sole trusted origin, and database-backed
+`createAuth(env, request)` factory uses Drizzle SQLite over DB with native relations, the
+exact admitted request origin as base URL and sole trusted origin, and database-backed
 rate limiting. Better Auth owns passwords and host-only HttpOnly sessions;
 Working and Live have separate users, databases and keys. Provider logging and
 telemetry are disabled; native joins avoid the pinned fallback exception logger.
@@ -131,6 +131,33 @@ files are used. Build requires neither auth input and never embeds a Working
 origin; the Live publisher supplies exact runtime bindings. The initial authoring
 migration includes auth/plugin/rate-limit tables and user-owned Notes. Its
 pre-use regeneration exception never authorizes rewriting applied migration history.
+
+### Exact local development authentication
+
+Vite serve projects the fixed `VIBEEASY_APP_LOCAL_ORIGIN` capability for
+`http://127.0.0.1:5173` in addition to the canonical Working preview binding.
+`packages/config/src/development-app.ts` owns the port/origin; immutable packaging
+copies that module into standalone App source with parity proof. The auth/session
+factory first validates the direct origin/Host or the existing preview proxy's
+exact localhost transport plus canonical forwarded host/protocol. Unknown hosts,
+ports, origins, forwarded values and callbacks fail closed. Each request trusts
+only its effective origin; Better Auth's static string baseURL determines Secure
+cookies for HTTPS and ordinary host-only HttpOnly SameSite=Lax cookies for local
+HTTP. CSRF remains enabled. No wildcard or broad trustedProxyHeaders inference.
+
+Local Chromium and the human preview share the same running Working application,
+D1 and key, with independent sign-ins and browser cookie scopes; neither requires
+changing the global origin or restarting the server. Live receives no local
+capability, requires its exact configured HTTPS origin and refuses loopback.
+
+App remains v1 by human direction. The additive catalog replacement locks Project
+writes, requires zero active or archived App references and checks the exact prior
+descriptor before replacing it. The previous exact artifact remains resolvable.
+Existing Project source, migrations, sessions and data are never silently upgraded.
+For an authorized old-Project adaptation, inspect its serving auth/Vite source and
+apply only the request-aware factory/session calls and fixed serve-only projection,
+then prove both origins and negative cases. Image rollout, ensure and recovery
+never make that edit; incompatible or fenced source remains blocked.
 
 ## Current project structure
 
