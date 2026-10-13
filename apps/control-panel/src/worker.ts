@@ -9,11 +9,13 @@ import {
   DeploymentIdSchema,
   EnableProjectDatabaseInputSchema,
   errors,
+  MAX_FILE_BYTES,
   MAX_PROJECT_CREATION_REQUEST_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
   SessionSignOutSchema,
   WorkspacePreviewInputSchema,
+  WorkspacePreviewStartInputSchema,
 } from "@vibeeasy/contracts";
 
 import { dashboardAssetContentSecurityPolicy } from "./asset-policy.js";
@@ -32,6 +34,7 @@ function problem(
     | "auth.unavailable"
     | "auth.outcome_unknown"
     | "request.validation_failed"
+    | "workspace.outcome_unknown"
     | "workspace.not_found"
     | "project.archived"
     | "source.checkpoint_not_available"
@@ -398,7 +401,7 @@ export async function handleControlPanel(
     }
   }
   const projectMatch =
-    /^\/api\/projects\/([^/]+)(\/database\/enable|\/workspace(?:\/preview-url)?|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
+    /^\/api\/projects\/([^/]+)(\/database\/enable|\/workspace(?:\/preview-(?:url|start))?|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
       incoming.pathname,
     );
   const creationCatalog = incoming.pathname === "/api/project-creation";
@@ -406,7 +409,9 @@ export async function handleControlPanel(
     if (incoming.search) return problem("request.validation_failed");
     if (!request.headers.get("Cookie")) return problem("auth.required");
   }
-  const preview = projectMatch?.[2] === "/workspace/preview-url";
+  const previewStart = projectMatch?.[2] === "/workspace/preview-start";
+  const preview =
+    previewStart || projectMatch?.[2] === "/workspace/preview-url";
   const enableDatabase = projectMatch?.[2] === "/database/enable";
   if (
     (preview || enableDatabase) &&
@@ -424,7 +429,10 @@ export async function handleControlPanel(
     if (projectMatch) {
       try {
         if (preview)
-          WorkspacePreviewInputSchema.parse({ project_id: projectMatch[1] });
+          (previewStart
+            ? WorkspacePreviewStartInputSchema
+            : WorkspacePreviewInputSchema
+          ).parse({ project_id: projectMatch[1] });
         else {
           parseProjectId(projectMatch[1] ?? "");
           if (projectMatch[3]) DeploymentIdSchema.parse(projectMatch[3]);
@@ -445,6 +453,25 @@ export async function handleControlPanel(
     const headers = new Headers({ Accept: "application/json" });
     const cookie = request.headers.get("Cookie");
     if (preview && !cookie) return problem("auth.required");
+    if (previewStart) {
+      // Startup grants no command, port, wake or recovery override.
+      const body: unknown =
+        request.body === null
+          ? {}
+          : await credentialBody(request, MAX_FILE_BYTES).catch(() => null);
+      const parsed = WorkspacePreviewStartInputSchema.safeParse(
+        typeof body === "object" && body !== null && !Array.isArray(body)
+          ? { project_id: projectMatch?.[1], ...body }
+          : null,
+      );
+      if (
+        !parsed.success ||
+        parsed.data.project_id !== projectMatch?.[1] ||
+        incoming.search
+      )
+        return problem("request.validation_failed");
+    }
+
     if (cookie) headers.set("Cookie", cookie);
     if (preview) {
       headers.set("Origin", new URL(env.PLATFORM_URL).origin);
@@ -476,7 +503,11 @@ export async function handleControlPanel(
       });
     } catch {
       return problem(
-        enableDatabase ? "auth.outcome_unknown" : "auth.unavailable",
+        previewStart
+          ? "workspace.outcome_unknown"
+          : enableDatabase
+            ? "auth.outcome_unknown"
+            : "auth.unavailable",
       );
     }
   }

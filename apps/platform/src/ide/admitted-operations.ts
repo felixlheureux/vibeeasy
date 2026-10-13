@@ -15,6 +15,7 @@ import {
   type WorkspaceEditResult,
   WorkspaceEnsureResultSchema,
   type WorkspaceLogsResult,
+  WorkspacePreviewStartResultSchema,
   type WorkspaceProcessInfo,
   type WorkspaceTextSlice,
 } from "@vibeeasy/contracts";
@@ -291,6 +292,44 @@ export class AdmittedIdeOperations {
     return {
       preview_url: await this.previewIssuer.issuePreviewUrl(project.id),
     };
+  }
+
+  /** Human startup: lease-admitted, active-only, with no source preparation fallback. */
+  async previewStart(principal: Principal, projectPublicId: string) {
+    const { projectId, source } = await this.authorizedWorkspace(
+      principal,
+      projectPublicId,
+    );
+    return this.serialized(
+      projectId,
+      async (lease) => {
+        await lease.current();
+        const state = await this.runtime.startActiveDevelopmentProcess(
+          projectId,
+          source,
+        );
+        let previewUrl: string | undefined;
+        const readiness = await observeDevelopmentReadiness(state, async () => {
+          previewUrl = await this.previewIssuer.issuePreviewUrl(projectId);
+          return this.previewReadiness?.observe(previewUrl);
+        });
+        await lease.current();
+        if (readiness.preview?.status !== "available" || !previewUrl) {
+          throw new VibeEasyError(
+            readiness.preview?.status === "unknown"
+              ? "workspace.outcome_unknown"
+              : "workspace.unavailable",
+            { cause: new Error("preview_start_readiness_unconfirmed") },
+          );
+        }
+        const result = WorkspacePreviewStartResultSchema.parse({
+          preview_url: previewUrl,
+        });
+        await this.projects.touchActivity(projectId, new Date());
+        return result;
+      },
+      source,
+    );
   }
 
   async ensure(

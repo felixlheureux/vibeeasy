@@ -2058,3 +2058,18 @@ Imported receiver tests separately cover disappearance after coordinator admissi
 forbidden preparation and invocation isolation; RPC doubles are timing evidence,
 not hosted provider proof. Existing native creation receipts own exact cleanup.
 Matching hosted human startup and rendering remain Task 434's acceptance.
+
+## Human preview startup admission proof
+
+The retained IDE preview PostgreSQL suite exercises the actual HTTP decoder,
+independent human-session verification, same-origin/OAuth negatives, membership,
+active-only runtime port, serialized concurrency, stop/revocation while waiting,
+readiness refusal and unchanged history/activity on inactive requests. These
+runtime-port doubles prove service dispatch and timing, not physical no-wake.
+The admission PostgreSQL fixture additionally uses independent DB scopes and the
+real coordinator client for archive reauthorization, cancellation after grant
+and refused lease completion without startup replay. Existing native active-only
+fixtures own generation/role/source/D1 proof. The BFF tests retain cookie-only
+forwarding, no-store, strict framing and inspect-first lost startup responses;
+the uncached feature-local client parses shared input/output schemas. Task 440
+owns UI migration; Task 434 owns matching hosted startup/iframe/HMR proof.

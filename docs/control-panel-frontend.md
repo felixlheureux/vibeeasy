@@ -534,6 +534,16 @@ Platform and rejects any Authorization header, including mixed credentials. The
 same-origin BFF forwards only Cookie with Platform-origin framing; requests and
 responses remain uncached.
 
+The BFF also exposes explicit `POST /api/projects/:projectId/workspace/preview-start`
+with the canonical strict Project input and no runtime overrides. It forwards
+only Cookie and Platform-origin framing; Platform independently checks human
+session and post-lease Project authority and uses active-only managed startup.
+The feature-local `requestPreviewStart` uses the shared result parser outside
+Query caches and performs one request, reporting uncertain transport as
+inspect-first. The current viewer still uses navigation-only preview-url;
+the explicit click-driven viewer migration is separate. No BFF path can ensure,
+hydrate or recover compute, and private navigation remains transient.
+
 Only ready workspace + running development process + available preview admits a
 fresh warm capability. Availability transitions admit at most one pending request;
 unchanged available observations never replay a failed request. Unknown capability

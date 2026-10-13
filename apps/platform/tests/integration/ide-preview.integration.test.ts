@@ -3,6 +3,7 @@ import {
   newUuidV7,
   type PreviewReadiness,
   WorkspacePreviewResultSchema,
+  WorkspacePreviewStartResultSchema,
   WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
@@ -13,6 +14,7 @@ import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
 import { type AppBindings, withActorIdentity } from "../../src/http/context.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
+import type { SourceGenerationLease } from "../../src/ide/coordinator-client.js";
 import { createIdeHttp } from "../../src/ide/http.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { ProjectsService } from "../../src/projects/service.js";
@@ -59,8 +61,46 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
       dev_process_id: status === "ready" ? "private-process" : null,
     })),
     ensure: vi.fn(),
+    startActiveDevelopmentProcess: vi.fn(
+      async (_projectId: string, _source: unknown) => {
+        const state = await runtime.inspect();
+        if (state.status !== "ready")
+          throw new VibeEasyError("workspace.unavailable", {
+            cause: new Error("active_workspace_required"),
+          });
+        return { status: "ready" as const, dev_process_id: "one-managed-role" };
+      },
+    ),
   };
-  const coordinator = { withProjectLease: vi.fn() };
+  const current = vi.fn(async () => 1);
+  const lease: SourceGenerationLease = {
+    signal: new AbortController().signal,
+    current,
+    advance: async () => 2,
+    effect: async (_kind, action) => action(),
+    rejectSettled(error): never {
+      throw error;
+    },
+  };
+  let tail = Promise.resolve();
+  const coordinator = {
+    withProjectLease: vi.fn(
+      async <T>(
+        _id: string,
+        action: (lease: SourceGenerationLease) => Promise<T>,
+      ) => {
+        const previous = tail;
+        const completed = Promise.withResolvers<void>();
+        tail = completed.promise;
+        await previous;
+        try {
+          return await action(lease);
+        } finally {
+          completed.resolve();
+        }
+      },
+    ),
+  };
   let issued = 0;
   const issuer = {
     issuePreviewUrl: vi.fn(
@@ -104,7 +144,7 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
   );
   const app = new Hono<AppBindings>();
   app.use("*", async (c, next) => {
-    if (c.req.path.endsWith("/preview-url"))
+    if (/\/preview-(url|start)$/.test(c.req.path))
       c.set("actor", { userId: "untrusted-pre-resolved" });
     await next();
   });
@@ -153,6 +193,7 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
     service,
     observer,
     authenticate,
+    current,
   };
 }
 
@@ -382,18 +423,21 @@ it.each([
 ])(
   "denies $name before provider access even with a pre-resolved principal",
   async ({ headers, status, authCalls }) => {
-    const f = fixture("ready");
-    const response = await f.request(`/${publicId}/workspace/preview-url`, {
-      method: "POST",
-      headers,
-    });
-    expect(response.status).toBe(status);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(f.authenticate).toHaveBeenCalledTimes(authCalls);
-    expect(f.runtime.inspect).not.toHaveBeenCalled();
-    expect(f.runtime.ensure).not.toHaveBeenCalled();
-    expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
-    expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+    for (const operation of ["preview-url", "preview-start"]) {
+      const f = fixture("ready");
+      const response = await f.request(`/${publicId}/workspace/${operation}`, {
+        method: "POST",
+        headers,
+      });
+      expect(response.status).toBe(status);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(f.authenticate).toHaveBeenCalledTimes(authCalls);
+      expect(f.runtime.inspect).not.toHaveBeenCalled();
+      expect(f.runtime.ensure).not.toHaveBeenCalled();
+      expect(f.runtime.startActiveDevelopmentProcess).not.toHaveBeenCalled();
+      expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+      expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+    }
   },
 );
 
@@ -471,3 +515,154 @@ it("returns active-no-process eligibility through parsed REST without probing or
       .where(eq(schema.projects.id, projectId)),
   ).toEqual(before);
 });
+
+async function projectHistory() {
+  return db
+    .select({
+      state: schema.projects.developmentState,
+      activity: schema.projects.lastActivityAt,
+    })
+    .from(schema.projects)
+    .where(eq(schema.projects.id, projectId));
+}
+const startupPath = `/${publicId}/workspace/preview-start`;
+it("starts active/no-server under one lease, verifies preview and returns parsed private navigation", async () => {
+  const f = fixture("ready");
+  f.runtime.inspect.mockResolvedValue({
+    status: "ready",
+    dev_process_id: null,
+  });
+  const response = await f.request(startupPath, { method: "POST" });
+  expect(response.status).toBe(200);
+  expect(
+    WorkspacePreviewStartResultSchema.parse(await response.json()),
+  ).toEqual({ preview_url: "https://preview.example.invalid/s/fresh-1" });
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledWith(
+    projectId,
+    expect.objectContaining({ branch: "vibeeasy/dev" }),
+  );
+  expect(f.coordinator.withProjectLease).toHaveBeenCalledOnce();
+  expect(f.observer.observe).toHaveBeenCalledWith(
+    "https://preview.example.invalid/s/fresh-1",
+  );
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+});
+it.each(["cold", "stopped"] as const)(
+  "refuses %s startup without activation/history/activity",
+  async (state) => {
+    const f = fixture(state);
+    const before = await projectHistory();
+    const response = await f.request(startupPath, { method: "POST" });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ code: "workspace.unavailable" });
+    expect(await projectHistory()).toEqual(before);
+    expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+    expect(f.runtime.ensure).not.toHaveBeenCalled();
+  },
+);
+it.each(["stop", "revoke"] as const)(
+  "revalidates %s while waiting for admission",
+  async (change) => {
+    const f = fixture("ready");
+    const entered = Promise.withResolvers<void>();
+    const admit = Promise.withResolvers<void>();
+    const original = f.coordinator.withProjectLease.getMockImplementation();
+    f.coordinator.withProjectLease.mockImplementationOnce(
+      async (id, action) => {
+        entered.resolve();
+        await admit.promise;
+        if (!original) throw new Error("missing coordinator");
+        return original(id, action);
+      },
+    );
+    const before = await projectHistory();
+    const pending = f.request(startupPath, { method: "POST" });
+    await entered.promise;
+    try {
+      if (change === "stop")
+        f.runtime.inspect.mockResolvedValue({
+          status: "stopped",
+          dev_process_id: null,
+        });
+      else
+        await db
+          .delete(schema.workspaceMembers)
+          .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
+      admit.resolve();
+      expect((await pending).status).toBe(change === "stop" ? 503 : 404);
+      expect(await projectHistory()).toEqual(before);
+      if (change === "revoke")
+        expect(f.runtime.startActiveDevelopmentProcess).not.toHaveBeenCalled();
+      expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+      expect(f.runtime.ensure).not.toHaveBeenCalled();
+    } finally {
+      admit.resolve();
+      await pending;
+      if (change === "revoke")
+        await db
+          .insert(schema.workspaceMembers)
+          .values({ workspaceId, userId, role: "owner" });
+    }
+  },
+);
+it("denies wrong human Project membership before admission/runtime", async () => {
+  const f = fixture("ready", "non-member");
+  expect((await f.request(startupPath, { method: "POST" })).status).toBe(404);
+  expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+  expect(f.runtime.startActiveDevelopmentProcess).not.toHaveBeenCalled();
+});
+it("serializes concurrent startup calls and uses only the same managed role port", async () => {
+  const f = fixture("ready");
+  let active = 0;
+  f.runtime.startActiveDevelopmentProcess.mockImplementation(async () => {
+    expect(++active).toBe(1);
+    await Promise.resolve();
+    active--;
+    return { status: "ready", dev_process_id: "one-managed-role" };
+  });
+  const responses = await Promise.all([
+    f.request(startupPath, { method: "POST" }),
+    f.request(startupPath, { method: "POST" }),
+  ]);
+  expect(responses.map((response) => response.status)).toEqual([200, 200]);
+  expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledTimes(2);
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+});
+it.each([
+  "workspace.outcome_unknown",
+  "workspace.source_continuity_unknown",
+] as const)("preserves %s without runtime replay/navigation", async (code) => {
+  const f = fixture("ready");
+  f.runtime.startActiveDevelopmentProcess.mockRejectedValueOnce(
+    new VibeEasyError(code, { cause: new Error("private evidence") }),
+  );
+  const before = await projectHistory();
+  const response = await f.request(startupPath, { method: "POST" });
+  expect(await response.json()).toEqual({ code });
+  expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledOnce();
+  expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+  expect(await projectHistory()).toEqual(before);
+});
+it.each([
+  { status: "unavailable", reason: "application_unavailable" },
+  { status: "unknown", reason: "observation_failed" },
+] as const)(
+  "withholds navigation on $status readiness without startup replay",
+  async (readiness) => {
+    const f = fixture("ready");
+    f.observer.observe.mockResolvedValue(readiness);
+    const response = await f.request(startupPath, { method: "POST" });
+    expect(response.status).toBe(readiness.status === "unknown" ? 504 : 503);
+    expect(await response.json()).toEqual({
+      code:
+        readiness.status === "unknown"
+          ? "workspace.outcome_unknown"
+          : "workspace.unavailable",
+    });
+    expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledOnce();
+    expect(f.observer.observe).toHaveBeenCalledOnce();
+    expect(f.runtime.ensure).not.toHaveBeenCalled();
+  },
+);

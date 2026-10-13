@@ -98,6 +98,20 @@ export type WorkspacePreviewResult = z.infer<
   typeof WorkspacePreviewResultSchema
 >;
 
+/** Human-only startup in an already-active workspace; no runtime overrides. */
+export const WorkspacePreviewStartInputSchema = z
+  .object({ project_id: ProjectIdSchema })
+  .strict();
+export type WorkspacePreviewStartInput = z.infer<
+  typeof WorkspacePreviewStartInputSchema
+>;
+export const WorkspacePreviewStartResultSchema = z
+  .object({ preview_url: z.url({ protocol: /^https$/ }) })
+  .strict();
+export type WorkspacePreviewStartResult = z.infer<
+  typeof WorkspacePreviewStartResultSchema
+>;
+
 export const WorkspaceReadInputSchema = z
   .object({
     project_id: ProjectIdSchema,

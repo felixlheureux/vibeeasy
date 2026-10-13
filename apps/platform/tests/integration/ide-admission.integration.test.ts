@@ -80,6 +80,8 @@ function fixture(
     failState?: boolean;
     observations?: boolean;
     rejectAdmission?: boolean;
+    signal?: AbortSignal;
+    refuseRelease?: boolean;
   } = {},
 ) {
   const queued = Promise.withResolvers<void>();
@@ -107,6 +109,10 @@ function fixture(
     })),
     readFile: vi.fn(async () => new TextEncoder().encode("fresh")),
     ensure: vi.fn(async () => ({ status: "ready" as const })),
+    startActiveDevelopmentProcess: vi.fn(async () => ({
+      status: "ready" as const,
+      dev_process_id: "one-role",
+    })),
     exec: vi.fn(async () => ({
       exit_code: 0,
       execution_outcome: "completed" as const,
@@ -117,7 +123,7 @@ function fixture(
   };
   const release = vi.fn(async () => {
     admitted = false;
-    return true;
+    return !options.refuseRelease;
   });
   const stub = {
     queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
@@ -146,10 +152,14 @@ function fixture(
     sourceGeneration: async () => 0,
     advanceSourceGeneration: async () => 1,
   };
-  const coordinator = createWorkspaceCoordinator({
-    idFromName: () => "id",
-    get: () => stub,
-  } as never);
+  const coordinator = createWorkspaceCoordinator(
+    {
+      idFromName: () => "id",
+      get: () => stub,
+    } as never,
+    undefined,
+    options.signal,
+  );
   const unavailableUrl = new URL(databaseUrl);
   unavailableUrl.pathname = `/missing_${projectId.replaceAll("-", "")}`;
   const scope: IdeDatabaseScope = async (action) => {
@@ -166,9 +176,27 @@ function fixture(
         const result = await action({
           projects,
           operations: (lease) =>
-            new AdmittedIdeOperations(db, projects, runtime as never, lease, {
-              issuePreviewUrl: async () => "https://preview.example.invalid",
-            }),
+            new AdmittedIdeOperations(
+              db,
+              projects,
+              runtime as never,
+              lease,
+              {
+                issuePreviewUrl: async () => "https://preview.example.invalid",
+              },
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              {
+                observe: async () => ({ status: "available", reason: "none" }),
+              },
+            ),
         });
         if (index === 0 && options.breakPre) {
           const { rows } = await db.$client.query<{ pid: number }>(
@@ -359,7 +387,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     expect(f.release).toHaveBeenCalledOnce();
   });
 
-  it.each(["ensure", "exec", "checkpoint"])(
+  it.each(["ensure", "exec", "checkpoint", "previewStart"])(
     "%s also reauthorizes after admission",
     async (operation) => {
       const f = fixture();
@@ -370,7 +398,9 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
           ? f.service.ensure(actor, publicId)
           : operation === "exec"
             ? f.service.exec(actor, publicId, ["true"])
-            : f.service.checkpoint(actor, publicId),
+            : operation === "previewStart"
+              ? f.service.previewStart(actor, publicId)
+              : f.service.checkpoint(actor, publicId),
       );
       const rejected = expect(pending).rejects.toMatchObject({
         code: "project.archived",
@@ -385,6 +415,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
       expect(await developmentState()).toBe("not_started");
       expect(f.runtime.ensure).not.toHaveBeenCalled();
       expect(f.runtime.exec).not.toHaveBeenCalled();
+      expect(f.runtime.startActiveDevelopmentProcess).not.toHaveBeenCalled();
       expect(f.runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
       expect(f.release).toHaveBeenCalledOnce();
     },
@@ -573,4 +604,45 @@ it("denies fenced image reads before runtime access", async () => {
   await rejected;
   expect(f.runtime.readImage).not.toHaveBeenCalled();
   expect(f.mark).not.toHaveBeenCalled();
+});
+
+it("human preview startup closes its pre-admission DB and ignores cancellation after grant", async () => {
+  const controller = new AbortController();
+  const f = fixture({ signal: controller.signal });
+  f.runtime.startActiveDevelopmentProcess.mockImplementationOnce(async () => {
+    controller.abort();
+    return { status: "ready", dev_process_id: "one-role" };
+  });
+  const pending = track(
+    f.service.previewStart({ userId }, formatProjectId(projectId)),
+  );
+  await f.queued.promise;
+  expect(f.live()).toBe(0);
+  f.admit.resolve();
+  expect(await pending).toEqual({
+    preview_url: "https://preview.example.invalid",
+  });
+  expect(await developmentState()).toBe("not_started");
+  expect(f.mark).not.toHaveBeenCalled();
+  expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledOnce();
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+  expect(f.release).toHaveBeenCalledOnce();
+  expect(f.live()).toBe(0);
+});
+it("human preview startup preserves unknown completion on release refusal without replay", async () => {
+  const f = fixture({ refuseRelease: true });
+  const pending = track(
+    f.service.previewStart({ userId }, formatProjectId(projectId)),
+  );
+  const rejected = expect(pending).rejects.toMatchObject({
+    code: "workspace.outcome_unknown",
+  });
+  await f.queued.promise;
+  f.admit.resolve();
+  await rejected;
+  expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledOnce();
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+  expect(f.release).toHaveBeenCalledOnce();
+  expect(f.mark).not.toHaveBeenCalled();
+  expect(f.live()).toBe(0);
 });

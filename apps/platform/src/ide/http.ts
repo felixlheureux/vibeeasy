@@ -10,6 +10,8 @@ import {
   WorkspaceExecInputSchema,
   WorkspaceListInputSchema,
   WorkspacePreviewInputSchema,
+  WorkspacePreviewStartInputSchema,
+  WorkspacePreviewStartResultSchema,
   WorkspaceReadImageInputSchema,
   WorkspaceReadInputSchema,
 } from "@vibeeasy/contracts";
@@ -107,36 +109,67 @@ export function createIdeHttp(
     return c.json(result);
   });
 
-  app.use("/:projectId/workspace/preview-url", async (c, next) => {
-    await next();
-    // The top-level error mapper can replace the response; apply this afterward.
-    c.header("Cache-Control", "no-store");
-  });
-  app.post("/:projectId/workspace/preview-url", async (c) => {
-    // Navigation capabilities require human session authority, independently
-    // of any principal already resolved by the general-purpose transport.
-    if (!c.req.header("Cookie") || c.req.raw.headers.has("Authorization"))
-      throw new VibeEasyError("auth.required");
-    if (
-      c.req.header("Origin") !== new URL(c.req.url).origin ||
-      ![undefined, "same-origin", "none"].includes(
-        c.req.header("Sec-Fetch-Site"),
-      )
-    )
-      return c.text("Forbidden", 403);
-    const session = await createSessionVerifier(c.env).verify(c.req.raw);
-    if (session.kind !== "authenticated")
-      throw new VibeEasyError("auth.required");
-    c.set("actor", session.principal);
-    const parsed = WorkspacePreviewInputSchema.safeParse({
-      project_id: c.req.param("projectId"),
+  for (const operation of ["preview-url", "preview-start"] as const) {
+    app.use(`/:projectId/workspace/${operation}`, async (c, next) => {
+      await next();
+      // The top-level error mapper can replace the response; apply this afterward.
+      c.header("Cache-Control", "no-store");
     });
-    if (!parsed.success) validationFailed();
-    const result = await withIde(c, (service, actor) =>
-      service.previewUrl(actor, parsed.data.project_id),
-    );
-    return c.json(result);
-  });
+    app.post(`/:projectId/workspace/${operation}`, async (c) => {
+      // Navigation capabilities require human session authority, independently
+      // of any principal already resolved by the general-purpose transport.
+      if (!c.req.header("Cookie") || c.req.raw.headers.has("Authorization"))
+        throw new VibeEasyError("auth.required");
+      if (
+        c.req.header("Origin") !== new URL(c.req.url).origin ||
+        ![undefined, "same-origin", "none"].includes(
+          c.req.header("Sec-Fetch-Site"),
+        )
+      )
+        return c.text("Forbidden", 403);
+      const session = await createSessionVerifier(c.env).verify(c.req.raw);
+      if (session.kind !== "authenticated")
+        throw new VibeEasyError("auth.required");
+      c.set("actor", session.principal);
+      let input: unknown = { project_id: c.req.param("projectId") };
+      if (operation === "preview-start") {
+        if (new URL(c.req.url).search) validationFailed();
+        const bytes = await boundedBody(c.req.raw);
+        if (bytes.byteLength) {
+          let body: unknown;
+          try {
+            body = JSON.parse(new TextDecoder().decode(bytes));
+          } catch {
+            validationFailed();
+          }
+          input =
+            typeof body === "object" && body !== null && !Array.isArray(body)
+              ? { project_id: c.req.param("projectId"), ...body }
+              : null;
+        }
+      }
+      const parsed = (
+        operation === "preview-start"
+          ? WorkspacePreviewStartInputSchema
+          : WorkspacePreviewInputSchema
+      ).safeParse(input);
+      if (
+        !parsed.success ||
+        parsed.data.project_id !== c.req.param("projectId")
+      )
+        validationFailed();
+      const result = await withIde(c, (service, actor) =>
+        operation === "preview-start"
+          ? service.previewStart(actor, parsed.data.project_id)
+          : service.previewUrl(actor, parsed.data.project_id),
+      );
+      return c.json(
+        operation === "preview-start"
+          ? WorkspacePreviewStartResultSchema.parse(result)
+          : result,
+      );
+    });
+  }
 
   app.post("/:projectId/workspace/ensure", async (c) => {
     if (!c.req.header("Idempotency-Key")) validationFailed();

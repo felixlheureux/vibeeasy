@@ -1,6 +1,6 @@
 # Task 439 — Expose Human Preview Startup Without Workspace Wake Authority
 
-**Status:** Queued — 2026-10-12. **Priority:** P1. **Parent:** [435](435-human-controlled-preview-plan.md). **After:** [438](438-active-only-preview-runtime.md). **Next:** [440](440-dashboard-preview-start-flow.md).
+**Status:** Complete locally — 2026-10-13; no rollout. **Priority:** P1. **Parent:** [435](435-human-controlled-preview-plan.md). **After:** [438](438-active-only-preview-runtime.md). **Next:** [440](440-dashboard-preview-start-flow.md).
 
 ## Task-size gate
 
@@ -54,13 +54,56 @@ From repository root, run corepack pnpm --filter @vibeeasy/platform exec vitest 
 
 ## Acceptance criteria
 
-- [ ] One canonical human-only preview-start action starts/reuses the app exclusively through 438.
-- [ ] Missing/wrong human authority and Project access are denied before runtime effects, including OAuth-only callers.
-- [ ] Inactive/stale/racing requests cannot wake, hydrate or recover a workspace.
-- [ ] Success requires real readiness and returns only a private validated navigation result; status remains non-mutating.
-- [ ] Concurrent/unknown/canceled requests preserve one role and existing inspect-first/source/lease rules.
-- [ ] Actual HTTP/service/integration proof, safe output/privacy, fresh deterministic gate and docs match the new contract.
+- [x] One canonical human-only preview-start action starts/reuses the app exclusively through 438.
+- [x] Missing/wrong human authority and Project access are denied before runtime effects, including OAuth-only callers.
+- [x] Inactive/stale/racing requests cannot wake, hydrate or recover a workspace.
+- [x] Success requires real readiness and returns only a private validated navigation result; status remains non-mutating.
+- [x] Concurrent/unknown/canceled requests preserve one role and existing inspect-first/source/lease rules.
+- [x] Actual HTTP/service/integration proof, safe output/privacy, fresh deterministic gate and docs match the new contract.
 
 ## Stop / report
 
 Stop at the authorized operation. No dashboard UI, new MCP preview tool, recovery workflow or job framework. Report TEMPLATE fields, exact route/service/runtime ownership, auth/duplicate/uncertain cases, config ownership, old-consumer migration inventory, unrun hosted proof and debug residues.
+
+## Execution notes — 2026-10-13
+
+Docs impact: architecture.md + agent-interface.md + code-architecture.md + control-panel-frontend.md + testing.md. Configuration ownership reviewed: no new timing, retry, token or environment coordinate; native startup and preview observation retain their existing owners. HTTP/BFF reuse the existing whole-file byte ceiling for bounded JSON framing; strict schemas reject runtime overrides.
+
+Expected: human-only startup through the active-only port, with navigation after readiness and no false activation. Candidate base: main `7ffc7ee4` (Task438); initial checkout clean. Authoritative path: preview-start HTTP/BFF → HeadlessIdeService admission (no development marking) → AdmittedIdeOperations → existing active-only runtime → preview observer/issuer. PostgreSQL remains business truth; one Project lease and native physical-generation restriction own concurrency. Caller/guest input cannot grant runtime authority. No transaction spans provider calls; no mutation retry or new operation identity.
+
+Research: checked [Cloudflare Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) and [direct Durable Object Container API](https://developers.cloudflare.com/containers/api/durable-object-container/); native exec does not start stopped compute, and request data must stay invocation-local. Pinned existing Sandbox1.0.0/Wrangler4.147.0 and the implemented438 port remain unchanged. The native provider graph is reused, not reimplemented.
+
+First focused evidence: HTTP33/33, BFF60/60 and typechecks passed. The first PostgreSQL attempt failed before tests because sandbox access to the local Docker socket was denied; actual `docker info` confirmed permission denial. Retrying with approved local Docker access passed preview35/35. No timeout or fixture change was made to address that environment failure; no customer/provider resource touched.
+
+Acceptance run question: does the complete clean candidate preserve the repository's deterministic architecture/auth/preview/database/contracts gates? New evidence is focused HTTP/BFF/real PostgreSQL correctness, including startup/refusal/readiness and admission completion. Cheaper focused proof cannot establish unaffected aggregate checks. Target is local repository `corepack pnpm check` (fresh uncached graph); no deploy/cloud/reset. Existing harnesses own exact local container/DB/workerd cleanup; temporary task logs are removed after redacted result recording. Hosted rollout and UI remain434/440.
+
+Debug record: final diff inspection found a mechanical edit had added two startup-schema arguments to the retained requestPreviewUrl call (first failing boundary: client call framing, before deployment). The first broad gate was deliberately interrupted at16/20 tasks, zero cached; it is not acceptance evidence. Hypothesis: restoring the old five-argument call preserves old navigation and type safety. Correction is limited to that call. Next experiment: both preview API client functions, BFF and control-panel typecheck; then fresh full acceptance. No runtime/provider/auth/cookie clock changes. Existing local fixture owners settled on interruption; no admitted cloud work exists.
+
+## Completion report — 2026-10-13
+
+Implemented: `POST /projects/:projectId/workspace/preview-start` (under the existing `/v1` REST prefix), matching same-origin dashboard BFF and uncached feature-local client. Shared strict input/HTTPS result schemas are used by actual decoders/parsers. The old preview-url viewer is retained, navigation-only; no UI was changed.
+
+Engineering evidence:
+- Authoritative path reused: independent human session → HeadlessIdeService pre/post-lease Project authorization and fresh DB scopes → AdmittedIdeOperations →438 active-only startup → existing readiness/issuer → normal lease-completion gate.
+- Invariants/atomicity/concurrency: one Project lease spans source metadata selection/start/readiness; native generation admission owns physical no-wake and role convergence. No SQL transaction spans provider work. Rejected inactive attempts do not mark development history, mutable activity or PostgreSQL last activity; success may touch normal activity.
+- Config/constant ownership: existing operation/readiness/token budgets and shared JSON byte ceiling, no new timeout/environment/retention setting.
+- Contract/frontend/developer proof: HTTP/shared schema parsing, cookie-only BFF framing, one uncached client request and preserved legacy preview call; canonical safe errors/private output; type/architecture/docs gates.
+- Shortcuts avoided: no wake-capable ensure fallback, hydration, source reset, new coordinator/job framework, fabricated handle, mutation replay or new MCP tool.
+
+Research: official Cloudflare direct Container exec/running/readiness and Workers best-practices references linked above, plus pinned repository438 startup implementation and Sandbox1.0.0/Wrangler4.147.0 configuration/types. Documented exec does not start stopped compute and running does not establish app readiness; implementation preserves the existing native aggregate/generation guard and both local/external readiness. No provider mechanism changed.
+
+Tests: focused Platform HTTP/lease/preview125/125; BFF and both preview client paths64/64; real PostgreSQL preview/admission60/60. Control-panel/Platform typechecks, architecture and docs checks passed. Fresh final `corepack pnpm check`:32/32 tasks, zero cached,5m46.77s; Platform unit647/647, PostgreSQL524/524 and Worker85/85 passed within that gate. Earlier Docker sandbox preflight failure and interrupted16/20 gate remain recorded above, not passes.
+
+Failure/recovery evidence: actual human HTTP negatives (anonymous, OAuth/mixed/empty Authorization, revoked session, origin/fetch metadata), wrong membership, inactive refusal and unchanged history/activity; service/real PostgreSQL stop/revocation/archival after wait, concurrent serialized startup, source fences and readiness unavailable/unknown without replay. Independent DB scopes plus actual coordinator client prove cancellation after grant and refused lease completion without startup replay. Actual BFF/client lost responses require inspect-first. Physical role/generation/source/D1 proof is retained438 evidence; port doubles are not new native/cloud proof.
+
+Provider/cloud/AX evidence: no rollout or new hosted/assistant-host claim.434 owns matching hosted startup, native verification/image use, iframe/HMR and drain acceptance. MCP inventory and agent paths are unchanged; existing scripted AX/contract regressions passed within the full gate.
+
+Docs impact: updated architecture.md, agent-interface.md, code-architecture.md, control-panel-frontend.md and testing.md for implemented human admission/client/verification ownership; reviewed configuration.md with no new runtime settings.
+
+Deviations from task: none in product scope. Initial sandbox-only Docker denial required approved local runtime access. One mechanical retained-client edit was corrected before fresh acceptance; no test/trust/timeout weakening.
+
+Follow-ups intentionally not done:440 click-driven viewer migration;434 hosted rollout/acceptance. Consumer inventory: `features/projects/api.ts::requestPreviewUrl` remains used by the existing preview-open viewer; retain preview-url until440 migrates it and inventories other test/cloud consumers. No endpoint retirement, UI, customer Project experiment or protected incident mutation.
+
+Debug-residue cleanup: no temporary product probes, logs, bypasses or debug configuration added. Exact local PostgreSQL/workerd fixture cleanup passed; six task-owned temporary logs are removed after this redacted evidence record. Final tracked/untracked diff review retains only intended implementation/tests/docs/task records. Clean focused regression and final docs/diff checks are recorded below.
+
+Clean-candidate verification after debug-log removal: BFF/client64/64 and actual HTTP33/33 passed; final docs check and git diff whitespace check passed. The two clean-run logs were then removed by exact path. No intentionally retained or unresolved debug residue; only intended source/tests/docs/task changes remain.
