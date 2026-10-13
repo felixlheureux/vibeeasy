@@ -1,6 +1,6 @@
 # Task 427 — Clarify Officially Supported Assistants in Connect Agent
 
-**Status:** Queued — 2026-10-12. **Priority:** P1, small UI copy/list change.
+**Status:** Complete — 2026-10-12. **Priority:** P1, small UI copy/list change.
 **Queue:** after [421](421-required-guidance-hosted-acceptance.md), before independent Tasks324/339. This is queue placement, not a new technical dependency on guidance enforcement. Preserve already-admitted work and completed task evidence.
 
 ## Goal
@@ -54,9 +54,36 @@ Update only the implemented support policy in `docs/control-panel-frontend.md` a
 
 ## Acceptance / stop condition
 
-- [ ] Guide and both Project handoffs show the same support note before assistant selection.
-- [ ] ChatGPT and Claude are the only officially supported choices; Other is visibly unsupported; Gemini and its setup instructions are absent from these surfaces.
-- [ ] Existing connection URL copy, qualified setup guidance, keyboard/focus and external-link safety still work.
-- [ ] Affected existing checks, rendered review, final verification and docs are recorded accurately.
+- [x] Guide and both Project handoffs show the same support note before assistant selection.
+- [x] ChatGPT and Claude are the only officially supported choices; Other is visibly unsupported; Gemini and its setup instructions are absent from these surfaces.
+- [x] Existing connection URL copy, qualified setup guidance, keyboard/focus and external-link safety still work.
+- [x] Affected existing checks, rendered review, final verification and docs are recorded accurately.
 
 Stop after this UI clarification. Report [template completion fields](TEMPLATE.md#completion-report) concisely: owners changed, preserved behavior, actual checks/rendered surfaces, docs and any limitation. Audit temporary artifacts and report `Debug residues: removed / intentionally retained / unresolved`. Do not begin provider removal or unrelated cleanup.
+
+## Execution record — 2026-10-12
+
+Direct human instruction executes Task 427 now and authorizes deployment; other queued work remains intact. `guides.ts` owns the three-entry catalog; `AssistantChoices` owns the shared policy note. Selection remains local, with no provider/API behavior changes. Docs impact: frontend support policy and task/queue evidence.
+
+Focused UI regression: 3 files / 13 tests passed. Dashboard typecheck and build passed (sandbox denied Wrangler’s external log-file write; build itself completed).
+
+Cost checkpoint: compiled browser review asks whether all three real compiled surfaces preserve selection, copy, focus, safe intercepted links and mobile reflow. Existing Guide/creation/Project browser fixtures are reused with synthetic identities; component tests cannot prove browser layout/popup behavior. Target: loopback static build, no provider resources. Temporary runner/screenshots/logs will be removed after review. Final `corepack pnpm check` is the required fresh deterministic acceptance on the cleaned candidate; narrower checks cannot replace that obligation. Dashboard-only development deployment uses the existing release/Sentry/Wrangler path after acceptance; no backend or infrastructure rollout is needed. Publication must be inspected before any replay if its result is unknown.
+
+Browser evidence: Guide and new-Project creation fixtures completed across their desktop/mobile light/dark matrices. Inspected actual screenshots at 1440px and 375px for Guide and both handoffs: note precedes choices; unsupported label wraps cleanly; no overflow. The wider Project-surfaces fixture reached successful handoff checks at 1440px/800px light/dark and 375px light before failing later at `project-surfaces-browser.ts:336` waiting 5s for the unrelated Database heading (no element). That broad fixture is not claimed passed. Hypothesis: state-heavy unrelated view sequencing is responsible; smallest scoped experiment runs existing `reviewProjectAgentSetup` directly against the compiled overview with the same synthetic Project/identity DTO boundary at 1440/375/320px light/dark. No product correction or timeout change is warranted by this unrelated failure. Owned browsers/servers closed on failure; redacted evidence retained here.
+
+Scoped existing-Project Chromium acceptance passed all six 1440/375/320px light/dark cases with keyboard selection, intercepted Claude popup/return, clipboard fallback/recovery and Already connected focus/state preservation. Initial scoped runner omitted the overview’s workspace read fixture; corrected by reusing its existing cold-workspace and empty-production DTOs, with unexpected requests still rejected. All owned contexts/servers closed.
+
+First full gate: 18 successful / 22 total, zero cached, stopped on two `projects.test.tsx` cases that still selected Gemini. This is missed active regression expectation migration, not a product failure. Also found current local smoke/first-Project browser selectors requiring the same migration. Updated these existing cases to supported assistants while preserving clipboard replacement, eligibility, keyboard/focus and reflow assertions; historical task records remain untouched. Focused four-file regression precedes another fresh full gate. New evidence is these additional current consumers; no timeout or coverage change.
+
+Clean-candidate affected regression: 4 files / 28 tests passed. Search of active dashboard/browser/local fixtures now finds Gemini only in absence assertions. Compiled Guide and new-Project fixture matrices and direct existing-Project handoff are passed; the unrelated broad Database-view failure remains an explicitly recorded limitation. No live provider login or compatibility campaign was run. Research: no host setup instructions changed; support policy follows direct human direction. Deployment uses the repository’s existing dashboard-only command, checked against current official Wrangler command documentation and installed CLI behavior.
+
+## Completion report
+
+- Owners changed: canonical `guides.ts` catalog and shared `AssistantChoices` policy note; existing Guide/handoff/Projects UI tests and current compiled/local browser selectors updated. No API, auth, prompts, dependencies, infrastructure or host-specific setup changes.
+- Preserved: qualified ChatGPT/Claude availability, Other generic instructions/URL copy, safe fixed links, keyboard/focus, clipboard failure/stale-feedback handling and account/session teardown. Selecting/opening/copying never claims authorization.
+- Checks: affected UI **28/28**; dashboard typecheck/build; docs check; fresh final `corepack pnpm check` **32/32 tasks, zero cached, 3m35.222s**. First full-gate stale Gemini failures are recorded above and corrected.
+- Rendered proof: compiled Guide and new-Project fixtures passed; scoped existing-Project handoff passed six desktop/mobile/light/dark cases. Actual 1440px/375px screenshots of all three surfaces inspected. Broad unrelated Database heading failure remains recorded, not waived or called passed. Updated real-local smoke selectors were typechecked by the full gate; that backend journey was not rerun for this static policy change.
+- Deployment: existing **development dashboard-only** path completed; `dash-dev` version **0fd79ab4-85cd-45b2-b678-da728dc8f871**, source base `78ea4d7f8ec0d061071d9d5c4bfe40527d752788` plus this reviewed Task427 diff. Sentry maps prepared/uploaded through the established path. No Auth/Platform/Dispatch/Preview rollout or production environment deployment.
+- Hosted read proof: `/guide` returned 200; served `getting-started-CC50u0H8.js` matched local published bytes (SHA-256 `3680c965b7ece4f01f72d8975556be28f8e5ad1ad7101ef50b9375845e65de82`), with support note and unsupported label present and Gemini setup absent. This is asset publication proof, not authenticated hosted rendering or assistant interoperability.
+- Docs impact: `docs/control-panel-frontend.md` support policy and task/queue completion evidence updated. Research: static support policy requires no external compatibility research; deployment command reviewed against current [official Wrangler commands](https://developers.cloudflare.com/workers/wrangler/commands/). Provider compatibility tests: not run, outside this policy-only scope.
+- Debug residues: **removed**. Temporary browser runners, synthetic screenshots and task logs removed after bounded evidence was recorded; owned loopback servers/browser contexts closed. Standard ignored build/deployment/cache outputs and the accepted dashboard publication intentionally retained. No unresolved owned resource.

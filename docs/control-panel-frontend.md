@@ -215,6 +215,14 @@ honors a Router-selected section after session-gated mounting, without changing
 the URL, moving focus or introducing stored scroll state. Hash changes, reload
 and browser history retain the same canonical section destinations.
 
+Guide and both Project handoffs show the same support note immediately above
+assistant selection: VibeEasy officially supports ChatGPT and Claude. Other AI
+assistants are not officially supported and may not work correctly. The choices
+are ChatGPT, Claude and Other (unsupported); Gemini is absent from this shared
+catalog. Other retains generic connection instructions. This is a UI support
+policy, not a backend client restriction, account-availability guarantee or proof
+of connection or authorization.
+
 `features/getting-started/guides.ts` owns client-specific steps, documented availability, official source links and review dates. Verify official sources when updating this content; documented client capability is distinct from observed VibeEasy interoperability. Explain unavailable account/surface choices and offer another guide. Show the connection URL only after selecting a client; technical explanation and conceptual help use native disclosures. Copy actions handle failure inline and copy plain text only. Goal-oriented prompt recipes follow the shared [conversational playbook](agent-interface.md#conversational-start-save-and-handoff); connection is not creation intent, dashboard login is not assistant authorization, and preview, saved development and publication remain distinct.
 
 Project appearance comes only from the existing scoped, cancellable query with normal focus/reconnect/manual refresh. There is no onboarding polling, optimistic Project, localStorage completion flag or client authorization inference.

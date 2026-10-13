@@ -297,9 +297,9 @@ it("teaches each client and exposes its advanced guidance", async () => {
     expect(screen.getByText("Connection URL")).toBeTruthy();
     expect(screen.queryByText(/^Connected$|^Complete$/)).toBeNull();
   }
-  await user.click(screen.getByRole("radio", { name: "Gemini", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
   expect(
-    screen.getByText(/Work and school accounts are unavailable/),
+    screen.getByText(/Free accounts have a one-connector limit/),
   ).toBeTruthy();
   // Assistant selection and disclosure never create extra API reads.
   expect(reads).toBe(0);
@@ -321,7 +321,7 @@ it("copies only text, recovers clipboard failures and ignores replaced-guide com
     .mockResolvedValue();
   await screen.findByRole("heading", { name: "Guide", exact: true });
   await user.click(screen.getByText("Connect your AI assistant"));
-  await user.click(screen.getByRole("radio", { name: "Gemini", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "ChatGPT", exact: true }));
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   expect(clipboard).toHaveBeenLastCalledWith(
     "https://api-dev.vibeeasy.dev/mcp",

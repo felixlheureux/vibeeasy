@@ -39,8 +39,10 @@ export async function reviewFirstProjectExperience(
       .press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expect(page.getByRole("textbox")).toHaveCount(0);
-    await page.getByRole("radio", { name: "Gemini", exact: true }).check();
-    await expect(page.getByText(/age 18 or over, US location/)).toBeVisible();
+    await page.getByRole("radio", { name: "Claude", exact: true }).check();
+    await expect(
+      page.getByText(/Free accounts have a one-connector limit/),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Already connected" }).click();
     await page
       .context()
@@ -86,7 +88,9 @@ export async function reviewFirstProjectExperience(
     page.getByRole("heading", { name: "Start building with your agent" }),
   ).toBeVisible();
   await expect(page.getByText("Your app is resting")).toBeHidden();
-  await page.getByRole("radio", { name: "Other", exact: true }).check();
+  await page
+    .getByRole("radio", { name: "Other (unsupported)", exact: true })
+    .check();
   await expect(
     page.getByText("http://localhost:8787/mcp", { exact: true }),
   ).toBeVisible();

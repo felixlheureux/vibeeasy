@@ -140,6 +140,15 @@ export async function reviewProjectCreation(
         );
         await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
         await expect(page.getByRole("textbox")).toHaveCount(0);
+        await expect(
+          page.getByText(
+            "VibeEasy officially supports ChatGPT and Claude. Other AI assistants are not officially supported and may not work correctly.",
+          ),
+        ).toBeVisible();
+        await expect(page.getByRole("radio")).toHaveCount(3);
+        await expect(page.getByRole("radio", { name: "Gemini" })).toHaveCount(
+          0,
+        );
         for (const guide of assistantGuides) {
           await page
             .getByRole("radio", { name: guide.name, exact: true })
@@ -152,7 +161,7 @@ export async function reviewProjectCreation(
               }),
             ).toHaveAttribute("href", guide.openUrl);
         }
-        await page.getByRole("radio", { name: "Gemini", exact: true }).check();
+        await page.getByRole("radio", { name: "Claude", exact: true }).check();
         await shot(`${prefix}-ai-setup`);
         await page.evaluate(() => {
           Object.defineProperty(navigator, "clipboard", {

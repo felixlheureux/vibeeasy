@@ -46,27 +46,33 @@ export function AssistantChoices({
 }) {
   const name = useId();
   return (
-    <fieldset
-      className="flex min-w-0 flex-wrap gap-2"
-      aria-label="AI assistant"
-    >
-      {assistantGuides.map((item) => (
-        <label
-          key={item.id}
-          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-foreground has-[:checked]:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
-        >
-          <input
-            type="radio"
-            name={name}
-            value={item.id}
-            checked={selected === item.id}
-            onChange={() => onSelect(item.id)}
-            className="accent-primary"
-          />
-          {item.name}
-        </label>
-      ))}
-    </fieldset>
+    <div className="space-y-3">
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        VibeEasy officially supports ChatGPT and Claude. Other AI assistants are
+        not officially supported and may not work correctly.
+      </p>
+      <fieldset
+        className="flex min-w-0 flex-wrap gap-2"
+        aria-label="AI assistant"
+      >
+        {assistantGuides.map((item) => (
+          <label
+            key={item.id}
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-foreground has-[:checked]:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={item.id}
+              checked={selected === item.id}
+              onChange={() => onSelect(item.id)}
+              className="accent-primary"
+            />
+            {item.name}
+          </label>
+        ))}
+      </fieldset>
+    </div>
   );
 }
 

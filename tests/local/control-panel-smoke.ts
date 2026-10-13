@@ -139,9 +139,9 @@ async function reviewShellNavigation(page: Page) {
   await page
     .locator("summary", { hasText: "Connect your AI assistant" })
     .click();
-  await page.getByRole("radio", { name: "Gemini", exact: true }).check();
+  await page.getByRole("radio", { name: "Claude", exact: true }).check();
   await expect(
-    page.getByText(/Work and school accounts are unavailable/),
+    page.getByText(/Free accounts have a one-connector limit/),
   ).toBeVisible();
   if (
     await page.evaluate(
@@ -162,7 +162,7 @@ async function reviewOnboarding(page: Page) {
     { width: 640, height: 360 },
   ]) {
     await page.setViewportSize(viewport);
-    for (const name of ["ChatGPT", "Claude", "Gemini", "Other"]) {
+    for (const name of ["ChatGPT", "Claude", "Other (unsupported)"]) {
       const choice = page.getByRole("radio", { name, exact: true });
       await choice.focus();
       await page.keyboard.press("Space");
@@ -174,7 +174,7 @@ async function reviewOnboarding(page: Page) {
         page.getByRole("heading", { name: `Set up ${name}` }),
       ).toBeVisible();
       await expect(page.getByRole("link", { name: /^Open / })).toHaveCount(
-        name === "Other" ? 0 : 1,
+        name === "Other (unsupported)" ? 0 : 1,
       );
       const disclosure = page.locator("summary", {
         hasText: "Advanced details and official setup guide",

@@ -5,38 +5,44 @@ export async function reviewProjectAgentSetup(page: Page) {
   const panel = page.getByRole("region", { name: "Assistant handoff" });
   const prompt = panel.getByRole("button", { name: "Copy prompt" });
   await expect(prompt).toBeVisible();
+  await expect(
+    panel.getByText(
+      "VibeEasy officially supports ChatGPT and Claude. Other AI assistants are not officially supported and may not work correctly.",
+    ),
+  ).toBeVisible();
+  await expect(panel.getByRole("radio")).toHaveCount(3);
+  await expect(panel.getByRole("radio", { name: "Gemini" })).toHaveCount(0);
   await panel.getByRole("radio", { name: "ChatGPT" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(panel.getByRole("radio", { name: "Claude" })).toBeChecked();
   await expect(
     panel.getByText(/Free accounts have a one-connector limit/),
   ).toBeVisible();
-  await panel.getByRole("radio", { name: "Gemini" }).click();
-  await expect(panel.getByText(/age 18 or over, US location/)).toBeVisible();
+  await panel.getByRole("radio", { name: "Claude" }).click();
   await expect(
-    panel.getByRole("link", { name: "Open Gemini" }),
-  ).toHaveAttribute("href", "https://gemini.google.com");
+    panel.getByRole("link", { name: "Open Claude" }),
+  ).toHaveAttribute("href", "https://claude.ai");
   await expect(
-    panel.getByRole("link", { name: "Open Gemini" }),
+    panel.getByRole("link", { name: "Open Claude" }),
   ).toHaveAttribute("rel", "noopener noreferrer");
   // A synthetic external response proves popup/return behavior without provider sign-in.
-  const external = "https://gemini.google.com/**";
+  const external = "https://claude.ai/**";
   await page.context().route(external, (route) => {
-    expect(route.request().url()).toBe("https://gemini.google.com/");
+    expect(route.request().url()).toBe("https://claude.ai/");
     return route.fulfill({
       contentType: "text/html",
       body: "<title>Synthetic assistant destination</title>",
     });
   });
   const opened = page.waitForEvent("popup");
-  await panel.getByRole("link", { name: "Open Gemini" }).click();
+  await panel.getByRole("link", { name: "Open Claude" }).click();
   const popup = await opened;
   await popup.waitForLoadState("domcontentloaded");
-  expect(popup.url()).toBe("https://gemini.google.com/");
+  expect(popup.url()).toBe("https://claude.ai/");
   await popup.close();
   await page.context().unroute(external);
-  await expect(panel.getByRole("radio", { name: "Gemini" })).toBeChecked();
-  await panel.getByRole("radio", { name: "Other" }).click();
+  await expect(panel.getByRole("radio", { name: "Claude" })).toBeChecked();
+  await panel.getByRole("radio", { name: "Other (unsupported)" }).click();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -67,7 +73,9 @@ export async function reviewProjectAgentSetup(page: Page) {
   ).toBeFocused();
   await expect(panel.getByRole("radio")).toHaveCount(0);
   await panel.getByRole("button", { name: "Show connection steps" }).click();
-  await expect(panel.getByRole("radio", { name: "Other" })).toBeChecked();
+  await expect(
+    panel.getByRole("radio", { name: "Other (unsupported)" }),
+  ).toBeChecked();
   await expect
     .poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

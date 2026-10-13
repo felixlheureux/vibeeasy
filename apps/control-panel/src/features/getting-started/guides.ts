@@ -48,25 +48,8 @@ export const assistantGuides: readonly AssistantGuide[] = [
     reviewedAt: "2026-10-11",
   },
   {
-    id: "gemini",
-    name: "Gemini",
-    intro:
-      "Use VibeEasy in a Gemini Spark task. These steps cover Spark, rather than an ordinary Gemini chat.",
-    availability:
-      "Custom apps currently require a personal Google account, age 18 or over, US location, English and Keep Activity on. Spark also requires a Google AI Pro or Ultra subscription. Work and school accounts are unavailable. Outside the US (including Canada), or if Spark or Custom apps is unavailable, choose another assistant.",
-    steps: [
-      "On the Gemini website, open Settings → Connected Apps (sometimes under Personal Intelligence).",
-      "Under Custom apps, choose Add a custom app and paste the connection URL below.",
-      "Choose Next and follow the sign-in and authorization instructions for VibeEasy.",
-      "Choose Switch to Spark in the sidebar. Describe your task, type @ and select VibeEasy before sending your prompt.",
-    ],
-    openUrl: "https://gemini.google.com",
-    source: "https://support.google.com/gemini/answer/17209137",
-    reviewedAt: "2026-10-11",
-  },
-  {
     id: "other",
-    name: "Other",
+    name: "Other (unsupported)",
     intro: "Use another AI assistant that can connect to online tools.",
     availability:
       "It must support remote connections, VibeEasy sign-in, and tools that inspect and edit Projects. A search-only integration cannot build an app. If your assistant cannot do this, choose another guide.",

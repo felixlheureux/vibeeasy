@@ -186,6 +186,21 @@ it("keeps copy failures inline and clears feedback on assistant replacement", as
   render(<App />);
   const user = userEvent.setup();
   await user.click(await screen.findByText("Connect your AI assistant"));
+  const policy = screen.getByText(
+    "VibeEasy officially supports ChatGPT and Claude. Other AI assistants are not officially supported and may not work correctly.",
+  );
+  expect(policy).toBeVisible();
+  expect(
+    screen
+      .getAllByRole("radio")
+      .map((radio) => radio.closest("label")?.textContent),
+  ).toEqual(["ChatGPT", "Claude", "Other (unsupported)"]);
+  expect(
+    policy.compareDocumentPosition(
+      screen.getByRole("group", { name: "AI assistant" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "Gemini" })).toBeNull();
   const clipboard = vi
     .spyOn(navigator.clipboard, "writeText")
     .mockRejectedValueOnce(new Error("denied"));
@@ -248,41 +263,10 @@ it("renders current host setup and eligibility before steps without claiming aut
   expect(document.body.textContent).not.toMatch(/developer mode/i);
   await user.click(screen.getByRole("button", { name: "Copy connection URL" }));
   expect(clipboard).toHaveBeenLastCalledWith(assistantConnectionUrl);
-  await user.click(screen.getByRole("radio", { name: "Gemini", exact: true }));
+  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
   expect(
     screen.getByRole("button", { name: "Copy connection URL" }),
   ).toHaveTextContent("Copy");
-  expect(screen.getByText(/These steps cover Spark/)).toBeVisible();
-  const eligibility = screen.getByText(/Custom apps currently require/);
-  for (const requirement of [
-    "personal Google account",
-    "age 18",
-    "US location",
-    "English",
-    "Keep Activity on",
-    "Google AI Pro or Ultra",
-    "including Canada",
-    "choose another assistant",
-  ])
-    expect(eligibility).toHaveTextContent(requirement);
-  const step = screen.getByText(
-    /On the Gemini website, open Settings → Connected Apps/,
-  );
-  expect(
-    eligibility.compareDocumentPosition(step) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    screen.getByText(/Under Custom apps, choose Add a custom app/),
-  ).toBeVisible();
-  expect(
-    screen.getByText(/Choose Switch to Spark in the sidebar/),
-  ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Open Gemini" })).toHaveAttribute(
-    "href",
-    "https://gemini.google.com",
-  );
-  await user.click(screen.getByRole("radio", { name: "Claude", exact: true }));
   expect(
     screen.getByText(/organization accounts may need an owner/),
   ).toBeVisible();

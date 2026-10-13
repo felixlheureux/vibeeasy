@@ -51,6 +51,21 @@ it("selects one guide, copies only public text, opens safe fixed links and skips
     />,
   );
   await user.click(screen.getByRole("button", { name: "Copy prompt" }));
+  const policy = screen.getByText(
+    "VibeEasy officially supports ChatGPT and Claude. Other AI assistants are not officially supported and may not work correctly.",
+  );
+  expect(policy).toBeVisible();
+  expect(
+    screen
+      .getAllByRole("radio")
+      .map((radio) => radio.closest("label")?.textContent),
+  ).toEqual(["ChatGPT", "Claude", "Other (unsupported)"]);
+  expect(
+    policy.compareDocumentPosition(
+      screen.getByRole("group", { name: "AI assistant" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "Gemini" })).toBeNull();
   expect(clipboard).toHaveBeenLastCalledWith(
     buildProjectPrompt({
       projectId,
@@ -86,7 +101,9 @@ it("selects one guide, copies only public text, opens safe fixed links and skips
   await user.click(
     screen.getByRole("button", { name: "Show connection steps" }),
   );
-  expect(screen.getByRole("radio", { name: "Other" })).toBeChecked();
+  expect(
+    screen.getByRole("radio", { name: "Other (unsupported)" }),
+  ).toBeChecked();
   expect(fetch).not.toHaveBeenCalled();
 });
 

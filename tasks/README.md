@@ -50,7 +50,7 @@ Current code already separates workspace readiness, HTTP preview availability an
 
 ## After 421 — Supported assistants in Connect Agent (2026-10-12)
 
-- [ ] [`427-supported-assistants-connect-guidance.md`](427-supported-assistants-connect-guidance.md) — **Small UI copy/list task.** Clearly state that only ChatGPT and Claude are officially supported; retain Other as explicitly unsupported and potentially incompatible; remove Gemini's choice and setup instructions from the shared Guide/Project handoff UI.
+- [x] [`427-supported-assistants-connect-guidance.md`](427-supported-assistants-connect-guidance.md) — **Complete 2026-10-12, executed now by direct human instruction.** Shared support note and ChatGPT / Claude / Other (unsupported) choices implemented; Gemini setup removed. Affected 28/28 UI tests, scoped compiled desktop/mobile review and fresh 32/32 repository gate passed; dashboard-only development publication and exact served-asset proof passed. Unrelated broad Database-view fixture failure remains recorded in the task; earlier queue/in-flight work is preserved.
 
 **Execution:** after **421**, before independent **324/339**. Reuse the existing shared assistant selector and instructions; preserve earlier queue order and in-flight scope. This is a support-policy clarification, not backend client blocking, OAuth removal or a new compatibility-testing workstream.
 

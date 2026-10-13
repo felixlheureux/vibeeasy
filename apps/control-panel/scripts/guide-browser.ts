@@ -116,6 +116,13 @@ export async function reviewGuide(
       await page
         .locator("summary", { hasText: "Connect your AI assistant" })
         .click();
+      await expect(
+        page.getByText(
+          "VibeEasy officially supports ChatGPT and Claude. Other AI assistants are not officially supported and may not work correctly.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("radio")).toHaveCount(3);
+      await expect(page.getByRole("radio", { name: "Gemini" })).toHaveCount(0);
       for (const guide of assistantGuides) {
         await page
           .getByRole("radio", { name: guide.name, exact: true })

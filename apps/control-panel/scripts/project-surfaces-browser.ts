@@ -782,8 +782,9 @@ export async function reviewProjectSurfaces(
         page.getByRole("region", { name: "Working app canvas" }),
       ).toBeHidden();
       await reflow();
+      await capture?.(`agent-setup-${width}-${dark ? "dark" : "light"}`);
       await reviewProjectAgentSetup(page);
-      const choice = page.getByRole("radio", { name: "Other" });
+      const choice = page.getByRole("radio", { name: "Other (unsupported)" });
       await choice.focus();
       observedProject = { ...observedProject, development_state: "started" };
       await page

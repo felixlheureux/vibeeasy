@@ -45,6 +45,21 @@ it("copies without a provider and reuses every guide without connection, creatio
   const fetch = vi.spyOn(globalThis, "fetch");
   render(<NewProjectAgentSetup />);
   expect(screen.queryByRole("textbox")).toBeNull();
+  const policy = screen.getByText(
+    "VibeEasy officially supports ChatGPT and Claude. Other AI assistants are not officially supported and may not work correctly.",
+  );
+  expect(policy).toBeVisible();
+  expect(
+    screen
+      .getAllByRole("radio")
+      .map((radio) => radio.closest("label")?.textContent),
+  ).toEqual(["ChatGPT", "Claude", "Other (unsupported)"]);
+  expect(
+    policy.compareDocumentPosition(
+      screen.getByRole("group", { name: "AI assistant" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "Gemini" })).toBeNull();
   expect(screen.queryByRole("radio", { checked: true })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Copy prompt" }));
   expect(clipboard).toHaveBeenLastCalledWith(buildNewProjectPrompt());
@@ -83,7 +98,9 @@ it("copies without a provider and reuses every guide without connection, creatio
   await user.click(
     screen.getByRole("button", { name: "Show connection steps" }),
   );
-  expect(screen.getByRole("radio", { name: "Other" })).toBeChecked();
+  expect(
+    screen.getByRole("radio", { name: "Other (unsupported)" }),
+  ).toBeChecked();
   expect(fetch).not.toHaveBeenCalled();
 });
 
