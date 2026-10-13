@@ -1,6 +1,8 @@
 # Task 426 — Accept the Integrated Browser Reliability Fixes
 
-**Status:** Queued — 2026-10-12. **Priority:** P1 acceptance. **Depends on:** [422](422-browser-reuse-page-validation.md) → [423](423-browser-initial-navigation-observation.md) → [424](424-browser-navigation-event-history.md) → [425](425-browser-open-failure-phases.md), all after 416. **Next executable:** [418](418-versioned-agent-guidance-context.md) under parent417.
+**Status:** Superseded — 2026-10-12; **not executable**. The human approved [428 — container browser verification](428-container-browser-verification-plan.md), retaining dashboard preview and retiring the MCP browser family. **Next executable:** [429](429-container-playwright-tooling.md).
+
+**Historical scope below:** retained for traceability, not a current implementation or acceptance requirement. This task is not completed or passed. Preserve completed 422–423 records; the new integrated acceptance is [434](434-container-browser-hosted-acceptance.md). Do not start further remote-browser feature work from this specification.
 **Type:** Acceptance/audit. Certify implemented fixes through the existing development workflow; this is not exploratory infrastructure research or broad implementation authorization.
 
 ## Task-size / engineering-quality gate

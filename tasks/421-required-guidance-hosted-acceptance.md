@@ -7,7 +7,7 @@
 
 One verdict: the implemented loading prerequisite prevents unauthorized-to-work context from causing development effects, and supported real agents handle vague goals and resumed work usefully without dashboard prompts or routine tool-order coaching. Reuse current protocol/Worker/PostgreSQL/AX/hosted fixtures, three audit milestones, no new host/eval service or provider purchase.
 
-**A — authoritative chain:** fresh authenticated client, no installed Skill/no dashboard prompt → ordinary MCP discovery or attempted guarded tool → no-effect `guidance_required` → actual full-guide load/version/context → model clarifies missing product requirements → explicit permitted new or existing Project workflow → source/build/browser/checkpoint only through existing authorized services. Equivalent delegated REST uses the same policy; trusted human session/internal maintenance keep their documented separate paths.
+**A — authoritative chain:** fresh authenticated client, no installed Skill/no dashboard prompt → ordinary MCP discovery or attempted guarded tool → no-effect `guidance_required` → actual full-guide load/version/context → model clarifies missing product requirements → explicit permitted new or existing Project workflow → source/build/native-browser execution/image/checkpoint only through existing authorized services after428–434. Equivalent delegated REST uses the same policy; trusted human session/internal maintenance keep their documented separate paths.
 
 **B — reuse:** Existing `mcp/tools.test.ts`, canonical contract tests, real PostgreSQL Project/entitlement tests, Worker/native no-wake/no-effect tests, Task395 novice fixtures/AX, `tests/llm-mcp` and Task35 existing hosted client path. Use one shared guide from418 and real gate from419; never stub the verifier/guard and then claim enforcement. Preserve 416's source-integrity proof and task411 logs.
 
@@ -27,7 +27,7 @@ Close parent417 only with evidence for both **deterministic gate enforcement** a
 
 ## Locked cases
 
-1. A fresh client tries `projects.create`, write, exec, checkpoint, source-preparing read or browser start **first**: reject before the handler/effect, with understandable loader action. Returned guidance after a performed write is a failure.
+1. A fresh client tries `projects.create`, write, exec, checkpoint, source-preparing read or native browser execution through exec **first**: reject before the handler/effect, with understandable loader action. Returned guidance after a performed write is a failure.
 2. Load → valid reference → permitted work; new request/Worker, two independent clients, reused stolen/wrong-subject/stale/forged ref; direct delegated REST and spoofed human bypass. Verify auth/entitlement checks still run.
 3. Scope-authorized discovery/non-waking status/inspection and safe cancellation still work without guidance; denied caller cannot inspect others. Human manual creation and trusted maintenance continue normally.
 4. Fresh real assistant, no dashboard prompt: “Build me an app.” It loads guidance (or follows gate error), asks a useful missing-purpose/user question, and makes no invented app/Project before meaningful direction. A relevant ambiguous Sonic-style request must clarify core product rather than assume soundboard.
@@ -42,7 +42,7 @@ For cases6–7, reuse the existing narrow tool/host seams and synthetic fixtures
 
 ### Milestone 1 — complete deterministic admission matrix
 
-Execute modern/legacy SDK/content-only, actual shared schemas/guard and relevant Worker/PostgreSQL tests. Audit all current action dispositions and delegated REST routes. Read after rejection to prove no Project row, capability change, file operation, hydration/start, lease/development-history mutation or checkpoint/release request occurred. Document narrowly allowed auth/guidance bookkeeping separately. Verify actual guide/version matches receipt, no omitted mandatory content, and status/cancellation does not deadlock.
+Execute modern/legacy SDK/content-only, actual shared schemas/guard and relevant Worker/PostgreSQL tests. Audit all current action dispositions and delegated REST routes, including430's image-read classification; removed browser tools must not reappear in discovery or fixtures. Read after rejection to prove no Project row, capability change, file operation, hydration/start, lease/development-history mutation or checkpoint/release request occurred. Document narrowly allowed auth/guidance bookkeeping separately. Verify actual guide/version matches receipt, no omitted mandatory content, and status/cancellation does not deadlock.
 
 ### Milestone 2 — actual inference and matched development rollout
 

@@ -1,6 +1,6 @@
 # Task 417 — Mandatory Agent Guidance Before Development — Parent Plan
 
-**Status:** Queued — 2026-10-12. **Priority:** P0 agent experience, after source-integrity acceptance [416](416-source-integrity-native-cloud-acceptance.md) and the human-prioritized browser sequence [422–426](README.md#immediately-after-416--browser-reuse-and-diagnostic-reliability-2026-10-12), before independent test-performance work. **Parent plan, not executable.**
+**Status:** Queued — 2026-10-12. **Priority:** P0 agent experience, after source-integrity acceptance [416](416-source-integrity-native-cloud-acceptance.md) and the human-prioritized [container browser replacement428–434](428-container-browser-verification-plan.md), before independent test-performance work. **Parent plan, not executable.**
 **Children:** [418 delivery/context](418-versioned-agent-guidance-context.md) → [419 enforcement](419-required-guidance-agent-admission.md) → [420 operating copy](420-required-guidance-and-product-clarification.md) → [421 acceptance](421-required-guidance-hosted-acceptance.md).
 **Planning baseline:** `main` at `eb9be599c472ab99e8c217336607d24d07de3c40`. Preserve in-flight 415–416, completed 413–414, and completed 394–399/407–411 evidence. This new human direction supersedes the optional-guidance operating policy, not those historical test records.
 
@@ -18,7 +18,7 @@ Current `skills/build-with-vibeeasy/SKILL.md` calls itself optional and teaches 
 
 ## Locked boundaries
 
-1. Guard before Project creation, capability activation, source preparation/editing, command execution, browser/runtime starts, checkpoint/release or other delegated development effects. A tool marked READ can still hydrate cold compute; classify actual behavior, not its name/annotation alone.
+1. Guard before Project creation, capability activation, source preparation/editing, command execution, native verification/runtime starts, checkpoint/release or other delegated development effects. A tool marked READ can still hydrate cold compute; classify actual behavior, not its name/annotation alone.
 2. Preserve authorization-protected, genuinely non-waking discovery/status/inspection and safety cancellation/cleanup. Users/agents must remain able to inspect uncertain writes and stop existing work without a guidance deadlock. Exact exemptions require an audited action matrix.
 3. One server-owned verifier and admission policy serves MCP and any **actually supported delegated REST equivalent**. Do not add a retired REST creation route. A human cookie-only dashboard flow and trusted internal maintenance remain separate; a caller-provided header/flag/route label must not manufacture a human bypass.
 4. Receipt is bounded and opaque, tied to current trusted user, verified delegation/client where available, environment/audience and exact guide version. It does not grant OAuth scopes, Project membership, entitlements, payment or source-recovery authority. Validate those independently on every action; never put raw OAuth tokens or customer source in the context.
@@ -46,6 +46,6 @@ Recheck exact pinned MCP server/client, Cloudflare Worker/Web Crypto/storage beh
 
 ## Acceptance and stop
 
-416 remains first, followed by **422 → 423 → 424 → 425 → 426** under the newer browser-reliability queue direction. Then **418 → 419 → 420 → 421**, close parent 417, then complete the small control-panel support clarification [427](427-supported-assistants-connect-guidance.md) before resuming 324/339. Parent closes only after current guide retrieval is enforced before effects, both transports/exemptions and caller/version boundaries are proved, useful questions are evaluated on real supported agents, and ownership cleanup is complete. Scripted AX, protocol fixtures and hosted model observations must be labeled separately. Missing real-host evidence stays unverified, not passed.
+416 is complete;422–423 retain their local completion evidence and queued424–426 are superseded. Execute **429 → 430 → 431 → 432 → 433 → 434** under [parent428](428-container-browser-verification-plan.md), then **418 → 419 → 420 → 421**, close parent417 and resume324/339. [427](427-supported-assistants-connect-guidance.md) is already complete. Audit current native-exec/image tools and delegated REST; do not reintroduce the removed MCP browser family. Parent closes only after current guide retrieval is enforced before effects, both transports/exemptions and caller/version boundaries are proved, useful questions are evaluated on real supported agents, and ownership cleanup is complete. Scripted AX, protocol fixtures and hosted model observations must be labeled separately. Missing real-host evidence stays unverified, not passed.
 
 Keep the incident Project untouched. Do not reopen source-safety tasks, create a new mandatory dashboard wizard, collect human conversations or turn the proposed optional structured brief into a second work gate. Historical source-regression attribution remains independent.
