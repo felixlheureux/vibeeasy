@@ -28,6 +28,7 @@ export type WorkspaceSandbox = SandboxIo &
     | "restoreSource"
     | "verifySource"
     | "inspectGeneration"
+    | "observePreparedSource"
     | "admitSourceContinuity"
     | "establishSourceContinuity"
   >;
@@ -46,6 +47,8 @@ export interface WorkspaceStatusResult {
   status: "ready" | "cold" | "stopped";
   branch: string;
   head_sha: string | null;
+  /** Incomplete passive observation never establishes startup eligibility. */
+  observation_failed?: boolean;
   dev_process_id: string | null;
   dev_process_pid: number | null;
   dev_process_port: number | null;
@@ -610,7 +613,13 @@ export class WorkspaceManager {
       });
     const state = await this.inspect(sandbox, spec.branch, deadline.deadlineMs);
     const generation = await sandbox.inspectGeneration(deadline.deadlineMs);
-    if (!generation || marker.runtime_generation !== generation)
+    if (
+      state.status !== "ready" ||
+      state.observation_failed ||
+      state.dev_process_id !== role.id ||
+      !generation ||
+      marker.runtime_generation !== generation
+    )
       throw new VibeEasyError("workspace.outcome_unknown", {
         cause: new Error("prepared_generation_changed"),
       });
@@ -619,33 +628,64 @@ export class WorkspaceManager {
 
   /**
    * Inspects current runtime reality.
-   * Strictly observational: never executes commands and never wakes stopped compute.
+   * Strictly observational: only bounded native reads/probes; never wakes stopped compute.
    */
   async inspect(
     sandbox: WorkspaceSandbox,
     defaultBranch = "vibeeasy/dev",
     deadlineMs?: number,
   ): Promise<WorkspaceStatusResult> {
-    const devProc = await findDevServerProcess(sandbox, deadlineMs);
-    if (!devProc) {
-      return {
-        status: "cold",
-        branch: defaultBranch,
-        head_sha: null,
-        dev_process_id: null,
-        dev_process_pid: null,
-        dev_process_port: null,
-      };
-    }
-
-    return {
-      status: "ready",
+    const end =
+      deadlineMs ?? Date.now() + this.runtimeConfig.workspace.commandTimeoutMs;
+    const inactive: WorkspaceStatusResult = {
+      status: "cold",
       branch: defaultBranch,
       head_sha: null,
-      dev_process_id: devProc.id,
-      dev_process_pid: devProc.pid,
-      dev_process_port: DEV_SERVER_PORT,
+      dev_process_id: null,
+      dev_process_pid: null,
+      dev_process_port: null,
     };
+    try {
+      const bytes = await sandbox.observePreparedSource(end);
+      const devProc = await findDevServerProcess(sandbox, end);
+      const generation =
+        bytes || devProc ? await sandbox.inspectGeneration(end) : null;
+      if (devProc && devProc.generation !== generation)
+        return { ...inactive, observation_failed: true };
+      const observed = {
+        ...inactive,
+        dev_process_id: devProc?.id ?? null,
+        dev_process_pid: devProc?.pid ?? null,
+        dev_process_port: devProc ? DEV_SERVER_PORT : null,
+      };
+      if (!bytes) return observed;
+      const marker = JSON.parse(new TextDecoder().decode(bytes));
+      if (
+        marker.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
+        marker.runtime_compatibility_version !==
+          RUNTIME_COMPATIBILITY_VERSION ||
+        marker.branch !== defaultBranch ||
+        typeof marker.template_source_ref !== "string" ||
+        !marker.template_source_ref ||
+        typeof marker.template_version_id !== "string" ||
+        !marker.template_version_id ||
+        typeof marker.dependencies !== "boolean" ||
+        typeof marker.dependency_fingerprint !== "string" ||
+        (marker.dependencies &&
+          !/^[0-9a-f]{64}$/.test(marker.dependency_fingerprint)) ||
+        typeof marker.local_d1_fingerprint !== "string"
+      )
+        return observed;
+      if (
+        !generation ||
+        marker.runtime_generation !== generation ||
+        (devProc && devProc.generation !== generation)
+      )
+        return observed;
+      return { ...observed, status: "ready" };
+    } catch {
+      return { ...inactive, observation_failed: true };
+    }
   }
 
   async prepareLocalCheckpoint(

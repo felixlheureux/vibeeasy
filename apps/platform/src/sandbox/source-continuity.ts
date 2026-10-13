@@ -151,6 +151,17 @@ export class SourceContinuity {
     );
   }
 
+  /** Passive readiness evidence; never resolves risk or advances a generation. */
+  async prepared(generation: string): Promise<boolean> {
+    const state = await this.read(this.storage);
+    return (
+      !!state &&
+      state.established &&
+      !state.risk &&
+      state.generation === generation
+    );
+  }
+
   /** Persist before a potential writer, including failed/unknown commands. */
   async dirty(): Promise<void> {
     await this.storage.transaction(async (tx) => {

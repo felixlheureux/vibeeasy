@@ -1,6 +1,6 @@
 # Task 436 — Observe Active Workspaces Independently of the App Server
 
-**Status:** Queued — 2026-10-12. **Priority:** P1. **Parent:** [435](435-human-controlled-preview-plan.md). **After:** [433](433-browser-run-retirement.md). **Next:** [437](437-explicit-development-process-start.md).
+**Status:** Complete locally — 2026-10-13. **Priority:** P1. **Parent:** [435](435-human-controlled-preview-plan.md). **After:** [433](433-browser-run-retirement.md). **Next:** [437](437-explicit-development-process-start.md).
 
 ## Task-size gate
 
@@ -54,13 +54,47 @@ Use current Platform unit runner from repository root: corepack pnpm --filter @v
 
 ## Acceptance criteria
 
-- [ ] Active safely prepared source is ready/start-eligible without a managed dev process.
-- [ ] Process and external HTTP readiness remain independent, truthful observations.
-- [ ] Cold, unprepared, fenced, stale-generation and unknown evidence never become start-eligible.
-- [ ] Status authorizes first and never wakes, hydrates, installs, starts a role or renews workspace activity.
-- [ ] Shared schemas and actual REST/MCP consumers preserve safe missing-field and serialization behavior.
-- [ ] Focused/native/fresh deterministic evidence and current docs prove the new observation contract.
+- [x] Active safely prepared source is ready/start-eligible without a managed dev process.
+- [x] Process and external HTTP readiness remain independent, truthful observations.
+- [x] Cold, unprepared, fenced, stale-generation and unknown evidence never become start-eligible.
+- [x] Status authorizes first and never wakes, hydrates, installs, starts a role or renews workspace activity.
+- [x] Shared schemas and actual REST/MCP consumers preserve safe missing-field and serialization behavior.
+- [x] Focused/native/fresh deterministic evidence and current docs prove the new observation contract.
 
 ## Stop / completion report
 
 Stop at truthful non-waking observation. No preview start, source recovery or lifecycle-policy rewrite. Use TEMPLATE completion fields: exact owner path, state/race model, config ownership, native versus mocked evidence, tests/unrun cloud, docs, deviations and debug residues.
+
+
+## Completion evidence — 2026-10-13
+
+Implemented: active prepared Working source now establishes workspace readiness and additive `preview_start` eligibility without requiring a dev role or HTTP response. Process and external preview evidence remain independent. Current producers emit eligibility in status/ensure; older-server absence remains unknown. Existing automatic dashboard viewers still require actual process/HTTP readiness. Navigation still requires a live role, and lost-ensure reconciliation cannot succeed from source readiness after that role disappears.
+
+Engineering evidence:
+- Authoritative path reused: contracts → HeadlessIdeService/AdmittedIdeOperations → readiness projection → CloudflareWorkspaceRuntime → WorkspaceManager → ProjectSandbox/SourceContinuity. REST and MCP retain the existing shared service/schema path and authorization-before-provider boundary.
+- State/race model: bounded source/Git directory and prepared-marker observation is bound to the physical generation and durable established continuity, independent of in-memory DO initialization. Pending/blocked recovery, retirement uncertainty, missing/legacy/unprepared evidence and changed generation fail closed. Observation does not acquire mutation admission or guarantee later startup. No continuity record, source, activity hold or Project last-activity value is advanced by status.
+- Config ownership: existing workspace command deadline, native absolute deadlines and MAX_FILE_BYTES bound observation. No interval, TTL, runtime/config option, environment variable or timeout increase. Marker/runtime compatibility versions are reused.
+- Consumer proof: parsed REST and real PostgreSQL authorization/activity assertions; modern/legacy SDK HTTP output validation, safe internal-ID stripping and content-only eligibility summaries; shared schemas preserve missing additive fields and reject invalid semantic reasons. A fixture explicitly reporting a live process with unavailable source now retains that process evidence while denying start eligibility and HTTP probing.
+- Shortcuts avoided: no ensure/preparation/hydration/install/start fallback, new service/status table, activity renewal, preview URL in status, source-fence override or automatic viewer enablement.
+
+Research: checked the [current direct Container API](https://developers.cloudflare.com/containers/api/durable-object-container/) (updated 2026-09-30): running is physical state rather than readiness, and native exec operates only inside running compute without booting stopped compute. Checked pinned Sandbox1.0.0 Files `lstat`/read types, generated native Container types, Wrangler4.147.0 and Miniflare5.20261001.0-alpha. The adapter retains direct native exec and existing Files/shim boundaries; no convenience auto-starting Container API or dependency upgrade. Native proof establishes behavior for the existing local pinned runtime; hosted behavior remains434-owned.
+
+Tests:
+- Focused Platform unit/runtime/MCP selectors:105/105 (`workspace`, `preview-readiness`, `runtime`, `mcp/tools`).
+- Shared workspace contracts:6/6.
+- Real PostgreSQL `ide-preview.integration`:24/24; `sandbox-hydration.integration` and `mcp-contract-regression.integration`:42/42.
+- Native foundation: `test:runtime:sandbox:foundation tests/runtime/native/basic-template.runtime.test.ts -t 'observes prepared source without a dev role'`:1 selected pass,1 unrelated deselected test. Exact retained Basic source preparation without dependencies/dev role, public projection, DO reactivation despite compute `starting`, unchanged durable continuity/work hold, coordinator recovery fence, continuity risk and cold no-wake behavior. Final run26.03s test /32.80s runner;3 owned creations cleaned, zero residue.
+- Scripted AX `project-discovery --json`:1/1, contract guard passed. This is scripted behavior, not real-agent/hosted evidence.
+- Architecture/docs checks passed. Fresh `corepack pnpm check`:32/32 tasks successful, zero cached,5m36.844s.
+
+Failure/recovery evidence: focused runtime cases reject stale/incompatible/missing preparation, generation changes and failed native observations without repair; unknown evidence never establishes eligibility. HTTP probes are absent without a live role. Read-only status never replays work. First native attempt reached ready source across DO reactivation but incorrectly compared an independently rescheduled work-hold alarm; corrected proof compares the durable hold and continuity. The combined native fixture then exhausted its30s outer test clock, with a late native deadline rejection; narrowed redundant marker cases to focused runtime proof without changing any clock. Both failed native attempts verified exact cleanup, as did subsequent passing runs. Initial broad gate stopped on3 obsolete exact-output assertions; focused diagnosis also exposed a fixture that deliberately reported a live role with cold source. Expectations now validate the independent observations, and the affected42/42 checks passed. MCP catalog wording was synchronized and shortened after AX rejected drift/context-budget excess; the budget was preserved.
+
+Provider/cloud/AX evidence: local native and scripted AX evidence above. No deployment, hosted cloud proof, real-agent execution or protected customer-Project access.434 owns matching development and host rendering/preview acceptance.
+
+Docs impact: updated architecture.md and agent-interface.md for source/process/HTTP/start-eligibility semantics, safe legacy absence and retained navigation/reconciliation admission; testing.md describes actual proof boundaries. Rechecked code-architecture.md/configuration.md: existing capability/config ownership retained, no new tuning surface.
+
+Deviations from task: native stale-marker cases use the focused runtime mapper; native foundation proves the physical source/DO-restart and durable fence/no-wake seams. No task scope or product invariant changed.
+
+Follow-ups intentionally not done:437 explicit agent process startup,438 active-only runtime,439 human start API,440 dashboard click flow and434 hosted acceptance. Parent435 remains open.
+
+Debug residues: removed temporary captured logs/doc-reading scratch files after preserving bounded failure evidence here. No temporary probes, bypasses, changed clocks or owned external resources retained. Final native cleanup verified zero residue; worktree reviewed for intentional changes only.

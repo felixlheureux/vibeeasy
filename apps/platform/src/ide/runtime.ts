@@ -37,6 +37,8 @@ export interface WorkspaceState {
   status: "ready" | "cold" | "stopped";
   branch: string;
   head_sha: string | null;
+  /** Incomplete passive observation never establishes startup eligibility. */
+  observation_failed?: boolean;
   dev_process_id: string | null;
   dev_process_pid: number | null;
   dev_process_port: number | null;

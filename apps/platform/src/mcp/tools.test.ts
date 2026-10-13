@@ -1046,6 +1046,34 @@ describe("MCP domain adapters", () => {
         });
         expect(captured.text).toContain("image/png");
 
+        const activeNoProcess = {
+          workspace: { status: "ready" },
+          development_process: { status: "not_running" },
+          preview: {
+            status: "unavailable",
+            reason: "development_process_not_running",
+          },
+          preview_start: { status: "available", reason: "none" },
+        };
+        for (const name of ["workspace.status", "workspace.ensure"]) {
+          (name === "workspace.status"
+            ? ide.state
+            : ide.ensure
+          ).mockResolvedValueOnce(activeNoProcess);
+          const observed = await request("tools/call", {
+            name,
+            arguments: { project_id: contentProjectId },
+          });
+          expect(observed.isError).not.toBe(true);
+          expect(observed.structuredContent).toEqual(activeNoProcess);
+          expect(observed.content).toEqual([
+            expect.objectContaining({
+              type: "text",
+              text: expect.stringContaining("preview_start: available"),
+            }),
+          ]);
+        }
+
         const selection = { project_id: "prj_1" };
         const file = { ...selection, path: "src/a.ts" };
         const location = { ...file, line: 1, character: 1 };
@@ -2254,6 +2282,16 @@ describe("registerVibeEasyTool and registry metadata", () => {
 });
 
 it.each([
+  {
+    workspace: { status: "ready" },
+    development_process: { status: "not_running" },
+    preview: {
+      status: "unavailable",
+      reason: "development_process_not_running",
+    },
+    preview_start: { status: "available", reason: "none" },
+    guidance: "Project source is active",
+  },
   {
     workspace: { status: "cold" },
     development_process: { status: "not_running" },

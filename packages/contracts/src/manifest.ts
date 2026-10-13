@@ -318,7 +318,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   },
   {
     name: "workspace.status",
-    description: "Observe workspace/process/preview; no wake, one probe.",
+    description: "Observe source/start eligibility/process/preview; no wake.",
     scope: "workspace:read",
     consequence: "READ",
     retry: "safe",

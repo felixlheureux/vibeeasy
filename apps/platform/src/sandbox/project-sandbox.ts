@@ -709,6 +709,52 @@ export class ProjectSandbox extends DurableObject<Env> {
     return this.physicalGeneration(deadlineMs);
   }
 
+  /** Prepared source only: no dev role, HTTP, preparation or durable activity. */
+  async observePreparedSource(deadlineMs: number): Promise<Uint8Array | null> {
+    if (!this.container.running || this.destroying || this.retirementUncertain)
+      return null;
+    const generation = await this.physicalGeneration(deadlineMs);
+    const safe = () =>
+      withNativeDeadline(deadlineMs, async () => {
+        const projectId = this.ctx.id.name;
+        if (!projectId) return false;
+        const recovery =
+          await this.env.PROJECT_COORDINATOR.getByName(
+            projectId,
+          ).inspectSourceRecovery();
+        if (recovery?.status === "pending" || recovery?.status === "blocked")
+          return false;
+        return this.sourceContinuity.prepared(generation);
+      });
+    if (!(await safe())) return null;
+    const marker = await withNativeDeadline(deadlineMs, async (signal) => {
+      const files = nativeFiles(this.container);
+      try {
+        const source = await files.lstat(PROJECT_DIR, { signal });
+        const git = await files.lstat(`${PROJECT_DIR}/.git`, { signal });
+        if (source.type !== "directory" || git.type !== "directory")
+          return null;
+      } catch (error) {
+        if (missingFile(error)) return null;
+        throw error;
+      }
+      return readNativeFile(
+        files,
+        "/workspace/.vibeeasy-prepared.json",
+        MAX_FILE_BYTES,
+        signal,
+      );
+    });
+    if (
+      !this.container.running ||
+      this.destroying ||
+      generation !== (await this.physicalGeneration(deadlineMs)) ||
+      !(await safe())
+    )
+      return null;
+    return marker;
+  }
+
   async observePrepared(deadlineMs: number): Promise<Uint8Array | null> {
     if (!this.container.running || this.destroying) return null;
     const generation = await this.physicalGeneration(deadlineMs);

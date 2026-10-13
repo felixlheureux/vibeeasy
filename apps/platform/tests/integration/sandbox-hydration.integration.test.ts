@@ -321,6 +321,10 @@ describe("sandbox hydration semantics", () => {
       if (operation === "state")
         expect(result).toEqual({
           workspace: { status: "cold" },
+          preview_start: {
+            status: "unavailable",
+            reason: "workspace_not_ready",
+          },
           development_process: { status: "not_running" },
           preview: { status: "unavailable", reason: "workspace_not_ready" },
         });

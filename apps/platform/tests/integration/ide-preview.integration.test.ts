@@ -254,6 +254,7 @@ it.each(["cold", "stopped"] as const)(
     expect(response.status).toBe(200);
     expect(WorkspaceStateSchema.parse(await response.json())).toEqual({
       workspace: { status },
+      preview_start: { status: "unavailable", reason: "workspace_not_ready" },
       development_process: { status: "not_running" },
       preview: { status: "unavailable", reason: "workspace_not_ready" },
     });
@@ -280,6 +281,7 @@ it.each([
       .where(eq(schema.projects.id, projectId));
     expect(await f.service.state({ userId }, publicId)).toEqual({
       workspace: { status: "ready" },
+      preview_start: { status: "available", reason: "none" },
       development_process: { status: "running" },
       preview,
     });
@@ -432,4 +434,40 @@ it("rechecks revoked PostgreSQL membership on each human navigation", async () =
       .insert(schema.workspaceMembers)
       .values({ workspaceId, userId, role: "owner" });
   }
+});
+
+it("returns active-no-process eligibility through parsed REST without probing or granting navigation", async () => {
+  const f = fixture("ready");
+  f.runtime.inspect.mockResolvedValue({
+    status: "ready",
+    dev_process_id: null,
+  });
+  const before = await db
+    .select({ activity: schema.projects.lastActivityAt })
+    .from(schema.projects)
+    .where(eq(schema.projects.id, projectId));
+  const response = await f.request(`/${publicId}/workspace`);
+  expect(response.status).toBe(200);
+  expect(WorkspaceStateSchema.parse(await response.json())).toEqual({
+    workspace: { status: "ready" },
+    development_process: { status: "not_running" },
+    preview: {
+      status: "unavailable",
+      reason: "development_process_not_running",
+    },
+    preview_start: { status: "available", reason: "none" },
+  });
+  await expect(
+    f.service.previewUrl({ userId }, publicId),
+  ).rejects.toMatchObject({ code: "workspace.unavailable" });
+  expect(f.observer.observe).not.toHaveBeenCalled();
+  expect(f.issuer.issuePreviewUrl).not.toHaveBeenCalled();
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+  expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+  expect(
+    await db
+      .select({ activity: schema.projects.lastActivityAt })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId)),
+  ).toEqual(before);
 });

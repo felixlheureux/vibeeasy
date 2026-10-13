@@ -607,7 +607,12 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           expect(status.isError).toBeFalsy();
           expect(status.structuredContent).toEqual({
             workspace: { status: "cold" },
-            development_process: { status: "not_running" },
+            preview_start: {
+              status: "unavailable",
+              reason: "workspace_not_ready",
+            },
+            // Source readiness no longer masks the explicitly observed live role.
+            development_process: { status: "running" },
             preview: { status: "unavailable", reason: "workspace_not_ready" },
           });
           expect(ensure).not.toHaveBeenCalled();
@@ -636,6 +641,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           );
           expect(result.structuredContent).toEqual({
             workspace: { status: "ready" },
+            preview_start: { status: "available", reason: "none" },
             development_process: { status: "running" },
             preview: { status: "available", reason: "none" },
           });

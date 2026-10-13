@@ -284,7 +284,7 @@ export class AdmittedIdeOperations {
   async previewUrl(principal: Principal, projectPublicId: string) {
     const project = await this.authorizedProject(principal, projectPublicId);
     const state = await this.runtime.inspect(project.id);
-    if (state.status !== "ready")
+    if (state.status !== "ready" || !state.dev_process_id)
       throw new VibeEasyError("workspace.unavailable", {
         cause: new Error("preview_workspace_not_ready"),
       });

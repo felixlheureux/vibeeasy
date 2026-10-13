@@ -40,11 +40,27 @@ export const PreviewReadinessSchema = z.discriminatedUnion("status", [
 ]);
 export type PreviewReadiness = z.infer<typeof PreviewReadinessSchema>;
 
+export const PreviewStartEligibilitySchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("available"), reason: z.literal("none") }),
+  z.object({
+    status: z.literal("unavailable"),
+    reason: z.literal("workspace_not_ready"),
+  }),
+  z.object({
+    status: z.literal("unknown"),
+    reason: z.literal("observation_failed"),
+  }),
+]);
+export type PreviewStartEligibility = z.infer<
+  typeof PreviewStartEligibilitySchema
+>;
+
 // Optional for consumers connecting to older servers. Current producers always
-// return both layers; absence never establishes preview availability.
+// return all layers; absence never establishes preview availability.
 const readinessFields = {
   development_process: DevelopmentProcessSchema.optional(),
   preview: PreviewReadinessSchema.optional(),
+  preview_start: PreviewStartEligibilitySchema.optional(),
 };
 
 export const WorkspaceStateSchema = z.object({

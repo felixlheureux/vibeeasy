@@ -46,9 +46,11 @@ function modelRange(range: {
 }
 
 function readinessText(result: WorkspaceState): string {
-  const state = `Workspace status: ${result.workspace.status}; development_process: ${result.development_process?.status ?? "unknown"}; preview: ${result.preview?.status ?? "unknown"}; reason: ${result.preview?.reason ?? "observation_failed"}.`;
+  const state = `Workspace status: ${result.workspace.status}; development_process: ${result.development_process?.status ?? "unknown"}; preview: ${result.preview?.status ?? "unknown"}; reason: ${result.preview?.reason ?? "observation_failed"}; preview_start: ${result.preview_start?.status ?? "unknown"}; start_reason: ${result.preview_start?.reason ?? "observation_failed"}.`;
   if (result.workspace.status !== "ready")
-    return `${state} Development is not running. Use workspace.ensure only when the user's intent requires starting development.`;
+    return `${state} Workspace is not ready. Use workspace.ensure only when the user's intent requires starting development.`;
+  if (result.development_process?.status === "not_running")
+    return `${state} Project source is active; the development process is not running. Use workspace.ensure when application execution is needed. Startup eligibility is an observation, not authorization or a navigation capability.`;
   if (result.preview?.status === "available")
     return `${state} Development is ready; preview is reachable. Use workspace.exec with local Playwright to verify the app.`;
   return `${state} Preview reachability is ${result.preview?.status ?? "unknown"}; this alone does not establish a customer-code failure. Local Playwright does not require external preview availability. Inspect workspace.logs/processes if application health is uncertain.`;
@@ -184,7 +186,7 @@ export function registerIdeMcpTools(
     run,
     {
       name: "workspace.status",
-      description: "Observe workspace/process/preview; no wake, one probe.",
+      description: "Observe source/start eligibility/process/preview; no wake.",
       scope: "workspace:read",
       inputSchema: WorkspaceStatusInputSchema,
       outputSchema: WorkspaceStateSchema,

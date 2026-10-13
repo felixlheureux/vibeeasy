@@ -64,3 +64,29 @@ it("keeps readiness layers separate and rejects contradictory preview classifica
       false,
     );
 });
+
+it("decodes start eligibility independently of process/HTTP and preserves unknown legacy absence", () => {
+  const result = {
+    workspace: { status: "ready" },
+    development_process: { status: "not_running" },
+    preview: {
+      status: "unavailable",
+      reason: "development_process_not_running",
+    },
+    preview_start: { status: "available", reason: "none" },
+  };
+  for (const schema of [WorkspaceStateSchema, WorkspaceEnsureResultSchema]) {
+    expect(schema.parse(result)).toEqual(result);
+    expect(
+      schema.parse({ workspace: result.workspace }).preview_start,
+    ).toBeUndefined();
+    for (const preview_start of [
+      { status: "available", reason: "workspace_not_ready" },
+      { status: "unknown", reason: "none" },
+      { status: "unavailable", reason: "provider_secret" },
+    ])
+      expect(schema.safeParse({ ...result, preview_start }).success).toBe(
+        false,
+      );
+  }
+});
