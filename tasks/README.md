@@ -17,6 +17,8 @@ This file is the current execution index. Take **one executable task at a time**
 
 **Order:**442 →443 →444 →445 →446 →447 →448 → resume434 →418 →419 →420 →421, then independent324/339. A single matching development rollout may serve448 and434 when candidates align, while keeping their acceptance scopes separate. If434 is already admitted, settle its work safely before beginning the new sequence. Runtime fixes remain queued; this planning/policy update does not claim deployed diagnostic improvements.
 
+**Mandatory completion evidence:** Every child includes exact owner/implementation steps, required case IDs and proof mapped to every acceptance criterion. Follow [441's evidence contract](441-actionable-error-diagnostics-plan.md#mandatory-handoff-and-completion-evidence): record actual emitted or retrieved examples, commands/selectors/counts, positive cause retention, targeted redaction, capture ownership and unresolved boundaries. A checkbox, mocked capture call, zero-selected run or missing provider/host access cannot substitute for required proof. The detailed case matrices clarify the same scoped outcomes; they do not authorize unrelated implementation or endless test expansion.
+
 **Limits:** reuse existing errors, logging, diagnose and Sentry. No new observability service, generic error framework, alert campaign, production infrastructure, source recovery, customer-Project experiments, timeout increase or raw-secret/payload logging. Positive proof that useful causes survive is mandatory alongside redaction checks. Missing hosted evidence is not a pass.
 
 ## Immediate P0 — Source integrity after lease recovery (2026-10-12)
@@ -429,3 +431,4 @@ Completed 157–158 remain closed. Publication and observed interoperability are
 The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation, the human-directed post-302 design work and post-359 first-Project experience, the post-368 remaining-view programme, and the post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
 
 Do not implement old architecture from a historical record because a paragraph still says “next” or “hard gate.” Current human direction, AGENTS, active docs and the selected task determine the supported design. New independent work belongs in a scoped task and this index; completed evidence stays intact.
+
