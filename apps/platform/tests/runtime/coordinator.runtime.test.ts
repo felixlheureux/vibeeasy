@@ -2,6 +2,7 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
+import { BrowserObserver } from "../../src/browser/observer.js";
 import { withProjectLease } from "../../src/ide/coordinator-client.js";
 import {
   SOURCE_CONTINUITY_KEY,
@@ -261,6 +262,97 @@ describe("ProjectCoordinator binding", () => {
     ).toBe(true);
     expect(await stub.getBrowserSession(next.token)).toBeNull();
     await stub.release(next.token);
+  });
+
+  it("keeps opening records uninspectable and fences stale observer completion/cleanup", async () => {
+    const stub = coordinator(ticket());
+    await runInDurableObject(stub, async (instance) => {
+      const lease = await instance.acquire(
+        ticket(),
+        0,
+        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+      );
+      if (lease.status !== "acquired") throw new Error("lease missing");
+      const old = {
+        sessionId: "old",
+        origin: "https://preview.example",
+        generation: ticket(),
+        readiness: "opening" as const,
+      };
+      let finish = () => {};
+      let entered = () => {};
+      const blocked = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const attach = vi
+        .spyOn(BrowserObserver.prototype, "attach")
+        .mockImplementationOnce(async () => {
+          entered();
+          await blocked;
+          throw new Error("private provider failure");
+        })
+        .mockResolvedValue(undefined);
+      const close = vi
+        .spyOn(BrowserObserver.prototype, "close")
+        .mockResolvedValue(undefined);
+      const active = vi
+        .spyOn(BrowserObserver.prototype, "active", "get")
+        .mockReturnValue(true);
+      try {
+        expect(await instance.putBrowserSession(lease.token, old)).toBe(true);
+        expect(
+          await instance.inspectBrowser(
+            lease.token,
+            old.generation,
+            undefined,
+            20,
+          ),
+        ).toBeNull();
+        expect(attach).not.toHaveBeenCalled();
+        const pending = instance.startBrowserObserver(
+          lease.token,
+          old.generation,
+          true,
+        );
+        await started;
+        const replacement = { ...old, sessionId: "new", generation: ticket() };
+        await instance.putBrowserSession(lease.token, replacement);
+        expect(
+          await instance.startBrowserObserver(
+            lease.token,
+            replacement.generation,
+            true,
+          ),
+        ).toBe(true);
+        finish();
+        expect(await pending).toBe(false);
+        expect(
+          await instance.stopBrowserObserver(lease.token, old.generation),
+        ).toBe(false);
+        expect(
+          await instance.startBrowserObserver(
+            lease.token,
+            replacement.generation,
+          ),
+        ).toBe(true);
+        expect(attach).toHaveBeenCalledTimes(2);
+        expect(
+          close.mock.instances.some(
+            (closed) => closed === attach.mock.instances[1],
+          ),
+        ).toBe(false);
+        await instance.clearBrowserSession(lease.token, replacement.generation);
+      } finally {
+        finish();
+        attach.mockRestore();
+        close.mockRestore();
+        active.mockRestore();
+        await instance.release(lease.token);
+      }
+    });
   });
 
   it("serializes concurrent arrivals, preserves FIFO, and rejects invalid releases", async () => {

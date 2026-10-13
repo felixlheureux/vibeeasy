@@ -208,6 +208,7 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     bootstrapUrl: string,
     origin: string,
     replaceCrashedPage = false,
+    beforeNavigate?: () => Promise<void>,
   ): Promise<void> {
     let phase: "connect" | "context" | "page" | "navigate" | "response" =
       "connect";
@@ -240,6 +241,20 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
       const page =
         (replaceCrashedPage || retained?.isClosed() ? undefined : retained) ??
         (await context.newPage());
+      // A single lease-owned transitional target may be blank, but never foreign.
+      if (page.url() !== "about:blank" && new URL(page.url()).origin !== origin)
+        throw new VibeEasyError("browser.navigation_blocked");
+      if (new URL(bootstrapUrl).origin !== origin)
+        throw new VibeEasyError("browser.navigation_blocked");
+      await beforeNavigate?.();
+      // Recheck target ownership after the cross-connection observer handoff.
+      if (
+        context.pages().length !== 1 ||
+        context.pages()[0] !== page ||
+        page.isClosed() ||
+        (page.url() !== "about:blank" && new URL(page.url()).origin !== origin)
+      )
+        throw new Error("browser_page_changed");
       phase = "navigate";
       const response = await page.goto(bootstrapUrl, {
         waitUntil: "domcontentloaded",
@@ -262,9 +277,14 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         phase,
         failure_kind: cause.message,
       });
+      if (
+        error instanceof VibeEasyError &&
+        error.code === "browser.navigation_blocked"
+      )
+        throw error;
       throw new VibeEasyError(
         error instanceof VibeEasyError && error.code === "preview.unavailable"
-          ? "preview.unavailable"
+          ? error.code
           : "browser.unavailable",
         { cause },
       );

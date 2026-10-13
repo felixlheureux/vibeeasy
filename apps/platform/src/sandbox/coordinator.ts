@@ -262,6 +262,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
   async startBrowserObserver(
     token: string,
     generation: string,
+    initialNavigation = false,
   ): Promise<boolean> {
     const record = await this.getBrowserSession(token);
     if (!record || record.generation !== generation) return false;
@@ -270,7 +271,7 @@ export class ProjectCoordinator extends DurableObject<Env> {
       this.browserObserver.active
     )
       return true;
-    await this.browserObserver?.close();
+    const previous = this.browserObserver;
     const observer = new BrowserObserver(
       generation,
       getQuotaPolicy(this.env).observation,
@@ -278,9 +279,18 @@ export class ProjectCoordinator extends DurableObject<Env> {
     );
     this.browserObserver = observer;
     try {
-      await observer.attach(this.env.BROWSER, record);
+      await previous?.close();
+      if (
+        this.browserObserver !== observer ||
+        (await this.getBrowserSession(token))?.generation !== generation
+      )
+        return false;
+      await observer.attach(this.env.BROWSER, record, initialNavigation);
       const current = await this.getBrowserSession(token);
-      if (current?.generation !== generation) {
+      if (
+        current?.generation !== generation ||
+        this.browserObserver !== observer
+      ) {
         await observer.close();
         if (this.browserObserver === observer) this.browserObserver = undefined;
         return false;
@@ -294,9 +304,24 @@ export class ProjectCoordinator extends DurableObject<Env> {
         phase:
           error instanceof BrowserObserverAttachError ? error.phase : "unknown",
       });
-      this.browserObserver = undefined;
+      await observer.close();
+      if (this.browserObserver === observer) this.browserObserver = undefined;
       return false;
     }
+  }
+
+  async stopBrowserObserver(
+    token: string,
+    generation: string,
+  ): Promise<boolean> {
+    const record = await this.getBrowserSession(token);
+    if (!record || record.generation !== generation) return false;
+    const observer = this.browserObserver;
+    if (observer?.generation === generation) {
+      this.browserObserver = undefined;
+      await observer.close();
+    }
+    return true;
   }
 
   async inspectBrowser(
@@ -306,18 +331,24 @@ export class ProjectCoordinator extends DurableObject<Env> {
     maxEvents: number,
   ) {
     const record = await this.getBrowserSession(token);
-    if (!record || record.generation !== generation) return null;
+    if (
+      !record ||
+      record.generation !== generation ||
+      record.readiness === "opening"
+    )
+      return null;
     if (
       !this.browserObserver?.active ||
       this.browserObserver.generation !== generation
     ) {
       if (!(await this.startBrowserObserver(token, generation))) return null;
     }
+    const observer = this.browserObserver;
     try {
-      return (await this.browserObserver?.inspect(cursor, maxEvents)) ?? null;
+      return (await observer?.inspect(cursor, maxEvents)) ?? null;
     } catch {
-      await this.browserObserver?.close();
-      this.browserObserver = undefined;
+      await observer?.close();
+      if (this.browserObserver === observer) this.browserObserver = undefined;
       return null;
     }
   }

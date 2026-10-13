@@ -389,6 +389,61 @@ describe("guarded browser interaction", () => {
     expect(safeCause.stack).not.toContain("secret-token");
     expect(safeCause.stack).not.toContain("rendered body");
   });
+  it("never navigates after refused observer setup or target ownership change", async () => {
+    const f = setup();
+    const attach = vi.fn(async () => {
+      throw new Error("private attach failure");
+    });
+    await expect(
+      f.runtime.openPreview(
+        "session",
+        `${origin}/s/token`,
+        origin,
+        false,
+        attach,
+      ),
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
+    expect(attach).toHaveBeenCalledOnce();
+    expect(f.page.goto).not.toHaveBeenCalled();
+    await expect(
+      f.runtime.openPreview(
+        "session",
+        `${origin}/s/token`,
+        origin,
+        false,
+        async () => {
+          f.context.pages.mockReturnValue([f.page, f.page]);
+        },
+      ),
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
+    expect(f.page.goto).not.toHaveBeenCalled();
+  });
+  it("rejects foreign initial page or bootstrap before observer handoff", async () => {
+    const f = setup();
+    const attach = vi.fn(async () => {});
+    f.setUrl("https://other.example/");
+    await expect(
+      f.runtime.openPreview(
+        "session",
+        `${origin}/s/token`,
+        origin,
+        false,
+        attach,
+      ),
+    ).rejects.toMatchObject({ code: "browser.navigation_blocked" });
+    f.setUrl("about:blank");
+    await expect(
+      f.runtime.openPreview(
+        "session",
+        "https://other.example/token",
+        origin,
+        false,
+        attach,
+      ),
+    ).rejects.toMatchObject({ code: "browser.navigation_blocked" });
+    expect(attach).not.toHaveBeenCalled();
+    expect(f.page.goto).not.toHaveBeenCalled();
+  });
   it("opens preview in the existing context before detaching", async () => {
     const fixture = setup();
     await fixture.runtime.openPreview(

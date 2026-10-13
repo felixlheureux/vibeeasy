@@ -1,4 +1,12 @@
-import type { BrowserContext, Page, Route } from "@cloudflare/playwright";
+import type {
+  BrowserContext,
+  ConsoleMessage,
+  Frame,
+  Page,
+  Request,
+  Response,
+  Route,
+} from "@cloudflare/playwright";
 import type { QuotaPolicy, RuntimeConfig } from "@vibeeasy/config";
 import {
   BROWSER_INSPECT_LIMITS,
@@ -71,6 +79,8 @@ export class BrowserObserver {
   private pageHandler?: (page: Page) => void;
   private timer?: ReturnType<typeof setTimeout>;
   private connected = false;
+  private origin?: string;
+  private readonly removeListeners: Array<() => void> = [];
 
   constructor(
     readonly generation: string,
@@ -93,6 +103,7 @@ export class BrowserObserver {
   async attach(
     browser: Parameters<typeof import("@cloudflare/playwright").connect>[0],
     record: BrowserSessionRecord,
+    initialNavigation = false,
   ) {
     let phase = "connect";
     let connection:
@@ -101,12 +112,19 @@ export class BrowserObserver {
     try {
       connection = await connectProjectBrowser(browser, record.sessionId);
       phase = "find_page";
-      const page = connection.contexts()[0]?.pages()[0];
+      const contexts = connection.contexts();
+      if (contexts.length !== 1) throw new Error("Browser context invalid");
+      const page = contexts[0]?.pages()[0];
       if (!page) throw new Error("Browser page missing");
       const context = page.context();
       if (
         context.pages().length !== 1 ||
-        new URL(page.url()).origin !== record.origin
+        (!(
+          initialNavigation &&
+          record.readiness === "opening" &&
+          page.url() === "about:blank"
+        ) &&
+          new URL(page.url()).origin !== record.origin)
       )
         throw new Error("Browser page escaped preview origin");
       this.routeHandler = async (route) => {
@@ -122,28 +140,28 @@ export class BrowserObserver {
       this.pageHandler = (newPage) => {
         void newPage.close().catch(() => {});
       };
+      this.context = context;
+      this.connection = connection;
+      this.page = page;
+      this.origin = record.origin;
       phase = "install_route";
       await context.route("**/*", this.routeHandler);
       phase = "attach_listeners";
       context.on("page", this.pageHandler);
-      this.context = context;
-      this.connection = connection;
-      this.page = page;
       this.connected = true;
       connection.on("disconnected", () => {
         this.connected = false;
       });
-      page.on("console", (message) => {
+      const onConsole = (message: ConsoleMessage) => {
         if (message.type() === "error" || message.type() === "warning")
           this.events.record(
             message.type() === "error" ? "console_error" : "console_warn",
             "Console message",
           );
-      });
-      page.on("pageerror", () =>
-        this.events.record("page_error", "Uncaught page error"),
-      );
-      page.on("requestfailed", (request) => {
+      };
+      const onPageError = () =>
+        this.events.record("page_error", "Uncaught page error");
+      const onRequestFailed = (request: Request) => {
         // Neither request URLs nor provider error text are retained; either can contain credentials.
         const type = request.resourceType();
         const safeType = [
@@ -159,21 +177,36 @@ export class BrowserObserver {
           ? type
           : "other";
         this.events.record("request_failed", safeType);
-      });
-      page.on("response", (response) => {
+      };
+      const onResponse = (response: Response) => {
         const status = response.status();
         if (status >= 400 && status <= 599)
           this.events.record("http_error", "HTTP response", status);
-      });
-      page.on("framenavigated", (frame) => {
+      };
+      const onNavigation = (frame: Frame) => {
         if (frame === page.mainFrame())
           this.events.record("navigation", "Main frame navigated");
-      });
+      };
+      // Remove only this attachment's listeners, including on partial setup.
+      this.removeListeners.push(
+        () => page.off("console", onConsole),
+        () => page.off("pageerror", onPageError),
+        () => page.off("requestfailed", onRequestFailed),
+        () => page.off("response", onResponse),
+        () => page.off("framenavigated", onNavigation),
+      );
+      page.on("console", onConsole);
+      page.on("pageerror", onPageError);
+      page.on("requestfailed", onRequestFailed);
+      page.on("response", onResponse);
+      page.on("framenavigated", onNavigation);
       this.timer = setTimeout(() => {
         void this.close();
       }, this.runtimeConfig.observerAttachmentTimeoutMs);
     } catch (error) {
-      await connection?.close().catch(() => {});
+      await this.close();
+      if (this.connection !== connection)
+        await connection?.close().catch(() => {});
       throw new BrowserObserverAttachError(phase, error);
     }
   }
@@ -184,6 +217,12 @@ export class BrowserObserver {
   ): Promise<BrowserObservation> {
     const page = this.page;
     if (!this.active || !page) throw new Error("Browser observer disconnected");
+    if (
+      page.url() === "about:blank" ||
+      new URL(page.url()).origin !== this.origin ||
+      this.context?.pages().length !== 1
+    )
+      throw new Error("Browser page invalid");
     const summary = await page.evaluate<{
       elements: Array<{ role: string; name: string }>;
       elements_truncated: boolean;
@@ -250,6 +289,7 @@ export class BrowserObserver {
   async close() {
     this.connected = false;
     if (this.timer) clearTimeout(this.timer);
+    for (const remove of this.removeListeners.splice(0)) remove();
     if (this.context && this.pageHandler)
       this.context.off("page", this.pageHandler);
     if (this.context && this.routeHandler)

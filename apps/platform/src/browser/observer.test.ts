@@ -11,6 +11,7 @@ describe("bounded browser event history", () => {
     const page = {
       url: () => "https://preview.example/",
       context: () => context,
+      off: vi.fn(),
       on: vi.fn((kind: string, handler: (...args: never[]) => void) => {
         handlers.set(kind, handler);
       }),
@@ -65,6 +66,7 @@ describe("bounded browser event history", () => {
         url: () => "https://preview.example/",
         context: () => context,
         on: vi.fn(),
+        off: vi.fn(),
       };
       const context = {
         pages: () => [page],
@@ -157,5 +159,136 @@ describe("bounded browser event history", () => {
         DEFAULT_QUOTA_POLICY.observation.maxBrowserRetainedEvents,
       ).read(result.next_cursor, 20).gap,
     ).toBe(true);
+  });
+});
+
+describe("guarded transitional observer attachment", () => {
+  function fixture(url = "about:blank") {
+    let currentUrl = url;
+    const handlers = new Map<string, (...args: unknown[]) => void>();
+    const page = {
+      url: () => currentUrl,
+      context: () => context,
+      on: vi.fn((kind: string, handler: (...args: unknown[]) => void) => {
+        handlers.set(kind, handler);
+      }),
+      off: vi.fn((kind: string, handler: (...args: unknown[]) => void) => {
+        if (handlers.get(kind) === handler) handlers.delete(kind);
+      }),
+    };
+    const context = {
+      pages: () => [page],
+      route: vi.fn(
+        async (
+          _pattern: string,
+          _handler: (route: unknown) => Promise<void>,
+        ) => {},
+      ),
+      unroute: vi.fn(async () => {}),
+      on: vi.fn((_kind: string, _handler: (page: unknown) => void) => {}),
+      off: vi.fn(),
+    };
+    const close = vi.fn(async () => {});
+    playwright.connect.mockResolvedValue({
+      contexts: () => [context],
+      close,
+      on: vi.fn(),
+      isConnected: () => true,
+    });
+    const observer = new BrowserObserver(
+      "generation",
+      DEFAULT_QUOTA_POLICY.observation,
+      resolveRuntimeConfig().browser,
+    );
+    const record = {
+      sessionId: "session",
+      origin: "https://preview.example",
+      generation: "generation",
+      readiness: "opening" as const,
+    };
+    return {
+      observer,
+      page,
+      context,
+      handlers,
+      close,
+      record,
+      setUrl: (next: string) => {
+        currentUrl = next;
+      },
+    };
+  }
+  it.each([false, true])(
+    "allows blank only for explicit opening attachment (%s)",
+    async (initial) => {
+      const f = fixture();
+      try {
+        if (!initial)
+          await expect(
+            f.observer.attach({} as never, f.record),
+          ).rejects.toThrow();
+        else {
+          await f.observer.attach({} as never, f.record, true);
+          await expect(f.observer.inspect(undefined, 20)).rejects.toThrow(
+            "Browser page invalid",
+          );
+          expect(f.handlers.size).toBe(5);
+          const route = {
+            request: () => ({ url: () => "https://other.example/token" }),
+            continue: vi.fn(),
+            abort: vi.fn(async () => {}),
+          };
+          const routeHandler = f.context.route.mock
+            .calls[0]?.[1] as unknown as (route: unknown) => Promise<void>;
+          await routeHandler(route);
+          expect(route.abort).toHaveBeenCalledOnce();
+          expect(route.continue).not.toHaveBeenCalled();
+          const popup = { close: vi.fn(async () => {}) };
+          const popupHandler = f.context.on.mock.calls[0]?.[1] as unknown as (
+            page: unknown,
+          ) => void;
+          popupHandler(popup);
+          expect(popup.close).toHaveBeenCalledOnce();
+        }
+      } finally {
+        await f.observer.close();
+      }
+    },
+  );
+  it("rejects foreign initial targets and blank ready records", async () => {
+    const f = fixture("https://other.example/");
+    await expect(
+      f.observer.attach({} as never, f.record, true),
+    ).rejects.toThrow();
+    expect(f.context.route).not.toHaveBeenCalled();
+    f.setUrl("about:blank");
+    await expect(
+      f.observer.attach({} as never, { ...f.record, readiness: "ready" }, true),
+    ).rejects.toThrow();
+    expect(f.handlers.size).toBe(0);
+  });
+  it("cleans installed routes and exact listeners after partial setup failure", async () => {
+    const f = fixture();
+    f.page.on
+      .mockImplementationOnce((kind, handler) => {
+        f.handlers.set(kind, handler);
+      })
+      .mockImplementationOnce(() => {
+        throw new Error("private setup failure");
+      });
+    await expect(
+      f.observer.attach({} as never, f.record, true),
+    ).rejects.toMatchObject({ phase: "attach_listeners" });
+    expect(f.handlers.size).toBe(0);
+    expect(f.context.unroute).toHaveBeenCalledWith(
+      "**/*",
+      f.context.route.mock.calls[0]?.[1],
+    );
+    expect(f.context.off).toHaveBeenCalledWith(
+      "page",
+      f.context.on.mock.calls[0]?.[1],
+    );
+    expect(f.close).toHaveBeenCalledOnce();
+    expect(f.observer.active).toBe(false);
   });
 });

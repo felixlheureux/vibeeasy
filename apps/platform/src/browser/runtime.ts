@@ -27,6 +27,7 @@ export interface BrowserRuntime {
     bootstrapUrl: string,
     origin: string,
     replaceCrashedPage?: boolean,
+    beforeNavigate?: () => Promise<void>,
   ): Promise<void>;
   close(handle: BrowserSessionHandle): Promise<void>;
   interact(

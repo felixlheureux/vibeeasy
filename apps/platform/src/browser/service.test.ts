@@ -1,4 +1,8 @@
-import { DEFAULT_QUOTA_POLICY, resolveQuotaPolicy } from "@vibeeasy/config";
+import {
+  DEFAULT_QUOTA_POLICY,
+  DEFAULT_RUNTIME_CONFIG,
+  resolveQuotaPolicy,
+} from "@vibeeasy/config";
 import {
   buildPreviewHost,
   formatProjectId,
@@ -15,13 +19,19 @@ import {
   emptyState,
   releaseLease,
 } from "../sandbox/coordinator-lease.js";
+import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
 import type {
   BrowserSessionCoordinator,
   BrowserSessionRecord,
 } from "./coordinator-client.js";
 import { createBrowserSessionCoordinator } from "./coordinator-client.js";
+import { BrowserObserver } from "./observer.js";
 import type { BrowserQuota, BrowserQuotaEntry } from "./quota.js";
 import type { BrowserRuntime } from "./runtime.js";
+
+const playwright = vi.hoisted(() => ({ connect: vi.fn() }));
+vi.mock("@cloudflare/playwright", () => ({ connect: playwright.connect }));
+
 import { BrowserService } from "./service.js";
 
 const projectId = formatProjectId(newUuidV7());
@@ -58,6 +68,7 @@ function setup(
             if (record?.generation === generation) record = null;
           },
           startObserver: async () => observerStarts,
+          stopObserver: async () => true,
           inspect: async () => null,
         });
       } finally {
@@ -116,7 +127,11 @@ function setup(
     validatePreview: vi.fn(async (id) =>
       live.has(id) ? ("ready" as const) : ("session_gone" as const),
     ),
-    openPreview: vi.fn(async () => {}),
+    openPreview: vi.fn(
+      async (_handle, _url, _origin, _replace, beforeNavigate) => {
+        await beforeNavigate?.();
+      },
+    ),
     interact: vi.fn(async () => ({
       status: "applied" as const,
     })),
@@ -372,6 +387,35 @@ describe("Project browser session lifecycle", () => {
     expect(runtime.acquire).not.toHaveBeenCalled();
   });
 
+  it("preserves an opening record on uncertain closure and reconciles without navigation replay", async () => {
+    const f = setup();
+    vi.mocked(f.runtime.openPreview).mockRejectedValueOnce(
+      new VibeEasyError("browser.unavailable", {
+        cause: new Error("lost_navigation_reply"),
+      }),
+    );
+    vi.mocked(f.runtime.close).mockRejectedValueOnce(
+      new VibeEasyError("browser.unavailable", {
+        cause: new Error("unknown_close"),
+      }),
+    );
+    await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    expect(f.getRecord()).toMatchObject({
+      sessionId: "provider-1",
+      readiness: "opening",
+    });
+    await expect(f.service.inspect(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    expect(f.quota.release).not.toHaveBeenCalled();
+    await f.service.open(actor, projectId);
+    expect(f.getRecord()).toMatchObject({ readiness: "ready" });
+    expect(f.runtime.openPreview).toHaveBeenCalledOnce();
+    expect(f.runtime.acquire).toHaveBeenCalledOnce();
+  });
+
   it("converges concurrent and repeated open on one guarded session", async () => {
     const { service, runtime, live, quota, getRecord } = setup();
     expect(
@@ -388,6 +432,8 @@ describe("Project browser session lifecycle", () => {
       "provider-1",
       previewUrl,
       `https://${host}`,
+      false,
+      expect.any(Function),
     );
     expect(live.size).toBe(1);
     expect(JSON.stringify(await service.open(actor, projectId))).not.toContain(
@@ -415,6 +461,7 @@ describe("Project browser session lifecycle", () => {
         previewUrl,
         `https://${host}`,
         state === "page_crashed",
+        expect.any(Function),
       );
       expect(f.runtime.acquire).toHaveBeenCalledOnce();
       expect(f.runtime.close).not.toHaveBeenCalled();
@@ -458,7 +505,7 @@ describe("Project browser session lifecycle", () => {
     await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
       code: "browser.unavailable",
     });
-    expect(f.getRecord()).toEqual(old);
+    expect(f.getRecord()).toEqual({ ...old, readiness: "opening" });
     await f.service.open(actor, projectId);
     expect(f.runtime.openPreview).toHaveBeenCalledTimes(2);
     expect(f.runtime.acquire).toHaveBeenCalledOnce();
@@ -474,7 +521,7 @@ describe("Project browser session lifecycle", () => {
     await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
       code: "browser.unavailable",
     });
-    expect(f.getRecord()).toEqual(old);
+    expect(f.getRecord()).toEqual({ ...old, readiness: "opening" });
     expect(f.runtime.openPreview).toHaveBeenCalledTimes(2);
     expect(f.runtime.acquire).toHaveBeenCalledOnce();
     expect(f.runtime.close).not.toHaveBeenCalled();
@@ -690,4 +737,130 @@ it("rejects known unavailable preview before acquiring a browser slot or session
   expect(f.ide.ensureForBrowser).toHaveBeenCalledOnce();
   expect(f.runtime.acquire).not.toHaveBeenCalled();
   expect(f.quota.claim).not.toHaveBeenCalled();
+});
+
+describe("initial navigation observation handoff", () => {
+  it("retains startup events through actual runtime, observer and service inspection exactly once", async () => {
+    const origin = `https://${host}`;
+    let url = "about:blank";
+    const handlers = new Map<string, (...args: unknown[]) => void>();
+    const page = {
+      url: () => url,
+      isClosed: () => false,
+      context: () => context,
+      on: vi.fn((kind: string, handler: (...args: unknown[]) => void) => {
+        expect(handlers.has(kind)).toBe(false);
+        handlers.set(kind, handler);
+      }),
+      off: vi.fn((kind: string, handler: (...args: unknown[]) => void) => {
+        if (handlers.get(kind) === handler) handlers.delete(kind);
+      }),
+      evaluate: vi.fn(async (script: string) =>
+        script.includes("document.title")
+          ? "Fixture"
+          : { elements: [], elements_truncated: false },
+      ),
+      goto: vi.fn(async () => {
+        expect(context.route).toHaveBeenCalledOnce();
+        expect(context.on).toHaveBeenCalledWith("page", expect.any(Function));
+        url = `${origin}/`;
+        handlers.get("pageerror")?.(new Error("private inline error"));
+        handlers.get("requestfailed")?.({
+          resourceType: () => "script",
+          url: () => "private-token",
+        });
+        handlers.get("response")?.({
+          status: () => 503,
+          url: () => "private-token",
+        });
+        return { status: () => 200 };
+      }),
+    };
+    const context = {
+      pages: () => [page],
+      route: vi.fn(async () => {}),
+      unroute: vi.fn(async () => {}),
+      on: vi.fn(),
+      off: vi.fn(),
+    };
+    const connections: Array<{ close: ReturnType<typeof vi.fn> }> = [];
+    playwright.connect.mockImplementation(async () => {
+      const connection = {
+        contexts: () => [context],
+        isConnected: () => true,
+        on: vi.fn(),
+        close: vi.fn(async () => {}),
+      };
+      connections.push(connection);
+      return connection;
+    });
+    let record: BrowserSessionRecord | null = null;
+    let observer: BrowserObserver | undefined;
+    const coordinator: BrowserSessionCoordinator = {
+      withBrowserLease: async (_id, action) =>
+        action({
+          get: async () => record,
+          put: async (next) => {
+            record = next;
+          },
+          clear: async (generation) => {
+            if (record?.generation === generation) {
+              record = null;
+              await observer?.close();
+            }
+          },
+          stopObserver: async () => {
+            await observer?.close();
+            return true;
+          },
+          startObserver: async (generation, initial) => {
+            if (observer?.active) return true;
+            observer = new BrowserObserver(
+              generation,
+              DEFAULT_QUOTA_POLICY.observation,
+              DEFAULT_RUNTIME_CONFIG.browser,
+            );
+            if (!record) throw new Error("missing record");
+            await observer.attach({} as never, record, initial);
+            return true;
+          },
+          inspect: async (_generation, cursor, maxEvents) =>
+            (await observer?.inspect(cursor, maxEvents)) ?? null,
+        }),
+    };
+    const f = setup(true, false, DEFAULT_QUOTA_POLICY.observation, coordinator);
+    const runtime = new CloudflareBrowserRuntime(
+      {} as never,
+      DEFAULT_RUNTIME_CONFIG.browser,
+      DEFAULT_QUOTA_POLICY.observation,
+      async () => true,
+    );
+    f.runtime.openPreview = runtime.openPreview.bind(runtime);
+    try {
+      await f.service.open(actor, projectId);
+      expect(connections[0]?.close).toHaveBeenCalledOnce();
+      expect(connections[1]?.close).not.toHaveBeenCalled();
+      const first = await f.service.inspect(actor, projectId);
+      expect(first.events).toEqual([
+        { sequence: 1, kind: "page_error", detail: "Uncaught page error" },
+        { sequence: 2, kind: "request_failed", detail: "script" },
+        {
+          sequence: 3,
+          kind: "http_error",
+          detail: "HTTP response",
+          status: 503,
+        },
+      ]);
+      expect(JSON.stringify(first)).not.toContain("private");
+      await f.service.open(actor, projectId);
+      expect(page.goto).toHaveBeenCalledOnce();
+      expect(playwright.connect).toHaveBeenCalledTimes(2);
+      const next = await f.service.inspect(actor, projectId, first.next_cursor);
+      expect(next.events).toEqual([]);
+      expect(next.gap).toBe(false);
+    } finally {
+      await observer?.close();
+      expect(handlers.size).toBe(0);
+    }
+  });
 });
