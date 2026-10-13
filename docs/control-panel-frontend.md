@@ -516,44 +516,45 @@ history makes setup primary until a ready app is available; started and unknown
 history retain the ordinary runtime view with optional reconnect/setup access.
 Local focused disclosure survives history updates; neither setup nor dismissal
 changes backend history. Preview remains mounted at its stable keyed owner.
-Working derives resting, starting, connecting, ready and unavailable presentation
-from the canonical scoped workspace query plus the iframe's local lifecycle.
-Cold/stopped workspaces rest without a timer, capability or compute start.
-Missing readiness fields and non-running development processes show a startup
-canvas; running processes with transient route/observation failures show Connecting.
-Known application-unavailable observations and failed reads show an inline,
-reachable-state failure without blaming customer code. Starting/connecting views
-refresh at the browser policy cadence through TanStack Query, with background
-polling disabled. Stable states, failed reads, loaded frames and observer teardown
-stop startup polling; focus/reconnect/manual inspection retain their normal policy.
+Working automatically observes the selected Project's existing workspace without
+starting compute, an application process or an iframe. A ready workspace with
+explicit `preview_start.available` shows a green success badge for Available and
+Start preview, independently
+of development-process or preview HTTP readiness. Cold/stopped state rests;
+missing or fenced eligibility is unavailable, and unknown observation remains
+Checking. Before a click, normal focus/reconnect/manual refresh owns observation;
+there is no continuous polling of inactive or unknown workspaces. After successful
+startup, first-load readiness refresh uses the browser policy cadence, with
+background polling disabled; loaded frames, failed reads and disposal stop it.
 Live uses canonical read-only current/desired/latest resources; detailed release
 history remains on Deployments.
 
-The capability POST independently verifies a Better Auth human cookie session at
-Platform and rejects any Authorization header, including mixed credentials. The
-same-origin BFF forwards only Cookie with Platform-origin framing; requests and
-responses remain uncached.
+Only a human click invokes `POST /api/projects/:projectId/workspace/preview-start`.
+One pending attempt disables duplicate input and announces Starting preview. The
+feature-local client uses canonical strict input/result schemas and retains the
+navigation capability outside Query/mutation caches. Refresh, focus/reconnect,
+readiness transitions and returning to Working never start or reopen preview.
+A successful startup supplies a validated capability for the current window;
+first iframe load still requires authoritative process/HTTP inspection.
 
-The BFF also exposes explicit `POST /api/projects/:projectId/workspace/preview-start`
-with the canonical strict Project input and no runtime overrides. It forwards
-only Cookie and Platform-origin framing; Platform independently checks human
-session and post-lease Project authority and uses active-only managed startup.
-The feature-local `requestPreviewStart` uses the shared result parser outside
-Query caches and performs one request, reporting uncertain transport as
-inspect-first. The current viewer still uses navigation-only preview-url;
-the explicit click-driven viewer migration is separate. No BFF path can ensure,
-hydrate or recover compute, and private navigation remains transient.
+Platform independently verifies a Better Auth human cookie session, rejects any
+Authorization header (including mixed credentials), and rechecks Project authority
+after lease admission. The BFF forwards only Cookie with Platform-origin framing;
+requests and responses remain uncached. Active-only managed startup cannot ensure,
+wake, hydrate or recover compute. The retained navigation-only preview-url endpoint
+still supports explicit test/acceptance consumers; it is not a startup alias, and
+the dashboard viewer no longer consumes it.
 
-Only ready workspace + running development process + available preview admits a
-fresh warm capability. Availability transitions admit at most one pending request;
-unchanged available observations never replay a failed request. Unknown capability
-outcomes first inspect status. A later unavailable-to-available observation, or an
-explicit successful status inspection after a recoverable failure, admits one
-fresh attempt. Invalid navigation envelopes remain settled security failures.
-There is no dashboard ensure fallback. The viewer is an app canvas with layout
-skeletons and useful status copy, with Refresh working app status and contextual
-agent help in one wrapping strip. Help, theme and resize preserve the same frame.
-No startup state is persisted.
+Unknown startup outcomes inspect status without replay: the app may still be
+running. A later deliberate eligible click is a new backend-admitted attempt;
+status refresh never sends it. Invalid navigation envelopes remain settled
+security failures. Definite stop/fence, invalid access, route/view/Project/account
+replacement abort local waiting and discard late responses. Client cancellation
+and view teardown do not promise server rollback or stop a shared process.
+Healthy frames survive transient observation failures, ordinary refresh, help,
+theme, resize and HMR. The existing canvas, wrapping status strip, shared controls
+and safe inline errors own presentation. Capabilities and viewing intent remain
+transient; no startup preference is persisted.
 
 The working app runs directly at the exact Project preview origin in a cross-origin
 iframe. Validate HTTPS, canonical selected-Project host and bootstrap path before

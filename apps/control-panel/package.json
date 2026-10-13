@@ -13,7 +13,8 @@
     "test:design-system": "node --import tsx scripts/design-reference-browser.ts",
     "test:source-download-ui": "node --import tsx scripts/source-download-ui-browser.ts",
     "test:source-download": "node --import tsx scripts/source-download-browser.ts",
-    "test:human-auth": "node --import tsx scripts/human-auth-browser.ts"
+    "test:human-auth": "node --import tsx scripts/human-auth-browser.ts",
+    "test:working-app-ui": "node --import tsx scripts/working-app-ui-browser.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

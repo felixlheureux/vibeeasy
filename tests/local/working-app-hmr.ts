@@ -10,7 +10,8 @@ import {
 } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, type Page } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
@@ -37,7 +38,7 @@ export async function reviewWorkingAppHmr(page: Page, projectId: string) {
   let receipt: string | undefined;
   let upstream: string | undefined;
   const status = `${dashboard}/api/projects/${projectId}/workspace`;
-  const issuance = `${status}/preview-url`;
+  const issuance = `${status}/preview-start`;
   let issued = 0;
   let stopped = false;
   let failure: unknown;
@@ -119,10 +120,14 @@ export async function reviewWorkingAppHmr(page: Page, projectId: string) {
         );
       });
     });
-    await cp(resolve("templates/basic"), checkout, {
-      recursive: true,
-      filter: (path) => !/\/(node_modules|dist|\.wrangler)(\/|$)/.test(path),
-    });
+    await cp(
+      fileURLToPath(new URL("../../templates/basic/", import.meta.url)),
+      checkout,
+      {
+        recursive: true,
+        filter: (path) => !/\/(node_modules|dist|\.wrangler)(\/|$)/.test(path),
+      },
+    );
     await writeFile(
       join(checkout, "src/client/App.tsx"),
       testApplicationMarker,
@@ -183,6 +188,7 @@ export async function reviewWorkingAppHmr(page: Page, projectId: string) {
       route.fulfill({
         json: {
           workspace: { status: "ready" },
+          preview_start: { status: "available", reason: "none" },
           development_process: { status: "running" },
           preview: { status: "available", reason: "none" },
         },
@@ -229,6 +235,13 @@ export async function reviewWorkingAppHmr(page: Page, projectId: string) {
       });
     }, origin);
     await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Start preview", exact: true }),
+    ).toBeEnabled();
+    expect(issued).toBe(0);
+    await page
+      .getByRole("button", { name: "Start preview", exact: true })
+      .click();
     const iframe = page.locator('iframe[title="Working app"]');
     const frame = page.frameLocator('iframe[title="Working app"]');
     await expect(frame.locator("#e2e-marker")).toHaveText(

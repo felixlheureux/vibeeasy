@@ -309,7 +309,7 @@ describe("dashboard canonical Project preview", () => {
       const previewResponse = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname ===
-          `/api/projects/${projectId}/workspace/preview-url`,
+          `/api/projects/${projectId}/workspace/preview-start`,
       );
       const workingStarted = Date.now();
       await page
@@ -317,6 +317,12 @@ describe("dashboard canonical Project preview", () => {
           name: "Refresh working app status",
           exact: true,
         })
+        .click();
+      await browserExpect(
+        page.getByRole("button", { name: "Start preview", exact: true }),
+      ).toBeEnabled();
+      await page
+        .getByRole("button", { name: "Start preview", exact: true })
         .click();
       const capabilityResponse = await previewResponse;
       expect(capabilityResponse.status()).toBe(200);

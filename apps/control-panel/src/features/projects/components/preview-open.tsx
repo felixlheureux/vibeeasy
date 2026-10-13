@@ -11,10 +11,10 @@ import {
   MutationOutcomeUnknown,
 } from "@/lib/api/client";
 import { useAccountScope } from "@/lib/query/scope";
-import { requestPreviewUrl } from "../api";
+import { requestPreviewStart } from "../api";
 import { previewNavigationUrl } from "../preview";
 import { workspaceQuery } from "../queries";
-import { workingAppState } from "../readiness";
+import { previewStartState, workingAppState } from "../readiness";
 import {
   type WorkingAppConnection,
   workingAppMessage,
@@ -68,21 +68,25 @@ function WorkingAppViewer({
   const [failedNavigation, setFailedNavigation] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const inspectingLoad = useRef(false);
-  // One attempt per observed unavailable -> available transition. A failed POST
-  // cannot re-arm itself through an unchanged available inspection.
-  const armed = useRef(true);
+  const [startingPreview, setStartingPreview] = useState(false);
   const result = useQuery(
-    workspaceQuery(scope.accountScope, projectId, loaded),
+    workspaceQuery(scope.accountScope, projectId, loaded, Boolean(source)),
   );
   const observed = result.isError
     ? "unavailable"
-    : workingAppState(result.data);
+    : previewStartState(result.data);
   const state =
     loaded && observed !== "resting" && !settledAccessFailure(result.error)
       ? "ready"
-      : error || failedNavigation
-        ? "unavailable"
-        : observed;
+      : observed === "resting"
+        ? "resting"
+        : startingPreview
+          ? "starting"
+          : error || failedNavigation
+            ? "unavailable"
+            : source
+              ? "ready"
+              : observed;
   const refetch = result.refetch;
 
   useEffect(() => {
@@ -114,69 +118,58 @@ function WorkingAppViewer({
 
   useEffect(() => {
     const definitiveStop =
-      observed === "resting" || settledAccessFailure(result.error);
-    if (definitiveStop || (!loaded && observed !== "ready")) {
-      pending.current?.abort();
-      pending.current = null;
-      setSource(null);
-      setLoaded(false);
-    }
-    if (result.isSuccess && observed !== "ready") {
-      armed.current = true;
-      setFailedNavigation(false);
-      if (!settledAccessFailure(error)) setError(null);
-    }
+      observed === "resting" ||
+      (result.isSuccess &&
+        result.data.preview_start?.status === "unavailable") ||
+      settledAccessFailure(result.error);
+    if (!definitiveStop) return;
+    pending.current?.abort();
+    pending.current = null;
+    setStartingPreview(false);
+    setSource(null);
+    setLoaded(false);
+  }, [observed, result.isSuccess, result.data, result.error]);
+
+  async function startPreview() {
     if (
-      observed !== "ready" ||
+      observed !== "available" ||
       source ||
       pending.current ||
-      !armed.current ||
       settledAccessFailure(error) ||
       !scope.isCurrent()
     )
       return;
-    armed.current = false;
     const controller = new AbortController();
     pending.current = controller;
+    setStartingPreview(true);
     setError(null);
     setFailedNavigation(false);
-    void requestPreviewUrl(projectId, controller.signal)
-      .then((response) => {
-        if (pending.current !== controller || !scope.isCurrent()) return;
-        setSource(previewNavigationUrl(response.preview_url, projectId));
-      })
-      .catch((failure: unknown) => {
-        if (
-          pending.current !== controller ||
-          !scope.isCurrent() ||
-          controller.signal.aborted
-        )
-          return;
-        setError(failure);
-        // Inspect, never replay the POST because its response was lost.
-        void refetch();
-      })
-      .finally(() => {
-        if (pending.current === controller) pending.current = null;
-      });
-  }, [
-    observed,
-    result.isSuccess,
-    result.error,
-    loaded,
-    source,
-    error,
-    scope,
-    projectId,
-    refetch,
-  ]);
+    try {
+      const response = await requestPreviewStart(projectId, controller.signal);
+      if (pending.current !== controller || !scope.isCurrent()) return;
+      setSource(previewNavigationUrl(response.preview_url, projectId));
+    } catch (failure: unknown) {
+      if (
+        pending.current !== controller ||
+        !scope.isCurrent() ||
+        controller.signal.aborted
+      )
+        return;
+      setError(failure);
+      // A lost response may leave the shared process running. Inspect only.
+      void refetch();
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        setStartingPreview(false);
+      }
+    }
+  }
 
   async function refresh() {
     const inspection = await refetch();
     if (!scope.isCurrent() || !inspection.isSuccess) return;
-    // An explicit inspection permits one new access attempt after failure.
-    if (!settledAccessFailure(error) && (error || failedNavigation)) {
-      armed.current = true;
+    if (!settledAccessFailure(error)) {
       setError(null);
       setFailedNavigation(false);
     }
@@ -184,14 +177,15 @@ function WorkingAppViewer({
 
   const labels = {
     resting: result.data?.workspace.status === "stopped" ? "Stopped" : "Asleep",
-    starting: "Starting",
-    connecting: "Connecting",
+    starting: "Starting preview",
+    checking: "Checking",
+    available: "Available",
     ready: loaded ? "Ready" : "Connecting",
     unavailable: "Unavailable",
   } as const;
   const waiting =
     state === "starting" ||
-    state === "connecting" ||
+    state === "checking" ||
     (state === "ready" && !loaded);
   const connectedView = state === "ready" && loaded;
   const connectionLabels = {
@@ -201,11 +195,18 @@ function WorkingAppViewer({
     error: "Needs attention",
   } as const;
   const showHelp =
-    agentHelp && (helpOpen ?? (agentHelp.fresh && state !== "ready"));
+    agentHelp &&
+    (helpOpen ??
+      (agentHelp.fresh &&
+        state !== "ready" &&
+        state !== "available" &&
+        !startingPreview));
   const setupPrimary =
     showHelp &&
     agentHelp?.fresh &&
     state !== "ready" &&
+    state !== "available" &&
+    state !== "starting" &&
     state !== "unavailable";
   return (
     <div className="space-y-3">
@@ -222,7 +223,9 @@ function WorkingAppViewer({
                 state === "unavailable" ||
                 (connectedView && connection === "error")
                   ? "danger"
-                  : connectedView && (!connection || connection === "connected")
+                  : state === "available" ||
+                      (connectedView &&
+                        (!connection || connection === "connected"))
                     ? "success"
                     : "neutral"
               }
@@ -317,7 +320,7 @@ function WorkingAppViewer({
                     setLoaded(true);
                   } else {
                     setSource(null);
-                    armed.current = true;
+                    setFailedNavigation(true);
                   }
                 } finally {
                   inspectingLoad.current = false;
@@ -326,7 +329,6 @@ function WorkingAppViewer({
               onErrorCapture={() => {
                 setSource(null);
                 setLoaded(false);
-                armed.current = false;
                 setFailedNavigation(true);
                 void refetch();
               }}
@@ -366,21 +368,40 @@ function WorkingAppViewer({
                   {state === "resting"
                     ? "Your app is resting"
                     : state === "starting"
-                      ? "Starting your app…"
+                      ? "Starting your preview…"
                       : waiting
-                        ? "Connecting to your app…"
-                        : "The working app could not be reached."}
+                        ? source
+                          ? "Connecting to your app…"
+                          : "Checking the active workspace…"
+                        : state === "available"
+                          ? "Your preview is available"
+                          : "The working app could not be reached."}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {state === "resting"
                     ? "Continue building with your AI assistant to start it again."
                     : state === "starting"
-                      ? "Preparing the latest changes."
+                      ? "Starting your app in the active workspace."
                       : state === "unavailable"
                         ? "Refresh working app status or continue building with your assistant."
-                        : "Waiting for your app to become available."}
+                        : state === "available"
+                          ? "Start preview to see your latest changes here."
+                          : "Checking the active workspace."}
                 </p>
               </div>
+              {!source && (observed === "available" || startingPreview) && (
+                <Button
+                  type="button"
+                  disabled={
+                    startingPreview ||
+                    result.isFetching ||
+                    settledAccessFailure(error)
+                  }
+                  onClick={() => void startPreview()}
+                >
+                  {startingPreview ? "Starting preview…" : "Start preview"}
+                </Button>
+              )}
               {(result.isError || error !== null) && (
                 <ReadError
                   resource="Working app"
@@ -389,8 +410,8 @@ function WorkingAppViewer({
               )}
               {error instanceof MutationOutcomeUnknown && (
                 <p className="text-sm">
-                  Working app access could not be confirmed. Refresh working app
-                  status before another attempt.
+                  Preview startup could not be confirmed. The app may still be
+                  running. Refresh working app status before another attempt.
                 </p>
               )}
             </div>

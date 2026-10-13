@@ -77,16 +77,23 @@ describe("hosted human-only Working boundary", () => {
       let ensures = 0;
       page.on("request", (req) => {
         const path = new URL(req.url()).pathname;
-        if (path === `/api/projects/${projectId}/workspace/preview-url`)
+        if (path === `/api/projects/${projectId}/workspace/preview-start`)
           mints++;
         if (path.endsWith("/workspace/ensure")) ensures++;
       });
       const minted = page.waitForResponse(
         (res) =>
           new URL(res.url()).pathname ===
-          `/api/projects/${projectId}/workspace/preview-url`,
+          `/api/projects/${projectId}/workspace/preview-start`,
       );
       await page.getByRole("link", { name: created.name, exact: true }).click();
+      await browserExpect(
+        page.getByRole("button", { name: "Start preview", exact: true }),
+      ).toBeEnabled();
+      expect(mints).toBe(0);
+      await page
+        .getByRole("button", { name: "Start preview", exact: true })
+        .click();
       const response = await minted;
       expect(response.status()).toBe(200);
       expect(response.headers()["cache-control"]).toBe("no-store");

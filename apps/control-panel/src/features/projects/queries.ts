@@ -46,6 +46,7 @@ export function workspaceQuery(
   scope: string,
   projectId: string,
   loaded = false,
+  viewing = false,
 ) {
   return queryOptions({
     queryKey: queryKeys.workspace(scope, projectId),
@@ -55,6 +56,7 @@ export function workspaceQuery(
     refetchInterval: (query) =>
       !loaded &&
       query.state.status === "success" &&
+      viewing &&
       ["starting", "connecting"].includes(workingAppState(query.state.data))
         ? dashboardQueryPolicy.workingAppReadinessRefreshMs
         : false,

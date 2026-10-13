@@ -200,8 +200,11 @@ Live, settings and deployment routes retain their destination. The old full-size
 bookmark is now an authorized history-replacing alias to canonical Working, without
 a second viewer or entry control (Task 372).
 
-The preview viewer keeps its key, iframe position, capability admission and startup
-Query cadence. Help is a sibling; a ready frame takes precedence over stale fresh
+The preview viewer keeps its key and iframe position. An active usable workspace
+shows Available + Start preview; only a human click starts/reuses the application
+and mounts the frame. Refresh and returning to Working never auto-open it.
+The canonical client owns private capability admission; the scoped Query owns
+first-load readiness cadence. Help is a sibling; a ready frame takes precedence over stale fresh
 history. No setup action wakes compute, requests a capability or writes history.
 A started observation cannot regress within the mounted account/Project lifetime.
 Focus within setup retains its local disclosure through history/readiness updates;

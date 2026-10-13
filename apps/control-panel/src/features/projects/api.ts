@@ -5,8 +5,6 @@ import {
   ProjectResourceSchema,
   ProjectsListRestResponseSchema,
   SearchProjectsInputSchema,
-  WorkspacePreviewInputSchema,
-  WorkspacePreviewResultSchema,
   WorkspacePreviewStartInputSchema,
   WorkspacePreviewStartResultSchema,
   WorkspaceStateSchema,
@@ -93,17 +91,6 @@ export function readWorkspace(projectId: string, signal: AbortSignal) {
   return getJson(
     `/api/projects/${asProjectId(projectId)}/workspace`,
     WorkspaceStateSchema,
-    signal,
-  );
-}
-
-// Deliberately outside Query/mutation caches: the result contains a navigation capability.
-export function requestPreviewUrl(projectId: string, signal: AbortSignal) {
-  return postJson(
-    `/api/projects/${asProjectId(projectId)}/workspace/preview-url`,
-    { project_id: projectId },
-    WorkspacePreviewInputSchema,
-    WorkspacePreviewResultSchema,
     signal,
   );
 }

@@ -11,11 +11,13 @@ import { workspaceQuery } from "./queries";
 const id = newId("project");
 const available: WorkspaceState = {
   workspace: { status: "ready" },
+  preview_start: { status: "available", reason: "none" },
   development_process: { status: "running" },
   preview: { status: "available", reason: "none" },
 };
 const connecting: WorkspaceState = {
   ...available,
+  preview_start: { status: "unknown", reason: "observation_failed" },
   preview: { status: "unknown", reason: "observation_failed" },
 };
 afterEach(() => {
@@ -38,7 +40,7 @@ it.each([
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const options = workspaceQuery("account", id);
+    const options = workspaceQuery("account", id, false, true);
     const observer = new QueryObserver(client, options);
     const stop = observer.subscribe(() => {});
     try {
@@ -78,6 +80,15 @@ it.each([
 );
 it.each([
   [{ workspace: { status: "cold" } }, false],
+  [{ workspace: { status: "ready" } }, false],
+  [{ ...available, development_process: { status: "not_running" } }, false],
+  [
+    {
+      ...available,
+      preview_start: { status: "unavailable", reason: "workspace_not_ready" },
+    },
+    false,
+  ],
   [{ workspace: { status: "stopped" } }, false],
   [
     {
@@ -87,6 +98,7 @@ it.each([
     false,
   ],
   [connecting, true],
+  [connecting, false],
 ] as const)("does not poll stable %j or loaded=%s", async (state, loaded) => {
   vi.useFakeTimers();
   focusManager.setFocused(true);
@@ -121,7 +133,10 @@ it("stops on read failure and recovers through explicit inspection", async () =>
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const observer = new QueryObserver(client, workspaceQuery("account", id));
+  const observer = new QueryObserver(
+    client,
+    workspaceQuery("account", id, false, true),
+  );
   const stop = observer.subscribe(() => {});
   try {
     await vi.advanceTimersByTimeAsync(

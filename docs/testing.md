@@ -73,21 +73,32 @@ production preserved through running/failed next releases at desktop/mobile
 widths. Overview additionally proves URL-owned Working/Live selection through
 reload/back/forward, unpublished state without a share link, exact confirmed Live
 URL copying, and current Live preserved through running/failed updates. The
-Working embedding fixture observes resting→starting→connecting→available in real
-Chromium through controlled HTTP readiness fixtures. It proves automatic mounting,
-one capability, retained loaded frames, and desktop/mobile private canvas layout.
-A real 503 iframe navigation emits load; a fresh readiness inspection discards it
-and a later available observation automatically recovers with one fresh capability.
-These controlled transitions prove browser scheduling/presentation, not provider
-convergence. Focused jsdom observers prove hidden-tab gating, stable/error stop and
-consumed-signal teardown; component failures prove unknown access outcomes inspect
-without replay and initial navigation-failure recovery. The
-Working embedding fixture exercises canonical Working and the authorized old-bookmark
-alias, private version labeling, hidden capability and desktop/mobile canvas layout with owned
-HTTP content; actual provider bootstrap/HMR remains the explicit cloud journey.
+Working embedding fixture observes an active workspace without a dev server,
+Available + Start preview, and zero startup requests before an explicit click.
+It proves pending duplicate suppression, one capability, retained healthy frames,
+authoritative first-load rejection of a real 503 navigation, deliberate subsequent
+retry, and desktop/mobile light/dark private canvas presentation. Reload and the
+old-bookmark alias require a new click. These controlled HTTP transitions prove
+browser scheduling/presentation and embedding security, not provider convergence.
+Focused jsdom observers prove inactive/missing/unknown eligibility does not poll,
+hidden-tab gating during first-load readiness, stable/error stop and consumed-signal
+teardown. Component failures prove unknown startup outcomes inspect without replay,
+late account/Project/route/stop results are discarded and healthy frames survive
+transient observation failures.
+
+`corepack pnpm --filter @vibeeasy/control-panel build` followed by
+`corepack pnpm --filter @vibeeasy/control-panel test:working-app-ui` runs the existing
+embedding fixture against compiled dashboard assets and their real CSP, on the
+owned local dashboard port (fail on collision). It uses synthetic HTTP identity,
+Project and readiness fixtures, with no Auth/PostgreSQL/provider claim. Add `--hmr`
+to run the existing owned native development-image Vite/Chromium HMR fixture;
+its exact container, checkout and browser resources are closed by the harness.
+This is explicit browser validation, not an extra provider-dependent ordinary
+check lane.434 owns matching development human startup/auth/no-wake/HMR acceptance.
 Workspace presentation proof additionally covers 320px and zoom-equivalent
 640px reflow, long Unicode Project identity, active-section cues, headings/landmarks,
-route focus and keyboard table access. Deployment history retains three desktop columns; phones show the labelled creation date below status within the same table.
+route focus and keyboard table access. Deployment history retains three desktop
+columns; phones show the labelled creation date below status within the same table.
 The shared local/hosted appearance journey proves Light/Dark/System keyboard
 selection, persistence across reload, cross-tab synchronization, live system
 changes, explicit preference overriding the system and mobile account-menu access.
@@ -891,11 +902,11 @@ proof remains an acceptance obligation. First-failure evidence is retained in
 
 ## Layered workspace readiness proof
 
-Contracts preserve legacy consumers and reject contradictory preview and startup-eligibility status/reason pairs. Native Basic source preparation without dependency installation or a dev role proves active-source eligibility, including DO reactivation, recovery/continuity fencing and cold compute; focused runtime mapper cases reject stale-generation markers; observation preserves the durable source/activity hold records. REST authorization and unchanged PostgreSQL activity are proven with the real database, while modern/legacy MCP decoding and content summaries retain the additive eligibility field. The dashboard still gates its existing automatic viewer on actual process and HTTP readiness; explicit human startup belongs to Tasks 438–440. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Native verification keeps its independent local-origin path; external preview availability does not gate exec. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
+Contracts preserve legacy consumers and reject contradictory preview and startup-eligibility status/reason pairs. Native Basic source preparation without dependency installation or a dev role proves active-source eligibility, including DO reactivation, recovery/continuity fencing and cold compute; focused runtime mapper cases reject stale-generation markers; observation preserves the durable source/activity hold records. REST authorization and unchanged PostgreSQL activity are proven with the real database, while modern/legacy MCP decoding and content summaries retain the additive eligibility field. The dashboard uses explicit startup eligibility for Available + Start preview; only the human click invokes active-only startup. Actual process/HTTP evidence still gates first iframe load. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Native verification keeps its independent local-origin path; external preview availability does not gate exec. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
 
 After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, independent local verification, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
 
-The dashboard preview cloud fixture first proves cold preview is disabled, then starts development through the real MCP workspace.ensure operation and refreshes status. The embedded working app must use only the warm preview-url endpoint; browser-origin ensure requests are forbidden. The release cloud fixture checks the canonical Live URL, HTML/assets/API and stable URL across successive releases with persistent production D1 data. These suites retain receipt-owned cleanup and run only through explicit cloud commands.
+The dashboard preview cloud fixture first proves cold preview is disabled, then prepares development through the real MCP workspace.ensure operation and refreshes status. The human explicitly clicks Start preview to invoke preview-start; browser-origin ensure requests are forbidden. The retained navigation-only fixture separately exercises warm preview-url and cannot start a workspace. Matching hosted proof of the new click flow belongs to Task 434; fixture migration alone is not a hosted pass. The release cloud fixture checks the canonical Live URL, HTML/assets/API and stable URL across successive releases with persistent production D1 data. These suites retain receipt-owned cleanup and run only through explicit cloud commands.
 
 
 Task 261's local dashboard journey adds owned HTTP fixtures for the iframe security

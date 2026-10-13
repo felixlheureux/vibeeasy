@@ -1682,6 +1682,7 @@ try {
           await route.fulfill({
             json: {
               workspace: { status: "ready" },
+              preview_start: { status: "available", reason: "none" },
               development_process: { status: "running" },
               preview: { status: "available", reason: "none" },
             },
@@ -1692,9 +1693,12 @@ try {
         const rejection = page.waitForResponse(
           (response) =>
             new URL(response.url()).pathname ===
-            `/api/projects/${formatProjectId(last.id)}/workspace/preview-url`,
+            `/api/projects/${formatProjectId(last.id)}/workspace/preview-start`,
         );
         await page.reload();
+        await page
+          .getByRole("button", { name: "Start preview", exact: true })
+          .click();
         expect((await rejection).status()).toBe(503);
         await expect(page.getByText("Your app is resting")).toBeVisible();
         await expect(page.locator('iframe[title="Working app"]')).toHaveCount(
@@ -1733,7 +1737,7 @@ try {
       ]) {
         await page.setViewportSize(viewport);
         for (const [status, label, tone] of [
-          ["ready", "Starting", "neutral"],
+          ["ready", "Unavailable", "danger"],
           ["cold", "Asleep", "neutral"],
           ["stopped", "Stopped", "neutral"],
           ["query-error", "Unavailable", "danger"],

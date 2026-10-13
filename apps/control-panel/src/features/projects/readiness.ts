@@ -22,3 +22,12 @@ export function workingAppState(
     return "starting";
   return data.preview.status === "available" ? "ready" : "connecting";
 }
+
+/** Startup eligibility does not require an application process or HTTP response. */
+export function previewStartState(data: WorkspaceState | undefined) {
+  if (!data) return "checking";
+  if (data.workspace.status !== "ready") return "resting";
+  if (data.preview_start?.status === "available") return "available";
+  if (data.preview_start?.status === "unknown") return "checking";
+  return "unavailable";
+}

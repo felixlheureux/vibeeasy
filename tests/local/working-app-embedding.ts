@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
-import { dashboardQueryPolicy } from "@vibeeasy/config/browser";
 import { buildPreviewHost } from "@vibeeasy/contracts";
 import { previewEmbeddingResponse } from "../../apps/platform/src/sandbox/preview-embedding.js";
 
@@ -17,7 +16,7 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
   );
   const capability = `https://${host}/s/local-security-fixture`;
   const status = `${dashboard}/api/projects/${projectId}/workspace`;
-  const issuance = `${status}/preview-url`;
+  const issuance = `${status}/preview-start`;
   let requests = 0;
   const html = previewEmbeddingResponse(
     new Response(
@@ -35,20 +34,26 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
   const headers = Object.fromEntries(html.headers);
   const body = await html.text();
   let readiness = "resting";
-  let reads = 0;
   const available = {
     workspace: { status: "ready" },
+    preview_start: { status: "available", reason: "none" },
     development_process: { status: "running" },
     preview: { status: "available", reason: "none" },
   };
   await page.route(status, (route) => {
-    reads++;
     return route.fulfill({
       json:
         readiness === "resting"
           ? { workspace: { status: "cold" } }
           : readiness === "starting"
-            ? { ...available, development_process: { status: "not_running" } }
+            ? {
+                ...available,
+                preview_start: {
+                  status: "unknown",
+                  reason: "observation_failed",
+                },
+                development_process: { status: "not_running" },
+              }
             : readiness === "connecting"
               ? {
                   ...available,
@@ -60,16 +65,33 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
               : readiness === "unavailable"
                 ? {
                     ...available,
+                    preview_start: {
+                      status: "unavailable",
+                      reason: "workspace_not_ready",
+                    },
                     preview: {
                       status: "unavailable",
                       reason: "application_unavailable",
                     },
                   }
-                : available,
+                : readiness === "eligible"
+                  ? {
+                      ...available,
+                      development_process: { status: "not_running" },
+                      preview: {
+                        status: "unavailable",
+                        reason: "development_process_not_running",
+                      },
+                    }
+                  : available,
     });
   });
-  await page.route(issuance, (route) => {
+  let settleStartup = () => {};
+  let startupGate: Promise<void> | undefined;
+  await page.route(issuance, async (route) => {
     requests++;
+    readiness = "available";
+    if (startupGate) await startupGate;
     return route.fulfill({ json: { preview_url: capability } });
   });
   let failNextFrame = false;
@@ -90,74 +112,118 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
     await page.reload();
     await expect(page.getByText("Your app is resting")).toBeVisible();
     expect(requests).toBe(0);
-    readiness = "starting";
+    readiness = "eligible";
     await page
       .getByRole("button", { name: "Refresh working app status", exact: true })
       .click();
-    await expect(page.getByText("Starting your app…")).toBeVisible();
-    readiness = "connecting";
-    await expect(page.getByText("Connecting to your app…")).toBeVisible({
-      timeout: dashboardQueryPolicy.workingAppReadinessRefreshMs * 3,
-    });
+    await expect(page.getByText("Available", { exact: true })).toBeVisible();
+    await expect(page.getByText("Available", { exact: true })).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+    await page
+      .getByRole("button", { name: "Refresh working app status", exact: true })
+      .click();
     expect(requests).toBe(0);
     await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 812 });
-      await expect(
-        page.getByRole("region", { name: "Working app canvas" }),
-      ).toHaveAttribute("aria-busy", "true");
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-      await page.screenshot({
-        path: `/tmp/vibeeasy-263-connecting-${width}.png`,
-        fullPage: true,
-      });
-    }
-    const convergenceStart = performance.now();
-    readiness = "available";
-    const frame = page.frameLocator('iframe[title="Working app"]');
-    await expect(frame.locator("#working")).toHaveText("Private fixture", {
-      timeout: dashboardQueryPolicy.workingAppReadinessRefreshMs * 3,
+    const start = page.getByRole("button", {
+      name: "Start preview",
+      exact: true,
     });
+    for (const dark of [false, true]) {
+      const original = page.url();
+      await page.getByRole("button", { name: "Account", exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: "Appearance", exact: true })
+        .click();
+      const choice = page.getByRole("radio", {
+        name: dark ? "Dark" : "Light",
+        exact: true,
+      });
+      await choice.check();
+      await expect(choice).toBeChecked();
+      await page.goBack();
+      await expect(page).toHaveURL(original);
+      await expect(start).toBeEnabled();
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 812 });
+        await expect(start).toBeEnabled();
+        await start.focus();
+        await expect(start).toBeFocused();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        await page.screenshot({
+          path: `/tmp/vibeeasy-440-available-${dark ? "dark" : "light"}-${width}.png`,
+          fullPage: true,
+        });
+      }
+    }
+    expect(requests).toBe(0);
+    startupGate = new Promise<void>((resolve) => {
+      settleStartup = resolve;
+    });
+    await start.focus();
+    await page.keyboard.press("Enter");
+    const pendingStart = page.getByRole("button", {
+      name: "Starting preview…",
+      exact: true,
+    });
+    await expect(pendingStart).toBeDisabled();
+    await expect(page.getByText("Starting your preview…")).toBeVisible();
+    await pendingStart.dispatchEvent("click");
+    expect(requests).toBe(1);
+    await page.screenshot({
+      path: "/tmp/vibeeasy-440-pending-dark-375.png",
+      fullPage: true,
+    });
+    settleStartup();
+    startupGate = undefined;
+    const frame = page.frameLocator('iframe[title="Working app"]');
+    await expect(frame.locator("#working")).toHaveText("Private fixture");
     await expect(page.getByText("Ready", { exact: true })).toBeVisible();
     expect(requests).toBe(1);
-    console.log(
-      `Working-app fixture convergence: ${Math.round(performance.now() - convergenceStart)}ms, ${reads} reads, ${requests} capability`,
-    );
+    const handle = await page
+      .locator('iframe[title="Working app"]')
+      .elementHandle();
     readiness = "connecting";
     await page
       .getByRole("button", { name: "Refresh working app status", exact: true })
       .click();
     await expect(frame.locator("#working")).toHaveText("Private fixture");
+    expect(await handle?.evaluate((node) => node.isConnected)).toBe(true);
     expect(requests).toBe(1);
-    // Real Chromium emits load for a 503 frame. A fresh readiness inspection
-    // must discard that first navigation and recover on later availability.
+    // Chromium emits load for 503: authoritative inspection must reject it.
     readiness = "resting";
     await page
       .getByRole("button", { name: "Refresh working app status", exact: true })
       .click();
     await expect(page.getByText("Your app is resting")).toBeVisible();
-    readiness = "starting";
+    readiness = "eligible";
     await page
       .getByRole("button", { name: "Refresh working app status", exact: true })
       .click();
-    await expect(page.getByText("Starting your app…")).toBeVisible();
     failNextFrame = true;
-    readiness = "available";
-    await expect
-      .poll(() => requests, {
-        timeout: dashboardQueryPolicy.workingAppReadinessRefreshMs * 3,
-      })
-      .toBe(2);
-    await expect(page.getByText("Connecting to your app…")).toBeVisible();
+    await start.click();
+    await expect(
+      page.getByText("The working app could not be reached."),
+    ).toBeVisible();
     await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
-    readiness = "available";
-    await expect(frame.locator("#working")).toHaveText("Private fixture", {
-      timeout: dashboardQueryPolicy.workingAppReadinessRefreshMs * 3,
+    expect(requests).toBe(2);
+    await page.screenshot({
+      path: "/tmp/vibeeasy-440-error-dark-375.png",
+      fullPage: true,
     });
+    readiness = "available";
+    await page
+      .getByRole("button", { name: "Refresh working app status", exact: true })
+      .click();
+    await expect(start).toBeEnabled();
+    expect(requests).toBe(2);
+    await start.click();
+    await expect(frame.locator("#working")).toHaveText("Private fixture");
     await expect(page.getByText("Ready", { exact: true })).toBeVisible();
     expect(requests).toBe(3);
 
@@ -223,6 +289,9 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
     await expect(page).toHaveURL(
       `${dashboard}/projects/${projectId}?app=working`,
     );
+    await expect(start).toBeEnabled();
+    expect(requests).toBe(beforeAlias);
+    await start.click();
     await expect(page.getByText("Ready", { exact: true })).toBeVisible();
     expect(requests).toBe(beforeAlias + 1);
     await expect(page.locator('iframe[title="Working app"]')).toHaveCount(1);
@@ -230,6 +299,7 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
     await expect(
       page.getByRole("link", { name: "Working · Private" }),
     ).toBeVisible();
+    await start.click();
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 375, height: 812 },
@@ -248,7 +318,7 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
         exact: true,
       });
       expect(await appSurface.innerText()).not.toMatch(
-        /Preview|Development|Production|Checkpoint|HMR|local-security-fixture/,
+        /Development|Production|Checkpoint|HMR|local-security-fixture/,
       );
       await expect(
         page.getByRole("button", { name: /Copy|Share/ }),
@@ -266,6 +336,7 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
     await expect(
       page.getByRole("link", { name: "Working · Private" }),
     ).toHaveAttribute("aria-current", "page");
+    await start.click();
     await expect(
       page.frameLocator('iframe[title="Working app"]').locator("#working"),
     ).toHaveText("Private fixture");
@@ -290,6 +361,7 @@ export async function reviewWorkingAppEmbedding(page: Page, projectId: string) {
       });
     }
   } finally {
+    settleStartup();
     await page.unroute(status);
     await page.unroute(issuance);
     await context.unroute(`https://${host}/**`);
