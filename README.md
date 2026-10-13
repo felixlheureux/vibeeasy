@@ -56,7 +56,8 @@ Historical migration/design material is not an implementation contract. The [doc
 
 The requested coverage-preserving performance work is queued under
 [Task 323](tasks/323-test-performance-without-coverage-loss-plan.md). Preserve any
-already-running task and finish the higher-priority source-integrity, [container browser verification](tasks/428-container-browser-verification-plan.md)
+already-running task and finish the higher-priority source-integrity, [container browser verification](tasks/428-container-browser-verification-plan.md),
+[human-controlled preview on active workspaces](tasks/435-human-controlled-preview-plan.md),
 and agent-guidance sequence in the [current queue](tasks/README.md). When that queue
 reaches this workstream, start with [Task 324 — baseline and proof inventory](tasks/324-test-performance-baseline-and-proof-inventory.md). Task 323 is the ordered index for Tasks 324–337;
 execute one child at a time, not the parent as one large implementation.

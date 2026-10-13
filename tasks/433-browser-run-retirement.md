@@ -1,6 +1,6 @@
 # Task 433 — Remove the Unused Remote Browser Runtime
 
-**Status:** Queued — 2026-10-12. **Priority:** P0 cleanup required for redesign. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [432](432-agent-browser-tool-retirement.md). **Next:** [434](434-container-browser-hosted-acceptance.md).
+**Status:** Queued — 2026-10-12. **Priority:** P0 cleanup required for redesign. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [432](432-agent-browser-tool-retirement.md). **Next:** [436](436-active-workspace-preview-eligibility.md), then437–440 under [435](435-human-controlled-preview-plan.md), then [434](434-container-browser-hosted-acceptance.md).
 
 ## Task-size gate
 
