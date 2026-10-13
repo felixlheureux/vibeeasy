@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { formatProjectId } from "@vibeeasy/contracts";
 import { z } from "zod";
 import type { CloudTestConfig } from "../config.js";
@@ -78,8 +79,45 @@ export class CloudflareFixture {
   private configHome: string | undefined;
   private temporaryDirectory: string | undefined;
   private operator: Operator | undefined;
+  private sourceControlName: string | undefined;
 
   constructor(private readonly config: CloudTestConfig["cloudflare"]) {}
+
+  sourceControlWorker(name: string): void {
+    if (this.operator || !/^e2e-[a-f0-9]{12}-source-control$/.test(name))
+      throw new Error(
+        "FIXTURE: private source control must precede operator startup",
+      );
+    this.sourceControlName = name;
+  }
+
+  async sourceControl(
+    action: "writeB" | "inspect" | "stale",
+    argument?: unknown,
+  ) {
+    if (!this.sourceControlName)
+      throw new Error("FIXTURE: source control unavailable");
+    const operator = await this.ensureOperator();
+    const response = await fetch(`${operator.url}/source-control`, {
+      method: "POST",
+      body: JSON.stringify({ action, argument }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!response.ok)
+      throw new Error(`FIXTURE: source control HTTP ${response.status}`);
+    const { publicationBytes } = await import(
+      "../../../apps/platform/src/deployments/publication.js"
+    );
+    return JSON.parse(
+      new TextDecoder().decode(
+        await publicationBytes(
+          response.body,
+          4096,
+          AbortSignal.timeout(30_000),
+        ),
+      ),
+    );
+  }
 
   /** Fail before creating fixtures if credentials still select the old runtime. */
   async verifyNativeTarget(): Promise<void> {
@@ -260,6 +298,16 @@ export class CloudflareFixture {
             : []),
         ],
         services: [
+          ...(this.sourceControlName
+            ? [
+                {
+                  binding: "SOURCE_CONTROL",
+                  service: this.sourceControlName,
+                  entrypoint: "SourceControl",
+                  remote: true,
+                },
+              ]
+            : []),
           {
             binding: "PLATFORM_OPERATIONS",
             service: this.config.platformServiceName,
@@ -424,6 +472,54 @@ export class CloudflareFixture {
         `PROVIDER_ASSERTION: safety checkpoint HTTP ${response.status}`,
       );
     return response.json();
+  }
+
+  /** Exact PostgreSQL-owned archive copy; never touches Project compute. */
+  async copySourceObject(projectId: string, key: string): Promise<Uint8Array> {
+    const operator = await this.ensureOperator();
+    const signal = AbortSignal.timeout(30_000);
+    const response = await fetch(`${operator.url}/copy-source`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project_id: projectId, key }),
+      signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(
+        `PROVIDER_ASSERTION: source copy HTTP ${response.status}`,
+      );
+    }
+    const { publicationBytes } = await import(
+      "../../../apps/platform/src/deployments/publication.js"
+    );
+    return publicationBytes(
+      response.body,
+      DEFAULT_QUOTA_POLICY.workspace.maxSourceArchiveBytes,
+      signal,
+    );
+  }
+
+  async copyBuildArtifact(key: string): Promise<Uint8Array> {
+    const operator = await this.ensureOperator();
+    const signal = AbortSignal.timeout(30_000);
+    const response = await fetch(`${operator.url}/copy-build`, {
+      method: "POST",
+      body: JSON.stringify({ key }),
+      signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`PROVIDER_ASSERTION: build copy HTTP ${response.status}`);
+    }
+    const { publicationBytes } = await import(
+      "../../../apps/platform/src/deployments/publication.js"
+    );
+    return publicationBytes(
+      response.body,
+      DEFAULT_QUOTA_POLICY.deployments.maxBuildArtifactBytes * 2,
+      signal,
+    );
   }
 
   async deleteBuildArtifacts(keys: string[]): Promise<void> {

@@ -247,3 +247,28 @@ describe("private recorded source backup operator", () => {
     ).rejects.toThrow("response lost");
   });
 });
+
+describe("private exact archive copy", () => {
+  const sourceKey = `development-source/v1/${projectId}.tar.zst`;
+  const copy = (key: unknown = sourceKey) =>
+    new Request("http://127.0.0.1/copy-source", {
+      method: "POST",
+      body: JSON.stringify({ project_id: projectId, key }),
+    });
+  it("rejects malformed selectors before source R2 access", async () => {
+    const env = fixture();
+    expect(
+      (await operator.fetch(copy("development-source/v1/../other"), env))
+        .status,
+    ).toBe(400);
+    expect(env.SOURCE_BACKUPS.get).not.toHaveBeenCalled();
+  });
+  it("returns absent without any compute mutation", async () => {
+    const env = fixture();
+    expect((await operator.fetch(copy(), env)).status).toBe(404);
+    expect(
+      env.PLATFORM_OPERATIONS.destroyWorkspaceCompute,
+    ).not.toHaveBeenCalled();
+    expect(env.SOURCE_BACKUPS.delete).not.toHaveBeenCalled();
+  });
+});

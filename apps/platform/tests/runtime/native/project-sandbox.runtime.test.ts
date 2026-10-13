@@ -390,7 +390,7 @@ describe("native ProjectSandbox with real local Container", () => {
 });
 
 describe("native Project lease recycle fence", () => {
-  it("settles physical shutdown before granting a concurrent replacement lease", async () => {
+  it("blocks concurrent replacement after expired native admission without destroying compute", async () => {
     const id = newUuidV7();
     const compute = env.PROJECT_SANDBOX.getByName(id);
     const coordinator = env.PROJECT_COORDINATOR.getByName(id);
@@ -425,9 +425,19 @@ describe("native Project lease recycle fence", () => {
       ]);
       expect(
         replies.filter((reply) => reply.status === "acquired"),
-      ).toHaveLength(1);
-      expect(await compute.inspectCompute()).toEqual({ status: "cold" });
+      ).toHaveLength(0);
+      expect(replies).toEqual([
+        { status: "recovery_required" },
+        { status: "recovery_required" },
+      ]);
+      expect(await compute.inspectCompute()).not.toEqual({ status: "cold" });
+      expect(await compute.inspectDestruction()).toBeNull();
       expect(await coordinator.advanceSourceGeneration(owner.token)).toBeNull();
+      expect(
+        await compute.perform(owner.token, "mkdir", [
+          "/workspace/project/stale",
+        ]),
+      ).toEqual({ kind: "ownership_revoked" });
       for (const reply of replies)
         if (reply.status === "acquired") await coordinator.release(reply.token);
     } finally {

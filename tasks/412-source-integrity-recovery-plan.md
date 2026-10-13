@@ -1,6 +1,6 @@
 # Task 412 — Stop Silent Source Regression During Recovery — Parent Plan
 
-**Status:** In progress — 2026-10-12. Tasks 413–415 locally complete; 416 remains open for matching rollout/integrated acceptance. **Priority:** P0 / beta blocker. **Parent plan, not executable.**
+**Status:** Complete — 2026-10-12. Tasks 413–415 implemented; 416 accepted matching development rollout and integrated native/cloud proof. **Priority:** P0 / beta blocker. **Parent plan, not executable.**
 **Execute immediately:** [413 completion](413-project-lease-completion-reconciliation.md) → [414 source-preserving recovery](414-source-preserving-lease-recovery.md) → [415 checkpoint continuity](415-checkpoint-source-continuity.md) → [416 integrated acceptance](416-source-integrity-native-cloud-acceptance.md). These precede independent test-performance Tasks 324/339. Do not interrupt an already-admitted operation or another agent's cleanup.
 **Planning baseline:** `main` at `b8008b18d3d8bcab96a12afcf6713673337cb202`. Task 411's build-diagnostic changes have landed; they do not change coordinator/checkpoint recovery. Preserve its completion evidence and all other completed tasks.
 
@@ -66,3 +66,26 @@ Each child: smallest failing regression first, retain related negative/race asse
 Historical reconstruction can proceed read-only in parallel where authorized records exist, but missing incident access must not prevent reproducing/fixing the generic risk. Keep historical RCA explicitly unresolved if evidence cannot link the report to the mechanism. Report whether candidate B exists in a retained checkpoint/Git object/archive, without claiming destroyed never-backed-up bytes can be recovered.
 
 **Order:** 413 → 414 → 415 → 416. Parent 412 closes only on documented source-preservation/fencing/continuity proof and exact owned cleanup. Deployment of only 413 is partial containment, not the completed data-loss fix. Preserve existing in-flight operations and completed Task411. Do not begin another unobserved customer release merely to see whether the problem repeats.
+
+
+## Accepted integrated verdict — 2026-10-12
+
+[Task416](416-source-integrity-native-cloud-acceptance.md) completed actual imported,
+DO, native filesystem/Git/D1, PostgreSQL/R2 and matching development-cloud proof.
+One dropped committed completion reply preserves/recovers exact B; a dropped native
+completion request preserves B source/D1 while blocking unsafe save/release.
+Later saved C and its failed release leave Working/current/desired C and Live B
+intact; old completion, native mutation and intent replay do not rewind successors.
+Final hosted2/2 and fresh repository32/32 (zero cache), plus actual native pending/
+stale and retirement/fallback negatives passed with exact owned cleanup. Clocks,
+coverage and fencing remain intact; no product/customer reset or production
+infrastructure was introduced. Task416 records all failed experiments and tier
+limits rather than converting them to passes.
+
+Historical inspection proves the two early Sonic Feet Maker releases selected
+identical soundboard source/compiled payloads; a later retained revision contains
+SVG source. It does not establish when unsaved B existed or why early saves chose A.
+No incident runtime/source/pointer was changed. Historical RCA stays unresolved;
+independent generic protection and acceptance are complete. Development release
+9e1fe1f0 includes the protective changes and verified pinned images. Continue with
+422 under the current human queue order; browser/guidance work was not included.

@@ -1917,3 +1917,31 @@ fixtures own exact database rows, archive objects, holds, alarms and compute cle
 REST and modern/legacy MCP regressions check the shared inspect-first errors and
 private-evidence exclusion. This is local evidence; Task 416 owns deployed source
 to release acceptance and historical read-only inspection.
+
+Task416 extends the same joined native checkpoint file with selectable completion
+request loss, committed reply loss and expiry refusal around the actual coordinator
+RPC. Source-only A/B/C and the paired Working-D1 refusal use real native source,
+DirectoryBackup/R2 and PostgreSQL. A blocked path leaves newer B intact and
+creates no old-source save/release; clean B recovery and old-intent replay retain
+saved C. Test-only operator observation reads the fenced owned instance directly
+without clearing admission or changing source. The fixture and private source
+fault Worker are included in Platform typechecking.
+
+Hosted source-integrity acceptance uses the existing private loopback R2/operator
+and release fixtures. Exact archive copies are byte-bounded and inspected outside
+Project compute. A disposable, receipt-owned Worker exposes only a private named
+Service Binding, bound to one test-owned Project and the existing coordinator/native
+namespaces; HTTP and workers.dev ingress stay disabled. It imports production lease
+and receiver adapters and drops completion requests/replies at that RPC boundary.
+It adds no deployed Platform hook, public debug endpoint or customer Project access.
+Hosted claims require actual matching rollout, selected execution and exact cleanup;
+local fixture passes and historical archive reads do not establish that gate.
+
+The retained native automatic-retirement/fallback fixtures explicitly initialize
+trusted new-Project continuity before their seeded preparation. Verified retirement
+still proves transparent exact source/optional-D1 recovery. Uncovered fallback loss
+proves non-waking refusal and an unchanged saved pair. The existing native
+`development-db` fixture separately owns selected provider restoration and exact
+file/SQL fidelity proof, without clearing ordinary admission.
+These tests keep their original cases and clocks and run in the existing native DB
+lane, with Worker typechecking and exact archive/compute/database teardown.

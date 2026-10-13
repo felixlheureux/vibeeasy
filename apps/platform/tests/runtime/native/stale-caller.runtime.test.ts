@@ -4,7 +4,7 @@ import {
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
-import { env } from "cloudflare:workers";
+import { env as bindings } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
@@ -46,10 +46,11 @@ import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
 import {
   PREPARED_STATE_SCHEMA_VERSION,
   RUNTIME_COMPATIBILITY_VERSION,
-  WorkspaceManager,
 } from "../../../src/sandbox/workspace.js";
+import type {} from "../native-test-config.js";
 import { nativePhase } from "./phase-fixture.js";
 
+const env = bindings as Env;
 const encoder = new TextEncoder();
 const barrier = () => {
   let open!: () => void;
@@ -458,7 +459,7 @@ it.each([
   { mode: "retirement", databaseEnabled: false, databaseUsed: false },
   { mode: "retirement", databaseEnabled: true, databaseUsed: false },
 ] as const)(
-  "physically recovers automatic source after $mode (enabled=$databaseEnabled, used=$databaseUsed) through the production path",
+  "verifies automatic source and recovery admission after $mode (enabled=$databaseEnabled, used=$databaseUsed) through the production path",
   async ({ mode, databaseEnabled, databaseUsed }) => {
     const db = createDb(inject("databaseUrl"));
     const id = newUuidV7(),
@@ -473,6 +474,7 @@ it.each([
       await db.insert(schema.projects).values({
         templateVersionId: BASIC_VERSION_ID,
         databaseEnabled,
+        sourceContinuityBootstrap: true,
         id,
         workspaceId,
         name: "Native checkpoint",
@@ -480,6 +482,9 @@ it.each([
       });
       await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
         const sandbox = getProjectSandbox(env, id);
+        // This fixture creates a new owned Project, not an unverified legacy
+        // checkout. Admit its provenance before seeding actual Git/files/D1.
+        await sandbox.admitSourceContinuity(true, null, deadline.deadlineMs);
         await sandbox.mkdir("/workspace/project", deadline.deadlineMs);
         for (const [name, content] of Object.entries(
           inject("testApplication"),
@@ -563,7 +568,7 @@ export default app;
           ]);
         }
         await sandbox.writeFile(
-          WorkspaceManager.preparedMarker,
+          "/workspace/.vibeeasy-prepared.json",
           encoder.encode(
             JSON.stringify({
               runtime_generation: await sandbox.inspectGeneration(
@@ -582,6 +587,7 @@ export default app;
         await startDevServer(sandbox, {
           timeoutMs: deadline.remainingMs(60_000),
         });
+        await sandbox.establishSourceContinuity(deadline.deadlineMs);
       });
       const service = new AdmittedIdeOperations(
         db,
@@ -999,17 +1005,46 @@ export default app;
             ).json(),
           ).toMatchObject({ status: "ok", count: databaseUsed ? 2 : 0 });
         });
-      await recover();
-      if (mode === "fallback")
-        await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
-          expect(
-            await getProjectSandbox(env, id).readSource(
-              "/workspace/project/uncheckpointed.txt",
-              100,
-              Date.now() + 10_000,
-            ),
-          ).toBeNull();
+      if (mode === "fallback") {
+        await expect(recover()).rejects.toMatchObject({
+          code: "workspace.outcome_unknown",
+          definition: { retry: "inspect_first" },
         });
+        expect(await raw(id).inspectCompute()).toEqual({ status: "cold" });
+        await runInDurableObject(raw(id), async (_instance, state) => {
+          expect(await state.storage.get("source-continuity")).toMatchObject({
+            risk: true,
+            coverage: { checkpointId: latest.id },
+          });
+        });
+        expect(
+          (await new DevelopmentCheckpointLedger(db).currentForHydration(id))
+            ?.id,
+        ).toBe(latest.id);
+        // An ordinary manual save must also refuse without waking compute or
+        // creating a new pair. Selected operator restoration has its own native
+        // development-db fixture; it cannot stand in for automatic recovery here.
+        await expect(
+          replay.checkpoint({
+            projectId: id,
+            intentId: newUuidV7(),
+            reason: "manual",
+          }),
+        ).rejects.toMatchObject({
+          code: "workspace.source_continuity_unknown",
+        });
+        expect(await raw(id).inspectCompute()).toEqual({ status: "cold" });
+        expect(
+          (await new DevelopmentCheckpointLedger(db).currentForHydration(id))
+            ?.id,
+        ).toBe(latest.id);
+        expect(
+          await db
+            .select()
+            .from(schema.developmentCheckpoints)
+            .where(eq(schema.developmentCheckpoints.projectId, id)),
+        ).toHaveLength(2);
+      } else await recover();
     } finally {
       await runInDurableObject(
         env.PROJECT_MAINTENANCE.getByName(id),

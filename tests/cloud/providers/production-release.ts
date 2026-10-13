@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getEnvironmentConfig } from "@vibeeasy/config";
@@ -520,5 +520,31 @@ export class ProductionReleaseFixture {
 
   async close(): Promise<void> {
     await this.db.$client.end();
+  }
+
+  /** Explicit acceptance cleanup only, after provider/Project teardown succeeded. */
+  async discardReceipt(): Promise<void> {
+    if (!this.directory) return;
+    if (
+      this.workerAttempted &&
+      (await this.request(`/workers/scripts/${this.workerName}/settings`))
+    )
+      throw new Error("CLEANUP: control still exists; receipt retained");
+    const inspection = createDb({
+      HYPERDRIVE: { connectionString: this.config.databaseUrl },
+    });
+    try {
+      for (const id of this.ownedProjects)
+        if (
+          await inspection.query.projects.findFirst({
+            where: eq(schema.projects.id, id),
+          })
+        )
+          throw new Error("CLEANUP: Project still exists; receipt retained");
+    } finally {
+      await inspection.$client.end();
+    }
+    await rm(this.directory, { recursive: true, force: true });
+    this.directory = "";
   }
 }

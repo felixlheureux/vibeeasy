@@ -130,3 +130,13 @@ attributed operator decision remains necessary. For
 `workspace.checkpoint_completion_unknown`, the checkpoint is already durable;
 coverage/retirement/coordination uncertainty does not undo the saved pair or release
 intent. Inspect exact persisted truth without replaying the save.
+
+To reconstruct source-to-release lineage, read the Project's checkpoint sequence,
+exact source-backup identity/Git SHA/archive digest and each deployment's selected
+checkpoint plus immutable artifact provenance. Verify retained R2 copies against
+their digests outside Project compute, then compare the relevant file blobs and
+compiled payload bytes. Different archive/artifact identities can contain identical
+source/application bytes; a successful release does not establish feature content.
+Retained copies identify export/recovery candidates, never permission to replace
+current Working source or pointers. Absent historical working/runtime evidence
+leaves loss timing and causality unknown.

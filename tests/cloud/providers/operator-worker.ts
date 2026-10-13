@@ -11,6 +11,11 @@ interface PlatformOperations {
 }
 
 interface Env {
+  SOURCE_CONTROL?: {
+    writeB(mode: "reply_lost" | "request_lost"): Promise<unknown>;
+    inspect(): Promise<unknown>;
+    stale(owner: { token: string; epoch: number }): Promise<unknown>;
+  };
   PLATFORM_OPERATIONS: PlatformOperations;
   MAINTENANCE?: {
     checkpoint(projectId: string, intentId: string): Promise<unknown>;
@@ -38,6 +43,71 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ status: "ok" });
+    }
+    if (request.method === "POST" && url.pathname === "/source-control") {
+      const input = (await request.json()) as {
+        action?: string;
+        argument?: unknown;
+      };
+      if (!env.SOURCE_CONTROL) return new Response(null, { status: 503 });
+      if (input.action === "inspect")
+        return Response.json(await env.SOURCE_CONTROL.inspect());
+      if (
+        input.action === "writeB" &&
+        ["reply_lost", "request_lost"].includes(String(input.argument))
+      )
+        return Response.json(
+          await env.SOURCE_CONTROL.writeB(
+            input.argument as "reply_lost" | "request_lost",
+          ),
+        );
+      if (
+        input.action === "stale" &&
+        input.argument &&
+        typeof input.argument === "object"
+      ) {
+        const owner = input.argument as { token?: unknown; epoch?: unknown };
+        if (
+          typeof owner.token === "string" &&
+          /^[a-f0-9-]{36}$/.test(owner.token) &&
+          typeof owner.epoch === "number" &&
+          Number.isSafeInteger(owner.epoch) &&
+          owner.epoch > 0
+        )
+          return Response.json(
+            await env.SOURCE_CONTROL.stale({
+              token: owner.token,
+              epoch: owner.epoch,
+            }),
+          );
+      }
+      return new Response(null, { status: 400 });
+    }
+    if (request.method === "POST" && url.pathname === "/copy-build") {
+      const input = (await request.json()) as { key?: unknown };
+      if (
+        !env.ARTIFACTS ||
+        typeof input.key !== "string" ||
+        !/^deployment-build\/v1\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.json$/.test(
+          input.key,
+        )
+      )
+        return new Response(null, { status: 400 });
+      const object = await env.ARTIFACTS.get(input.key);
+      if (!object) return new Response(null, { status: 404 });
+      if (
+        object.size >
+        DEFAULT_QUOTA_POLICY.deployments.maxBuildArtifactBytes * 2
+      ) {
+        await object.body.cancel();
+        return new Response(null, { status: 413 });
+      }
+      return new Response(object.body, {
+        headers: {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+        },
+      });
     }
     if (
       request.method === "POST" &&
@@ -103,7 +173,9 @@ export default {
     }
     if (
       request.method === "POST" &&
-      ["/inspect-source", "/delete-source"].includes(url.pathname)
+      ["/inspect-source", "/copy-source", "/delete-source"].includes(
+        url.pathname,
+      )
     ) {
       const input = (await request.json().catch(() => null)) as {
         project_id?: unknown;
@@ -113,7 +185,7 @@ export default {
       // Object names alone do not prove ownership. The caller supplies exact keys
       // from PostgreSQL records for its owned Project; no bucket scan is allowed.
       const keys =
-        url.pathname === "/inspect-source" ? [input?.key] : input?.keys;
+        url.pathname !== "/delete-source" ? [input?.key] : input?.keys;
       if (
         typeof input?.project_id !== "string" ||
         !canonicalInternalProjectId.test(input.project_id) ||
@@ -132,6 +204,22 @@ export default {
         const object = await env.SOURCE_BACKUPS.head(keys[0] as string);
         if (!object) return new Response("Source absent", { status: 404 });
         return Response.json({ sizeBytes: object.size });
+      }
+      if (url.pathname === "/copy-source") {
+        const object = await env.SOURCE_BACKUPS.get(keys[0] as string);
+        if (!object) return new Response(null, { status: 404 });
+        if (
+          object.size > DEFAULT_QUOTA_POLICY.workspace.maxSourceArchiveBytes
+        ) {
+          await object.body.cancel();
+          return new Response(null, { status: 413 });
+        }
+        return new Response(object.body, {
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "Cache-Control": "no-store",
+          },
+        });
       }
       await env.SOURCE_BACKUPS.delete(keys as string[]);
       for (const key of keys as string[])
