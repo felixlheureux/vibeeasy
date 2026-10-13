@@ -37,9 +37,6 @@ describe("typed policy ownership", () => {
   });
   it("keeps original resource and runtime defaults under separate owners", () => {
     expect(DEFAULT_QUOTA_POLICY.projects.maxProjectsPerWorkspace).toBe(5);
-    expect(DEFAULT_QUOTA_POLICY.browser).toEqual({
-      maxActiveSessionsPerUser: 2,
-    });
     expect(DEFAULT_QUOTA_POLICY.workspace).toEqual({
       maxSourceArchiveBytes: 16_777_216,
       maxExpandedSourceArchiveBytes: 33_554_432,
@@ -52,19 +49,6 @@ describe("typed policy ownership", () => {
       maxPreviewFrameBytes: 1_048_576,
     });
     expect(DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes).toBe(10_485_760);
-    expect(DEFAULT_RUNTIME_CONFIG.browser).toEqual({
-      sessionIdleTimeoutMs: 60_000,
-      maxSessionDurationMs: 600_000,
-      pageLoadTimeoutMs: 50_000,
-      actionTimeoutMs: 40_000,
-      screenshotTimeoutMs: 40_000,
-      observerAttachmentTimeoutMs: 630_000,
-    });
-    expect(DEFAULT_QUOTA_POLICY.observation).toMatchObject({
-      maxBrowserScreenshotBytes: 2_097_152,
-      maxBrowserRetainedEvents: 64,
-      maxBrowserScannedElements: 300,
-    });
     expect(DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs).toBe(
       630_000,
     );
@@ -121,16 +105,6 @@ describe("typed policy ownership", () => {
       }),
     ).toThrow();
     expect(() =>
-      resolveRuntimeConfig({ browser: { sessionIdleTimeoutMs: 700_000 } }),
-    ).toThrow(/cannot exceed/);
-    expect(() =>
-      resolveRuntimeConfig({ browser: { sessionIdleTimeoutMs: 1_200_001 } }),
-    ).toThrow();
-    expect(
-      resolveRuntimeConfig({ browser: { actionTimeoutMs: 5_000 } }).browser
-        .actionTimeoutMs,
-    ).toBe(5_000);
-    expect(() =>
       resolveRuntimeConfig({ operations: { minOperationHeadroomMs: 210_000 } }),
     ).toThrow(/strictly less/);
     expect(() =>
@@ -180,7 +154,7 @@ describe("typed policy ownership", () => {
       resolvePolicyFromEnv({
         VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT: "2",
       }),
-    ).toThrow(/one browser session per Project is fixed/);
+    ).toThrow(/Browser Run controls are retired/);
   });
 });
 
@@ -211,4 +185,13 @@ it("rejects retired deployment controls and invalid admission retry budgets", ()
   expect(() =>
     resolveRuntimeConfig({ deployments: { admissionRetryDelayMs: 0 } }),
   ).toThrow();
+});
+
+it.each([
+  "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
+  "VIBEEASY_QUOTA_BROWSER_SESSION_IDLE_TIMEOUT_MS",
+  "VIBEEASY_QUOTA_BROWSER_MAX_SESSION_DURATION_MS",
+])("rejects retired browser override %s", (key) => {
+  expect(() => resolvePolicyFromEnv({ [key]: "1" })).toThrow(/Obsolete/);
+  expect(CONFIG_BY_KEY.has(key)).toBe(false);
 });

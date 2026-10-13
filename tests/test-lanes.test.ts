@@ -79,7 +79,10 @@ describe("test resource lane ownership", () => {
       "integration-setup.ts",
     );
     expect(select("apps/platform", platformUnit)).toContain(
-      "src/browser/cloudflare-runtime-acquisition.test.ts",
+      "src/ide/lease-admission.test.ts",
+    );
+    expect(select("apps/platform", platformWorker)).toContain(
+      "tests/runtime/retired-browser.runtime.test.ts",
     );
     expect(select("apps/platform", platformWorkerCli)).toEqual([
       "tests/runtime-node/admission-cancellation.runtime.test.ts",

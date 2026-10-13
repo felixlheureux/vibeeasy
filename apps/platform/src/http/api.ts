@@ -2,21 +2,13 @@ import { CONTROL_PLANE_CONTRACT_VERSION, newId } from "@vibeeasy/contracts";
 import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
-import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
-import { createBrowserHttp } from "../browser/http.js";
-import { createBrowserQuota } from "../browser/quota.js";
-import { BrowserService } from "../browser/service.js";
 import { createDatabaseScope } from "../database-scope.js";
 import { createDeploymentsHttp } from "../deployments/http.js";
-import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { enrichError, restError, VibeEasyError } from "../errors.js";
 import { createIdeHttp } from "../ide/http.js";
-import { createPreviewAccessVerifier } from "../ide/preview-token.js";
 import { handleMcp } from "../mcp/resource-server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
-import { createScopedProjects } from "../projects/scoped-service.js";
 import { createHeadlessIdeService } from "../sandbox/ide-service.js";
 import { type AppBindings, withActorIdentity } from "./context.js";
 import { createControlPanelAccount } from "./control-panel-account.js";
@@ -136,51 +128,6 @@ export function createApiApp() {
           actor,
         ),
       ),
-    ),
-  );
-  api.route(
-    "/v1/projects",
-    createBrowserHttp((c, action) =>
-      withActorIdentity(c, (actor) => {
-        const withDatabase = createDatabaseScope(c.env);
-        const projects = createScopedProjects(
-          withDatabase,
-          getQuotaPolicy(c.env).projects,
-        );
-        const previewBaseHost = c.env.PREVIEW_BASE_HOST ?? "";
-        const ide = createHeadlessIdeService(
-          c.env,
-          withDatabase,
-          c.get("telemetry"),
-          c.req.raw.signal,
-          (pending) => c.executionCtx.waitUntil(pending),
-        );
-        return action(
-          new BrowserService(
-            projects,
-            ide,
-            new CloudflareBrowserRuntime(
-              c.env.BROWSER,
-              getRuntimeConfig(c.env).browser,
-              getQuotaPolicy(c.env).observation,
-              createPreviewAccessVerifier(c.env.SANDBOX_ACCESS_SECRET),
-              c.get("telemetry"),
-            ),
-            createBrowserSessionCoordinator(
-              c.env.PROJECT_COORDINATOR,
-              getRuntimeConfig(c.env).coordinator,
-              c.req.raw.signal,
-              (pending) => c.executionCtx.waitUntil(pending),
-            ),
-            previewBaseHost,
-            getQuotaPolicy(c.env).observation,
-            createBrowserQuota(c.env.BROWSER_QUOTA, getRuntimeConfig(c.env)),
-            getQuotaPolicy(c.env).browser,
-            c.env.PREVIEW_HOST_PREFIX,
-          ),
-          actor,
-        );
-      }),
     ),
   );
 

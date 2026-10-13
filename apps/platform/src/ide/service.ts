@@ -111,16 +111,6 @@ export class HeadlessIdeService {
     );
   }
 
-  /** Private BrowserService startup path, with the same authoritative admission. */
-  ensureForBrowser(
-    ...args: Parameters<AdmittedIdeOperations["ensureForBrowser"]>
-  ) {
-    args[0] = { userId: args[0].userId };
-    return this.admitted(args[0], args[1], (operations) =>
-      operations.ensureForBrowser(...args),
-    );
-  }
-
   checkpoint(...args: Parameters<AdmittedIdeOperations["checkpoint"]>) {
     args[0] = { userId: args[0].userId };
     return this.admitted(args[0], args[1], (operations) =>

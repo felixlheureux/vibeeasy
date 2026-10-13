@@ -18,6 +18,12 @@ describe("native ProjectSandbox Wrangler projection", () => {
     const base = JSON.parse(
       readFileSync(resolve(platform, "wrangler.jsonc"), "utf8"),
     );
+    expect(base).not.toHaveProperty("browser");
+    expect(
+      base.durable_objects.bindings.map(
+        (binding: { name: string }) => binding.name,
+      ),
+    ).not.toContain("BROWSER_QUOTA");
     expect(base.workflows).toEqual([
       deploymentWorkflowConfig(getEnvironmentConfig("local")),
     ]);
@@ -39,6 +45,7 @@ describe("native ProjectSandbox Wrangler projection", () => {
       { tag: "v7", new_sqlite_classes: ["ProjectMaintenance"] },
       { tag: "v8", new_sqlite_classes: ["ProductionMigrationRunner"] },
       { tag: "v9", new_sqlite_classes: ["DeploymentBuildRunner"] },
+      { tag: "v10", deleted_classes: ["BrowserQuotaLedger"] },
     ]);
     const outputs = [
       "wrangler.types.jsonc",
@@ -79,6 +86,13 @@ describe("native ProjectSandbox Wrangler projection", () => {
             "utf8",
           ),
         );
+        expect(generated).not.toHaveProperty("browser");
+        expect(
+          generated.durable_objects.bindings.map(
+            (binding: { name: string }) => binding.name,
+          ),
+        ).not.toContain("BROWSER_QUOTA");
+        expect(generated.migrations).toEqual(base.migrations);
         expect(generated.containers).toEqual([
           projectSandboxContainerConfig(
             getEnvironmentConfig(mode === "deploy" ? "development" : "local"),

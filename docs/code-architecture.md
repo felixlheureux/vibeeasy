@@ -129,7 +129,7 @@ Public resources contain only deliberately exposed contract fields.
 
 This separation is the provider/internal-data leak firewall.
 
-Diagnostic context follows the same boundary: provider adapters attach small operational fields and preserve the original error as `cause` when applying a semantic wrapper. Browser Run errors are a narrow exception because messages can contain page text or input values; that adapter retains a safe provider type, category, and stack frames. The canonical error catalog declares whether each code requires, permits, or forbids a cause. `VibeEasyError` enforces that policy at compile time and at runtime. The response boundary captures the exception before public error normalization. The private log keeps a redacted native Error and cause chain; it never spreads arbitrary provider objects or credentials. Capture IDs are cached only after the diagnostic occurrence is accepted for emission.
+Diagnostic context follows the same boundary: provider adapters attach small operational fields and preserve the original error as `cause` when applying a semantic wrapper. The canonical error catalog declares whether each code requires, permits, or forbids a cause. `VibeEasyError` enforces that policy at compile time and at runtime. The response boundary captures the exception before public error normalization. The private log keeps a redacted native Error and cause chain; it never spreads arbitrary provider objects or credentials. Capture IDs are cached only after the diagnostic occurrence is accepted for emission.
 
 ## 4. Principal is neutral cross-cutting context
 
@@ -159,7 +159,6 @@ CodeIntelligenceRuntime
 ProjectCoordinator capability
 WorkspaceSourceRuntime
 PreviewUrlIssuer
-BrowserRuntime
 DeploymentPhase
 DeploymentPhaseContext
 ```
@@ -168,32 +167,15 @@ Composition/provider code may consume `Env` to construct those capabilities.
 
 The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It exposes bounded semantic operations such as outline and diagnostics, never raw LSP methods or process handles. The Sandbox adapter owns the pinned language-server bridge, Project-local TypeScript selection, process-generation checks, shared generation synchronization, and provider-result normalization. The Project coordinator owns the monotonic source generation under its mutation lease; the service holds one lease across preparation, provider work and the final generation recheck and passes it through the narrow runtime port. REST and MCP call the same authorized IDE service operation.
 
-MCP composes only Projects, IDE and deployments; native browser verification uses
-IDE exec/image contracts. Browser MCP-only glue is removed. The temporarily retained
-REST/internal `browser/` domain's `BrowserService` owns one logical session per authorized Project. It uses
-the ProjectCoordinator lease for open/close and stores the short-lived provider
-session coordinate in ProjectCoordinator storage with a generation. The
-Cloudflare Browser Run adapter owns Playwright and provider session APIs.
-Provider coordinates never enter retained REST results, PostgreSQL, or telemetry.
-Browser Run sessions may expire during inactivity; its retained REST opening path checks
-provider liveness and replaces an expired session.
-The IDE exposes a separate server-internal `ensureForBrowser` result containing readiness and a signed navigation capability, through the same Project admission/startup path as public ensure. Public ensure returns only the canonical readiness projection. Browser observations and interaction outcomes omit navigation URLs; service and retained REST serializers parse the safe result schemas so private fields cannot bypass projection. Unknown legacy navigation fields are stripped from these parsed outputs; application-authored source/DOM/log text remains untrusted data and is not globally scrubbed.
-The browser service also claims a user-scoped browser slot in a SQLite-backed
-Durable Object before provider acquisition. The ledger serializes claims across
-Projects, records the provider session after acquisition, and releases only the
-matching generation after close. At capacity, known sessions are checked for
-expiry; uncertain liveness fails closed. A pending claim abandoned before its
-provider acquisition starts is retained for the configured operation budget plus
-Browser Run inactivity window. Once acquisition begins, an unpublished claim
-cannot be reclaimed by age because its provider outcome may be unknown. An
-uncertain acquire rejection retains capacity; a definite rate-limit rejection
-releases its claim. This private SQLite state is ephemeral distributed coordination, not a second
-VibeEasy business database; PostgreSQL remains authoritative for durable
-Project and deployment state.
-Browser verification errors use the canonical catalog independently of HTTP preview availability; see [browser semantics](agent-interface.md#17-project-previewbrowser-semantics). BrowserService and CloudflareBrowserRuntime preserve quota/session ownership and private safe causes while retained REST shares the public classification. No provider failure changes workspace preview availability.
-
-ProjectCoordinator also owns the connected observer for that session. The runtime prepares the single owned target, awaits generation-checked observer attachment before bootstrap navigation, then detaches only its navigation connection. The observer keeps the same listeners/event ring through inspection. Opening records are unavailable for inspection/actions; readiness requires actual page/access validation. Observer replacement and failure cleanup check attachment identity so stale completion cannot detach a successor. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
-Browser interaction uses the same authorized Project lease, so open, close, and actions serialize. The Cloudflare runtime owns semantic Playwright locators and the preview-origin request/new-page policy; the service returns only compact product outcomes and canonical errors.
+REST and MCP compose Projects, IDE and deployments. Native browser verification
+uses the existing IDE exec/image contracts; there is no remote browser domain,
+provider binding or navigation capability in agent results. Workspace ensure keeps
+its readiness projection and internal signed readiness probe; human preview URL
+issuance remains an independently authorized IDE operation. ProjectCoordinator
+owns source/semantic leases and generation, without browser acquisition or observers.
+Historical browser ownership evidence is never erased by coordinator startup.
+Retirement follows the [development drain](local-development.md#browser-run-retirement-and-development-drain)
+before the separate quota namespace deletion migration.
 
 Production database binding capabilities stay in the deployment domain. They use internal Project/deployment/checkpoint identity and provider-neutral resource references, never Cloudflare binding payloads or public DTOs. Issuance is read-only against exact PostgreSQL migration provenance. Only the WfP adapter encodes and verifies `type: d1`, `name: DB`, `database_id` and explicit binding replacement. Development-domain imports of provisioning and binding capabilities are rejected by the architecture checker.
 
@@ -430,7 +412,7 @@ fresh authorized row performs no history write. Public resource mapping converts
 legacy null to `unknown`; canonical parsing converts an omitted field from an older
 server to `unknown`. Neither timestamps nor runtime state may fill missing history.
 
-Workspace and browser coordinators reuse one private Project admission helper. Composition supplies incoming `Request.signal` and a narrow cleanup-retention callback backed by the actual execution context's `waitUntil`; application services do not receive the execution context. The helper owns one ticket/queue epoch and immutable deadline, retains only bounded cancellation cleanup, and detaches request cancellation at lease grant. ProjectCoordinator storage transactions own cancellation/acquisition ordering; polling and public retry advice cannot revoke an admitted operation.
+Workspace clients use one private Project admission helper. Composition supplies incoming `Request.signal` and a narrow cleanup-retention callback backed by the actual execution context's `waitUntil`; application services do not receive the execution context. The helper owns one ticket/queue epoch and immutable deadline, retains only bounded cancellation cleanup, and detaches request cancellation at lease grant. ProjectCoordinator storage transactions own cancellation/acquisition ordering; polling and public retry advice cannot revoke an admitted operation.
 
 The Project source root is `/workspace/project` through `PROJECT_DIR`.
 
@@ -653,5 +635,5 @@ fingerprint validation. Generation checks reject replacement during the read.
 The Sandbox adapter validates complete PNG/JPEG bytes and dimensions using exact
 pinned decoders, with independent decompression/allocation guards. Adapters
 reuse shared contracts and the MCP image renderer; only safe metadata enters
-structured output. No BrowserService acquisition, arbitrary filesystem root,
+structured output. No remote browser acquisition, arbitrary filesystem root,
 URL fetch, capture or durable artifact path is introduced.

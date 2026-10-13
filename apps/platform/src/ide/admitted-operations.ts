@@ -294,15 +294,6 @@ export class AdmittedIdeOperations {
   }
 
   async ensure(principal: Principal, projectPublicId: string) {
-    const { readiness } = await this.ensureForBrowser(
-      principal,
-      projectPublicId,
-    );
-    return readiness;
-  }
-
-  /** Server-internal navigation capability; never a public workspace result. */
-  async ensureForBrowser(principal: Principal, projectPublicId: string) {
     const { projectId, workspaceId, source } = await this.authorizedWorkspace(
       principal,
       projectPublicId,
@@ -356,14 +347,11 @@ export class AdmittedIdeOperations {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
     await this.projects.touchActivity(projectId, new Date());
-    return {
-      readiness: WorkspaceEnsureResultSchema.parse(
-        await observeDevelopmentReadiness(state, () =>
-          this.previewReadiness?.observe(previewUrl),
-        ),
+    return WorkspaceEnsureResultSchema.parse(
+      await observeDevelopmentReadiness(state, () =>
+        this.previewReadiness?.observe(previewUrl),
       ),
-      previewUrl,
-    };
+    );
   }
 
   async checkpoint(

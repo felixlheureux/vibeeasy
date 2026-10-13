@@ -8,9 +8,6 @@
     "enable_request_signal",
     "durable_object_io_tasks_prevent_eviction"
   ],
-  "browser": {
-    "binding": "BROWSER"
-  },
   "workflows": [
     {
       "binding": "DEPLOYMENT_WORKFLOW",
@@ -26,10 +23,16 @@
     }
   ],
   "dispatch_namespaces": [
-    { "binding": "DISPATCHER", "namespace": "vibeeasy-local" }
+    {
+      "binding": "DISPATCHER",
+      "namespace": "vibeeasy-local"
+    }
   ],
   "kv_namespaces": [
-    { "binding": "PRODUCTION_ROUTES", "id": "00000000000000000000000000000000" }
+    {
+      "binding": "PRODUCTION_ROUTES",
+      "id": "00000000000000000000000000000000"
+    }
   ],
   "r2_buckets": [
     {
@@ -121,10 +124,6 @@
         "class_name": "ProjectMaintenance"
       },
       {
-        "name": "BROWSER_QUOTA",
-        "class_name": "BrowserQuotaLedger"
-      },
-      {
         "name": "PRODUCTION_MIGRATION_RUNNER",
         "class_name": "ProductionMigrationRunner"
       },
@@ -175,6 +174,10 @@
     {
       "tag": "v9",
       "new_sqlite_classes": ["DeploymentBuildRunner"]
+    },
+    {
+      "tag": "v10",
+      "deleted_classes": ["BrowserQuotaLedger"]
     }
   ]
 }

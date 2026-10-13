@@ -12,11 +12,11 @@ import {
 } from "./errors.js";
 
 describe("error adapters", () => {
-  it.each(["browser.unavailable", "browser.session_not_found"] as const)(
+  it.each(["workspace.unavailable", "preview.not_found"] as const)(
     "shares safe %s semantics across REST, MCP and foreign coded errors",
     async (code) => {
       const error =
-        code === "browser.unavailable"
+        code === "workspace.unavailable"
           ? new VibeEasyError(code, {
               cause: new Error(
                 "private-provider-id https://preview.internal/s/private-cookie",
@@ -24,14 +24,14 @@ describe("error adapters", () => {
               diagnostic: { phase: "connect" },
             })
           : new VibeEasyError(code);
-      const response = restError(error, "err_browser");
+      const response = restError(error, "err_workspace");
       expect(response.headers.get("Content-Type")).toBe(
         "application/problem+json",
       );
       const rest = ProblemDetailsSchema.parse(await response.json());
       const mcp = PublicErrorSchema.parse(
         JSON.parse(
-          mcpToolError(error, "err_browser").content[0]?.text ?? "null",
+          mcpToolError(error, "err_workspace").content[0]?.text ?? "null",
         ),
       );
       const { type, status, ...restPublic } = rest;

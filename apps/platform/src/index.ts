@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { BrowserQuotaLedger } from "./browser/quota.js";
 import type { Env } from "./env.js";
 import { restError } from "./errors.js";
 import { createApiApp } from "./http/api.js";
@@ -16,12 +15,7 @@ export { ProductionMigrationRunner } from "./sandbox/production-migration-runner
 export { ProjectMaintenance } from "./sandbox/project-maintenance.js";
 export { DirectoryBackupGateway } from "./sandbox/source-backups.js";
 
-export {
-  BrowserQuotaLedger,
-  ProjectCoordinator,
-  ProjectSandbox,
-  WorkspaceOperations,
-};
+export { ProjectCoordinator, ProjectSandbox, WorkspaceOperations };
 
 const api = createApiApp();
 const preview = createPreviewApp();

@@ -2,7 +2,6 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
-import { BrowserObserver } from "../../src/browser/observer.js";
 import { withProjectLease } from "../../src/ide/coordinator-client.js";
 import {
   SOURCE_CONTINUITY_KEY,
@@ -221,138 +220,6 @@ describe("ProjectCoordinator binding", () => {
     expect(await reloaded.sourceGeneration(next.token)).toBe(1);
     expect(await reloaded.advanceSourceGeneration(next.token)).toBe(2);
     await reloaded.release(next.token);
-  });
-
-  it("fences browser session publication and clears only the matching generation", async () => {
-    const stub = coordinator(ticket());
-    const first = await stub.acquire(
-      ticket(),
-      0,
-      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
-    );
-    if (first.status !== "acquired") throw new Error("lease missing");
-    const old = {
-      sessionId: "provider-old",
-      origin: "https://preview.example",
-      generation: ticket(),
-    };
-    expect(await stub.putBrowserSession(first.token, old)).toBe(true);
-    expect(await stub.getBrowserSession(first.token)).toEqual(old);
-    await stub.release(first.token);
-    expect(await stub.putBrowserSession(first.token, old)).toBe(false);
-
-    const next = await stub.acquire(
-      ticket(),
-      0,
-      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
-    );
-    if (next.status !== "acquired") throw new Error("next lease missing");
-    const replacement = {
-      ...old,
-      sessionId: "provider-new",
-      generation: ticket(),
-    };
-    expect(await stub.putBrowserSession(next.token, replacement)).toBe(true);
-    expect(await stub.clearBrowserSession(next.token, old.generation)).toBe(
-      true,
-    );
-    expect(await stub.getBrowserSession(next.token)).toEqual(replacement);
-    expect(
-      await stub.clearBrowserSession(next.token, replacement.generation),
-    ).toBe(true);
-    expect(await stub.getBrowserSession(next.token)).toBeNull();
-    await stub.release(next.token);
-  });
-
-  it("keeps opening records uninspectable and fences stale observer completion/cleanup", async () => {
-    const stub = coordinator(ticket());
-    await runInDurableObject(stub, async (instance) => {
-      const lease = await instance.acquire(
-        ticket(),
-        0,
-        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
-      );
-      if (lease.status !== "acquired") throw new Error("lease missing");
-      const old = {
-        sessionId: "old",
-        origin: "https://preview.example",
-        generation: ticket(),
-        readiness: "opening" as const,
-      };
-      let finish = () => {};
-      let entered = () => {};
-      const blocked = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-      const started = new Promise<void>((resolve) => {
-        entered = resolve;
-      });
-      const attach = vi
-        .spyOn(BrowserObserver.prototype, "attach")
-        .mockImplementationOnce(async () => {
-          entered();
-          await blocked;
-          throw new Error("private provider failure");
-        })
-        .mockResolvedValue(undefined);
-      const close = vi
-        .spyOn(BrowserObserver.prototype, "close")
-        .mockResolvedValue(undefined);
-      const active = vi
-        .spyOn(BrowserObserver.prototype, "active", "get")
-        .mockReturnValue(true);
-      try {
-        expect(await instance.putBrowserSession(lease.token, old)).toBe(true);
-        expect(
-          await instance.inspectBrowser(
-            lease.token,
-            old.generation,
-            undefined,
-            20,
-          ),
-        ).toBeNull();
-        expect(attach).not.toHaveBeenCalled();
-        const pending = instance.startBrowserObserver(
-          lease.token,
-          old.generation,
-          true,
-        );
-        await started;
-        const replacement = { ...old, sessionId: "new", generation: ticket() };
-        await instance.putBrowserSession(lease.token, replacement);
-        expect(
-          await instance.startBrowserObserver(
-            lease.token,
-            replacement.generation,
-            true,
-          ),
-        ).toBe(true);
-        finish();
-        expect(await pending).toBe(false);
-        expect(
-          await instance.stopBrowserObserver(lease.token, old.generation),
-        ).toBe(false);
-        expect(
-          await instance.startBrowserObserver(
-            lease.token,
-            replacement.generation,
-          ),
-        ).toBe(true);
-        expect(attach).toHaveBeenCalledTimes(2);
-        expect(
-          close.mock.instances.some(
-            (closed) => closed === attach.mock.instances[1],
-          ),
-        ).toBe(false);
-        await instance.clearBrowserSession(lease.token, replacement.generation);
-      } finally {
-        finish();
-        attach.mockRestore();
-        close.mockRestore();
-        active.mockRestore();
-        await instance.release(lease.token);
-      }
-    });
   });
 
   it("serializes concurrent arrivals, preserves FIFO, and rejects invalid releases", async () => {
@@ -1127,5 +994,40 @@ it("does not treat a different D1 pair with equal archive/SHA as the covered cur
         false,
       ),
     ).rejects.toMatchObject({ code: "workspace.source_continuity_unknown" });
+  });
+});
+
+it("retains old browser evidence across source leases and eviction without executable browser methods", async () => {
+  const id = ticket();
+  const stub = coordinator(id);
+  const record = {
+    sessionId: "retired-owned-session",
+    generation: ticket(),
+    origin: "https://preview.example",
+  };
+  await runInDurableObject(stub, async (instance, state) => {
+    await state.storage.put("browser-session", record);
+    for (const method of [
+      "startBrowserObserver",
+      "stopBrowserObserver",
+      "inspectBrowser",
+      "putBrowserSession",
+      "clearBrowserSession",
+      "getBrowserSession",
+    ])
+      expect(Reflect.get(instance, method)).toBeUndefined();
+  });
+  const lease = await stub.acquire(
+    ticket(),
+    0,
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
+  );
+  if (lease.status !== "acquired") throw Error("Missing lease");
+  expect(await stub.advanceSourceGeneration(lease.token)).toBe(1);
+  expect(await stub.release(lease.token, lease.epoch)).toBe(true);
+  await evictDurableObject(stub);
+  await runInDurableObject(coordinator(id), async (_instance, state) => {
+    expect(await state.storage.get("browser-session")).toEqual(record);
+    expect(await state.storage.get("source-generation")).toBe(1);
   });
 });

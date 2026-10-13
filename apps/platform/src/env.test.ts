@@ -29,12 +29,10 @@ describe("getQuotaPolicy", () => {
   it("resolves and parses VIBEEASY_QUOTA_* env string overrides", () => {
     const env = {
       VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE: "8",
-      VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER: "4",
       VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS: "30000",
     } as Env;
     const quotaPolicy = getQuotaPolicy(env);
     expect(quotaPolicy.projects.maxProjectsPerWorkspace).toBe(8);
-    expect(quotaPolicy.browser.maxActiveSessionsPerUser).toBe(4);
     expect(getRuntimeConfig(env).workspace.commandTimeoutMs).toBe(30_000);
   });
 

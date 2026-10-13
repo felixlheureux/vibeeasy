@@ -381,67 +381,6 @@ export const errors = {
     retry: "never",
     reporting: "expected",
   },
-  "browser.unavailable": {
-    cause: "required",
-    title: "Browser verification unavailable",
-    detail:
-      "Browser verification could not complete; this does not establish that the preview is unavailable. Inspect browser and workspace state before retrying. Session acquisition or closure may be unresolved; do not blindly reopen or replay interactions.",
-    status: 503,
-    retry: "inspect_first",
-    reporting: "expected",
-  },
-  "browser.session_not_found": {
-    cause: "forbidden",
-    title: "Browser session not found",
-    detail:
-      "No open browser session is recorded for this Project. Use browser.open before inspecting, interacting or taking a screenshot.",
-    status: 409,
-    retry: "after_user_action",
-    reporting: "expected",
-  },
-  "browser.target_not_found": {
-    cause: "forbidden",
-    title: "Browser target not found",
-    detail:
-      "No element matched the target. Inspect the page before trying again.",
-    status: 409,
-    retry: "inspect_first",
-    reporting: "expected",
-  },
-  "browser.quota_exceeded": {
-    cause: "forbidden",
-    title: "Browser session limit reached",
-    detail:
-      "Close an open browser session before opening another Project browser.",
-    status: 409,
-    retry: "after_user_action",
-    reporting: "expected",
-  },
-  "browser.target_ambiguous": {
-    cause: "forbidden",
-    title: "Browser target ambiguous",
-    detail: "More than one element matched the target. Choose a unique target.",
-    status: 409,
-    retry: "inspect_first",
-    reporting: "expected",
-  },
-  "browser.navigation_blocked": {
-    cause: "forbidden",
-    title: "Browser navigation blocked",
-    detail: "The page attempted to leave the authorized preview origin.",
-    status: 403,
-    retry: "never",
-    reporting: "expected",
-  },
-  "browser.outcome_unknown": {
-    cause: "required",
-    title: "Browser interaction outcome unknown",
-    detail:
-      "The interaction may have changed the page. Inspect it before trying again.",
-    status: 504,
-    retry: "inspect_first",
-    reporting: "expected",
-  },
   "deployment.not_found": {
     cause: "forbidden",
     title: "Deployment not found",

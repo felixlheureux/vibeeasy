@@ -1,6 +1,5 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
 import {
   acquireLease,
   cancelLeaseWaiter,
@@ -89,48 +88,38 @@ describe("bounded Project admission", () => {
       expect(vi.getTimerCount()).toBe(0);
     },
   );
-  it.each(["workspace", "browser"])(
-    "removes an aborted %s waiter and never executes its action",
-    async (kind) => {
-      vi.useFakeTimers();
-      const f = fixture();
-      const controller = new AbortController();
-      const action = vi.fn(async () => "done");
-      const pending =
-        kind === "workspace"
-          ? withProjectLease(
-              f.namespace as never,
-              "project",
-              action,
-              timing,
-              controller.signal,
-            )
-          : createBrowserSessionCoordinator(
-              f.namespace as never,
-              timing,
-              controller.signal,
-            ).withBrowserLease("project", action);
-      const rejected = expect(pending).rejects.toMatchObject({
-        code: "workspace.unavailable",
-      });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(f.state().waiters).toHaveLength(1);
-      controller.abort();
-      await rejected;
-      expect(f.state().waiters).toHaveLength(0);
-      expect(f.stub.cancelWaiter).toHaveBeenCalledExactlyOnceWith(
-        f.stub.acquire.mock.calls[0]?.[0],
-        3,
-        f.stub.acquire.mock.calls[0]?.[2],
-      );
-      await f.stub.release("holder-token");
-      const call = f.stub.acquire.mock.calls[0];
-      if (!call) throw new Error("Missing waiter");
-      expect((await f.stub.acquire(...call)).status).toBe("cancelled");
-      expect(action).not.toHaveBeenCalled();
-      expect(vi.getTimerCount()).toBe(0);
-    },
-  );
+  it("removes an aborted workspace waiter and never executes its action", async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    const controller = new AbortController();
+    const action = vi.fn(async () => "done");
+    const pending = withProjectLease(
+      f.namespace as never,
+      "project",
+      action,
+      timing,
+      controller.signal,
+    );
+    const rejected = expect(pending).rejects.toMatchObject({
+      code: "workspace.unavailable",
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.state().waiters).toHaveLength(1);
+    controller.abort();
+    await rejected;
+    expect(f.state().waiters).toHaveLength(0);
+    expect(f.stub.cancelWaiter).toHaveBeenCalledExactlyOnceWith(
+      f.stub.acquire.mock.calls[0]?.[0],
+      3,
+      f.stub.acquire.mock.calls[0]?.[2],
+    );
+    await f.stub.release("holder-token");
+    const call = f.stub.acquire.mock.calls[0];
+    if (!call) throw new Error("Missing waiter");
+    expect((await f.stub.acquire(...call)).status).toBe("cancelled");
+    expect(action).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("does not contact the coordinator for an already aborted caller", async () => {
     const f = fixture();
     await expect(

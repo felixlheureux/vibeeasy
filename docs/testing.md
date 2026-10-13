@@ -301,7 +301,7 @@ Use the repository's current Auth Worker dev script (currently exposed through r
 
 The launcher prints the dashboard URL at startup and again when ready. Service labels have distinct colors on a real terminal unless `NO_COLOR` is set; stored logs and redirected output remain plain. The independent log viewer also prints the selected mode and dashboard URL.
 
-`dev:local` uses the fixed local `vibeeasy-postgres` URL by default and requires ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. An explicit `DATABASE_URL` must still target that same local database. Prepare migrations explicitly with the commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. Repeat launches check the local database target, listeners and migration journal, ensure the Compose service is healthy, then wait for Auth/Platform/dashboard identity endpoints. The launcher stops only its owned application and DB log-reader processes on Ctrl+C or startup failure; PostgreSQL stays running until `db:stop`. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own Sandbox and Browser Run configuration.
+`dev:local` uses the fixed local `vibeeasy-postgres` URL by default and requires ignored `apps/auth/.dev.vars` / `apps/platform/.dev.vars` with the locally required Worker secrets. An explicit `DATABASE_URL` must still target that same local database. Prepare migrations explicitly with the commands above. Create an admitted local user with the existing `pnpm admission` tooling; startup never creates a user or migrates a database. Repeat launches check the local database target, listeners and migration journal, ensure the Compose service is healthy, then wait for Auth/Platform/dashboard identity endpoints. The launcher stops only its owned application and DB log-reader processes on Ctrl+C or startup failure; PostgreSQL stays running until `db:stop`. An unauthenticated response establishes reachability, not an authorized user session. Provider-backed Project operations still require their own Sandbox configuration.
 
 Launcher output is labelled `[DASH]`, `[API]`, `[AUTH]`, or `[DB]`. `--show api,auth` and `--mute dashboard` filter display only; all launched processes keep running and recording. On a terminal, numbered keys toggle sources, `a` shows all, `m` mutes all, `c` clears the display, `h` shows help, and `q` quits. Redirected output stays plain and needs no keyboard input. Each run stores restricted local files under ignored `.dev-logs/local/` or `.dev-logs/cloud/`; the viewer prints its selected run directory. Files stop recording at 8 MiB per source, lines are capped at 16 KiB, and old completed runs beyond five are rotated. These private developer artifacts may contain third-party process output; review before sharing. `logs db` and `db:logs` use Compose logs, not database files. Cloud mode can view the local dashboard only; use explicit `pnpm diagnose`/Wrangler operator tooling for remote services. Missing DB or application output is reported without starting services.
 
@@ -373,7 +373,6 @@ The authoritative schema and conservative defaults are exported from `@vibeeasy/
 
 ```text
 VIBEEASY_QUOTA_MAX_PROJECTS_PER_WORKSPACE               # default: 5 retained projects per ownership workspace
-VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER     # default: 2 sessions
 VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS               # default: 1; range 1–100 native Workflow executions
 VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
 VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
@@ -417,13 +416,24 @@ Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and 
 
 Preview authorization/routing state itself is Project-scoped.
 
-## Retained Browser Run lifecycle
+## Browser Run retirement and development drain
 
-Agent MCP verification uses local Playwright through exec and bounded image reading.
-The five remote browser tools are retired. `browser/` still owns REST/internal
-session, observer and quota plumbing until Task 433's ownership-safe drain. The migrated
-cloud loop and readiness journey preserve interaction/HMR/failure/recovery/PNG and
-independent external preview checks;434 owns matched hosted execution.
+Agent verification uses native Playwright through exec and bounded image reading.
+The five MCP tools, REST browser endpoints, provider implementation, observer and
+quota binding are removed. Human dashboard preview is independent and retained.
+Applied v1–v9 migrations remain unchanged; v10 deletes only BrowserQuotaLedger.
+That deletion permanently removes its SQLite accounting and must follow the
+[development drain procedure](../tasks/433-browser-run-retirement.md#development-drain-and-rollout-prerequisite).
+Task434 executes the drain and matching rollout; local checks do not settle hosted
+resources or establish provider closure. Unknown acquisition/close state blocks
+namespace deletion. ProjectCoordinator leaves historical browser-session evidence
+untouched; no source, lease, generation or recovery state is reset.
+
+The cloud native loop/readiness selectors retain local interaction/HMR, failure,
+recovery and PNG assertions. Dashboard iframe, OAuth, private-preview, external HMR,
+Working/Live authentication and source/D1/release suites keep their separate host
+Playwright drivers. Old observer/provider/quota unit suites are retired with their
+implementation; source/semantic/coordinator and human preview regressions remain.
 
 The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `prj-<Project payload>.preview.vibeeasy.dev`. Typed `previewDomain`/`previewHostPrefix` project the public preview namespace independently of Sandbox provider URLs. OpenTofu owns exact Auth/API/dashboard Custom Domains, dedicated wildcard DNS/routing and an ACM advanced wildcard certificate. Provision and verify active TLS before routing cutover; broad first-level preview routing and shared-host fallback paths are absent. Provider IDs come from Doppler `platform/dev_ops`.
 
@@ -881,7 +891,7 @@ proof remains an acceptance obligation. First-failure evidence is retained in
 
 ## Layered workspace readiness proof
 
-Contracts preserve legacy consumers and reject contradictory preview status/reason pairs. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Browser service proof rejects known unavailable preview before quota/session acquisition. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
+Contracts preserve legacy consumers and reject contradictory preview status/reason pairs. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Native verification keeps its independent local-origin path; external preview availability does not gate exec. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
 
 After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, independent local verification, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
 
@@ -1679,7 +1689,7 @@ Project admission unit regressions use coordinator clocks both ahead of and behi
 the caller, with delayed epoch lookup. They prove unchanged local expiry, one
 translated durable deadline across polls/cancellation, late-response fencing and
 no action after abandoned admission. Real workerd coordinator tests retain invalid
-deadline rejection and unchanged durable state; hosted Browser Run/HMR/session
+deadline rejection and unchanged durable state; hosted native verification/HMR/authentication
 acceptance remains separate.
 
 
@@ -2018,6 +2028,6 @@ image stops success/checkpoint claims. These synthetic outcomes prove protocol a
 ordering, not actual Chromium or model behavior. Cloud browser-loop/readiness
 consumers now use finite native scripts and images while retaining HMR, application
 failure/recovery and external human preview assertions. Remote persistent observer
-cursor/quota assertions are retired from that agent loop; their provider tests
-remain until Task 433. Task 434 owns execution on matching hosted inputs and supported
+cursor/quota assertions and their obsolete provider tests are retired with that
+implementation. Task434 owns drain and execution on matching hosted inputs and supported
 ChatGPT/Claude image consumption. No hosted pass is inferred from local migration.

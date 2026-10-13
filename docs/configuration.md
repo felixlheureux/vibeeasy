@@ -193,7 +193,6 @@ Preferred:
 ```text
 QuotaPolicy
 ProjectQuota
-BrowserQuota
 DeploymentQuota
 WorkspaceQuota
 ObservationQuota
@@ -229,9 +228,6 @@ Runtime tuning belongs in one typed object instead of repeated literals across a
 Typical examples:
 
 ```text
-browser keep-alive / idle / maximum session duration
-browser page-load/action/screenshot timeouts
-browser observer duration
 workspace command/install/Git/dev-server timeouts
 operation deadline/headroom
 coordinator lease/heartbeat/waiter timing
@@ -252,7 +248,7 @@ Values that define what callers may send/receive are part of the public contract
 Examples:
 
 ```text
-maximum browser screenshot width/height
+maximum verification image width/height
 maximum public cursor length
 maximum tool input string length
 maximum array size encoded directly in a public schema
@@ -275,7 +271,7 @@ Auth/dashboard Wrangler configuration disables automatic invocation logs because
 Keep these fixed unless a deliberate architecture/security task changes them:
 
 ```text
-recording disabled for Browser Run when privacy requires it
+no customer browser recording in platform telemetry
 preview-origin/domain confinement
 one-page/session trust assumptions
 cryptographic algorithm/version rules
@@ -304,45 +300,40 @@ One semantic knob has one authoritative owner.
 Bad:
 
 ```text
-QuotaPolicy.maxScreenshotBytes = 2 MiB
-BrowserService hard-codes 1 MiB
-CloudflareBrowserRuntime hard-codes 1 MiB
+QuotaPolicy.workspace.maxOutputBytes = 1 MiB
+IDE service hard-codes 512 KiB
+Runtime producer hard-codes 512 KiB
 ```
 
 Good:
 
 ```text
-QuotaPolicy.observation.maxScreenshotBytes
+QuotaPolicy.workspace.maxOutputBytes
   ↓
 application/runtime composition
   ↓
-BrowserService / BrowserRuntime
+IDE service / WorkspaceRuntime
 ```
 
 If a provider has a lower hard ceiling, enforce the provider ceiling separately and validate that VibeEasy config cannot exceed it where appropriate.
 
-For browser and code observation, `QuotaPolicy.observation` owns the screenshot byte cap, event retention and category counts, DOM scan and summary byte caps, code outline count/depth/text byte caps, reference count, and diagnostic count/text byte caps. Runtime producers apply the lower of policy and public contract maxima. `RuntimeConfig.browser` owns Browser Run inactivity keep-alive, page load, action, screenshot, and observer attachment timeouts. Browser Run's documented keep-alive range is validated in the runtime schema. Public viewport, event page size, individual text lengths, and result shape remain in `@vibeeasy/contracts`; origin confinement, single-page containment, and disabled recording remain fixed security behavior.
-
-`QuotaPolicy.browser` owns the per-user active session limit. One logical browser
-session per Project is fixed by the ProjectCoordinator lifecycle, not an operator
-setting. The user-scoped SQLite Durable Object ledger atomically enforces the
-cross-Project user limit before provider acquisition. A claim that has not yet
-begun provider acquisition is retained for
-`RuntimeConfig.operations.defaultOperationTimeoutMs` plus
-`RuntimeConfig.browser.sessionIdleTimeoutMs`. Once acquisition begins, neither
-that claim nor a published session is reclaimed by age: a provider session may
-exist and time alone cannot prove it dead. Published sessions use provider
-liveness reconciliation; unknown acquisition outcomes retain capacity.
+`QuotaPolicy.observation` owns bounded code outline count/depth/text bytes,
+references and diagnostics. Native image raster/file limits are fixed in
+`@vibeeasy/contracts` and enforced by the descriptor reader from Task430; they do
+not depend on the retired remote screenshot policy. Browser Run session quotas,
+event/DOM/screenshot allocations and runtime timers have no remaining consumer
+and are removed. Retired `VIBEEASY_QUOTA_BROWSER_*` and
+`VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_*` overrides fail closed.
 
 The Project coordinator retains one latest clean-completion token/epoch receipt as internal correctness state, atomically with release. The next clean release replaces it; acquisition and eviction retain it. This is a fixed bounded evidence policy, not a tunable request-history quota or TTL. Missing/superseded evidence never proves success. Completion reconciliation makes one release attempt and at most one read; coordinator clocks and product quotas are unchanged.
 
-`RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, retry interval, and the distinct admission-wait budget for both workspace and browser clients using the same ProjectCoordinator. `RuntimeConfig.preview` owns signed preview-token lifetime. These are sibling groups with explicit units; browser-session timing remains in `browser`, separate from Project workspace timing. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection. Admission consumes one fixed `admissionWaitMs` deadline (60 seconds by default), including epoch lookup, polling and recycle waits. It must exceed `retryAfterMs` and is independent of the active lease, native operation, checkpoint and test clocks. The epoch lookup returns the coordinator clock; the client translates only its remaining local budget onto that clock once. Durable admission validation, waiter expiry and cancellation tombstones use the coordinator deadline; the original local deadline and timer still bound lookup and polling. Cross-isolate wall clocks need not agree. Polling never extends either deadline. Cancellation confirmation uses at most one retry interval; a missing confirmation stops the caller without replay, with waiter expiry and the original admission deadline as durable fallback. Cancellation tombstones expire at that deadline; delayed acquisitions must carry the same deadline and cannot revive the ticket after pruning. Platform enables `enable_request_signal` without changing its compatibility date. HTTP/MCP composition passes the request signal and a narrow `waitUntil` cleanup capability; only the bounded cancellation cleanup is retained on disconnect.
+`RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, retry interval, and the distinct admission-wait budget for workspace clients using the ProjectCoordinator. `RuntimeConfig.preview` owns signed preview-token lifetime. These are sibling groups with explicit units. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection. Admission consumes one fixed `admissionWaitMs` deadline (60 seconds by default), including epoch lookup, polling and recycle waits. It must exceed `retryAfterMs` and is independent of the active lease, native operation, checkpoint and test clocks. The epoch lookup returns the coordinator clock; the client translates only its remaining local budget onto that clock once. Durable admission validation, waiter expiry and cancellation tombstones use the coordinator deadline; the original local deadline and timer still bound lookup and polling. Cross-isolate wall clocks need not agree. Polling never extends either deadline. Cancellation confirmation uses at most one retry interval; a missing confirmation stops the caller without replay, with waiter expiry and the original admission deadline as durable fallback. Cancellation tombstones expire at that deadline; delayed acquisitions must carry the same deadline and cannot revive the ticket after pruning. Platform enables `enable_request_signal` without changing its compatibility date. HTTP/MCP composition passes the request signal and a narrow `waitUntil` cleanup capability; only the bounded cancellation cleanup is retained on disconnect.
 
 Platform's committed Wrangler config explicitly enables `durable_object_io_tasks_prevent_eviction` at compatibility date `2026-09-21`. Pending DO RPC/fetch, Service Binding calls, container monitors, `waitUntil` promises and timers can protect post-disconnect DO lifetime for up to 15 minutes per operation. This provider safety net does not establish settlement, exactly-once delivery or durable execution; ProjectCoordinator effects and recycle/reconciliation remain authoritative. Local Platform Wrangler/Miniflare/workerd tooling must support the October 1 behavior independently of the pinned Worker compatibility date.
 
 The Platform Wrangler deployment generator owns development Workers Logs and tracing settings: invocation logs and `observability.traces` are explicitly enabled with full development sampling. Cloudflare automatically records RPC session/method spans across Workers and Durable Objects; `observability.enabled` alone does not enable tracing. The same projection sets `redact_query_string: true` to keep preview bootstrap credentials and customer query values out of request URLs in logs/traces. No custom tracing SDK or customer arguments/results are added to spans. The operator's `CLOUDFLARE_API_TOKEN` for `pnpm diagnose` requires account-level Workers Observability Write; it is not projected into Worker runtime configuration.
 
-Runtime timeouts received another 30 seconds of headroom at the human's explicit request during Tasks 310/319. The shared operation deadline is 210 seconds; checkpoint is 330 seconds; command, dependency install and dev readiness are each 120 seconds. Semantic readiness is 90 seconds; Git operation/clone budgets are 60/55 seconds. Snapshot export/import/transfer are 90/90/60 seconds. Browser page/action/screenshot/observer waits are 50/40/40/630 seconds. Deployment total/health/health-request budgets are 630/60/35 seconds. These remain nested absolute deadlines, not additive extensions after expiry. Lease, heartbeat, idle/session lifetime, cleanup reserve, retry cadence and unknown-outcome inspection semantics remain unchanged. The retained App cache correction reduced isolated frozen install from 114.5 seconds to 15.4 seconds; exact App startup on the prior 0.5-vCPU instance took 44.9 seconds to health in the cloud and 55 seconds in an offline CPU-constrained reproduction.
+Runtime timeouts received another 30 seconds of headroom at the human's explicit request during Tasks 310/319. The shared operation deadline is 210 seconds; checkpoint is 330 seconds; command, dependency install and dev readiness are each 120 seconds. Semantic readiness is 90 seconds; Git operation/clone budgets are 60/55 seconds. Snapshot export/import/transfer are 90/90/60 seconds. Deployment total/health/health-request budgets are 630/60/35 seconds. These remain nested absolute deadlines, not additive extensions after expiry. Lease, heartbeat, idle lifetime, cleanup reserve, retry cadence and unknown-outcome inspection semantics remain unchanged. The retained App cache correction reduced isolated frozen install from 114.5 seconds to 15.4 seconds; exact App startup on the prior 0.5-vCPU instance took 44.9 seconds to health in the cloud and 55 seconds in an offline CPU-constrained reproduction.
 
 `RuntimeConfig.operations.checkpointTimeoutMs` owns one absolute 300-second budget across checkpoint quiescence, source preparation, DirectoryBackup capture and streaming source-object verification, DB export/transfer, PostgreSQL staging/finalization, and runtime restart. Each provider phase retains its smaller ceiling within that budget. Expiry after an ambiguous external side effect requires inspection rather than automatic replay.
 
@@ -708,7 +699,7 @@ Source-preserving lease recovery adds no timing, retry, retention or environment
 
 `WORKSPACE_IMAGE_LIMITS` in contracts owns fixed public image validation caps:
 2 MiB, width1280, height720, pixels921600. These are distinct from text/source
-file limits and the retiring Browser Run screenshot allocation. The native pin
+file limits; the former Browser Run screenshot allocation is removed. The native pin
 helper receives the byte cap from this owner, before file reading. Exact PNG
 filtered-row lengths bound inflation before portable decode; JPEG's private
 32 MiB allocation ceiling is a decoder safety invariant, not an environment knob.

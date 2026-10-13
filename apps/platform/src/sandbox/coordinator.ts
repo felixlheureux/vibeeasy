@@ -1,10 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import type { BrowserSessionRecord } from "../browser/coordinator-client.js";
-import {
-  BrowserObserver,
-  BrowserObserverAttachError,
-} from "../browser/observer.js";
-import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import { type Env, getRuntimeConfig } from "../env.js";
 import type { ProjectEffectKind } from "../ide/project-operation.js";
 import {
   type AcquireResult,
@@ -17,7 +12,6 @@ import {
 } from "./coordinator-lease.js";
 
 const STATE_KEY = "lease-queue";
-const BROWSER_KEY = "browser-session";
 const SOURCE_GENERATION_KEY = "source-generation";
 const EFFECTS_KEY = "admitted-effects";
 const RECYCLE_KEY = "recycle-identity";
@@ -46,7 +40,6 @@ type AdmittedEffects = Record<string, AdmittedEffect>;
 
 /** One instance per internal project UUID. Call only after project authorization. */
 export class ProjectCoordinator extends DurableObject<Env> {
-  private browserObserver?: BrowserObserver;
   private recycling?: Promise<boolean>;
 
   /** Private, non-waking evidence for operator inspection and checkpoint continuity. */
@@ -259,161 +252,6 @@ export class ProjectCoordinator extends DurableObject<Env> {
     });
   }
 
-  async startBrowserObserver(
-    token: string,
-    generation: string,
-    initialNavigation = false,
-  ): Promise<boolean> {
-    const record = await this.getBrowserSession(token);
-    if (!record || record.generation !== generation) return false;
-    if (
-      this.browserObserver?.generation === generation &&
-      this.browserObserver.active
-    )
-      return true;
-    const previous = this.browserObserver;
-    const observer = new BrowserObserver(
-      generation,
-      getQuotaPolicy(this.env).observation,
-      getRuntimeConfig(this.env).browser,
-    );
-    this.browserObserver = observer;
-    try {
-      await previous?.close();
-      if (
-        this.browserObserver !== observer ||
-        (await this.getBrowserSession(token))?.generation !== generation
-      )
-        return false;
-      await observer.attach(this.env.BROWSER, record, initialNavigation);
-      const current = await this.getBrowserSession(token);
-      if (
-        current?.generation !== generation ||
-        this.browserObserver !== observer
-      ) {
-        await observer.close();
-        if (this.browserObserver === observer) this.browserObserver = undefined;
-        return false;
-      }
-      return true;
-    } catch (error) {
-      // Only the fixed attachment phase is diagnostic; provider/page errors may
-      // contain URLs or application data and must not reach Worker logs.
-      console.warn({
-        event: "browser.observer_attach_failed",
-        phase:
-          error instanceof BrowserObserverAttachError ? error.phase : "unknown",
-      });
-      await observer.close();
-      if (this.browserObserver === observer) this.browserObserver = undefined;
-      return false;
-    }
-  }
-
-  async stopBrowserObserver(
-    token: string,
-    generation: string,
-  ): Promise<boolean> {
-    const record = await this.getBrowserSession(token);
-    if (!record || record.generation !== generation) return false;
-    const observer = this.browserObserver;
-    if (observer?.generation === generation) {
-      this.browserObserver = undefined;
-      await observer.close();
-    }
-    return true;
-  }
-
-  async inspectBrowser(
-    token: string,
-    generation: string,
-    cursor: string | undefined,
-    maxEvents: number,
-  ) {
-    const record = await this.getBrowserSession(token);
-    if (
-      !record ||
-      record.generation !== generation ||
-      record.readiness === "opening"
-    )
-      return null;
-    if (
-      !this.browserObserver?.active ||
-      this.browserObserver.generation !== generation
-    ) {
-      if (!(await this.startBrowserObserver(token, generation))) return null;
-    }
-    const observer = this.browserObserver;
-    try {
-      return (await observer?.inspect(cursor, maxEvents)) ?? null;
-    } catch {
-      await observer?.close();
-      if (this.browserObserver === observer) this.browserObserver = undefined;
-      return null;
-    }
-  }
-
-  async getBrowserSession(token: string): Promise<BrowserSessionRecord | null> {
-    return this.ctx.storage.transaction(async (tx) => {
-      const current = await tx.get<LeaseState>(STATE_KEY);
-      if (
-        !current?.active ||
-        current.active.token !== token ||
-        current.active.expiresAt <= Date.now()
-      ) {
-        return null;
-      }
-      return (await tx.get<BrowserSessionRecord>(BROWSER_KEY)) ?? null;
-    });
-  }
-
-  async putBrowserSession(
-    token: string,
-    record: BrowserSessionRecord,
-  ): Promise<boolean> {
-    return this.ctx.storage.transaction(async (tx) => {
-      const current = await tx.get<LeaseState>(STATE_KEY);
-      if (
-        !current?.active ||
-        current.active.token !== token ||
-        current.active.expiresAt <= Date.now()
-      ) {
-        return false;
-      }
-      await tx.put(BROWSER_KEY, record);
-      return true;
-    });
-  }
-
-  async clearBrowserSession(
-    token: string,
-    generation: string,
-  ): Promise<boolean> {
-    const result = await this.ctx.storage.transaction(async (tx) => {
-      const current = await tx.get<LeaseState>(STATE_KEY);
-      if (
-        !current?.active ||
-        current.active.token !== token ||
-        current.active.expiresAt <= Date.now()
-      ) {
-        return false;
-      }
-      const record = await tx.get<BrowserSessionRecord>(BROWSER_KEY);
-      if (record?.generation === generation) {
-        await tx.delete(BROWSER_KEY);
-      }
-      return { authorized: true, cleared: record?.generation === generation };
-    });
-    if (result && typeof result === "object") {
-      if (result.cleared && this.browserObserver?.generation === generation) {
-        const observer = this.browserObserver;
-        this.browserObserver = undefined;
-        await observer.close();
-      }
-      return result.authorized;
-    }
-    return false;
-  }
   private getProjectId(): string {
     return this.ctx.id.name ?? this.ctx.id.toString();
   }

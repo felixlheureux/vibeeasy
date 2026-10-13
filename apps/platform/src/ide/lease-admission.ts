@@ -6,7 +6,7 @@ import { ownershipLost } from "./project-operation.js";
 
 type Granted = Extract<AcquireResult, { status: "acquired" }>;
 
-/** Shared workspace/browser admission. Request cancellation ends at grant. */
+/** Shared Project workspace admission. Request cancellation ends at grant. */
 export async function acquireProjectLease(
   namespace: Env["PROJECT_COORDINATOR"],
   projectId: string,

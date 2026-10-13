@@ -340,14 +340,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     description: "Maximum retained projects per ownership workspace",
   },
   {
-    key: "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description: "Maximum concurrent active browser sessions per user",
-  },
-  {
     key: "VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS",
     kind: "public_config",
     source: "git",
@@ -366,22 +358,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
       "Maximum bytes collected from command stdout/stderr before truncation",
   },
 
-  {
-    key: "VIBEEASY_QUOTA_BROWSER_SESSION_IDLE_TIMEOUT_MS",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description: "Optional validated platform quota or runtime override",
-  },
-  {
-    key: "VIBEEASY_QUOTA_BROWSER_MAX_SESSION_DURATION_MS",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var"],
-    description: "Optional validated platform quota or runtime override",
-  },
   {
     key: "VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS",
     kind: "public_config",

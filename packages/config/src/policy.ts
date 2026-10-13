@@ -5,9 +5,6 @@ const positive = z.number().int().safe().positive();
 
 export const QuotaPolicySchema = z.object({
   projects: z.object({ maxProjectsPerWorkspace: positive }),
-  browser: z.object({
-    maxActiveSessionsPerUser: positive,
-  }),
   deployments: z.object({
     maxConcurrentDeployments: positive.max(100),
     maxBuildArtifactBytes: positive,
@@ -26,12 +23,6 @@ export const QuotaPolicySchema = z.object({
     maxPreviewFrameBytes: positive,
   }),
   observation: z.object({
-    maxBrowserScreenshotBytes: positive,
-    maxBrowserConsoleEvents: positive,
-    maxBrowserNetworkEvents: positive,
-    maxBrowserDomBytes: positive.min(2),
-    maxBrowserRetainedEvents: positive,
-    maxBrowserScannedElements: positive,
     maxCodeOutlineDepth: positive,
     maxCodeOutlineItems: positive,
     maxCodeOutlineTextBytes: positive,
@@ -49,15 +40,6 @@ export type QuotaPolicyOverrides = {
 
 export const RuntimeConfigSchema = z
   .object({
-    browser: z.object({
-      // Browser Run binding keepAlive accepts 10 seconds–20 minutes.
-      sessionIdleTimeoutMs: positive.min(10_000).max(1_200_000),
-      maxSessionDurationMs: positive,
-      pageLoadTimeoutMs: positive,
-      actionTimeoutMs: positive,
-      screenshotTimeoutMs: positive,
-      observerAttachmentTimeoutMs: positive,
-    }),
     deployments: z.object({
       deploymentTimeoutMs: positive,
       healthTimeoutMs: positive,
@@ -113,15 +95,6 @@ export const RuntimeConfigSchema = z
         message:
           "Health request/retry budgets must fit the health and deployment deadlines",
       });
-    if (
-      config.browser.sessionIdleTimeoutMs > config.browser.maxSessionDurationMs
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["browser", "sessionIdleTimeoutMs"],
-        message: `sessionIdleTimeoutMs (${config.browser.sessionIdleTimeoutMs}) cannot exceed maxSessionDurationMs (${config.browser.maxSessionDurationMs})`,
-      });
-    }
     if (
       config.operations.minOperationHeadroomMs >=
       config.operations.defaultOperationTimeoutMs
@@ -201,9 +174,6 @@ export type RuntimeConfigOverrides = {
 
 export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
   projects: Object.freeze({ maxProjectsPerWorkspace: 5 }),
-  browser: Object.freeze({
-    maxActiveSessionsPerUser: 2,
-  }),
   deployments: Object.freeze({
     maxConcurrentDeployments: 1,
     maxBuildArtifactBytes: 8 * 1024 * 1024,
@@ -218,12 +188,6 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
     maxPreviewFrameBytes: 1024 * 1024,
   }),
   observation: Object.freeze({
-    maxBrowserScreenshotBytes: 2 * 1024 * 1024,
-    maxBrowserConsoleEvents: 100,
-    maxBrowserNetworkEvents: 100,
-    maxBrowserDomBytes: 1024 * 1024,
-    maxBrowserRetainedEvents: 64,
-    maxBrowserScannedElements: 300,
     maxCodeOutlineDepth: 5,
     maxCodeOutlineItems: 500,
     maxCodeOutlineTextBytes: 64 * 1024,
@@ -234,14 +198,6 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
   snapshots: Object.freeze({ maxSnapshotBytes: 10 * 1024 * 1024 }),
 });
 export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
-  browser: Object.freeze({
-    sessionIdleTimeoutMs: 60_000,
-    maxSessionDurationMs: 600_000,
-    pageLoadTimeoutMs: 50_000,
-    actionTimeoutMs: 40_000,
-    screenshotTimeoutMs: 40_000,
-    observerAttachmentTimeoutMs: 630_000,
-  }),
   deployments: Object.freeze({
     deploymentTimeoutMs: 630_000,
     healthTimeoutMs: 60_000,
@@ -354,21 +310,6 @@ export const POLICY_ENV_KEYS = {
     "projects",
     "maxProjectsPerWorkspace",
   ],
-  VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_USER: [
-    "quota",
-    "browser",
-    "maxActiveSessionsPerUser",
-  ],
-  VIBEEASY_QUOTA_BROWSER_SESSION_IDLE_TIMEOUT_MS: [
-    "runtime",
-    "browser",
-    "sessionIdleTimeoutMs",
-  ],
-  VIBEEASY_QUOTA_BROWSER_MAX_SESSION_DURATION_MS: [
-    "runtime",
-    "browser",
-    "maxSessionDurationMs",
-  ],
   VIBEEASY_QUOTA_MAX_CONCURRENT_DEPLOYMENTS: [
     "quota",
     "deployments",
@@ -430,10 +371,11 @@ export function resolvePolicyFromEnv(
         "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_PROJECT",
         "VIBEEASY_QUOTA_MAX_QUEUED_DEPLOYMENTS_PER_USER",
       ].includes(key) ||
-      key === "VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_PER_PROJECT"
+      key.startsWith("VIBEEASY_QUOTA_BROWSER_") ||
+      key.startsWith("VIBEEASY_QUOTA_MAX_ACTIVE_BROWSER_SESSIONS_")
     )
       throw new Error(
-        `Obsolete configuration variable ${key}; per-Project admission is fixed; one browser session per Project is fixed`,
+        `Obsolete configuration variable ${key}; per-Project admission is fixed; Browser Run controls are retired`,
       );
   }
   const quota = structuredClone(quotaOverrides) as Record<

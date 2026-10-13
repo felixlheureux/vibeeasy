@@ -15,24 +15,7 @@ export {
   SessionSignInSchema,
   SessionSignOutSchema,
 } from "./auth.js";
-export {
-  BROWSER_INSPECT_LIMITS,
-  type BrowserAction,
-  BrowserActionSchema,
-  BrowserCloseInputSchema,
-  BrowserCloseResultSchema,
-  BrowserInspectInputSchema,
-  type BrowserInspectResult,
-  BrowserInspectResultSchema,
-  BrowserInteractInputSchema,
-  type BrowserInteractResult,
-  BrowserInteractResultSchema,
-  BrowserOpenInputSchema,
-  BrowserOpenResultSchema,
-  type BrowserScreenshotInput,
-  BrowserScreenshotInputSchema,
-  BrowserScreenshotResultSchema,
-} from "./browser.js";
+
 export {
   CodeDiagnosticsInputSchema,
   type CodeDiagnosticsResult,

@@ -344,7 +344,7 @@ Cold source operations recover the current internal DirectoryBackup checkpoint a
 
 Dashboard preview navigation requires an independently verified Better Auth human cookie session at Platform; any Authorization header (including mixed credentials), absent/invalid/revoked session, or invalid same-origin framing is rejected before runtime inspection or issuance. The same-origin dashboard BFF forwards only the cookie and supplies the configured Platform origin; it never forwards bearer credentials.
 
-Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation but returns no navigation credential. BrowserService uses the private IDE `ensureForBrowser` result through the same admission/startup path: its signed capability goes only to server-side Browser Run navigation and readiness probing. Retained REST BrowserService results omit navigation URLs/origins; MCP browser registrations are retired. Only confirmed current Live URLs from `production.inspect` are agent-shareable. This is deployed to development at the revision recorded in [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md). Hosted human iframe/HMR/security proof passed; the retained full Browser Run machine loop passed after the coordinator-clock repair in [Task 384](../tasks/384-browser-run-open-failure-repair.md). Task 393 integrated closure remains queued after the remaining reliability work. Consumer migration is implemented without navigation compatibility aliases.
+Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation but returns no navigation credential. Only confirmed current Live URLs from `production.inspect` are agent-shareable. Remote Browser Run REST/provider/session APIs are retired; native verification uses exec/image contracts. Human preview authorization and ingress remain independent.
 
 Ordinary workspace success also requires confirmed Project lease completion. A lost release acknowledgement is reconciled against exact coordinator-owned completion evidence without repeating the action. Refused or unconfirmed cleanup returns `workspace.outcome_unknown` with `inspect_first` / `inspect_workspace_before_retry`. An existing primary error or unknown execution result remains unchanged. If PostgreSQL checkpoint finalization is already confirmed, `workspace.checkpoint_completion_unknown` explicitly reports the durable save and possible release intent while requiring inspection before further work. It does not mean the save rolled back or authorize automatic replay. `workspace.recovery_required` is an inspect-first admission refusal: files are left untouched and further development/checkpoint operations stay fenced until operator inspection. Repeated ensure/edit/checkpoint calls cannot repair it. Native execution cannot be assumed harmless from an expired lease or a finished process group. No public lease inputs or completion API are exposed.
 
@@ -365,9 +365,9 @@ import and fresh profile/raster directories outside Project source. See the
 Use one browser, explicit assertions, pre-navigation error listeners and `finally`
 cleanup. This does not start an application server or establish App authentication,
 durable save, Live release or external dashboard-preview health. Execution and
-unknown-outcome semantics remain unchanged. Bounded image reading and the MCP cutover are implemented locally. Remaining
-REST/provider retirement belongs to Task 433; hosted availability and supported-host
-image rendering remain pending Task 434.
+unknown-outcome semantics remain unchanged. Bounded image reading, MCP cutover and
+REST/provider retirement are implemented locally. Hosted drain, availability and
+supported-host image rendering remain pending Task434.
 
 The server remains authoritative for:
 
@@ -575,9 +575,10 @@ workspace through `workspace.exec`. The current MCP inventory has 29 tools; the 
 former `browser.open`, `browser.inspect`, `browser.interact`, `browser.screenshot`
 and `browser.close` tools are absent. Cached calls receive the SDK unsupported-tool
 error and cannot execute a hidden fallback; refresh discovery and current guidance.
-Existing in-flight calls settle under their admitted rules. REST/internal Browser
-Run sessions, quota and observer plumbing remain temporarily for Task 433's
-ownership-safe retirement, separate from this MCP cutover.
+Existing in-flight calls settle under their admitted rules before hosted retirement.
+Remote REST/provider/session/observer/quota acquisition is removed locally; the
+[development drain](local-development.md#browser-run-retirement-and-development-drain)
+must settle historical ownership before deployment deletes its quota namespace.
 
 Inspect source/conventions → edit → source checks → establish managed runtime
 readiness if needed → focused Playwright assertions → read the resulting image →

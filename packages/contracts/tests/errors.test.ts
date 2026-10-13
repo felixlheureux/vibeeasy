@@ -26,20 +26,17 @@ describe("public error registry and schemas", () => {
       "checkpoint is durable",
     );
   });
-  it("separates browser verification, absent session and HTTP preview recovery", () => {
-    expect(errors["browser.unavailable"]).toMatchObject({
-      status: 503,
-      retry: "inspect_first",
-      cause: "required",
-    });
-    expect(errors["browser.session_not_found"]).toMatchObject({
-      status: 409,
-      retry: "after_user_action",
-      cause: "forbidden",
-    });
-    expect(errors["browser.session_not_found"].detail).toContain(
-      "browser.open",
-    );
+  it("retires remote browser errors while retaining preview recovery", () => {
+    for (const code of [
+      "browser.unavailable",
+      "browser.session_not_found",
+      "browser.target_not_found",
+      "browser.quota_exceeded",
+      "browser.target_ambiguous",
+      "browser.navigation_blocked",
+      "browser.outcome_unknown",
+    ])
+      expect(ErrorCodeSchema.safeParse(code).success).toBe(false);
     expect(errors["preview.unavailable"]).toMatchObject({
       retry: "backoff",
       next_action: "retry_with_backoff",

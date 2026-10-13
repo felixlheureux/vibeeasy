@@ -88,15 +88,6 @@ export const telemetryEvents = {
       outcome: OutcomeSchema,
     })
     .strict(),
-  "browser.open_phase_failed": z
-    .object({
-      phase: z.enum(["connect", "context", "page", "navigate", "response"]),
-      failure_kind: z
-        .string()
-        .max(128)
-        .regex(/^browser_[a-z_]+$/),
-    })
-    .strict(),
   "request.completed": z
     .object({
       duration_ms: z.number().nonnegative(),

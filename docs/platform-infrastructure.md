@@ -101,7 +101,7 @@ Validation must not provision resources and does not prove remote provider behav
 
 ## Native Project Sandbox migration ownership
 
-Wrangler owns the native Containers application, image build and `PROJECT_SANDBOX` binding to the new SQLite `ProjectSandbox` class. Its environment-specific application uses `durable_object` scheduling. Native scheduling cannot be applied in place to an existing application: class, namespace and application are new. Applied v1–v4 migration tags remain unchanged; v5 adds only ProjectSandbox, preserving ProjectCoordinator and BrowserQuotaLedger.
+Wrangler owns the native Containers application, image build and `PROJECT_SANDBOX` binding to the new SQLite `ProjectSandbox` class. Its environment-specific application uses `durable_object` scheduling. Native scheduling cannot be applied in place to an existing application: class, namespace and application are new. Applied v1–v4 migration tags remain unchanged; v5 adds only ProjectSandbox, preserving ProjectCoordinator and the then-active BrowserQuotaLedger. Task433 appends v10 to delete only the retired quota namespace after its ownership-safe development drain; Task434 owns that rollout.
 
 OpenTofu continues to own long-lived shared infrastructure. Task 193 owns isolated account verification, development cutover and disposition of the old namespace/application after an explicit retained-data inventory. A passing local native fixture does not prove account support. The intermediate Tasks 189–192 migration must not be deployed.
 
