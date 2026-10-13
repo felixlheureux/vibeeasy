@@ -90,6 +90,15 @@ const native = createServer(async (incoming, outgoing) => {
     outgoing.end(Buffer.from(asset.base64, "base64"));
     return;
   }
+  if (url.pathname === "/transition") {
+    const response = nativePage("Opening sign in", "", "/sign-in");
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    // Keep the synthetic transition visible to inspect its real inline styles.
+    outgoing.end(
+      (await response.text()).replace(/<meta http-equiv="refresh"[^>]*>/, ""),
+    );
+    return;
+  }
   const consentCase = consentCases.find((item) => item.path === url.pathname);
   const response = consentCase
     ? nativePage(
@@ -103,11 +112,13 @@ const native = createServer(async (incoming, outgoing) => {
           },
           consentPermissions,
           "synthetic-handle",
+          { email: "synthetic@example.invalid", binding: "synthetic-binding" },
         ),
       )
     : credentialPage({
         signup: url.pathname === "/sign-up",
         authenticated: url.pathname === "/continue",
+        accountEmail: "synthetic@example.invalid",
         error: url.searchParams.has("error"),
         ...(url.searchParams.has("provider")
           ? { provider: "Apple" as const }
@@ -130,7 +141,7 @@ async function reviewDashboardBrand(page: Page, dark: boolean) {
   await expect(page.locator('img[src="/vibeeasy-logo.webp"]')).toHaveCount(0);
 }
 
-async function geometry(page: Page) {
+async function geometry(page: Page, systemAppearance = false) {
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -138,7 +149,9 @@ async function geometry(page: Page) {
   ).toBe(true);
   await expect(page.locator("main")).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(page.locator("form")).toHaveCount(1);
+  await expect(page.locator("form")).toHaveCount(
+    new URL(page.url()).pathname === "/continue" ? 2 : 1,
+  );
   await expect(page.locator('a[href^="#"]')).toHaveCount(0);
   expect(
     await page.evaluate(() => {
@@ -149,7 +162,7 @@ async function geometry(page: Page) {
       return ids.length === new Set(ids).size;
     }),
   ).toBe(true);
-  await reviewCompiledTheme(page);
+  await reviewCompiledTheme(page, systemAppearance);
 }
 try {
   await new Promise<void>((resolve, reject) => {
@@ -186,6 +199,23 @@ try {
     }
     return route.continue();
   });
+  await nativeScreen.goto(`${nativeOrigin}/transition`);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await nativeScreen.emulateMedia({ colorScheme });
+    await reviewCompiledTheme(nativeScreen, true);
+    const loader = nativeScreen.locator("img.logo-loader");
+    await expect(loader).toHaveAttribute("src", "/vibeeasy-icon.png");
+    await expect(loader).toHaveJSProperty("naturalWidth", 256);
+    expect(await loader.boundingBox()).toMatchObject({ width: 48, height: 48 });
+    await expect(loader).toHaveCSS("animation-name", "logo-loader-fade");
+    await expect(nativeScreen.locator("script")).toHaveCount(0);
+  }
+  await nativeScreen.emulateMedia({ reducedMotion: "reduce" });
+  await expect(nativeScreen.locator("img.logo-loader")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await nativeScreen.emulateMedia({ reducedMotion: "no-preference" });
   for (const width of [1440, 375, 320, 640]) {
     await nativeScreen.setViewportSize({ width, height: 900 });
     for (const dark of [false, true]) {
@@ -201,12 +231,11 @@ try {
         expect(response?.headers()["content-security-policy"]).toContain(
           "default-src 'none'",
         );
-        await nativeScreen.evaluate(
-          (dark) => document.documentElement.classList.toggle("dark", dark),
-          dark,
-        );
+        await nativeScreen.emulateMedia({
+          colorScheme: dark ? "dark" : "light",
+        });
         await expect(nativeScreen.locator("script")).toHaveCount(0);
-        await geometry(nativeScreen);
+        await geometry(nativeScreen, true);
         if (path !== "/continue")
           await reviewDashboardBrand(nativeScreen, dark);
         const consentCase = consentCases.find((item) => item.path === path);
@@ -233,6 +262,18 @@ try {
               "Continue only if you started signing in from it",
             );
           await nativeScreen.getByRole("link", { name: "VibeEasy" }).focus();
+          await nativeScreen.keyboard.press("Tab");
+          const switchAccount = nativeScreen.getByRole("button", {
+            name: "Use another account",
+            exact: true,
+          });
+          await expect(switchAccount).toBeFocused();
+          expect(
+            (await switchAccount.boundingBox())?.height,
+          ).toBeGreaterThanOrEqual(44);
+          await expect(
+            nativeScreen.getByRole("region", { name: "Signed-in account" }),
+          ).toContainText("synthetic@example.invalid");
           await nativeScreen.keyboard.press("Tab");
           await expect(
             nativeScreen.getByRole("button", { name: "Approve", exact: true }),
@@ -277,9 +318,14 @@ try {
     if (route.request().method() !== "POST") return route.continue();
     const body = new URLSearchParams(route.request().postData() ?? "");
     expect(body.get("handle")).toBe("synthetic-handle");
-    expect([...body.keys()].sort()).toEqual(["decision", "handle"]);
+    expect([...body.keys()].sort()).toEqual([
+      "account_binding",
+      "decision",
+      "handle",
+    ]);
+    expect(body.get("account_binding")).toBe("synthetic-binding");
     const decision = body.get("decision");
-    expect(["approve", "deny"]).toContain(decision);
+    expect(["approve", "deny", "switch"]).toContain(decision);
     decisions.push(decision ?? "");
     await route.fulfill({
       contentType: "text/html",
@@ -287,7 +333,7 @@ try {
     });
   });
   for (const enter of [false, true]) {
-    for (const decision of ["Approve", "Deny"]) {
+    for (const decision of ["Approve", "Deny", "Use another account"]) {
       await nativeScreen.goto(`${nativeOrigin}/consent`);
       const button = nativeScreen.getByRole("button", {
         name: decision,
@@ -302,7 +348,14 @@ try {
       ).toBeVisible();
     }
   }
-  expect(decisions).toEqual(["approve", "deny", "approve", "deny"]);
+  expect(decisions).toEqual([
+    "approve",
+    "deny",
+    "switch",
+    "approve",
+    "deny",
+    "switch",
+  ]);
   let nativeCalls = 0;
   await nativeScreen.route(`${nativeOrigin}/sign-in`, async (route) => {
     if (route.request().method() !== "POST") return route.continue();

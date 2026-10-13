@@ -147,14 +147,21 @@ beforeAll(async () => {
     headers: { Cookie: session },
   });
   expect(consent.status).toBe(200);
-  const handle = /name="handle" value="([^"]+)"/.exec(
-    await consent.text(),
+  const consentHtml = await consent.text();
+  const handle = /name="handle" value="([^"]+)"/.exec(consentHtml)?.[1];
+  const accountBinding = /name="account_binding" value="([^"]+)"/.exec(
+    consentHtml,
   )?.[1];
+  if (!accountBinding) throw new Error("Missing consent account binding");
   if (!handle) throw new Error("Missing consent handle");
   const approved = await auth("/consent", {
     method: "POST",
     headers: { Origin: authBase, Cookie: `${session}; ${cookie(consent)}` },
-    body: new URLSearchParams({ handle, decision: "approve" }),
+    body: new URLSearchParams({
+      handle,
+      account_binding: accountBinding,
+      decision: "approve",
+    }),
   });
   expect(approved.status).toBe(200);
   const callback = new URL(approved.headers.get("Location") ?? "");

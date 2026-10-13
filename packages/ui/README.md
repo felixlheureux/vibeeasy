@@ -28,7 +28,7 @@ corepack pnpm --filter @vibeeasy/control-panel build
 ```
 
 Auth's existing generator compiles its actual CSS entry and embeds `theme.css`
-plus `loading.css` into script-free loading documents. Never edit `.gen.ts`
+plus `loading.css` into script-free loading documents. Native Auth resolves the shared dark palette through system appearance media queries, and uses the dashboard’s shared icon loader. Never edit `.gen.ts`
 files by hand. Auth typechecking checks these outputs for staleness. Dashboard
 Vite resolves the same imports directly. Recheck light/dark surfaces, statuses,
 overlays and contrast after edits; use the [offline design reference](../../docs/local-development.md#offline-design-reference).

@@ -29,7 +29,11 @@ it("resolves shared color aliases in both themes from the editable values owner"
 it("embeds the same theme in script-free loading documents without unresolved imports", () => {
   const theme = readFileSync("packages/ui/theme.css", "utf8");
   const loading = readFileSync("packages/ui/loading.css", "utf8");
-  expect(loadingStyle).toBe(`${theme}\n${loading}`);
+  expect(loadingStyle).toContain(loading);
+  expect(loadingStyle).toContain("@media (prefers-color-scheme: dark)");
+  const dark = theme.split(".dark {")[1];
+  expect(dark).toBeTruthy();
+  expect(loadingStyle).toContain(dark as string);
   expect(loadingStyle).not.toContain("@import");
   expect(loading).not.toMatch(/--background\s*:/);
 });

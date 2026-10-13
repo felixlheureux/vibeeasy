@@ -104,6 +104,10 @@ Organize help by existing goals: connect, continue, review/share and troubleshoo
 
 ### Human credentials and OAuth consent
 
+Authenticated native continuation and consent display the verified account email
+and a Use another account action. Switching signs out the Auth session, preserves
+the validated connection request and requires fresh consent for the new account.
+
 Sign-in/signup use one clear title, short context, bounded shared fields, useful safe error and unobtrusive mode switch. Preserve actual configured providers only; no placeholders/testimonials/recovery backend. Reuse shared presentation across SPA/native without merging transport or state lifetimes. Public pages do not fetch private Projects or render an authenticated rail.
 
 Task 380 implements labelled requester/publisher/destination facts, a named fully visible permissions list and a semantic warning surface for independent self-registration/loopback cases before adjacent 44px Approve/Deny controls. Both decisions stay equally reachable. No self-registration Verified badge, hidden scope text, arbitrary client HTML, remote logo/favicons, new script or relaxed CSP. Preserve native handles/decision values, validation and escaping. Long names/hosts/scopes wrap while the controls remain reachable.

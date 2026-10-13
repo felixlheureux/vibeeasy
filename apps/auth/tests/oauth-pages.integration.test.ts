@@ -17,9 +17,12 @@ const db = createDb({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
 const email = `oauth-${newUuidV7()}@example.invalid`;
+const otherEmail = `oauth-switch-${newUuidV7()}@example.invalid`;
+let otherSession: string;
 const password = "a-long-test-password";
 let worker: Awaited<ReturnType<typeof startOAuthWorker>>;
 let session: string;
+const bindings = new Map<string, string>();
 const request = (
   path: string,
   init?: Parameters<typeof worker.dispatchFetch>[1],
@@ -38,7 +41,12 @@ const post = (
   request(path, {
     method: "POST",
     headers: { Origin: origin, Cookie: cookies },
-    body: new URLSearchParams(fields),
+    body: new URLSearchParams({
+      ...(path === "/consent"
+        ? { account_binding: bindings.get(fields.handle ?? "") ?? "" }
+        : {}),
+      ...fields,
+    }),
   });
 function query(clientId: string, extra: Record<string, string> = {}) {
   return new URLSearchParams({
@@ -55,15 +63,23 @@ function query(clientId: string, extra: Record<string, string> = {}) {
     ...extra,
   });
 }
-async function consent(clientId: string) {
+async function consent(clientId: string, sessionCookies = session) {
   const response = await request(`/authorize?${query(clientId)}`, {
-    headers: { Cookie: session },
+    headers: { Cookie: sessionCookies },
   });
   expect(response.status).toBe(200);
   const html = await response.text();
   const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1];
   if (!handle) throw new Error("Consent handle missing");
-  return { html, handle, cookies: `${session}; ${cookie(response)}` };
+  const binding = /name="account_binding" value="([^"]+)"/.exec(html)?.[1];
+  if (!binding) throw new Error("Account binding missing");
+  bindings.set(handle, binding);
+  return {
+    html,
+    handle,
+    binding,
+    cookies: `${sessionCookies}; ${cookie(response)}`,
+  };
 }
 
 beforeAll(async () => {
@@ -73,23 +89,33 @@ beforeAll(async () => {
   expect(response.status).toBe(200);
   session = cookie(response);
   expect(session).toContain("session_token");
+  await createBetaAdmission(db, { email: otherEmail });
+  const otherSignup = await post(
+    "/sign-up",
+    { email: otherEmail, password },
+    "",
+  );
+  expect(otherSignup.status).toBe(200);
+  otherSession = cookie(otherSignup);
 });
 afterAll(async () => {
   await worker?.dispose();
-  const user = await db.query.user.findFirst({
-    where: eq(schema.user.email, email),
-  });
-  if (user) {
-    const workspace = await resolveUserWorkspace(db, user.id);
-    if (workspace)
-      await db
-        .delete(schema.workspaces)
-        .where(eq(schema.workspaces.id, workspace.id));
-    await db.delete(schema.user).where(eq(schema.user.id, user.id));
+  for (const actorEmail of [email, otherEmail]) {
+    const user = await db.query.user.findFirst({
+      where: eq(schema.user.email, actorEmail),
+    });
+    if (user) {
+      const workspace = await resolveUserWorkspace(db, user.id);
+      if (workspace)
+        await db
+          .delete(schema.workspaces)
+          .where(eq(schema.workspaces.id, workspace.id));
+      await db.delete(schema.user).where(eq(schema.user.id, user.id));
+    }
+    await db
+      .delete(schema.betaAdmissions)
+      .where(eq(schema.betaAdmissions.email, actorEmail));
   }
-  await db
-    .delete(schema.betaAdmissions)
-    .where(eq(schema.betaAdmissions.email, email));
   await db.$client.end();
 });
 
@@ -314,4 +340,156 @@ it("fails closed when the provider transaction has expired/disappeared and when 
   );
   expect(invalidLogin.status).toBe(400);
   expect(cookie(invalidLogin)).toBe("");
+});
+
+it("shows the current account and safely switches the native continuation without losing the OAuth request", async () => {
+  const login = await post("/sign-in", { email, password }, "");
+  const current = cookie(login);
+  const q = query("https://chatgpt.com/oauth/client.json").toString();
+  const continuation = await request(`/sign-in?${q}`, {
+    headers: { Cookie: current },
+  });
+  expect(await continuation.text()).toContain(email);
+  const invalid = await post(
+    "/sign-out",
+    { oauth_query: query("unknown").toString() },
+    current,
+  );
+  expect(invalid.status).toBe(400);
+  expect(
+    await (
+      await request(`/sign-in?${q}`, { headers: { Cookie: current } })
+    ).text(),
+  ).toContain(email);
+  const switched = await post("/sign-out", { oauth_query: q }, current);
+  expect(switched.status).toBe(303);
+  expect(switched.headers.get("Location")).toBe(`/sign-in?${q}`);
+  expect(switched.headers.getSetCookie().join(" ")).toContain("Max-Age=0");
+  const signedOut = await request("/sign-in", { headers: { Cookie: current } });
+  expect(await signedOut.text()).not.toContain("Signed in as");
+  expect((await post("/sign-out", { oauth_query: q }, current)).status).toBe(
+    303,
+  );
+  expect((await request("/sign-out")).status).toBe(404);
+});
+
+it("binds consent to the shown account and switches through fresh consent before issuing a token for the new account", async () => {
+  const clientId = "https://chatgpt.com/oauth/client.json";
+  const login = await post("/sign-in", { email, password }, "");
+  const current = cookie(login);
+  const original = await consent(clientId, current);
+  expect(original.html).toContain(email);
+  expect(original.html).toContain("Signed in as");
+  const kv = await worker.getKVNamespace("OAUTH_KV");
+  const grantsBefore = (await kv.list({ prefix: "grant:" })).keys.map(
+    (key) => key.name,
+  );
+  const changedAccount = original.cookies.replace(current, otherSession);
+  for (const decision of ["approve", "deny", "switch"]) {
+    expect(
+      (
+        await post(
+          "/consent",
+          { handle: original.handle, decision },
+          changedAccount,
+        )
+      ).status,
+    ).toBe(400);
+  }
+  expect(
+    (
+      await post(
+        "/consent",
+        {
+          handle: original.handle,
+          decision: "approve",
+          account_binding: "0".repeat(64),
+        },
+        original.cookies,
+      )
+    ).status,
+  ).toBe(400);
+  const switched = await post(
+    "/consent",
+    {
+      handle: original.handle,
+      decision: "switch",
+      oauth_query: query("unknown").toString(),
+      redirect_uri: "https://attacker.example.invalid",
+      scope: "projects:write",
+    },
+    original.cookies,
+  );
+  expect(switched.status).toBe(303);
+  const target = new URL(switched.headers.get("Location") ?? "", base);
+  expect(target.pathname).toBe("/sign-in");
+  expect(Object.fromEntries(target.searchParams)).toEqual(
+    Object.fromEntries(query(clientId)),
+  );
+  expect(
+    (await kv.list({ prefix: "grant:" })).keys.map((key) => key.name),
+  ).toEqual(grantsBefore);
+  expect(
+    (
+      await post(
+        "/consent",
+        { handle: original.handle, decision: "approve" },
+        original.cookies,
+      )
+    ).status,
+  ).toBe(401);
+  const relogin = await post(
+    "/sign-in",
+    { email: otherEmail, password, oauth_query: target.search.slice(1) },
+    "",
+  );
+  expect(relogin.status).toBe(303);
+  const nextSession = cookie(relogin);
+  const fresh = await consent(clientId, nextSession);
+  expect(fresh.html).toContain(otherEmail);
+  expect(fresh.html).not.toContain(`>${email}<`);
+  expect(fresh.handle).not.toBe(original.handle);
+  const stale = await post(
+    "/consent",
+    { handle: original.handle, decision: "approve" },
+    original.cookies.replace(current, nextSession),
+  );
+  expect(stale.status).toBe(400);
+  const approved = await post(
+    "/consent",
+    { handle: fresh.handle, decision: "approve" },
+    fresh.cookies,
+  );
+  expect(approved.status).toBe(200);
+  const code = new URL(approved.headers.get("Location") ?? "").searchParams.get(
+    "code",
+  );
+  const exchanged = await request("/oauth/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      client_id: clientId,
+      code: code ?? "",
+      code_verifier: "a".repeat(43),
+      redirect_uri: callback,
+      resource,
+    }),
+  });
+  expect(exchanged.status).toBe(200);
+  const token = (await exchanged.json()) as { access_token: string };
+  // Miniflare exposes the real entrypoint RPC, but its Fetcher declaration omits custom methods.
+  const authWorker = (await worker.getWorker(
+    "auth-oauth-fixture",
+  )) as unknown as Pick<
+    import("../src/entrypoint.js").default,
+    "validateToken"
+  >;
+  const validated = await authWorker.validateToken(
+    resource,
+    token.access_token,
+  );
+  const otherUser = await db.query.user.findFirst({
+    where: eq(schema.user.email, otherEmail),
+  });
+  expect(validated?.userId).toBe(otherUser?.id);
 });

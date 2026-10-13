@@ -9,6 +9,7 @@
     "./field": "./src/field.tsx",
     "./label": "./src/label.tsx",
     "./separator": "./src/separator.tsx",
+    "./logo-loader": "./src/logo-loader.tsx",
     "./brand": "./src/brand.tsx",
     "./auth-layout": "./src/auth-layout.tsx",
     "./style.css": "./style.css",

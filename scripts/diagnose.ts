@@ -24,6 +24,7 @@ try {
     ensureDopplerEnvironment({
       environment,
       scriptPath: "scripts/diagnose.ts",
+      nodeArgs: ["--import", "tsx"],
       args: rawArgs,
       preferOps: true,
     });

@@ -1,5 +1,6 @@
 import {
   AuthorizationError,
+  type AuthRequest,
   authorizationErrorRedirect,
   CimdFetchError,
 } from "@cloudflare/workers-oauth-provider";
@@ -13,6 +14,10 @@ import { isAPIError } from "better-auth/api";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAuth } from "./auth.js";
+import {
+  consentAccountBinding,
+  verifyConsentAccount,
+} from "./consent-account.js";
 import type { Env } from "./env.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
@@ -139,6 +144,61 @@ const scopeDescriptions = {
   offline_access: "Keep access when you are away (offline_access)",
 } satisfies Record<(typeof agentScopes)[number] | "offline_access", string>;
 
+/** Rebuild only the provider-validated request; form fields never choose a callback. */
+function authorizationQuery(request: AuthRequest): string {
+  const query = new URLSearchParams({
+    response_type: request.responseType,
+    client_id: request.clientId,
+    redirect_uri: request.redirectUri,
+    scope: request.scope.join(" "),
+    state: request.state,
+  });
+  if (request.codeChallenge) query.set("code_challenge", request.codeChallenge);
+  if (request.codeChallengeMethod)
+    query.set("code_challenge_method", request.codeChallengeMethod);
+  if (request.resource) query.set("resource", request.resource);
+  return query.toString();
+}
+
+async function signOutForAccountSwitch(
+  request: Request,
+  auth: ReturnType<typeof createAuth>,
+  query: string,
+  consentHeaders?: Headers,
+): Promise<Response> {
+  const result = await auth.api.signOut({
+    headers: request.headers,
+    asResponse: true,
+  });
+  // Pinned Better Auth may catch deletion errors. Cookie clearing alone is not revocation proof.
+  if (
+    !result.ok ||
+    (await auth.api.getSession({
+      headers: request.headers,
+      query: { disableCookieCache: true },
+    }))
+  ) {
+    return new Response(
+      page(
+        "Sign out unavailable",
+        '<h1>Sign out could not be confirmed</h1><p role="alert">Restart sign-in from your dashboard or assistant to check your account.</p>',
+      ).body,
+      {
+        status: 503,
+        headers: { ...pageHeaders, "Content-Type": "text/html; charset=utf-8" },
+      },
+    );
+  }
+  const headers = new Headers(pageHeaders);
+  headers.set("Location", `/sign-in${query ? `?${query}` : ""}`);
+  for (const cookie of [
+    ...result.headers.getSetCookie(),
+    ...(consentHeaders?.getSetCookie() ?? []),
+  ])
+    headers.append("Set-Cookie", cookie);
+  return new Response(null, { status: 303, headers });
+}
+
 export function createAuthPages() {
   const routes = new Hono<AuthBindings>();
   routes.use("*", async (c, next) => {
@@ -180,6 +240,7 @@ export function createAuthPages() {
           signup,
           query,
           authenticated: !!session,
+          ...(session?.user ? { accountEmail: session.user.email } : {}),
         });
       } finally {
         await db.$client.end();
@@ -234,6 +295,23 @@ export function createAuthPages() {
     });
   }
 
+  routes.post("/sign-out", boundedForm, async (c) => {
+    if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403, pageHeaders);
+    const form = await c.req.formData();
+    const query = String(form.get("oauth_query") ?? "");
+    if (query) await requireValidAuthorization(c.env, query);
+    const db = createDb(c.env);
+    try {
+      return await signOutForAccountSwitch(
+        c.req.raw,
+        createAuth(c.env, db),
+        query,
+      );
+    } finally {
+      await db.$client.end();
+    }
+  });
+
   routes.get("/authorize", async (c) => {
     let parsed: Awaited<ReturnType<typeof validatedAuthorization>>;
     try {
@@ -252,8 +330,10 @@ export function createAuthPages() {
       );
     const db = createDb(c.env);
     try {
-      const session = await createAuth(c.env, db).api.getSession({
+      const auth = createAuth(c.env, db);
+      const session = await auth.api.getSession({
         headers: c.req.raw.headers,
+        query: { disableCookieCache: true },
       });
       if (!session?.user)
         return c.redirect(`/sign-in?${oauthQuery(c.req.raw)}`, 303);
@@ -268,6 +348,15 @@ export function createAuthPages() {
               scopeDescriptions[scope as keyof typeof scopeDescriptions],
           ),
           consent.handle,
+          {
+            email: session.user.email,
+            binding: await consentAccountBinding(
+              c.env.BETTER_AUTH_SECRET,
+              consent.handle,
+              session.user.id,
+              session.session.id,
+            ),
+          },
         ),
       );
       // Preserve the stronger VibeEasy CSP and the provider's binding cookie/anti-frame headers.
@@ -284,17 +373,42 @@ export function createAuthPages() {
     if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403, pageHeaders);
     const form = await c.req.formData();
     const decision = form.get("decision");
-    if (decision !== "approve" && decision !== "deny")
+    if (decision !== "approve" && decision !== "deny" && decision !== "switch")
       return c.text("Invalid decision", 400, pageHeaders);
     const db = createDb(c.env);
     try {
-      const session = await createAuth(c.env, db).api.getSession({
+      const auth = createAuth(c.env, db);
+      const session = await auth.api.getSession({
         headers: c.req.raw.headers,
+        query: { disableCookieCache: true },
       });
       if (!session?.user)
         return c.text("Sign in and restart authorization", 401, pageHeaders);
       const oauth = createOAuthAuthorizationServer(c.env).getOAuthApi(c.env);
       const handle = String(form.get("handle") ?? "");
+      if (
+        !(await verifyConsentAccount(
+          c.env.BETTER_AUTH_SECRET,
+          String(form.get("account_binding") ?? ""),
+          handle,
+          session.user.id,
+          session.session.id,
+        ))
+      )
+        return c.text(
+          "Your account changed. Restart authorization from your assistant.",
+          400,
+          pageHeaders,
+        );
+      if (decision === "switch") {
+        const cancelled = await oauth.denyConsent(c.req.raw, handle);
+        return await signOutForAccountSwitch(
+          c.req.raw,
+          auth,
+          authorizationQuery(cancelled.request),
+          cancelled.headers,
+        );
+      }
       if (decision === "deny") {
         const denied = await oauth.denyConsent(c.req.raw, handle);
         return navigation(denied.redirectTo, denied.headers);

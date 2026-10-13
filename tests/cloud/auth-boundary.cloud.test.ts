@@ -224,3 +224,113 @@ describe("real-cloud auth and platform worker boundary", () => {
     });
   });
 });
+
+it("shows the OAuth account and returns to sign-in with the same request when switching", async () => {
+  await CloudAcceptanceWorld.run(config, async (world) => {
+    const email = `${createRunId()}-account-switch@example.invalid`;
+    const password = `oauth-${crypto.randomUUID()}-${crypto.randomUUID()}`;
+    world.userEmail = email;
+    await world.postgres.admitEmail(email);
+    const signup = await fetch(
+      new URL("/api/auth/sign-up/email", config.authUrl),
+      {
+        method: "POST",
+        headers: { Origin: config.authUrl, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "OAuth account switch fixture",
+          email,
+          password,
+        }),
+      },
+    );
+    expect(signup.status).toBe(200);
+    await signup.body?.cancel();
+    const challenge = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode("a".repeat(43)),
+    );
+    const q = new URLSearchParams({
+      client_id: "https://chatgpt.com/oauth/client.json",
+      redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect",
+      response_type: "code",
+      scope: "projects:read offline_access",
+      resource: new URL("/mcp", config.platformUrl).href,
+      state: "owned-account-switch",
+      code_challenge: Buffer.from(challenge).toString("base64url"),
+      code_challenge_method: "S256",
+    });
+    const page = await world.browser.newPage();
+    await page.goto(new URL(`/authorize?${q}`, config.authUrl).href);
+    const login = async () => {
+      await page.getByLabel("Email", { exact: true }).fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByLabel("Password", { exact: true }).press("Enter");
+      await page.locator('form[action="/consent"]').waitFor();
+      expect(
+        await page
+          .getByRole("region", { name: "Signed-in account" })
+          .textContent(),
+      ).toContain(email);
+    };
+    await login();
+    const handle = await page.locator('input[name="handle"]').inputValue();
+    const binding = await page
+      .locator('input[name="account_binding"]')
+      .inputValue();
+    const originalCookies = await page.context().cookies(config.authUrl);
+    const oldSession = originalCookies
+      .filter((cookie) => cookie.name.endsWith("better-auth.session_token"))
+      .map((cookie) => `${cookie.name}=${cookie.value}`)
+      .join("; ");
+    const oldConsent = originalCookies
+      .filter((cookie) => cookie.name.startsWith("__Host-oauth-consent-"))
+      .map((cookie) => `${cookie.name}=${cookie.value}`)
+      .join("; ");
+    expect(oldSession).toBeTruthy();
+    await page
+      .getByRole("button", { name: "Use another account", exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname === "/sign-in");
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(
+      Object.fromEntries(q),
+    );
+    expect(
+      await page.getByRole("region", { name: "Signed-in account" }).count(),
+    ).toBe(0);
+    const oldIdentity = await fetch(
+      new URL("/api/auth/get-session", config.authUrl),
+      { headers: { Cookie: oldSession } },
+    );
+    expect(oldIdentity.status).toBe(200);
+    expect(await oldIdentity.json()).toBeNull();
+    await login();
+    expect(await page.locator('input[name="handle"]').inputValue()).not.toBe(
+      handle,
+    );
+    const freshSession = (await page.context().cookies(config.authUrl))
+      .filter((cookie) => cookie.name.endsWith("better-auth.session_token"))
+      .map((cookie) => `${cookie.name}=${cookie.value}`)
+      .join("; ");
+    const stale = await fetch(new URL("/consent", config.authUrl), {
+      method: "POST",
+      headers: {
+        Origin: config.authUrl,
+        Cookie: `${freshSession}; ${oldConsent}`,
+      },
+      body: new URLSearchParams({
+        handle,
+        account_binding: binding,
+        decision: "approve",
+      }),
+      redirect: "manual",
+    });
+    expect(stale.status).toBe(400);
+    expect(stale.headers.get("Location")).toBeNull();
+    await stale.body?.cancel();
+    // Leave no authorization grant: only the fresh account-switch form signs this fixture out.
+    await page
+      .getByRole("button", { name: "Use another account", exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname === "/sign-in");
+  });
+});

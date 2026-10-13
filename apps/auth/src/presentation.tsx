@@ -17,6 +17,7 @@ import {
 } from "@vibeeasy/ui/card";
 import { loadingDocument } from "@vibeeasy/ui/loading-document";
 import type { AuthProvider } from "@vibeeasy/ui/social-login";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 export function authFrame(body: string): string {
@@ -35,10 +36,32 @@ export function authFrame(body: string): string {
   );
 }
 
+function SignedInAccount({
+  email,
+  children,
+}: {
+  email: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label="Signed-in account"
+      className="flex flex-col gap-3 rounded-lg border bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="min-w-0 space-y-1 text-sm">
+        <p className="text-muted-foreground">Signed in as</p>
+        <p className="font-medium [overflow-wrap:anywhere]">{email}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export interface CredentialPresentation {
   signup?: boolean;
   query?: string;
   authenticated?: boolean;
+  accountEmail?: string;
   error?: boolean;
   provider?: AuthProvider;
 }
@@ -47,6 +70,7 @@ export function credentialMarkup({
   signup = false,
   query = "",
   authenticated = false,
+  accountEmail,
   error = false,
   provider,
 }: CredentialPresentation): string {
@@ -67,6 +91,20 @@ export function credentialMarkup({
         )
       }
     >
+      {authenticated && accountEmail && (
+        <SignedInAccount email={accountEmail}>
+          <form method="post" action="/sign-out">
+            <input type="hidden" name="oauth_query" value={query} />
+            <Button
+              type="submit"
+              variant="outline"
+              className="min-h-11 shrink-0"
+            >
+              Use another account
+            </Button>
+          </form>
+        </SignedInAccount>
+      )}
       <form method="post" action={signup ? "/sign-up" : "/sign-in"}>
         {/* Native implicit submission activates the first submit control.
             Keep Enter on the credential path ahead of optional provider buttons. */}
@@ -103,6 +141,7 @@ export function consentMarkup(
   details: ConsentDescription,
   scopes: readonly string[],
   handle: string,
+  account: { email: string; binding: string },
 ): string {
   return renderToStaticMarkup(
     <>
@@ -114,6 +153,18 @@ export function consentMarkup(
           Review this request before allowing access to your VibeEasy account.
         </CardDescription>
       </CardHeader>
+      <SignedInAccount email={account.email}>
+        <Button
+          type="submit"
+          form="oauth-consent"
+          name="decision"
+          value="switch"
+          variant="outline"
+          className="min-h-11 shrink-0"
+        >
+          Use another account
+        </Button>
+      </SignedInAccount>
       <dl className="space-y-4 text-sm">
         <div className="space-y-1">
           <dt className="text-muted-foreground">Requested by</dt>
@@ -164,8 +215,9 @@ export function consentMarkup(
           ))}
         </ul>
       </section>
-      <form method="post" action="/consent">
+      <form id="oauth-consent" method="post" action="/consent">
         <input type="hidden" name="handle" value={handle} />
+        <input type="hidden" name="account_binding" value={account.binding} />
         <fieldset aria-label="Access decision" className="flex gap-3">
           <Button
             name="decision"

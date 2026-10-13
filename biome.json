@@ -84,6 +84,7 @@
       "!!packages/ui/src/loading-style.gen.ts",
       "!!packages/ui/assets",
       "apps/auth/src/pages.ts",
+      "apps/auth/src/consent-account.ts",
       "apps/auth/src/presentation.tsx",
       "apps/auth/src/dashboard-pages.ts",
       "apps/auth/src/index.ts",

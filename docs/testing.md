@@ -1592,7 +1592,7 @@ production native presenter with the repository-pinned JSX runtime and serves it
 actual generated CSS/brand assets and document CSP on an owned loopback listener.
 The native context disables JavaScript. Sign-in, signup, safe error, unavailable
 provider, authenticated continuation and consent requester/publisher/loopback/long-text
-states are checked at 1440/375/320/640px in light and class-driven dark. The compiled SPA checks invalid
+states are checked at 1440/375/320/640px in light and system dark appearance. The compiled SPA checks invalid
 input/no request, Enter, server rejection/password clearing, pending single submit
 and unknown signup outcome with read-only session recovery. Public credential
 pages request no private Project/account data or external assets. Screenshots use
@@ -1600,14 +1600,14 @@ blank fields and synthetic content, live under `/tmp/vibeeasy-task-379`
 (credentials) and `/tmp/vibeeasy-task-380` (consent), and require
 actual inspection; they are not backend acceptance. Consent proof checks every
 supplied permission, keyboard order, settled semantic primary/warning colors,
-44px decision targets and exact click/Enter POST decisions without scripts.
+44px decision targets and exact click/Enter approval, denial and account-switch POST decisions without scripts.
 Browser/listener and temporary bundle cleanup run in `finally`. The script is typechecked with dashboard tooling;
 its explicit browser command is not part of ordinary `pnpm check` or automatic CI.
 
 `corepack pnpm test:auth:browser` separately proves real native click/Enter login,
 signup, provider-selection/context retention and OAuth consent/callback through
 Auth workerd and disposable PostgreSQL. It preserves the hidden first submit,
-repeated query values, valid/invalid authorization checks and no-script boundary.
+repeated query values, valid/invalid authorization checks and no-script boundary. Real PostgreSQL/workerd account-switch regressions verify current email, same-origin/bounded sign-out, durable session revocation, preserved provider-stored OAuth request, no grant during switching, stale/tampered consent rejection and a new-account token after fresh consent.
 Existing SPA/BFF validation, pending, unknown-response and account teardown tests
 remain in the ordinary deterministic gate. No hosted login loop is required for
 these local presentation changes.
@@ -1945,3 +1945,14 @@ proves non-waking refusal and an unchanged saved pair. The existing native
 file/SQL fidelity proof, without clearing ordinary admission.
 These tests keep their original cases and clocks and run in the existing native DB
 lane, with Worker typechecking and exact archive/compute/database teardown.
+
+Native human-auth presentation checks emulate system light/dark appearance without
+forcing a root class. The same compiled-browser owner verifies script-free
+transition loader image fidelity, square geometry and reduced-motion behavior.
+
+The focused hosted account-switch case in `auth-boundary.cloud.test.ts` uses one
+disposable admitted identity, native sign-in and real provider consent. It verifies
+the shown email, preserved request, revoked old session, fresh consent after
+re-login and stale-session binding rejection; it issues no grant and starts no
+Project compute. The existing CloudAcceptanceWorld owns exact identity cleanup.
+Local two-account integration separately verifies new-account token ownership.

@@ -52,7 +52,7 @@ describe("Auth Worker routing", () => {
   });
 
   it("rejects absent, null and foreign browser origins before Auth access", async () => {
-    for (const path of ["/sign-in", "/sign-up", "/consent"]) {
+    for (const path of ["/sign-in", "/sign-up", "/consent", "/sign-out"]) {
       for (const origin of [
         undefined,
         "null",
@@ -73,7 +73,7 @@ describe("Auth Worker routing", () => {
   });
 
   it("bounds encoded OAuth form bytes before parsing or provider access", async () => {
-    for (const path of ["/sign-in", "/sign-up", "/consent"]) {
+    for (const path of ["/sign-in", "/sign-up", "/consent", "/sign-out"]) {
       const response = await app.request(
         path,
         {

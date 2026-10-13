@@ -14,6 +14,10 @@ const details: ConsentDescription = {
   redirectIsLoopback: false,
   scope: ["projects:read", "offline_access"],
 };
+const account = {
+  email: "synthetic@example.invalid",
+  binding: "synthetic-binding",
+};
 const permissions = [
   "View your Projects (projects:read)",
   "Keep access when you are away (offline_access)",
@@ -23,7 +27,7 @@ describe("native consent presentation", () => {
   it("labels every supplied fact and permission before the exact native decisions, without client links or assets", async () => {
     const html = await page(
       "Authorize access",
-      consentMarkup(details, permissions, 'synthetic-"<&handle'),
+      consentMarkup(details, permissions, 'synthetic-"<&handle', account),
     ).text();
     expect(html).toContain(
       "&lt;script&gt;&quot;助手&quot; &amp; assistant&lt;/script&gt;",
@@ -36,6 +40,10 @@ describe("native consent presentation", () => {
         new RegExp(`<dt[^>]*>${label}</dt><dd[^>]*>${value}</dd>`),
       );
     }
+    expect(html).toContain("Signed in as");
+    expect(html).toContain(account.email);
+    expect(html).toContain("Use another account");
+    expect(html).toContain('name="account_binding" value="synthetic-binding"');
     expect(html).toContain('<section aria-labelledby="consent-permissions"');
     for (const permission of permissions) {
       expect(html).toContain(`<li>${permission}</li>`);
@@ -69,6 +77,7 @@ describe("native consent presentation", () => {
         { ...unverifiedDetails, redirectIsLoopback: loopback },
         permissions,
         "synthetic-handle",
+        account,
       );
       const warning =
         "This client registered itself; its name is not verified.";
@@ -86,6 +95,7 @@ describe("native consent presentation", () => {
       { ...details, clientDomain: value, redirectHost: value },
       [value],
       "synthetic-handle",
+      account,
     );
     expect(
       html.match(

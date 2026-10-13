@@ -375,6 +375,11 @@ export async function createFixture(
     const consentHtml = await boundedText(consent);
     const handle = /name="handle" value="([^"]+)"/.exec(consentHtml)?.[1];
     if (!handle) throw new Error("PRODUCT fixture consent handle missing");
+    const accountBinding = /name="account_binding" value="([^"]+)"/.exec(
+      consentHtml,
+    )?.[1];
+    if (!accountBinding)
+      throw new Error("PRODUCT fixture account binding missing");
     const consentCookies = consent.headers
       .getSetCookie()
       .map((value) => value.split(";")[0])
@@ -382,7 +387,7 @@ export async function createFixture(
     phase = "OAuth consent";
     const approved = await form(
       "/consent",
-      { handle, decision: "approve" },
+      { handle, account_binding: accountBinding, decision: "approve" },
       `${cookie}; ${consentCookies}`,
     );
     const authorized = await redirect(

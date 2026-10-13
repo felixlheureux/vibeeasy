@@ -14,6 +14,8 @@ Paywall, basic, game and website free, pay DB access and app template, probably 
 
 We need discussion about designs, how can users with 0 technical or design knowldge guide agents a little on what the app shoudl look like? I think we should have Styles that a user csan select from, and then the agent can use that as a guide. neobrutalism, SaaS style, modern, apple, google, microsoft, corporate, etc. Then the user can select a style and the agent can use that as a guide for design.
 
+Project deletion no archive. only through the dashboard never from agent.
+
 ## Now
 
 Simplest way to connect own domain to a workspace, and be able to use it for projects, with subdomains for each project.

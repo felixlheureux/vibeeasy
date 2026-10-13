@@ -1,3 +1,10 @@
 @import "../../packages/ui/style.css";
 @source "./src/presentation.tsx";
 @source "../../packages/ui/src";
+
+/* Native Auth follows the OS without scripts or stored appearance. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    @slot;
+  }
+}

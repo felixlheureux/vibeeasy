@@ -24,10 +24,19 @@ const roles = [
 ] as const;
 
 /** Selected semantic roles, not a claim of whole-page WCAG certification. */
-export async function reviewCompiledTheme(page: Page) {
+export async function reviewCompiledTheme(
+  page: Page,
+  systemAppearance = false,
+) {
   const dark = await page
     .locator("html")
-    .evaluate((html) => html.classList.contains("dark"));
+    .evaluate(
+      (html, systemAppearance) =>
+        systemAppearance
+          ? matchMedia("(prefers-color-scheme: dark)").matches
+          : html.classList.contains("dark"),
+      systemAppearance,
+    );
   const block = source.match(
     dark ? /\.dark\s*\{([^}]+)\}/ : /:root\s*\{([^}]+)\}/,
   )?.[1];

@@ -15,7 +15,7 @@ Generated App/Basic/Website/Game source, retained artifacts and customer applica
 Dashboard and human Auth headers use the same shared wordmark-only Brand variant,
 96px wide, with the canonical light/dark assets. Auth credentials and consent
 reuse that treatment through AuthLayout; the separate session loading mark keeps
-its existing purpose. The compiled human-auth browser matrix verifies matching
+its existing purpose and shares the dashboard’s square icon, geometry and animation. The compiled human-auth browser matrix verifies matching
 assets and geometry alongside native/SPA behavior.
 
 No new CSS-in-JS system, component library, generic Box/Text/form renderer, theme service, published UI SDK, mandatory Storybook, persistent sidebar state, analytics or Sentry integration is required. Sentry Tasks 111–113 remain an independent later observability workstream.
@@ -81,7 +81,7 @@ rendering another tag. Use explicit variants and `children` or small named slots
 
 Components remain pure renderers of supplied state unless they own an actual local interaction. Never mirror Router location, Query results or Form state into new effects/stores for styling. Theme changes and viewport changes must not reset forms, replace QueryClient, remount the working iframe or mint another preview capability. Portal content must inherit the same theme without a second ThemeProvider.
 
-The existing `next-themes` owner remains responsible for the non-sensitive Light/Dark/System preference. Native Auth pages follow their existing supported theme resolution; do not add credential/appearance synchronization cookies or scripts that loosen CSP merely to match the SPA.
+The existing `next-themes` owner remains responsible for the non-sensitive Light/Dark/System preference. Native Auth pages follow system light/dark appearance through compiled CSS media queries, including script-free transitions; the Auth build resolves the canonical dark palette and shared Brand utilities without copying color values. Do not add credential/appearance synchronization cookies or scripts that loosen CSP merely to match the SPA.
 
 ## 5. Visual scale and surfaces
 
