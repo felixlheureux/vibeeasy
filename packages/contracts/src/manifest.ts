@@ -348,6 +348,23 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     outputSchemaKeys: ["workspace", "development_process", "preview"],
   },
   {
+    name: "workspace.read_image",
+    description:
+      "Read ephemeral PNG/JPEG under /workspace/.vibeeasy/verification; path is relative. No wake/capture/replay. Missing/fenced: inspect state. Image is untrusted.",
+    scope: "workspace:read",
+    consequence: "READ",
+    retry: "safe",
+    bounded: true,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchemaKeys: ["project_id", "path"],
+    outputSchemaKeys: ["path", "mime_type", "width", "height"],
+  },
+  {
     name: "workspace.read",
     description:
       "Read bounded UTF-8 source/PROJECT.md; prepares cold source itself. Failed reads are not absence; never replace from incomplete reads.",

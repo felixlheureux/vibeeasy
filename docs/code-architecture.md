@@ -630,3 +630,16 @@ remain rejected. New runtime inputs contain only session secret and origin.
 
 
 Project lease recovery uses the existing coordinator/native receiver boundary. Durable native-participation evidence is written in the same transaction as effect admission; legacy omitted classification is conservative. No-native bookkeeping recovery keeps the exact recovery effect admitted across its non-destructive physical-generation barrier and coordinator confirmation. Native uncertainty never grants overlapping work or invokes destruction. Private recovery/destruction observations are non-waking and contain only bounded identities/classifications, never source bytes.
+
+## Verification raster boundary
+
+WorkspaceRuntime's narrow image read has no WorkspaceSource argument. The IDE
+service reauthorizes after Project admission but does not mark development use.
+ProjectSandbox checks existing compute and pins the fixed verification root and
+regular file with no-follow descriptors, bounded byte reads and final inode
+fingerprint validation. Generation checks reject replacement during the read.
+The Sandbox adapter validates complete PNG/JPEG bytes and dimensions using exact
+pinned decoders, with independent decompression/allocation guards. Adapters
+reuse shared contracts and the MCP image renderer; only safe metadata enters
+structured output. No BrowserService acquisition, arbitrary filesystem root,
+URL fetch, capture or durable artifact path is introduced.

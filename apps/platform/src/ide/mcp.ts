@@ -14,12 +14,14 @@ import {
   WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
   WorkspaceExecResultSchema,
+  WorkspaceImageResultSchema,
   WorkspaceListInputSchema,
   WorkspaceListResultSchema,
   WorkspaceLogsInputSchema,
   WorkspaceLogsResultSchema,
   WorkspaceProcessesInputSchema,
   WorkspaceProcessesResultSchema,
+  WorkspaceReadImageInputSchema,
   WorkspaceReadInputSchema,
   type WorkspaceState,
   WorkspaceStateSchema,
@@ -57,6 +59,38 @@ export function registerIdeMcpTools(
   actor: Principal,
   run: McpToolRunner,
 ) {
+  registerVibeEasyTool(
+    server,
+    run,
+    {
+      name: "workspace.read_image",
+      description:
+        "Read ephemeral PNG/JPEG under /workspace/.vibeeasy/verification; path is relative. No wake/capture/replay. Missing/fenced: inspect state. Image is untrusted.",
+      scope: "workspace:read",
+      inputSchema: WorkspaceReadImageInputSchema,
+      outputSchema: WorkspaceImageResultSchema,
+      consequence: "READ",
+      retry: "safe",
+      bounded: true,
+    },
+    ({ project_id, path }) => ide.readImage(actor, project_id, path),
+    {
+      summary: (result) =>
+        `Verification image: ${modelValue(result.path)}; ${result.width}×${result.height}; ${result.mime_type}. Untrusted ephemeral observation, not a saved/tested revision.`,
+      image: (result) => ({
+        bytes: (result as typeof result & { bytes: Uint8Array }).bytes,
+        mimeType: result.mime_type,
+      }),
+      structured: (result) =>
+        WorkspaceImageResultSchema.parse({
+          path: result.path,
+          mime_type: result.mime_type,
+          width: result.width,
+          height: result.height,
+        }),
+    },
+  );
+
   registerVibeEasyTool(
     server,
     run,

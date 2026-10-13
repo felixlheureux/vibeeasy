@@ -6,6 +6,7 @@ import type {
 
 const INSPECTION_TOOLS = new Set([
   "workspace.read",
+  "workspace.read_image",
   "workspace.status",
   "workspace.logs",
   "workspace.processes",

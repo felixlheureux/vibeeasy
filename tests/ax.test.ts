@@ -123,7 +123,7 @@ describe("Deterministic AX Evaluation Harness", () => {
 
   it("covers core agent workflows and Project brief continuity", () => {
     expect(BASELINE_SCENARIOS.length).toBeGreaterThanOrEqual(8);
-    expect(BASELINE_SCENARIOS.length).toBe(18);
+    expect(BASELINE_SCENARIOS.length).toBe(19);
     expect(BASELINE_SCENARIOS.map((scenario) => scenario.name)).toContain(
       "database-capability-recovery",
     );

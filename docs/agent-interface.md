@@ -616,7 +616,7 @@ Retry resumes the same exact checkpoint release at the server-selected safe step
 
 Cancellation persists intent before execution control and stops future phases at their durable gates. `cancel_requested` is not stopped execution or rollback. A live phase settles cooperatively; terminal uncertain effects remain reconciling until exact inspection succeeds. Already-admitted activation may become succeeded/current despite cancellation. Repeating either control converges on retained intent; observation alone never contacts Workflow/provider control.
 
-The current discovery surface has 33 tools, including database enablement and deployment controls. The compact manifest measures 7,381 characters / 1,846 estimated tokens; regression ceilings are 7,400 / 1,850. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
+The current discovery surface has 34 tools, including ephemeral image reading, database enablement and deployment controls. The compact manifest measures 7,636 characters / 1,909 estimated tokens; regression ceilings are 7,650 / 1,920. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
 
 Public deployment state reflects durable VibeEasy truth. Provider orchestration details remain internal.
 
@@ -710,3 +710,36 @@ metadata changes and setup interactions do not mark history; runtime sleep or
 replacement does not clear it. Existing retry and tool consequence semantics remain
 unchanged; consumers read the authorized Project resource instead of replaying an
 operation to establish history.
+
+## Workspace verification images
+
+`workspace.read_image` accepts explicit `project_id` and `path` relative to
+`/workspace/.vibeeasy/verification`. For example a native script writes
+`/workspace/.vibeeasy/verification/run/result.png`, then the tool reads
+`run/result.png`. This directory is outside Project source and local D1; images
+are ephemeral and disappear with compute replacement or run-owned cleanup.
+
+MCP requires `workspace:read`; both transports require Project ownership before
+provider access. It holds the Project lease and native admission to coordinate retirement,
+but never wakes, hydrates, starts an application/browser, reruns verification or
+marks development history/activity. Recovery fences remain enforced. Missing/cold
+files return `workspace.file_not_found`; invalid paths/rasters return
+`request.validation_failed`. Read retry is safe; it never replays the command that
+produced the image. This is an observation, not evidence of a durable save or an
+exact tested revision. Future required guidance admission must protect this
+lease-admitted image read despite its non-waking READ annotation.
+
+Only complete validated static PNG/JPEG rasters are supported, at most 2 MiB,
+1280 pixels wide, 720 pixels high and 921,600 pixels. Type comes from bytes, not
+extension. PNG compressed ancillary profiles/text and animation are refused;
+image dimensions/decompression and JPEG allocations are bounded before decoding.
+Absolute paths, URLs, dot/traversal components, symlinks, hardlinks and nonregular
+files are rejected. Renames cannot redirect the opened descriptor; concurrent
+inode changes refuse the observation. Content and metadata are untrusted.
+
+Modern and legacy MCP return exactly one image block plus small text/metadata;
+image bytes/base64 never enter structured JSON, model text or telemetry. REST
+`GET /v1/projects/:projectId/workspace/read_image?path=run/result.png` returns
+binary bytes, MIME/dimension headers, `private, no-store` and `nosniff`.
+Real host rendering and matching deployed container verification require the
+integrated acceptance; protocol tests alone do not establish host image use.

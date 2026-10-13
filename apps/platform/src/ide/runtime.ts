@@ -1,5 +1,8 @@
 /** Capabilities the headless IDE needs from its development workspace runtime. */
-import type { WorkspaceListResult } from "@vibeeasy/contracts";
+import type {
+  WorkspaceImageResult,
+  WorkspaceListResult,
+} from "@vibeeasy/contracts";
 import type {
   SourceBackupReceipt,
   SourceBackupRecord,
@@ -49,6 +52,10 @@ export interface WorkspaceState {
 }
 
 export interface WorkspaceRuntime {
+  readImage(
+    projectId: string,
+    path: string,
+  ): Promise<(WorkspaceImageResult & { bytes: Uint8Array }) | null>;
   inspect(projectId: string): Promise<WorkspaceState>;
   ensure(projectId: string, source: WorkspaceSource): Promise<WorkspaceState>;
   prepareLocalCheckpoint(

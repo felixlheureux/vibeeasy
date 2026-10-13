@@ -1980,3 +1980,17 @@ the shown email, preserved request, revoked old session, fresh consent after
 re-login and stale-session binding rejection; it issues no grant and starts no
 Project compute. The existing CloudAcceptanceWorld owns exact identity cleanup.
 Local two-account integration separately verifies new-account token ownership.
+
+## Verification image proof
+
+Raster unit tests exercise malformed/partial/oversized/type/path and inflate
+bounds. Real PostgreSQL admission tests establish ownership and unchanged
+Project development history; REST and modern/legacy SDK tests establish private
+binary and single image-content transport. Native I/O fixtures exercise fixed-root
+no-follow descriptors, root/parent/file symlinks, hardlinks, nonregular files,
+rename and concurrent inode mutation, byte limits and cold compute. The existing
+native Playwright fixture validates its real screenshot through the Worker
+decoder before exact run cleanup. Hosted ChatGPT/Claude rendering and the retained
+human preview are separate integrated acceptance, not inferred from JSON or
+local image bytes. Native fixtures remain explicit Docker tiers and use no
+customer Project or provider credentials.

@@ -9,6 +9,7 @@ import {
   WorkspaceExecInputSchema,
   WorkspaceListInputSchema,
   WorkspacePreviewInputSchema,
+  WorkspaceReadImageInputSchema,
   WorkspaceReadInputSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
@@ -183,6 +184,26 @@ export function createIdeHttp(
         deployment: result.deployment,
       }),
     );
+  });
+
+  app.get("/:projectId/workspace/read_image", async (c) => {
+    const parsed = WorkspaceReadImageInputSchema.safeParse({
+      project_id: c.req.param("projectId"),
+      path: c.req.query("path"),
+    });
+    if (!parsed.success) validationFailed();
+    const result = await withIde(c, (service, actor) =>
+      service.readImage(actor, parsed.data.project_id, parsed.data.path),
+    );
+    return new Response(new Uint8Array(result.bytes).buffer, {
+      headers: {
+        "Content-Type": result.mime_type,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Image-Width": String(result.width),
+        "X-Image-Height": String(result.height),
+      },
+    });
   });
 
   app.get("/:projectId/workspace/files", async (c) => {

@@ -3,11 +3,13 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 
-const [mode, relative, deadline, token] = process.argv.slice(2);
+const [mode, relative, deadline, token, maxBytes] = process.argv.slice(2);
 const PROJECT_DIR = "/workspace/project";
 const flags =
   fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
-let parent, file, temporary, inode;
+let parent, file, temporary, inode, original;
+const fingerprint = (stat) =>
+  `${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.nlink}`;
 function finish() {
   if (temporary && parent !== undefined) {
     try {
@@ -16,6 +18,10 @@ function finish() {
     } catch (error) {
       if (error.code !== "ENOENT") process.exitCode = 70;
     }
+  }
+  if (mode === "verification" && file !== undefined && original !== undefined) {
+    if (fingerprint(fs.fstatSync(file, { bigint: true })) !== original)
+      process.exitCode = 70;
   }
   if (file !== undefined) fs.closeSync(file);
   if (parent !== undefined) fs.closeSync(parent);
@@ -29,7 +35,17 @@ try {
     )
   )
     throw Error("invalid_path");
-  parent = fs.openSync(PROJECT_DIR, flags);
+  parent = fs.openSync(
+    mode === "verification" ? "/workspace" : PROJECT_DIR,
+    flags,
+  );
+  if (mode === "verification") {
+    for (const part of [".vibeeasy", "verification"]) {
+      const next = fs.openSync(`/proc/self/fd/${parent}/${part}`, flags);
+      fs.closeSync(parent);
+      parent = next;
+    }
+  }
   const name = parts.pop();
   for (const part of parts) {
     const path = `/proc/self/fd/${parent}/${part}`;
@@ -45,12 +61,23 @@ try {
     parent = next;
   }
   const destination = `/proc/self/fd/${parent}/${name}`;
-  if (mode === "read") {
+  if (mode === "read" || mode === "verification") {
     file = fs.openSync(
       destination,
       fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
     );
-    if (!fs.fstatSync(file).isFile()) throw Error("not_regular");
+    const stat = fs.fstatSync(file, { bigint: true });
+    if (!stat.isFile()) throw Error("not_regular");
+    if (mode === "verification") {
+      if (
+        stat.nlink !== 1n ||
+        !Number.isSafeInteger(Number(maxBytes)) ||
+        Number(maxBytes) < 1 ||
+        stat.size > BigInt(maxBytes)
+      )
+        throw Error("invalid_image_file");
+      original = fingerprint(stat);
+    }
   } else if (mode === "write") {
     try {
       if (fs.lstatSync(destination).isSymbolicLink()) throw Error("symlink");
@@ -95,5 +122,5 @@ try {
     }) + "\n",
   );
   finish();
-  process.exitCode = error.code === "ENOENT" && mode === "read" ? 0 : 70;
+  process.exitCode = error.code === "ENOENT" && mode !== "write" ? 0 : 70;
 }

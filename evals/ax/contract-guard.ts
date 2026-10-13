@@ -84,14 +84,15 @@ export const EXPECTED_BOUNDED_TOOLS = [
   "workspace.logs",
   "workspace.processes",
   "workspace.read",
+  "workspace.read_image",
 ] as const;
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-// Task 404 adds one bounded description for explicit creation/inspection guidance.
-export const MAX_MANIFEST_CHARACTERS = 7400;
-export const MAX_MANIFEST_TOKENS = 1850;
-export const EXPECTED_TOOL_COUNT = 33;
+// Task 430 adds one bounded verification-image operation; no existing descriptions grew.
+export const MAX_MANIFEST_CHARACTERS = 7650;
+export const MAX_MANIFEST_TOKENS = 1920;
+export const EXPECTED_TOOL_COUNT = 34;
 
 export interface RemoteToolSummary {
   readonly name: string;

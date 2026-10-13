@@ -1420,7 +1420,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(33);
+      expect(toolList.tools.length).toBe(34);
       console.info("Task 283 SDK discovery", {
         tools: toolList.tools.length,
         jsonBytes: new TextEncoder().encode(JSON.stringify(toolList))

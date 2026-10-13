@@ -210,6 +210,11 @@ const presentation = {
     fields: ["workspace"],
     values: ["ready", "View Working in the dashboard", "production.inspect"],
   },
+  "workspace.read_image": {
+    category: "image",
+    fields: ["path", "mime_type", "width", "height"],
+    values: ["run/result.png", "1280×720", "image/png"],
+  },
   "workspace.read": {
     category: "source",
     fields: ["content", "start_line", "truncated"],
@@ -448,6 +453,13 @@ describe("MCP domain adapters", () => {
         enableDatabase: vi.fn().mockResolvedValue(sampleProject),
       };
       const ide = {
+        readImage: vi.fn().mockResolvedValue({
+          path: "run/result.png",
+          mime_type: "image/png",
+          width: 1280,
+          height: 720,
+          bytes: new Uint8Array([1, 2, 3]),
+        }),
         state: vi.fn().mockResolvedValue({ workspace: { status: "cold" } }),
         ensure: vi.fn().mockResolvedValue({
           workspace: { status: "ready" },
@@ -783,6 +795,7 @@ describe("MCP domain adapters", () => {
           "workspace.logs",
           "workspace.processes",
           "workspace.read",
+          "workspace.read_image",
           "workspace.status",
           "workspace.write",
         ]);
@@ -1186,6 +1199,7 @@ describe("MCP domain adapters", () => {
           "workspace.ensure": selection,
           "workspace.list": selection,
           "workspace.read": file,
+          "workspace.read_image": { ...selection, path: "run/result.png" },
           "workspace.write": { ...file, content: "hello" },
           "workspace.edit": { ...file, old_text: "hello", new_text: "hi" },
           "workspace.exec": { ...selection, argv: ["pnpm", "test"] },
@@ -1252,6 +1266,32 @@ describe("MCP domain adapters", () => {
           if (disposition.category === "image")
             expect(result.structuredContent).not.toHaveProperty("bytes");
         }
+        for (const path of [
+          "../project/private",
+          "/etc/shadow",
+          "https://example.test/a.png",
+          "run/../result.png",
+        ]) {
+          const before = ide.readImage.mock.calls.length;
+          const denied = await request("tools/call", {
+            name: "workspace.read_image",
+            arguments: { project_id: observationProjectId, path },
+          });
+          expect(denied.isError).toBe(true);
+          expect(ide.readImage.mock.calls).toHaveLength(before);
+        }
+        ide.readImage.mockRejectedValueOnce(
+          new VibeEasyError("workspace.file_not_found"),
+        );
+        const absentImage = await request("tools/call", {
+          name: "workspace.read_image",
+          arguments: { project_id: observationProjectId, path: "missing.png" },
+        });
+        expect(absentImage.isError).toBe(true);
+        expect(
+          absentImage.content?.filter((item) => item.type === "image"),
+        ).toHaveLength(0);
+
         for (const code of [
           "project.entitlement_required",
           "project.entitlement_unknown",
@@ -1607,6 +1647,7 @@ describe("MCP domain adapters", () => {
         "workspace.logs",
         "workspace.processes",
         "workspace.read",
+        "workspace.read_image",
         "workspace.status",
         "workspace.write",
       ].sort(),

@@ -1,6 +1,6 @@
 # Task 430 — Return Workspace Verification Images to Agents
 
-**Status:** Queued — 2026-10-12. **Priority:** P0. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [429](429-container-playwright-tooling.md). **Next:** [431](431-local-browser-app-origin.md).
+**Status:** Complete locally — 2026-10-13. No hosted rollout; Task434 owns it. **Priority:** P0. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [429](429-container-playwright-tooling.md). **Next:** [431](431-local-browser-app-origin.md).
 
 ## Task-size gate
 
@@ -48,13 +48,54 @@ Use selected contract/SDK and native file-boundary tests; affected package typec
 
 ## Acceptance criteria
 
-- [ ] Authorized native raster is returned as one MCP image block and through the existing REST semantic path, with bounded validated metadata.
-- [ ] Public tool cannot read arbitrary source/internal paths, other Projects, symlink escapes, URLs or nonregular files.
-- [ ] Byte/dimension/pixel and type validation happen at the owning read/decode boundary; malformed/partial/oversized input fails honestly.
-- [ ] Cold/missing/fenced state never auto-starts, hydrates, retries a test or invents an image/durable claim.
-- [ ] No image/base64 customer data enters telemetry, structured JSON or model text; profiles/output remain outside source backups.
-- [ ] Actual schema/SDK/native proof and fresh final gate pass; hosted rendering is correctly left to434.
+- [x] Authorized native raster is returned as one MCP image block and through the existing REST semantic path, with bounded validated metadata.
+- [x] Public tool cannot read arbitrary source/internal paths, other Projects, symlink escapes, URLs or nonregular files.
+- [x] Byte/dimension/pixel and type validation happen at the owning read/decode boundary; malformed/partial/oversized input fails honestly.
+- [x] Cold/missing/fenced state never auto-starts, hydrates, retries a test or invents an image/durable claim.
+- [x] No image/base64 customer data enters telemetry, structured JSON or model text; profiles/output remain outside source backups.
+- [x] Actual schema/SDK/native proof and fresh final gate pass; hosted rendering is correctly left to434.
 
 ## Stop / completion report
 
 Stop at secure ephemeral image reading. Report TEMPLATE fields plus exact root/bounds/MIME policy, runtime admission classification, native race proof and modern/legacy image output. A genuinely missing provider primitive requires a scoped finding, never relaxed path or source fences.
+
+## Execution notes — 2026-10-13
+
+Docs impact: agent-interface.md + architecture.md + code-architecture.md + configuration.md + testing.md.
+
+Authoritative path: shared contracts → existing HeadlessIdeService fresh authorization/Project lease → AdmittedIdeOperations → narrow WorkspaceRuntime → admitted ProjectSandbox receiver → fixed-root descriptor pin/Files stream. PostgreSQL ownership remains authoritative; rasters are ephemeral observations. The lease serializes retirement and source operations without marking development history/activity or looking up/hydrating source. Native read pins all verification-root components and the file, rejects nonregular/hardlinked/symlink files and checks inode size/mtime/ctime after reading; complete decode is bounded and data is never telemetry/structured/model-text payload.
+
+Research: pinned Sandbox1.0.0 Files source/types and official https://developers.cloudflare.com/sandbox/reference/files/ confirm running-only, backpressured raw Response reads and unrestricted Linux symlink resolution. The older `/api/files/` documentation redirects to SDK0.x and was not used for implementation. MCP2.0.0 SDK and official2025-11-25 tools specification establish image content with MIME/base64, separate from structured metadata. jpeg-js0.4.4 source confirms strict decoding and explicit allocation/resolution guards; fast-png6.4.0 source requires independent pre-inflate bounds and rejects compressed ancillary metadata in this path. No dependency/runtime upgrade; only exact decoder pins/dependencies added. Initial pnpm add re-resolved unrelated peers; original resolutions restored before validation.
+
+Expensive native experiment: prove fixed-root Linux descriptor races, cold reads and an actual Task429 Playwright raster through the pinned native shim and Worker decoder. Unit/schema/transport tests cannot prove descriptor/shim/process behavior. Target: disposable local Docker native fixtures only, no customer/provider resources. Build the existing development image with changed file-pin helper; run selected I/O and Playwright native cases, preserve failure evidence, let fixture teardown destroy exact owned compute/images. Full gate remains final acceptance after focused proof.
+
+Focused first failures: MCP/manifest inventory expected33 before the additive tool (corrected to34). Measured context is7636 characters/1909 estimated tokens; budget increases only by this operation to7650/1920, preserving existing descriptions. PostgreSQL unauthorized caller returns workspace.not_found before coordinator/runtime; an initial shared fixture then failed its scope-count assertion before queue notification, causing the5s test timeout. Split caller-denial and fenced-admission into independent fixtures; no clock changed. Native focused proof passed9/9 with20 deliberately unselected cases,19 owned creations cleaned to zero residue, image sha256:d94621068989be5eda72bb7548959f4dc3bb9eda4c103dae1358691fdd07f274. Expected private containment refusals produced existing workerd exception diagnostics; no bytes were returned/logged. Real Playwright screenshot was validated in the Worker runtime.
+
+Pre-final audit/acceptance plan: unit/REST/modern+legacy MCP55/55, real PostgreSQL23/23, manifest15/15, AX image scenario1/1 and focused native9/9 passed. Re-run focused checks after formatting/cleanup and semantic provider error mapping; then fresh `corepack pnpm check` with Turbo cache disabled. Question: does the complete cleaned candidate preserve all deterministic/native repository invariants? Focused tests cannot prove adjacent global contracts. Target: existing local deterministic gate and its owned Docker/DB fixtures only, no hosted deployment. Gate-owned cleanup required; preserve first failure before focused diagnosis if any task fails. Hosted client/image/preview proof remains434.
+
+## Completion report — 2026-10-13
+
+**Implemented:** Authorized `workspace.read_image` with strict shared path/metadata contracts, the existing IDE admission/runtime/native Files path, one MCP image block and private binary REST delivery. Root: `/workspace/.vibeeasy/verification`; tool path: `run/result.png`. Complete static PNG/JPEG only, 2 MiB, width1280, height720, pixels921600; compressed PNG metadata/animation refused.
+
+**Engineering evidence:**
+- Authoritative path reused: fresh pre/post-lease Project authorization → admitted IDE operation → WorkspaceRuntime → ProjectSandbox receiver → fixed-root descriptor pin → bounded Files stream → bounded complete raster validation → existing MCP/REST renderer.
+- Invariants/atomicity/concurrency model: no source lookup/hydration or development mark; Project lease/native admission fence retirement and stale receivers; pinned ancestors/file cannot follow rename/symlink replacements; inode fingerprint and physical generation reject changes/replacement. Unknown helper failures retain existing conservative source fences; no replay or destruction authority was added.
+- Config/constant ownership: contracts own fixed raster/path/wire limits, native-io owns the root, the existing operation deadline owns helper/read cleanup; private JPEG allocation guard32 MiB. No env/quota/session/timeout knob.
+- Applicable contract/developer rules and proof: invalid paths rejected by REST and both MCP eras before runtime; real PostgreSQL authorization/history tests; native race and real screenshot proof; discovery34 tools with explicit image disposition, context7636/1909 bounded at7650/1920; scripted AX observes missing output without replay/save.
+- Shortcuts explicitly avoided: no arbitrary source/internal path, URL fetch, symlink/hardlink/nonregular read, base64 text/structured output, BrowserService acquisition, capture/start/hydration, artifact store, customer Project experiment or provider retry.
+
+**Research:** Official Sandbox1.0 Files documentation/source, MCP tools/image specification and pinned2.0.0 SDK were checked. Official Worker Node zlib compatibility and best-practices docs informed bounded streaming/decode. Pinned jpeg-js0.4.4 and fast-png6.4.0 source was inspected for allocations, tolerant decoding and compressed ancillary behavior; independent PNG inflation bounds precede portable decode. The older Files URL was identified as0.x and not copied. Existing upstream/runtime versions and dependency resolutions remain unchanged; only exact decoder dependencies were added.
+
+**Tests:** Clean focused unit/REST/modern+legacy SDK55/55, real PostgreSQL admission23/23, manifest15/15, scripted AX image scenario1/1, native containment/real Playwright9/9 (20 unrelated native cases intentionally unselected); affected TypeScript, architecture and docs passed. Fresh `corepack pnpm check --force`:32/32 tasks, zero cached,5m43s; Platform integration510/510 and root352/352 passed. No test/operation deadline changed. Initial assertion/fixture failures and their corrections remain recorded above.
+
+**Failure/recovery evidence:** Missing/cold reads remain cold/absent; wrong caller and fenced admission stop before runtime. Native file/parent/root symlink, hardlink, FIFO and oversize refusals return no data. Directory rename preserves the opened original; concurrent inode write refuses returned observation. Malformed/partial/type/CRC/decoded-size/byte/decompression failures fail safely; modern/legacy missing/invalid calls emit no image. No test execution or checkpoint is replayed and no image implies durable or exact-tested source.
+
+**Provider/cloud/AX evidence:** Local native image/shim/Worker and real Chromium proof passed; SDK and scripted AX passed. No hosted deployment, ChatGPT/Claude rendering or human-preview claim;434 owns those checks.
+
+**Docs impact:** Updated agent-interface.md, architecture.md, code-architecture.md, configuration.md and testing.md for implemented root/privacy/lifetime/bounds/transport/admission and proof. Queue advanced to431; parent428 remains open.
+
+**Deviations from task:** No product-scope deviation. Added hardlink rejection alongside no-follow regular-file containment and exact pinned portable raster decoders; public behavior stays the requested primitive. The manifest context ceiling increased solely for the additive tool, with measured evidence above.
+
+**Follow-ups intentionally not done:**431 local application authentication,432 tool cutover,433 Browser Run retirement,436–440 human preview lifecycle,434 hosted rendering/preview acceptance and419 guidance admission. No rollout in430.
+
+**Debug residues:** Temporary task logs removed after preserving bounded evidence here. Native teardown verified19 owned creations and zero residue; all test/build/install processes settled, only the pre-existing local PostgreSQL container remains. The reusable `vibeeasy-project-sandbox-native:local` image is intentionally retained as the standard native fixture (owner: local development/test tooling); per-run image tags/containers are removed. No source probes, credentials, traces, screenshots or debug configuration were added to the worktree. No unresolved owned resources.

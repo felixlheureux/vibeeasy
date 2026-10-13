@@ -1,4 +1,5 @@
 import { type FileContent, Files, SandboxFileError } from "@cloudflare/sandbox";
+import { WORKSPACE_IMAGE_LIMITS } from "@vibeeasy/contracts";
 import { z } from "zod";
 import { trackNativeWork } from "./native-admission.js";
 import { execNative, waitForNative } from "./native-exec.js";
@@ -7,6 +8,7 @@ import {
   executionEnvironment,
   FILE_PIN,
   PROJECT_DIR,
+  VERIFICATION_DIR,
 } from "./native-io.js";
 import { withNativeDeadline } from "./native-process.js";
 
@@ -46,7 +48,7 @@ const pinSchema = z.union([
 /** Pin every directory component and read FD with O_NOFOLLOW, like the list producer. */
 export async function pinnedSource<T>(
   container: Pick<Container, "exec">,
-  mode: "read" | "write",
+  mode: "read" | "write" | "verification",
   path: string,
   deadlineMs: number,
   work: (
@@ -56,8 +58,8 @@ export async function pinnedSource<T>(
   ) => Promise<T>,
 ): Promise<T | null> {
   internalPath(path);
-  if (!path.startsWith(`${PROJECT_DIR}/`))
-    throw new TypeError("Invalid source path");
+  const root = mode === "verification" ? VERIFICATION_DIR : PROJECT_DIR;
+  if (!path.startsWith(`${root}/`)) throw new TypeError("Invalid source path");
   let failed = false;
   let failure: unknown;
   try {
@@ -70,9 +72,12 @@ export async function pinnedSource<T>(
           "node",
           FILE_PIN,
           mode,
-          path.slice(PROJECT_DIR.length + 1),
+          path.slice(root.length + 1),
           String(deadlineMs),
           token,
+          ...(mode === "verification"
+            ? [String(WORKSPACE_IMAGE_LIMITS.maxBytes)]
+            : []),
         ],
         {
           cwd: "/workspace",
@@ -123,7 +128,7 @@ export async function pinnedSource<T>(
           }
           const pin = pinSchema.parse(JSON.parse(line));
           if ("error" in pin) {
-            if (pin.error === "ENOENT" && mode === "read") return null;
+            if (pin.error === "ENOENT" && mode !== "write") return null;
             throw new Error("Native source containment failed");
           }
           // Guest metadata is not authority for arbitrary filesystem selectors.

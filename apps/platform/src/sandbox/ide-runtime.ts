@@ -3,6 +3,7 @@ import {
   buildPreviewHost,
   formatProjectId,
   parseProjectId,
+  VerificationImagePathSchema,
 } from "@vibeeasy/contracts";
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import type { Env } from "../env.js";
@@ -28,6 +29,7 @@ import {
   type WorkingAppAuth,
 } from "./processes.js";
 import { getProjectSandbox, type ProjectSandboxStub } from "./runtime.js";
+import { verificationImage } from "./verification-image.js";
 import { type EnsurePhase, WorkspaceManager } from "./workspace.js";
 
 /** Cloudflare implementation of the IDE-owned workspace capabilities. */
@@ -376,6 +378,22 @@ export class CloudflareWorkspaceRuntime
         project_id: projectId,
       });
     }
+  }
+
+  async readImage(projectId: string, path: string) {
+    const parsed = VerificationImagePathSchema.safeParse(path);
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    let bytes: Uint8Array | null;
+    try {
+      bytes = await this.sandbox(projectId).readVerificationImage(
+        parsed.data,
+        this.deadline().deadlineMs,
+      );
+    } catch (cause) {
+      if (cause instanceof VibeEasyError) throw cause;
+      throw new VibeEasyError("workspace.unavailable", { cause });
+    }
+    return bytes === null ? null : verificationImage(parsed.data, bytes);
   }
 
   async readFile(projectId: string, source: WorkspaceSource, path: string) {

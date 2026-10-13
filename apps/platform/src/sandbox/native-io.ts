@@ -66,6 +66,10 @@ export interface RoleLogs {
 /** Narrow provider port; native process handles never cross this boundary. */
 export interface SandboxIo {
   runCommand(input: CommandInput): Promise<CommandReply>;
+  readVerificationImage(
+    path: string,
+    deadlineMs: number,
+  ): Promise<Uint8Array | null>;
   readSource(
     path: string,
     maxBytes: number,
@@ -202,6 +206,7 @@ export const NATIVE_OPERATIONS = [
   "ensureCompute",
   "runCommand",
   "readSource",
+  "readVerificationImage",
   "writeSource",
   "readFile",
   "writeFile",

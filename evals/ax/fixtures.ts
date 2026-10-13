@@ -133,6 +133,7 @@ export class FixtureWorkspaceRuntime
 
   reset(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES): void {
     this.files.clear();
+    this.verificationImage = null;
     this.preparedCheckpoint = null;
     this.captures.clear();
     this.checkpoints = [];
@@ -311,6 +312,14 @@ export class FixtureWorkspaceRuntime
       execution_outcome: "completed",
       truncated: false,
     };
+  }
+
+  public verificationImage: Awaited<ReturnType<WorkspaceRuntime["readImage"]>> =
+    null;
+  async readImage(_projectId: string, path: string) {
+    return this.verificationImage?.path === path
+      ? this.verificationImage
+      : null;
   }
 
   async readFile(

@@ -1,3 +1,4 @@
+import { VerificationImagePathSchema } from "@vibeeasy/contracts";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
 import type { ProjectsService } from "../projects/service.js";
@@ -32,6 +33,7 @@ export class HeadlessIdeService {
     principal: Principal,
     publicId: string,
     action: (operations: AdmittedIdeOperations) => Promise<T>,
+    markDevelopment = true,
   ): Promise<T> {
     const identity = { userId: principal.userId };
     const expectedId = await this.withDatabase(
@@ -48,8 +50,10 @@ export class HeadlessIdeService {
           throw new VibeEasyError("project.not_found");
         // Even source reads can hydrate/install/start runtime code. Persist before
         // entering it, after the fresh authorization check and lease admission.
-        await projects.markDevelopmentStarted(identity, current);
-        await this.markMutableActivity(expectedId);
+        if (markDevelopment) {
+          await projects.markDevelopmentStarted(identity, current);
+          await this.markMutableActivity(expectedId);
+        }
         // The admitted operation reuses this exact lease; it cannot queue again.
         return action(
           operations({
@@ -128,6 +132,18 @@ export class HeadlessIdeService {
     args[0] = { userId: args[0].userId };
     return this.admitted(args[0], args[1], (operations) =>
       operations.exec(...args),
+    );
+  }
+
+  readImage(...args: Parameters<AdmittedIdeOperations["readImage"]>) {
+    if (!VerificationImagePathSchema.safeParse(args[2]).success)
+      throw new VibeEasyError("request.validation_failed");
+    args[0] = { userId: args[0].userId };
+    return this.admitted(
+      args[0],
+      args[1],
+      (operations) => operations.readImage(...args),
+      false,
     );
   }
 

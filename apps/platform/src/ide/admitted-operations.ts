@@ -11,6 +11,7 @@ import {
   MAX_FILE_BYTES,
   newUuidV7,
   type WorkspaceState as PublicWorkspaceState,
+  VerificationImagePathSchema,
   type WorkspaceEditResult,
   WorkspaceEnsureResultSchema,
   type WorkspaceLogsResult,
@@ -467,6 +468,21 @@ export class AdmittedIdeOperations {
       },
       source,
     );
+  }
+
+  /** Lease-admitted observation: no source lookup, hydration or development mark. */
+  async readImage(principal: Principal, projectPublicId: string, path: string) {
+    const parsed = VerificationImagePathSchema.safeParse(path);
+    if (!parsed.success) throw new VibeEasyError("request.validation_failed");
+    const project = await this.authorizedProject(principal, projectPublicId);
+    return this.coordinator.withProjectLease(project.id, async (lease) => {
+      const result = await this.runtime.readImage(project.id, parsed.data);
+      if (result === null)
+        return lease.rejectSettled(
+          new VibeEasyError("workspace.file_not_found"),
+        );
+      return result;
+    });
   }
 
   async readFile(principal: Principal, projectPublicId: string, path: string) {

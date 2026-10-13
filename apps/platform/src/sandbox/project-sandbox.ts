@@ -9,7 +9,11 @@ import {
   PROJECT_SANDBOX_POLICY,
   sandboxInactivityTimeoutMs,
 } from "@vibeeasy/config";
-import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
+import {
+  MAX_FILE_BYTES,
+  VerificationImagePathSchema,
+  WORKSPACE_IMAGE_LIMITS,
+} from "@vibeeasy/contracts";
 import { z } from "zod";
 import { boundedSnapshotStream } from "../development-db-snapshots/stream.js";
 import {
@@ -52,6 +56,7 @@ import {
   type RoleLogs,
   type RoleRecord,
   SEMANTIC_PORT,
+  VERIFICATION_DIR,
   validateCommand,
 } from "./native-io.js";
 import {
@@ -835,6 +840,40 @@ export class ProjectSandbox extends DurableObject<Env> {
       Math.ceil((input.maxOutputBytes * 4) / 3) + 4096,
     );
     return commandReply(result, input.maxOutputBytes);
+  }
+
+  async readVerificationImage(
+    relative: string,
+    deadlineMs: number,
+  ): Promise<Uint8Array | null> {
+    this.requireOperation();
+    const path = VerificationImagePathSchema.parse(relative);
+    if (!this.container.running || this.destroying || this.retirementUncertain)
+      return null;
+    const generation = await this.physicalGeneration(deadlineMs);
+    const bytes = await pinnedSource(
+      this.container,
+      "verification",
+      `${VERIFICATION_DIR}/${path}`,
+      deadlineMs,
+      (files, pin, signal) =>
+        readNativeFile(
+          files,
+          pin.path,
+          WORKSPACE_IMAGE_LIMITS.maxBytes,
+          signal,
+          false,
+        ),
+    );
+    if (
+      !this.container.running ||
+      this.destroying ||
+      (await this.physicalGeneration(deadlineMs)) !== generation
+    )
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("verification_runtime_replaced"),
+      });
+    return bytes;
   }
 
   async readSource(

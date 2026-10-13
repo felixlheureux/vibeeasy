@@ -25,9 +25,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 33 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 34 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(33);
+    expect(manifest.length).toBe(34);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -62,6 +62,7 @@ describe("Public contract manifest and schemas", () => {
       "workspace.logs",
       "workspace.processes",
       "workspace.read",
+      "workspace.read_image",
       "workspace.status",
       "workspace.write",
     ]);
@@ -93,11 +94,11 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(33);
+    expect(cost.toolCount).toBe(34);
     expect(cost.totalCharacters).toBeGreaterThan(500);
-    expect(cost.totalCharacters).toBeLessThan(7400);
+    expect(cost.totalCharacters).toBeLessThan(7650);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
-    expect(cost.totalEstimatedTokens).toBeLessThan(1850);
+    expect(cost.totalEstimatedTokens).toBeLessThan(1920);
   });
 
   it("accepts no catalog selectors or client billing authority and bounds safe availability output", () => {
@@ -522,6 +523,7 @@ describe("Public contract manifest and schemas", () => {
       "workspace.logs",
       "workspace.processes",
       "workspace.read",
+      "workspace.read_image",
     ]);
   });
 });

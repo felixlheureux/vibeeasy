@@ -5,6 +5,7 @@ import {
   PROJECT_DIR,
   VERIFICATION_DIR,
 } from "../../../src/sandbox/native-io.js";
+import { verificationImage } from "../../../src/sandbox/verification-image.js";
 import { leasedNativeSandbox } from "./lease-fixture.js";
 import {
   inspectPlaywrightRun,
@@ -83,6 +84,17 @@ it.each(["success", "failure", "deadline", "unavailable"])(
         version: observation.version,
         sharedMemoryBytes: observation.sharedMemory,
         detachedGroupObserved: true,
+      });
+      const imageBytes = await stub.readVerificationImage(
+        `${id}/result.png`,
+        Date.now() + 10_000,
+      );
+      if (!imageBytes) throw Error("Verification image missing");
+      const image = verificationImage(`${id}/result.png`, imageBytes);
+      expect(image).toMatchObject({
+        mime_type: "image/png",
+        width: 1280,
+        height: 720,
       });
       const inspected = await command(["node", "-e", inspectPlaywrightRun(id)]);
       expect(inspected, JSON.stringify(inspected)).toMatchObject({

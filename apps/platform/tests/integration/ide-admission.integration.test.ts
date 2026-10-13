@@ -98,6 +98,13 @@ function fixture(
       status: "not_ready",
     })),
     processes: vi.fn(async () => []),
+    readImage: vi.fn(async () => ({
+      path: "run/result.png",
+      mime_type: "image/png" as const,
+      width: 8,
+      height: 4,
+      bytes: new Uint8Array([1, 2, 3]),
+    })),
     readFile: vi.fn(async () => new TextEncoder().encode("fresh")),
     ensure: vi.fn(async () => ({ status: "ready" as const })),
     exec: vi.fn(async () => ({
@@ -514,4 +521,58 @@ it("successful source inspection and a later recovered admission retain started"
     expect(await pending).toMatchObject({ content: "fresh" });
     expect(await developmentState()).toBe("started");
   }
+});
+
+it("admits image observation with fresh authorization, no source recovery or development marks", async () => {
+  const f = fixture();
+  const pending = track(
+    f.service.readImage(
+      { userId },
+      formatProjectId(projectId),
+      "run/result.png",
+    ),
+  );
+  await f.queued.promise;
+  expect(f.runtime.readImage).not.toHaveBeenCalled();
+  f.admit.resolve();
+  expect(await pending).toMatchObject({
+    path: "run/result.png",
+    mime_type: "image/png",
+  });
+  expect(f.runtime.readImage).toHaveBeenCalledExactlyOnceWith(
+    projectId,
+    "run/result.png",
+  );
+  expect(f.mark).not.toHaveBeenCalled();
+  expect(f.runtime.ensure).not.toHaveBeenCalled();
+  expect(
+    (
+      await admin.query.projects.findFirst({
+        where: eq(schema.projects.id, projectId),
+      })
+    )?.developmentState,
+  ).toBe("not_started");
+});
+it("denies cross-Project and fenced image reads before runtime access", async () => {
+  const f = fixture({ rejectAdmission: true });
+  await expect(
+    f.service.readImage(
+      { userId: "other" },
+      formatProjectId(projectId),
+      "result.png",
+    ),
+  ).rejects.toMatchObject({ code: "workspace.not_found" });
+  expect(f.runtime.readImage).not.toHaveBeenCalled();
+});
+it("denies fenced image reads before runtime access", async () => {
+  const f = fixture({ rejectAdmission: true });
+  const pending = track(
+    f.service.readImage({ userId }, formatProjectId(projectId), "result.png"),
+  );
+  const rejected = expect(pending).rejects.toThrow();
+  await f.queued.promise;
+  f.admit.resolve();
+  await rejected;
+  expect(f.runtime.readImage).not.toHaveBeenCalled();
+  expect(f.mark).not.toHaveBeenCalled();
 });

@@ -1120,3 +1120,14 @@ a UI flag. Migration rollout remains separate from local implementation.
 Development admission tooling derives an invitation URL from the typed development Dashboard origin. The existing `/signup` form reads `invite` and sends it as optional bounded `invite_token` in signup JSON through Dashboard BFF → Platform session facade → Auth. The field is excluded from sign-in forwarding and is never a persistent user field, cookie or Auth URL query. Existing same-origin/no-store, referrer and telemetry protections apply.
 
 Better Auth 1.7.7 preserves the extra signup body key and provides request-local endpoint context to user validation and database lifecycle hooks (verified against pinned signup schema and hook implementation; [official hook reference](https://better-auth.com/docs/concepts/hooks)). The existing admission verifier checks token plus email before provisioning; the atomic PostgreSQL claim and session admission gate permit one admitted account and converge its personal Workspace. Email-only admission and returning sign-in remain supported. Unknown successful signup responses use existing session inspection, without automatic replay. Admission creates no Project or provider compute.
+
+## Ephemeral workspace image observation
+
+The IDE owns `workspace.read_image` and its REST binary equivalent. It reuses
+fresh Project authorization, the Project lease and native admission, without
+source recovery or compute startup. Its sole filesystem root is the existing
+verification directory outside source and local D1. Descriptor pinning, bounded
+streaming and complete bounded raster validation precede transport. Images have
+no durable artifact identity/store; replacement or owned cleanup makes them
+unavailable. The human preview and Browser Run lifecycles are unaffected by this
+primitive.

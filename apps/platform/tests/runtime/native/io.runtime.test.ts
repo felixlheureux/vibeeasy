@@ -6,12 +6,14 @@ import { LIST_DIRECTORY_SCRIPT } from "../../../src/sandbox/directory-list-scrip
 import {
   atomicNativeWrite,
   nativeFiles,
+  pinnedSource,
   readNativeFile,
 } from "../../../src/sandbox/native-files.js";
 import {
   type CommandInput,
   executionEnvironment,
   LOCAL_D1_PERSIST_PATH,
+  VERIFICATION_DIR,
 } from "../../../src/sandbox/native-io.js";
 import {
   currentNativeSandbox,
@@ -707,4 +709,101 @@ describe("generation-owned native roles", () => {
       const newPhysical = await fresh.startRole("dev", input(["sleep", "100"]));
       expect(newPhysical.generation).not.toBe(first.generation);
     }));
+});
+
+describe("verification-root native image containment", () => {
+  it("does not wake cold compute, and returns missing without recreating artifacts", () =>
+    owned(async (stub) => {
+      expect(
+        await stub.readVerificationImage("absent.png", Date.now() + 10000),
+      ).toBeNull();
+      expect(await stub.inspectCompute()).toEqual({ status: "cold" });
+      await stub.mkdir("/workspace/project");
+      expect(
+        await stub.readVerificationImage("absent.png", Date.now() + 10000),
+      ).toBeNull();
+    }));
+  it("pins directories/file through rename and rejects mutation of the opened inode", () =>
+    owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
+      await command(stub, [
+        "node",
+        "-e",
+        `const fs=require('fs');fs.mkdirSync('${VERIFICATION_DIR}/run',{recursive:true});fs.writeFileSync('${VERIFICATION_DIR}/run/result.png','original');fs.mkdirSync('${VERIFICATION_DIR}/evil');fs.writeFileSync('${VERIFICATION_DIR}/evil/result.png','secret');`,
+      ]);
+      await runInDurableObject(
+        rawNativeSandbox(stub),
+        async (_instance, state) => {
+          if (!state.container) throw Error("Container missing");
+          const container = state.container;
+          const path = `${VERIFICATION_DIR}/run/result.png`;
+          const result = await pinnedSource(
+            container,
+            "verification",
+            path,
+            Date.now() + 10000,
+            async (files, pin, signal) => {
+              await files.rename(
+                `${VERIFICATION_DIR}/run`,
+                `${VERIFICATION_DIR}/renamed`,
+                { signal },
+              );
+              const child = await container.exec([
+                "ln",
+                "-s",
+                `${VERIFICATION_DIR}/evil`,
+                `${VERIFICATION_DIR}/run`,
+              ]);
+              expect(await child.exitCode).toBe(0);
+              return readNativeFile(files, pin.path, 100, signal, false);
+            },
+          );
+          if (!result) throw Error("Pinned observation missing");
+          expect(new TextDecoder().decode(result)).toBe("original");
+          await expect(
+            pinnedSource(
+              container,
+              "verification",
+              `${VERIFICATION_DIR}/renamed/result.png`,
+              Date.now() + 10000,
+              async (files, pin, signal) => {
+                const bytes = await readNativeFile(
+                  files,
+                  pin.path,
+                  100,
+                  signal,
+                  false,
+                );
+                await files.writeFile(pin.path, "concurrent", { signal });
+                return bytes;
+              },
+            ),
+          ).rejects.toThrow("cleanup uncertain");
+        },
+      );
+    }));
+  it.each([
+    "file_symlink",
+    "parent_symlink",
+    "hardlink",
+    "fifo",
+    "oversize",
+    "root_symlink",
+  ])("rejects %s before leaking any bytes", (mode) =>
+    owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
+      const script = `const fs=require('fs');const root='${VERIFICATION_DIR}';fs.writeFileSync('/workspace/project/private','private');fs.mkdirSync(root+'/run',{recursive:true});const mode=${JSON.stringify(mode)};
+      if(mode==='file_symlink')fs.symlinkSync('/workspace/project/private',root+'/run/result');
+      if(mode==='parent_symlink'){fs.rmdirSync(root+'/run');fs.symlinkSync('/workspace/project',root+'/run');}
+      if(mode==='hardlink')fs.linkSync('/workspace/project/private',root+'/run/result');
+      if(mode==='oversize')fs.writeFileSync(root+'/run/result',Buffer.alloc(2*1024*1024+1));
+      if(mode==='root_symlink'){fs.rmSync(root,{recursive:true});fs.symlinkSync('/workspace/project',root);}`;
+      await command(stub, ["node", "-e", script]);
+      if (mode === "fifo")
+        await command(stub, ["mkfifo", `${VERIFICATION_DIR}/run/result`]);
+      await expect(
+        stub.readVerificationImage("run/result", Date.now() + 10000),
+      ).rejects.toThrow();
+    }),
+  );
 });

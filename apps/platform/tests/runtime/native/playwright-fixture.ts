@@ -26,7 +26,7 @@ let context;
 try {
   await new Promise(resolve => server.listen(${DEV_SERVER_PORT}, '127.0.0.1', resolve));
   context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: true,
+    channel: 'chromium', headless: true, viewport: { width: 1280, height: 720 },
   });
   const page = context.pages()[0];
   const failures = [];

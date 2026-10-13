@@ -703,3 +703,19 @@ The maintainer admission launcher preserves `--import tsx` through the existing 
 
 
 Source-preserving lease recovery adds no timing, retry, retention or environment knob. Exact token/epoch recovery identity, conservative legacy admission classification and refusal of automatic lease-recovery destruction are correctness invariants. The coordinator retains one latest recovery record and sticky cold-continuity risk without TTL pruning; a later recovery replaces bounded classification metadata but cannot erase that risk. Task 415 owns verified continuity resolution. Native generation observation uses the existing role-operation deadline.
+
+## Workspace verification image bounds
+
+`WORKSPACE_IMAGE_LIMITS` in contracts owns fixed public image validation caps:
+2 MiB, width1280, height720, pixels921600. These are distinct from text/source
+file limits and the retiring Browser Run screenshot allocation. The native pin
+helper receives the byte cap from this owner, before file reading. Exact PNG
+filtered-row lengths bound inflation before portable decode; JPEG's private
+32 MiB allocation ceiling is a decoder safety invariant, not an environment knob.
+The existing operation deadline includes reader/helper cleanup. Native-io owns
+`VERIFICATION_DIR`; callers cannot select another filesystem root. No new env,
+quota allocation, browser session, paid provider resource or timeout is added.
+
+The additive image operation makes the compact discovery manifest34 tools,
+7636 characters/1909 estimated tokens. Its context regression budget is7650/1920;
+this increase covers the added operation without expanding existing descriptions.

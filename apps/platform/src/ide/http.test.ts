@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   exec: vi.fn(),
   checkpoint: vi.fn(),
   readFile: vi.fn(),
+  readImage: vi.fn(),
   writeFile: vi.fn(),
   editFile: vi.fn(),
   listFiles: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("./service.js", () => ({
     exec = mocks.exec;
     checkpoint = mocks.checkpoint;
     readFile = mocks.readFile;
+    readImage = mocks.readImage;
     writeFile = mocks.writeFile;
     editFile = mocks.editFile;
     listFiles = mocks.listFiles;
@@ -344,4 +346,44 @@ it("preserves listing truncation and root omission through REST", async () => {
     projectId,
     undefined,
   );
+});
+
+it("serves verification bytes privately and validates image paths before the IDE", async () => {
+  const bytes = new Uint8Array([1, 2, 3]);
+  mocks.readImage.mockResolvedValue({
+    bytes,
+    path: "run/result.png",
+    mime_type: "image/png",
+    width: 1280,
+    height: 720,
+  });
+  const response = await request("/read_image?path=run/result.png");
+  expect(response.status).toBe(200);
+  expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+  expect(response.headers.get("Content-Type")).toBe("image/png");
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(response.headers.get("X-Image-Width")).toBe("1280");
+  expect(response.headers.get("X-Image-Height")).toBe("720");
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  for (const path of [
+    "../project/secret",
+    "/etc/shadow",
+    "https://example.com/a.png",
+    "a/../b.png",
+    "a\\b.png",
+  ]) {
+    mocks.readImage.mockClear();
+    expect(
+      (await request(`/read_image?path=${encodeURIComponent(path)}`)).status,
+    ).toBe(400);
+    expect(mocks.readImage).not.toHaveBeenCalled();
+  }
+  mocks.readImage.mockRejectedValueOnce(
+    new VibeEasyError("workspace.file_not_found"),
+  );
+  expect((await request("/read_image?path=absent.png")).status).toBe(404);
+  mocks.session = null;
+  mocks.readImage.mockClear();
+  expect((await request("/read_image?path=run/result.png")).status).toBe(401);
+  expect(mocks.readImage).not.toHaveBeenCalled();
 });

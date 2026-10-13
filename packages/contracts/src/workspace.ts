@@ -304,3 +304,48 @@ export const WorkspaceCheckpointResultSchema = z.object({
 export type WorkspaceCheckpointResult = z.infer<
   typeof WorkspaceCheckpointResultSchema
 >;
+
+// Fixed public validation budgets, independent of source/text file limits.
+export const WORKSPACE_IMAGE_LIMITS = {
+  maxBytes: 2 * 1024 * 1024,
+  maxWidth: 1280,
+  maxHeight: 720,
+  maxPixels: 1280 * 720,
+} as const;
+export const VerificationImagePathSchema = z
+  .string()
+  .min(1)
+  .max(512)
+  .refine(
+    (path) =>
+      !path.includes("\\") &&
+      !path.includes("\0") &&
+      path
+        .split("/")
+        .every(
+          (part) =>
+            part !== "" && part !== "." && part !== ".." && part !== ".git",
+        ) &&
+      !/^[a-z][a-z0-9+.-]*:/i.test(path),
+    "Expected a relative verification image path",
+  );
+export const WorkspaceReadImageInputSchema = z
+  .object({
+    project_id: ProjectIdSchema,
+    path: VerificationImagePathSchema.describe(
+      "Relative to /workspace/.vibeeasy/verification, e.g. run/screenshot.png. Ephemeral PNG/JPEG only; never source paths or URLs.",
+    ),
+  })
+  .strict();
+export const WorkspaceImageResultSchema = z
+  .object({
+    path: VerificationImagePathSchema,
+    mime_type: z.enum(["image/png", "image/jpeg"]),
+    width: z.number().int().min(1).max(WORKSPACE_IMAGE_LIMITS.maxWidth),
+    height: z.number().int().min(1).max(WORKSPACE_IMAGE_LIMITS.maxHeight),
+  })
+  .strict()
+  .refine(
+    (image) => image.width * image.height <= WORKSPACE_IMAGE_LIMITS.maxPixels,
+  );
+export type WorkspaceImageResult = z.infer<typeof WorkspaceImageResultSchema>;

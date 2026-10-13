@@ -17,9 +17,11 @@ import { projectDiscoveryScenario } from "./project-discovery.js";
 import { readEditScenario } from "./read-edit.js";
 import { staleEditRecoveryScenario } from "./stale-edit-recovery.js";
 import { twoRelatedEditsScenario } from "./two-related-edits.js";
+import { verificationImageScenario } from "./verification-image.js";
 import { wholeFileFallbackScenario } from "./whole-file-fallback.js";
 
 export const BASELINE_SCENARIOS: readonly AxScenario[] = [
+  verificationImageScenario,
   readEditScenario,
   staleEditRecoveryScenario,
   ambiguousEditRecoveryScenario,
