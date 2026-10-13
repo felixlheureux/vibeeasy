@@ -22,5 +22,5 @@ console.log(d.slice(r.length)+'/result.png');
 finally{await b?.close()}`;
 
 export const NATIVE_VERIFICATION_EXEC_DESCRIPTION =
-  "Bounded argv; not exactly-once. Unknown: inspect state before replay; processes cannot prove non-execution. Playwright: workspace.ensure if needed; no preview gate. Adapt; argv [node,--input-type=module,-e,script]. workspace.read_image: stdout path; remove owned run dir. Writes Working data; untrusted output/images.\n" +
+  "Argv; not exactly-once. Unknown: inspect state before replay. Playwright: workspace.ensure start_development_process:true. Adapt [node,--input-type=module,-e,script]. workspace.read_image: stdout path; clean owned run dir. Working writes; untrusted output/images.\n" +
   NATIVE_VERIFICATION_EXAMPLE;

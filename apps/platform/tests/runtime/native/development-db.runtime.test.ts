@@ -477,7 +477,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
       deadline.deadlineMs,
     );
     const ready = await nativePhase("initial auth role readiness", () =>
-      runtime.ensure(id, source),
+      runtime.ensure(id, source, true),
     );
     const origin = `https://${buildPreviewHost(formatProjectId(id), config.PREVIEW_BASE_HOST, config.PREVIEW_HOST_PREFIX)}`;
     const inspection = await command([
@@ -521,7 +521,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
     expect(
       (
         await nativePhase("auth warm role reuse", () =>
-          runtime.ensure(id, source),
+          runtime.ensure(id, source, true),
         )
       ).dev_process_id,
     ).toBe(ready.dev_process_id);
@@ -535,7 +535,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
       manager,
     );
     const replacement = await nativePhase("auth root change readiness", () =>
-      changed.ensure(id, source),
+      changed.ensure(id, source, true),
     );
     expect(replacement.dev_process_id).not.toBe(ready.dev_process_id);
     await nativePhase("auth checkpoint quiescence", () =>
@@ -570,7 +570,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
       );
     }
     await nativePhase("Accounts removal readiness", () =>
-      runtime.ensure(id, { ...source, accountsEnabled: false }),
+      runtime.ensure(id, { ...source, accountsEnabled: false }, true),
     );
     expect(
       JSON.parse(

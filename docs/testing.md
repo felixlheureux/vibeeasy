@@ -2031,3 +2031,15 @@ failure/recovery and external human preview assertions. Remote persistent observ
 cursor/quota assertions and their obsolete provider tests are retired with that
 implementation. Task434 owns drain and execution on matching hosted inputs and supported
 ChatGPT/Claude image consumption. No hosted pass is inferred from local migration.
+
+## Explicit managed development startup
+
+Focused workspace/runtime tests prove ordinary ensure prepares dependencies without
+launch/readiness probes, preserves running auth roles, and stops invalidated D1/dependency
+roles without implicitly restarting them. REST and modern/legacy MCP decode the same
+optional Boolean startup flag; real PostgreSQL/service integration proves explicit
+intent reaches admitted runtime work without preview capability/probe access. The
+Basic native foundation fixture prepares cold compute with no dev role, explicitly
+starts the managed app, repeats startup and preparation with the same role, then
+checks actual local HTTP behavior. Auth/D1 and other startup fixtures opt in explicitly.
+Hosted matching-version verification belongs to Task 434.

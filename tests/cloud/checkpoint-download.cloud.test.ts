@@ -94,7 +94,7 @@ describe("hosted dashboard checkpoint source download", () => {
       const client = world.client;
       const call = (name: string, args: Record<string, unknown> = {}) =>
         client.callTool(name, { project_id: project.id, ...args });
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       const shas: string[] = [];
       for (const marker of ["A", "C"]) {
         await call("workspace.write", {
@@ -278,7 +278,7 @@ describe("hosted dashboard checkpoint source download", () => {
       report(
         "real source capture A with binary, hidden, executable and safe link",
       );
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       await exec([
         "node",
         "-e",

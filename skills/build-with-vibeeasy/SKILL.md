@@ -53,11 +53,11 @@ signed links, transcripts and invented approvals.
 
 Run the source's appropriate checks through `workspace.exec`. For UI work, inspect
 source and test conventions, establish managed runtime readiness with
-`workspace.ensure` only if needed, then run a finite standard Playwright script
-against exactly `http://127.0.0.1:5173`. External preview availability is no gate
+`workspace.ensure` with `start_development_process: true` only if needed, then run
+a finite standard Playwright script against exactly `http://127.0.0.1:5173`. External preview availability is no gate
 for local tests. Source reads prepare cold source themselves; no ensure preflight
-is required for them. The current ensure starts the dev server; the queued explicit
-startup task will separate preparation from application launch.
+is required for them. Ordinary ensure prepares source/dependencies without launching
+the app. Explicit startup grants no dashboard viewing capability.
 
 Tool discovery for `workspace.exec` includes the canonical executable example:
 pass `argv: ["node", "--input-type=module", "-e", script]`. It imports the image-owned

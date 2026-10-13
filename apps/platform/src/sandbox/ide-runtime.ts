@@ -153,9 +153,15 @@ export class CloudflareWorkspaceRuntime
     return this.workspace.inspect(this.sandbox(projectId));
   }
 
-  async ensure(projectId: string, source: WorkspaceSource) {
+  async ensure(
+    projectId: string,
+    source: WorkspaceSource,
+    startDevelopmentProcess = false,
+  ) {
     const deadline = this.deadline();
-    const auth = await this.workingAuth(projectId, source);
+    const auth = startDevelopmentProcess
+      ? await this.workingAuth(projectId, source)
+      : undefined;
     let sandbox: ProjectSandboxStub | undefined;
     let phase: EnsurePhase = "container_admission";
     const attempt = 1;
@@ -164,6 +170,7 @@ export class CloudflareWorkspaceRuntime
       sandbox = this.sandbox(projectId);
 
       return await this.workspace.ensure(sandbox, source, {
+        startDevelopmentProcess,
         auth,
         deadline,
         restoreDevelopmentDb: this.restore(projectId),
@@ -185,6 +192,7 @@ export class CloudflareWorkspaceRuntime
         // Process lookup is observational and does not wake stopped compute.
         // Never repeat hydration or install after an admitted call loses contact.
         if (
+          startDevelopmentProcess &&
           sandbox &&
           (phase as EnsurePhase) === "dev_server_readiness" &&
           deadline.hasTimeFor(

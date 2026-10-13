@@ -4,7 +4,6 @@ import {
 } from "@modelcontextprotocol/client";
 import {
   agentScopes,
-  buildPreviewHost,
   formatProjectId,
   getPublicContractManifest,
   newUuidV7,
@@ -41,7 +40,6 @@ const { mockProjectSandbox } = vi.hoisted(() => ({
   mockProjectSandbox: vi.fn(),
 }));
 
-import { verifyPreviewToken } from "../../src/ide/preview-token.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import app from "./support/platform-request.js";
 
@@ -562,7 +560,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         dev_process_port: 5173,
       };
       // Substitute only the narrow compute boundary; real services, DB authorization,
-      // transport, schema discovery and signed preview issuance remain in this path.
+      // transport and schema discovery remain in this path; ensure must not issue a capability.
       const inspect = vi
         .spyOn(CloudflareWorkspaceRuntime.prototype, "inspect")
         .mockResolvedValue(runtimeState);
@@ -597,7 +595,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           );
           expect(tool?.inputSchema.required).toEqual(["project_id"]);
         }
-        const previews: string[] = [];
         for (const internalId of [testProjectId, secondId]) {
           const project_id = formatProjectId(internalId);
           const status = await client.callTool({
@@ -629,11 +626,20 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             WorkspaceStateSchema.parse(status.structuredContent),
           );
         }
-        for (const internalId of [testProjectId, secondId, testProjectId]) {
+        for (const [internalId, start] of [
+          [testProjectId, undefined],
+          [secondId, true],
+          [testProjectId, false],
+        ] as const) {
           const project_id = formatProjectId(internalId);
           const result = await client.callTool({
             name: "workspace.ensure",
-            arguments: { project_id },
+            arguments: {
+              project_id,
+              ...(start === undefined
+                ? {}
+                : { start_development_process: start }),
+            },
           });
           expect(result.isError).toBeFalsy();
           expect(result.structuredContent).toEqual(
@@ -643,7 +649,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             workspace: { status: "ready" },
             preview_start: { status: "available", reason: "none" },
             development_process: { status: "running" },
-            preview: { status: "available", reason: "none" },
+            preview: { status: "unknown", reason: "observation_failed" },
           });
           expect(JSON.stringify(result)).not.toMatch(
             /workspace_id|sandbox_id|private-process|head_sha/,
@@ -651,30 +657,12 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           expect(ensure).toHaveBeenLastCalledWith(
             internalId,
             expect.objectContaining({ branch: "vibeeasy/dev" }),
+            start ?? false,
           );
           expect(JSON.stringify(result)).not.toContain("sandbox.vibeeasy.dev");
           expect(result.structuredContent).not.toHaveProperty("preview_url");
-          // Readiness still privately probes the exact signed Project capability.
-          const url = new URL(String(probe.mock.calls.at(-1)?.[0]));
-          expect(url.hostname).toBe(
-            buildPreviewHost(project_id, "sandbox.vibeeasy.dev"),
-          );
-          expect(
-            await verifyPreviewToken(
-              new Headers(probe.mock.calls.at(-1)?.[1]?.headers)
-                .get("Cookie")
-                ?.replace("__Host-ve_preview=", "") ?? "",
-              "test-preview-secret",
-              { expectedProjectId: project_id },
-            ),
-          ).toMatchObject({ projectId: project_id, purpose: "preview" });
-          previews.push(
-            new Headers(probe.mock.calls.at(-1)?.[1]?.headers).get("Cookie") ??
-              "",
-          );
+          expect(probe).not.toHaveBeenCalled();
         }
-        expect(new Set(previews).size).toBe(3);
-        expect(probe).toHaveBeenCalledTimes(3);
         const restEnsure = await app.request(
           `${platformBase}/v1/projects/${projectPublicId}/workspace/ensure`,
           {
@@ -696,6 +684,34 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           "sandbox.vibeeasy.dev",
         );
         expect(restResult).not.toHaveProperty("preview_url");
+        expect(ensure).toHaveBeenLastCalledWith(
+          testProjectId,
+          expect.anything(),
+          false,
+        );
+        const explicitRest = await app.request(
+          `${platformBase}/v1/projects/${projectPublicId}/workspace/ensure`,
+          {
+            method: "POST",
+            headers: {
+              Cookie: "better-auth.session_token=task177-fixture",
+              "Idempotency-Key": "explicit-start",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ start_development_process: true }),
+          },
+          env,
+        );
+        expect(explicitRest.status).toBe(200);
+        expect(
+          WorkspaceEnsureResultSchema.parse(await explicitRest.json()),
+        ).toMatchObject({ preview: { status: "unknown" } });
+        expect(ensure).toHaveBeenLastCalledWith(
+          testProjectId,
+          expect.anything(),
+          true,
+        );
+        expect(probe).not.toHaveBeenCalled();
         const inspectCount = inspect.mock.calls.length;
         const ensureCount = ensure.mock.calls.length;
         for (const name of ["workspace.status", "workspace.ensure"]) {

@@ -73,6 +73,7 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
 
       // 3. Ensure Project A workspace runtime
       const ensuredA = await client.callTool("workspace.ensure", {
+        start_development_process: true,
         project_id: projectIdA,
       });
       expect(Object.hasOwn(ensuredA ?? {}, "preview_url")).toBe(false);
@@ -355,6 +356,7 @@ describe("real-cloud preview HTTP and HMR acceptance (Task 70)", () => {
           await prepareBasicTestApplication(client, projectIdB);
 
           const ensuredB = await client.callTool("workspace.ensure", {
+            start_development_process: true,
             project_id: projectIdB,
           });
           expect(Object.hasOwn(ensuredB ?? {}, "preview_url")).toBe(false);

@@ -182,12 +182,13 @@ describe("real-development process lifecycle", () => {
           );
         const ensure = async (marker = "Temperature studio") => {
           const result = await client.callTool("workspace.ensure", {
+            start_development_process: true,
             project_id: projectId,
           });
           expect(result).toMatchObject({ workspace: { status: "ready" } });
           await exec(["node", "-e", roleScript("dev")]);
           expect(Object.hasOwn(result ?? {}, "preview_url")).toBe(false);
-          expect(result.preview).toMatchObject({ status: "available" });
+          expect(result.preview).toMatchObject({ status: "unknown" });
           await world.browser.open(
             await world.dashboardPreview.url(oauth.identity(), projectId),
             marker,
@@ -332,12 +333,13 @@ describe("real-development process lifecycle", () => {
         expect(nextDev.token).not.toBe(firstDev.token);
         expect(nextDev.generation).toBe(firstDev.generation);
         const resumed = await client.callTool("workspace.ensure", {
+          start_development_process: true,
           project_id: projectId,
         });
         expect(Object.hasOwn(resumed ?? {}, "preview_url")).toBe(false);
         expect(resumed).toMatchObject({
           workspace: { status: "ready" },
-          preview: { status: "available" },
+          preview: { status: "unknown" },
         });
         await world.browser.open(
           await world.dashboardPreview.url(oauth.identity(), projectId),

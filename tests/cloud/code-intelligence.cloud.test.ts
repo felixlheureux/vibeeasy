@@ -62,7 +62,10 @@ describe("real-cloud code intelligence", () => {
       const projectId = String(created.id);
       world.projectId = parseId("project", projectId);
 
-      await client.callTool("workspace.ensure", { project_id: projectId });
+      await client.callTool("workspace.ensure", {
+        start_development_process: true,
+        project_id: projectId,
+      });
 
       const write = (path: string, content: string) =>
         client.callTool("workspace.write", {
@@ -251,7 +254,10 @@ console.log(JSON.stringify({token: record.token, generation: record.generation})
         await exec(["node", "-e", roleScript("dev", true)]),
       );
       expect(
-        await client.callTool("workspace.ensure", { project_id: projectId }),
+        await client.callTool("workspace.ensure", {
+          start_development_process: true,
+          project_id: projectId,
+        }),
       ).toMatchObject({ workspace: { status: "ready" } });
       const nextDev = JSON.parse(await exec(["node", "-e", roleScript("dev")]));
       expect(nextDev.token).not.toBe(firstDev.token);
@@ -331,7 +337,10 @@ console.log(JSON.stringify({token: record.token, generation: record.generation})
         await client.callTool("workspace.status", { project_id: projectId }),
       ).toMatchObject({ workspace: { status: "cold" } });
       expect(
-        await client.callTool("workspace.ensure", { project_id: projectId }),
+        await client.callTool("workspace.ensure", {
+          start_development_process: true,
+          project_id: projectId,
+        }),
       ).toMatchObject({ workspace: { status: "ready" } });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(checkpointSha);
       const afterIdle = CodeOutlineResultSchema.parse(

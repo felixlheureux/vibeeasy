@@ -1,8 +1,8 @@
 # Task 435 — Human-Controlled Preview on an Already-Active Workspace
 
-**Status:** Queued — 2026-10-12. **Priority:** P1 human preview lifecycle. **Parent plan, not executable.** Extends [428](428-container-browser-verification-plan.md).
+**Status:** In progress — 2026-10-13;436–437 complete locally, no rollout. **Priority:** P1 human preview lifecycle. **Parent plan, not executable.** Extends [428](428-container-browser-verification-plan.md).
 **Children:** [436 observation](436-active-workspace-preview-eligibility.md) → [437 separate startup](437-explicit-development-process-start.md) → [438 active-only runtime](438-active-only-preview-runtime.md) → [439 human API](439-human-preview-start-operation.md) → [440 dashboard](440-dashboard-preview-start-flow.md) → integrated [434 acceptance](434-container-browser-hosted-acceptance.md).
-**Baseline:** main 266901712ee65fa401b66418d2d65a3ae89980a6. Re-read main before assignment; preserve completed and in-flight work.429 remains next, then430–433, then436–440, then434 and 418–421.
+**Baseline:** main 266901712ee65fa401b66418d2d65a3ae89980a6. Re-read main before assignment; preserve completed and in-flight work.429–433 and436–437 are complete locally.438 is next, then439–440,434 and418–421.
 
 ## Human decision
 

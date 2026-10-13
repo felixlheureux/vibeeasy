@@ -198,11 +198,13 @@ describe("hosted optional database lifecycle", () => {
         return url;
       };
       report("A: never-DB hydration and Working");
-      const ensured = await call("workspace.ensure");
+      const ensured = await call("workspace.ensure", {
+        start_development_process: true,
+      });
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "available" },
+        preview: { status: "unknown" },
       });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(BASIC_INITIAL_SHA);
       const originalConfig = await read("wrangler.jsonc");
@@ -363,7 +365,7 @@ export default app;
                       export default app;\n`;
       await write("src/server/index.ts", server);
       await write("wrangler.jsonc", `${JSON.stringify(dbConfig, null, 2)}\n`);
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       await exec([
         "pnpm",
         "exec",
@@ -393,7 +395,7 @@ export default app;
       });
       await world.cloudflare.destroyPhysicalState(project.internalId);
       expect(await read("src/server/index.ts")).toBe(server);
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       const recovered = await exec([
         "curl",
         "--fail",

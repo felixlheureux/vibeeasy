@@ -240,6 +240,55 @@ describe("native prepared Project workspace", () => {
     },
   );
 
+  it("ordinary cold ensure prepares dependencies without launching or probing the app", async () => {
+    const runtime = sandbox();
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
+      "a".repeat(40),
+    );
+    const result = await new WorkspaceManager().ensure(runtime as never, spec);
+    expect(result).toMatchObject({
+      status: "ready",
+      dev_process_id: null,
+      dev_process_pid: null,
+      dev_process_port: null,
+      timings_ms: { dev_server_ready_ms: 0 },
+    });
+    expect(runtime.writeFile).toHaveBeenCalledOnce();
+    expect(runtime.startRole).not.toHaveBeenCalled();
+    expect(
+      runtime.runCommand.mock.calls.some(([input]) => input.argv[0] === "curl"),
+    ).toBe(false);
+  });
+
+  it("preparation preserves a running auth role without requiring HTTP health", async () => {
+    const runtime = sandbox(marker());
+    runtime.setRole({
+      id: "existing",
+      pid: 7,
+      generation: "generation",
+      state: "running",
+      cwd: PROJECT_DIR,
+      command: [...DEV_SERVER_ARGV],
+      runtimeIdentity: "auth-identity",
+    });
+    vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
+      "a".repeat(40),
+    );
+    expect(
+      await new WorkspaceManager().ensure(runtime as never, spec),
+    ).toMatchObject({
+      status: "ready",
+      dev_process_id: "existing",
+      timings_ms: { dev_server_ready_ms: 0 },
+    });
+    expect(runtime.stopRole).not.toHaveBeenCalled();
+    expect(runtime.startRole).not.toHaveBeenCalled();
+    expect(
+      runtime.runCommand.mock.calls.some(([input]) => input.argv[0] === "curl"),
+    ).toBe(false);
+  });
+
   it("passes the configured dashboard origin to initial and checkpoint-resumed development roles", async () => {
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
     vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
@@ -248,7 +297,9 @@ describe("native prepared Project workspace", () => {
     const runtime = sandbox(marker());
     const origin = "https://dash.vibeeasy.dev";
     const manager = new WorkspaceManager(undefined, origin);
-    await manager.ensure(runtime as never, spec);
+    await manager.ensure(runtime as never, spec, {
+      startDevelopmentProcess: true,
+    });
     expect(runtime.startRole).toHaveBeenLastCalledWith(
       "dev",
       expect.objectContaining({
@@ -276,8 +327,14 @@ describe("native prepared Project workspace", () => {
       origin: "https://canonical.preview.test",
       identity: "a".repeat(64),
     };
-    await manager.ensure(runtime as never, spec, { auth });
-    await manager.ensure(runtime as never, spec, { auth });
+    await manager.ensure(runtime as never, spec, {
+      auth,
+      startDevelopmentProcess: true,
+    });
+    await manager.ensure(runtime as never, spec, {
+      auth,
+      startDevelopmentProcess: true,
+    });
     expect(runtime.startRole).toHaveBeenCalledTimes(1);
     expect(runtime.startRole.mock.calls[0]?.[1].env).toMatchObject({
       BETTER_AUTH_SECRET: auth.secret,
@@ -296,7 +353,10 @@ describe("native prepared Project workspace", () => {
       undefined,
     ]) {
       runtime.events.length = 0;
-      await manager.ensure(runtime as never, spec, { auth: replacement });
+      await manager.ensure(runtime as never, spec, {
+        auth: replacement,
+        startDevelopmentProcess: true,
+      });
       expect(runtime.events.indexOf("stop")).toBeLessThan(
         runtime.events.indexOf("start"),
       );
@@ -496,8 +556,11 @@ describe("native prepared Project workspace", () => {
       "a".repeat(40),
     );
     expect(
-      (await new WorkspaceManager().ensure(runtime as never, spec))
-        .dev_process_id,
+      (
+        await new WorkspaceManager().ensure(runtime as never, spec, {
+          startDevelopmentProcess: true,
+        })
+      ).dev_process_id,
     ).toBe("existing");
     expect(runtime.startRole).not.toHaveBeenCalled();
   });
@@ -716,7 +779,9 @@ describe("native prepared Project workspace", () => {
       };
     });
     await expect(
-      new WorkspaceManager().ensure(runtime as never, spec),
+      new WorkspaceManager().ensure(runtime as never, spec, {
+        startDevelopmentProcess: true,
+      }),
     ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
     expect(runtime.writeFile).not.toHaveBeenCalled();
     expect(runtime.startRole).not.toHaveBeenCalled();
@@ -728,7 +793,7 @@ describe("native prepared Project workspace", () => {
       ).toBe(false);
   });
 
-  it.each(["success", "quiesce", "migration", "marker"])(
+  it.each(["success", "prepare_only", "quiesce", "migration", "marker"])(
     "orders stop/migrate/marker/start with %s",
     async (failure) => {
       const runtime = sandbox(marker({ local_d1_fingerprint: "a".repeat(64) }));
@@ -765,8 +830,23 @@ describe("native prepared Project workspace", () => {
       vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
         "a".repeat(40),
       );
-      const result = new WorkspaceManager().ensure(runtime as never, spec);
-      if (failure === "success") {
+      const result = new WorkspaceManager().ensure(runtime as never, spec, {
+        startDevelopmentProcess: failure !== "prepare_only",
+      });
+      if (failure === "prepare_only") {
+        expect(await result).toMatchObject({
+          status: "ready",
+          dev_process_id: null,
+        });
+        expect(runtime.startRole).not.toHaveBeenCalled();
+        expect(runtime.events).toEqual([
+          "admission",
+          "stop",
+          "admission",
+          "migrate",
+          "marker",
+        ]);
+      } else if (failure === "success") {
         await result;
         expect(runtime.events).toEqual([
           "admission",

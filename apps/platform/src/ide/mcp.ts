@@ -50,7 +50,7 @@ function readinessText(result: WorkspaceState): string {
   if (result.workspace.status !== "ready")
     return `${state} Workspace is not ready. Use workspace.ensure only when the user's intent requires starting development.`;
   if (result.development_process?.status === "not_running")
-    return `${state} Project source is active; the development process is not running. Use workspace.ensure when application execution is needed. Startup eligibility is an observation, not authorization or a navigation capability.`;
+    return `${state} Project source is active; the development process is not running. Use workspace.ensure with start_development_process:true when application execution is needed. Startup eligibility is an observation, not authorization or a navigation capability.`;
   if (result.preview?.status === "available")
     return `${state} Development is ready; preview is reachable. Use workspace.exec with local Playwright to verify the app.`;
   return `${state} Preview reachability is ${result.preview?.status ?? "unknown"}; this alone does not establish a customer-code failure. Local Playwright does not require external preview availability. Inspect workspace.logs/processes if application health is uncertain.`;
@@ -206,7 +206,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.ensure",
       description:
-        "Prepare workspace/dependencies/dev server; no navigation URL. Per-error retry wins; inspect outcome_unknown before replay.",
+        "Prepare source/dependencies; no app by default. start_development_process:true starts managed local app. No preview URL/probe. Unknown: inspect first.",
       scope: "workspace:write",
       inputSchema: WorkspaceEnsureInputSchema,
       outputSchema: WorkspaceEnsureResultSchema,
@@ -214,8 +214,10 @@ export function registerIdeMcpTools(
       retry: "safe",
       bounded: false,
     },
-    async ({ project_id }) =>
-      WorkspaceEnsureResultSchema.parse(await ide.ensure(actor, project_id)),
+    async ({ project_id, start_development_process }) =>
+      WorkspaceEnsureResultSchema.parse(
+        await ide.ensure(actor, project_id, start_development_process),
+      ),
     {
       summary: (result) =>
         modelRows(

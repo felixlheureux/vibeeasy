@@ -41,6 +41,7 @@ describe("real-cloud cold Project workspace ensure", () => {
           }
           world.projectId = parseId("project", projectId);
           const first = await world.client.callTool("workspace.ensure", {
+            start_development_process: true,
             project_id: projectId,
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
@@ -62,6 +63,7 @@ describe("real-cloud cold Project workspace ensure", () => {
             await world.cloudflare.destroyPhysicalState(world.projectId);
 
             const recovered = await world.client.callTool("workspace.ensure", {
+              start_development_process: true,
               project_id: projectId,
             });
             expect(recovered).toMatchObject({ workspace: { status: "ready" } });

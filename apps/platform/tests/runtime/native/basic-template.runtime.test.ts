@@ -41,7 +41,23 @@ it("starts exact immutable Basic offline through the managed Vite role without D
     };
     let result: Awaited<ReturnType<typeof manager.ensure>>;
     try {
-      result = await manager.ensure(sandbox, source, { deadline });
+      const prepared = await manager.ensure(sandbox, source, { deadline });
+      expect(prepared).toMatchObject({ status: "ready", dev_process_id: null });
+      expect(await sandbox.inspectRole("dev", deadline.deadlineMs)).toBeNull();
+      expect(await sandbox.inspectCompute()).toEqual({ status: "available" });
+      result = await manager.ensure(sandbox, source, {
+        deadline,
+        startDevelopmentProcess: true,
+      });
+      const reused = await manager.ensure(sandbox, source, {
+        deadline,
+        startDevelopmentProcess: true,
+      });
+      expect(reused.dev_process_id).toBe(result.dev_process_id);
+      const preparationOnly = await manager.ensure(sandbox, source, {
+        deadline,
+      });
+      expect(preparationOnly.dev_process_id).toBe(result.dev_process_id);
     } catch (error) {
       // This fixture is exact public starter source with no customer/auth inputs.
       // The existing startup owner bounds its output; preserve its first failure.

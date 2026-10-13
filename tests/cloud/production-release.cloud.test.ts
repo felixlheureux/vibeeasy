@@ -199,6 +199,7 @@ describe("hosted automatic production release", () => {
       };
       report("Project workspace hydration");
       await client.callTool("workspace.ensure", {
+        start_development_process: true,
         project_id: project.publicId,
       });
       const vite = await read(project.publicId, "vite.config.ts");

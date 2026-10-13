@@ -226,7 +226,7 @@ it.each([
         return pair;
       };
       report("A initial ensure");
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       if (database) {
         await call("projects.database.enable");
         await write("wrangler.jsonc", JSON.stringify(testDatabaseConfig));
@@ -245,7 +245,7 @@ it.each([
       await write("source-deleted.txt", `A deleted ${runId}`);
       if (database) {
         report("A database reconfiguration ensure");
-        await call("workspace.ensure");
+        await call("workspace.ensure", { start_development_process: true });
         report("A D1 sentinel insert");
         await exec([
           "pnpm",
@@ -270,7 +270,7 @@ it.each([
       report("A archive verification");
       const a = await verifySource(aSource, false);
       report("A preview ensure");
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       report("A private preview navigation");
       const page = await world.browser.newPage();
       await world.dashboardPreview.navigate(

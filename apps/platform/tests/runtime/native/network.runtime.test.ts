@@ -84,17 +84,21 @@ describe("native Project network boundary", () => {
           },
           () => stub,
         );
-        const ready = await runtime.ensure(id, {
-          branch: "vibeeasy/dev",
-          databaseEnabled: true,
-          accountsEnabled: true,
-          template: {
-            versionId: APP_VERSION_ID,
-            sourceRef: APP_SOURCE_REF,
-            bootstrapAllowed: true,
-            continuityBootstrapAllowed: true,
+        const ready = await runtime.ensure(
+          id,
+          {
+            branch: "vibeeasy/dev",
+            databaseEnabled: true,
+            accountsEnabled: true,
+            template: {
+              versionId: APP_VERSION_ID,
+              sourceRef: APP_SOURCE_REF,
+              bootstrapAllowed: true,
+              continuityBootstrapAllowed: true,
+            },
           },
-        });
+          true,
+        );
         expect(ready.status).toBe("ready");
         expect(ready.head_sha).toBe(APP_INITIAL_SHA);
         const p = preview(id, "prj-");

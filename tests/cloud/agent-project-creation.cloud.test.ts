@@ -243,13 +243,13 @@ describe("hosted included agent Project creation", () => {
           })
         ).exit_code,
       ).toBe(0);
-      const ensured = await client.callToolResult(
-        "workspace.ensure",
-        selection,
-      );
+      const ensured = await client.callToolResult("workspace.ensure", {
+        ...selection,
+        start_development_process: true,
+      });
       expect(ensured.structuredContent).toMatchObject({
         development_process: { status: "running" },
-        preview: { status: "available" },
+        preview: { status: "unknown" },
       });
       expect(JSON.stringify(ensured)).not.toContain("preview_url");
 

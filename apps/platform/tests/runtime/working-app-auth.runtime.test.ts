@@ -12,16 +12,20 @@ it("fails closed before runtime contact when the ordinary App session root is mi
     sandbox,
   );
   await expect(
-    runtime.ensure(newUuidV7(), {
-      branch: "vibeeasy/dev",
-      databaseEnabled: true,
-      accountsEnabled: true,
-      template: {
-        versionId: newUuidV7(),
-        sourceRef: "unused",
-        bootstrapAllowed: true,
+    runtime.ensure(
+      newUuidV7(),
+      {
+        branch: "vibeeasy/dev",
+        databaseEnabled: true,
+        accountsEnabled: true,
+        template: {
+          versionId: newUuidV7(),
+          sourceRef: "unused",
+          bootstrapAllowed: true,
+        },
       },
-    }),
+      true,
+    ),
   ).rejects.toMatchObject({
     code: "workspace.unavailable",
     cause: { message: "app_auth_root_missing" },

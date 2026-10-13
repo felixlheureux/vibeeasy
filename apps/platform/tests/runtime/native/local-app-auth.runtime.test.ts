@@ -51,6 +51,7 @@ it("authenticates native Chromium and canonical preview against one exact Workin
         },
         {
           deadline,
+          startDevelopmentProcess: true,
           auth: {
             origin: preview,
             secret: await deriveGeneratedAppAuthSecret(

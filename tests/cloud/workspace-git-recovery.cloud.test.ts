@@ -79,11 +79,12 @@ describe("real-cloud Git workspace recovery", () => {
 
           phase = "first ensure";
           const first = await client.callTool("workspace.ensure", {
+            start_development_process: true,
             project_id: projectId,
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
           expect(Object.hasOwn(first ?? {}, "preview_url")).toBe(false);
-          expect(first.preview).toMatchObject({ status: "available" });
+          expect(first.preview).toMatchObject({ status: "unknown" });
           await prepareBasicTestApplication(client, projectId);
           const initialSha = await git(["rev-parse", "HEAD"]);
           expect(initialSha).toMatch(/^[0-9a-f]{40}$/);
@@ -162,6 +163,7 @@ describe("real-cloud Git workspace recovery", () => {
 
           phase = "re-ensure";
           const recovered = await client.callTool("workspace.ensure", {
+            start_development_process: true,
             project_id: projectId,
           });
           expect(recovered).toMatchObject({ workspace: { status: "ready" } });

@@ -58,12 +58,13 @@ describe("hosted human-only Working boundary", () => {
       ).toMatchObject({ workspace: { status: "cold" } });
       await prepareBasicTestApplication(client, projectId);
       const ensured = await client.callTool("workspace.ensure", {
+        start_development_process: true,
         project_id: projectId,
       });
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "available" },
+        preview: { status: "unknown" },
       });
       expect(
         await client.callTool("production.inspect", { project_id: projectId }),

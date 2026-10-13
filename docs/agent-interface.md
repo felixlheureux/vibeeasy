@@ -134,7 +134,7 @@ workspace.read_image → bounded ephemeral verification image
 production.inspect   → confirmed current/desired/latest releases
 ```
 
-`workspace.status` and `workspace.ensure` separate `workspace.status` (`ready`, `cold`, `stopped`), `development_process.status` (`running`, `not_running`, `unknown`) and `preview.status` (`available`, `unavailable`, `unknown`) with a bounded semantic reason. Ready workspace/process observation alone does not establish preview reachability. Availability means one lightweight authenticated HEAD request reached the generated application through the canonical preview boundary; it does not verify assets, interactions or features. Use finite local Playwright through `workspace.exec` for actual interaction verification.
+`workspace.status` and `workspace.ensure` separate `workspace.status` (`ready`, `cold`, `stopped`), `development_process.status` (`running`, `not_running`, `unknown`) and `preview.status` (`available`, `unavailable`, `unknown`) with a bounded semantic reason. Ready workspace/process observation alone does not establish preview reachability. Availability means one lightweight authenticated HEAD request reached the generated application through the canonical preview boundary; it does not verify assets, interactions or features. Use finite local Playwright through `workspace.exec` for actual interaction verification. Ensure never issues a capability or observes the external route; a running process has unknown preview reachability until a separate status observation.
 
 Status authorizes the Project before non-waking runtime inspection. Cold/stopped compute returns `not_running` and `unavailable/workspace_not_ready` without issuing a capability or probing. Ready processes receive at most one bounded external observation, without preparation, Browser Run, redirect following or retry. Route failure is `preview_route_unavailable`, upstream rejection is `application_unavailable`, and uncertain transport is `unknown/observation_failed`. A process that stops between observations may produce `development_process_not_running`; the earlier workspace/process snapshot remains truthful. Preview failure alone does not establish customer-code failure. Inspect logs/processes if application health is uncertain; do not repeatedly open a browser. Local Playwright does not require external preview availability.
 
@@ -344,11 +344,11 @@ Cold source operations recover the current internal DirectoryBackup checkpoint a
 
 Dashboard preview navigation requires an independently verified Better Auth human cookie session at Platform; any Authorization header (including mixed credentials), absent/invalid/revoked session, or invalid same-origin framing is rejected before runtime inspection or issuance. The same-origin dashboard BFF forwards only the cookie and supplies the configured Platform origin; it never forwards bearer credentials.
 
-Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces with a currently running development process receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation but returns no navigation credential. Only confirmed current Live URLs from `production.inspect` are agent-shareable. Remote Browser Run REST/provider/session APIs are retired; native verification uses exec/image contracts. Human preview authorization and ingress remain independent.
+Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces with a currently running development process receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` prepares source/dependencies by default; explicit `start_development_process: true` starts/reuses the managed local application, returning no navigation credential. Only confirmed current Live URLs from `production.inspect` are agent-shareable. Remote Browser Run REST/provider/session APIs are retired; native verification uses exec/image contracts. Human preview authorization and ingress remain independent.
 
 Ordinary workspace success also requires confirmed Project lease completion. A lost release acknowledgement is reconciled against exact coordinator-owned completion evidence without repeating the action. Refused or unconfirmed cleanup returns `workspace.outcome_unknown` with `inspect_first` / `inspect_workspace_before_retry`. An existing primary error or unknown execution result remains unchanged. If PostgreSQL checkpoint finalization is already confirmed, `workspace.checkpoint_completion_unknown` explicitly reports the durable save and possible release intent while requiring inspection before further work. It does not mean the save rolled back or authorize automatic replay. `workspace.recovery_required` is an inspect-first admission refusal: files are left untouched and further development/checkpoint operations stay fenced until operator inspection. Repeated ensure/edit/checkpoint calls cannot repair it. Native execution cannot be assumed harmless from an expired lease or a finished process group. No public lease inputs or completion API are exposed.
 
-If the checkpoint pair is already durable but the development server fails to restart, `workspace.checkpoint_runtime_unavailable` reports that the save succeeded and gives `ensure_workspace` as the next action. Call `workspace.ensure` to recover preview readiness; repeating checkpoint is not required.
+If the checkpoint pair is already durable but the development server fails to restart, `workspace.checkpoint_runtime_unavailable` reports that the save succeeded and gives `ensure_workspace` as the next action. Call `workspace.ensure` with `start_development_process: true` to recover application readiness; repeating checkpoint is not required.
 
 Filesystem atomicity/path/symlink/unknown-write production guarantees are finalized by Task 114; the public edit semantics remain exact regardless of underlying implementation.
 
@@ -444,7 +444,7 @@ remain unverified; it does not undo an earlier save or prove preview unavailabil
 The create, checkpoint and browser-open descriptions retain their consequential
 rules independently for hosts that omit server instructions.
 
-The development loop uses existing tools: discover/select → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when the agent decides → show the actual preview and explain. Source/code tools prepare cold source. Use ensure independently when runtime readiness is needed, then finite local Playwright through exec and image reading for verification. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Agents may decide when to checkpoint without separate release confirmation; the checkpoint still queues production. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
+The development loop uses existing tools: discover/select → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when the agent decides → show the actual preview and explain. Source/code tools prepare cold source. Use ensure with `start_development_process: true` independently when local application readiness is needed, then finite local Playwright through exec and image reading for verification. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Agents may decide when to checkpoint without separate release confirmation; the checkpoint still queues production. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
 
 `PROJECT.md` at the Project source root is an ordinary small Markdown handoff brief, maintained by the assistant through authorized read/edit/write tools and normal checkpoints. Use a Project-name heading and these sections:
 
@@ -508,9 +508,15 @@ Approval annotations/UX do not replace authorization.
 OAuth scopes and Project ownership authorize server access; host per-tool confirmation and conversational questions are separate controls. Humans create Projects through the dashboard. Once an existing Project is selected for requested work, call routine workspace/code/exec/image tools without redundant conversational approval. This does not authorize unrelated lifecycle changes, production publication, paid resources or secret grants. Recommend host confirmation for rename/archive/reopen; annotations remain truthful regardless of that policy.
 
 
-`workspace.ensure` currently prepares/starts the development runtime, installs
-dependencies and starts the dev server as needed, then returns workspace/process/
-preview readiness without a navigation URL. Source/code operations prepare cold
+`workspace.ensure` prepares source and dependencies without starting or restarting
+the application by default. Its optional Boolean `start_development_process` defaults
+to false in the shared REST/MCP contract; explicit true starts/reuses the managed
+local app, including Working D1/auth prerequisites and actual port readiness.
+Preparation preserves a healthy running role; changed dependencies/local D1
+quiesce invalidated roles without implicit restart. Ensure reports workspace/process
+state without a navigation URL or external preview probe. Unobserved HTTP remains
+unknown for a running app. REST accepts an empty body or a JSON object with this
+flag; unsupported fields and non-Boolean values fail validation. Source/code operations prepare cold
 source themselves. Working is viewed in the human dashboard; agents test the local
 application using Playwright through `workspace.exec`, then `workspace.read_image`.
 Share only a confirmed current Live `production.inspect.production_url`. Ensure
@@ -582,8 +588,8 @@ must settle historical ownership before deployment deletes its quota namespace.
 
 Inspect source/conventions → edit → source checks → establish managed runtime
 readiness if needed → focused Playwright assertions → read the resulting image →
-report actual evidence → checkpoint/release under existing authority. Current ensure
-starts the application; Task 437 owns its separation into explicit managed startup.
+report actual evidence → checkpoint/release under existing authority. Request
+`workspace.ensure` with `start_development_process: true` for managed app startup.
 No mandatory ensure precedes source reads, and external preview reachability never
 gates local verification. Await real pending calls, inspect returned unknown
 outcomes before replay, and stop at source recovery fences.

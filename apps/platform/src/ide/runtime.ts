@@ -59,7 +59,11 @@ export interface WorkspaceRuntime {
     path: string,
   ): Promise<(WorkspaceImageResult & { bytes: Uint8Array }) | null>;
   inspect(projectId: string): Promise<WorkspaceState>;
-  ensure(projectId: string, source: WorkspaceSource): Promise<WorkspaceState>;
+  ensure(
+    projectId: string,
+    source: WorkspaceSource,
+    startDevelopmentProcess?: boolean,
+  ): Promise<WorkspaceState>;
   prepareLocalCheckpoint(
     projectId: string,
     source: WorkspaceSource,

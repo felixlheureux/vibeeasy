@@ -230,7 +230,7 @@ export const errors = {
     cause: "required",
     title: "Checkpoint saved; workspace unavailable",
     detail:
-      "The checkpoint is durable, but the development server could not restart. Ensure the workspace to recover preview readiness.",
+      "The checkpoint is durable, but the development server could not restart. Call workspace.ensure with start_development_process: true to recover application readiness.",
     status: 503,
     retry: "after_user_action",
     reporting: "reportable",

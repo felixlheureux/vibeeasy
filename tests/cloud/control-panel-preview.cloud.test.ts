@@ -266,6 +266,7 @@ describe("dashboard canonical Project preview", () => {
       });
       report("workspace hydration");
       const ensured = await world.client.callTool("workspace.ensure", {
+        start_development_process: true,
         project_id: projectId,
       });
       expect(ensured).toMatchObject({ workspace: { status: "ready" } });

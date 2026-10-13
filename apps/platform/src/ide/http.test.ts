@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   session: { user: { id: "user-1" } } as { user: { id: string } } | null,
+  ensure: vi.fn(),
   exec: vi.fn(),
   checkpoint: vi.fn(),
   readFile: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@vibeeasy/db", async (importOriginal) => ({
 }));
 vi.mock("./service.js", () => ({
   HeadlessIdeService: class {
+    ensure = mocks.ensure;
     exec = mocks.exec;
     checkpoint = mocks.checkpoint;
     readFile = mocks.readFile;
@@ -96,6 +98,55 @@ describe("workspace REST surface", () => {
         cwd: "/workspace/project",
       },
     ]);
+  });
+
+  it.each([
+    undefined,
+    {},
+    { start_development_process: false },
+    { start_development_process: true },
+  ])(
+    "decodes ensure startup intent through the canonical schema: %j",
+    async (body) => {
+      const result = {
+        workspace: { status: "ready" },
+        development_process: { status: "not_running" },
+        preview: {
+          status: "unavailable",
+          reason: "development_process_not_running",
+        },
+        preview_start: { status: "available", reason: "none" },
+      };
+      mocks.ensure.mockResolvedValueOnce(result);
+      const response = await request("/ensure", {
+        method: "POST",
+        headers: { "Idempotency-Key": "ensure-fixture" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(result);
+      expect(mocks.ensure).toHaveBeenCalledWith(
+        { userId: "user-1" },
+        projectId,
+        body?.start_development_process ?? false,
+      );
+    },
+  );
+
+  it.each([
+    "null",
+    "[]",
+    "{",
+    '{"start_development_process":"true"}',
+    '{"command":"pnpm dev"}',
+  ])("rejects invalid ensure body before service work: %s", async (body) => {
+    const response = await request("/ensure", {
+      method: "POST",
+      headers: { "Idempotency-Key": "ensure-fixture" },
+      body,
+    });
+    expect(response.status).toBe(400);
+    expect(mocks.ensure).not.toHaveBeenCalled();
   });
 
   it("projects the safe database-capability recovery error through REST", async () => {

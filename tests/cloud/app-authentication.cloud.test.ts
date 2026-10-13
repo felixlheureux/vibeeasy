@@ -392,7 +392,9 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       (await release.inventory(project.internalId)).databases,
     ).toHaveLength(0);
     report("fresh Working ordinary signup and public health");
-    const ensured = await call("workspace.ensure");
+    const ensured = await call("workspace.ensure", {
+      start_development_process: true,
+    });
     report("fresh Working exact retained source revision");
     const git = await call("workspace.exec", {
       argv: ["git", "rev-parse", "HEAD"],
@@ -401,7 +403,7 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       typeof git.stdout === "string" && git.stdout.trim() === APP_INITIAL_SHA,
     ).toBe(true);
     expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
-    expect(ensured.preview).toMatchObject({ status: "available" });
+    expect(ensured.preview).toMatchObject({ status: "unknown" });
     const working = await world.browser.newPage();
     report("fresh Working browser navigation");
     await world.dashboardPreview.navigate(
@@ -482,7 +484,7 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
           "PUBLIC_SIGNUP_ENABLED: boolean = false",
         ),
       );
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       // Checkpoint/source edits can restart Working compute. A fresh page
       // observes the configured policy without relying on an old tab's HMR state.
       const page = await fresh.newPage();
@@ -498,7 +500,7 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       ).toBeVisible();
       await fresh.close();
       await write("src/shared/auth-policy.ts", policy);
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       // On an uncertain operation or failed assertion, discard this disposable
       // Project through receipt cleanup; never issue speculative restoration.
     };
@@ -552,11 +554,13 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       expect(checkpoint.checkpoint.snapshotId !== null).toBe(true);
       const savedPolicy = await read("src/shared/auth-policy.ts");
       await world.cloudflare.destroyPhysicalState(project.internalId);
-      const recovered = await call("workspace.ensure");
+      const recovered = await call("workspace.ensure", {
+        start_development_process: true,
+      });
       expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
       expect(recovered).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "available" },
+        preview: { status: "unknown" },
       });
       await world.dashboardPreview.navigate(
         working,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { formatProjectId } from "./ids.js";
 import {
+  WorkspaceEnsureInputSchema,
   WorkspaceEnsureResultSchema,
   WorkspaceStateSchema,
 } from "./workspace.js";
@@ -89,4 +91,33 @@ it("decodes start eligibility independently of process/HTTP and preserves unknow
         false,
       );
   }
+});
+
+it("defaults managed startup off and accepts only explicit Boolean intent", () => {
+  const project_id = formatProjectId("019a1234-5678-7000-8000-000000000001");
+  for (const input of [
+    { project_id },
+    { project_id, start_development_process: false },
+  ])
+    expect(WorkspaceEnsureInputSchema.parse(input)).toEqual({
+      project_id,
+      start_development_process: false,
+    });
+  expect(
+    WorkspaceEnsureInputSchema.parse({
+      project_id,
+      start_development_process: true,
+    }).start_development_process,
+  ).toBe(true);
+  for (const value of ["true", 1, null, []])
+    expect(
+      WorkspaceEnsureInputSchema.safeParse({
+        project_id,
+        start_development_process: value,
+      }).success,
+    ).toBe(false);
+  expect(
+    WorkspaceEnsureInputSchema.safeParse({ project_id, command: "pnpm dev" })
+      .success,
+  ).toBe(false);
 });

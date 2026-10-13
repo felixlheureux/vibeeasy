@@ -371,7 +371,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
           };
           await expect(
             nativePhase("lease.unknown_ensure", () =>
-              manager.ensure(boundary, spec),
+              manager.ensure(boundary, spec, { startDevelopmentProcess: true }),
             ),
           ).rejects.toMatchObject({
             code: "workspace.outcome_unknown",

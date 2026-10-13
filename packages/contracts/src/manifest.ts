@@ -335,7 +335,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.ensure",
     description:
-      "Prepare workspace/dependencies/dev server; no navigation URL. Per-error retry wins; inspect outcome_unknown before replay.",
+      "Prepare source/dependencies; no app by default. start_development_process:true starts managed local app. No preview URL/probe. Unknown: inspect first.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",
@@ -346,7 +346,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       idempotentHint: true,
       openWorldHint: true,
     },
-    inputSchemaKeys: ["project_id"],
+    inputSchemaKeys: ["project_id", "start_development_process"],
     outputSchemaKeys: ["workspace", "development_process", "preview"],
   },
   {

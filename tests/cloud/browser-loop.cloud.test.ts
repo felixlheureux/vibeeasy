@@ -118,6 +118,7 @@ describe("real native browser product loop", () => {
         ).rejects.toThrow();
       }
       const ensuredWire = await client.callToolResult("workspace.ensure", {
+        start_development_process: true,
         project_id: projectId,
       });
       noNavigation(ensuredWire);
@@ -125,7 +126,7 @@ describe("real native browser product loop", () => {
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "available" },
+        preview: { status: "unknown" },
       });
       const restEnsure = await fetch(
         new URL(

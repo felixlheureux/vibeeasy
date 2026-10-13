@@ -170,8 +170,10 @@ The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It expo
 REST and MCP compose Projects, IDE and deployments. Native browser verification
 uses the existing IDE exec/image contracts; there is no remote browser domain,
 provider binding or navigation capability in agent results. Workspace ensure keeps
-its readiness projection and internal signed readiness probe; human preview URL
-issuance remains an independently authorized IDE operation. ProjectCoordinator
+its readiness projection without issuing a signed capability or probing external
+preview. The shared optional startup flag defaults false and flows through the
+authorized, Project-lease-admitted IDE path to managed runtime startup; human
+preview URL issuance remains an independently authorized IDE operation. ProjectCoordinator
 owns source/semantic leases and generation, without browser acquisition or observers.
 Historical browser ownership evidence is never erased by coordinator startup.
 Retirement follows the [development drain](local-development.md#browser-run-retirement-and-development-drain)

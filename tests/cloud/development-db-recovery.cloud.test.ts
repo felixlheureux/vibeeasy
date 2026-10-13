@@ -150,6 +150,7 @@ describe("real-cloud Project development DB recovery", () => {
           ).toBe(true);
           phase = "initial ensure";
           const first = await client.callTool("workspace.ensure", {
+            start_development_process: true,
             project_id: projectId,
           });
           expect(first).toMatchObject({ workspace: { status: "ready" } });
@@ -191,7 +192,10 @@ export default app;`,
           );
           phase = "migrate and write through env.DB";
           await client
-            .callTool("workspace.ensure", { project_id: projectId })
+            .callTool("workspace.ensure", {
+              start_development_process: true,
+              project_id: projectId,
+            })
             .catch(async (error) => {
               await captureRoleIdentityDiagnostic(
                 client,
@@ -322,6 +326,7 @@ export default app;`,
             await world.cloudflare.destroyPhysicalState(world.projectId);
             expect(
               await client.callTool("workspace.ensure", {
+                start_development_process: true,
                 project_id: projectId,
               }),
             ).toMatchObject({ workspace: { status: "ready" } });
@@ -361,10 +366,11 @@ export default app;`,
 
             phase = `cycle ${cycle}: real preview`;
             const ensured = await client.callTool("workspace.ensure", {
+              start_development_process: true,
               project_id: projectId,
             });
             expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
-            expect(ensured.preview).toMatchObject({ status: "available" });
+            expect(ensured.preview).toMatchObject({ status: "unknown" });
             await world.browser.open(
               await world.dashboardPreview.url(oauth.identity(), projectId),
               markerA,

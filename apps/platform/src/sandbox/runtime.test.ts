@@ -46,12 +46,14 @@ describe("native workspace reconciliation", () => {
         workspace as never,
       );
       if (state === "ready")
-        await expect(runtime.ensure("project", source)).resolves.toMatchObject({
+        await expect(
+          runtime.ensure("project", source, true),
+        ).resolves.toMatchObject({
           status: "ready",
         });
       else {
         const error = await runtime
-          .ensure("project", source)
+          .ensure("project", source, true)
           .catch((value) => value);
         expect(error).toMatchObject({
           code: "workspace.outcome_unknown",
@@ -87,7 +89,9 @@ describe("native workspace reconciliation", () => {
         (() => ({})) as never,
         workspace as never,
       );
-      await expect(runtime.ensure("project", source)).rejects.toMatchObject({
+      await expect(
+        runtime.ensure("project", source, true),
+      ).rejects.toMatchObject({
         code: "workspace.outcome_unknown",
       });
       expect(workspace.ensure).toHaveBeenCalledOnce();
@@ -116,7 +120,9 @@ describe("native workspace reconciliation", () => {
         workspace as never,
         config,
       );
-      await expect(runtime.ensure("project", source)).rejects.toMatchObject({
+      await expect(
+        runtime.ensure("project", source, true),
+      ).rejects.toMatchObject({
         code: "workspace.outcome_unknown",
       });
       expect(workspace.inspectReady).not.toHaveBeenCalled();
@@ -210,7 +216,7 @@ describe("Working App auth composition", () => {
       workspace as never,
     );
     const enabled = { ...source, accountsEnabled: true };
-    await runtime.ensure(id, enabled);
+    await runtime.ensure(id, enabled, true);
     const auth = (
       ensure.mock.calls[0] as unknown as [
         unknown,
@@ -246,7 +252,7 @@ describe("Working App auth composition", () => {
         (() => ({})) as never,
         workspace as never,
       );
-      await other.ensure(id, enabled);
+      await other.ensure(id, enabled, true);
       const latest = (
         ensure.mock.lastCall as unknown as [
           unknown,
@@ -266,7 +272,7 @@ describe("Working App auth composition", () => {
       { ensure } as never,
     );
     await expect(
-      runtime.ensure(id, { ...source, accountsEnabled: true }),
+      runtime.ensure(id, { ...source, accountsEnabled: true }, true),
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
     await expect(
       runtime.resumeAfterCheckpoint(id, true, undefined, {
@@ -282,6 +288,29 @@ describe("Working App auth composition", () => {
       expect.objectContaining({ auth: undefined }),
     );
   });
+  it("ordinary ensure needs no app auth configuration and never reconciles app startup", async () => {
+    const ensure = vi.fn(async () => ({
+      status: "ready",
+      dev_process_id: null,
+    }));
+    const inspectReady = vi.fn();
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      (() => ({})) as never,
+      { ensure, inspectReady } as never,
+    );
+    await runtime.ensure(id, { ...source, accountsEnabled: true });
+    expect(ensure).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({
+        startDevelopmentProcess: false,
+        auth: undefined,
+      }),
+    );
+    expect(inspectReady).not.toHaveBeenCalled();
+  });
+
   it("does not derive/inject auth into arbitrary workspace.exec", async () => {
     const runCommand = vi.fn(async () => ({
       kind: "result",

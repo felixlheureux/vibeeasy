@@ -230,7 +230,8 @@ checkout. Workspace ensure applies committed SQL migrations through
 before reporting ready. A config or migration change causes ensure to check
 and apply pending migrations again without clearing existing rows. Before
 changing dependencies or local D1 state, ensure stops the canonical dev server
-and waits for it to exit. It starts a fresh server after successful preparation;
+and waits for it to exit. Explicit `start_development_process: true` starts a fresh
+server after successful preparation; ordinary ensure leaves it stopped;
 an unchanged fingerprint keeps the healthy server running. Failed preparation
 leaves the workspace unavailable until a later ensure converges it. Ordinary
 development does not provision or contact a remote D1 database. A checkpoint

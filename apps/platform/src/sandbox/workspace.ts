@@ -463,18 +463,12 @@ export class WorkspaceManager {
     };
   }
 
-  /**
-   * Ensures the entire development sandbox:
-   * 1. Hydrates Git repository
-   * 2. Runs pnpm install --prefer-offline --frozen-lockfile --store-dir /pnpm/store if node_modules missing
-   * 3. Discovers or launches pnpm dev
-   * 4. Verifies port 5173 is open and responding
-   * Measures and returns truthful phase timings.
-   */
+  /** Prepare source/dependencies; launch/reuse the managed app only on explicit intent. */
   async ensure(
     sandbox: WorkspaceSandbox,
     spec: WorkspaceSpec,
     options: {
+      startDevelopmentProcess?: boolean;
       deadline?: IOperationDeadline;
       auth?: WorkingAppAuth;
       onPhase?: (phase: EnsurePhase) => void;
@@ -500,6 +494,54 @@ export class WorkspaceManager {
     });
 
     const tDevStart = Date.now();
+    const process = options.startDevelopmentProcess
+      ? await this.startDevelopmentProcess(
+          sandbox,
+          preparation,
+          deadline,
+          options,
+        )
+      : await findDevServerProcess(sandbox, deadline.deadlineMs);
+    const devServerReadyMs = options.startDevelopmentProcess
+      ? Date.now() - tDevStart
+      : 0;
+
+    const headSha = await this.git.getHeadSha(sandbox, deadline);
+    const ensureTotalMs = Date.now() - t0;
+    const measuredMs =
+      preparation.container_ready_ms +
+      preparation.source_hydrate_ms +
+      preparation.dependency_install_ms +
+      devServerReadyMs;
+
+    return {
+      status: "ready",
+      branch: spec.branch,
+      head_sha: headSha,
+      dev_process_id: process?.id ?? null,
+      dev_process_pid: process?.pid ?? null,
+      dev_process_port: process ? DEV_SERVER_PORT : null,
+      timings_ms: {
+        container_ready_ms: preparation.container_ready_ms,
+        source_hydrate_ms: preparation.source_hydrate_ms,
+        dependency_install_ms: preparation.dependency_install_ms,
+        dev_server_ready_ms: devServerReadyMs,
+        orchestration_ms: Math.max(0, ensureTotalMs - measuredMs),
+        ensure_total_ms: ensureTotalMs,
+        warm_path: preparation.warm,
+      },
+    };
+  }
+
+  private async startDevelopmentProcess(
+    sandbox: WorkspaceSandbox,
+    preparation: { devServerRestartRequired: boolean },
+    deadline: IOperationDeadline,
+    options: {
+      auth?: WorkingAppAuth;
+      onPhase?: (phase: EnsurePhase) => void;
+    },
+  ) {
     options.onPhase?.("dev_server_readiness");
     let devProc = await findDevServerProcess(sandbox, deadline.deadlineMs);
     if (devProc && devProc.runtimeIdentity !== options.auth?.identity) {
@@ -511,26 +553,22 @@ export class WorkspaceManager {
       );
       devProc = null;
     }
-    let devServerReadyMs = 0;
-    let devProcessId: string | null = null;
-    let devProcessPid: number | null = null;
-    let devProcessPort: number = DEV_SERVER_PORT;
 
     if (!devProc) {
       deadline.ensureHeadroom(3_000);
       const readyTimeoutMs = deadline.remainingMs(
         this.runtimeConfig.workspace.devServerReadyTimeoutMs,
       );
-      const launch = await startDevServer(sandbox, {
+      await startDevServer(sandbox, {
         dashboardOrigin: this.dashboardOrigin,
         auth: options.auth,
         timeoutMs: readyTimeoutMs,
       });
-      const running = await findDevServerProcess(sandbox, deadline.deadlineMs);
-      devServerReadyMs = Date.now() - tDevStart;
-      devProcessId = launch.processId;
-      devProcessPid = running ? running.pid : null;
-      devProcessPort = launch.port;
+      devProc = await findDevServerProcess(sandbox, deadline.deadlineMs);
+      if (!devProc)
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error("dev_server_disappeared_after_readiness"),
+        });
     } else {
       if (preparation.devServerRestartRequired) {
         throw new VibeEasyError("workspace.unavailable", {
@@ -546,37 +584,9 @@ export class WorkspaceManager {
           Date.now() + this.runtimeConfig.workspace.devServerReadyTimeoutMs,
         ),
       );
-      devServerReadyMs = Date.now() - tDevStart;
-      devProcessId = devProc.id;
-      devProcessPid = devProc.pid;
-      devProcessPort = DEV_SERVER_PORT;
     }
 
-    const headSha = await this.git.getHeadSha(sandbox, deadline);
-    const ensureTotalMs = Date.now() - t0;
-    const measuredMs =
-      preparation.container_ready_ms +
-      preparation.source_hydrate_ms +
-      preparation.dependency_install_ms +
-      devServerReadyMs;
-
-    return {
-      status: "ready",
-      branch: spec.branch,
-      head_sha: headSha,
-      dev_process_id: devProcessId,
-      dev_process_pid: devProcessPid,
-      dev_process_port: devProcessPort,
-      timings_ms: {
-        container_ready_ms: preparation.container_ready_ms,
-        source_hydrate_ms: preparation.source_hydrate_ms,
-        dependency_install_ms: preparation.dependency_install_ms,
-        dev_server_ready_ms: devServerReadyMs,
-        orchestration_ms: Math.max(0, ensureTotalMs - measuredMs),
-        ensure_total_ms: ensureTotalMs,
-        warm_path: preparation.warm,
-      },
-    };
+    return devProc;
   }
 
   async inspectReady(

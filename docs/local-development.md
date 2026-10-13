@@ -555,7 +555,7 @@ modes = ["default", "autoEdit"]
 
 These are static tool rules across authorized Projects, not a persisted per-Project approval state. Higher-priority user rules and administrator policy may override them. Plan mode retains its own policy; noninteractive `ask_user` denies the call. Use the user policy directory: current Gemini documentation reports workspace policy loading disabled. Keep whole-server trust and yolo disabled, and review existing “always allow” rules if lifecycle calls no longer prompt. Restart the CLI and inspect `/mcp` discovery after changes.
 
-Verify with explicit new-build intent: discover/select or use included catalog creation, then proceed through source/edit/exec/local Playwright/image reading. Use `workspace.ensure` when managed runtime readiness is needed; source reads prepare cold source and agents receive no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
+Verify with explicit new-build intent: discover/select or use included catalog creation, then proceed through source/edit/exec/local Playwright/image reading. Use `workspace.ensure` with `start_development_process: true` when managed application readiness is needed; source reads prepare cold source and agents receive no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
 
 ## Local LLM MCP acceptance
 
@@ -839,6 +839,7 @@ Agent UI checks use ordinary Playwright in the development workspace through
 `workspace.exec`; its discovery description supplies the canonical executable
 example and image-reading sequence. The five former browser MCP tools are retired;
 refresh cached discovery after rollout. See [agent verification semantics](agent-interface.md#17-project-previewbrowser-semantics).
-The current `workspace.ensure` starts the managed app if needed; source reads need
-no ensure preflight. Task 437 owns explicit startup separation. Human dashboard
+Ordinary `workspace.ensure` prepares source/dependencies without launching the app.
+Use `start_development_process: true` for intentional managed local app startup;
+source reads need no ensure preflight. Human dashboard
 Working preview/HMR remains separate, Remote REST/provider acquisition is retired;434 owns matching hosted acceptance.

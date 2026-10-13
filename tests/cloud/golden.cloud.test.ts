@@ -79,8 +79,14 @@ describe("real-cloud golden development loop", () => {
       world.projectId = parseId("project", projectId);
       // Concurrent workspace.ensure calls converge safely to a ready workspace
       const [ensured1, ensured2] = await Promise.all([
-        client.callTool("workspace.ensure", { project_id: projectId }),
-        client.callTool("workspace.ensure", { project_id: projectId }),
+        client.callTool("workspace.ensure", {
+          start_development_process: true,
+          project_id: projectId,
+        }),
+        client.callTool("workspace.ensure", {
+          start_development_process: true,
+          project_id: projectId,
+        }),
       ]);
       await prepareBasicTestApplication(client, projectId);
       const originalHead = await client.callTool("workspace.exec", {
@@ -104,8 +110,8 @@ describe("real-cloud golden development loop", () => {
         workspace: { status: "ready" },
       });
       expect(Object.hasOwn(ensured2 ?? {}, "preview_url")).toBe(false);
-      expect(ensured1.preview).toMatchObject({ status: "available" });
-      expect(ensured2.preview).toMatchObject({ status: "available" });
+      expect(ensured1.preview).toMatchObject({ status: "unknown" });
+      expect(ensured2.preview).toMatchObject({ status: "unknown" });
       const previewUrl = await world.dashboardPreview.url(
         oauth.identity(),
         projectId,
@@ -264,11 +270,12 @@ describe("real-cloud golden development loop", () => {
       );
 
       const recovered = await client.callTool("workspace.ensure", {
+        start_development_process: true,
         project_id: projectId,
       });
       expect(providerFieldNames(recovered)).toEqual([]);
       expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
-      expect(recovered.preview).toMatchObject({ status: "available" });
+      expect(recovered.preview).toMatchObject({ status: "unknown" });
       expect(recovered).toMatchObject({
         workspace: { status: "ready" },
       });
@@ -311,11 +318,12 @@ describe("real-cloud golden development loop", () => {
       );
 
       const restored = await client.callTool("workspace.ensure", {
+        start_development_process: true,
         project_id: projectId,
       });
       expect(providerFieldNames(restored)).toEqual([]);
       expect(Object.hasOwn(restored ?? {}, "preview_url")).toBe(false);
-      expect(restored.preview).toMatchObject({ status: "available" });
+      expect(restored.preview).toMatchObject({ status: "unknown" });
       expect(restored).toMatchObject({
         workspace: { status: "ready" },
       });

@@ -70,6 +70,7 @@ export const editExecTestScenario: AxScenario = {
       }
 
       const ready = await agent.callTool("workspace.ensure", {
+        start_development_process: true,
         project_id: projectId,
       });
       if (ready.isError) throw new Error("Runtime startup failed");

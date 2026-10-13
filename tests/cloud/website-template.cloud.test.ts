@@ -128,11 +128,13 @@ describe("hosted immutable Website starter", () => {
       const production = async () =>
         ProductionResourceSchema.parse(await call("production.inspect"));
       report("exact hydration, frozen install and check");
-      const ensured = await call("workspace.ensure");
+      const ensured = await call("workspace.ensure", {
+        start_development_process: true,
+      });
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "available" },
+        preview: { status: "unknown" },
       });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
         WEBSITE_INITIAL_SHA,
@@ -302,11 +304,13 @@ describe("hosted immutable Website starter", () => {
         expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
           checkpoint.source.gitCommitSha,
         );
-        const recovered = await call("workspace.ensure");
+        const recovered = await call("workspace.ensure", {
+          start_development_process: true,
+        });
         expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
         expect(recovered).toMatchObject({
           workspace: { status: "ready" },
-          preview: { status: "available" },
+          preview: { status: "unknown" },
         });
         await world.dashboardPreview.navigate(
           page,

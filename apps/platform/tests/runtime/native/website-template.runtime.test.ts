@@ -34,7 +34,10 @@ it("starts exact immutable Website offline through the managed Astro role withou
     };
     let result: Awaited<ReturnType<typeof manager.ensure>>;
     try {
-      result = await manager.ensure(sandbox, source, { deadline });
+      result = await manager.ensure(sandbox, source, {
+        deadline,
+        startDevelopmentProcess: true,
+      });
     } catch (error) {
       // This fixture is exact public starter source with no customer/auth inputs.
       // The existing startup owner bounds its output; preserve its first failure.

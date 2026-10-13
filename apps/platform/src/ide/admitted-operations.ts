@@ -293,7 +293,11 @@ export class AdmittedIdeOperations {
     };
   }
 
-  async ensure(principal: Principal, projectPublicId: string) {
+  async ensure(
+    principal: Principal,
+    projectPublicId: string,
+    startDevelopmentProcess = false,
+  ) {
     const { projectId, workspaceId, source } = await this.authorizedWorkspace(
       principal,
       projectPublicId,
@@ -306,20 +310,21 @@ export class AdmittedIdeOperations {
       this.serialized(
         projectId,
         async (lease) => {
-          const state = await this.runtime.ensure(projectId, source);
+          const state = await this.runtime.ensure(
+            projectId,
+            source,
+            startDevelopmentProcess,
+          );
           await lease.current();
-          const previewUrl =
-            await this.previewIssuer.issuePreviewUrl(projectId);
-          return { state, previewUrl };
+          return state;
         },
         source,
       );
     let state: WorkspaceState;
-    let previewUrl: string;
     try {
-      ({ state, previewUrl } = telemetry
+      state = telemetry
         ? await telemetry.span("workspace.ensure", action)
-        : await action());
+        : await action();
     } catch (error) {
       telemetry?.warn("workspace.failed", {
         error_code:
@@ -348,9 +353,7 @@ export class AdmittedIdeOperations {
     });
     await this.projects.touchActivity(projectId, new Date());
     return WorkspaceEnsureResultSchema.parse(
-      await observeDevelopmentReadiness(state, () =>
-        this.previewReadiness?.observe(previewUrl),
-      ),
+      await observeDevelopmentReadiness(state, () => undefined),
     );
   }
 

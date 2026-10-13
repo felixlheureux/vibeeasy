@@ -5,6 +5,7 @@ import {
   WorkspaceCheckpointInputSchema,
   WorkspaceCheckpointResultSchema,
   WorkspaceEditInputSchema,
+  WorkspaceEnsureInputSchema,
   WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
   WorkspaceListInputSchema,
@@ -139,8 +140,27 @@ export function createIdeHttp(
 
   app.post("/:projectId/workspace/ensure", async (c) => {
     if (!c.req.header("Idempotency-Key")) validationFailed();
+    const bytes = await boundedBody(c.req.raw);
+    let body: unknown = {};
+    if (bytes.byteLength) {
+      try {
+        body = JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        validationFailed();
+      }
+    }
+    const parsed = WorkspaceEnsureInputSchema.safeParse(
+      typeof body === "object" && body !== null && !Array.isArray(body)
+        ? { ...body, project_id: c.req.param("projectId") }
+        : null,
+    );
+    if (!parsed.success) validationFailed();
     const result = await withIde(c, (service, actor) =>
-      service.ensure(actor, c.req.param("projectId")),
+      service.ensure(
+        actor,
+        parsed.data.project_id,
+        parsed.data.start_development_process,
+      ),
     );
     return c.json(WorkspaceEnsureResultSchema.parse(result));
   });

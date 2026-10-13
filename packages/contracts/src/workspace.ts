@@ -71,8 +71,9 @@ export const WorkspaceStateSchema = z.object({
 });
 export type WorkspaceState = z.infer<typeof WorkspaceStateSchema>;
 
-export const WorkspaceEnsureInputSchema = z.object({
+export const WorkspaceEnsureInputSchema = z.strictObject({
   project_id: ProjectIdSchema,
+  start_development_process: z.boolean().optional().default(false),
 });
 export type WorkspaceEnsureInput = z.infer<typeof WorkspaceEnsureInputSchema>;
 

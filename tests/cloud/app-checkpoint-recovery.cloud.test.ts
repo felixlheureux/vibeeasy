@@ -109,7 +109,7 @@ describe("hosted App checkpoint after physical recovery", () => {
         return desired.id;
       };
       report("exact App startup");
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
       const git = await call("workspace.exec", {
         argv: ["git", "rev-parse", "HEAD"],
       });
@@ -120,8 +120,8 @@ describe("hosted App checkpoint after physical recovery", () => {
       const firstId = await save();
       report("physical recovery");
       await world.cloudflare.destroyPhysicalState(project.internalId);
-      await call("workspace.ensure");
-      await call("workspace.ensure");
+      await call("workspace.ensure", { start_development_process: true });
+      await call("workspace.ensure", { start_development_process: true });
       report("server source edit then recovered second checkpoint");
       const server = await read("src/server/index.ts");
       expect(server.includes("app.onError(appErrorHandler);")).toBe(true);

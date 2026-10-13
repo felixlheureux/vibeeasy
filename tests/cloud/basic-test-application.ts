@@ -37,5 +37,8 @@ export async function prepareBasicTestApplication(
     throw new Error(
       "FIXTURE: test application commit did not complete; inspect before retry",
     );
-  await client.callTool("workspace.ensure", { project_id: projectId });
+  await client.callTool("workspace.ensure", {
+    start_development_process: true,
+    project_id: projectId,
+  });
 }
