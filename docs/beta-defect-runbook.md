@@ -68,8 +68,11 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    notification; an issue may contain events from several releases. Confirm the
    actual serving Worker/browser revision before reproducing.
 2. Inspect the symbolicated first-party stack and source location for that release.
-   Generic defect messages are deliberate privacy protection. If only compiled
-   coordinates appear, inspect event processing errors, debug IDs and the exact
+   The current legacy generic-message filtering is a known diagnostic limitation,
+   not sufficient error evidence; [441](../tasks/441-actionable-error-diagnostics-plan.md)
+   replaces it with meaningful redacted messages/causes. Until that change is
+   accepted, inspect the correlated private logs and report missing evidence honestly.
+   If only compiled coordinates appear, inspect event processing errors, debug IDs and the exact
    project's uploaded artifact before assuming a code cause. Upload success alone
    does not prove symbolication. Keep upload/read credentials out of runtime and
    browser builds; see [configuration](configuration.md).

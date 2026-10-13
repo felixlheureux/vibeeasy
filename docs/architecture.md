@@ -983,10 +983,12 @@ Public error mapping is a strict product contract. Private capture receives the 
 Server Sentry capture is a best-effort side effect at Platform's existing
 capture-once owner and Auth's unexpected Hono/RPC failure boundaries. Expected
 outcomes stay quiet. It does not wrap product requests or instrument bindings,
-providers, customer applications or consoles. Unlike native private logs,
-Sentry uses generic defect messages and an outbound allowlist for correlation
-and compiled stack coordinates: arbitrary exception messages can contain
-customer content even after credential redaction. Separate Auth/Platform
+providers, customer applications or consoles.
+The current Sentry implementation uses generic defect messages and an outbound
+allowlist for correlation and compiled stack coordinates. This loses useful
+causes and is a known limitation; the approved diagnostic-fidelity policy in
+[AGENTS.md](../AGENTS.md#17-errors-and-observability) requires meaningful redacted
+messages and cause chains. Do not copy the generic-message behavior into new code. Separate Auth/Platform
 projects receive release/environment identity and debug-ID-linked maps for
 the exact prepared Worker artifact. Diagnostic failure does not change product
 responses, authorization, retry or cancellation.

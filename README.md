@@ -52,6 +52,15 @@ A fresh coding agent should read, in order:
 
 Historical migration/design material is not an implementation contract. The [documentation contract](docs/README.md) defines what is authoritative and how documentation drift is handled.
 
+## Current diagnostic priority
+
+[Error fidelity and actionable diagnostics](tasks/441-actionable-error-diagnostics-plan.md)
+is the immediate priority: preserve original causes through runtime/tools and make
+Sentry/Cloudflare failures diagnosable with targeted redaction. The
+[current queue](tasks/README.md) starts with442, preserves admitted work and resumes434
+and agent guidance after diagnostic acceptance. This is planned implementation;
+no runtime or deployed logging improvement is claimed by these documentation changes.
+
 ## Priority validation-performance workstream
 
 The requested coverage-preserving performance work is queued under

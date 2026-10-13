@@ -57,6 +57,14 @@ These checkpoints stop an uninformative *method*, not the task. Settle and clean
 
 Do not substitute mocks for material PostgreSQL, D1, Better Auth, Workflow, cloud routing or native guarantees. An isolated local pass cannot disprove an overlap-only concurrency failure. Inspect actual nested pnpm/Turbo commands: a package aggregate may be broader than its name. No-tests-selected must never be considered green proof.
 
+## Preserve the error before interpreting it
+
+Follow [the error/observability contract](../AGENTS.md#17-errors-and-observability). Record the actual exception message/type, cause chain, failing phase, relevant provider code/status and original source frame before mapping it to user-facing retry semantics. Generic labels and an error ID alone do not establish a cause. A returned unknown outcome remains unknown even when the transport failure is clear.
+
+For missing diagnostics, trace the evidence path: original throw → native/RPC handoff → capture owner → redaction/serialization → sink/lifetime → ingestion → query target/window → renderer. Check current deployed settings and release, not only source config. Confirm useful nonsecret messages survive each step; never treat blanket message replacement as a privacy success. Preserve primary and secondary cleanup/observation failures separately. Do not bypass source/lease fences to obtain a cleaner repro.
+
+Existing source still has diagnostic-fidelity gaps until [441's scoped implementation](../tasks/441-actionable-error-diagnostics-plan.md) lands. Historical completed privacy checks are evidence of the old behavior, not a requirement to keep generic defect messages.
+
 ## Cloudflare observation-first workflow
 
 Use the current installed tooling, [Cloudflare local development](https://developers.cloudflare.com/workers/local-development/) and [binding-mode support](https://developers.cloudflare.com/workers/local-development/bindings-per-env/) to choose local workerd or selectively supported remote bindings. Remote bindings can mutate real resources; never assume `remote: true` works for Durable Objects, Containers or Workflows. Check the actual provider support matrix before use.

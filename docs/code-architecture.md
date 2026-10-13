@@ -392,8 +392,10 @@ Do not force one generic long-running operation state machine across unrelated d
 Server Sentry adapters belong to Auth/Platform composition. Platform Telemetry
 retains shared duplicate identity through children/retries and forwards only
 reportable defects. Auth captures unexpected failures at its HTTP/RPC boundaries.
-The SDK receives a copied generic exception and a credential-free diagnostic
-invocation, never a product Request. AsyncLocalStorage isolates concurrent
+The current SDK adapter receives a copied generic exception and a credential-free
+diagnostic invocation, never a product Request. Generic exception substitution is
+a known information-loss gap to remove under the [error-fidelity contract](../AGENTS.md#17-errors-and-observability),
+not a pattern for new code; meaningful redacted messages/causes must survive. AsyncLocalStorage isolates concurrent
 captures; client reuse and default/automatic instrumentation are disabled.
 Outbound events are reconstructed rather than relying on an SDK field denylist.
 Deploy tooling alone builds/injects/uploads maps and hands the exact artifact to

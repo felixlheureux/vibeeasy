@@ -556,7 +556,7 @@ Potentially large results must be bounded at or before the expensive owning laye
 
 Use byte limits for byte promises. Avoid collecting unbounded output into Worker memory and truncating afterward.
 
-Telemetry never stores arbitrary customer source, prompts, request bodies, raw workspace stdout/stderr, browser data, secrets, auth headers/cookies, provider tokens, or customer environment values.
+Telemetry never stores arbitrary customer source, prompts, request bodies, raw workspace stdout/stderr, browser data, secrets, auth headers/cookies, provider tokens, or customer environment values. This is not permission to discard exception messages or causes. Bounded, targeted-redacted failure evidence belongs in the existing protected diagnostic sinks; failure-only process tails stay in the restricted native/build diagnostic path, separate from generic telemetry and public tool results.
 
 ---
 
@@ -578,9 +578,13 @@ after_user_action
 
 Unknown outcome is a real state, not a synonym for failure.
 
-Provider failures normally map to VibeEasy semantic errors. Raw provider bodies, secrets, stack traces, SQL, and credentials never enter public errors.
+**Diagnostic fidelity is required.** Propagate the original error through internal layers. Add a semantic wrapper only at the boundary that actually changes product/retry meaning, preserve its cause, and never add generic wrapper chains merely to rename a failure. Preserve useful original messages/types, causal and aggregate relationships, source stacks, phase and provider code/status/request identity in protected diagnostics. Never replace every exception message with a generic defect label for privacy.
 
-Use the canonical structured telemetry/event contracts. Enrich through lower boundaries and capture/report a concrete error once at the appropriate top-level boundary; avoid catch-log-rethrow duplication.
+Use targeted redaction at output boundaries: credentials, cookies/authorization, signed URL components, secret assignments and known secret values are removed; the useful explanation remains. Do not dump provider objects, requests, environment, customer source or arbitrary output. Authorized Project REST/MCP errors should include a bounded actionable sanitized cause and phase alongside stable code/retry/next_action and correlation. Raw provider bodies, secrets, internal stack traces, SQL/data and credentials never enter public errors.
+
+Use the canonical structured telemetry/event contracts. Capture once at the accountable boundary, preserving originating evidence before lossy native/RPC handoff when necessary and correlating the terminal summary. Do not assume custom Error prototypes or source stacks survive RPC. Avoid catch-log-rethrow duplication, swallowed observation failures and success-shaped empty fallbacks. Secondary cleanup/logging failure must not replace the primary error; one diagnostic sink failure must not silently prevent other configured capture.
+
+Expected public/domain classification and operator reporting are separate decisions. Routine validation/access denial/not-found outcomes need no Sentry defect, but infrastructure failures and source/recovery blockers requiring operator intervention must remain observable. Diagnostic changes need positive assertions that the real cause survives as well as negative secret tests. SDK enqueue, console emission and actual searchable ingestion are different evidence.
 
 PostgreSQL/provider state remains business truth. Logs, tracing, Sentry, and exporters are diagnostics only.
 
