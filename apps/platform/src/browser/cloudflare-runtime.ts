@@ -5,7 +5,7 @@ import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { Telemetry } from "../observability.js";
 import { connectProjectBrowser } from "./connection.js";
-import type { BrowserRuntime } from "./runtime.js";
+import type { BrowserPreviewState, BrowserRuntime } from "./runtime.js";
 
 /** Browser messages can contain page/input text. Keep type and stack frames only. */
 function browserFailureCause(error: unknown, operation: string): Error {
@@ -46,6 +46,10 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     private readonly browser: Env["BROWSER"],
     private readonly runtimeConfig: RuntimeConfig["browser"],
     private readonly observationPolicy: QuotaPolicy["observation"],
+    private readonly verifyPreviewAccess: (
+      token: string,
+      projectPublicId: string,
+    ) => Promise<boolean>,
     private readonly telemetry?: Telemetry,
   ) {}
 
@@ -114,10 +118,96 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
     }
   }
 
+  async validatePreview(
+    handle: string,
+    origin: string,
+    projectPublicId: string,
+  ): Promise<BrowserPreviewState> {
+    let connection:
+      | Awaited<ReturnType<typeof connectProjectBrowser>>
+      | undefined;
+    try {
+      const session = await this.browser
+        .getSession(handle)
+        .catch((error: unknown) => {
+          if (
+            typeof error === "object" &&
+            error !== null &&
+            "status" in error &&
+            (error.status === 404 || error.status === 410)
+          )
+            return null;
+          throw error;
+        });
+      if (!session || session.endTime !== undefined) return "session_gone";
+      connection = await connectProjectBrowser(this.browser, handle);
+      if (!connection.isConnected())
+        throw new Error("browser_connection_unavailable");
+      const contexts = connection.contexts();
+      const context = contexts[0];
+      if (contexts.length !== 1 || !context)
+        throw new Error("browser_context_invalid");
+      const pages = context.pages();
+      if (pages.length > 1)
+        throw new VibeEasyError("browser.navigation_blocked");
+      const page = pages[0];
+      if (!page || page.isClosed()) return "page_missing";
+      const url = page.url();
+      if (url === "about:blank") return "page_missing";
+      if (new URL(url).origin !== origin)
+        throw new VibeEasyError("browser.navigation_blocked");
+      // A literal probe has no application action and uses the existing action
+      // clock. Only the pinned provider crash signal permits page replacement.
+      try {
+        const probe = await page.waitForFunction("true", null, {
+          timeout: this.runtimeConfig.actionTimeoutMs,
+        });
+        await probe.dispose();
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          /^page\.waitForFunction: Target crashed(?:\s|$)/.test(error.message)
+        )
+          return "page_crashed";
+        throw error;
+      }
+      const cookies = await context.cookies(url);
+      const secure = cookies.filter(
+        (cookie) => cookie.name === "__Host-ve_preview",
+      );
+      const selected = secure.length
+        ? secure
+        : cookies.filter((cookie) => cookie.name === "ve_preview");
+      if (selected.length > 1)
+        throw new Error("browser_preview_cookie_ambiguous");
+      const token = selected[0]?.value;
+      if (!token || !(await this.verifyPreviewAccess(token, projectPublicId)))
+        return "access_invalid";
+      // Reject a concurrent target change rather than attest another document.
+      if (page.isClosed() || page.url() !== url || context.pages().length !== 1)
+        throw new Error("browser_page_changed");
+      return "ready";
+    } catch (error) {
+      if (
+        error instanceof VibeEasyError &&
+        error.code === "browser.navigation_blocked"
+      )
+        throw error;
+      // Only the authoritative session lookup establishes expiry; a later
+      // connect/observation 404 may instead mean an uncertain target failure.
+      throw new VibeEasyError("browser.unavailable", {
+        cause: browserFailureCause(error, "validation"),
+      });
+    } finally {
+      await connection?.close().catch(() => {});
+    }
+  }
+
   async openPreview(
     handle: string,
     bootstrapUrl: string,
     origin: string,
+    replaceCrashedPage = false,
   ): Promise<void> {
     let phase: "connect" | "context" | "page" | "navigate" | "response" =
       "connect";
@@ -144,7 +234,12 @@ export class CloudflareBrowserRuntime implements BrowserRuntime {
         throw new VibeEasyError("browser.unavailable", {
           cause: new Error("browser_context_invalid"),
         });
-      const page = context.pages()[0] ?? (await context.newPage());
+      const retained = context.pages()[0];
+      if (replaceCrashedPage && retained && !retained.isClosed())
+        await retained.close();
+      const page =
+        (replaceCrashedPage || retained?.isClosed() ? undefined : retained) ??
+        (await context.newPage());
       phase = "navigate";
       const response = await page.goto(bootstrapUrl, {
         waitUntil: "domcontentloaded",

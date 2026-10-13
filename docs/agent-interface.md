@@ -556,6 +556,17 @@ Project browser sessions. Opening another at the limit returns
 `browser.quota_exceeded` without acquiring a provider session; a provider 429
 is reported separately as `provider.rate_limited`.
 
+Repeated `browser.open` validates the retained persistent context and single live
+page, exact preview origin, a bounded literal page-liveness probe and the actual
+browser-held preview cookie through the existing Project/purpose/expiry HMAC
+verifier. Healthy reuse keeps the page, application state and session generation
+without navigation. Definitive missing/closed/blank or crashed targets and invalid
+preview access permit one bootstrap repair in the owned session, followed by
+validation. Only confirmed provider-session expiry permits replacement; wrong
+origins or multiple targets are rejected. Unknown observation or repair leaves
+recorded ownership and quota intact for inspection, without automatic replay.
+The probe and credential observation do not attest application functionality.
+
 Browser verification and HTTP preview availability are independent. `browser.unavailable` covers provider acquisition, connection, context, observer and capture failures, including navigation failures without an observed HTTP rejection. It uses `inspect_first`: inspect browser/workspace state before retrying, without assuming session acquisition or closure was rolled back. It never changes workspace preview availability. `browser.session_not_found` means authoritative Project state has no recorded session and directs `browser.open` with `after_user_action`; observer failure alone does not establish absence. Known preview readiness rejection and observed preview HTTP/bootstrap failure retain `preview.unavailable`. Explicit acquisition rate limiting, local quota and unknown interaction outcomes keep their existing distinct semantics. All transports consume the canonical catalog; provider/session coordinates and raw errors remain private.
 
 `browser.inspect` requires an already open session. It returns a short title and semantic element list, plus up to 50 cursor-paged console warning/error, page error, request failure, HTTP error, and main-frame navigation events. The active observation policy may lower the event page size and retained history; larger caller requests are clamped. The observer starts after initial navigation. `next_cursor` advances through retained events; `gap` means history before or during the requested interval may be missing, including after observer restart/disconnect or ring overflow. `truncated` means more retained events remain or older events were evicted. A first call has `gap: true`. The observer detaches after ten minutes, so long idle periods require a new observation window. Event details are deliberately generic and omit raw console text, URLs, headers, bodies, and provider IDs. Page-derived title and element names remain untrusted data.

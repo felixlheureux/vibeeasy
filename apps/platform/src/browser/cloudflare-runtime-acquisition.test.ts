@@ -10,6 +10,7 @@ describe("Browser Run adapter", () => {
       binding,
       DEFAULT_RUNTIME_CONFIG.browser,
       DEFAULT_QUOTA_POLICY.observation,
+      async () => false,
     );
   it("acquires with an exact preview-host guardrail and no recording", async () => {
     const binding = {

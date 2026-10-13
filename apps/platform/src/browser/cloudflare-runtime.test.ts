@@ -6,6 +6,10 @@ import {
 } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { VibeEasyError } from "../errors.js";
+import {
+  createPreviewAccessVerifier,
+  createPreviewToken,
+} from "../ide/preview-token.js";
 import type { Telemetry } from "../observability.js";
 import { CloudflareBrowserRuntime } from "./cloudflare-runtime.js";
 
@@ -39,6 +43,9 @@ function setup(
   };
   const page = {
     url: () => currentUrl,
+    isClosed: vi.fn(() => false),
+    close: vi.fn(async () => {}),
+    waitForFunction: vi.fn(async () => ({ dispose: vi.fn(async () => {}) })),
     setViewportSize: vi.fn(async () => {}),
     screenshot: vi.fn(async () => Buffer.from([1, 2, 3])),
     goto: vi.fn(async (url: string) => {
@@ -51,7 +58,14 @@ function setup(
     getByTestId: vi.fn(() => locator),
   };
   const context = {
-    pages: () => [page],
+    pages: vi.fn(() => [page]),
+    newPage: vi.fn(async () => page),
+    cookies: vi.fn(async () => [
+      {
+        name: "__Host-ve_preview",
+        value: await createPreviewToken("prj-test", "test-secret"),
+      },
+    ]),
     route: vi.fn(async (_pattern: string, handler: typeof routeHandler) => {
       routeHandler = handler;
     }),
@@ -62,7 +76,11 @@ function setup(
     off: vi.fn(async () => {}),
   };
   const contexts = [context];
-  mock.connect.mockResolvedValue({ contexts: () => contexts, close });
+  mock.connect.mockResolvedValue({
+    contexts: () => contexts,
+    isConnected: () => true,
+    close,
+  });
   const browser = {
     acquire: vi.fn(async () => ({ sessionId: "session" })),
     getSession: vi.fn(async () => ({ sessionId: "session" })),
@@ -72,6 +90,7 @@ function setup(
     browser as never,
     runtimeConfig,
     observationPolicy,
+    createPreviewAccessVerifier("test-secret"),
     telemetry,
   );
   return {
@@ -79,6 +98,11 @@ function setup(
     browser,
     page,
     contexts,
+    context,
+    disconnect: close,
+    setUrl: (url: string) => {
+      currentUrl = url;
+    },
     locator,
     setCount: (value: number) => {
       count = value;
@@ -104,6 +128,177 @@ function setup(
 }
 
 beforeEach(() => mock.connect.mockReset());
+
+describe("retained browser page validation", () => {
+  it("checks responsive page and its actual signed cookie without resetting state", async () => {
+    const f = setup();
+    f.setUrl(`${origin}/form?draft=kept`);
+    await expect(
+      f.runtime.validatePreview("session", origin, "prj-test"),
+    ).resolves.toBe("ready");
+    expect(f.page.url()).toBe(`${origin}/form?draft=kept`);
+    expect(f.page.goto).not.toHaveBeenCalled();
+    expect(f.context.newPage).not.toHaveBeenCalled();
+    expect(f.page.close).not.toHaveBeenCalled();
+    expect(f.browser.closeSession).not.toHaveBeenCalled();
+    expect(f.context.cookies).toHaveBeenCalledWith(`${origin}/form?draft=kept`);
+    expect(f.page.waitForFunction).toHaveBeenCalledWith("true", null, {
+      timeout: DEFAULT_RUNTIME_CONFIG.browser.actionTimeoutMs,
+    });
+    expect(f.disconnect).toHaveBeenCalledOnce();
+  });
+  it.each(["absent", "expired", "tampered", "other-project", "other-purpose"])(
+    "does not attest %s browser access using a fresh unrelated credential",
+    async (variant) => {
+      const f = setup();
+      const token = await createPreviewToken(
+        variant === "other-project" ? "other" : "prj-test",
+        "test-secret",
+        {
+          ttlSeconds: variant === "expired" ? -1 : 60,
+          purpose: variant === "other-purpose" ? "other" : "preview",
+        },
+      );
+      f.context.cookies.mockResolvedValueOnce(
+        variant === "absent"
+          ? []
+          : [
+              {
+                name: "__Host-ve_preview",
+                value: variant === "tampered" ? `${token}bad` : token,
+              },
+            ],
+      );
+      await expect(
+        f.runtime.validatePreview("session", origin, "prj-test"),
+      ).resolves.toBe("access_invalid");
+      expect(f.page.goto).not.toHaveBeenCalled();
+      expect(f.browser.closeSession).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["missing", "closed", "blank"])(
+    "observes definitive %s page",
+    async (variant) => {
+      const f = setup();
+      if (variant === "missing") f.context.pages.mockReturnValueOnce([]);
+      if (variant === "closed") f.page.isClosed.mockReturnValueOnce(true);
+      if (variant === "blank") f.setUrl("about:blank");
+      await expect(
+        f.runtime.validatePreview("session", origin, "prj-test"),
+      ).resolves.toBe("page_missing");
+      expect(f.page.goto).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["missing", "closed"])(
+    "repairs a %s target in the persistent context",
+    async (variant) => {
+      const f = setup();
+      if (variant === "missing")
+        f.context.pages.mockReturnValueOnce([]).mockReturnValueOnce([]);
+      else f.page.isClosed.mockReturnValueOnce(true);
+      f.page.goto.mockImplementationOnce(async () => {
+        f.setUrl(`${origin}/`);
+        return { status: () => 200 };
+      });
+      await f.runtime.openPreview("session", `${origin}/s/bootstrap`, origin);
+      expect(f.context.newPage).toHaveBeenCalledOnce();
+      await expect(
+        f.runtime.validatePreview("session", origin, "prj-test"),
+      ).resolves.toBe("ready");
+      expect(f.browser.acquire).not.toHaveBeenCalled();
+      expect(f.browser.closeSession).not.toHaveBeenCalled();
+    },
+  );
+  it("rejects ambiguous cookie selection instead of guessing browser header order", async () => {
+    const f = setup();
+    const token = await createPreviewToken("prj-test", "test-secret");
+    f.context.cookies.mockResolvedValueOnce([
+      { name: "ve_preview", value: token },
+      { name: "ve_preview", value: "invalid" },
+    ]);
+    await expect(
+      f.runtime.validatePreview("session", origin, "prj-test"),
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
+    expect(f.page.goto).not.toHaveBeenCalled();
+  });
+  it("recognizes only pinned crash evidence and replaces only the crashed target", async () => {
+    const f = setup();
+    f.page.waitForFunction.mockRejectedValueOnce(
+      new Error("page.waitForFunction: Target crashed"),
+    );
+    await expect(
+      f.runtime.validatePreview("session", origin, "prj-test"),
+    ).resolves.toBe("page_crashed");
+    await f.runtime.openPreview(
+      "session",
+      `${origin}/s/bootstrap`,
+      origin,
+      true,
+    );
+    expect(f.page.close).toHaveBeenCalledOnce();
+    expect(f.context.newPage).toHaveBeenCalledOnce();
+    expect(f.browser.closeSession).not.toHaveBeenCalled();
+  });
+  it.each(["connect", "context", "probe", "cookies"])(
+    "preserves unknown %s observation",
+    async (phase) => {
+      const f = setup();
+      if (phase === "connect")
+        mock.connect.mockRejectedValueOnce({ status: 404 });
+      if (phase === "context") f.contexts.pop();
+      if (phase === "probe")
+        f.page.waitForFunction.mockRejectedValueOnce(
+          new Error("private rendered content"),
+        );
+      if (phase === "cookies")
+        f.context.cookies.mockRejectedValueOnce(new Error("private cookie"));
+      await expect(
+        f.runtime.validatePreview("session", origin, "prj-test"),
+      ).rejects.toMatchObject({
+        code: "browser.unavailable",
+        definition: { retry: "inspect_first" },
+      });
+      expect(f.browser.closeSession).not.toHaveBeenCalled();
+      expect(f.page.goto).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["wrong-origin", "multiple-pages"])(
+    "rejects %s without application action",
+    async (variant) => {
+      const f = setup();
+      if (variant === "wrong-origin") f.setUrl("https://other.example/");
+      else f.context.pages.mockReturnValueOnce([f.page, f.page]);
+      await expect(
+        f.runtime.validatePreview("session", origin, "prj-test"),
+      ).rejects.toMatchObject({ code: "browser.navigation_blocked" });
+      expect(f.page.goto).not.toHaveBeenCalled();
+      expect(f.browser.closeSession).not.toHaveBeenCalled();
+    },
+  );
+  it("does not attest a page that changes while cookies are inspected", async () => {
+    const f = setup();
+    f.context.cookies.mockImplementationOnce(async () => {
+      f.setUrl(`${origin}/changed`);
+      return [
+        {
+          name: "__Host-ve_preview",
+          value: await createPreviewToken("prj-test", "test-secret"),
+        },
+      ];
+    });
+    await expect(
+      f.runtime.validatePreview("session", origin, "prj-test"),
+    ).rejects.toMatchObject({ code: "browser.unavailable" });
+  });
+  it("uses only definitive provider-session expiry to permit reacquisition", async () => {
+    const f = setup();
+    f.browser.getSession.mockRejectedValueOnce({ status: 410 });
+    await expect(
+      f.runtime.validatePreview("session", origin, "prj-test"),
+    ).resolves.toBe("session_gone");
+    expect(mock.connect).not.toHaveBeenCalled();
+  });
+});
 
 describe("guarded browser interaction", () => {
   it.each(["connect", "context", "navigate", "response"] as const)(

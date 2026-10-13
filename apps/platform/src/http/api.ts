@@ -12,6 +12,7 @@ import { createDeploymentsHttp } from "../deployments/http.js";
 import { getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { enrichError, restError, VibeEasyError } from "../errors.js";
 import { createIdeHttp } from "../ide/http.js";
+import { createPreviewAccessVerifier } from "../ide/preview-token.js";
 import { handleMcp } from "../mcp/resource-server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
@@ -162,6 +163,7 @@ export function createApiApp() {
               c.env.BROWSER,
               getRuntimeConfig(c.env).browser,
               getQuotaPolicy(c.env).observation,
+              createPreviewAccessVerifier(c.env.SANDBOX_ACCESS_SECRET),
               c.get("telemetry"),
             ),
             createBrowserSessionCoordinator(

@@ -127,16 +127,41 @@ export class BrowserService {
     return this.coordinator.withBrowserLease(project.id, async (lease) => {
       await this.reauthorize(principal, project.publicId, project.id);
       const old = await lease.get();
-      if (
-        old &&
-        old.origin === origin &&
-        (await this.runtime.alive(old.sessionId))
-      ) {
-        if (!(await lease.startObserver(old.generation)))
-          throw new VibeEasyError("browser.unavailable", {
-            cause: new Error("browser_observer_start_failed"),
-          });
-        return { status: "open" };
+      if (old) {
+        if (old.origin !== origin)
+          throw new VibeEasyError("browser.navigation_blocked");
+        const state = await this.runtime.validatePreview(
+          old.sessionId,
+          origin,
+          project.publicId,
+        );
+        if (state !== "session_gone") {
+          if (state !== "ready") {
+            // One owned repair. A lost reply leaves the recorded generation and
+            // quota intact so the next open observes before attempting repair.
+            await this.runtime.openPreview(
+              old.sessionId,
+              bootstrapUrl,
+              origin,
+              state === "page_crashed",
+            );
+            if (
+              (await this.runtime.validatePreview(
+                old.sessionId,
+                origin,
+                project.publicId,
+              )) !== "ready"
+            )
+              throw new VibeEasyError("browser.unavailable", {
+                cause: new Error("browser_repair_unverified"),
+              });
+          }
+          if (!(await lease.startObserver(old.generation)))
+            throw new VibeEasyError("browser.unavailable", {
+              cause: new Error("browser_observer_start_failed"),
+            });
+          return { status: "open" };
+        }
       }
       if (old) {
         await this.runtime.close(old.sessionId);
@@ -176,6 +201,16 @@ export class BrowserService {
             cause: new Error("browser_quota_publication_failed"),
           });
         await this.runtime.openPreview(sessionId, bootstrapUrl, origin);
+        if (
+          (await this.runtime.validatePreview(
+            sessionId,
+            origin,
+            project.publicId,
+          )) !== "ready"
+        )
+          throw new VibeEasyError("browser.unavailable", {
+            cause: new Error("browser_open_unverified"),
+          });
         await lease.put({ sessionId, origin, generation });
         if (!(await lease.startObserver(generation)))
           throw new VibeEasyError("browser.unavailable", {

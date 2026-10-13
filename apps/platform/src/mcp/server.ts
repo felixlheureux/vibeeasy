@@ -9,6 +9,7 @@ import { registerDeploymentsMcpTools } from "../deployments/mcp.js";
 import { createScopedDeploymentService } from "../deployments/scoped-service.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
+import { createPreviewAccessVerifier } from "../ide/preview-token.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
@@ -56,6 +57,7 @@ export async function handleAuthorizedMcp(
         env.BROWSER,
         getRuntimeConfig(env).browser,
         getQuotaPolicy(env).observation,
+        createPreviewAccessVerifier(env.SANDBOX_ACCESS_SECRET),
         actorTelemetry,
       ),
       createBrowserSessionCoordinator(

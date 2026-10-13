@@ -626,6 +626,17 @@ coordination still owns the individual logical session and observer. Close and
 replacement release only the matching ledger generation; provider-expired
 sessions are checked and reconciled at capacity.
 
+Repeated `browser.open` validates the retained persistent context and single live
+page, exact preview origin, a bounded literal page-liveness probe and the actual
+browser-held preview cookie through the existing Project/purpose/expiry HMAC
+verifier. Healthy reuse keeps the page, application state and session generation
+without navigation. Definitive missing/closed/blank or crashed targets and invalid
+preview access permit one bootstrap repair in the owned session, followed by
+validation. Only confirmed provider-session expiry permits replacement; wrong
+origins or multiple targets are rejected. Unknown observation or repair leaves
+recorded ownership and quota intact for inspection, without automatic replay.
+The probe and credential observation do not attest application functionality.
+
 The ProjectCoordinator owns a connected Browser Run observer for each open Project browser. It attaches after initial preview navigation, retains at most 64 normalized events in memory, and detaches after ten minutes unless a later operation reconnects it. Observer restart, disconnect, and event eviction are visible as gaps in `browser.inspect`; initial navigation is outside the observed window. Inspection reads the existing page and never opens a new browser session.
 
 Opt-in screenshot capture reconnects to the same browser target and returns a bounded JPEG through the browser service. Image bytes are sent through REST image responses or MCP image content, never through structured JSON or telemetry.

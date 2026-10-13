@@ -113,6 +113,9 @@ function setup(
       return id;
     }),
     alive: vi.fn(async (id) => live.has(id)),
+    validatePreview: vi.fn(async (id) =>
+      live.has(id) ? ("ready" as const) : ("session_gone" as const),
+    ),
     openPreview: vi.fn(async () => {}),
     interact: vi.fn(async () => ({
       status: "applied" as const,
@@ -376,6 +379,8 @@ describe("Project browser session lifecycle", () => {
         Array.from({ length: 4 }, () => service.open(actor, projectId)),
       ),
     ).toEqual(Array.from({ length: 4 }, () => ({ status: "open" })));
+    expect(runtime.openPreview).toHaveBeenCalledOnce();
+    expect(runtime.validatePreview).toHaveBeenCalledTimes(4);
     expect(runtime.acquire).toHaveBeenCalledTimes(1);
     expect(quota.claim).toHaveBeenCalledTimes(1);
     expect(runtime.acquire).toHaveBeenCalledWith(host);
@@ -390,6 +395,131 @@ describe("Project browser session lifecycle", () => {
     );
     expect(quota.claim).toHaveBeenCalledTimes(1);
     expect(getRecord()?.sessionId).toBe("provider-1");
+  });
+
+  it.each(["page_missing", "page_crashed", "access_invalid"] as const)(
+    "repairs definitive %s once while retaining generation and capacity",
+    async (state) => {
+      const f = setup();
+      await f.service.open(actor, projectId);
+      const old = f.getRecord();
+      vi.mocked(f.runtime.validatePreview).mockResolvedValueOnce(state);
+      await Promise.all([
+        f.service.open(actor, projectId),
+        f.service.open(actor, projectId),
+      ]);
+      expect(f.getRecord()).toEqual(old);
+      expect(f.runtime.openPreview).toHaveBeenCalledTimes(2);
+      expect(f.runtime.openPreview).toHaveBeenLastCalledWith(
+        "provider-1",
+        previewUrl,
+        `https://${host}`,
+        state === "page_crashed",
+      );
+      expect(f.runtime.acquire).toHaveBeenCalledOnce();
+      expect(f.runtime.close).not.toHaveBeenCalled();
+      expect(f.quota.release).not.toHaveBeenCalled();
+      expect(f.slots.size).toBe(1);
+    },
+  );
+
+  it("preserves ownership on unknown validation and does not navigate or acquire", async () => {
+    const f = setup();
+    await f.service.open(actor, projectId);
+    const old = f.getRecord();
+    vi.mocked(f.runtime.validatePreview).mockRejectedValueOnce(
+      new VibeEasyError("browser.unavailable", {
+        cause: new Error("browser_observation_unknown"),
+      }),
+    );
+    await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+      definition: { retry: "inspect_first" },
+    });
+    expect(f.getRecord()).toEqual(old);
+    expect(f.runtime.acquire).toHaveBeenCalledOnce();
+    expect(f.runtime.openPreview).toHaveBeenCalledOnce();
+    expect(f.runtime.close).not.toHaveBeenCalled();
+    expect(f.quota.release).not.toHaveBeenCalled();
+  });
+
+  it("observes after a lost repair reply without replaying a successful navigation", async () => {
+    const f = setup();
+    await f.service.open(actor, projectId);
+    const old = f.getRecord();
+    vi.mocked(f.runtime.validatePreview).mockResolvedValueOnce(
+      "access_invalid",
+    );
+    vi.mocked(f.runtime.openPreview).mockRejectedValueOnce(
+      new VibeEasyError("browser.unavailable", {
+        cause: new Error("browser_observation_unknown"),
+      }),
+    );
+    await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    expect(f.getRecord()).toEqual(old);
+    await f.service.open(actor, projectId);
+    expect(f.runtime.openPreview).toHaveBeenCalledTimes(2);
+    expect(f.runtime.acquire).toHaveBeenCalledOnce();
+    expect(f.runtime.close).not.toHaveBeenCalled();
+    expect(f.slots.size).toBe(1);
+  });
+
+  it("does not loop or replace a session when repair is not verified", async () => {
+    const f = setup();
+    await f.service.open(actor, projectId);
+    const old = f.getRecord();
+    vi.mocked(f.runtime.validatePreview).mockResolvedValue("access_invalid");
+    await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    expect(f.getRecord()).toEqual(old);
+    expect(f.runtime.openPreview).toHaveBeenCalledTimes(2);
+    expect(f.runtime.acquire).toHaveBeenCalledOnce();
+    expect(f.runtime.close).not.toHaveBeenCalled();
+  });
+
+  it("rejects wrong-origin page observation without replacing ownership", async () => {
+    const f = setup();
+    await f.service.open(actor, projectId);
+    vi.mocked(f.runtime.validatePreview).mockRejectedValueOnce(
+      new VibeEasyError("browser.navigation_blocked"),
+    );
+    await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.navigation_blocked",
+    });
+    expect(f.runtime.acquire).toHaveBeenCalledOnce();
+    expect(f.runtime.openPreview).toHaveBeenCalledOnce();
+    expect(f.runtime.close).not.toHaveBeenCalled();
+  });
+
+  it("refuses a mismatched recorded origin before runtime observation or replacement", async () => {
+    const f = setup();
+    await f.service.open(actor, projectId);
+    const record = f.getRecord();
+    if (!record) throw new Error("fixture_record_missing");
+    record.origin = "https://other-project.example";
+    vi.mocked(f.runtime.validatePreview).mockClear();
+    await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.navigation_blocked",
+    });
+    expect(f.runtime.validatePreview).not.toHaveBeenCalled();
+    expect(f.runtime.close).not.toHaveBeenCalled();
+    expect(f.runtime.acquire).toHaveBeenCalledOnce();
+  });
+
+  it("closes an unverified new page before publishing and releases only confirmed closure", async () => {
+    const f = setup();
+    vi.mocked(f.runtime.validatePreview).mockResolvedValueOnce(
+      "access_invalid",
+    );
+    await expect(f.service.open(actor, projectId)).rejects.toMatchObject({
+      code: "browser.unavailable",
+    });
+    expect(f.getRecord()).toBeNull();
+    expect(f.runtime.close).toHaveBeenCalledWith("provider-1");
+    expect(f.slots.size).toBe(0);
   });
 
   it("replaces a dead provider session and closes idempotently", async () => {

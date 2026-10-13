@@ -214,3 +214,16 @@ export function createPreviewUrlIssuer(options: {
     },
   };
 }
+
+/** Private browser access observation uses the same verifier as preview ingress. */
+export function createPreviewAccessVerifier(secret: string) {
+  return async (token: string, projectPublicId: string): Promise<boolean> => {
+    if (!secret) throw new Error("SANDBOX_ACCESS_SECRET is not configured");
+    return (
+      (await verifyPreviewToken(token, secret, {
+        expectedProjectId: projectPublicId,
+        expectedPurpose: "preview",
+      })) !== null
+    );
+  };
+}

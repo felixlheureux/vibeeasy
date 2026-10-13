@@ -1,6 +1,6 @@
 # Task 422 — Validate the Page Before Reusing a Project Browser
 
-**Status:** Queued — 2026-10-12. **Priority:** P1, immediately after [416](416-source-integrity-native-cloud-acceptance.md). **Next:** [423](423-browser-initial-navigation-observation.md). **Hosted acceptance:** [426](426-browser-reliability-hosted-acceptance.md).
+**Status:** Complete locally — 2026-10-12. **Priority:** P1, immediately after [416](416-source-integrity-native-cloud-acceptance.md). **Next:** [423](423-browser-initial-navigation-observation.md). **Hosted acceptance:** [426](426-browser-reliability-hosted-acceptance.md).
 **Planning baseline:** main at `55d8b60fc2fc50c583c4716c736d9a2bdfdf5a26`. Tasks 413–415 are locally complete; 416 owns their integrated source-integrity acceptance. Preserve their scope and completed 383–385/393 evidence. The [queue](README.md) owns the overall 422–426 sequence.
 
 ## Task-size gate
@@ -67,12 +67,119 @@ Update only the implemented browser reuse/readiness guarantees in `docs/architec
 
 ## Acceptance criteria
 
-- [ ] Repeated healthy open preserves the current page, application state and session generation while validating actual browser access.
-- [ ] Definitive broken/expired states recover through the bounded owned path; wrong origin and unknown outcomes fail safely without blind replacement.
-- [ ] Concurrent opens, lost replies and stale generations preserve quota and successor ownership; no source recovery regression.
-- [ ] Public result/auth/privacy contracts remain intact; focused and fresh deterministic gates pass.
-- [ ] Docs, external facts, pending hosted proof and exact cleanup are recorded accurately.
+- [x] Repeated healthy open preserves the current page, application state and session generation while validating actual browser access.
+- [x] Definitive broken/expired states recover through the bounded owned path; wrong origin and unknown outcomes fail safely without blind replacement.
+- [x] Concurrent opens, lost replies and stale generations preserve quota and successor ownership; no source recovery regression.
+- [x] Public result/auth/privacy contracts remain intact; focused and fresh deterministic gates pass.
+- [x] Docs, external facts, pending hosted proof and exact cleanup are recorded accurately.
 
 ## Stop condition / completion report
 
 Stop at validated reuse. No generic app-health heuristic, session pool, storage redesign or adjacent cleanup. Use [TEMPLATE.md](TEMPLATE.md#completion-report)'s report: implemented path, atomicity/retry evidence, config/contract ownership, research consequences, actual tests, failure/provider evidence, docs, deviations and omitted follow-ups. Audit debug artifacts and owned resources; report `Debug residues: removed / intentionally retained (reason) / unresolved (safe next action)`.
+
+## Implementation evidence — 2026-10-12
+
+Implemented: BrowserService validates both retained and newly bootstrapped pages
+through BrowserRuntime.validatePreview. CloudflareBrowserRuntime observes the
+persistent context, single target, exact origin, closed/blank state and a bounded
+literal page probe; it verifies the actual URL-applicable reserved preview cookie
+through createPreviewAccessVerifier and the existing verifyPreviewToken. Invalid
+access or missing/closed/blank targets use one existing bootstrap; a confirmed
+crash replaces only the target. Repair is revalidated without changing the
+Project's session generation or quota. Only authoritative provider-session expiry
+allows close/clear/release and a new acquisition. REST/MCP composition supplies the
+same narrow verifier; public DTOs are unchanged.
+
+Engineering evidence:
+- Authoritative path: existing REST/MCP → BrowserService → serialized Project
+  browser lease → narrow runtime → Cloudflare adapter; no second business path.
+- State/races/retry: generation-guarded coordinator/quota ownership remains
+  authoritative. Concurrent repeated opens and repairs converge. Unknown validation,
+  unverified repair and lost repair replies retain the existing record/capacity;
+  the next open observes before navigation. Wrong recorded/actual origins and
+  multiple targets are refused without replacement. Existing acquired-session
+  publication/closure and unknown-acquisition regression cases remain intact.
+- Configuration: existing browser actionTimeoutMs bounds the literal probe;
+  bootstrap uses pageLoadTimeoutMs. Preview HMAC expiry/purpose/Project checks
+  remain canonical. No timeout/TTL/quota/retry/dependency/configuration change.
+- Trust/privacy: cookie selection follows ingress's secure-name precedence;
+  duplicate selected cookies fail unknown instead of guessing header order.
+  Only cookies applicable to the actual page URL are examined. Cookies, bootstrap
+  URLs and provider errors stay private; a native literal probe is not an app
+  action or application-functionality assertion. No content/status health heuristic.
+- Shortcuts avoided: fresh HEAD credentials cannot attest retained access;
+  console errors cannot trigger reload; provider-connect failure cannot prove
+  session expiry. No source, checkpoint or lease-recovery policy change.
+
+Research:
+- Lockfile resolves @cloudflare/playwright1.3.6 with playwright-core1.63.0;
+  Platform Wrangler4.147.0, compatibility2026-09-21 with nodejs_compat.
+- Checked official [Cloudflare Playwright](https://developers.cloudflare.com/browser-run/playwright/),
+  [session reuse](https://developers.cloudflare.com/browser-run/features/reuse-sessions/)
+  and [Browser Run changelog](https://developers.cloudflare.com/browser-run/changelog/),
+  plus Playwright [Page](https://playwright.dev/docs/api/class-page) and
+  [BrowserContext cookies](https://playwright.dev/docs/api/class-browsercontext#browser-context-cookies).
+  Public context/pages/isClosed/url/cookies and bounded waitForFunction support
+  non-navigating observation. Cookie presence alone is not authorization: the
+  existing HMAC verifier checks the held token, including identity/purpose/expiry.
+- Inspected installed Cloudflare lib/index.js, client/browser.js and server
+  frames.js/dispatchers/dispatcher.js. Persistent CDP keeps the default context;
+  close() on the connected client detaches, whereas closeSession destroys the
+  provider session. Exact `page.waitForFunction: Target crashed` is a pinned
+  implementation crash signal, not a universal documented provider guarantee;
+  other probe failures remain unknown. No upgrade to newer examples.
+
+Tests: final focused browser/service/acquisition/preview-token/preview-security
+selection passed103/103. Platform typecheck, architecture and docs checks passed.
+Initial focused selection had65 passes/two fixture failures: injected
+browser.unavailable errors omitted mandatory causes. Corrected those fixtures;
+initial tsc reported those same two missing arguments. No product invariant or
+assertion was weakened. Wrangler types check initially could not write its
+outside-sandbox log, but generated types and tsc passed; final repository gate
+uses the approved local runtime access.
+
+Failure/recovery evidence: imported real service + narrow owned runtime substitute
+proves concurrent reuse/repair, lost-reply observation, one repair/no loop,
+wrong-origin/unknown retention, generation/quota preservation and confirmed new
+session cleanup. Adapter tests with native Web Crypto token signing/verification
+prove expired/tampered/wrong-Project/wrong-purpose/absent cookies, missing/closed/
+blank/crash target classification, connect/context/probe/cookie uncertainty,
+multiple targets, mid-observation navigation and ambiguous-cookie refusal.
+Mocked Playwright objects prove adapter decisions, not provider behavior.
+
+Provider/cloud/AX evidence: no hosted run or deployment under422. Task426 must
+exercise actual Browser Run reconnect/healthy form or game state, missing/closed/
+crashed targets, actual cookie expiry/bootstrap repair, unknown/lost repair,
+concurrent opens, generation/quota/privacy and cleanup on a matching development
+revision. Tasks423–425 retain their independent initial-observer/history/phase
+scope. No dashboard, customer Project or provider resource mutation.
+
+Docs impact: architecture.md and agent-interface.md describe implemented page/
+credential validation, bounded repair and unknown-outcome retention. No public
+schema/error, configuration or source durability contract changes.
+Deviations from task: none; invalid/tampered held access uses the same bounded
+repair as expired access, without trusting application responses.
+Follow-ups intentionally not done:423–426, mandatory-guidance418–421, independent
+performance324/339; no adjacent coordinator or observer redesign.
+
+Final fresh gate: `corepack pnpm check --force` passed32/32 tasks, zero cached,
+3m49.025s on the clean product/test/docs candidate. This includes actual local
+DO89/89, PostgreSQL Platform507/507, CLI8/8 and the retained live-D1 restart
+journey; these retained lanes do not prove hosted Browser Run behavior. Final
+completion/queue edits receive focused regression and static/docs/whitespace
+checks, without repeating the expensive unchanged full gate.
+
+Debug residues: no temporary scripts, probes, test bypasses, debug configuration,
+traces, source dumps or task-created provider resources. Only intentional
+product/test/docs changes are tracked; normal ignored build/cache/Turbo and
+Wrangler diagnostic files remain tooling-owned. Exact test fixtures use their
+existing teardown; final local resource audit recorded below. No timeout,
+coverage, scheduler, fixture-ownership or provider policy was relaxed.
+Next executable:423; no adjacent task or hosted rollout started.
+
+Final resource audit: `docker ps` shows only the pre-existing developer
+vibeeasy-postgres (postgres:18-alpine); no task-owned test container remains.
+Tracked/untracked worktree audit contains only the twelve intended implementation,
+test/doc/task files plus the queue index. No scratch artifact or unresolved owned
+cleanup remains. Post-audit focused regression passed103/103; completion/queue
+architecture, test-convention, documentation and whitespace checks passed.
