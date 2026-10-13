@@ -168,14 +168,16 @@ Composition/provider code may consume `Env` to construct those capabilities.
 
 The IDE's `CodeIntelligenceRuntime` is separate from `WorkspaceRuntime`. It exposes bounded semantic operations such as outline and diagnostics, never raw LSP methods or process handles. The Sandbox adapter owns the pinned language-server bridge, Project-local TypeScript selection, process-generation checks, shared generation synchronization, and provider-result normalization. The Project coordinator owns the monotonic source generation under its mutation lease; the service holds one lease across preparation, provider work and the final generation recheck and passes it through the narrow runtime port. REST and MCP call the same authorized IDE service operation.
 
-The `browser/` domain's `BrowserService` owns one logical session per authorized Project. It uses
+MCP composes only Projects, IDE and deployments; native browser verification uses
+IDE exec/image contracts. Browser MCP-only glue is removed. The temporarily retained
+REST/internal `browser/` domain's `BrowserService` owns one logical session per authorized Project. It uses
 the ProjectCoordinator lease for open/close and stores the short-lived provider
 session coordinate in ProjectCoordinator storage with a generation. The
 Cloudflare Browser Run adapter owns Playwright and provider session APIs.
-Provider coordinates never enter REST/MCP results, PostgreSQL, or telemetry.
-Browser Run sessions may expire during inactivity; `browser.open` checks
+Provider coordinates never enter retained REST results, PostgreSQL, or telemetry.
+Browser Run sessions may expire during inactivity; its retained REST opening path checks
 provider liveness and replaces an expired session.
-The IDE exposes a separate server-internal `ensureForBrowser` result containing readiness and a signed navigation capability, through the same Project admission/startup path as public ensure. Public ensure returns only the canonical readiness projection. Browser observations and interaction outcomes omit navigation URLs; service and REST/MCP serializers parse the safe result schemas so private fields cannot bypass projection. Unknown legacy navigation fields are stripped from these parsed outputs; application-authored source/DOM/log text remains untrusted data and is not globally scrubbed.
+The IDE exposes a separate server-internal `ensureForBrowser` result containing readiness and a signed navigation capability, through the same Project admission/startup path as public ensure. Public ensure returns only the canonical readiness projection. Browser observations and interaction outcomes omit navigation URLs; service and retained REST serializers parse the safe result schemas so private fields cannot bypass projection. Unknown legacy navigation fields are stripped from these parsed outputs; application-authored source/DOM/log text remains untrusted data and is not globally scrubbed.
 The browser service also claims a user-scoped browser slot in a SQLite-backed
 Durable Object before provider acquisition. The ledger serializes claims across
 Projects, records the provider session after acquisition, and releases only the
@@ -188,7 +190,7 @@ uncertain acquire rejection retains capacity; a definite rate-limit rejection
 releases its claim. This private SQLite state is ephemeral distributed coordination, not a second
 VibeEasy business database; PostgreSQL remains authoritative for durable
 Project and deployment state.
-Browser verification errors use the canonical catalog independently of HTTP preview availability; see [browser semantics](agent-interface.md#17-project-previewbrowser-semantics). BrowserService and CloudflareBrowserRuntime preserve quota/session ownership and private safe causes while REST/MCP share the public classification. No provider failure changes workspace preview availability.
+Browser verification errors use the canonical catalog independently of HTTP preview availability; see [browser semantics](agent-interface.md#17-project-previewbrowser-semantics). BrowserService and CloudflareBrowserRuntime preserve quota/session ownership and private safe causes while retained REST shares the public classification. No provider failure changes workspace preview availability.
 
 ProjectCoordinator also owns the connected observer for that session. The runtime prepares the single owned target, awaits generation-checked observer attachment before bootstrap navigation, then detaches only its navigation connection. The observer keeps the same listeners/event ring through inspection. Opening records are unavailable for inspection/actions; readiness requires actual page/access validation. Observer replacement and failure cleanup check attachment identity so stale completion cannot detach a successor. Its event ring is volatile and bounded; cursor epochs expose reconnection and eviction gaps. The observer normalizes event metadata before retention and has a ten-minute attachment limit. No transient event history is stored in PostgreSQL.
 Browser interaction uses the same authorized Project lease, so open, close, and actions serialize. The Cloudflare runtime owns semantic Playwright locators and the preview-origin request/new-page policy; the service returns only compact product outcomes and canonical errors.
@@ -494,6 +496,12 @@ description size/budget
 ```
 
 Use a compact normalized manifest rather than snapshots of unstable SDK payloads.
+
+The finite native Playwright example is pure string data shared by exec discovery
+and executable fixtures. Node APIs execute only in Project compute. Contracts
+import enforcement walks actual TypeScript dependency syntax, retaining rejection
+of static imports, re-exports and dynamic Node/provider imports without treating
+example source inside strings as a runtime dependency.
 
 ## 19. Public contract evolution
 

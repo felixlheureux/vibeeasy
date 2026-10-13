@@ -619,7 +619,8 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
 
     for (const file of contractsFiles) {
       const content = readFileSync(file, "utf8");
-      const imports = extractImportSources(content);
+      // Executable import/export dependencies, not example source inside strings.
+      const imports = staticImports(file, content);
       const relPath = relative(rootDir, file);
 
       if (/\bapp_id\b/.test(content)) {

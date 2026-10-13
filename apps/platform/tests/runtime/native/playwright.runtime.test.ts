@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { NATIVE_VERIFICATION_EXAMPLE } from "@vibeeasy/contracts";
 import { expect, it } from "vitest";
 import {
   executionEnvironment,
@@ -110,3 +111,58 @@ it.each(["success", "failure", "deadline", "unavailable"])(
     }
   },
 );
+
+// Execute the exact discovery example, not a copied approximation or fixture interpreter.
+it("executes the discovered Playwright example and reads its exact ephemeral PNG", async () => {
+  const id = crypto.randomUUID();
+  const stub = await leasedNativeSandbox(id);
+  const command = (argv: [string, ...string[]]) =>
+    stub.runCommand({
+      argv,
+      cwd: PROJECT_DIR,
+      env: executionEnvironment(),
+      deadlineMs: Date.now() + 20_000,
+      maxOutputBytes: 8192,
+    });
+  try {
+    await stub.mkdir(PROJECT_DIR);
+    const script = `import {createServer} from 'node:http';
+const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<button onclick="this.textContent=\\'Clicked\\'">Act</button>')});
+await new Promise(resolve=>server.listen(5173,'127.0.0.1',resolve));
+${NATIVE_VERIFICATION_EXAMPLE}
+await new Promise(resolve=>server.close(resolve));`;
+    const result = await command(["node", "--input-type=module", "-e", script]);
+    expect(result, JSON.stringify(result)).toMatchObject({
+      kind: "result",
+      exit_code: 0,
+      execution_outcome: "completed",
+      timed_out: false,
+      truncated: false,
+    });
+    if (result.kind !== "result") throw Error("Example did not execute");
+    const path = result.stdout.trim();
+    expect(path).toMatch(/^run-[a-zA-Z0-9]+\/result\.png$/);
+    const bytes = await stub.readVerificationImage(path, Date.now() + 10_000);
+    if (!bytes) throw Error("Example image missing");
+    expect(verificationImage(path, bytes)).toMatchObject({
+      mime_type: "image/png",
+      width: 640,
+      height: 480,
+    });
+    const cleanup = await command([
+      "node",
+      "-e",
+      `const fs=require('node:fs'),assert=require('node:assert/strict');fs.rmSync(${JSON.stringify(VERIFICATION_DIR)}+'/'+${JSON.stringify(path.split("/")[0])},{recursive:true});assert.deepEqual(fs.readdirSync('.'),[]);for(const pid of fs.readdirSync('/proc').filter(p=>/^\\d+$/.test(p))){try{assert.ok(!fs.readFileSync('/proc/'+pid+'/cmdline','utf8').startsWith(process.env.PLAYWRIGHT_BROWSERS_PATH+'/'))}catch(e){if(!['ENOENT','ESRCH'].includes(e.code))throw e}}`,
+    ]);
+    expect(cleanup, JSON.stringify(cleanup)).toMatchObject({
+      kind: "result",
+      exit_code: 0,
+      execution_outcome: "completed",
+    });
+  } finally {
+    await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
+      purpose: "owned_test_reset",
+      correlationId: crypto.randomUUID(),
+    });
+  }
+});

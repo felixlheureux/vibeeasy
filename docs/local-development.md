@@ -382,23 +382,16 @@ Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and 
 
 Preview authorization/routing state itself is Project-scoped.
 
-## Browser Run session lifecycle
+## Retained Browser Run lifecycle
 
-`browser.screenshot` requires an already open Browser Run session. It captures a bounded viewport and returns a JPEG without storing an artifact. Real browser-loop acceptance is in `tests/cloud/browser-loop.cloud.test.ts` and runs only through the explicit cloud test command with its normal non-production preflight; ordinary `pnpm check` does not call Browser Run.
+The five browser MCP tools are retired. Agent verification uses finite Playwright
+via exec and bounded image reading. `apps/platform/src/browser/` still owns REST/
+internal Browser Run sessions, ProjectCoordinator observer state and quota, with
+the BROWSER binding retained until Task 433's ownership-safe drain/retirement. Existing
+provider tests stay with that owner; ordinary check never acquires Browser Run.
+Human dashboard preview is independent and retained.
 
 The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `prj-<Project payload>.preview.vibeeasy.dev`. Typed `previewDomain`/`previewHostPrefix` project the public preview namespace independently of Sandbox provider URLs. OpenTofu owns exact Auth/API/dashboard Custom Domains, dedicated wildcard DNS/routing and an ACM advanced wildcard certificate. Provision and verify active TLS before routing cutover; broad first-level preview routing and shared-host fallback paths are absent. Provider IDs come from Doppler `platform/dev_ops`.
-
-`apps/platform/src/browser/` owns the browser service, transport adapters, and
-Cloudflare Browser Run adapter. `apps/platform` has a `BROWSER` binding.
-`browser.open` ensures the Project
-workspace and navigates a Browser Run session through the signed public preview
-bootstrap URL. Browser Run guardrails allow only the Project's exact preview
-hostname for HTTP/HTTPS requests. `browser.close` explicitly releases that
-session. Session coordinates live in ProjectCoordinator storage and can become
-stale when Browser Run expires an idle session; the next open replaces them.
-The Browser Run idle keep-alive is ten minutes, not a permanent session
-guarantee. Local `wrangler dev` needs a usable Browser binding for an actual
-browser operation; ordinary deterministic tests use the narrow runtime fake.
 
 ## Dispatch Worker
 
@@ -537,9 +530,7 @@ toolName = [
   "workspace.logs", "workspace.processes",
   "code.outline", "code.definition", "code.references", "code.diagnostics",
   "workspace.ensure", "workspace.write", "workspace.edit",
-  "workspace.exec",
-  "browser.open", "browser.inspect", "browser.screenshot",
-  "browser.interact", "browser.close"
+  "workspace.exec", "workspace.read_image"
 ]
 decision = "allow"
 priority = 200
@@ -555,7 +546,7 @@ modes = ["default", "autoEdit"]
 
 These are static tool rules across authorized Projects, not a persisted per-Project approval state. Higher-priority user rules and administrator policy may override them. Plan mode retains its own policy; noninteractive `ask_user` denies the call. Use the user policy directory: current Gemini documentation reports workspace policy loading disabled. Keep whole-server trust and yolo disabled, and review existing “always allow” rules if lifecycle calls no longer prompt. Restart the CLI and inspect `/mcp` discovery after changes.
 
-Verify with explicit new-build intent: the agent directs the human to dashboard Project creation, then discovers/selects the resulting Project and proceeds through the requested source/edit/exec/browser loop. `browser.open` prepares preview itself; call `workspace.ensure` separately only when development runtime readiness is independently needed; it returns no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
+Verify with explicit new-build intent: discover/select or use included catalog creation, then proceed through source/edit/exec/local Playwright/image reading. Use `workspace.ensure` when managed runtime readiness is needed; source reads prepare cold source and agents receive no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
 
 ## Local LLM MCP acceptance
 
@@ -832,3 +823,13 @@ corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.sandbo
 It uses the prepared development image and one disposable fixture, with actual
 Chromium, local workerd/D1 and exact owned cleanup; no hosted credentials or customer
 Project. External dashboard preview acceptance remains separate.
+
+## Current MCP UI verification
+
+Agent UI checks use ordinary Playwright in the development workspace through
+`workspace.exec`; its discovery description supplies the canonical executable
+example and image-reading sequence. The five former browser MCP tools are retired;
+refresh cached discovery after rollout. See [agent verification semantics](agent-interface.md#17-project-previewbrowser-semantics).
+The current `workspace.ensure` starts the managed app if needed; source reads need
+no ensure preflight. Task 437 owns explicit startup separation. Human dashboard
+Working preview/HMR remains separate, and433 owns remaining REST/provider retirement.

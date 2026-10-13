@@ -73,3 +73,13 @@ Update this task/parent, `docs/agent-interface.md`, current guide/host guidance 
 ## Stop / completion report
 
 Stop at the evidence-backed prerequisite and workflow-quality verdict. Report exact versions, action/exemption matrix, denied-effects table, valid workflow, redacted synthetic model replies, native versus ordinary host support, observed overhead, actual test tiers, failed/unrun cells, docs, deviations and debug residues. Do not claim “the AI must understand/obey” or close from a successful load alone.
+
+## Task432 inventory alignment
+
+The current29-tool MCP catalog has no browser.open/inspect/interact/screenshot/close.
+Native verification uses existing workspace.exec (DEVELOPMENT_WRITE/open-world/
+inspect-first) and non-waking workspace.read_image; ensure currently starts the
+managed runtime when needed. Task437 owns explicit startup separation before this
+queue. Audit guarded/exempt dispositions against that actual final inventory;
+there is no remote close/session exemption or browser fallback. Canonical example
+and image invocation live in current exec discovery and the Skill guidance.

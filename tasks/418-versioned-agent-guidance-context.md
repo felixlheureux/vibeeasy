@@ -67,3 +67,13 @@ Document new loader/context semantics in `docs/agent-interface.md` and relevant 
 ## Stop condition / completion report
 
 Stop at reliable loader and verifier. No guard rollout, public skill registry or new conversation-state service. Report source/hash/body length, actual handle authority/lifetime, auth binding, failure matrix, research consequence, test tiers and cleanup; hand the typed internal verifier to 419. No claim that receipt proves understanding or questions asked.
+
+## Task432 inventory alignment
+
+The current29-tool MCP catalog has no browser.open/inspect/interact/screenshot/close.
+Native verification uses existing workspace.exec (DEVELOPMENT_WRITE/open-world/
+inspect-first) and non-waking workspace.read_image; ensure currently starts the
+managed runtime when needed. Task437 owns explicit startup separation before this
+queue. Audit guarded/exempt dispositions against that actual final inventory;
+there is no remote close/session exemption or browser fallback. Canonical example
+and image invocation live in current exec discovery and the Skill guidance.

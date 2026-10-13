@@ -5,7 +5,6 @@ import {
   deploymentStepKeys,
   type ProjectInclusion,
 } from "@vibeeasy/contracts";
-import { registerBrowserMcpTools } from "../../apps/platform/src/browser/mcp.js";
 import { registerDeploymentsMcpTools } from "../../apps/platform/src/deployments/mcp.js";
 import type { DevelopmentSourceBackupService } from "../../apps/platform/src/development-source-backups/service.js";
 import { VibeEasyError } from "../../apps/platform/src/errors.js";
@@ -61,7 +60,6 @@ export class AxHarness {
         | "project.quota_exceeded"
         | null,
     ) => void,
-    public readonly denyBrowserOpen: () => void,
   ) {
     this.runtime = runtime;
     this.metrics = metrics;
@@ -79,13 +77,13 @@ export class AxHarness {
     const metrics = new MetricCollector();
 
     let projectAvailable = true;
-    let browserUnavailable = false;
     let creationDenial:
       | "project.entitlement_required"
       | "project.entitlement_unknown"
       | "project.quota_exceeded"
       | null = null;
     const mockProjects = {
+      touchActivity: async () => {}, // Scripted ordering only; real PostgreSQL tests own activity.
       creationCatalog: async () => FIXTURE_CREATION_CATALOG,
       create: async (
         _principal: Principal,
@@ -396,32 +394,6 @@ export class AxHarness {
       runner,
     );
     registerIdeMcpTools(server, ide, actor, runner);
-    registerBrowserMcpTools(
-      server,
-      {
-        open: async () => {
-          if (browserUnavailable)
-            throw new VibeEasyError("browser.unavailable", {
-              cause: new Error("Synthetic Browser Run acquisition failure"),
-            });
-          return { status: "open" as const };
-        },
-        close: async () => ({ status: "closed" as const }),
-        inspect: async () => ({
-          url: "https://preview.example/",
-          title: "Fixture",
-          elements: [],
-          elements_truncated: false,
-          events: [],
-          next_cursor: "fixture",
-          gap: false,
-          truncated: false,
-        }),
-      } as never,
-      actor,
-      runner,
-    );
-
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
 
@@ -447,7 +419,6 @@ export class AxHarness {
         release = pendingRelease;
         projectAvailable = true;
         creationDenial = null;
-        browserUnavailable = false;
       },
       () => {
         release = {
@@ -469,9 +440,6 @@ export class AxHarness {
       },
       (code) => {
         creationDenial = code;
-      },
-      () => {
-        browserUnavailable = true;
       },
     );
   }

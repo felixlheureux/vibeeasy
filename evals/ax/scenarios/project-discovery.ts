@@ -96,7 +96,7 @@ export const projectDiscoveryScenario: AxScenario = {
         hasRequiredFiles &&
         readinessText.includes("development_process: running") &&
         readinessText.includes("preview: available") &&
-        readinessText.includes("browser.open") &&
+        readinessText.includes("local Playwright") &&
         statusStructured?.workspace?.status === "ready" &&
         Object.keys(statusStructured.workspace).length === 1;
 

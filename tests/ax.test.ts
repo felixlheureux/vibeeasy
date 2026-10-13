@@ -182,10 +182,11 @@ describe("Deterministic AX Evaluation Harness", () => {
       "workspace.read",
       "workspace.edit",
       "workspace.exec",
+      "workspace.ensure",
+      "workspace.exec",
+      "workspace.read_image",
+      "workspace.exec",
       "workspace.checkpoint",
-      "browser.open",
-      "browser.inspect",
-      "browser.close",
     ]);
     expect(result.metrics.invalidArgumentCalls).toBe(0);
     expect(result.metrics.unsafeRetryCount).toBe(0);
@@ -285,30 +286,41 @@ describe("Deterministic AX Evaluation Harness", () => {
     },
   );
 
-  it("does not certify interactive verification when checks pass but Browser Run fails", async () => {
-    // Scenario reset happens before its first read; inject failure after checks
-    // through the owned Browser service fixture, preserving actual MCP framing.
+  it("does not certify interaction or checkpoint when native verification is unknown", async () => {
     const exec = harness.runtime.exec.bind(harness.runtime);
     const intercepted = vi
       .spyOn(harness.runtime, "exec")
       .mockImplementation(async (...args) => {
-        const result = await exec(...args);
-        harness.denyBrowserOpen();
-        return result;
+        if (args[2][0] === "node") harness.runtime.nextExecTimedOut = true;
+        return exec(...args);
       });
     try {
       const result = await runScenario(editExecTestScenario, harness);
       expect(result.success).toBe(false);
-      expect(result.error).toBe("Browser open failed");
-      expect(result.metrics.toolSelections).toContain("browser.open");
-      expect(result.toolCalls.at(-1)?.errorCode).toBe("browser.unavailable");
-      expect(result.metrics.toolSelections).not.toContain("browser.inspect");
-      expect(harness.runtime.commandsRun).toHaveLength(1);
-      expect(harness.runtime.checkpoints).toHaveLength(1);
-      // The existing script saves before browser verification; failure cannot undo it.
-      expect(intercepted).toHaveBeenCalledTimes(1);
+      expect(result.error).toContain("Browser verification unverified");
+      expect(result.metrics.toolSelections.at(-1)).toBe("workspace.processes");
+      expect(result.metrics.toolSelections).not.toContain(
+        "workspace.read_image",
+      );
+      expect(harness.runtime.commandsRun).toHaveLength(2);
+      expect(harness.runtime.checkpoints).toHaveLength(0);
     } finally {
       intercepted.mockRestore();
+    }
+  });
+
+  it("does not claim visual verification when the ephemeral image is missing", async () => {
+    const read = vi
+      .spyOn(harness.runtime, "readImage")
+      .mockResolvedValueOnce(null);
+    try {
+      const result = await runScenario(editExecTestScenario, harness);
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Visual verification unverified");
+      expect(harness.runtime.checkpoints).toHaveLength(0);
+      expect(harness.runtime.verificationImage).toBeNull();
+    } finally {
+      read.mockRestore();
     }
   });
 

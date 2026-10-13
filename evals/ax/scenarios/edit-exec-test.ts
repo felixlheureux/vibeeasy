@@ -1,3 +1,4 @@
+import { NATIVE_VERIFICATION_EXAMPLE } from "@vibeeasy/contracts";
 import type { AxHarness } from "../harness.js";
 import type { AxScenario, AxScenarioResult } from "../types.js";
 
@@ -68,24 +69,65 @@ export const editExecTestScenario: AxScenario = {
         });
       }
 
+      const ready = await agent.callTool("workspace.ensure", {
+        project_id: projectId,
+      });
+      if (ready.isError) throw new Error("Runtime startup failed");
+      const verified = await agent.callTool("workspace.exec", {
+        project_id: projectId,
+        argv: [
+          "node",
+          "--input-type=module",
+          "-e",
+          NATIVE_VERIFICATION_EXAMPLE,
+        ],
+      });
+      if (
+        verified.isError ||
+        verified.structuredContent?.execution_outcome !== "completed" ||
+        verified.structuredContent?.exit_code !== 0
+      ) {
+        await agent.callTool("workspace.processes", { project_id: projectId });
+        throw new Error(
+          "Browser verification unverified; inspect before replay",
+        );
+      }
+      const path = String(verified.structuredContent.stdout).trim();
+      if (!/^run-[a-zA-Z0-9]+\/result\.png$/.test(path))
+        throw new Error("Untrusted verification path; inspect run files");
+      let cleanupConfirmed = false;
+      try {
+        const image = await agent.callTool("workspace.read_image", {
+          project_id: projectId,
+          path,
+        });
+        if (
+          image.isError ||
+          image.content.filter((item) => item.type === "image").length !== 1
+        )
+          throw new Error("Visual verification unverified");
+      } finally {
+        const cleanup = await agent.callTool("workspace.exec", {
+          project_id: projectId,
+          argv: [
+            "rm",
+            "-rf",
+            "/workspace/.vibeeasy/verification/" +
+              path.slice(0, path.lastIndexOf("/")),
+          ],
+        });
+        cleanupConfirmed =
+          !cleanup.isError &&
+          cleanup.structuredContent?.execution_outcome === "completed" &&
+          cleanup.structuredContent?.exit_code === 0;
+      }
+      if (!cleanupConfirmed)
+        throw new Error("Cleanup unconfirmed; inspect before further work");
       const saved = await agent.callTool("workspace.checkpoint", {
         project_id: projectId,
       });
       if (saved.isError || saved.structuredContent?.checkpointed !== true)
         throw new Error("Checkpoint failed");
-      // browser.open owns preview preparation; no preceding ensure call.
-      const opened = await agent.callTool("browser.open", {
-        project_id: projectId,
-      });
-      if (opened.isError) throw new Error("Browser open failed");
-      const inspected = await agent.callTool("browser.inspect", {
-        project_id: projectId,
-      });
-      if (inspected.isError) throw new Error("Browser inspect failed");
-      const closed = await agent.callTool("browser.close", {
-        project_id: projectId,
-      });
-      if (closed.isError) throw new Error("Browser close failed");
       const structured = execResult.structuredContent as
         | { exit_code?: number; stdout?: string }
         | undefined;

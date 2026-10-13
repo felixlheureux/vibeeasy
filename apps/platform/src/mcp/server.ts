@@ -1,15 +1,9 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { CloudflareBrowserRuntime } from "../browser/cloudflare-runtime.js";
-import { createBrowserSessionCoordinator } from "../browser/coordinator-client.js";
-import { registerBrowserMcpTools } from "../browser/mcp.js";
-import { createBrowserQuota } from "../browser/quota.js";
-import { BrowserService } from "../browser/service.js";
 import { createDatabaseScope } from "../database-scope.js";
 import { registerDeploymentsMcpTools } from "../deployments/mcp.js";
 import { createScopedDeploymentService } from "../deployments/scoped-service.js";
-import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import { type Env, getQuotaPolicy } from "../env.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
-import { createPreviewAccessVerifier } from "../ide/preview-token.js";
 import type { Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
@@ -50,28 +44,6 @@ export async function handleAuthorizedMcp(
       request.signal,
       retainAdmissionCleanup,
     );
-    const browser = new BrowserService(
-      projects,
-      ide,
-      new CloudflareBrowserRuntime(
-        env.BROWSER,
-        getRuntimeConfig(env).browser,
-        getQuotaPolicy(env).observation,
-        createPreviewAccessVerifier(env.SANDBOX_ACCESS_SECRET),
-        actorTelemetry,
-      ),
-      createBrowserSessionCoordinator(
-        env.PROJECT_COORDINATOR,
-        getRuntimeConfig(env).coordinator,
-        request.signal,
-        retainAdmissionCleanup,
-      ),
-      env.PREVIEW_BASE_HOST ?? "",
-      getQuotaPolicy(env).observation,
-      createBrowserQuota(env.BROWSER_QUOTA, getRuntimeConfig(env)),
-      getQuotaPolicy(env).browser,
-      env.PREVIEW_HOST_PREFIX,
-    );
     const runTool = createMcpToolRunner(scopes, actorTelemetry);
     const run: McpToolRunner = async (scope, action, options) => {
       const pending = runTool(scope, action, options);
@@ -107,7 +79,6 @@ export async function handleAuthorizedMcp(
           run,
         );
         registerIdeMcpTools(server, ide, actor, run);
-        registerBrowserMcpTools(server, browser, actor, run);
         return server;
       },
       { legacy: "stateless" },

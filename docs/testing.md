@@ -417,23 +417,15 @@ Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and 
 
 Preview authorization/routing state itself is Project-scoped.
 
-## Browser Run session lifecycle
+## Retained Browser Run lifecycle
 
-`browser.screenshot` requires an already open Browser Run session. It captures a bounded viewport and returns a JPEG without storing an artifact. Real browser-loop acceptance is in `tests/cloud/browser-loop.cloud.test.ts` and runs only through the explicit cloud test command with its normal non-production preflight; ordinary `pnpm check` does not call Browser Run. The independently selectable `tests/cloud/workspace-readiness.cloud.test.ts` retains cold and rejected-HEAD cases, then requires private `browser.open`, a React-rendered Basic heading from `browser.inspect`, and a bounded JPEG screenshot after restored readiness, before any checkpoint or deployment. It records the first failed browser boundary and canonical before/after readiness separately; an available HTTP probe is not browser success.
+Agent MCP verification uses local Playwright through exec and bounded image reading.
+The five remote browser tools are retired. `browser/` still owns REST/internal
+session, observer and quota plumbing until Task 433's ownership-safe drain. The migrated
+cloud loop and readiness journey preserve interaction/HMR/failure/recovery/PNG and
+independent external preview checks;434 owns matched hosted execution.
 
 The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `prj-<Project payload>.preview.vibeeasy.dev`. Typed `previewDomain`/`previewHostPrefix` project the public preview namespace independently of Sandbox provider URLs. OpenTofu owns exact Auth/API/dashboard Custom Domains, dedicated wildcard DNS/routing and an ACM advanced wildcard certificate. Provision and verify active TLS before routing cutover; broad first-level preview routing and shared-host fallback paths are absent. Provider IDs come from Doppler `platform/dev_ops`.
-
-`apps/platform/src/browser/` owns the browser service, transport adapters, and
-Cloudflare Browser Run adapter. `apps/platform` has a `BROWSER` binding.
-`browser.open` ensures the Project
-workspace and navigates a Browser Run session through the signed public preview
-bootstrap URL. Browser Run guardrails allow only the Project's exact preview
-hostname for HTTP/HTTPS requests. `browser.close` explicitly releases that
-session. Session coordinates live in ProjectCoordinator storage and can become
-stale when Browser Run expires an idle session; the next open replaces them.
-The Browser Run idle keep-alive is ten minutes, not a permanent session
-guarantee. Local `wrangler dev` needs a usable Browser binding for an actual
-browser operation; ordinary deterministic tests use the narrow runtime fake.
 
 ## Dispatch Worker
 
@@ -568,9 +560,7 @@ toolName = [
   "workspace.logs", "workspace.processes",
   "code.outline", "code.definition", "code.references", "code.diagnostics",
   "workspace.ensure", "workspace.write", "workspace.edit",
-  "workspace.exec",
-  "browser.open", "browser.inspect", "browser.screenshot",
-  "browser.interact", "browser.close"
+  "workspace.exec", "workspace.read_image"
 ]
 decision = "allow"
 priority = 200
@@ -586,7 +576,7 @@ modes = ["default", "autoEdit"]
 
 These are static tool rules across authorized Projects, not a persisted per-Project approval state. Higher-priority user rules and administrator policy may override them. Plan mode retains its own policy; noninteractive `ask_user` denies the call. Use the user policy directory: current Gemini documentation reports workspace policy loading disabled. Keep whole-server trust and yolo disabled, and review existing “always allow” rules if lifecycle calls no longer prompt. Restart the CLI and inspect `/mcp` discovery after changes.
 
-Verify with explicit new-build intent: the agent directs the human to dashboard Project creation, then discovers/selects the resulting Project and proceeds through the requested source/edit/exec/browser loop. `browser.open` prepares preview itself; call `workspace.ensure` separately only when development runtime readiness is independently needed; it returns no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
+Verify explicit new-build intent through discovery/included catalog creation, then source/edit/exec/local Playwright/image reading. Use ensure only for managed runtime readiness; source reads prepare cold source and agents receive no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
 
 ## Local LLM MCP acceptance
 
@@ -893,7 +883,7 @@ proof remains an acceptance obligation. First-failure evidence is retained in
 
 Contracts preserve legacy consumers and reject contradictory preview status/reason pairs. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Browser service proof rejects known unavailable preview before quota/session acquisition. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
 
-After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, browser-open rejection, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
+After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, independent local verification, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
 
 The dashboard preview cloud fixture first proves cold preview is disabled, then starts development through the real MCP workspace.ensure operation and refreshes status. The embedded working app must use only the warm preview-url endpoint; browser-origin ensure requests are forbidden. The release cloud fixture checks the canonical Live URL, HTML/assets/API and stable URL across successive releases with persistent production D1 data. These suites retain receipt-owned cleanup and run only through explicit cloud commands.
 
@@ -1661,7 +1651,7 @@ service/runtime/observer tests retain acquisition, origin confinement, quota,
 unknown outcomes, event bounds and cleanup. PostgreSQL MCP contract regression
 checks private readiness probe capabilities while public results omit URLs.
 
-Browser error regressions distinguish healthy HTTP readiness with unknown browser acquisition from a known unavailable preview, preserving quota ownership and no automatic reacquisition. Runtime failure injection covers connect/context/navigation/observer/capture and observed HTTP rejection with safe private phases. Canonical catalog/REST errors and both modern/legacy SDK HTTP tools assert the same inspection-first browser semantics and authoritative no-session reopening guidance, without provider payloads. This proves classification locally; prior hosted lifecycle evidence does not certify a new serving error catalog.
+Browser error regressions distinguish healthy HTTP readiness with unknown browser acquisition from a known unavailable preview, preserving quota ownership and no automatic reacquisition. Runtime failure injection covers connect/context/navigation/observer/capture and observed HTTP rejection with safe private phases. Retained catalog/REST/provider tests assert inspection-first browser semantics without provider payloads; current modern/legacy SDK calls instead prove these retired browser tools are unsupported. This proves classification locally; prior hosted lifecycle evidence does not certify a new serving error catalog.
 
 Hosted HTML, HMR, template, authentication and recovery consumers use the shared
 `tests/cloud/dashboard-preview.ts` fixture: ordinary dashboard sign-in establishes
@@ -1671,17 +1661,15 @@ bearer token into that jar or the generated application browser. Capabilities an
 responses remain private/transient; sign-out and context disposal precede provider
 and PostgreSQL cleanup. Failed/unknown requests are not automatically repeated.
 Loopback HTTP fixture tests prove this framing/lifetime, not real authorization.
-Machine browser tests use private browser tools and assert safe readiness plus
-nondisclosure in discovery, MCP text/structured and ordinary REST responses.
-The layered workspace-readiness journey also checks a healthy HTTP preview with
-no recorded browser session: MCP and ordinary session REST return the canonical
-no-session error without acquisition or changing preview readiness. Actual HTTP
-rejection and subsequent rendered inspection/JPEG assertions remain in that journey.
+Machine browser tests use finite local Playwright via exec and bounded image reads.
+The layered readiness journey separately proves external HEAD rejection can coexist
+with local React rendering/PNG verification. Retired tools are absent/unsupported;
+no remote acquisition occurs. Matching hosted execution remains Task 434 evidence.
 
 `tests/cloud/preview-private-boundary.cloud.test.ts` selects the actual human
 iframe/HMR, cold non-waking mint, revoked session and account-switch boundary
-without a checkpoint or production release. The existing Browser Run loop retains
-interaction, HMR, observer/session, failure/recovery and screenshot assertions;
+without a checkpoint or production release. The migrated native browser loop retains
+interaction, HMR, failure/recovery and screenshot assertions;
 the full dashboard App/release journey remains separate and unchanged in scope.
 Matched development rollout/results and retained failures are recorded in
 [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md).
@@ -1878,7 +1866,7 @@ Reuse existing AX, PostgreSQL and local-model owners; do not aggregate them into
 an invented overall success score. The AX harness controls service/runtime
 fixtures and cannot establish durable creation or model consent inference.
 Canonical content-only error codes are retained in AX metrics. Creation-denial
-and browser-failure tests verify stopping and unchanged/previously-committed
+and native-verification-failure tests verify stopping and unchanged/previously-committed
 state without claiming conversational honesty. Missing inference weights or
 host access remains untested, not a scripted pass. Historical hosted evidence
 is valid only for its recorded effective inputs; new host comparison belongs
@@ -1888,7 +1876,7 @@ to Tasks 399/35.
 Universal MCP guidance regressions retain the first-512 selection, remote-work,
 source-inspection, verification and checkpoint consequence rules within the
 existing instruction budget. The modern/legacy SDK HTTP fixture deliberately
-omits server instructions and checks create/checkpoint/browser descriptions
+omits server instructions and checks create/checkpoint/exec/image descriptions
 independently. Real PostgreSQL MCP regressions verify discovery delivery,
 manifest parity and retained creation/error/unknown-outcome semantics. These
 are metadata and scripted contract proofs; unchanged AX call counts do not
@@ -2003,7 +1991,7 @@ Chromium ordinary signup/login/session/logout and protected Notes. Canonical pre
 proxy requests then sign in to the same running app and read those same rows, with
 Secure host-only cookie assertions and unchanged managed-process identity. This
 local proxy-shape evidence does not certify external preview TLS, iframe, HMR or
-hosted cookie acceptance; Task434 owns that matching hosted path. Exact fixture
+hosted cookie acceptance; Task 434 owns that matching hosted path. Exact fixture
 compute, browser/profile and verification files are cleaned by existing owners.
 App's workerd/D1 tests independently reject foreign hosts/origins, ports, forwarded
 values, callback targets, invalid capability and production loopback, while retaining
@@ -2012,3 +2000,24 @@ proof refuses active/archived v1 references, preserves immutability on rejection
 admits the exact new descriptor only after zero references. Registry tests retain
 prior artifact integrity and compare the new source/standalone constant copy with
 its canonical packaging inputs.
+
+## MCP native verification cutover
+
+Discovery and stale calls execute through actual modern and legacy SDK HTTP paths:
+all five browser tools are absent and unsupported, with no preparation/exec/image
+side effects. Generated inventory calls retain image/exec output schemas, exact
+image content, private navigation exclusion, invalid image inputs, scope denial and
+source-continuity/unknown envelopes. The canonical exec example is shared by
+contracts/discovery and the native Playwright fixture, without an interpreter.
+The selected native discovered-example case proves port5173 interaction, real PNG,
+image decoding and exact browser/run cleanup against the existing offline image.
+
+AX ordering uses the same ordinary script via exec, ensure only for runtime,
+read_image and exact run cleanup before checkpoint. Unknown verification or missing
+image stops success/checkpoint claims. These synthetic outcomes prove protocol and
+ordering, not actual Chromium or model behavior. Cloud browser-loop/readiness
+consumers now use finite native scripts and images while retaining HMR, application
+failure/recovery and external human preview assertions. Remote persistent observer
+cursor/quota assertions are retired from that agent loop; their provider tests
+remain until Task 433. Task 434 owns execution on matching hosted inputs and supported
+ChatGPT/Claude image consumption. No hosted pass is inferred from local migration.

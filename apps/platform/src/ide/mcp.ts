@@ -6,6 +6,7 @@ import {
   CodeLocationsResultSchema,
   CodeOutlineInputSchema,
   CodeOutlineResultSchema,
+  NATIVE_VERIFICATION_EXEC_DESCRIPTION,
   WorkspaceCheckpointInputSchema,
   WorkspaceCheckpointResultSchema,
   WorkspaceEditInputSchema,
@@ -49,8 +50,8 @@ function readinessText(result: WorkspaceState): string {
   if (result.workspace.status !== "ready")
     return `${state} Development is not running. Use workspace.ensure only when the user's intent requires starting development.`;
   if (result.preview?.status === "available")
-    return `${state} Development is ready; preview is reachable. Use browser.open to verify the app.`;
-  return `${state} Preview reachability is ${result.preview?.status ?? "unknown"}; this alone does not establish a customer-code failure. Do not repeatedly call browser.open. Inspect workspace.logs/processes if application health is uncertain.`;
+    return `${state} Development is ready; preview is reachable. Use workspace.exec with local Playwright to verify the app.`;
+  return `${state} Preview reachability is ${result.preview?.status ?? "unknown"}; this alone does not establish a customer-code failure. Local Playwright does not require external preview availability. Inspect workspace.logs/processes if application health is uncertain.`;
 }
 
 export function registerIdeMcpTools(
@@ -203,7 +204,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.ensure",
       description:
-        "Prepare workspace/preview, dependencies and dev server; no navigation URL is returned. Per-error retry guidance wins; inspect outcome_unknown before replay.",
+        "Prepare workspace/dependencies/dev server; no navigation URL. Per-error retry wins; inspect outcome_unknown before replay.",
       scope: "workspace:write",
       inputSchema: WorkspaceEnsureInputSchema,
       outputSchema: WorkspaceEnsureResultSchema,
@@ -216,7 +217,7 @@ export function registerIdeMcpTools(
     {
       summary: (result) =>
         modelRows(
-          `${readinessText(result)} View Working in the dashboard; verify with browser tools. Share only confirmed Live URLs from production.inspect.`,
+          `${readinessText(result)} View Working in the dashboard; verify with local Playwright and workspace.read_image. Share only confirmed Live URLs from production.inspect.`,
           [],
           "Inspect readiness before retrying.",
         ),
@@ -366,8 +367,7 @@ export function registerIdeMcpTools(
     run,
     {
       name: "workspace.exec",
-      description:
-        "Run bounded foreground argv in /workspace/project; not exactly-once. Unknown outcome: inspect relevant state before replay; processes cannot prove non-execution.",
+      description: NATIVE_VERIFICATION_EXEC_DESCRIPTION,
       scope: "workspace:exec",
       inputSchema: WorkspaceExecInputSchema,
       outputSchema: WorkspaceExecResultSchema,

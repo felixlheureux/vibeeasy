@@ -4,7 +4,6 @@ import {
 } from "@modelcontextprotocol/client";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import {
-  BROWSER_INSPECT_LIMITS,
   MAX_CODE_DIAGNOSTIC_MESSAGE,
   MAX_CODE_DIAGNOSTICS,
   MAX_CODE_LOCATIONS,
@@ -14,7 +13,6 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { FIXTURE_CREATION_CATALOG } from "../../../../evals/ax/fixtures.js";
-import { registerBrowserMcpTools } from "../browser/mcp.js";
 import { registerDeploymentsMcpTools } from "../deployments/mcp.js";
 import { VibeEasyError } from "../errors.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
@@ -316,43 +314,6 @@ const presentation = {
       "truncated: false",
     ],
   },
-  "browser.open": {
-    category: "status",
-    fields: ["status"],
-    values: ["Browser ready"],
-  },
-  "browser.close": {
-    category: "status",
-    fields: ["status"],
-    values: ["Browser closed"],
-  },
-  "browser.inspect": {
-    category: "observation",
-    fields: ["elements", "events", "next_cursor", "gap", "truncated"],
-    values: [
-      "Preview",
-      'role: "button"',
-      'name: "Save"',
-      "http_error",
-      "sequence: 3",
-      "status: 503",
-      "service_unavailable",
-      'next_cursor: "cursor"',
-      "gap: false",
-      "truncated: false",
-      "elements_truncated: false",
-    ],
-  },
-  "browser.interact": {
-    category: "mutation",
-    fields: ["status"],
-    values: ["applied"],
-  },
-  "browser.screenshot": {
-    category: "image",
-    fields: ["mime_type", "width", "height"],
-    values: ["1280×720", "JPEG"],
-  },
 } satisfies Record<
   string,
   { category: string; fields: string[]; values: string[] }
@@ -576,37 +537,6 @@ describe("MCP domain adapters", () => {
           content: "hello",
         }),
       };
-      const browser = {
-        open: vi.fn().mockResolvedValue({ status: "open" }),
-        close: vi.fn().mockResolvedValue({ status: "closed" }),
-        inspect: vi.fn().mockResolvedValue({
-          url: "https://preview.example/",
-          title: "Preview",
-          elements: [{ role: "button", name: "Save" }],
-          elements_truncated: false,
-          events: [
-            {
-              sequence: 3,
-              kind: "http_error",
-              detail: "service_unavailable",
-              status: 503,
-            },
-          ],
-          next_cursor: "cursor",
-          gap: false,
-          truncated: false,
-        }),
-        interact: vi.fn().mockResolvedValue({
-          status: "applied",
-          url: "https://preview.example/",
-        }),
-        screenshot: vi.fn().mockResolvedValue({
-          bytes: new Uint8Array([1, 2, 3]),
-          mime_type: "image/jpeg",
-          width: 1280,
-          height: 720,
-        }),
-      };
       const scopes = new Set([
         "projects:read",
         "projects:write",
@@ -655,12 +585,6 @@ describe("MCP domain adapters", () => {
           registerIdeMcpTools(
             server,
             ide as never,
-            { userId: "user-1" },
-            runner,
-          );
-          registerBrowserMcpTools(
-            server,
-            browser as never,
             { userId: "user-1" },
             runner,
           );
@@ -733,42 +657,10 @@ describe("MCP domain adapters", () => {
           expect(text).not.toContain("private-source-generation-token");
           expect(failed.structuredContent).toBeUndefined();
         }
-        for (const code of [
-          "browser.unavailable",
-          "browser.session_not_found",
-          "preview.unavailable",
-        ] as const) {
-          const error =
-            code === "browser.session_not_found"
-              ? new VibeEasyError(code)
-              : new VibeEasyError(code, {
-                  cause: new Error("private-browser-token"),
-                });
-          browser.open.mockRejectedValueOnce(error);
-          const failed = await request("tools/call", {
-            name: "browser.open",
-            arguments: { project_id: observationProjectId },
-          });
-          expect(failed.isError).toBe(true);
-          const text = String(failed.content?.[0]?.text);
-          expect(JSON.parse(text)).toMatchObject({
-            code,
-            retry: error.definition.retry,
-            detail: error.definition.detail,
-          });
-          expect(text).not.toContain("private-browser-token");
-          expect(failed.structuredContent).toBeUndefined();
-        }
-
         const listed = await request("tools/list");
         expect(
           listed.tools.map((tool: { name: string }) => tool.name).sort(),
         ).toEqual([
-          "browser.close",
-          "browser.inspect",
-          "browser.interact",
-          "browser.open",
-          "browser.screenshot",
           "code.definition",
           "code.diagnostics",
           "code.outline",
@@ -800,6 +692,25 @@ describe("MCP domain adapters", () => {
           "workspace.write",
         ]);
 
+        for (const name of [
+          "browser.open",
+          "browser.inspect",
+          "browser.interact",
+          "browser.screenshot",
+          "browser.close",
+        ]) {
+          expect(listed.tools.some((tool) => tool.name === name)).toBe(false);
+          await expect(
+            client.callTool({
+              name,
+              arguments: { project_id: observationProjectId },
+            }),
+          ).rejects.toThrow(/not found|unknown|unsupported/i);
+        }
+        expect(ide.ensure).not.toHaveBeenCalled();
+        expect(ide.exec).not.toHaveBeenCalled();
+        expect(ide.readImage).not.toHaveBeenCalled();
+
         // This server supplies no cross-tool instructions. These descriptions
         // must carry the consequential decisions for tool-only hosts in both eras.
         expect(client.getInstructions()).toBeUndefined();
@@ -824,8 +735,12 @@ describe("MCP domain adapters", () => {
             ],
           ],
           [
-            "browser.open",
-            ["Verify interactions", "not undone saves", "Follow error retry"],
+            "workspace.exec",
+            [
+              "Playwright",
+              "workspace.read_image",
+              "inspect state before replay",
+            ],
           ],
         ] as const) {
           const description = listed.tools.find(
@@ -840,11 +755,7 @@ describe("MCP domain adapters", () => {
           expect(tool.outputSchema).toBeDefined();
         }
 
-        for (const name of [
-          "workspace.ensure",
-          "browser.inspect",
-          "browser.interact",
-        ]) {
+        for (const name of ["workspace.ensure"]) {
           const tool = listed.tools.find((tool) => tool.name === name);
           expect(JSON.stringify(tool?.outputSchema)).not.toMatch(
             /preview_url|"url"/,
@@ -853,9 +764,6 @@ describe("MCP domain adapters", () => {
             name,
             arguments: {
               project_id: "prj_1",
-              ...(name === "browser.interact"
-                ? { action: { kind: "navigate", path: "/" } }
-                : {}),
             },
           });
           expect(result.isError).not.toBe(true);
@@ -866,13 +774,11 @@ describe("MCP domain adapters", () => {
           );
         }
 
-        browser.interact.mockClear();
-        browser.inspect.mockClear();
         ide.ensure.mockClear();
 
         // Both preparation paths may install dependencies/run customer code;
         // truthful hints are independent of the host's confirmation policy.
-        for (const name of ["workspace.ensure", "browser.open"]) {
+        for (const name of ["workspace.ensure"]) {
           expect(
             listed.tools.find((tool) => tool.name === name)?.annotations,
           ).toEqual({
@@ -1129,39 +1035,16 @@ describe("MCP domain adapters", () => {
         });
         expect(contentDiagnostics.text).toContain("Type mismatch");
         expect(contentDiagnostics.text).toContain("2:3-4:5");
-        expect(
-          (await contentOnly("browser.open", { project_id: discoveredId }))
-            .text,
-        ).toContain("Browser ready");
-        const inspected = await contentOnly("browser.inspect", {
+        const checked = await contentOnly("workspace.exec", {
           project_id: discoveredId,
+          argv: ["pnpm", "test"],
         });
-        const role = inspected.text.match(/element role: "([^"\n]+)"/)?.[1];
-        const name = inspected.text.match(/; name: "([^"\n]+)"/)?.[1];
-        const cursor = inspected.text.match(/next_cursor: "([^"\n]+)"/)?.[1];
-        expect(role).toBe("button");
-        expect(name).toBe("Save");
-        expect(cursor).toBe("cursor");
-        const interacted = await contentOnly("browser.interact", {
+        expect(checked.text).toContain("execution_outcome: completed");
+        const captured = await contentOnly("workspace.read_image", {
           project_id: discoveredId,
-          action: { kind: "click", target: { by: "role", role, name } },
+          path: "run/result.png",
         });
-        expect(interacted.text).toContain("applied");
-        expect(browser.interact).toHaveBeenLastCalledWith(
-          { userId: "user-1" },
-          discoveredId,
-          { kind: "click", target: { by: "role", role, name } },
-        );
-        await contentOnly("browser.inspect", {
-          project_id: discoveredId,
-          cursor,
-        });
-        expect(browser.inspect).toHaveBeenLastCalledWith(
-          { userId: "user-1" },
-          discoveredId,
-          cursor,
-          20,
-        );
+        expect(captured.text).toContain("image/png");
 
         const selection = { project_id: "prj_1" };
         const file = { ...selection, path: "src/a.ts" };
@@ -1210,17 +1093,6 @@ describe("MCP domain adapters", () => {
           "code.definition": location,
           "code.references": location,
           "code.diagnostics": selection,
-          "browser.open": selection,
-          "browser.inspect": selection,
-          "browser.screenshot": selection,
-          "browser.interact": {
-            ...selection,
-            action: {
-              kind: "click",
-              target: { by: "role", role: "button", name: "Save" },
-            },
-          },
-          "browser.close": selection,
         };
         expect(Object.keys(minimal).sort()).toEqual(
           listed.tools.map((t) => t.name).sort(),
@@ -1339,20 +1211,6 @@ describe("MCP domain adapters", () => {
           "changed",
           200,
         );
-        expect(browser.screenshot).toHaveBeenLastCalledWith(
-          { userId: "user-1" },
-          { project_id: "prj_1", width: 1280, height: 720 },
-        );
-        expect(browser.inspect).toHaveBeenLastCalledWith(
-          { userId: "user-1" },
-          "prj_1",
-          undefined,
-          20,
-        );
-        expect(
-          listed.tools.find((t) => t.name === "browser.interact")?.annotations
-            ?.destructiveHint,
-        ).toBe(true);
         const readSchema = listed.tools.find((t) => t.name === "workspace.read")
           ?.inputSchema.properties as Record<
           string,
@@ -1369,7 +1227,6 @@ describe("MCP domain adapters", () => {
           ["workspace.edit", "old_text", "never fuzzy"],
           ["code.definition", "character", "One-based"],
           ["code.diagnostics", "scope", "HEAD"],
-          ["browser.inspect", "cursor", "lost history"],
         ] as const) {
           const properties = listed.tools.find((t) => t.name === name)
             ?.inputSchema.properties as Record<
@@ -1382,18 +1239,6 @@ describe("MCP domain adapters", () => {
           ).toContain(meaning);
         }
 
-        await expect(
-          client.callTool({
-            name: "browser.interact",
-            arguments: {
-              ...selection,
-              action: {
-                kind: "click",
-                target: { by: "selector", value: "#save" },
-              },
-            },
-          }),
-        ).resolves.toMatchObject({ isError: true });
         await expect(
           client.callTool({
             name: "workspace.read",
@@ -1450,7 +1295,6 @@ describe("MCP domain adapters", () => {
           code: "workspace.checkpoint_runtime_unavailable",
           next_action: "ensure_workspace",
         });
-        expect(browser.interact).toHaveBeenCalledTimes(2);
         ide.ensure.mockClear();
         const createInput = {
           name: "Project 1",
@@ -2227,109 +2071,6 @@ describe("Code/browser content portability bounds", () => {
       } else expect(text).toContain("external_omitted: 3");
     },
   );
-
-  it("keeps browser events, cursor and gaps visible when multibyte elements exceed the text cap", async () => {
-    const { server, tools } = fakeServer();
-    const value = {
-      url: "https://preview.example/",
-      title: "Preview",
-      next_cursor: "opaque-next",
-      gap: true,
-      truncated: true,
-      elements_truncated: true,
-      elements: Array.from(
-        { length: BROWSER_INSPECT_LIMITS.maxElements },
-        () => ({
-          role: "😀".repeat(16),
-          name: "界".repeat(BROWSER_INSPECT_LIMITS.maxNameLength),
-        }),
-      ),
-      events: Array.from(
-        { length: BROWSER_INSPECT_LIMITS.maxEvents },
-        (_, sequence) => ({
-          sequence,
-          kind: "http_error",
-          detail: `unavailable${"界".repeat(BROWSER_INSPECT_LIMITS.maxEventDetailLength - "unavailable".length)}`,
-          status: 503,
-        }),
-      ),
-    };
-    registerBrowserMcpTools(
-      server,
-      { inspect: vi.fn().mockResolvedValue(value) } as never,
-      actor,
-      runner(),
-    );
-    const result = (await tools
-      .get("browser.inspect")
-      ?.handler({ project_id: "prj_1" } as never)) as {
-      content: { text: string }[];
-      structuredContent: unknown;
-    };
-    const text = result.content[0]?.text ?? "";
-    const { url: _privateUrl, ...safeValue } = value;
-    expect(result.structuredContent).toEqual(safeValue);
-    expect(JSON.stringify(result)).not.toContain("preview.example");
-    expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(
-      MAX_MCP_MODEL_TEXT_BYTES,
-    );
-    for (const detail of [
-      'next_cursor: "opaque-next"',
-      "gap: true",
-      "truncated: true",
-      "elements_truncated: true",
-      "history was lost",
-      "http_error",
-      "status: 503",
-      "unavailable",
-      "element role:",
-      "Model-visible text truncated",
-    ])
-      expect(text).toContain(detail);
-    expect(text).not.toContain("�");
-  });
-
-  it("quotes browser scalar data and never renders an unknown interaction as applied", async () => {
-    const { server, tools } = fakeServer();
-    const interact = vi.fn().mockRejectedValue(
-      new VibeEasyError("browser.outcome_unknown", {
-        cause: new Error("private provider session/token"),
-      }),
-    );
-    registerBrowserMcpTools(server, { interact } as never, actor, runner());
-    const result = (await tools.get("browser.interact")?.handler({
-      project_id: "prj_1",
-      action: { kind: "navigate", path: "/" },
-    } as never)) as { content: { text: string }[]; isError: boolean };
-    expect(result.isError).toBe(true);
-    const text = result.content[0]?.text ?? "";
-    expect(JSON.parse(text)).toMatchObject({
-      code: "browser.outcome_unknown",
-      retry: "inspect_first",
-    });
-    expect(text).not.toContain("applied");
-    expect(text).not.toContain("private provider");
-    const inspect = vi.fn().mockResolvedValue({
-      url: "https://preview.example/",
-      title: "Preview",
-      next_cursor: "real",
-      gap: false,
-      truncated: false,
-      elements_truncated: false,
-      elements: [{ role: "button", name: "Save\nnext_cursor: forged" }],
-      events: [],
-    });
-    registerBrowserMcpTools(server, { inspect } as never, actor, runner());
-    const observed = (await tools
-      .get("browser.inspect")
-      ?.handler({ project_id: "prj_1" } as never)) as {
-      content: { text: string }[];
-    };
-    expect(observed.content[0]?.text).toContain(
-      'name: "Save\\nnext_cursor: forged"',
-    );
-    expect(observed.content[0]?.text).not.toContain("\nnext_cursor: forged");
-  });
 });
 
 describe("MCP tool runner", () => {
@@ -2523,13 +2264,13 @@ it.each([
     workspace: { status: "ready" },
     development_process: { status: "running" },
     preview: { status: "available", reason: "none" },
-    guidance: "Use browser.open to verify",
+    guidance: "Use workspace.exec with local Playwright",
   },
   {
     workspace: { status: "ready" },
     development_process: { status: "running" },
     preview: { status: "unavailable", reason: "preview_route_unavailable" },
-    guidance: "Do not repeatedly call browser.open",
+    guidance: "Local Playwright does not require external preview availability",
   },
   {
     workspace: { status: "ready" },

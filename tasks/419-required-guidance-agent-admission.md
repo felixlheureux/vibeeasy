@@ -72,3 +72,13 @@ Update `docs/agent-interface.md`, `docs/architecture.md`/`code-architecture.md` 
 ## Stop condition / completion report
 
 Stop at complete retrieval admission enforcement, not a new workflow engine or claim that questions were asked. Report guarded/exempt matrix, actual auth classification, modern/legacy/REST/body behavior, precise no-effects evidence, selected/fresh tests, known limits and cleanup. No isolated policy rollout until final guide/consumer coherence is accepted.
+
+## Task432 inventory alignment
+
+The current29-tool MCP catalog has no browser.open/inspect/interact/screenshot/close.
+Native verification uses existing workspace.exec (DEVELOPMENT_WRITE/open-world/
+inspect-first) and non-waking workspace.read_image; ensure currently starts the
+managed runtime when needed. Task437 owns explicit startup separation before this
+queue. Audit guarded/exempt dispositions against that actual final inventory;
+there is no remote close/session exemption or browser fallback. Canonical example
+and image invocation live in current exec discovery and the Skill guidance.

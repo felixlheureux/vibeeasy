@@ -286,6 +286,32 @@ describe("architecture and boundary enforcement", () => {
       ).toBe(true);
     });
 
+    it.each([
+      'import fs from "node:fs";',
+      'export { readFile } from "node:fs/promises";',
+      'const fs = await import("node:fs");',
+    ])(
+      "rejects actual Node dependency in cross-runtime contracts: %s",
+      (source) => {
+        const dir = join(tempDir, "packages/contracts/src");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, "example.ts"), source);
+        expect(
+          checkArchitecture({ rootDir: tempDir }).errors.join("\n"),
+        ).toContain("must remain pure cross-runtime");
+      },
+    );
+
+    it("keeps executable examples as pure contract data", () => {
+      const dir = join(tempDir, "packages/contracts/src");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "example.ts"),
+        'export const example = `import fs from "node:fs"; const db = await import("@vibeeasy/db");`;',
+      );
+      expect(checkArchitecture({ rootDir: tempDir }).errors).toEqual([]);
+    });
+
     it("detects database/provider import in packages/contracts", () => {
       const dir = join(tempDir, "packages/contracts/src");
       mkdirSync(dir, { recursive: true });

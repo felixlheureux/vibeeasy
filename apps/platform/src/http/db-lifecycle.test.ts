@@ -27,7 +27,6 @@ vi.mock("../projects/mcp.js", () => ({
 }));
 
 vi.mock("../ide/mcp.js", () => ({ registerIdeMcpTools: () => {} }));
-vi.mock("../browser/mcp.js", () => ({ registerBrowserMcpTools: () => {} }));
 vi.mock("../deployments/mcp.js", () => ({
   registerDeploymentsMcpTools: () => {},
 }));

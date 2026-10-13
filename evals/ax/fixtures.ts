@@ -1,4 +1,5 @@
 import {
+  NATIVE_VERIFICATION_EXAMPLE,
   ProjectCreationCatalogSchema,
   ProjectCreationTemplateKeySchema,
 } from "@vibeeasy/contracts";
@@ -268,6 +269,29 @@ export class FixtureWorkspaceRuntime
         truncated: false,
       };
     }
+    if (argv[0] === "node" && argv[3] === NATIVE_VERIFICATION_EXAMPLE) {
+      // Scripted ordering/image transport only; 429/431 own actual native Chromium.
+      this.verificationImage = {
+        path: "run-fixture/result.png",
+        bytes: new Uint8Array([1, 2, 3]),
+        mime_type: "image/png",
+        width: 640,
+        height: 480,
+      };
+      return {
+        exit_code: 0,
+        stdout: "run-fixture/result.png",
+        stderr: "",
+        timed_out: false,
+        execution_outcome: "completed",
+        truncated: false,
+      };
+    }
+    if (
+      argv[0] === "rm" &&
+      argv[2] === "/workspace/.vibeeasy/verification/run-fixture"
+    )
+      this.verificationImage = null;
     const cmd = argv.join(" ");
 
     if (cmd === "npm test" || cmd === "vitest run") {

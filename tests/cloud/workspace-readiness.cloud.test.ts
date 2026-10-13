@@ -1,6 +1,5 @@
-import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import {
-  ProblemDetailsSchema,
+  NATIVE_VERIFICATION_EXAMPLE,
   parseId,
   WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
@@ -8,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeScript } from "./native-verification.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
@@ -107,32 +107,23 @@ describe("real-cloud layered workspace readiness", () => {
           development_process: { status: "running" },
           preview: { status: "available", reason: "none" },
         });
-        // A reachable preview does not establish a recorded Browser Run session.
-        // Verify the coordinated error-catalog cutover without acquiring one.
-        await expect(
-          client.callToolResult("browser.inspect", selection),
-        ).rejects.toThrow(
-          /MCP tool browser.inspect reported an error:.*browser\.session_not_found/,
+        const tools = await client.listTools();
+        for (const name of [
+          "browser.open",
+          "browser.inspect",
+          "browser.interact",
+          "browser.screenshot",
+          "browser.close",
+        ]) {
+          expect(tools.some((tool) => tool.name === name)).toBe(false);
+          await expect(
+            client.callToolResult(name, selection),
+          ).rejects.toThrow();
+        }
+        const script = NATIVE_VERIFICATION_EXAMPLE.replace(
+          "await p.getByRole('button',{name:'Act',exact:true}).click();\nawait p.getByRole('button',{name:'Clicked',exact:true}).waitFor();",
+          "await p.getByRole('heading',{name:'Temperature studio',exact:true}).waitFor();",
         );
-        const missingSession = await fetch(
-          new URL(
-            `/v1/projects/${projectId}/browser/inspect`,
-            config.platformUrl,
-          ),
-          { headers: { Cookie: oauth.identity().sessionCookie } },
-        );
-        expect(missingSession.status).toBe(409);
-        const missingSessionError = ProblemDetailsSchema.parse(
-          await missingSession.json(),
-        );
-        expect(missingSessionError.code).toBe("browser.session_not_found");
-        expect(missingSessionError.retry).toBe("after_user_action");
-        expect(missingSessionError.detail.includes("browser.open")).toBe(true);
-        expect(await observe()).toEqual({
-          workspace: { status: "ready" },
-          development_process: { status: "running" },
-          preview: { status: "available", reason: "none" },
-        });
         await client.callTool("workspace.write", {
           ...selection,
           path: ".preview-reject",
@@ -143,11 +134,8 @@ describe("real-cloud layered workspace readiness", () => {
           development_process: { status: "running" },
           preview: { status: "unavailable", reason: "application_unavailable" },
         });
-        await expect(
-          client.callToolResult("browser.open", selection),
-        ).rejects.toThrow(
-          /MCP tool browser.open reported an error:.*preview\.unavailable/,
-        );
+        // Local verification is independent of the deliberately rejected external HEAD.
+        await verifyNativeScript(client, projectId, script);
         const removed = await client.callTool("workspace.exec", {
           ...selection,
           argv: ["rm", ".preview-reject"],
@@ -164,51 +152,8 @@ describe("real-cloud layered workspace readiness", () => {
           preview: { status: "available", reason: "none" },
         });
 
-        // HEAD readiness and rendered Browser Run evidence are separate claims.
-        // No checkpoint or deployment occurs anywhere in this disposable journey.
-        let boundary = "browser.open";
-        try {
-          const opened = await client.callTool("browser.open", selection);
-          expect(opened).toEqual({ status: "open" });
-          boundary = "browser.inspect";
-          const inspected = await client.callTool("browser.inspect", selection);
-          expect(Object.hasOwn(inspected, "url")).toBe(false);
-          // Basic's React-rendered heading is absent from its initial HTML shell.
-          // This proves JavaScript rendered, rather than just an HTTP 200.
-          expect(JSON.stringify(inspected)).toContain("Temperature studio");
-          boundary = "browser.screenshot";
-          const shot = await client.callToolResult("browser.screenshot", {
-            ...selection,
-            width: 640,
-            height: 480,
-          });
-          expect(shot.structuredContent).toEqual({
-            mime_type: "image/jpeg",
-            width: 640,
-            height: 480,
-          });
-          const images = shot.content.filter((item) => item.type === "image");
-          expect(images).toHaveLength(1);
-          expect(images[0]).toMatchObject({ mimeType: "image/jpeg" });
-          const bytes = Buffer.from(
-            (images[0] as { data: string }).data,
-            "base64",
-          );
-          expect(bytes.byteLength).toBeGreaterThan(0);
-          expect(bytes.byteLength).toBeLessThanOrEqual(
-            DEFAULT_QUOTA_POLICY.observation.maxBrowserScreenshotBytes,
-          );
-          expect(bytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
-        } catch (error) {
-          // Read-only observation after failure; never replay an unknown open.
-          // Retain only canonical readiness, not browser content or capabilities.
-          const after = await observe().catch(() => undefined);
-          throw new Error(
-            `PRODUCT: ready-preview first failing boundary=${boundary}; before=${JSON.stringify(restored)}; after=${JSON.stringify(after ?? "observation_failed")}`,
-            { cause: error },
-          );
-        }
-        await client.callTool("browser.close", selection);
+        // React rendering and image transport remain separate from HEAD readiness.
+        await verifyNativeScript(client, projectId, script);
       },
       runId,
     );

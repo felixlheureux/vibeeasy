@@ -57,7 +57,7 @@ REST + MCP resource server
         ├── PostgreSQL through Hyperdrive
         ├── DirectoryBackup/R2 → Project checkpoint source
         ├── headless IDE → Cloudflare Sandbox
-        ├── headless IDE browser → Cloudflare Browser Run
+        ├── native browser verification → workspace.exec / image reading
         └── deployment domain → durable Workflow/provider adapters
 
 preview request
@@ -431,7 +431,7 @@ The machine interface optimizes for semantic intent rather than provider plumbin
 ```text
 projects.*
 workspace.*
-browser.*
+workspace.read_image
 code.*
 production.*
 ```
@@ -526,7 +526,7 @@ REST workspace state/ensure and MCP `workspace.status`/`workspace.ensure` share 
 
 Dashboard preview navigation requires an independently verified Better Auth human cookie session at Platform; any Authorization header (including mixed credentials), absent/invalid/revoked session, or invalid same-origin framing is rejected before runtime inspection or issuance. The same-origin dashboard BFF forwards only the cookie and supplies the configured Platform origin; it never forwards bearer credentials.
 
-Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation but returns no navigation credential. BrowserService uses the private IDE `ensureForBrowser` result through the same admission/startup path: its signed capability goes only to server-side Browser Run navigation and readiness probing. Browser inspect/interact results omit absolute navigation URLs and preview origins; internal origin confinement remains unchanged. Only confirmed current Live URLs from `production.inspect` are agent-shareable. This is deployed to development at the revision recorded in [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md). Hosted human iframe/HMR/security proof passed; the retained full Browser Run machine loop passed after the coordinator-clock repair in [Task 384](../tasks/384-browser-run-open-failure-repair.md). Task 393 integrated closure remains queued after the remaining reliability work. Consumer migration is implemented without navigation compatibility aliases.
+Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation but returns no navigation credential. BrowserService uses the private IDE `ensureForBrowser` result through the same admission/startup path: its signed capability goes only to server-side Browser Run navigation and readiness probing. The temporarily retained REST BrowserService results omit absolute navigation URLs and preview origins; MCP has no browser registrations. Only confirmed current Live URLs from `production.inspect` are agent-shareable. This is deployed to development at the revision recorded in [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md). Hosted human iframe/HMR/security proof passed; the retained full Browser Run machine loop passed after the coordinator-clock repair in [Task 384](../tasks/384-browser-run-open-failure-repair.md). Task 393 integrated closure remains queued after the remaining reliability work. Consumer migration is implemented without navigation compatibility aliases.
 
 A generic native/RPC rejection cannot prove non-admission, including initial directory admission. Unknown ensure outcomes permit fresh same-Project observational reconciliation only after the DB restore/migration phases have completed and the operation reached dev-server readiness. The original deadline bounds marker, physical generation, role and HTTP readiness observation. A fresh observation failure retains the initiating cause with a bounded reconciliation classification; it never repeats preparation or destroys compute automatically.
 
@@ -557,7 +557,7 @@ The coordinator is not public product state and does not make arbitrary in-conta
 
 If `truncated` is true, list a known child directory. For a large flat directory, use bounded `workspace.exec` inspection with an explicit filename prefix and count cap (for example, `node -e` with `fs.opendirSync`, stop after 50 matches). Do not infer absence from a truncated result or claim repeating the same call yields unseen entries. No pagination cursor or listing state is maintained. This intentionally replaces the old recursive default; consumers must navigate directories explicitly. Deploy the Platform change before relying on these semantics in remote clients; shared source does not update an already deployed server.
 
-Browser verification errors use the canonical catalog independently of HTTP preview availability; see [browser semantics](agent-interface.md#17-project-previewbrowser-semantics). BrowserService and CloudflareBrowserRuntime preserve quota/session ownership and private safe causes while REST/MCP share the public classification. No provider failure changes workspace preview availability.
+Browser verification errors use the canonical catalog independently of HTTP preview availability; see [browser semantics](agent-interface.md#17-project-previewbrowser-semantics). BrowserService and CloudflareBrowserRuntime preserve quota/session ownership and private safe causes while the retained REST path shares the public classification. No provider failure changes workspace preview availability.
 
 ## Source editing
 
@@ -616,6 +616,13 @@ Workspace readiness observations separate runtime/process truth from external pr
 
 ## Browser and code-intelligence ownership
 
+MCP verification uses finite ordinary Playwright through workspace.exec and bounded
+workspace.read_image. The five remote browser tools and their MCP composition are
+retired. Human dashboard preview is unchanged. Browser Run REST/internal/session/
+observer/quota infrastructure below is temporarily retained until Task 433 drains
+and retires it safely; it is no longer an agent workflow. Local scripts keep exec
+write/open-world/inspect-first semantics and cannot prove external preview works.
+
 Browser sessions, semantic runtimes, cursors, and observation state are scoped to the owning **Project**, not to a generic “app” identity.
 
 Provider/internal browser session IDs remain server-side. Browser-returned DOM/text/console/network content is untrusted data.
@@ -626,7 +633,7 @@ coordination still owns the individual logical session and observer. Close and
 replacement release only the matching ledger generation; provider-expired
 sessions are checked and reconciled at capacity.
 
-Repeated `browser.open` validates the retained persistent context and single live
+Repeated retained REST browser opening validates the retained persistent context and single live
 page, exact preview origin, a bounded literal page-liveness probe and the actual
 browser-held preview cookie through the existing Project/purpose/expiry HMAC
 verifier. Healthy reuse keeps the page, application state and session generation
@@ -637,9 +644,9 @@ origins or multiple targets are rejected. Unknown observation or repair leaves
 recorded ownership and quota intact for inspection, without automatic replay.
 The probe and credential observation do not attest application functionality.
 
-The ProjectCoordinator owns a connected Browser Run observer for each open Project browser. It installs exact-origin routing, popup rejection and bounded listeners before initial preview navigation, retains at most 64 normalized events in memory, and detaches after ten minutes unless a later operation reconnects it. Observer restart, disconnect, and event eviction are visible as gaps in `browser.inspect`; initial navigation is included in the same observed window as later inspection. The server-owned blank target is transitional only; a stored opening record does not attest readiness. Open succeeds only after navigation, access validation and observer setup. Uncertain closure retains the generation and quota for read-only validation before another action. Inspection reads the existing page and never opens a new browser session.
+The ProjectCoordinator owns a connected Browser Run observer for each open Project browser. It installs exact-origin routing, popup rejection and bounded listeners before initial preview navigation, retains at most 64 normalized events in memory, and detaches after ten minutes unless a later operation reconnects it. Observer restart, disconnect, and event eviction are visible as gaps in retained REST browser inspection; initial navigation is included in the same observed window as later inspection. The server-owned blank target is transitional only; a stored opening record does not attest readiness. Open succeeds only after navigation, access validation and observer setup. Uncertain closure retains the generation and quota for read-only validation before another action. Inspection reads the existing page and never opens a new browser session.
 
-Opt-in screenshot capture reconnects to the same browser target and returns a bounded JPEG through the browser service. Image bytes are sent through REST image responses or MCP image content, never through structured JSON or telemetry.
+Opt-in screenshot capture reconnects to the same browser target and returns a bounded JPEG through the browser service. Image bytes are sent through the retained REST image response, never through structured JSON or telemetry.
 
 TypeScript semantic tooling operates against the current Project workspace generation rooted at `/workspace/project`. Public locations are workspace-relative and bounded; provider/LSP absolute paths and internals remain private.
 

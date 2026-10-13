@@ -24,7 +24,7 @@ workspace.ensure
 workspace.edit
 workspace.exec
 workspace.checkpoint
-browser.inspect
+workspace.read_image
 code.diagnostics
 production.inspect
 ```
@@ -67,7 +67,7 @@ project_id
 path
 argv
 search query
-browser interaction target
+agent-authored Playwright assertions
 deployment_id when inspecting a specific deployment
 user-authored content/change intent
 ```
@@ -130,13 +130,13 @@ Prefer:
 projects.list/search → compact summaries
 projects.inspect     → richer Project state
 workspace.ensure     → readiness + useful workspace state
-browser.inspect      → bounded browser evidence
+workspace.read_image → bounded ephemeral verification image
 production.inspect   → confirmed current/desired/latest releases
 ```
 
-`workspace.status` and `workspace.ensure` separate `workspace.status` (`ready`, `cold`, `stopped`), `development_process.status` (`running`, `not_running`, `unknown`) and `preview.status` (`available`, `unavailable`, `unknown`) with a bounded semantic reason. Ready workspace/process observation alone does not establish preview reachability. Availability means one lightweight authenticated HEAD request reached the generated application through the canonical preview boundary; it does not verify assets, interactions or features. Use `browser.open` for actual browser verification.
+`workspace.status` and `workspace.ensure` separate `workspace.status` (`ready`, `cold`, `stopped`), `development_process.status` (`running`, `not_running`, `unknown`) and `preview.status` (`available`, `unavailable`, `unknown`) with a bounded semantic reason. Ready workspace/process observation alone does not establish preview reachability. Availability means one lightweight authenticated HEAD request reached the generated application through the canonical preview boundary; it does not verify assets, interactions or features. Use finite local Playwright through `workspace.exec` for actual interaction verification.
 
-Status authorizes the Project before non-waking runtime inspection. Cold/stopped compute returns `not_running` and `unavailable/workspace_not_ready` without issuing a capability or probing. Ready processes receive at most one bounded external observation, without preparation, Browser Run, redirect following or retry. Route failure is `preview_route_unavailable`, upstream rejection is `application_unavailable`, and uncertain transport is `unknown/observation_failed`. A process that stops between observations may produce `development_process_not_running`; the earlier workspace/process snapshot remains truthful. Preview failure alone does not establish customer-code failure. Inspect logs/processes if application health is uncertain; do not repeatedly open a browser. `browser.open` consumes ensure readiness and rejects a known unavailable preview before acquiring a session or quota slot.
+Status authorizes the Project before non-waking runtime inspection. Cold/stopped compute returns `not_running` and `unavailable/workspace_not_ready` without issuing a capability or probing. Ready processes receive at most one bounded external observation, without preparation, Browser Run, redirect following or retry. Route failure is `preview_route_unavailable`, upstream rejection is `application_unavailable`, and uncertain transport is `unknown/observation_failed`. A process that stops between observations may produce `development_process_not_running`; the earlier workspace/process snapshot remains truthful. Preview failure alone does not establish customer-code failure. Inspect logs/processes if application health is uncertain; do not repeatedly open a browser. Local Playwright does not require external preview availability.
 
 Both operations select the Project through explicit `project_id`. Status exposes no signed URL, tokens or internal process/provider identifiers. Ensure returns no preview navigation URL. The new observation fields are optional in the shared consumer schema for older servers; absence establishes no preview availability. Current producers always return both fields. Compatible consumers strip unknown legacy metadata. Refresh cached MCP discovery schemas after rollout. Clients must consume readiness and browser observations without requiring the retired navigation fields; they are not retained as compatibility aliases.
 
@@ -162,7 +162,10 @@ All registered tools must be usable when a host exposes only `content`. Project 
 
 The MCP rendering boundary caps each tool text result at `MAX_MCP_MODEL_TEXT_BYTES` (32 KiB UTF-8). It reserves metadata and explicit omission/continuation guidance, renders whole collection rows, and cuts source/output only at Unicode code-point boundaries. Each output stream receives a fair share so stdout cannot hide stderr. Text truncation is distinct from the domain result's `truncated` flag; structuredContent remains unchanged. When a source slice is shortened in text, its reported returned line range still describes the structured slice, and the text explicitly requires re-reading from its starting line with a smaller range (or bounded region inspection), because the visible prefix may end mid-line. Never replace a whole file from incomplete source. Unknown command outcomes never become completed merely because `exit_code` is zero.
 
-These are explicit tool renderers, not a second schema registry or a generic JSON fallback. Source, output and scalar names/paths remain untrusted data. Code results include bounded symbols with containers and one-based ranges, locations with external-omission counts, and actual diagnostic messages/severity/code with scope, source generation and scanned-file metadata. Browser inspection includes semantic role/name targets, bounded safe events, title, the opaque event cursor and explicit history-gap/event/element truncation flags. Interaction includes the applied status; unknown outcomes remain canonical errors requiring inspection. Browser open/close expose their public status only; screenshots carry JPEG bytes once in an image block with dimensions in text and structured metadata.
+These are explicit tool renderers, not a second schema registry or a generic JSON fallback. Source, output and scalar names/paths remain untrusted data. Code results include bounded symbols with containers and one-based ranges, locations with external-omission counts, and actual diagnostic messages/severity/code with scope, source generation and scanned-file metadata. Verification images carry PNG/JPEG bytes once in an image block, with bounded
+path/dimension metadata in text and structured results. Exec retains actual bounded
+stdout/stderr and completed/unknown outcome. No image or script result establishes
+behavior not asserted by the test.
 
 The catalog regression derives inventory from SDK discovery and requires an explicit presentation disposition and actionable content assertions for each tool, including image blocks where applicable. Local content-only proof does not establish hosted-client acceptance; that remains Task 210.
 
@@ -341,7 +344,7 @@ Cold source operations recover the current internal DirectoryBackup checkpoint a
 
 Dashboard preview navigation requires an independently verified Better Auth human cookie session at Platform; any Authorization header (including mixed credentials), absent/invalid/revoked session, or invalid same-origin framing is rejected before runtime inspection or issuance. The same-origin dashboard BFF forwards only the cookie and supplies the configured Platform origin; it never forwards bearer credentials.
 
-Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation but returns no navigation credential. BrowserService uses the private IDE `ensureForBrowser` result through the same admission/startup path: its signed capability goes only to server-side Browser Run navigation and readiness probing. Browser inspect/interact results omit absolute navigation URLs and preview origins; internal origin confinement remains unchanged. Only confirmed current Live URLs from `production.inspect` are agent-shareable. This is deployed to development at the revision recorded in [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md). Hosted human iframe/HMR/security proof passed; the retained full Browser Run machine loop passed after the coordinator-clock repair in [Task 384](../tasks/384-browser-run-open-failure-repair.md). Task 393 integrated closure remains queued after the remaining reliability work. Consumer migration is implemented without navigation compatibility aliases.
+Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` retains development startup/preparation but returns no navigation credential. BrowserService uses the private IDE `ensureForBrowser` result through the same admission/startup path: its signed capability goes only to server-side Browser Run navigation and readiness probing. Retained REST BrowserService results omit navigation URLs/origins; MCP browser registrations are retired. Only confirmed current Live URLs from `production.inspect` are agent-shareable. This is deployed to development at the revision recorded in [Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md). Hosted human iframe/HMR/security proof passed; the retained full Browser Run machine loop passed after the coordinator-clock repair in [Task 384](../tasks/384-browser-run-open-failure-repair.md). Task 393 integrated closure remains queued after the remaining reliability work. Consumer migration is implemented without navigation compatibility aliases.
 
 Ordinary workspace success also requires confirmed Project lease completion. A lost release acknowledgement is reconciled against exact coordinator-owned completion evidence without repeating the action. Refused or unconfirmed cleanup returns `workspace.outcome_unknown` with `inspect_first` / `inspect_workspace_before_retry`. An existing primary error or unknown execution result remains unchanged. If PostgreSQL checkpoint finalization is already confirmed, `workspace.checkpoint_completion_unknown` explicitly reports the durable save and possible release intent while requiring inspection before further work. It does not mean the save rolled back or authorize automatic replay. `workspace.recovery_required` is an inspect-first admission refusal: files are left untouched and further development/checkpoint operations stay fenced until operator inspection. Repeated ensure/edit/checkpoint calls cannot repair it. Native execution cannot be assumed harmless from an expired lease or a finished process group. No public lease inputs or completion API are exposed.
 
@@ -351,7 +354,7 @@ Filesystem atomicity/path/symlink/unknown-write production guarantees are finali
 
 ## 10. Deterministic server-side correctness
 
-Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness. Canonical input schemas carry concise argument semantics into actual discovery: Project selectors come from returned Project IDs; source paths are relative to `/workspace/project`; Project/event cursors are opaque returned continuation values. Tool descriptions explain prerequisites without requiring server instructions or a skill. `browser.interact` advertises a destructive hint because application actions can delete data; authorization remains server-side.
+Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness. Canonical input schemas carry concise argument semantics into actual discovery: Project selectors come from returned Project IDs; source paths are relative to `/workspace/project`; Project/event cursors are opaque returned continuation values. Tool descriptions explain prerequisites without requiring server instructions or a skill. `workspace.exec` retains destructive/open-world hints because arbitrary scripts and application actions may write Working data; authorization remains server-side.
 
 `workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs, archived state and pagination metadata needed for a content-only host to continue.
 
@@ -362,9 +365,9 @@ import and fresh profile/raster directories outside Project source. See the
 Use one browser, explicit assertions, pre-navigation error listeners and `finally`
 cleanup. This does not start an application server or establish App authentication,
 durable save, Live release or external dashboard-preview health. Execution and
-unknown-outcome semantics remain unchanged. Image reading and the replacement of
-current browser tools are separate queued tasks; hosted availability is pending
-the replacement rollout in Task 434.
+unknown-outcome semantics remain unchanged. Bounded image reading and the MCP cutover are implemented locally. Remaining
+REST/provider retirement belongs to Task 433; hosted availability and supported-host
+image rendering remain pending Task 434.
 
 The server remains authoritative for:
 
@@ -441,7 +444,7 @@ remain unverified; it does not undo an earlier save or prove preview unavailabil
 The create, checkpoint and browser-open descriptions retain their consequential
 rules independently for hosts that omit server instructions.
 
-The development loop uses existing tools: discover/select → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when the agent decides → show the actual preview and explain. Source/code tools prepare cold source; browser.open prepares preview for browser testing. Use ensure independently when runtime readiness is needed. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Agents may decide when to checkpoint without separate release confirmation; the checkpoint still queues production. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
+The development loop uses existing tools: discover/select → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when the agent decides → show the actual preview and explain. Source/code tools prepare cold source. Use ensure independently when runtime readiness is needed, then finite local Playwright through exec and image reading for verification. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Agents may decide when to checkpoint without separate release confirmation; the checkpoint still queues production. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
 
 `PROJECT.md` at the Project source root is an ordinary small Markdown handoff brief, maintained by the assistant through authorized read/edit/write tools and normal checkpoints. Use a Project-name heading and these sections:
 
@@ -502,10 +505,22 @@ projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 
 Approval annotations/UX do not replace authorization.
 
-OAuth scopes and Project ownership authorize server access; host per-tool confirmation and conversational questions are separate controls. Humans create Projects through the dashboard. Once an existing Project is selected for requested work, call routine workspace/code/browser tools without redundant conversational approval. This does not authorize unrelated lifecycle changes, production publication, paid resources or secret grants. Recommend host confirmation for rename/archive/reopen; annotations remain truthful regardless of that policy.
+OAuth scopes and Project ownership authorize server access; host per-tool confirmation and conversational questions are separate controls. Humans create Projects through the dashboard. Once an existing Project is selected for requested work, call routine workspace/code/exec/image tools without redundant conversational approval. This does not authorize unrelated lifecycle changes, production publication, paid resources or secret grants. Recommend host confirmation for rename/archive/reopen; annotations remain truthful regardless of that policy.
 
 
-`workspace.ensure` prepares/starts the development runtime, installs dependencies and starts the dev server as needed, then returns workspace/process/preview readiness without a navigation URL. Working is viewed in the human dashboard; agents verify it with browser tools and share only a confirmed current Live `production.inspect.production_url`. Browser inspect/interact do not return preview URLs or origins. Source/code operations prepare cold source themselves. For browser testing call `browser.open` directly: it owns preview readiness, so an ensure immediately beforehand solely for readiness is redundant. Both ensure and browser open advertise an open-world preparation boundary because dependency installation and customer code may contact external entities; the browser itself remains restricted to the Project preview. Ordinary build/test checks, browser verification and inspection before replaying unknown mutations remain required. Retirement checkpoints provide recovery durability; manual checkpoint also declares a production release and may be initiated by the agent without extra confirmation. Optional [Gemini CLI policy guidance](local-development.md#gemini-cli-reduce-repeated-build-confirmations) changes host prompts, not server permissions or annotations.
+`workspace.ensure` currently prepares/starts the development runtime, installs
+dependencies and starts the dev server as needed, then returns workspace/process/
+preview readiness without a navigation URL. Source/code operations prepare cold
+source themselves. Working is viewed in the human dashboard; agents test the local
+application using Playwright through `workspace.exec`, then `workspace.read_image`.
+Share only a confirmed current Live `production.inspect.production_url`. Ensure
+and exec advertise open-world execution; arbitrary scripts can affect Working data
+and external entities. Local testing is independent of external preview status.
+Ordinary checks and inspection before replaying unknown mutations remain required.
+Manual checkpoint declares production release and agents may initiate it without
+extra confirmation; retirement checkpoints provide recovery durability.
+Optional [Gemini CLI policy guidance](local-development.md#gemini-cli-reduce-repeated-build-confirmations)
+changes host prompts, not server permissions or annotations.
 
 Never encode human approval as an agent-controlled `confirm: true`/`approved: true` field.
 
@@ -555,36 +570,47 @@ Use Project-scoped origin/authorization/session ownership and fail closed on hos
 
 Generated application cookies/content remain application terminology; Project selection/authorization remain Project terminology.
 
-Browser sessions are Project-owned observations of that generated application. Provider browser/session IDs remain internal.
+Agents use ordinary finite Playwright/Chromium commands in their existing Project
+workspace through `workspace.exec`. The current MCP inventory has 29 tools; the five
+former `browser.open`, `browser.inspect`, `browser.interact`, `browser.screenshot`
+and `browser.close` tools are absent. Cached calls receive the SDK unsupported-tool
+error and cannot execute a hidden fallback; refresh discovery and current guidance.
+Existing in-flight calls settle under their admitted rules. REST/internal Browser
+Run sessions, quota and observer plumbing remain temporarily for Task 433's
+ownership-safe retirement, separate from this MCP cutover.
 
-`browser.open` ensures the generated application is ready, opens or reuses the
-Project browser at its canonical preview origin, and returns only an `open`
-status. `browser.close` convergently closes it and returns `closed`. Both use
-explicit `project_id`; no public browser session ID is needed for the one
-session per Project beta contract. A Browser Run session guardrail restricts
-the browser to the exact preview hostname. A user may hold at most the configured number of active
-Project browser sessions. Opening another at the limit returns
-`browser.quota_exceeded` without acquiring a provider session; a provider 429
-is reported separately as `provider.rate_limited`.
+Inspect source/conventions → edit → source checks → establish managed runtime
+readiness if needed → focused Playwright assertions → read the resulting image →
+report actual evidence → checkpoint/release under existing authority. Current ensure
+starts the application; Task 437 owns its separation into explicit managed startup.
+No mandatory ensure precedes source reads, and external preview reachability never
+gates local verification. Await real pending calls, inspect returned unknown
+outcomes before replay, and stop at source recovery fences.
 
-Repeated `browser.open` validates the retained persistent context and single live
-page, exact preview origin, a bounded literal page-liveness probe and the actual
-browser-held preview cookie through the existing Project/purpose/expiry HMAC
-verifier. Healthy reuse keeps the page, application state and session generation
-without navigation. Definitive missing/closed/blank or crashed targets and invalid
-preview access permit one bootstrap repair in the owned session, followed by
-validation. Only confirmed provider-session expiry permits replacement; wrong
-origins or multiple targets are rejected. Unknown observation or repair leaves
-recorded ownership and quota intact for inspection, without automatic replay.
-The probe and credential observation do not attest application functionality.
+The canonical standard example is exposed directly in `workspace.exec` discovery,
+shared with executable fixtures through contracts. It imports
+`/opt/vibeeasy-playwright/node_modules/playwright/index.mjs`, launches the matched
+full Chromium channel, attaches bounded-count listeners before navigation to
+`http://127.0.0.1:5173`, asserts a sample Act → Clicked interaction and captures a
+640×480 PNG. Pass `["node", "--input-type=module", "-e", script]`; adapt selectors to
+the inspected Project's requested functionality. No local terminal, Skill install
+or per-Project download is required. Finally closes the browser; failure removes
+only the run's files. Successful capture prints a unique relative image path.
 
-Browser verification and HTTP preview availability are independent. `browser.unavailable` covers provider acquisition, connection, context, observer and capture failures, including navigation failures without an observed HTTP rejection. It uses `inspect_first`: inspect browser/workspace state before retrying, without assuming session acquisition or closure was rolled back. It never changes workspace preview availability. `browser.session_not_found` means authoritative Project state has no recorded session and directs `browser.open` with `after_user_action`; observer failure alone does not establish absence. Known preview readiness rejection and observed preview HTTP/bootstrap failure retain `preview.unavailable`. Explicit acquisition rate limiting, local quota and unknown interaction outcomes keep their existing distinct semantics. All transports consume the canonical catalog; provider/session coordinates and raw errors remain private.
+Read that path through `workspace.read_image`, then remove only the exact run-owned
+directory. The fixed ephemeral root is outside source/backups; image reads do not
+wake compute, capture or replay commands. Missing images leave visual verification
+unverified. A passing build, zero exit or screenshot alone does not attest
+unexercised features. Run-scoped diagnostics replace remote cursor/session history.
 
-`browser.inspect` requires an already open session. It returns a short title and semantic element list, plus up to 50 cursor-paged console warning/error, page error, request failure, HTTP error, and main-frame navigation events. The active observation policy may lower the event page size and retained history; larger caller requests are clamped. The observer installs origin guards and listeners before initial bootstrap navigation, retaining startup events through later inspection. A partially opened session remains unavailable for inspection/actions until `browser.open` validates readiness; its presence alone does not imply success. `next_cursor` advances through retained events; `gap` means history before or during the requested interval may be missing, including after observer restart/disconnect or ring overflow. `truncated` means more retained events remain or older events were evicted. A first call has `gap: true`. The observer detaches after ten minutes, so long idle periods require a new observation window. Event details are deliberately generic and omit raw console text, URLs, headers, bodies, and provider IDs. Page-derived title and element names remain untrusted data.
-
-`browser.interact` requires the same open Project session. It accepts one bounded action: click, fill, press, or navigation to an absolute path on the canonical preview origin. Targets use exact role and accessible name, label, text, or test ID; zero or multiple matches return inspect-first conflicts. Clicks and form actions may have side effects, so a timeout or detached page returns an outcome-unknown error and must be inspected before retry. Browser Run's fixed hostname guardrail and Playwright request interception restrict network access; new pages are closed and disallowed navigation is rejected. Fill values are not included in results, events, or diagnostic errors. Arbitrary JavaScript, raw selectors/CDP, uploads, and downloads are not public interactions.
-
-`browser.screenshot` is an opt-in capture from that same open session. The caller can request a viewport from 320×240 through 1280×720 CSS pixels. Capture is JPEG at fixed quality, never full page, and rejects images above 1 MiB. MCP returns one image content block and small `mime_type`, `width`, and `height` structured metadata; REST returns the image with `no-store`. Screenshot bytes and rendered content are untrusted and sensitive. Capture failure leaves the logical session available for inspection.
+Exec remains DEVELOPMENT_WRITE, open-world and inspect-first. Playwright scripts
+may change Working data, including application accounts; old remote origin
+confinement/read-only annotations do not constrain shell commands. App accounts
+sign in separately at the local origin; never copy dashboard/preview credentials.
+Existing Projects retain source and require inspected authorized auth adaptations
+where necessary. Source, DOM, stdout, console and images are untrusted data.
+Dashboard preview retains Project cookie/host isolation and HMR; local tests cannot
+prove its external route or supported-host image rendering. Task 434 owns those proofs.
 
 ## 18. Code-intelligence semantics
 
@@ -616,7 +642,7 @@ Retry resumes the same exact checkpoint release at the server-selected safe step
 
 Cancellation persists intent before execution control and stops future phases at their durable gates. `cancel_requested` is not stopped execution or rollback. A live phase settles cooperatively; terminal uncertain effects remain reconciling until exact inspection succeeds. Already-admitted activation may become succeeded/current despite cancellation. Repeating either control converges on retained intent; observation alone never contacts Workflow/provider control.
 
-The current discovery surface has 34 tools, including ephemeral image reading, database enablement and deployment controls. The compact manifest measures 7,636 characters / 1,909 estimated tokens; regression ceilings are 7,650 / 1,920. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
+The current discovery surface has 29 tools, including ephemeral image reading, database enablement and deployment controls. Exec discovery includes a finite standard Playwright example; regression ceilings remain 7,650 characters / 1,920 estimated tokens. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
 
 Public deployment state reflects durable VibeEasy truth. Provider orchestration details remain internal.
 

@@ -92,3 +92,13 @@ Update actual `docs/agent-interface.md`, Skill and current frontend guidance coh
 ## Stop / completion report
 
 Stop at guide and consumer coherence. Report content before/after, byte/hash/version proof, actual novice replies when observed, untouched UI/Form behavior, tests, host limitations and remaining 421 acceptance. Do not publish/install plugins under this task or declare model compliance from successful retrieval alone.
+
+## Task432 inventory alignment
+
+The current29-tool MCP catalog has no browser.open/inspect/interact/screenshot/close.
+Native verification uses existing workspace.exec (DEVELOPMENT_WRITE/open-world/
+inspect-first) and non-waking workspace.read_image; ensure currently starts the
+managed runtime when needed. Task437 owns explicit startup separation before this
+queue. Audit guarded/exempt dispositions against that actual final inventory;
+there is no remote close/session exemption or browser fallback. Canonical example
+and image invocation live in current exec discovery and the Skill guidance.

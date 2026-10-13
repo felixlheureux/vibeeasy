@@ -124,6 +124,7 @@ export {
   type ToolRetryGuidance,
 } from "./manifest.js";
 export { MAX_MCP_MODEL_TEXT_BYTES } from "./mcp.js";
+export * from "./native-verification.js";
 export {
   buildPreviewHost,
   type ParsedPreviewHost,

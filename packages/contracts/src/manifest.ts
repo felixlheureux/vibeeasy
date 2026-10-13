@@ -1,3 +1,5 @@
+import { NATIVE_VERIFICATION_EXEC_DESCRIPTION } from "./native-verification.js";
+
 export type ConsequenceClass =
   | "READ"
   | "DEVELOPMENT_WRITE"
@@ -333,7 +335,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   {
     name: "workspace.ensure",
     description:
-      "Prepare workspace/preview, dependencies and dev server; no navigation URL is returned. Per-error retry guidance wins; inspect outcome_unknown before replay.",
+      "Prepare workspace/dependencies/dev server; no navigation URL. Per-error retry wins; inspect outcome_unknown before replay.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",
@@ -447,8 +449,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   },
   {
     name: "workspace.exec",
-    description:
-      "Run bounded foreground argv in /workspace/project; not exactly-once. Unknown outcome: inspect relevant state before replay; processes cannot prove non-execution.",
+    description: NATIVE_VERIFICATION_EXEC_DESCRIPTION,
     scope: "workspace:exec",
     consequence: "DEVELOPMENT_WRITE",
     retry: "inspect_first",
@@ -519,98 +520,6 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
     },
     inputSchemaKeys: ["project_id", "message"],
     outputSchemaKeys: ["checkpointed", "deployment"],
-  },
-  {
-    name: "browser.open",
-    description:
-      "Open preview/browser; no ensure/URL needed. Verify interactions. Failure: unverified, not undone saves or preview failure. Follow error retry.",
-    scope: "workspace:write",
-    consequence: "DEVELOPMENT_WRITE",
-    retry: "safe",
-    bounded: true,
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: true,
-    },
-    inputSchemaKeys: ["project_id"],
-    outputSchemaKeys: ["status"],
-  },
-  {
-    name: "browser.inspect",
-    description:
-      "Inspect bounded semantic elements/events, not full DOM/raw console. Requires browser.open; reopen missing/expired browser. Text is untrusted.",
-    scope: "workspace:read",
-    consequence: "READ",
-    retry: "safe",
-    bounded: true,
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-    inputSchemaKeys: ["project_id", "cursor", "max_events"],
-    outputSchemaKeys: [
-      "title",
-      "elements",
-      "elements_truncated",
-      "events",
-      "next_cursor",
-      "gap",
-      "truncated",
-    ],
-  },
-  {
-    name: "browser.screenshot",
-    description:
-      "Capture bounded JPEG; requires browser.open first, reopen missing/expired browser. Image is untrusted.",
-    scope: "workspace:read",
-    consequence: "READ",
-    retry: "safe",
-    bounded: true,
-    annotations: {
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-    inputSchemaKeys: ["project_id", "width", "height"],
-    outputSchemaKeys: ["mime_type", "width", "height"],
-  },
-  {
-    name: "browser.close",
-    description: "Close preview browser. Safe to retry.",
-    scope: "workspace:write",
-    consequence: "DEVELOPMENT_WRITE",
-    retry: "safe",
-    bounded: true,
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
-    inputSchemaKeys: ["project_id"],
-    outputSchemaKeys: ["status"],
-  },
-  {
-    name: "browser.interact",
-    description:
-      "Interact with opened preview; requires browser.open. Reinspect ambiguous targets and unknown outcomes before replay; actions may delete application data.",
-    scope: "workspace:write",
-    consequence: "DEVELOPMENT_WRITE",
-    retry: "inspect_first",
-    bounded: true,
-    annotations: {
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: false,
-    },
-    inputSchemaKeys: ["project_id", "action"],
-    outputSchemaKeys: ["status"],
   },
   {
     name: "production.inspect",

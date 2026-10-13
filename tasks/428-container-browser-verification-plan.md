@@ -1,6 +1,6 @@
 # Task 428 — Container Browser Verification with Dashboard Preview Retained
 
-**Status:** Queued — 2026-10-12. **Priority:** P0 agent usability. **Parent plan, not executable.**
+**Status:** In progress — 2026-10-13. **Priority:** P0 agent usability. **Parent plan, not executable.**
 **Children:** [429 tooling](429-container-playwright-tooling.md) → [430 images](430-workspace-verification-images.md) → [431 local application origin](431-local-browser-app-origin.md) → [432 agent cutover](432-agent-browser-tool-retirement.md) → [433 provider retirement](433-browser-run-retirement.md) → [435 human preview lifecycle /436–440](435-human-controlled-preview-plan.md) → [434 acceptance](434-container-browser-hosted-acceptance.md) → [418](418-versioned-agent-guidance-context.md).
 **Planning baseline:** main `279892833168c9bd394729243c9b1a83a05510d2`. Source-integrity 413–416 is complete and deployed to development; 422–423 are complete locally; 424–426 are queued and superseded by this direction. Preserve completed evidence and settle already-admitted work without interference. Re-read current main before assignment.
 
@@ -44,3 +44,11 @@ These establish a supported design direction, not proof that Chromium has alread
 429 provisions usable finite native tooling; 430 delivers images; 431 makes App authentication locally testable; 432 cuts over discovery/guidance; 433 removes the unused provider lifecycle; 436–440 separate workspace observation/preparation, add an active-only start path and connect the explicit human action;434 proves native execution, supported-host image consumption and the revised human preview lifecycle together. Then resume 418–421 against the new tool inventory. Task427 is already complete, not another pending prerequisite.
 
 Do not call this plan implemented because tasks exist, a dependency installs, stdout says screenshot saved, or a mock launches a browser. Close only on Task434's exact evidence, cleanup and documented limitations. Preserve old task histories without presenting superseded 424–426 as passes.
+
+## Local MCP cutover status — 2026-10-13
+
+Tasks429–432 are locally complete.432 removes all five MCP browser tools and
+advertises finite standard Playwright plus image reading; actual modern/legacy,
+PostgreSQL, native PNG/cleanup and fresh32/32 gate passed. No rollout or named-host
+image claim.433 is next and owns the retained REST/provider/session/observer/quota
+resources;436–440 and434 remain required before parent completion.

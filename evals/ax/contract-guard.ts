@@ -32,8 +32,10 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "Lost create response",
   "No REST creation workaround",
   "host policy remains authoritative",
-  "browser.open directly",
-  "no ensure preflight",
+  "local Playwright assertions",
+  "workspace.read_image",
+  "Await pending calls",
+  "source-recovery fences",
   "inspect unknown outcomes",
 ] as const;
 
@@ -61,11 +63,6 @@ export const FORBIDDEN_OUTPUT_SCHEMA_FIELDS = [
 ] as const;
 
 export const EXPECTED_BOUNDED_TOOLS = [
-  "browser.close",
-  "browser.inspect",
-  "browser.interact",
-  "browser.open",
-  "browser.screenshot",
   "code.definition",
   "code.diagnostics",
   "code.outline",
@@ -89,10 +86,10 @@ export const EXPECTED_BOUNDED_TOOLS = [
 
 export const MAX_INSTRUCTION_BYTES = 2048;
 export const MIN_INSTRUCTION_BYTES = 500;
-// Task 430 adds one bounded verification-image operation; no existing descriptions grew.
+// Task 432 retires five tools and fits the executable example within existing ceilings.
 export const MAX_MANIFEST_CHARACTERS = 7650;
 export const MAX_MANIFEST_TOKENS = 1920;
-export const EXPECTED_TOOL_COUNT = 34;
+export const EXPECTED_TOOL_COUNT = 29;
 
 export interface RemoteToolSummary {
   readonly name: string;
