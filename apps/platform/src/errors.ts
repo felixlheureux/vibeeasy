@@ -81,29 +81,106 @@ const DIAGNOSTIC_NUMBER_KEYS = new Set<keyof DiagnosticContext>([
 
 const DIAGNOSTIC_MAP = new WeakMap<object, DiagnosticContext>();
 
+// Node 24 uses one intrinsic lazy stack getter; workerd uses a data property.
+const NATIVE_STACK_GETTER = Object.getOwnPropertyDescriptor(
+  new Error(),
+  "stack",
+)?.get;
+function diagnosticStack(error: unknown): unknown {
+  const data = diagnosticData(error, "stack");
+  if (data !== undefined) return data;
+  if (!(error instanceof Error) || !NATIVE_STACK_GETTER) return undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(error, "stack");
+    // Default native formatting reads name/message: reject user accessors there too.
+    for (const key of ["name", "message"]) {
+      let owner: object | null = error;
+      for (let depth = 0; owner && depth < 8; depth++) {
+        const field = Object.getOwnPropertyDescriptor(owner, key);
+        if (field) {
+          if (
+            !Object.hasOwn(field, "value") ||
+            (field.value !== undefined && typeof field.value !== "string")
+          )
+            return undefined;
+          break;
+        }
+        owner = Object.getPrototypeOf(owner);
+      }
+    }
+    return descriptor?.get === NATIVE_STACK_GETTER
+      ? NATIVE_STACK_GETTER.call(error)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function diagnosticName(error: unknown): string {
+  const own = diagnosticData(error, "name");
+  if (typeof own === "string") return own;
+  // Only native Error instances have a permitted prototype name fallback.
+  try {
+    if (error instanceof Error) {
+      let owner: object | null = error;
+      for (let depth = 0; owner && depth < 8; depth++) {
+        const descriptor = Object.getOwnPropertyDescriptor(owner, "name");
+        if (descriptor)
+          return typeof descriptor.value === "string"
+            ? descriptor.value
+            : "Error";
+        owner = Object.getPrototypeOf(owner);
+      }
+      return "Error";
+    }
+  } catch {
+    /* Unknown records never grant prototype traversal. */
+  }
+  return "ThrownValue";
+}
+
+/** Read data only: SDK getters and toJSON are never diagnostic capabilities. */
+export function diagnosticData(value: unknown, key: string): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+  try {
+    return Object.getOwnPropertyDescriptor(value, key)?.value;
+  } catch {
+    return undefined;
+  }
+}
+
 export function getDiagnosticContext(
   error: unknown,
 ): DiagnosticContext | undefined {
   const seen = new Set<object>();
+  const merged: DiagnosticContext = {};
   let current = error;
+  // Nearest semantic context wins collisions; deeper provider-only fields survive.
   while (
     typeof current === "object" &&
     current !== null &&
-    !seen.has(current)
+    !seen.has(current) &&
+    seen.size < 32
   ) {
     seen.add(current);
-    try {
-      const direct =
-        current instanceof VibeEasyError && current.diagnostic
-          ? current.diagnostic
-          : DIAGNOSTIC_MAP.get(current);
-      if (direct) return direct;
-      current = "cause" in current ? current.cause : undefined;
-    } catch {
-      return undefined;
+    const direct =
+      DIAGNOSTIC_MAP.get(current) ??
+      (current instanceof VibeEasyError
+        ? diagnosticData(current, "diagnostic")
+        : undefined);
+    for (const key of DIAGNOSTIC_CONTEXT_KEYS) {
+      const value = diagnosticData(direct, key);
+      if (merged[key] !== undefined) continue;
+      if (DIAGNOSTIC_NUMBER_KEYS.has(key)) {
+        if (typeof value === "number" && Number.isFinite(value))
+          (merged as Record<string, unknown>)[key] = value;
+      } else if (typeof value === "string" && value.length <= 512) {
+        (merged as Record<string, unknown>)[key] = value;
+      }
     }
+    current = diagnosticData(current, "cause");
   }
-  return undefined;
+  return Object.keys(merged).length ? merged : undefined;
 }
 
 export function enrichError<T>(error: T, context: DiagnosticContext): T {
@@ -116,7 +193,7 @@ export function enrichError<T>(error: T, context: DiagnosticContext): T {
       if (!DIAGNOSTIC_CONTEXT_KEYS.has(key as keyof DiagnosticContext))
         continue;
       try {
-        const value = context[key as keyof DiagnosticContext];
+        const value = diagnosticData(context, key);
         if (DIAGNOSTIC_NUMBER_KEYS.has(key as keyof DiagnosticContext)) {
           if (typeof value === "number" && Number.isFinite(value))
             filtered[key] = value;
@@ -146,6 +223,14 @@ export function redactDiagnosticString(raw: string): string {
   if (typeof raw !== "string") return "";
   let redacted = raw;
 
+  redacted = redacted.replace(
+    /-----BEGIN (?:[A-Z ]* )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z ]* )?PRIVATE KEY-----|$)/g,
+    "[REDACTED_PRIVATE_KEY]",
+  );
+  redacted = redacted.replace(
+    /([?&](?:x-amz-[a-z-]+|x-goog-[a-z-]+|signature|sig|key|token|access_token)=)[^\s&#"']*/gi,
+    "$1[REDACTED]",
+  );
   // Bearer / Basic auth tokens
   redacted = redacted.replace(
     /bearer\s+[a-zA-Z0-9_.-]+/gi,
@@ -209,6 +294,259 @@ export function redactDiagnosticString(raw: string): string {
   return redacted;
 }
 
+// Private serializer safeguards, not public result limits or runtime tuning.
+export const PRIVATE_ERROR_LIMITS = {
+  depth: 8,
+  nodes: 32,
+  aggregate: 8,
+  textBytes: 16_384,
+  totalBytes: 65_536,
+  // Conservative per-node ceiling for selected keys, numeric values and markers.
+  structureBytes: 32 * 768,
+} as const;
+export const OPERATIONAL_ERROR_FIELDS = [
+  "code",
+  "status",
+  "statusCode",
+  "errno",
+  "syscall",
+  "requestId",
+  "request_id",
+  "provider_request_id",
+  "provider",
+  "provider_operation",
+  "operation",
+  "phase",
+] as const;
+
+export interface PrivateErrorNode {
+  id: number;
+  parent?: number;
+  relation?: "cause" | "aggregate";
+  index?: number;
+  type?: string;
+  message?: string;
+  stack?: string;
+  fields?: Record<string, string | number | boolean>;
+  marker?: string;
+  ref?: number;
+}
+export interface PrivateErrorEvidence {
+  version: 1;
+  nodes: PrivateErrorNode[];
+  incomplete: boolean;
+  omitted: "unselected_payload_fields";
+}
+
+/** Redact once at each output boundary, bounding input work and escaped UTF-8. */
+export function privateDiagnosticText(
+  raw: string,
+  remaining: number,
+): {
+  text: string;
+  bytes: number;
+  truncation?: string;
+} {
+  const encoder = new TextEncoder();
+  let truncation: string | undefined;
+  const inputLimit = PRIVATE_ERROR_LIMITS.textBytes;
+  let input = raw;
+  if (input.length > inputLimit) {
+    // Never emit a partially retained credential token at the input cutoff.
+    input = input.slice(0, inputLimit).replace(/\S+$/, "");
+    truncation = "text_truncated";
+  }
+  const safe = redactDiagnosticString(input);
+  const budget = Math.min(PRIVATE_ERROR_LIMITS.textBytes, remaining);
+  let low = 0,
+    high = safe.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (encoder.encode(JSON.stringify(safe.slice(0, mid))).byteLength <= budget)
+      low = mid;
+    else high = mid - 1;
+  }
+  // Avoid splitting a Unicode surrogate pair.
+  if (low > 0 && /[\uD800-\uDBFF]/.test(safe[low - 1] ?? "")) low--;
+  const result = safe.slice(0, low);
+
+  if (low < safe.length) {
+    truncation = "byte_limit";
+  }
+  return {
+    text: result,
+    bytes: encoder.encode(JSON.stringify(result)).byteLength,
+    ...(truncation ? { truncation } : {}),
+  };
+}
+
+/** One bounded data-only projection feeds native logging, flat compatibility and CLI. */
+export function projectPrivateError(error: unknown): {
+  exception: Error;
+  evidence: PrivateErrorEvidence;
+  objects: object[];
+} {
+  const nodes: PrivateErrorNode[] = [];
+  const objects: object[] = [];
+  const seen = new Map<object, number>();
+  // Reserve JSON structure/markers in advance; count escaped UTF-8, not characters.
+  let remaining =
+    PRIVATE_ERROR_LIMITS.totalBytes - PRIVATE_ERROR_LIMITS.structureBytes;
+  let incomplete = false;
+  const text = (raw: string, node: PrivateErrorNode): string => {
+    const safe = privateDiagnosticText(raw, remaining);
+    remaining -= safe.bytes;
+    if (safe.truncation) {
+      node.marker = safe.truncation;
+      incomplete = true;
+    }
+    return safe.text;
+  };
+  const visit = (
+    value: unknown,
+    depth: number,
+    edge: Pick<PrivateErrorNode, "parent" | "relation" | "index"> = {},
+  ): void => {
+    if (nodes.length >= PRIVATE_ERROR_LIMITS.nodes - 1) {
+      incomplete = true;
+      if (nodes.length < PRIVATE_ERROR_LIMITS.nodes)
+        nodes.push({ id: nodes.length, ...edge, marker: "node_limit" });
+      return;
+    }
+    const node: PrivateErrorNode = { id: nodes.length, ...edge };
+    nodes.push(node);
+    const object =
+      typeof value === "object" && value !== null ? value : undefined;
+    if (object && seen.has(object)) {
+      node.marker = "shared_or_cycle";
+      const ref = seen.get(object);
+      if (ref !== undefined) node.ref = ref;
+      incomplete = true;
+      return;
+    }
+    if (depth >= PRIVATE_ERROR_LIMITS.depth) {
+      node.marker = "depth_limit";
+      incomplete = true;
+      return;
+    }
+    if (object) {
+      seen.set(object, node.id);
+      objects.push(object);
+    }
+    const message =
+      typeof value === "string" ? value : diagnosticData(value, "message");
+    node.type = text(diagnosticName(value).slice(0, 128), node);
+    if (typeof message === "string") node.message = text(message, node);
+    else {
+      node.marker = "unsupported_message";
+      incomplete = true;
+    }
+    const stack = diagnosticStack(value);
+    if (typeof stack === "string") node.stack = text(stack, node);
+    for (const key of [
+      "name",
+      "message",
+      "stack",
+      "cause",
+      "errors",
+      ...OPERATIONAL_ERROR_FIELDS,
+    ]) {
+      try {
+        const descriptor =
+          object && Object.getOwnPropertyDescriptor(object, key);
+        if (
+          descriptor &&
+          !Object.hasOwn(descriptor, "value") &&
+          !(key === "stack" && typeof stack === "string")
+        ) {
+          node.marker = "unsupported_accessor";
+          incomplete = true;
+        }
+      } catch {
+        node.marker = "descriptor_unavailable";
+        incomplete = true;
+      }
+    }
+    const fields: NonNullable<PrivateErrorNode["fields"]> = {};
+    const attached = object
+      ? (DIAGNOSTIC_MAP.get(object) ??
+        (value instanceof VibeEasyError
+          ? diagnosticData(value, "diagnostic")
+          : undefined))
+      : undefined;
+    for (const key of OPERATIONAL_ERROR_FIELDS) {
+      // Node-local phase/provider evidence survives top-level context collisions.
+      const field = diagnosticData(value, key) ?? diagnosticData(attached, key);
+      if (typeof field === "string") fields[key] = text(field, node);
+      else if (
+        (typeof field === "number" && Number.isFinite(field)) ||
+        typeof field === "boolean"
+      )
+        fields[key] = field;
+      else if (field !== undefined) {
+        node.marker = "unsupported_field";
+        incomplete = true;
+      }
+    }
+    if (Object.keys(fields).length) node.fields = fields;
+    const cause = diagnosticData(value, "cause");
+    if (cause !== undefined && cause !== null)
+      visit(cause, depth + 1, { parent: node.id, relation: "cause" });
+    const children = diagnosticData(value, "errors");
+    if (Array.isArray(children)) {
+      const length = diagnosticData(children, "length");
+      if (typeof length === "number") {
+        for (
+          let index = 0;
+          index < Math.min(length, PRIVATE_ERROR_LIMITS.aggregate);
+          index++
+        )
+          visit(diagnosticData(children, String(index)), depth + 1, {
+            parent: node.id,
+            relation: "aggregate",
+            index,
+          });
+        if (length > PRIVATE_ERROR_LIMITS.aggregate) {
+          node.marker = "aggregate_limit";
+          incomplete = true;
+        }
+      }
+    } else if (children !== undefined) {
+      node.marker = "unsupported_aggregate";
+      incomplete = true;
+    }
+  };
+  visit(error, 0);
+  const copies = nodes.map((node) => {
+    const message = node.message ?? `[${node.marker ?? "unavailable"}]`;
+    const copy =
+      node.type === "AggregateError"
+        ? new AggregateError([], message)
+        : new Error(message);
+    copy.name = node.type ?? "Error";
+    // Plain records have no native stack; never fabricate source evidence.
+    if (node.stack !== undefined) copy.stack = node.stack;
+    else delete copy.stack;
+    return copy;
+  });
+  for (const node of nodes) {
+    const parent = node.parent === undefined ? undefined : copies[node.parent];
+    if (parent && node.relation === "cause") parent.cause = copies[node.id];
+    if (parent instanceof AggregateError && node.relation === "aggregate")
+      parent.errors.push(copies[node.id]);
+  }
+  return {
+    exception: copies[0] ?? new Error("[projection unavailable]"),
+    evidence: {
+      version: 1,
+      nodes,
+      incomplete,
+      omitted: "unselected_payload_fields",
+    },
+    objects,
+  };
+}
+
 export type SafeDetailsFor<C extends ErrorCode> =
   C extends keyof ErrorSafeDetailsMap ? ErrorSafeDetailsMap[C] : undefined;
 
@@ -259,14 +597,9 @@ export class VibeEasyError<C extends ErrorCode = ErrorCode> extends Error {
 
 export function normalizeError(error: unknown): VibeEasyError {
   if (error instanceof VibeEasyError) return error;
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    typeof (error as { code: unknown }).code === "string" &&
-    (error as { code: string }).code in errors
-  ) {
-    const code = (error as { code: ErrorCode }).code;
+  const foreignCode = diagnosticData(error, "code");
+  if (typeof foreignCode === "string" && Object.hasOwn(errors, foreignCode)) {
+    const code = foreignCode as ErrorCode;
     // Foreign coded errors retain their public semantics, while the catalog
     // decides whether their original identity belongs in the cause chain.
     return new VibeEasyError(
@@ -275,12 +608,7 @@ export function normalizeError(error: unknown): VibeEasyError {
     );
   }
   // Provider details remain internal; only a known transient condition is normalized.
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "status" in error &&
-    error.status === 429
-  )
+  if (diagnosticData(error, "status") === 429)
     return new VibeEasyError("provider.rate_limited", { cause: error });
   return new VibeEasyError("internal.unexpected", { cause: error });
 }

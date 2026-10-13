@@ -4,10 +4,10 @@ This file is the current execution index. Take **one executable task at a time**
 
 ## Immediate P0 — Actionable errors and diagnostic fidelity (2026-10-13)
 
-**Newest human direction — overrides older next-task pointers below:** Stop losing failure causes through generic wrappers, blanket Sentry message replacement and silent observation fallbacks. Follow [441](441-actionable-error-diagnostics-plan.md) and the corrected error contract in AGENTS.md. **Next executable:442.** Preserve already-admitted434 work/cleanup; do not resize completed429–433/436–440 or reopen111–113/411.
+**Newest human direction — overrides older next-task pointers below:** Stop losing failure causes through generic wrappers, blanket Sentry message replacement and silent observation fallbacks. Follow [441](441-actionable-error-diagnostics-plan.md) and the corrected error contract in AGENTS.md. **Next executable:443.** Preserve already-admitted434 work/cleanup; do not resize completed429–433/436–440 or reopen111–113/411.
 
 0. [ ] [441-actionable-error-diagnostics-plan.md](441-actionable-error-diagnostics-plan.md) — **Parent plan, not executable.** Source findings, targeted-redaction policy, causal evidence and integrated operator/agent outcome.
-1. [ ] [442-preserve-private-error-evidence.md](442-preserve-private-error-evidence.md) — Full bounded cause/aggregate/provider evidence in current capture and diagnose; preserve same-type root causes and independent sink attempts.
+1. [x] [442-preserve-private-error-evidence.md](442-preserve-private-error-evidence.md) — **Complete locally 2026-10-13.** One bounded private cause/aggregate/provider graph, independent sinks and truthful diagnose JSON/text with legacy compatibility. Focused 42/42 + 44/44; fresh gate 32/32, zero cached; debug cleanup verified. No rollout; 448 owns hosted retention. **Next executable: 443.**
 2. [ ] [443-native-error-propagation.md](443-native-error-propagation.md) — Native supervisor/startup/RPC origin evidence; no discarded stderr reason, empty log-error success or primary-error masking by cleanup.
 3. [ ] [444-actionable-server-sentry-events.md](444-actionable-server-sentry-events.md) — Meaningful redacted Auth/Platform messages/causes and actionable operational reporting, retaining symbolication and actual secret exclusions.
 4. [ ] [445-actionable-rest-mcp-errors.md](445-actionable-rest-mcp-errors.md) — Canonical actionable sanitized tool causes/phases and correlation, preserving unknown/retry semantics and real SDK/content-only behavior.

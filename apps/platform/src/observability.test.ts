@@ -1,13 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildDiagnosticReport } from "../../../scripts/diagnose/model.js";
 import {
+  renderJsonReport,
+  renderPlainReport,
+} from "../../../scripts/diagnose/render.js";
+import {
   enrichError,
   mcpToolError,
   normalizeError,
+  PRIVATE_ERROR_LIMITS,
+  projectPrivateError,
   restError,
   VibeEasyError,
 } from "./errors.js";
-import { requestTelemetry } from "./observability.js";
+import { requestTelemetry, Telemetry } from "./observability.js";
 
 function sink() {
   return { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -639,5 +645,384 @@ describe("platform observability", () => {
     expect(JSON.stringify(output.error.mock.calls)).not.toContain(
       "private-value",
     );
+  });
+});
+
+describe("Task 442 private evidence", () => {
+  function report(error: unknown) {
+    const output = sink();
+    const telemetry = requestTelemetry(
+      undefined,
+      "req_442",
+      "op_442",
+      output,
+    ).child({ project_id: "prj_trusted" });
+    const id = telemetry.capture(error);
+    const record =
+      output.error.mock.calls[0]?.[0] ?? output.warn.mock.calls[0]?.[0];
+    const parsed = buildDiagnosticReport(
+      { kind: "error_id", value: id ?? "missing" },
+      [JSON.parse(JSON.stringify(record))],
+    );
+    return {
+      record,
+      parsed,
+      text: renderPlainReport(parsed),
+      json: renderJsonReport(parsed),
+    };
+  }
+
+  it("442-A/H retains all four same-type causes through the actual emitted record and both renderers", () => {
+    const root = enrichError(new Error("socket refused at provider"), {
+      provider: "neon",
+      provider_request_id: "provider_442",
+      phase: "connect",
+    });
+    const third = new Error("query failed", { cause: root });
+    const second = new Error("restore failed", { cause: third });
+    const outer = enrichError(
+      new Error("workspace failed", { cause: second }),
+      { phase: "workspace.restore", project_id: "prj_nested" },
+    );
+    const before = [outer, second, third, root].map((e) => ({
+      message: e.message,
+      cause: e.cause,
+      stack: e.stack,
+    }));
+    const { record, parsed, text, json } = report(outer);
+    expect(record).toMatchObject({
+      phase: "workspace.restore",
+      provider: "neon",
+      provider_request_id: "provider_442",
+      project_id: "prj_trusted",
+      "exception.root_cause_message": "socket refused at provider",
+    });
+    expect(
+      record["exception.evidence"].nodes.map(
+        (n: { message: string }) => n.message,
+      ),
+    ).toEqual(before.map((e) => e.message));
+    expect(parsed.report?.error?.exception_evidence?.incomplete).toBe(false);
+    expect(
+      parsed.report?.error?.exception_evidence?.nodes[0]?.fields?.phase,
+    ).toBe("workspace.restore");
+    expect(
+      parsed.report?.error?.exception_evidence?.nodes[3]?.fields,
+    ).toMatchObject({
+      phase: "connect",
+      provider: "neon",
+      provider_request_id: "provider_442",
+    });
+    for (const { message } of before) {
+      expect(text).toContain(message);
+      expect(json).toContain(message);
+    }
+    expect(text).toContain(
+      "Cause #3 (parent #2): Error: socket refused at provider",
+    );
+    expect(
+      [outer, second, third, root].map((e) => ({
+        message: e.message,
+        cause: e.cause,
+        stack: e.stack,
+      })),
+    ).toEqual(before);
+  });
+
+  it("442-B retains aggregate edges, cause, distinct same-type children and shared/cyclic markers", () => {
+    const child = new Error("first aggregate failure");
+    const other = new Error("second aggregate failure");
+    const aggregate = new AggregateError(
+      [child, other, child],
+      "parallel work failed",
+      { cause: new Error("admission cause") },
+    );
+    other.cause = aggregate;
+    const { record, text, json } = report(aggregate);
+    const nodes = record["exception.evidence"].nodes;
+    expect(nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          parent: 0,
+          relation: "cause",
+          message: "admission cause",
+        }),
+        expect.objectContaining({
+          parent: 0,
+          relation: "aggregate",
+          index: 0,
+          message: "first aggregate failure",
+        }),
+        expect.objectContaining({
+          parent: 0,
+          relation: "aggregate",
+          index: 1,
+          message: "second aggregate failure",
+        }),
+        expect.objectContaining({
+          parent: 0,
+          relation: "aggregate",
+          index: 2,
+          marker: "shared_or_cycle",
+          ref: 2,
+        }),
+      ]),
+    );
+    expect(record["exception.root_cause_message"]).toBeUndefined();
+    for (const output of [text, json]) {
+      expect(output).toContain("admission cause");
+      expect(output).toContain("second aggregate failure");
+      expect(output).toContain("shared_or_cycle");
+    }
+    expect(text).toContain("Incomplete exception evidence");
+  });
+
+  it("442-C does not invoke provider getters/toJSON or dump payloads; preserves primitive operational fields", () => {
+    const getter = vi.fn(() => {
+      throw new Error("getter executed");
+    });
+    const provider = {
+      name: "ProviderFailure",
+      message: "socket permission denied",
+      code: "EACCES",
+      status: 503,
+      errno: -13,
+      syscall: "connect",
+      requestId: "provider_442",
+      response: { body: "opaque-private-body" },
+      toJSON: getter,
+    };
+    Object.defineProperty(provider, "stack", { get: getter });
+    Object.defineProperty(provider, "cause", { get: getter });
+    const { record, text, json } = report(provider);
+    expect(getter).not.toHaveBeenCalled();
+    expect(record["exception.evidence"].nodes[0]).toMatchObject({
+      message: "socket permission denied",
+      fields: {
+        code: "EACCES",
+        status: 503,
+        errno: -13,
+        syscall: "connect",
+        requestId: "provider_442",
+      },
+    });
+    expect(record.exception.stack).toBeUndefined();
+    expect(record["exception.evidence"].nodes[0].marker).toBe(
+      "unsupported_accessor",
+    );
+    for (const error of [
+      new ReferenceError("missing binding"),
+      new EvalError("evaluation failed"),
+      new URIError("invalid encoding"),
+    ]) {
+      expect(projectPrivateError(error).evidence.nodes[0]?.type).toBe(
+        error.name,
+      );
+    }
+    const native = new Error("original native failure");
+    Object.defineProperty(native, "message", { get: getter });
+    expect(projectPrivateError(native).evidence.incomplete).toBe(true);
+    expect(getter).not.toHaveBeenCalled();
+    for (const out of [text, json, JSON.stringify(record)]) {
+      expect(out).toContain("EACCES");
+      expect(out).not.toContain("opaque-private-body");
+    }
+  });
+
+  it("442-D bounds depth, aggregate fanout, nodes, Unicode and escaped total bytes with explicit markers", () => {
+    let deep: Error = new Error("deepest unretained");
+    for (let i = 0; i < 100; i++)
+      deep = new Error(`wrapper ${i}`, { cause: deep });
+    const depth = projectPrivateError(deep).evidence;
+    expect(depth.nodes).toHaveLength(PRIVATE_ERROR_LIMITS.depth + 1);
+    expect(depth.nodes.at(-1)?.marker).toBe("depth_limit");
+    const huge = new Error(
+      `Useful provider reason ${"😀\u0000 ".repeat(100_000)}`,
+    );
+    const raw = new AggregateError(
+      Array.from(
+        { length: 1000 },
+        () => new AggregateError([huge, deep, new Error("branch")], "nested"),
+      ),
+      "fanout",
+    );
+    const evidence = projectPrivateError(raw).evidence;
+    expect(evidence.incomplete).toBe(true);
+    expect(evidence.nodes.length).toBeLessThanOrEqual(
+      PRIVATE_ERROR_LIMITS.nodes,
+    );
+    expect(evidence.nodes[0]?.marker).toBe("aggregate_limit");
+    expect(evidence.nodes.some((n) => n.marker === "node_limit")).toBe(true);
+    expect(
+      new TextEncoder().encode(JSON.stringify(evidence)).byteLength,
+    ).toBeLessThanOrEqual(PRIVATE_ERROR_LIMITS.totalBytes);
+    for (const node of evidence.nodes)
+      for (const value of [node.message, node.stack])
+        if (value)
+          expect(
+            new TextEncoder().encode(JSON.stringify(value)).byteLength,
+          ).toBeLessThanOrEqual(PRIVATE_ERROR_LIMITS.textBytes);
+    expect(JSON.stringify(evidence)).toContain("Useful provider reason");
+    const fields = Object.fromEntries(
+      [
+        "code",
+        "status",
+        "statusCode",
+        "errno",
+        "syscall",
+        "requestId",
+        "request_id",
+        "provider_request_id",
+        "operation",
+        "phase",
+      ].map((key) => [key, "a ".repeat(20_000)]),
+    );
+    const dense = (depth: number): Error =>
+      Object.assign(
+        new AggregateError(
+          depth ? Array.from({ length: 8 }, () => dense(depth - 1)) : [],
+          `useful reason ${"x ".repeat(20_000)}`,
+        ),
+        fields,
+      );
+    const denseEvidence = projectPrivateError(dense(2)).evidence;
+    expect(denseEvidence.nodes).toHaveLength(PRIVATE_ERROR_LIMITS.nodes);
+    expect(
+      new TextEncoder().encode(JSON.stringify(denseEvidence)).byteLength,
+    ).toBeLessThanOrEqual(PRIVATE_ERROR_LIMITS.totalBytes);
+    const malformed = projectPrivateError({
+      message: { opaque: "private" },
+      status: Infinity,
+      code: {},
+      errors: {},
+    }).evidence;
+    expect(malformed.incomplete).toBe(true);
+    expect(JSON.stringify(malformed)).not.toContain("private");
+  });
+
+  it("442-E redacts credentials in all sinks and CLI outputs while retaining reason/code/phase", () => {
+    const canaries = [
+      "bearer_canary",
+      "YmFzaWNfY2FuYXJ5",
+      "assignment_canary",
+      "signed_canary",
+      "private_key_canary",
+    ];
+    const error = enrichError(
+      Object.assign(
+        new Error(
+          `disk unavailable; Bearer ${canaries[0]}; Basic ${canaries[1]}; token=${canaries[2]}; https://provider.test/path?X-Amz-Signature=${canaries[3]}&part=1; -----BEGIN PRIVATE KEY-----\n${canaries[4]}\n-----END PRIVATE KEY-----`,
+        ),
+        { code: "EIO" },
+      ),
+      { phase: "restore", provider_request_id: "token=context_canary" },
+    );
+    const { record, text, json } = report(error);
+    for (const out of [JSON.stringify(record), text, json]) {
+      for (const canary of [...canaries, "context_canary"])
+        expect(out).not.toContain(canary);
+      expect(out).toContain("disk unavailable");
+      expect(out).toContain("EIO");
+      expect(out).toContain("restore");
+    }
+  });
+
+  it("442-F tries sinks independently and contains synchronous and async failure without replacing the product error", async () => {
+    const original = new Error("original operation failure");
+    const output = sink();
+    output.error.mockImplementation(() => {
+      throw new Error("console failed");
+    });
+    const defect = vi.fn();
+    const base = {
+      service: "platform",
+      environment: "test",
+      release: "test",
+      trace_id: "trace_442",
+    };
+    const telemetry = new Telemetry(base, {}, output, undefined, defect);
+    expect(telemetry.capture(original)).toBeUndefined();
+    expect(defect).toHaveBeenCalledWith(
+      expect.objectContaining({ message: original.message }),
+      expect.objectContaining({ diagnostic_console: "sink_failed" }),
+    );
+    output.error.mockImplementation(() => {});
+    defect.mockImplementation(() => {
+      throw new Error("sentry failed");
+    });
+    expect(telemetry.capture(original)).toBeDefined();
+    expect(output.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "telemetry.delivery_failed",
+        status: "sink_failed",
+      }),
+    );
+    output.error.mockImplementation(() => {
+      throw new Error("console failed");
+    });
+    output.warn.mockImplementation(() => {
+      throw new Error("fallback failed");
+    });
+    expect(
+      new Telemetry(base, {}, output, undefined, defect).capture(original),
+    ).toBeUndefined();
+    expect(original.message).toBe("original operation failure");
+    await expect(
+      new Telemetry(base, {}, output, undefined, defect).span(
+        "workspace.ensure",
+        () => Promise.reject(original),
+      ),
+    ).rejects.toBe(original);
+    output.log.mockImplementation(() => {
+      throw new Error("info failed");
+    });
+    await expect(
+      new Telemetry(base, {}, output, undefined, defect).span(
+        "workspace.ensure",
+        async () => "original result",
+      ),
+    ).resolves.toBe("original result");
+    const asyncOutput = sink();
+    const asyncDefect = vi.fn(() =>
+      Promise.reject(new Error("async sink failed")),
+    );
+    expect(
+      new Telemetry(base, {}, asyncOutput, undefined, asyncDefect).capture(
+        original,
+      ),
+    ).toBeDefined();
+    await Promise.resolve();
+    expect(asyncOutput.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("442-G shares occurrence identity through deep wrappers, isolates requests and ignores forged IDs", () => {
+    const output = sink();
+    const first = requestTelemetry(undefined, "req_first", "op_first", output);
+    const root = Object.assign(new Error("same message"), {
+      error_id: "forged",
+    });
+    const id = first.capture(root);
+    expect(
+      first
+        .child({ project_id: "prj_one" })
+        .capture(
+          new Error("outer", { cause: new Error("middle", { cause: root }) }),
+        ),
+    ).toBe(id);
+    const second = requestTelemetry(
+      undefined,
+      "req_second",
+      "op_second",
+      output,
+    );
+    expect(second.capture(root)).not.toBe(id);
+    expect(
+      first.capture(Object.assign(new Error("same message"), { error_id: id })),
+    ).not.toBe(id);
+    expect(output.error).toHaveBeenCalledTimes(3);
+    expect(output.error.mock.calls[1]?.[0]).toMatchObject({
+      request_id: "req_second",
+      operation_id: "op_second",
+    });
   });
 });

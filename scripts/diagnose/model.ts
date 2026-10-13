@@ -1,3 +1,13 @@
+import {
+  diagnosticData,
+  OPERATIONAL_ERROR_FIELDS,
+  PRIVATE_ERROR_LIMITS,
+  type PrivateErrorEvidence,
+  type PrivateErrorNode,
+  privateDiagnosticText,
+  projectPrivateError,
+  redactDiagnosticString,
+} from "../../apps/platform/src/errors.js";
 import type {
   DiagnosticErrorSummary,
   DiagnosticEvent,
@@ -11,69 +21,101 @@ const DEFAULT_MAX_EVENTS = 100;
 const MAX_MESSAGE_LENGTH = 512;
 const MAX_STACK_LENGTH = 4096;
 
-/**
- * Redact sensitive tokens, authorization credentials, and obvious secrets.
- */
-export function redactDiagnosticString(raw: string): string {
-  if (typeof raw !== "string") return "";
-  let redacted = raw;
-
-  // Bearer / Basic auth tokens
-  redacted = redacted.replace(
-    /bearer\s+[a-zA-Z0-9_.-]+/gi,
-    "Bearer [REDACTED]",
-  );
-  redacted = redacted.replace(/basic\s+[a-zA-Z0-9+/=]+/gi, "Basic [REDACTED]");
-
-  // JWTs
-  redacted = redacted.replace(
-    /\beyJ[a-zA-Z0-9_-]+\.eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\b/g,
-    "[REDACTED_JWT]",
-  );
-
-  // GitHub tokens
-  redacted = redacted.replace(
-    /\b(?:gh[pousr]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9]{20,})\b/g,
-    "[REDACTED_TOKEN]",
-  );
-
-  // URL credentials: http://user:password@host
-  redacted = redacted.replace(
-    /([a-zA-Z]+:\/\/[^/:]+:)[^@/]+(@)/g,
-    "$1[REDACTED]$2",
-  );
-
-  // Password / token / secret / credential assignments
-  redacted = redacted.replace(
-    /(?:password|secret|token|api_key|apikey|private_key|client_secret|access_token|refresh_token|auth_token)\s*[:=]\s*['"]?[^\s,'"]+['"]?/gi,
-    (match) => {
-      const parts = match.split(/[:=]/);
-      return `${parts[0]}=[REDACTED]`;
-    },
-  );
-
-  // Cookie headers / sessions
-  redacted = redacted.replace(
-    /(?:cookie|session)\s*[:=]\s*['"]?[^\s,;'"]+['"]?/gi,
-    (match) => {
-      const parts = match.split(/[:=]/);
-      return `${parts[0]}=[REDACTED]`;
-    },
-  );
-
-  // Authorization headers
-  redacted = redacted.replace(
-    /authorization\s*:\s*[^\r\n,;]+/gi,
-    "Authorization: [REDACTED]",
-  );
-
-  return redacted;
-}
+export { redactDiagnosticString } from "../../apps/platform/src/errors.js";
 
 function safeBoundedString(str: string, maxLength: number): string {
-  const redacted = redactDiagnosticString(str.trim());
+  const input =
+    str.length > maxLength
+      ? `${str.slice(0, maxLength).replace(/\S+$/, "")}... [truncated]`
+      : str;
+  const redacted = redactDiagnosticString(input);
   if (redacted.length <= maxLength) return redacted;
   return `${redacted.slice(0, maxLength - 16)}... [truncated]`;
+}
+
+/** Treat retrieved projections as untrusted, including old or malformed records. */
+function parseEvidence(raw: unknown): PrivateErrorEvidence | undefined {
+  if (diagnosticData(raw, "version") !== 1) return undefined;
+  const input = diagnosticData(raw, "nodes");
+  if (!Array.isArray(input)) return undefined;
+  let remaining =
+    PRIVATE_ERROR_LIMITS.totalBytes - PRIVATE_ERROR_LIMITS.structureBytes;
+  let incomplete =
+    diagnosticData(raw, "incomplete") !== false ||
+    input.length > PRIVATE_ERROR_LIMITS.nodes;
+  const text = (value: unknown): string | undefined => {
+    if (typeof value !== "string") return undefined;
+    const safe = privateDiagnosticText(value, remaining);
+    remaining -= safe.bytes;
+    if (safe.truncation) incomplete = true;
+    return safe.text;
+  };
+  const nodes: PrivateErrorNode[] = [];
+  for (
+    let index = 0;
+    index < Math.min(input.length, PRIVATE_ERROR_LIMITS.nodes);
+    index++
+  ) {
+    const entry = diagnosticData(input, String(index));
+    if (diagnosticData(entry, "id") !== index) {
+      incomplete = true;
+      break;
+    }
+    const node: PrivateErrorNode = { id: index };
+    const parent = diagnosticData(entry, "parent");
+    const relation = diagnosticData(entry, "relation");
+    if (
+      typeof parent === "number" &&
+      Number.isInteger(parent) &&
+      parent >= 0 &&
+      parent < index &&
+      (relation === "cause" || relation === "aggregate")
+    ) {
+      node.parent = parent;
+      node.relation = relation;
+    } else if (index > 0) {
+      incomplete = true;
+      break;
+    }
+    const childIndex = diagnosticData(entry, "index");
+    if (
+      typeof childIndex === "number" &&
+      Number.isInteger(childIndex) &&
+      childIndex >= 0 &&
+      childIndex < PRIVATE_ERROR_LIMITS.aggregate
+    )
+      node.index = childIndex;
+    const ref = diagnosticData(entry, "ref");
+    if (
+      typeof ref === "number" &&
+      Number.isInteger(ref) &&
+      ref >= 0 &&
+      ref < index
+    )
+      node.ref = ref;
+    for (const key of ["type", "message", "stack", "marker"] as const) {
+      const value = text(diagnosticData(entry, key));
+      if (value !== undefined) node[key] = value;
+    }
+    if (node.marker) incomplete = true;
+    const fields = diagnosticData(entry, "fields");
+    const selected: NonNullable<PrivateErrorNode["fields"]> = {};
+    for (const key of OPERATIONAL_ERROR_FIELDS) {
+      const value = diagnosticData(fields, key);
+      if (typeof value === "string")
+        selected[key] = text(value) ?? "[unsupported]";
+      else if (
+        typeof value === "boolean" ||
+        (typeof value === "number" && Number.isFinite(value))
+      )
+        selected[key] = value;
+    }
+    if (Object.keys(selected).length) node.fields = selected;
+    nodes.push(node);
+  }
+  return nodes.length
+    ? { version: 1, nodes, incomplete, omitted: "unselected_payload_fields" }
+    : undefined;
 }
 
 /**
@@ -264,12 +306,30 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
       ? r.exit_code
       : undefined;
 
+  let exception_evidence = parseEvidence(
+    r["exception.evidence"] ?? r.exception_evidence,
+  );
+  if (
+    !exception_evidence &&
+    typeof diagnosticData(r.exception, "message") === "string"
+  ) {
+    exception_evidence = projectPrivateError(r.exception).evidence;
+    // A retained nested copy cannot prove that earlier capture retained everything.
+    exception_evidence.incomplete = true;
+  }
+
   // Safe exception fields
   const exception_type = safeStr(
-    r["exception.type"] ?? r.exception_type ?? r.exceptionType,
+    r["exception.type"] ??
+      r.exception_type ??
+      r.exceptionType ??
+      exception_evidence?.nodes[0]?.type,
   );
   const exception_message = safeRedacted(
-    r["exception.message"] ?? r.exception_message ?? r.exceptionMessage,
+    r["exception.message"] ??
+      r.exception_message ??
+      r.exceptionMessage ??
+      exception_evidence?.nodes[0]?.message,
     MAX_MESSAGE_LENGTH,
   );
   const exception_stacktrace = safeRedacted(
@@ -324,6 +384,7 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
     phase,
     exit_code,
     executable,
+    exception_evidence,
     exception_type,
     exception_message,
     exception_stacktrace,
@@ -418,6 +479,7 @@ export function buildDiagnosticReport(
       remaining_ms: targetErrorItem.event.remaining_ms,
       phase_duration_ms: targetErrorItem.event.phase_duration_ms,
       attempt: targetErrorItem.event.attempt,
+      exception_evidence: targetErrorItem.event.exception_evidence,
       exception_type: targetErrorItem.event.exception_type,
       exception_message: targetErrorItem.event.exception_message,
       exception_stacktrace: targetErrorItem.event.exception_stacktrace,
@@ -469,6 +531,7 @@ export function buildDiagnosticReport(
               remaining_ms: item.event.remaining_ms,
               phase_duration_ms: item.event.phase_duration_ms,
               attempt: item.event.attempt,
+              exception_evidence: item.event.exception_evidence,
               exception_type: item.event.exception_type,
               exception_message: item.event.exception_message,
               exception_stacktrace: item.event.exception_stacktrace,

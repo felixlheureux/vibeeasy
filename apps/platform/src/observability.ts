@@ -1,8 +1,10 @@
 import { newId } from "@vibeeasy/contracts";
 import { z } from "zod";
 import {
+  diagnosticData,
   getDiagnosticContext,
   normalizeError,
+  projectPrivateError,
   redactDiagnosticString,
   VibeEasyError,
 } from "./errors.js";
@@ -230,49 +232,7 @@ const consoleSink: TelemetrySink = {
       : console.error(value),
 };
 
-// Local log-size safeguards, not public result limits or operator knobs.
-const MAX_PRIVATE_CAUSE_DEPTH = 8;
-const MAX_PRIVATE_EXCEPTION_TEXT = 16_384;
 const MAX_PRIVATE_CONTEXT_VALUE = 512;
-
-function privateException(
-  error: unknown,
-  seen = new Set<unknown>(),
-  depth = 0,
-): Error {
-  if (seen.has(error) || depth >= MAX_PRIVATE_CAUSE_DEPTH)
-    return new Error("[cause chain truncated]");
-  seen.add(error);
-  let message = "Unknown thrown value";
-  let name = "Error";
-  let stack: string | undefined;
-  let cause: unknown;
-  try {
-    if (error instanceof Error) {
-      message = error.message;
-      name = error.name;
-      stack = error.stack;
-      cause = error.cause;
-    } else if (typeof error === "string") {
-      message = error;
-    }
-  } catch {
-    // A hostile getter cannot prevent capture of the remaining evidence.
-  }
-  const safeCause =
-    cause == null ? undefined : privateException(cause, seen, depth + 1);
-  const copy = new Error(
-    redactDiagnosticString(message).slice(0, MAX_PRIVATE_EXCEPTION_TEXT),
-    safeCause ? { cause: safeCause } : undefined,
-  );
-  copy.name = redactDiagnosticString(name).slice(0, 128);
-  if (stack)
-    copy.stack = redactDiagnosticString(stack).slice(
-      0,
-      MAX_PRIVATE_EXCEPTION_TEXT,
-    );
-  return copy;
-}
 
 function diagnosticFields(
   values: Record<string, unknown> | undefined,
@@ -299,7 +259,7 @@ function diagnosticFields(
     )
       continue;
     try {
-      const value = values[key];
+      const value = diagnosticData(values, key);
       if (typeof value === "string")
         safe[key] = redactDiagnosticString(value).slice(
           0,
@@ -357,7 +317,7 @@ export class Telemetry {
     private readonly captureDefect?: (
       exception: Error,
       fields: Record<string, unknown>,
-    ) => void,
+    ) => void | Promise<void>,
   ) {
     this.captured = captured ?? new WeakMap();
   }
@@ -499,68 +459,76 @@ export class Telemetry {
     const start = Date.now();
     try {
       const result = await action();
-      this.info(event, {
-        duration_ms: Date.now() - start,
-        outcome: "succeeded",
-      } as EventPayload<typeof event>);
+      this.emitStatus(
+        "info",
+        event,
+        {
+          duration_ms: Date.now() - start,
+          outcome: "succeeded",
+        },
+        false,
+      );
       return result;
     } catch (error) {
-      this.warn(event, {
-        duration_ms: Date.now() - start,
-        outcome: "failed",
-        error_code: normalizeError(error).code,
-      } as EventPayload<typeof event>);
+      this.emitStatus(
+        "warn",
+        event,
+        {
+          duration_ms: Date.now() - start,
+          outcome: "failed",
+          error_code: normalizeError(error).code,
+        },
+        false,
+      );
       throw error;
     }
   }
 
   /** Call only at the response/protocol boundary. Nested layers enrich, then rethrow. */
   capture(error: unknown): string | undefined {
-    const key = typeof error === "object" && error !== null ? error : null;
-    let previous = key && this.captured.get(key);
-    let cause: object | undefined;
     try {
-      if (
-        key &&
-        "cause" in key &&
-        typeof key.cause === "object" &&
-        key.cause !== null
-      ) {
-        cause = key.cause;
-        previous ??= this.captured.get(cause);
-      }
-    } catch {
-      // Hostile error getters cannot prevent diagnostic capture.
-    }
-    if (previous) return previous;
-
-    try {
-      const exception = privateException(error);
+      const { exception, evidence, objects } = projectPrivateError(error);
+      const previous = objects
+        .map((object) => this.captured.get(object))
+        .find(Boolean);
+      if (previous) return previous;
       const normalized = normalizeError(error);
-      // Pure domain outcomes have no infrastructure exception to capture.
-      const underlying = error instanceof VibeEasyError ? error.cause : error;
       if (
         error instanceof VibeEasyError &&
-        underlying == null &&
+        diagnosticData(error, "cause") == null &&
         normalized.definition.reporting === "expected"
       )
         return undefined;
-
       const errorId = crypto.randomUUID();
-      const firstCause =
-        exception.cause instanceof Error ? exception.cause : undefined;
-      const rootCause =
-        firstCause?.cause instanceof Error ? firstCause.cause : undefined;
-      const level: "warn" | "error" =
+      const firstCause = evidence.nodes.find(
+        (node) => node.parent === 0 && node.relation === "cause",
+      );
+      // Aggregates have branches, not a single arbitrary root.
+      let deepest = evidence.nodes[0];
+      while (deepest) {
+        const child = evidence.nodes.find(
+          (node) => node.parent === deepest?.id && node.relation === "cause",
+        );
+        if (!child) break;
+        deepest = child;
+      }
+      const root =
+        !evidence.incomplete &&
+        !evidence.nodes.some((node) => node.relation === "aggregate") &&
+        deepest?.id !== 0
+          ? deepest
+          : undefined;
+      const level =
         normalized.definition.reporting === "reportable" ? "error" : "warn";
       const payload = {
         level,
         event: "platform.error",
         ...this.base,
-        ...diagnosticFields(this.context),
         ...diagnosticFields(
           getDiagnosticContext(error) as Record<string, unknown> | undefined,
         ),
+        // Trusted current request identity wins nested diagnostic collisions.
+        ...diagnosticFields(this.context),
         error_id: errorId,
         error_code: normalized.code,
         "exception.type": exception.name,
@@ -568,34 +536,66 @@ export class Telemetry {
         ...(exception.stack ? { "exception.stacktrace": exception.stack } : {}),
         ...(firstCause
           ? {
-              "exception.cause_type": firstCause.name,
+              "exception.cause_type": firstCause.type,
               "exception.cause_message": firstCause.message,
             }
           : {}),
-        ...(rootCause
+        ...(root
           ? {
-              "exception.root_cause_type": rootCause.name,
-              "exception.root_cause_message": rootCause.message,
+              "exception.root_cause_type": root.type,
+              "exception.root_cause_message": root.message,
             }
           : {}),
+        "exception.evidence": evidence,
         exception,
       };
-      this.sink[level](payload);
-
-      if (key) this.captured.set(key, errorId);
-      if (cause) this.captured.set(cause, errorId);
-      if (normalized !== key) this.captured.set(normalized, errorId);
-      if (level === "error") {
+      let emitted = false;
+      let consoleFailed = false;
+      try {
+        this.sink[level](payload);
+        emitted = true;
+      } catch {
+        consoleFailed = true;
+      }
+      let defectFailed = false;
+      if (level === "error" && this.captureDefect) {
         try {
-          this.captureDefect?.(exception, payload);
+          const result = this.captureDefect(exception, {
+            ...payload,
+            ...(consoleFailed ? { diagnostic_console: "sink_failed" } : {}),
+          });
+          // Async rejection is contained as well; queuing is not delivery evidence.
+          if (result && typeof result.then === "function")
+            void result.catch(() =>
+              this.deliveryFailure(errorId, "defect_sink"),
+            );
         } catch {
-          /* Diagnostic failure never changes the response. */
+          defectFailed = true;
         }
       }
+      if (consoleFailed) this.deliveryFailure(errorId, "console_sink");
+      if (defectFailed) this.deliveryFailure(errorId, "defect_sink");
+      if (!emitted) return undefined;
+      for (const object of objects) this.captured.set(object, errorId);
+      this.captured.set(normalized, errorId);
       return errorId;
     } catch {
-      // Telemetry failure never replaces the product error or creates a dangling ID.
+      // Projection/delivery never replaces the product error.
       return undefined;
+    }
+  }
+
+  private deliveryFailure(errorId: string, sink: string): void {
+    try {
+      this.sink.warn({
+        event: "telemetry.delivery_failed",
+        ...this.base,
+        error_id: errorId,
+        sink,
+        status: "sink_failed",
+      });
+    } catch {
+      /* Bounded single fallback, never recursively capture. */
     }
   }
 }

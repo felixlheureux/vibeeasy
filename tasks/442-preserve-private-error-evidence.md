@@ -1,6 +1,6 @@
 # Task 442 — Preserve Full Bounded Private Error Evidence
 
-**Status:** Queued — 2026-10-13. **Priority:** P0. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **Next:** [443](443-native-error-propagation.md).
+**Status:** Complete locally — 2026-10-13. Fresh repository gate32/32, zero cached; hosted retrieval remains448. **Priority:** P0. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **Next:** [443](443-native-error-propagation.md).
 
 ## Task-size gate / goal
 
@@ -80,14 +80,145 @@ Confirm selectors still discover tests after any necessary refactor. Do not bypa
 
 ## Acceptance criteria
 
-- [ ] Original thrown objects and all retained cause/aggregate evidence survive with bounded explicit truncation. **Proof: 442-A/B/D.**
-- [ ] Operational context and provider codes/statuses remain useful; secrets and payload dumps are excluded. **Proof: 442-A/C/E.**
-- [ ] Same-type/deep causes display correctly in actual diagnose JSON/text, including old log compatibility. **Proof: 442-A/B/H.**
-- [ ] Console failure does not suppress an independent capture attempt or change the product result. **Proof: 442-F.**
-- [ ] Capture identity and delivery status remain honest across wrappers, retries and concurrent requests. **Proof: 442-F/G.**
-- [ ] Focused positive/negative proof, fresh deterministic gate and implemented docs pass. **Proof: 442-A–H.**
+- [x] Original thrown objects and all retained cause/aggregate evidence survive with bounded explicit truncation. **Proof: 442-A/B/D.**
+- [x] Operational context and provider codes/statuses remain useful; secrets and payload dumps are excluded. **Proof: 442-A/C/E.**
+- [x] Same-type/deep causes display correctly in actual diagnose JSON/text, including old log compatibility. **Proof: 442-A/B/H.**
+- [x] Console failure does not suppress an independent capture attempt or change the product result. **Proof: 442-F.**
+- [x] Capture identity and delivery status remain honest across wrappers, retries and concurrent requests. **Proof: 442-F/G.**
+- [x] Focused positive/negative proof, fresh deterministic gate and implemented docs pass. **Proof: 442-A–H.**
 
 ## Stop / completion
 
 Stop at private capture/CLI fidelity. No native RPC protocol, Sentry policy or public DTO expansion. Use TEMPLATE completion report, including exact retained/dropped fields, config owner, sink failure evidence, tests, hosted gaps and debug residues.
 
+
+
+## Implementation evidence — 2026-10-13
+
+Implemented: the current `errors.ts → Telemetry.capture → console → diagnose` path
+now retains one versioned `exception.evidence` graph and derives native Error copies
+and legacy flat fields from it. `projectPrivateError`, `privateDiagnosticText`,
+`PRIVATE_ERROR_LIMITS`, `OPERATIONAL_ERROR_FIELDS`, `PrivateErrorEvidence` and
+`diagnosticData` are the existing-boundary exports available to443–447. No new
+logger, package, sink, protocol or public DTO was introduced.
+
+Engineering evidence:
+- Authority: the original thrown object; capture copies selected evidence without
+  changing its message, cause, stack or aggregate members. Node IDs and explicit
+  parent/relation/index edges preserve branch order. Repeated object references
+  terminate with `shared_or_cycle` plus the earlier node reference.
+- Context: merge nearest attached semantic context first; fill absent fields from
+  deeper causes. Current trusted Telemetry request/Project identity wins over the
+  merged attached context. Each node also retains its own selected phase/provider
+  evidence, so an outer `workspace.restore` phase does not erase inner `connect`.
+- Bounds: `errors.ts` owns depth8, nodes32 (including markers), fanout8, escaped
+  UTF-8 text16KiB and total graph64KiB. A conservative 768-byte structural reserve
+  per possible node (24KiB total) covers selected keys, numeric values and markers.
+  Traversal visits only selected own descriptors and fixed array indices, never
+  arbitrary SDK getters/toJSON, payload objects or enumerable object graphs.
+- Safe retained primitives: code/status/statusCode/errno/syscall/requestId/request_id,
+  provider_request_id/provider/provider_operation/operation/phase; original
+  message/type/stack, ordered causes and aggregate branches. Unselected payload
+  fields are explicitly omitted by policy; malformed/accessor/cycle/bound markers
+  distinguish unavailable evidence. Unknown records never get an invented stack.
+- Capture identity: request-family WeakMap by retained object identity, including
+  deep semantic wrappers. Independent requestTelemetry owners have separate maps;
+  equal text or serialized error_id cannot deduplicate occurrences. No public ID
+  is returned before console acceptance; SDK attempts are independent, without a
+  claim of ingestion/delivery. Retrying a failed console emission remains possible.
+- Failure isolation: console failure still attempts the defect callback; sync or
+  async callback failure yields one bounded fallback on the console where possible.
+  Both sinks failing never recursively captures or changes the application result.
+  Span instrumentation also preserves successful results and original failures.
+- Public contracts, durable operations, retry/unknown semantics, runtime budgets,
+  database/provider mutations and UI/Form behavior remain outside this change.
+
+Research: checked the official [V8 stack-trace API](https://v8.dev/docs/stack-trace-api)
+and the running Node24 intrinsic descriptor. V8 documents lazy native stack
+formatting. The pinned local runtime exposes the same native stack getter across
+Errors; capture recognizes only that accessor on native Errors after checking
+name/message data descriptors, and rejects arbitrary accessors. Ordinary stack
+data properties remain supported. No provider API or dependency upgrade.
+
+### Case-to-criterion evidence
+
+| Case | Existing test owner / observed assertions | Acceptance criteria |
+| --- | --- | --- |
+|442-A|`observability.test.ts`, four same-type messages in console and actual serialized record → buildDiagnosticReport → JSON/text; deepest socket reason; trusted Project and nearest phase, deeper provider and per-node phase; original chain unchanged|1,2,3,6|
+|442-B|Same file, aggregate cause + two distinct children + shared child and back-cycle; parent/index/ref assertions, both renderers and no arbitrary root|1,3,6|
+|442-C|Same file, provider data record retains EACCES/503/errno/connect/request ID; throwing stack/cause/toJSON never called; opaque response absent and native stack absent|2,6|
+|442-D|Same file, 100-level chain, oversized Unicode/control characters, 1,000-child aggregate, dense32-node selected-field graph, malformed fields; explicit depth/fanout/node/byte markers and encoded graph/text bounds|1,6|
+|442-E|Same file, bearer/basic/assignment/signed-query/private-key/context canaries absent in serialized sink and JSON/text; disk unavailable/EIO/restore remain|2,6|
+|442-F|Same file, independently measured console/defect/fallback calls, sync + async rejection, both sinks failing, successful span result and identical original rejected Error; no delivered claim|4,5,6|
+|442-G|Same file, deep wrappers reuse one emitted identity; separate request owners and forged IDs produce three measured events with distinct current contexts|5,6|
+|442-H|Actual emitted JSON round trip in442-A/B; `tests/diagnose.test.ts` retains flat same-type and nested historical records, explicitly unknown completeness; malformed graph rejected and bounded|3,6|
+
+Actual new-record excerpt from442-A (stacks/native copy and generated identity
+omitted here for brevity; the test sends the complete emitted record to the parser):
+
+~~~json
+{
+  "event": "platform.error",
+  "phase": "workspace.restore",
+  "project_id": "prj_trusted",
+  "provider": "neon",
+  "provider_request_id": "provider_442",
+  "exception.root_cause_message": "socket refused at provider",
+  "exception.evidence": {
+    "version": 1,
+    "incomplete": false,
+    "omitted": "unselected_payload_fields",
+    "nodes": [
+      {"id":0,"type":"Error","message":"workspace failed","fields":{"phase":"workspace.restore","provider":"neon","provider_request_id":"provider_442"}},
+      {"id":1,"parent":0,"relation":"cause","type":"Error","message":"restore failed"},
+      {"id":2,"parent":1,"relation":"cause","type":"Error","message":"query failed"},
+      {"id":3,"parent":2,"relation":"cause","type":"Error","message":"socket refused at provider","fields":{"phase":"connect","provider":"neon","provider_request_id":"provider_442"}}
+    ]
+  }
+}
+~~~
+
+Diagnose JSON preserves the graph as `report.error.exception_evidence` and in its
+correlated event; text includes the following, alongside each retained source stack:
+
+~~~text
+Exception #0: Error: workspace failed
+Cause #1 (parent #0): Error: restore failed
+Cause #2 (parent #1): Error: query failed
+Cause #3 (parent #2): Error: socket refused at provider
+~~~
+
+Tests: the exact required selectors discover42 Platform tests and44 diagnose/adapter
+tests; all pass. Platform `tsc --noEmit`, architecture and docs checks passed.
+Final fresh `corepack pnpm check` passed32/32 tasks, zero cached, in3m48.796s.
+It includes Platform654 unit /524 real PostgreSQL integration /85 worker /8
+runtime-node tests and362 root tests. All four stricter tooling TypeScript
+configurations pass. Required focused selectors were rerun after scratch cleanup.
+
+Failure/recovery evidence: first focused run exposed missing Node24 native lazy
+stacks (33/35 passed); recognizing the intrinsic accessor restored positive stack
+proof without executing provider getters. Dense serialized graph inspection then
+measured65,669 bytes against the65,536 ceiling; structural accounting was corrected
+and that exact dense shape is retained as a positive bounded regression. This
+is private diagnostic behavior only; no side effect or unknown provider action was
+replayed. An initial broad run overlapped this final correction and is not claimed
+as final-candidate acceptance. It completed29/30 scheduled tasks with zero cache;
+strict tooling compilation identified three exact-optional-property assignments
+in the new projection. Those assignments were corrected, and all four tooling
+TypeScript configurations then passed directly before the final fresh gate.
+
+Provider/cloud/AX evidence: no hosted mutation, deployment or ingestion query;
+448 owns retrieval/searchability and444 owns changed Sentry message policy. The
+existing real adapter fixtures still run; they prove local normalization only.
+Docs impact: architecture, code architecture and beta CLI runbook updated to the
+implemented local behavior, explicitly retaining queued Sentry/hosted limitations.
+Deviations from task: no scope change; the native stack accessor compatibility is
+necessary to retain originating evidence in the pinned Node runtime.
+Follow-ups intentionally not done:443–448, native/RPC/public/dashboard/background
+changes, hosted rollout and customer-Project experiments.
+Debug residues: removed. The two owned temporary gate logs under `/private/tmp`
+were deleted after preserving the bounded failure/gate evidence above. Final
+tracked/untracked review contains only intentional implementation, regression and
+documentation changes; no probes, debug flags, scratch fixtures or owned provider
+resources remain. Ordinary ignored build outputs belong to repository validation.
+No source reset, hosted deployment or uncertain provider mutation was performed.

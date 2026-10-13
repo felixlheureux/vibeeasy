@@ -993,7 +993,28 @@ projects receive release/environment identity and debug-ID-linked maps for
 the exact prepared Worker artifact. Diagnostic failure does not change product
 responses, authorization, retry or cancellation.
 
-Public `error_id` is optional and appears only after a private diagnostic occurrence is accepted by the telemetry sink. A malformed operational field is omitted individually; it cannot discard the exception. If the sink fails, the original product error remains unchanged and no ID is returned. Sink acceptance is an emission guarantee, not synchronous Cloudflare Observability query durability. `pnpm diagnose` reads the structured fields from that occurrence.
+Private Platform capture now emits one versioned `exception.evidence` graph alongside
+its redacted native Error and derived legacy flat fields. Ordered cause edges,
+aggregate branches, safe primitive provider fields and source stacks survive;
+shared/cyclic values and depth/node/fanout/text/byte limits have explicit markers.
+The thrown object remains authoritative and is never replaced or edited by capture.
+Nearest attached semantic context wins collisions along the cause chain; deeper
+provider-only fields survive. Current trusted telemetry request/Project identity
+wins over attached exception context.
+
+Public `error_id` is optional and appears only after the private console occurrence
+is accepted for emission. The request-local capture map shares that identity with
+retained causes and wrappers, never with unrelated requests or serialized IDs.
+Console and defect-sink attempts are independent. A failed sink produces bounded,
+nonrecursive delivery-failure metadata in a surviving sink when possible; neither
+sink nor span instrumentation can replace the product result. Console acceptance,
+SDK queuing, hosted ingestion and queryability are separate facts. A console
+failure returns no public ID even if the independent SDK attempt queues.
+`pnpm diagnose` consumes this actual structured graph for JSON and text, including
+same-type causes and aggregate relationships. Older flat/nested records remain
+readable with unknown/incomplete provenance; a truncated chain has only deepest
+retained causes, and aggregates do not have one arbitrary root. Hosted retention
+and Sentry's message policy remain separate acceptance under Tasks444/448.
 
 ## Infrastructure ownership
 

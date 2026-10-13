@@ -884,3 +884,84 @@ describe("Task 52 — Agent/Human Diagnostic CLI", () => {
     });
   });
 });
+
+describe("Task 442 retained diagnostic records", () => {
+  it("442-H displays same-type legacy causes without claiming complete root evidence", () => {
+    const result = buildDiagnosticReport(
+      { kind: "error_id", value: "err_legacy" },
+      [
+        {
+          event: "platform.error",
+          error_id: "err_legacy",
+          "exception.type": "Error",
+          "exception.message": "outer operation failed",
+          "exception.cause_type": "Error",
+          "exception.cause_message": "provider wrapper",
+          "exception.root_cause_type": "Error",
+          "exception.root_cause_message": "socket refused",
+        },
+      ],
+    );
+    const text = renderPlainReport(result);
+    expect(text).toContain("provider wrapper");
+    expect(text).toContain(
+      "Deepest recorded cause (legacy; completeness unknown): Error: socket refused",
+    );
+    expect(renderJsonReport(result)).toContain("socket refused");
+    expect(result.report?.error?.exception_evidence).toBeUndefined();
+  });
+
+  it("442-H accepts retained nested exceptions and explicitly reports their incomplete provenance", () => {
+    const result = buildDiagnosticReport(
+      { kind: "error_id", value: "err_nested" },
+      [
+        {
+          event: "platform.error",
+          error_id: "err_nested",
+          exception: {
+            name: "Error",
+            message: "outer failed",
+            cause: {
+              name: "Error",
+              message: "connect refused",
+              code: "ECONNREFUSED",
+            },
+          },
+        },
+      ],
+    );
+    expect(result.report?.error?.exception_evidence?.incomplete).toBe(true);
+    expect(renderPlainReport(result)).toContain("connect refused");
+    expect(renderPlainReport(result)).toContain(
+      "Incomplete exception evidence",
+    );
+    expect(renderJsonReport(result)).toContain("ECONNREFUSED");
+  });
+
+  it("rejects malformed graph identities and bounds malicious retrieved fields", () => {
+    const result = normalizeEvent({
+      event: "platform.error",
+      "exception.evidence": {
+        version: 1,
+        incomplete: false,
+        nodes: [
+          {
+            id: 0,
+            type: "Error",
+            message: `useful reason ${"😀 ".repeat(100_000)}`,
+            fields: { code: "EIO", response: "opaque" },
+          },
+          { id: 4, parent: 7, relation: "cause", message: "invalid node" },
+        ],
+      },
+    });
+    expect(result?.exception_evidence?.incomplete).toBe(true);
+    expect(result?.exception_evidence?.nodes).toHaveLength(1);
+    const serialized = JSON.stringify(result);
+    expect(serialized).toContain("useful reason");
+    expect(serialized).not.toContain("opaque");
+    expect(new TextEncoder().encode(serialized).byteLength).toBeLessThan(
+      65_536,
+    );
+  });
+});

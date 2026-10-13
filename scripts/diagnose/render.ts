@@ -116,22 +116,38 @@ export function renderPlainReport(
     if (report.error.exception_message) {
       lines.push(report.error.exception_message);
     }
-    if (report.error.exception_cause_type) {
+    if (report.error.exception_evidence) {
+      const evidence = report.error.exception_evidence;
+      for (const node of evidence.nodes) {
+        const edge =
+          node.parent === undefined
+            ? `Exception #${node.id}`
+            : `${node.relation === "aggregate" ? `Aggregate[${node.index ?? "?"}]` : "Cause"} #${node.id} (parent #${node.parent})`;
+        lines.push(
+          `${edge}: ${node.type ?? "unavailable"}${node.message ? `: ${node.message}` : ""}${node.marker ? ` [${node.marker}${node.ref !== undefined ? ` → #${node.ref}` : ""}]` : ""}`,
+        );
+        if (node.fields) lines.push(`  ${JSON.stringify(node.fields)}`);
+        if (node.stack) lines.push(node.stack);
+      }
+      if (evidence.incomplete)
+        lines.push(
+          "[Incomplete exception evidence; deepest retained causes only]",
+        );
+    } else if (report.error.exception_cause_type) {
       const causeMsg = report.error.exception_cause_message
         ? `: ${report.error.exception_cause_message}`
         : "";
       lines.push(`Caused by: ${report.error.exception_cause_type}${causeMsg}`);
     }
     if (
-      report.error.exception_root_cause_type &&
-      report.error.exception_root_cause_type !==
-        report.error.exception_cause_type
+      !report.error.exception_evidence &&
+      report.error.exception_root_cause_type
     ) {
       const rootMsg = report.error.exception_root_cause_message
         ? `: ${report.error.exception_root_cause_message}`
         : "";
       lines.push(
-        `Root cause: ${report.error.exception_root_cause_type}${rootMsg}`,
+        `Deepest recorded cause (legacy; completeness unknown): ${report.error.exception_root_cause_type}${rootMsg}`,
       );
     }
   }

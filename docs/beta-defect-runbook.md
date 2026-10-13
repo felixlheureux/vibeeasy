@@ -93,6 +93,19 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    it does not disprove the defect. `diagnose` queries Platform, not Auth or the
    browser. Inspect the owning Auth Worker separately when needed. Browser defects
    need their client stack/recovery behavior; absent server correlation is normal.
+
+   Task442's local capture/CLI now preserves `exception.evidence` nodes in JSON and
+   shows ordered same-type causes, aggregate parent/index edges, provider codes and
+   source stacks in text. `shared_or_cycle`, `depth_limit`, `node_limit`,
+   `aggregate_limit`, text/byte and unsupported-value markers explain missing
+   evidence. Incomplete graphs show deepest retained causes only. Historical flat
+   or nested exceptions remain readable but cannot prove a complete root; absence
+   of newer fields is not absence of failure. Native exceptions and structured
+   graph fields come from one bounded redacted projection. Console emission does
+   not prove searchable retention; SDK queuing does not prove Sentry ingestion.
+   Independent sink failures emit `telemetry.delivery_failed` where possible,
+   without replacing the operation error. Hosted retrieval of this new shape
+   remains Task448; server/browser Sentry message improvements remain queued.
 4. Identify expected versus actual behavior and the last good/first failing
    boundary. If an expected product outcome reached Sentry, fix its existing
    capture/classification owner instead of hiding it with an alert ignore list.

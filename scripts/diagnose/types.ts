@@ -1,3 +1,5 @@
+import type { PrivateErrorEvidence } from "../../apps/platform/src/errors.js";
+
 export type DiagnosticLookupKind = "error_id" | "operation_id";
 
 export interface DiagnosticLookup {
@@ -31,6 +33,7 @@ export interface DiagnosticEvent {
   exit_code?: number;
   executable?: string;
   // Safe diagnostic exception data
+  exception_evidence?: PrivateErrorEvidence;
   exception_type?: string;
   exception_message?: string;
   exception_stacktrace?: string;
@@ -53,6 +56,7 @@ export interface DiagnosticErrorSummary {
   remaining_ms?: number;
   phase_duration_ms?: number;
   attempt?: number;
+  exception_evidence?: PrivateErrorEvidence;
   exception_type?: string;
   exception_message?: string;
   exception_stacktrace?: string;
