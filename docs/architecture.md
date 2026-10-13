@@ -524,6 +524,18 @@ The Project coordinator persists a monotonic IDE source generation. Write/edit a
 
 REST workspace state/ensure and MCP `workspace.status`/`workspace.ensure` share the IDE service projection and contracts. Public `workspace` contains only `status`; ensure reports workspace, development-process and preview readiness without a navigation URL. Ownership Workspace IDs remain internal to authorization, quotas and permitted diagnostics. Status observes without hydration or a mutation lease. `ready` means active safely prepared Working source, independent of a managed development process. The additive `preview_start` projection reports available/unavailable/unknown; a ready source with no dev role is start-eligible while its preview remains unavailable/development_process_not_running. This observation grants no startup authority. Native observation validates physical generation, compatible prepared marker, source/Git directories and durable continuity, and refuses pending/blocked recovery. It survives DO reactivation without relying on in-memory initialization. Missing/unprepared/stale evidence is unavailable; failed observation is unknown. Status never prepares source, installs, starts roles or renews durable activity.
 
+The internal active-workspace startup capability starts/reuses the managed app only
+within the physical generation observed by the runtime adapter. One Project native
+admission covers existing prepared-source, dependency and D1 validation, role identity
+and local readiness. Missing prerequisites return unavailable to ordinary agent
+preparation; this capability never prepares source, restores a checkpoint, installs
+or migrates. Invocation-local native restrictions bypass compute startup and check
+the generation inside every native command/file helper before execution. Stopped or
+replacement compute cannot become a successor target, including during readiness or
+cleanup. Unknown launch/late completion retains inspection fences without replay.
+This is a runtime capability; human HTTP admission and dashboard startup wiring
+remain separate consumers.
+
 Dashboard preview navigation requires an independently verified Better Auth human cookie session at Platform; any Authorization header (including mixed credentials), absent/invalid/revoked session, or invalid same-origin framing is rejected before runtime inspection or issuance. The same-origin dashboard BFF forwards only the cookie and supplies the configured Platform origin; it never forwards bearer credentials.
 
 Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces with a currently running development process receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` prepares source/dependencies by default; explicit `start_development_process: true` starts/reuses the managed local application. It issues no preview capability and never probes external preview; a running process retains unknown preview reachability in its result. Only confirmed current Live URLs from `production.inspect` are agent-shareable. Remote Browser Run REST/provider/session APIs are retired; native verification uses exec/image contracts. Human preview authorization and ingress remain independent.

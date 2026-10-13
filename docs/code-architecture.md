@@ -402,6 +402,19 @@ product error owner is introduced.
 
 Project mutation serialization uses `ProjectCoordinator` and Project identity. The private invocation context captures its exact token and cancellation signal. Native receivers admit effects durably at that coordinator before accessing compute; tracked continuations and durable checkpoint effects block replacement until settled. Revocation forbids new admission, while settlement can report already-committed work under the original token. Empty queues retain the monotonic epoch. Recovery destruction uses a separately persisted identity and cannot target a newer owner. Unresolved durable outcomes remain fenced for inspection, rather than being cleared by expiry or physical destruction.
 
+Active-workspace app startup is one aggregate operation through the existing native
+receiver, rather than an outer running check followed by wake-capable helper RPCs.
+Its admission carries one invocation-local physical-generation restriction through
+all nested awaits. `ensureCompute` under that restriction observes only; continuity
+admission, establishment and source restore are refused. Files/shim, descriptor
+pinning, commands, role inspection/start/stop, logs and local readiness all use the
+same native exec owner. Image-owned supervision checks the generation before its
+action; Files/pinning use a read-only generation check followed by execve, preserving
+the native PID and standard pipes without another supervisor child. A missing
+generation cannot be initialized by either guard. Guest records/results,
+public flags and headers cannot supply this restriction. Existing wake-capable
+agent operations retain their admission and preparation path.
+
 Every acquired `withProjectLease` invocation attempts one release on completion or failure. The coordinator transaction checks the active token and durable admitted-effects ledger before releasing. Application exceptions, public retry codes, guest results and `rejectSettled` do not establish settlement. Ordinary success waits for release acceptance or one fresh-stub, read-only exact token/epoch completion lookup. The release transaction retains one latest clean-completion receipt in lease state; successor acquisition preserves it, the next clean release replaces it, and absent/legacy/pruned evidence remains uncertain. Unconfirmed completion uses shared inspect-first errors without replay. Only DevelopmentCheckpointService's narrow internal finalization notification distinguishes a known durable save from uncertain cleanup; guest results cannot supply that evidence. Primary errors retain their identity and receive safe private reconciliation context. Expiry, revocation and stale cleanup cannot clear newer ownership or unresolved effects.
 
 Project admission does not retain PostgreSQL clients or DB-backed capabilities. A short pre-admission scope authorizes the principal and public Project selector and returns only the expected internal Project identity. That scope closes before the coordinator wait. After admission, a fresh scope rechecks current membership and active Project state and requires the same internal identity before constructing workspace operations. Template/current checkpoint selection, hydration recovery, source-backup services, snapshot services and checkpoint ledger all belong to this fresh scope. REST and MCP share this admission path; MCP discovery allocates no database and started tools settle their independently owned scopes even if the response stream disconnects. Browser composition similarly uses short Project authorization scopes and rechecks identity after its Project lease admission. No driver pool, keepalive or reconnect loop substitutes for fresh scopes.

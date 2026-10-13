@@ -2,6 +2,7 @@
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { supervisorAlive as observeSupervisor } from "./process-identity.mjs";
 
@@ -386,6 +387,34 @@ async function supervise(config, dir) {
   else emit(result);
 }
 try {
+  if (
+    input.expectedGeneration !== undefined &&
+    readRecord(`${ROOT}/generation`) !== input.expectedGeneration
+  )
+    throw Error("role_generation_changed");
+  if (mode === "active-exec") {
+    // Read-only: never establish a missing generation in replacement compute.
+    if (readRecord(`${ROOT}/generation`) !== input.generation)
+      throw Error("role_generation_changed");
+    const [command] = input.argv;
+    const executable = command.includes("/")
+      ? command
+      : (process.env.PATH ?? "")
+          .split(path.delimiter)
+          .map((directory) => path.join(directory, command))
+          .find((candidate) => {
+            try {
+              fs.accessSync(candidate, fs.constants.X_OK);
+              return true;
+            } catch {
+              return false;
+            }
+          });
+    if (!executable) throw Error("active_executable_missing");
+    // Same PID and standard pipes: cancellation and supervisor identity retain
+    // their existing owners; no extra child or detached wrapper is introduced.
+    process.execve(executable, input.argv, process.env);
+  }
   if (input.authSecretFromStdin) await readAuthSecret();
   if (mode === "start" || mode === "stop") {
     const dir = rolePath();

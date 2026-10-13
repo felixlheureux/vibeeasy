@@ -153,6 +153,38 @@ export class CloudflareWorkspaceRuntime
     return this.workspace.inspect(this.sandbox(projectId));
   }
 
+  async startActiveDevelopmentProcess(
+    projectId: string,
+    source: WorkspaceSource,
+  ) {
+    const deadline = this.deadline();
+    const sandbox = this.sandbox(projectId);
+    let generation: string | null;
+    try {
+      generation = await sandbox.inspectGeneration(deadline.deadlineMs);
+    } catch (cause) {
+      throw new VibeEasyError("workspace.unavailable", { cause });
+    }
+    if (!generation)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("active_workspace_required"),
+      });
+    const auth = await this.workingAuth(projectId, source);
+    // One native admission owns all nested preparation checks, managed-role
+    // effects and readiness. Never fall back to ordinary ensure or replay.
+    try {
+      return await sandbox.startActiveDevelopmentProcess(
+        generation,
+        source,
+        deadline.deadlineMs,
+        auth,
+      );
+    } catch (cause) {
+      if (cause instanceof VibeEasyError) throw cause;
+      throw new VibeEasyError("workspace.outcome_unknown", { cause });
+    }
+  }
+
   async ensure(
     projectId: string,
     source: WorkspaceSource,

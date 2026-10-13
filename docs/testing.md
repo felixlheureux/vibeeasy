@@ -2043,3 +2043,18 @@ Basic native foundation fixture prepares cold compute with no dev role, explicit
 starts the managed app, repeats startup and preparation with the same role, then
 checks actual local HTTP behavior. Auth/D1 and other startup fixtures opt in explicitly.
 Hosted matching-version verification belongs to Task 434.
+
+
+Active-only startup proof extends the same Basic native fixture with concurrent
+start/reuse, unchanged unsaved source/prepared marker, cold rejection, and actual
+provider stop after the owned nested-readiness await and replacement injected at
+native exec. The offline fixture permits a temporary start counter so the race
+asserts zero product starts;
+replacement is separately owned test setup. Native generation rejection must leave
+successor sentinel bytes and runtime/source absence unchanged. The retained App
+fixture prepares first, starts/reuses through the active capability, then performs
+ordinary Chromium and preview authentication against the same Working D1.
+Imported receiver tests separately cover disappearance after coordinator admission,
+forbidden preparation and invocation isolation; RPC doubles are timing evidence,
+not hosted provider proof. Existing native creation receipts own exact cleanup.
+Matching hosted human startup and rendering remain Task 434's acceptance.

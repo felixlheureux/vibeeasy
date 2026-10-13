@@ -185,6 +185,12 @@ export class FixtureWorkspaceRuntime
     return this.inspect(_projectId);
   }
 
+  async startActiveDevelopmentProcess(
+    projectId: string,
+  ): Promise<WorkspaceState> {
+    return this.inspect(projectId);
+  }
+
   async prepareLocalCheckpoint(
     _projectId: string,
     source: WorkspaceSource,

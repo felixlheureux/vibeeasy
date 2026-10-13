@@ -22,6 +22,72 @@ const source = {
 };
 
 describe("native workspace reconciliation", () => {
+  it("narrows active startup to one generation-bound RPC without ordinary ensure/replay", async () => {
+    const generation = crypto.randomUUID();
+    const start = vi.fn(async () => ({ status: "ready" }));
+    const ensure = vi.fn();
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      (() => ({
+        inspectGeneration: async () => generation,
+        startActiveDevelopmentProcess: start,
+      })) as never,
+      { ensure } as never,
+    );
+    await runtime.startActiveDevelopmentProcess("project", source);
+    expect(start).toHaveBeenCalledExactlyOnceWith(
+      generation,
+      source,
+      expect.any(Number),
+      undefined,
+    );
+    expect(ensure).not.toHaveBeenCalled();
+    start.mockRejectedValueOnce(new Error("launch response lost"));
+    await expect(
+      runtime.startActiveDevelopmentProcess("project", source),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(ensure).not.toHaveBeenCalled();
+  });
+
+  it("rejects cold active-start before auth or any mutation", async () => {
+    const start = vi.fn();
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      (() => ({
+        inspectGeneration: async () => null,
+        startActiveDevelopmentProcess: start,
+      })) as never,
+    );
+    await expect(
+      runtime.startActiveDevelopmentProcess("project", {
+        ...source,
+        accountsEnabled: true,
+      }),
+    ).rejects.toMatchObject({
+      code: "workspace.unavailable",
+      cause: { message: "active_workspace_required" },
+    });
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("normalizes unavailable generation observation before native start", async () => {
+    const start = vi.fn();
+    const cause = new Error("native observation unavailable");
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      (() => ({
+        inspectGeneration: async () => {
+          throw cause;
+        },
+        startActiveDevelopmentProcess: start,
+      })) as never,
+    );
+    await expect(
+      runtime.startActiveDevelopmentProcess("project", source),
+    ).rejects.toMatchObject({ code: "workspace.unavailable", cause });
+    expect(start).not.toHaveBeenCalled();
+  });
   it.each(["ready", "cold", "failed"])(
     "uses fresh B after A loses readiness response: %s",
     async (state) => {

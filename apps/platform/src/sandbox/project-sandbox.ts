@@ -22,6 +22,7 @@ import {
 } from "../development-source-backups/record.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { VibeEasyError } from "../errors.js";
+import type { WorkspaceSource } from "../ide/runtime.js";
 import { requestTelemetry } from "../observability.js";
 import { OperationDeadline } from "./deadlines.js";
 import { LocalGitSource } from "./local-git.js";
@@ -67,7 +68,10 @@ import {
 } from "./native-process.js";
 import { retainPreviewResponse } from "./preview-lifetime.js";
 import { bridgePreviewWebSocket } from "./preview-websocket.js";
-import { runCommand as runLocalCommand } from "./processes.js";
+import {
+  runCommand as runLocalCommand,
+  type WorkingAppAuth,
+} from "./processes.js";
 import { markProjectMutableActivity } from "./project-maintenance.js";
 import {
   SOURCE_BACKUP_EXCLUSIONS,
@@ -81,6 +85,7 @@ import {
   continuityUnknown,
   SourceContinuity,
 } from "./source-continuity.js";
+import { WorkspaceManager } from "./workspace.js";
 
 export type ComputeDestruction = {
   purpose:
@@ -154,6 +159,47 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (!admission || this.destroying)
       throw new Error("Project operation fence required");
     return admission;
+  }
+
+  private requirePreparationAuthority(): void {
+    if (this.requireOperation().active)
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("active_workspace_preparation_forbidden"),
+      });
+  }
+
+  async startActiveDevelopmentProcess(
+    generation: string,
+    source: WorkspaceSource,
+    deadlineMs: number,
+    auth?: WorkingAppAuth,
+  ) {
+    const admission = this.requireOperation();
+    z.uuid().parse(generation);
+    const assertRunning = () => {
+      if (
+        !this.container.running ||
+        this.destroying ||
+        this.retirementUncertain
+      )
+        throw new VibeEasyError("workspace.unavailable", {
+          cause: new Error("active_workspace_required"),
+        });
+    };
+    admission.active = { generation, assertRunning };
+    assertRunning();
+    const config = getRuntimeConfig(this.env);
+    return new WorkspaceManager(
+      config,
+      this.env.DASHBOARD_URL
+        ? new URL(this.env.DASHBOARD_URL).origin
+        : undefined,
+    ).startActiveDevelopmentProcess(
+      this,
+      source,
+      OperationDeadline.fromDeadline(deadlineMs, config.operations),
+      auth,
+    );
   }
 
   /** The only mutation RPC. Admission stays held across every internal await. */
@@ -234,6 +280,12 @@ export class ProjectSandbox extends DurableObject<Env> {
       if (
         error instanceof VibeEasyError &&
         error.code === "workspace.source_continuity_unknown"
+      )
+        preserveSource = true;
+      if (
+        operation === "startActiveDevelopmentProcess" &&
+        error instanceof VibeEasyError &&
+        error.code === "workspace.unavailable"
       )
         preserveSource = true;
       // Retirement owns a persistent inspect-first fence. Storage/RPC failure
@@ -391,7 +443,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     expectedSha: string,
     deadlineMs: number,
   ): Promise<void> {
-    this.requireOperation();
+    this.requirePreparationAuthority();
     const record = SourceBackupRecordSchema.parse(input);
     if (!/^[0-9a-f]{40}$/.test(expectedSha))
       throw new TypeError("Invalid source SHA");
@@ -490,7 +542,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     deadlineMs: number,
     sourceAbsent = false,
   ): Promise<void> {
-    this.requireOperation();
+    this.requirePreparationAuthority();
     const projectId = this.ctx.id.name;
     if (!projectId) throw new Error("Project identity is missing");
     const recovery =
@@ -537,7 +589,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async establishSourceContinuity(deadlineMs: number): Promise<void> {
-    this.requireOperation();
+    this.requirePreparationAuthority();
     const generation = await this.inspectGeneration(deadlineMs);
     if (!generation) throw continuityUnknown("prepared_source_compute_cold");
     await this.sourceContinuity.establish(generation);
@@ -797,7 +849,13 @@ export class ProjectSandbox extends DurableObject<Env> {
     deadlineMs = Date.now() +
       getRuntimeConfig(this.env).operations.defaultOperationTimeoutMs,
   ): Promise<{ status: "available" }> {
-    this.requireOperation();
+    const admission = this.requireOperation();
+    if (admission.active) {
+      admission.active.assertRunning();
+      // Every subsequent exec verifies the generation inside that same native
+      // launch. Another remote probe here adds no authority across its await.
+      return { status: "available" };
+    }
     if (this.destroying)
       throw new Error("ProjectSandbox destruction is in progress");
     let observeGeneration = false;

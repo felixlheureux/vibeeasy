@@ -53,5 +53,5 @@ PostgreSQL, native PNG/cleanup and fresh32/32 gate passed. No rollout or named-h
 image claim.433 removes the REST/provider/session/observer/quota path locally;
 actual router/DO/PG/native preview+PNG proof and fresh32/32 gate passed. Its
 ownership-safe drain recipe gates the isolated quota namespace deletion;434 owns
-actual development drain/rollout.436 is next;436–440 and434 remain required
-before parent completion.
+actual development drain/rollout.436–438 are complete locally with native/fresh
+deterministic proof;439 is next.439–440 and434 remain required before parent completion.

@@ -16,6 +16,7 @@ import { nativeAdmissions } from "./native-admission.js";
 import { NATIVE_OPERATIONS } from "./native-io.js";
 import { ProjectSandbox } from "./project-sandbox.js";
 import { getProjectSandbox } from "./runtime.js";
+import { WorkspaceManager } from "./workspace.js";
 
 function fixture(running = false) {
   const data = new Map<string, unknown>();
@@ -133,6 +134,66 @@ function fixture(running = false) {
 }
 
 describe("native ProjectSandbox lifecycle", () => {
+  it("rechecks active startup after coordinator admission without waking", async () => {
+    const f = fixture(true);
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    await f.reconstruction();
+    f.authority.admitEffect.mockImplementationOnce(async () => {
+      f.container.running = false;
+      return true;
+    });
+    await expect(
+      sandbox.perform(crypto.randomUUID(), "startActiveDevelopmentProcess", [
+        crypto.randomUUID(),
+        {},
+        Date.now() + 10_000,
+      ]),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(f.container.start).not.toHaveBeenCalled();
+    expect(f.container.exec).not.toHaveBeenCalled();
+    expect(f.authority.settleEffect).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      false,
+    );
+  });
+
+  it("keeps the active restriction through nested awaits and forbids preparation", async () => {
+    const f = fixture(true);
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    await f.reconstruction();
+    const active = vi
+      .spyOn(WorkspaceManager.prototype, "startActiveDevelopmentProcess")
+      .mockImplementationOnce(async (owned) => {
+        await Promise.resolve();
+        await expect(
+          owned.admitSourceContinuity(true, null, Date.now() + 10_000),
+        ).rejects.toMatchObject({ code: "workspace.unavailable" });
+        f.container.running = false;
+        await owned.runCommand({
+          argv: ["true"],
+          cwd: "/workspace",
+          env: {},
+          deadlineMs: Date.now() + 10_000,
+          maxOutputBytes: 16,
+        });
+        throw Error("unreachable");
+      });
+    try {
+      await expect(
+        sandbox.perform(crypto.randomUUID(), "startActiveDevelopmentProcess", [
+          crypto.randomUUID(),
+          {},
+          Date.now() + 10_000,
+        ]),
+      ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      expect(f.container.start).not.toHaveBeenCalled();
+      expect(f.container.exec).not.toHaveBeenCalled();
+      expect(f.data.get("source-continuity")).toBeUndefined();
+    } finally {
+      active.mockRestore();
+    }
+  });
   it("records cold bookkeeping completion without starting or destroying compute", async () => {
     const f = fixture();
     const id = crypto.randomUUID();

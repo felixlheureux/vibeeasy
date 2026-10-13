@@ -36,33 +36,43 @@ it("authenticates native Chromium and canonical preview against one exact Workin
     const manager = new WorkspaceManager();
     let ready: Awaited<ReturnType<WorkspaceManager["ensure"]>>;
     try {
-      ready = await manager.ensure(
-        sandbox,
-        {
-          branch: "vibeeasy/dev",
-          databaseEnabled: true,
-          accountsEnabled: true,
-          template: {
-            versionId: APP_VERSION_ID,
-            sourceRef: APP_SOURCE_REF,
-            bootstrapAllowed: true,
-            continuityBootstrapAllowed: true,
-          },
+      const source = {
+        branch: "vibeeasy/dev",
+        databaseEnabled: true,
+        accountsEnabled: true,
+        template: {
+          versionId: APP_VERSION_ID,
+          sourceRef: APP_SOURCE_REF,
+          bootstrapAllowed: true,
+          continuityBootstrapAllowed: true,
         },
-        {
-          deadline,
-          startDevelopmentProcess: true,
-          auth: {
-            origin: preview,
-            secret: await deriveGeneratedAppAuthSecret(
-              "native-fixture-only-root-secret-at-least-32-bytes",
-              parseProjectId(formatProjectId(id)),
-              "working",
-            ),
-            identity: "a".repeat(64),
-          },
-        },
+      };
+      const auth = {
+        origin: preview,
+        secret: await deriveGeneratedAppAuthSecret(
+          "native-fixture-only-root-secret-at-least-32-bytes",
+          parseProjectId(formatProjectId(id)),
+          "working",
+        ),
+        identity: "a".repeat(64),
+      };
+      const prepared = await manager.ensure(sandbox, source, { deadline });
+      expect(prepared.dev_process_id).toBeNull();
+      const generation = await sandbox.inspectGeneration(deadline.deadlineMs);
+      if (!generation) throw Error("Missing generation");
+      ready = await sandbox.startActiveDevelopmentProcess(
+        generation,
+        source,
+        deadline.deadlineMs,
+        auth,
       );
+      const reused = await sandbox.startActiveDevelopmentProcess(
+        generation,
+        source,
+        deadline.deadlineMs,
+        auth,
+      );
+      expect(reused.dev_process_id).toBe(ready.dev_process_id);
     } catch (error) {
       if (error instanceof Error) {
         const evidence = getDevServerStartupEvidence(error);

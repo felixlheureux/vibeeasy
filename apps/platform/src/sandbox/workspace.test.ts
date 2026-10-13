@@ -120,6 +120,58 @@ function sandbox(prepared?: object) {
 }
 
 describe("native prepared Project workspace", () => {
+  it("starts/reuses only warm inputs without preparation, restore, install or migrations", async () => {
+    const runtime = sandbox(marker());
+    const command = runtime.runCommand.getMockImplementation();
+    if (!command) throw Error("Missing command fixture");
+    runtime.runCommand.mockImplementation(async (input) => {
+      const result = await command(input);
+      if (input.argv.join(" ").includes("test -d"))
+        return { ...result, exit_code: 0 };
+      return result;
+    });
+    const manager = new WorkspaceManager();
+    const preparation = vi.spyOn(manager, "prepare");
+    const first = await manager.startActiveDevelopmentProcess(
+      runtime as never,
+      spec,
+      new OperationDeadline(30_000),
+    );
+    const second = await manager.startActiveDevelopmentProcess(
+      runtime as never,
+      spec,
+      new OperationDeadline(30_000),
+    );
+    expect(first.dev_process_id).toBe(second.dev_process_id);
+    expect(runtime.startRole).toHaveBeenCalledOnce();
+    expect(runtime.events).toEqual(["start"]);
+    expect(preparation).not.toHaveBeenCalled();
+    expect(runtime.admitSourceContinuity).not.toHaveBeenCalled();
+    expect(runtime.establishSourceContinuity).not.toHaveBeenCalled();
+    expect(runtime.writeFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    undefined,
+    marker({ dependencies: false }),
+    marker({ dependency_fingerprint: "a".repeat(64) }),
+    marker({ local_d1_fingerprint: "a".repeat(64) }),
+  ])(
+    "refuses absent/stale prerequisites without preparing (%j)",
+    async (prepared) => {
+      const runtime = sandbox(prepared);
+      await expect(
+        new WorkspaceManager().startActiveDevelopmentProcess(
+          runtime as never,
+          spec,
+          new OperationDeadline(30_000),
+        ),
+      ).rejects.toMatchObject({ code: "workspace.unavailable" });
+      expect(runtime.startRole).not.toHaveBeenCalled();
+      expect(runtime.events).toEqual([]);
+      expect(runtime.admitSourceContinuity).not.toHaveBeenCalled();
+    },
+  );
   beforeEach(() => vi.restoreAllMocks());
 
   it("observes active prepared source without starting a development process", async () => {

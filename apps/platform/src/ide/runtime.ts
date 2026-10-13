@@ -59,6 +59,11 @@ export interface WorkspaceRuntime {
     path: string,
   ): Promise<(WorkspaceImageResult & { bytes: Uint8Array }) | null>;
   inspect(projectId: string): Promise<WorkspaceState>;
+  /** Starts/reuses the app in the existing prepared generation; never wakes or hydrates. */
+  startActiveDevelopmentProcess(
+    projectId: string,
+    source: WorkspaceSource,
+  ): Promise<WorkspaceState>;
   ensure(
     projectId: string,
     source: WorkspaceSource,

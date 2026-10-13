@@ -13,6 +13,7 @@ export class ProjectSandbox extends NativeProjectSandbox {
     if (!container) throw new Error("Missing native fixture container");
     const start = container.start.bind(container);
     Object.defineProperty(container, "start", {
+      configurable: true,
       value: (options: ContainerStartupOptions) =>
         start({ ...options, enableInternet: false }),
     });
