@@ -35,6 +35,15 @@ COPY apps/platform/semantic/locations.mjs /opt/vibeeasy-code-intelligence/locati
 COPY apps/platform/semantic/diagnostics.mjs /opt/vibeeasy-code-intelligence/diagnostics.mjs
 COPY apps/platform/semantic/synchronization.mjs /opt/vibeeasy-code-intelligence/synchronization.mjs
 
+# Only development compute owns the matched upstream library and Chromium.
+# npm ci verifies the committed dependency graph; browser revision is owned by it.
+COPY apps/platform/image-tooling/playwright/package*.json /opt/vibeeasy-playwright/
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/vibeeasy-playwright/browsers
+RUN npm ci --prefix /opt/vibeeasy-playwright --ignore-scripts --no-audit --no-fund \
+    && node /opt/vibeeasy-playwright/node_modules/playwright/cli.js install --with-deps --no-shell chromium \
+    && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /workspace/.vibeeasy/verification
+
 COPY apps/platform/sandbox-native/ /opt/vibeeasy-runtime/
 
 # Project root must be runtime-created: DirectoryBackup restore under local Docker

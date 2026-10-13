@@ -716,6 +716,30 @@ The deterministic suite starts native containers with `enableInternet:false`, ve
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 
+`playwright.runtime.test.ts` belongs to that offline foundation lane. Its
+Project-local ESM script imports the image-owned upstream library, launches the
+matched full Chromium (`channel: 'chromium'`), interacts with a synthetic local
+port-5173 page and captures a real PNG. Success, assertion failure and deadline
+cancellation record admitted browser PID/birth/group identities, then verify
+settlement (including detached browser descendants), profile cleanup, unchanged
+source and absence of local D1 writes. Deadline cancellation remains unknown; the
+test never replays it. The fixture destroys only its exact owned compute and the
+existing harness verifies zero owned container/tag residue. A missing-binary case
+proves actionable failure and no runtime install/profile fallback. The Platform
+TypeScript include list also checks this native fixture. Select it with:
+
+```bash
+corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:foundation tests/runtime/native/playwright.runtime.test.ts
+```
+
+Rebuild the image first. This is local native evidence, with internet disabled;
+Task 434 separately owns hosted image, application-auth and dashboard-preview
+acceptance. The standard-2 allocation, command clocks, source fences, Tini and
+Docker security settings remain unchanged. The pinned local workerd runner
+requests SYS_ADMIN, FUSE and apparmor:unconfined for its native container support;
+these are existing harness settings, not Chromium launch workarounds. This local
+proof cannot certify hosted microVM privileges/isolation.
+
 The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and source-preserving lease recovery proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.

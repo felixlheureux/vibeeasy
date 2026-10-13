@@ -128,6 +128,65 @@ future versions require a new retained artifact and catalog descriptor. There is
 no GitHub starter mirror or starter sync/publish command, and no publication
 credentials are required.
 
+## Native application verification in Project compute
+
+The development Dockerfile installs upstream Playwright 1.63.0 and its matched
+Chromium revision 1243 (153.0.8010.12) under `/opt/vibeeasy-playwright`. Its
+committed npm lock is installed with `npm ci`; Chromium and system libraries are
+installed at image build time. No Project package install or runtime browser
+download is needed. Build/migration images do not include this tooling.
+
+From `/workspace/project`, a finite `node verify.mjs` command can use the absolute
+ESM entry below. Start the application through the existing managed development
+process before navigation. Use one browser, a fresh run directory, pre-navigation
+listeners, explicit assertions and `finally` cleanup:
+
+```js
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { chromium } from '/opt/vibeeasy-playwright/node_modules/playwright/index.mjs';
+
+const root = '/workspace/.vibeeasy/verification';
+await mkdir(root, { recursive: true });
+const run = await mkdtemp(`${root}/run-`);
+let context;
+const stop = () => { void context?.close(); };
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);
+try {
+  context = await chromium.launchPersistentContext(`${run}/profile`, {
+    channel: 'chromium', headless: true,
+  });
+  const page = context.pages()[0];
+  const errors = [];
+  page.on('pageerror', () => errors.push('pageerror'));
+  page.on('requestfailed', () => errors.push('requestfailed'));
+  await page.goto('http://127.0.0.1:5173', { waitUntil: 'load' });
+  assert.ok(await page.title()); // Replace with your application's assertion/action.
+  assert.deepEqual(errors, []);
+  await page.screenshot({ path: `${run}/result.png` });
+  console.log(`${run}/result.png`);
+} finally {
+  try { await context?.close(); }
+  finally {
+    await rm(`${run}/profile`, { recursive: true, force: true });
+    process.off('SIGTERM', stop);
+    process.off('SIGINT', stop);
+  }
+}
+```
+
+Keep the raster only until inspected, then remove that exact run directory. These
+files are ephemeral, outside source/checkpoints and local D1. This image runs as
+root; Chromium's own sandbox is disabled. The existing Project container boundary
+and egress/admission policy remain authoritative. Playwright's default flags use
+`--disable-dev-shm-usage`; no host IPC, extra capabilities, public CDP or browser
+daemon is configured. Hard termination/lost output is not proof of cleanup or
+test success: preserve `inspect_first` and source-recovery fences. A missing
+library/binary is a command failure requiring image repair, never an automatic
+download fallback. Hosted rollout and agent-browser replacement remain pending
+under [Task 434](../tasks/434-container-browser-hosted-acceptance.md).
+
 ## Local PostgreSQL
 
 For the first local Worker setup, start PostgreSQL and apply migrations explicitly:

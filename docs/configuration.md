@@ -420,6 +420,16 @@ Directory-list entry and UTF-8 JSON byte budgets are public wire guarantees (`MA
 
 `packages/config/src/project-sandbox.ts` owns the named image key `project`, native `standard-2` instance, startup PATH/HOME and generated Containers application `vibeeasy-<environment>-project-sandbox`. The human-authorized size is one vCPU, 6 GiB memory and 12 GB disk, up from the prior half-vCPU standard-1. Clean build and production-migration compute use the same standard-2 size. The native schema has no equivalent per-application `max_instances` field; a start option is not an enforced Project quota. Wrangler owns the application projection; OpenTofu does not manage this dynamically generated application. Local/types/deploy modes share the Dockerfile and repository-root build context.
 
+Development Playwright's package/browser pin belongs to
+`apps/platform/image-tooling/playwright/package-lock.json` and its Dockerfile
+installation. `PROJECT_SANDBOX_POLICY.startupEnv.PLAYWRIGHT_BROWSERS_PATH` supplies
+the image-owned browser path to explicit native execution environments; the
+Dockerfile sets the same path for image installation. `sandbox/native-io.ts` owns
+the absolute ESM entry and ephemeral verification root, separate from Project
+source/local D1. These are fixed image/filesystem coordinates, with no operator
+override or new timeout/quota/instance policy. Production build/migration images
+do not install Playwright or Chromium.
+
 The existing git-owned `SANDBOX_SLEEP_AFTER` is the sole provider-fallback inactivity coordinate, parsed as a positive integer seconds/minutes/hours duration up to the native six-hour maximum. `ProjectSandbox` reapplies it after DO restart. Finite owned-work holds persist one correlation token and its original deadline, bounded by `RuntimeConfig.operations.checkpointTimeoutMs`. Retrying cannot extend that deadline. One DO alarm refreshes inactivity halfway through the configured duration until expiry; it neither wakes cold compute nor destroys compute nor grants a coordination lease. Readiness abort timers are cleared after completion so they do not keep an idle DO active.
 
 Native execution uses one provider-local environment owner for PATH/HOME, Git's noninteractive setting, pnpm's store and the canonical development D1 path; callers add only their intended tool variables. Worker bindings/secrets are never copied into container environment. Commands and file I/O carry an absolute deadline into the DO. The existing command budget includes group shutdown and pipe draining; the ten-second TERM/KILL cleanup ceiling is a correctness detail inherited from checkpoint quiescence, capped to one quarter of a foreground command's remaining budget. Readiness reserves cleanup within its existing budget. No new environment knob or independent full timeout is introduced.

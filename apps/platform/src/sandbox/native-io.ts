@@ -7,6 +7,10 @@ export const DEV_SERVER_PORT = 5173;
 export const SEMANTIC_PORT = 5174;
 export const PROJECT_DIR = "/workspace/project";
 export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";
+// Ephemeral verification evidence is never part of Project source or local D1.
+export const VERIFICATION_DIR = "/workspace/.vibeeasy/verification";
+export const PLAYWRIGHT_MODULE =
+  "/opt/vibeeasy-playwright/node_modules/playwright/index.mjs";
 export const SUPERVISOR = "/opt/vibeeasy-runtime/process-supervisor.mjs";
 export const FILE_PIN = "/opt/vibeeasy-runtime/file-pin.mjs";
 // Cleanup is part of the caller's original deadline, never an extra budget.

@@ -9,6 +9,7 @@ export const PROJECT_SANDBOX_POLICY = Object.freeze({
   startupEnv: Object.freeze({
     PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     HOME: "/root",
+    PLAYWRIGHT_BROWSERS_PATH: "/opt/vibeeasy-playwright/browsers",
   }),
 });
 

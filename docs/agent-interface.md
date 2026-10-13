@@ -355,6 +355,17 @@ Descriptions, examples, server instructions, and MCP annotations help agents cho
 
 `workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs, archived state and pagination metadata needed for a content-only host to continue.
 
+The development image provides ordinary upstream Playwright/Chromium for finite
+local application verification through `workspace.exec`, with an absolute ESM
+import and fresh profile/raster directories outside Project source. See the
+[native invocation example](local-development.md#native-application-verification-in-project-compute).
+Use one browser, explicit assertions, pre-navigation error listeners and `finally`
+cleanup. This does not start an application server or establish App authentication,
+durable save, Live release or external dashboard-preview health. Execution and
+unknown-outcome semantics remain unchanged. Image reading and the replacement of
+current browser tools are separate queued tasks; hosted availability is pending
+the replacement rollout in Task 434.
+
 The server remains authoritative for:
 
 ```text
