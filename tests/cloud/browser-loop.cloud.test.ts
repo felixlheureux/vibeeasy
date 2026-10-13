@@ -81,9 +81,14 @@ describe("real native browser product loop", () => {
         ).toBe(false);
       };
       const tools = await client.listTools();
-      for (const tool of tools.filter(
-        (tool) =>
-          tool.name === "workspace.ensure" || tool.name.startsWith("browser."),
+      expect(tools).toHaveLength(29);
+      expect(tools.some((tool) => tool.name === "workspace.read_image")).toBe(
+        true,
+      );
+      for (const tool of tools.filter((tool) =>
+        ["workspace.ensure", "workspace.exec", "workspace.read_image"].includes(
+          tool.name,
+        ),
       )) {
         noNavigation(tool);
         expect(tool.outputSchema?.properties).not.toHaveProperty("url");
@@ -105,17 +110,33 @@ describe("real native browser product loop", () => {
             ),
       ).toBe(true);
 
-      for (const name of [
-        "browser.open",
-        "browser.inspect",
-        "browser.interact",
-        "browser.screenshot",
-        "browser.close",
-      ]) {
-        expect(tools.some((tool) => tool.name === name)).toBe(false);
-        await expect(
-          client.callToolResult(name, { project_id: projectId }),
-        ).rejects.toThrow();
+      const legacy = await CloudMcpClient.connect(
+        config.platformUrl,
+        identity.accessToken,
+        "legacy",
+      );
+      try {
+        for (const transport of [client, legacy]) {
+          const inventory = await transport.listTools();
+          expect(inventory).toHaveLength(29);
+          expect(
+            inventory.some((tool) => tool.name === "workspace.read_image"),
+          ).toBe(true);
+          for (const name of [
+            "browser.open",
+            "browser.inspect",
+            "browser.interact",
+            "browser.screenshot",
+            "browser.close",
+          ]) {
+            expect(inventory.some((tool) => tool.name === name)).toBe(false);
+            await expect(
+              transport.callToolResult(name, { project_id: projectId }),
+            ).rejects.toThrow();
+          }
+        }
+      } finally {
+        await legacy.close();
       }
       const ensuredWire = await client.callToolResult("workspace.ensure", {
         start_development_process: true,
@@ -181,7 +202,31 @@ await p.getByRole('button',{name:'Recovered',exact:true}).waitFor(); eq(e,failur
           "finally{await b?.close()}",
           `finally { try { await b?.close() } finally { await writeFile(${JSON.stringify(appPath)},source) } }`,
         );
-      await verifyNativeScript(client, projectId, script);
+      await verifyNativeScript(client, projectId, script, async (path) => {
+        await CloudAcceptanceWorld.run(config, async (foreign) => {
+          const other = await CloudOAuthFlow.create(
+            config.authUrl,
+            foreign.runId,
+            foreign.postgres,
+            (email) => {
+              foreign.userEmail = email;
+            },
+          );
+          foreign.workspaceId = (
+            await foreign.postgres.personalWorkspace(other.email)
+          ).internalId;
+          foreign.client = await CloudMcpClient.authorize(
+            config.platformUrl,
+            other,
+          );
+          await expect(
+            foreign.client.callToolResult("workspace.read_image", {
+              project_id: projectId,
+              path,
+            }),
+          ).rejects.toThrow("project.not_found");
+        });
+      });
     });
   });
 });

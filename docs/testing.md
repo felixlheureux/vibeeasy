@@ -2043,6 +2043,25 @@ cursor/quota assertions and their obsolete provider tests are retired with that
 implementation. Task434 owns drain and execution on matching hosted inputs and supported
 ChatGPT/Claude image consumption. No hosted pass is inferred from local migration.
 
+The selected `container-verification.cloud.test.ts` journey uses real OAuth MCP,
+the published App and Working D1, and the compiled hosted dashboard. Preparation
+leaves the app stopped; entry/status refresh cause no startup or iframe. A human
+click starts the managed role, a finite native signup/login/Notes/image check and
+independent preview sign-in share its D1, and source edits preserve frame/HMR.
+Re-entry requires a fresh click and reuses the role. One owned inactive-before-click
+case checks stale startup and preview HTTP refusal against provider activity and
+unchanged checkpoint/release state. Private generation/destruction observation
+reuses the existing receipt-owned
+source-control Worker and loopback Service Binding, calling only its inspection
+method; no fault injection, Project lease, public debug endpoint or source repair.
+The retained Basic release journey performs a
+local conversion/image check and captures a checkpoint while the verified PNG is
+still outside source; independent bounded TAR and build-artifact inspection exclude
+verification/profile files. Clean recovery uses observed verified idle retirement;
+a later dirty physical reset must remain source-continuity fenced while the durable
+checkpoint and Live remain exact. SDK image bytes are protocol proof; actual supported
+assistant image consumption requires a separate named-host observation.
+
 ## Explicit managed development startup
 
 Focused workspace/runtime tests prove ordinary ensure prepares dependencies without
@@ -2084,3 +2103,9 @@ fixtures own generation/role/source/D1 proof. The BFF tests retain cookie-only
 forwarding, no-store, strict framing and inspect-first lost startup responses;
 the uncached feature-local client parses shared input/output schemas. Task 440
 owns UI migration; Task 434 owns matching hosted startup/iframe/HMR proof.
+
+Synthetic native App acceptance retains fixed phase/error/resource context and a
+bounded original failure message with exact password/session-value redaction. It
+does not print credential-bearing scripts, stacks or response bodies. Expected auth-transition aborts
+are limited to exact local Notes/session GETs; other network failures and page errors
+remain fatal, with explicit auth/data HTTP and protected UI assertions.

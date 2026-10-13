@@ -50,10 +50,8 @@ export async function cleanupAcceptance(
   const attempt = async (action: () => Promise<void>) => {
     try {
       await action();
-    } catch {
-      failures.push(
-        new Error("CLEANUP: release acceptance ownership unresolved"),
-      );
+    } catch (error) {
+      failures.push(error);
     }
   };
   await attempt(() => world.browser.close());

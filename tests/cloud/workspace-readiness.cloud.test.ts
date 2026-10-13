@@ -56,6 +56,10 @@ describe("real-cloud layered workspace readiness", () => {
           workspace: { status: "cold" },
           development_process: { status: "not_running" },
           preview: { status: "unavailable", reason: "workspace_not_ready" },
+          preview_start: {
+            status: "unavailable",
+            reason: "workspace_not_ready",
+          },
         });
         // A fixture application rejects HEAD on demand while GET/dev process
         // remain healthy. No platform routing or provider fault is manufactured.
@@ -106,6 +110,7 @@ describe("real-cloud layered workspace readiness", () => {
           workspace: { status: "ready" },
           development_process: { status: "running" },
           preview: { status: "available", reason: "none" },
+          preview_start: { status: "available", reason: "none" },
         });
         const tools = await client.listTools();
         for (const name of [
@@ -133,6 +138,7 @@ describe("real-cloud layered workspace readiness", () => {
           workspace: { status: "ready" },
           development_process: { status: "running" },
           preview: { status: "unavailable", reason: "application_unavailable" },
+          preview_start: { status: "available", reason: "none" },
         });
         // Local verification is independent of the deliberately rejected external HEAD.
         await verifyNativeScript(client, projectId, script);
@@ -150,6 +156,7 @@ describe("real-cloud layered workspace readiness", () => {
           workspace: { status: "ready" },
           development_process: { status: "running" },
           preview: { status: "available", reason: "none" },
+          preview_start: { status: "available", reason: "none" },
         });
 
         // React rendering and image transport remain separate from HEAD readiness.

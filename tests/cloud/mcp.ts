@@ -15,10 +15,14 @@ export class CloudMcpClient {
     private readonly transport: StreamableHTTPClientTransport,
   ) {}
 
-  static async connect(baseUrl: string, accessToken: string) {
+  static async connect(
+    baseUrl: string,
+    accessToken: string,
+    mode: "auto" | "legacy" = "auto",
+  ) {
     const client = new Client(
       { name: "vibeeasy-cloud-acceptance", version: "1.0.0" },
-      { versionNegotiation: { mode: "auto" } },
+      { versionNegotiation: { mode } },
     );
     const transport = new StreamableHTTPClientTransport(
       new URL("/mcp", baseUrl),

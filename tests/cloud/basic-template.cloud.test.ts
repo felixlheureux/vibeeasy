@@ -1,7 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { zstdDecompressSync } from "node:zlib";
 import { expect as browserExpect } from "@playwright/test";
+import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import {
   DeploymentResourceSchema,
+  NATIVE_VERIFICATION_EXAMPLE,
   ProductionResourceSchema,
   ProjectResourceSchema,
   parseId,
@@ -9,6 +13,7 @@ import {
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { buildPayload } from "../../apps/platform/src/deployments/build-artifact.js";
 import {
   BASIC_INITIAL_SHA,
   BASIC_SOURCE_REF,
@@ -16,12 +21,14 @@ import {
   templateSource,
 } from "../../apps/platform/src/projects/templates/registry.js";
 import { cloudTestConfig } from "./config.js";
-import { CloudAcceptanceWorld } from "./fixtures.js";
+import { CloudAcceptanceWorld, redactSecrets } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeScript } from "./native-verification.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
 import { ProductionReleaseFixture } from "./providers/production-release.js";
+import { SourceControlFixture } from "./providers/source-control.js";
 import { cleanupAcceptance, failureEvidence } from "./release-acceptance.js";
 
 const config = cloudTestConfig();
@@ -35,6 +42,10 @@ describe("hosted immutable Basic starter", () => {
   it("serves Working/HMR, recovers its source-only checkpoint and releases Live without D1", async () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
+    const control = new SourceControlFixture(
+      release,
+      config.cloudflare.platformServiceName,
+    );
     // Reuse read-only source/checkpoint/candidate/D1 assertions; no temporary catalog.
     const inspection = new OptionalDatabaseFixture(release);
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
@@ -45,6 +56,10 @@ describe("hosted immutable Basic starter", () => {
     const projects: { id: string; internalId: string }[] = [];
     let phase = "preflight";
     let primary: unknown;
+    const privateValues: string[] = [
+      config.databaseUrl,
+      config.cloudflare.apiToken,
+    ];
     let creationUnknown = false;
     const report = (next: string) => {
       phase = next;
@@ -79,6 +94,11 @@ describe("hosted immutable Basic starter", () => {
           world.userEmail = email;
         },
       );
+      privateValues.push(
+        oauth.identity().password,
+        oauth.identity().sessionCookie,
+        oauth.identity().accessToken,
+      );
       world.workspaceId = (
         await world.postgres.personalWorkspace(oauth.email)
       ).internalId;
@@ -103,6 +123,7 @@ describe("hosted immutable Basic starter", () => {
       creationUnknown = false;
       world.projectId = project.internalId;
       await release.recordProjects([project.internalId]);
+      await control.create(project.internalId, runId, world.cloudflare);
       expect(resource.database_enabled).toBe(false);
       expect(resource).not.toHaveProperty("template_version_id");
       expect(resource).not.toHaveProperty("source_ref");
@@ -185,7 +206,10 @@ describe("hosted immutable Basic starter", () => {
         },
       );
       await browserExpect(
-        page.getByRole("heading", { name: "Temperature studio", exact: true }),
+        page.getByRole("heading", {
+          name: "Temperature studio",
+          exact: true,
+        }),
       ).toBeVisible();
       await page.getByLabel("Temperature", { exact: true }).fill("100");
       await browserExpect(
@@ -226,8 +250,63 @@ describe("hosted immutable Basic starter", () => {
         ),
       ).toBe(browserMarker);
       report("source-only checkpoint and physical replacement");
-      await call("workspace.checkpoint", {
-        message: `Basic acceptance ${runId}`,
+      let verificationPath = "";
+      const script = NATIVE_VERIFICATION_EXAMPLE.replace(
+        "await p.getByRole('button',{name:'Act',exact:true}).click();\nawait p.getByRole('button',{name:'Clicked',exact:true}).waitFor();",
+        "await p.getByLabel('Temperature',{exact:true}).fill('100');\neq(await p.getByRole('status',{name:'Converted temperature'}).textContent(),'212 °F');",
+      );
+      await verifyNativeScript(client, project.id, script, async (path) => {
+        verificationPath = path;
+        await call("workspace.checkpoint", {
+          message: `Basic acceptance ${runId}`,
+        });
+        const saved = await inspection.checkpoint(project.internalId);
+        const archive = await world.cloudflare.copySourceObject(
+          project.internalId,
+          `development-source/v1/${saved.source.providerBackupId}.tar.zst`,
+        );
+        const tar = zstdDecompressSync(archive, {
+          maxOutputLength:
+            DEFAULT_QUOTA_POLICY.workspace.maxExpandedSourceArchiveBytes,
+        });
+        const absent = execFileSync(
+          "python3",
+          [
+            "-c",
+            `import io,sys,tarfile
+with tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read()),mode='r:') as t:
+ assert all('verification/' not in m.name and not m.name.endswith('result.png') and '/profile/' not in m.name for m in t.getmembers())
+print('ephemeral verification excluded')`,
+          ],
+          { input: tar, encoding: "utf8", maxBuffer: 4096 },
+        );
+        expect(absent.trim()).toBe("ephemeral verification excluded");
+        // Verified idle retirement covers this exact saved tree. An operator reset
+        // carries sticky loss risk and cannot stand in for clean cold recovery.
+        await page.close();
+        await expect
+          .poll(
+            async () =>
+              (await world.cloudflare.sourceControl("inspect")).compute.status,
+            {
+              timeout:
+                DEFAULT_RUNTIME_CONFIG.maintenance.idleRetirementDelayMs +
+                DEFAULT_RUNTIME_CONFIG.operations.checkpointTimeoutMs,
+              interval: 1000,
+            },
+          )
+          .toBe("cold");
+        expect(
+          (await world.cloudflare.sourceControl("inspect")).destruction,
+        ).toMatchObject({
+          purpose: "idle_retirement",
+          continuity: "verified_retirement",
+          continuityRisk: false,
+        });
+        expect(await read("src/client/App.tsx")).toBe(edited);
+        await expect(call("workspace.read_image", { path })).rejects.toThrow(
+          "workspace.file_not_found",
+        );
       });
       const desired = (await production()).desired;
       if (!desired)
@@ -240,13 +319,6 @@ describe("hosted immutable Basic starter", () => {
           `development-source/v1/${checkpoint.source.providerBackupId}.tar.zst`,
         ),
       ).toEqual({ sizeBytes: checkpoint.source.sizeBytes });
-      await call("workspace.edit", {
-        path: "src/client/App.tsx",
-        old_text: heading,
-        new_text: `Unsaved ${runId}`,
-      });
-      await world.cloudflare.destroyPhysicalState(project.internalId);
-      expect(await read("src/client/App.tsx")).toBe(edited);
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
         checkpoint.source.gitCommitSha,
       );
@@ -258,8 +330,9 @@ describe("hosted immutable Basic starter", () => {
         workspace: { status: "ready" },
         preview: { status: "unknown" },
       });
+      const recoveredPage = await world.browser.newPage();
       await world.dashboardPreview.navigate(
-        page,
+        recoveredPage,
         oauth.identity(),
         project.id,
         {
@@ -268,11 +341,13 @@ describe("hosted immutable Basic starter", () => {
         },
       );
       await browserExpect(
-        page.getByRole("heading", { name: heading, exact: true }),
+        recoveredPage.getByRole("heading", { name: heading, exact: true }),
       ).toBeVisible();
       expect(
         await (
-          await page.request.get(`${new URL(page.url()).origin}/health`)
+          await recoveredPage.request.get(
+            `${new URL(recoveredPage.url()).origin}/health`,
+          )
         ).json(),
       ).toEqual({ status: "ok" });
       report("Live release and no-D1 provider proof");
@@ -297,6 +372,26 @@ describe("hosted immutable Basic starter", () => {
           "skipped",
         );
       expect((await production()).current?.id).toBe(desired.id);
+      const artifacts = (await release.inventory(project.internalId)).artifacts;
+      expect(artifacts).toHaveLength(1);
+      const artifact = artifacts[0];
+      if (!artifact) throw new Error("PRODUCT: build artifact absent");
+      const payload = buildPayload(
+        JSON.parse(
+          new TextDecoder().decode(
+            await world.cloudflare.copyBuildArtifact(artifact.objectKey),
+          ),
+        ),
+        DEFAULT_QUOTA_POLICY.deployments,
+      );
+      expect(
+        [...payload.assets, ...payload.modules].some(
+          (file) =>
+            file.path.includes(verificationPath) ||
+            file.path.endsWith("result.png") ||
+            file.path.includes("/profile/"),
+        ),
+      ).toBe(false);
       expect(
         (
           await inspection.candidate(
@@ -336,6 +431,29 @@ describe("hosted immutable Basic starter", () => {
           await live.request.get(`${url}/api/convert?value=0&from=celsius`)
         ).json(),
       ).toEqual({ value: 32, unit: "fahrenheit" });
+      report("uncheckpointed physical loss stays fenced");
+      await call("workspace.edit", {
+        path: "src/client/App.tsx",
+        old_text: heading,
+        new_text: `Unsaved ${runId}`,
+      });
+      expect(await read("src/client/App.tsx")).toBe(
+        edited.replace(heading, `Unsaved ${runId}`),
+      );
+      await world.cloudflare.destroyPhysicalState(project.internalId);
+      await expect(read("src/client/App.tsx")).rejects.toThrow(
+        "workspace.source_continuity_unknown",
+      );
+      expect(
+        (await inspection.checkpoint(project.internalId)).checkpoint.id,
+      ).toBe(checkpoint.checkpoint.id);
+      expect(
+        (await world.cloudflare.sourceControl("inspect")).destruction,
+      ).toMatchObject({ purpose: "owned_test_reset", continuityRisk: true });
+      await live.reload({ waitUntil: "domcontentloaded" });
+      await browserExpect(
+        live.getByRole("heading", { name: heading, exact: true }),
+      ).toBeVisible();
       console.info(
         "BASIC_ACCEPTANCE",
         JSON.stringify({
@@ -357,24 +475,42 @@ describe("hosted immutable Basic starter", () => {
           phase,
           projectId: projects[0]?.id,
           ...failureEvidence(error),
+          message: redactSecrets(
+            error instanceof Error ? error.message : String(error),
+            privateValues,
+          ),
+          causes:
+            error instanceof AggregateError
+              ? error.errors.map((cause) =>
+                  redactSecrets(
+                    cause instanceof Error ? cause.message : String(cause),
+                    privateValues,
+                  ),
+                )
+              : undefined,
         }),
       );
     } finally {
+      let controlFailure: unknown;
+      try {
+        await control.close();
+      } catch (error) {
+        controlFailure = error;
+      }
       failures = await cleanupAcceptance(
         world,
         release,
         projects,
         creationUnknown,
       );
+      if (controlFailure) failures.push(controlFailure);
     }
     if (failures.length)
       throw new AggregateError(
-        failures,
+        primary === undefined ? failures : [primary, ...failures],
         "CLEANUP: retained unresolved ownership",
+        { cause: primary },
       );
-    if (primary instanceof Error && primary.name === "AssertionError")
-      throw primary;
-    if (primary)
-      throw new Error(`BASIC: failed at ${phase}; external details withheld`);
+    if (primary) throw primary;
   });
 });

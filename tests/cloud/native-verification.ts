@@ -6,13 +6,17 @@ export async function verifyNativeScript(
   client: CloudMcpClient,
   projectId: string,
   script: string,
+  afterImage?: (path: string) => Promise<void>,
 ) {
   const selection = { project_id: projectId };
   const result = await client.callTool("workspace.exec", {
     ...selection,
     argv: ["node", "--input-type=module", "-e", script],
   });
-  expect(result).toMatchObject({
+  const phase = String(result.stderr).match(
+    /phase=[a-z_]+ error=[A-Za-z]+ other=[a-z0-9_.-]+ cause="[^\n]{0,2048}"/,
+  )?.[0];
+  expect(result, phase).toMatchObject({
     execution_outcome: "completed",
     exit_code: 0,
     timed_out: false,
@@ -20,6 +24,7 @@ export async function verifyNativeScript(
   });
   const path = String(result.stdout).trim();
   expect(path).toMatch(/^run-[a-zA-Z0-9]+\/result\.png$/);
+  let primary: unknown;
   try {
     const image = await client.callToolResult("workspace.read_image", {
       ...selection,
@@ -37,18 +42,33 @@ export async function verifyNativeScript(
     const bytes = Buffer.from((images[0] as { data: string }).data, "base64");
     expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
     expect(image.structuredContent).not.toHaveProperty("bytes");
-  } finally {
+    // The finite command has already settled/closed Chromium. Keep its exact
+    // ephemeral image for source/artifact exclusion proof before owned cleanup.
+    await afterImage?.(path);
+  } catch (error) {
+    primary = error;
+  }
+  try {
     const cleanup = await client.callTool("workspace.exec", {
       ...selection,
       argv: [
         "rm",
         "-rf",
-        "/workspace/.vibeeasy/verification/" + path.split("/")[0],
+        `/workspace/.vibeeasy/verification/${path.split("/")[0]}`,
       ],
     });
     expect(cleanup).toMatchObject({
       execution_outcome: "completed",
       exit_code: 0,
     });
+  } catch (cleanup) {
+    if (primary)
+      throw new AggregateError(
+        [primary, cleanup],
+        "Native verification and owned cleanup failed",
+        { cause: primary },
+      );
+    throw cleanup;
   }
+  if (primary) throw primary;
 }
