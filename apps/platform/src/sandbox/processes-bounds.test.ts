@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { publicError } from "../errors.js";
+import {
+  getDiagnosticContext,
+  projectPrivateError,
+  publicError,
+} from "../errors.js";
 import { OperationDeadline } from "./deadlines.js";
 import { decodeBytes, executionEnvironment } from "./native-io.js";
 import { commandReply, withNativeDeadline } from "./native-process.js";
@@ -204,14 +208,19 @@ describe("managed process boundary", () => {
     });
     expect(roleLogs).toHaveBeenCalledWith("dev", 7);
   });
-  it("keeps provider log failure messages private", async () => {
-    expect(
-      await getDevServerLogs({
+  it("propagates an independent provider logs rejection distinctly from no process", async () => {
+    const cause = new Error("logs provider disconnected");
+    await expect(
+      getDevServerLogs({
         roleLogs: async () => {
-          throw new Error("secret output");
+          throw cause;
         },
       } as never),
-    ).toMatchObject({ status: "read_error", stdout: "", stderr: "" });
+    ).rejects.toMatchObject({
+      code: "workspace.unavailable",
+      cause,
+      diagnostic: { phase: "workspace.logs" },
+    });
   });
   it("gates startup on an actual response at the configured port", async () => {
     const inspectRole = vi.fn(async () => ({ state: "running" }));
@@ -258,7 +267,14 @@ describe("managed process boundary", () => {
         } as never),
       ).rejects.toMatchObject({
         code: "workspace.outcome_unknown",
-        cause: { code: "workspace.outcome_unknown" },
+        cause: cleanup
+          ? { code: "workspace.outcome_unknown" }
+          : {
+              cause: { code: "workspace.outcome_unknown" },
+              errors: expect.arrayContaining([
+                expect.objectContaining({ message: "cleanup failed" }),
+              ]),
+            },
       });
       expect(stopRole).toHaveBeenCalledOnce();
     },
@@ -299,13 +315,15 @@ describe("managed process boundary", () => {
   });
 
   it("captures bounded private startup evidence and verifies cleanup", async () => {
+    const sink = vi.spyOn(console, "error").mockImplementation(() => {});
     const stopRole = vi.fn(async () => true);
     const fixture = {
       startRole: async () => ({ id: "failed" }),
       inspectRole: async () => ({ state: "exited" }),
       roleLogs: async () => ({
         stdout: "",
-        stderr: "EADDRINUSE secret",
+        stderr:
+          "SyntaxError: Unexpected token in generated module\nsecret=canary",
         truncated: true,
       }),
       stopRole,
@@ -317,13 +335,62 @@ describe("managed process boundary", () => {
     expect(getDevServerStartupEvidence(error)).toMatchObject({
       failure: "early_exit",
       processState: "exited",
-      stderr: "EADDRINUSE secret",
-      outputCategory: "port_in_use",
+      stderr:
+        "SyntaxError: Unexpected token in generated module\nsecret=[REDACTED]",
+      outputCategory: "syntax",
       outputTruncated: true,
       cleanup: "ok",
     });
     expect(JSON.stringify(publicError(error))).not.toContain("secret");
     expect(stopRole).toHaveBeenCalledOnce();
+    expect(getDiagnosticContext(error)?.startup_failure_reason).toBe(
+      "SyntaxError: Unexpected token in generated module",
+    );
+    const reference = getDiagnosticContext(error)?.startup_diagnostic_id;
+    expect(sink).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "workspace.startup_failed",
+        startup_diagnostic_id: reference,
+      }),
+    );
+    const emitted = JSON.stringify(sink.mock.calls);
+    expect(emitted).toContain("SyntaxError: Unexpected token");
+    expect(emitted).not.toContain("canary");
+    const generic = JSON.stringify(projectPrivateError(error).evidence);
+    expect(generic).toContain(
+      "SyntaxError: Unexpected token in generated module",
+    );
+    expect(generic).not.toContain("canary");
+    sink.mockRestore();
+  });
+  it("retains startup failure and truthful delivery status when restricted capture fails", async () => {
+    const sink = vi.spyOn(console, "error").mockImplementation(() => {
+      throw Error("sink disconnected");
+    });
+    try {
+      const error = await startDevServer({
+        startRole: async () => ({ id: "failed" }),
+        inspectRole: async () => ({ state: "exited" }),
+        roleLogs: async () => ({
+          stdout: "",
+          stderr: "SyntaxError: distinct native failure",
+          truncated: false,
+        }),
+        stopRole: async () => true,
+      } as never).catch((error) => error);
+      expect(error).toMatchObject({
+        code: "workspace.unavailable",
+        cause: { message: "managed_role_exited_before_ready" },
+      });
+      expect(getDiagnosticContext(error)).toMatchObject({
+        startup_diagnostic_delivery: "sink_failed",
+      });
+      expect(getDevServerStartupEvidence(error)?.stderr).toContain(
+        "distinct native failure",
+      );
+    } finally {
+      sink.mockRestore();
+    }
   });
   it("retains unknown outcome if readiness/inspection/cleanup fail", async () => {
     const error = await startDevServer({
@@ -339,6 +406,10 @@ describe("managed process boundary", () => {
       },
     } as never).catch((error) => error);
     expect(error).toMatchObject({ code: "workspace.outcome_unknown" });
+    const evidence = JSON.stringify(projectPrivateError(error).evidence);
+    expect(evidence).toContain("disconnected");
+    expect(evidence).toContain("logs failed");
+    expect(evidence).toContain("cleanup failed");
     expect(getDevServerStartupEvidence(error)).toMatchObject({
       statusInspection: "failed",
       outputInspection: "failed",

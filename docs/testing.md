@@ -2109,3 +2109,17 @@ bounded original failure message with exact password/session-value redaction. It
 does not print credential-bearing scripts, stacks or response bodies. Expected auth-transition aborts
 are limited to exact local Notes/session GETs; other network failures and page errors
 remain fatal, with explicit auth/data HTTP and protected UI assertions.
+
+
+## Native error fidelity
+
+Focused native-exec, native-error and processes-bounds tests prove retained
+supervisor reasons/status/phases, parser/launch/read causes, targeted canary
+masking, independent failed log observation, primary/secondary startup causes
+and truthful independent source/caller capture. The existing native
+`project-sandbox.runtime.test.ts` includes actual `perform` RPC custom-error
+reconstruction and injected coordinator settlement failure with pending-effect
+inspection, plus a real managed missing-module startup and restricted tail.
+The same fixture retains source/lease fences; Basic native cases retain active-only
+preview no-wake behavior. These are local workerd/Container proofs. Task448 owns
+hosted linked-origin retention and retrieval; console emission is not ingestion.

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  diagnosticData,
+  enrichError,
+  privateDiagnosticText,
+} from "../errors.js";
 import { trackNativeWork } from "./native-admission.js";
 import { execNative, waitForNative } from "./native-exec.js";
 import {
@@ -79,61 +84,72 @@ export async function supervisedJson(
       ? { ...input, env: { ...launch.env }, authSecretFromStdin: true }
       : input;
     if (secret) delete (serialized as typeof launch).env?.BETTER_AUTH_SECRET;
-    const process = await execNative(
-      container,
-      ["node", SUPERVISOR, mode, JSON.stringify(serialized)],
-      {
-        cwd: "/workspace",
-        env: executionEnvironment(),
-        ...(secret ? { stdin: "pipe" as const } : {}),
-        signal: operation,
-      },
-    );
+    let phase = "native.supervisor.launch";
     try {
-      if (secret) {
-        if (!process.stdin) throw new Error("Native auth pipe missing");
-        const writer = process.stdin.getWriter();
-        try {
-          await waitForNative(
-            writer.write(new TextEncoder().encode(secret)),
-            operation,
-          );
-          await waitForNative(writer.close(), operation);
-        } finally {
-          void writer.abort().catch(() => {});
-          writer.releaseLock();
+      const process = await execNative(
+        container,
+        ["node", SUPERVISOR, mode, JSON.stringify(serialized)],
+        {
+          cwd: "/workspace",
+          env: executionEnvironment(),
+          ...(secret ? { stdin: "pipe" as const } : {}),
+          signal: operation,
+        },
+      );
+      try {
+        phase = "native.supervisor.read";
+        if (secret) {
+          if (!process.stdin) throw new Error("Native auth pipe missing");
+          const writer = process.stdin.getWriter();
+          try {
+            await waitForNative(
+              writer.write(new TextEncoder().encode(secret)),
+              operation,
+            );
+            await waitForNative(writer.close(), operation);
+          } finally {
+            void writer.abort().catch(() => {});
+            writer.releaseLock();
+          }
         }
-      }
-      const [stdout, stderr, code] = await Promise.all([
-        boundedBytes(process.stdout, maxBytes, operation),
-        boundedBytes(process.stderr, 4096, operation),
-        waitForNative(process.exitCode, operation),
-      ]);
-      if (code !== 0) {
-        const category = new TextDecoder().decode(stderr);
-        const safe = new Set([
-          "role_identity_unknown",
-          "role_child_birth_unknown",
-          "role_supervisor_birth_unknown",
-          "role_supervisor_command_unknown",
-          "role_launch_unknown",
-          "role_group_survived",
-          "role_stop_unknown",
-          "role_ownership_changed",
-          "role_generation_changed",
-          "role_deadline_exhausted",
-          "record_invalid",
+        const [stdout, stderr, code] = await Promise.all([
+          boundedBytes(process.stdout, maxBytes, operation),
+          boundedBytes(process.stderr, 4096, operation),
+          waitForNative(process.exitCode, operation),
         ]);
-        throw new Error(
-          safe.has(category)
-            ? `Native supervision failed (${category})`
-            : "Native supervision failed",
-        );
+        if (code !== 0) {
+          const reason = privateDiagnosticText(
+            secret
+              ? new TextDecoder()
+                  .decode(stderr)
+                  .split(secret)
+                  .join("[REDACTED]")
+              : new TextDecoder().decode(stderr),
+            4096,
+          ).text;
+          throw Object.assign(
+            new Error(
+              `Native supervision failed (exit ${code}): ${reason || "no stderr"}`,
+            ),
+            {
+              exit_code: code,
+              phase: "native.supervisor.exit",
+            },
+          );
+        }
+        phase = "native.supervisor.parse";
+        return JSON.parse(new TextDecoder().decode(stdout));
+      } finally {
+        // Cancel sibling drains on failure; execNative shields an exited handle.
+        cleanup.abort();
       }
-      return JSON.parse(new TextDecoder().decode(stdout));
-    } finally {
-      // Cancel sibling drains on failure; execNative shields an exited handle.
-      cleanup.abort();
+    } catch (error) {
+      throw enrichError(error, {
+        phase:
+          typeof diagnosticData(error, "phase") === "string"
+            ? (diagnosticData(error, "phase") as string)
+            : phase,
+      });
     }
   });
 }

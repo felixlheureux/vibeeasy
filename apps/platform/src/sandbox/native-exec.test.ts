@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { diagnosticData, getDiagnosticContext } from "../errors.js";
 import { nativeAdmissions } from "./native-admission.js";
 import { execNative } from "./native-exec.js";
 import { nativeFiles, pinnedSource } from "./native-files.js";
@@ -96,32 +97,100 @@ afterEach(() => vi.useRealTimers());
 
 describe("native process cancellation lifetime", () => {
   it.each([
-    [
-      "role_identity_unknown",
-      "Native supervision failed (role_identity_unknown)",
-    ],
-    ["customer secret", "Native supervision failed"],
-    ["role_identity_unknown\ncustomer secret", "Native supervision failed"],
-  ])(
-    "exposes only an exact safe supervisor category",
-    async (stderr, message) => {
-      const f = fixture(
-        Promise.resolve(70),
-        closed(),
-        new ReadableStream({
-          start(c) {
-            c.enqueue(new TextEncoder().encode(stderr));
-            c.close();
-          },
-        }),
-      );
-      await expect(
-        supervisedJson(f.container, "test", {}, Date.now() + 1000, 100),
-      ).rejects.toMatchObject({ message });
-      expect(f.abort).not.toHaveBeenCalled();
-      expect(f.kill).not.toHaveBeenCalled();
-    },
-  );
+    "role_identity_unknown",
+    "distinctive native EIO reason",
+    "role_identity_unknown\nsecret=canary",
+  ])("retains a concrete bounded supervisor reason: %s", async (stderr) => {
+    const f = fixture(
+      Promise.resolve(70),
+      closed(),
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode(stderr));
+          c.close();
+        },
+      }),
+    );
+    const error = await supervisedJson(
+      f.container,
+      "test",
+      {},
+      Date.now() + 1000,
+      100,
+    ).catch((error) => error);
+    expect(error).toMatchObject({
+      exit_code: 70,
+      phase: "native.supervisor.exit",
+    });
+    expect(diagnosticData(error, "message")).toContain(stderr.split("\n")[0]);
+    expect(diagnosticData(error, "message")).not.toContain("canary");
+    expect(f.abort).not.toHaveBeenCalled();
+    expect(f.kill).not.toHaveBeenCalled();
+  });
+  it("retains parser and launch/read failures with their actual phase", async () => {
+    const bytes = (text: string) =>
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new TextEncoder().encode(text));
+          c.close();
+        },
+      });
+    const invalid = fixture(
+      Promise.resolve(0),
+      bytes("invalid response secret=canary"),
+      closed(),
+    );
+    const parsed = await supervisedJson(
+      invalid.container,
+      "test",
+      {},
+      Date.now() + 1000,
+      100,
+    ).catch((error) => error);
+    expect(parsed).toBeInstanceOf(SyntaxError);
+    expect(getDiagnosticContext(parsed)).toMatchObject({
+      phase: "native.supervisor.parse",
+    });
+    expect(diagnosticData(parsed, "message")).not.toContain("canary");
+    const launch = new Error("container launch refused");
+    const launched = await supervisedJson(
+      {
+        exec: async () => {
+          throw launch;
+        },
+      },
+      "test",
+      {},
+      Date.now() + 1000,
+      100,
+    ).catch((error) => error);
+    expect(launched).toBe(launch);
+    expect(getDiagnosticContext(launched)).toMatchObject({
+      phase: "native.supervisor.launch",
+    });
+    const read = new Error("native pipe disconnected");
+    const f = fixture(
+      Promise.resolve(0),
+      new ReadableStream({
+        start(c) {
+          c.error(read);
+        },
+      }),
+      closed(),
+    );
+    const rejected = await supervisedJson(
+      f.container,
+      "test",
+      {},
+      Date.now() + 1000,
+      100,
+    ).catch((error) => error);
+    expect(rejected).toBe(read);
+    expect(getDiagnosticContext(rejected)).toMatchObject({
+      phase: "native.supervisor.read",
+    });
+    expect(rejected).not.toHaveProperty("exit_code");
+  });
   it("finishes normal bounded output without retaining its operation timer", async () => {
     vi.useFakeTimers();
     const f = fixture(

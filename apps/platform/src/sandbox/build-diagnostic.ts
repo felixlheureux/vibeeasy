@@ -56,7 +56,13 @@ export function parseBuildDiagnostic(bytes: Uint8Array | undefined) {
   }
 }
 
-function sanitize(text: string) {
+export function sanitizeFailureTail(
+  text: string,
+  maxBytes = TAIL_BYTES,
+  secrets: readonly string[] = [],
+) {
+  for (const secret of secrets)
+    if (secret) text = text.split(secret).join("[REDACTED]");
   // Strip CSI/OSC terminal sequences, control bytes, bidi and line framing.
   const clean = redactDiagnosticString(
     text
@@ -74,7 +80,7 @@ function sanitize(text: string) {
   );
   const bytes = new TextEncoder().encode(clean);
   // Prefix after redaction preserves masking even when redaction expands text.
-  let end = Math.min(bytes.length, TAIL_BYTES);
+  let end = Math.min(bytes.length, maxBytes);
   while (end < bytes.length && end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80)
     end--;
   return {
@@ -90,8 +96,8 @@ export function logBuildFailure(
   diagnostic?: ReturnType<typeof parseBuildDiagnostic>,
 ) {
   try {
-    const stdout = sanitize(diagnostic?.stdout_tail ?? "");
-    const stderr = sanitize(diagnostic?.stderr_tail ?? "");
+    const stdout = sanitizeFailureTail(diagnostic?.stdout_tail ?? "");
+    const stderr = sanitizeFailureTail(diagnostic?.stderr_tail ?? "");
     const event = {
       event: "deployment.build_failed",
       deployment_id: formatDeploymentId(deploymentId),

@@ -11,6 +11,10 @@ import {
 
 export interface DiagnosticContext {
   phase?: string;
+  origin_error_id?: string;
+  startup_diagnostic_id?: string;
+  startup_diagnostic_delivery?: string;
+  startup_failure_reason?: string;
   project_id?: string;
   workspace_id?: string;
   deployment_id?: string;
@@ -41,6 +45,10 @@ export interface DiagnosticContext {
 
 const DIAGNOSTIC_CONTEXT_KEYS = new Set<keyof DiagnosticContext>([
   "phase",
+  "origin_error_id",
+  "startup_diagnostic_id",
+  "startup_diagnostic_delivery",
+  "startup_failure_reason",
   "project_id",
   "workspace_id",
   "deployment_id",
@@ -308,6 +316,11 @@ export const OPERATIONAL_ERROR_FIELDS = [
   "code",
   "status",
   "statusCode",
+  "exit_code",
+  "origin_error_id",
+  "startup_diagnostic_id",
+  "startup_diagnostic_delivery",
+  "startup_failure_reason",
   "errno",
   "syscall",
   "requestId",

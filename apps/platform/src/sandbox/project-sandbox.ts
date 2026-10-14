@@ -32,6 +32,7 @@ import {
   settleNativeWork,
   trackNativeWork,
 } from "./native-admission.js";
+import { captureNativeOrigin } from "./native-error.js";
 import { execNative, waitForNative } from "./native-exec.js";
 import {
   atomicNativeWrite,
@@ -226,6 +227,13 @@ export class ProjectSandbox extends DurableObject<Env> {
       )
         return { kind: "ownership_revoked" };
       return await this.performAdmitted(token, operation, args);
+    } catch (error) {
+      throw captureNativeOrigin(
+        error,
+        this.env,
+        this.ctx.id.name ?? "unknown",
+        operation,
+      );
     } finally {
       this.nativeCalls--;
     }
@@ -258,8 +266,11 @@ export class ProjectSandbox extends DurableObject<Env> {
     let failed = false;
     let preserveSource = false;
     let inspectSourceFailure = false;
+    let result: NativeOperationResult = null;
+    let primary: unknown;
+    let hasPrimary = false;
     try {
-      const result = await nativeAdmissions.run(admission, () => {
+      result = await nativeAdmissions.run(admission, () => {
         const method = this[operation] as (
           ...input: unknown[]
         ) => Promise<NativeOperationResult>;
@@ -272,8 +283,9 @@ export class ProjectSandbox extends DurableObject<Env> {
         "execution_outcome" in result &&
         result.execution_outcome === "unknown";
       settled = !failed;
-      return result;
     } catch (error) {
+      primary = error;
+      hasPrimary = true;
       failed = true;
       // A continuity denial is an admitted observation, not an unknown writer.
       // Its sticky owner evidence already fences unsafe source promotion.
@@ -312,21 +324,38 @@ export class ProjectSandbox extends DurableObject<Env> {
           (error instanceof VibeEasyError &&
             error.code === "workspace.unavailable");
       }
-      throw error;
-    } finally {
-      // Drain continuations even when a local deadline has already rejected.
-      // RPC/session loss cannot free an admission behind this receiver.
+    }
+    // Drain continuations even when a local deadline has already rejected.
+    // RPC/session loss cannot free an admission behind this receiver.
+    try {
       await settleNativeWork(admission);
       if (this.unknownSourceHelpers.has(admission)) preserveSource = false;
       else if (inspectSourceFailure) preserveSource = true;
-      if (!durable || settled)
-        await authority().settleEffect(
-          token,
-          effectId,
-          failed && !preserveSource,
-        );
-      else await authority().durableReceiverSettled(token, effectId, failed);
+      const acknowledged =
+        !durable || settled
+          ? await authority().settleEffect(
+              token,
+              effectId,
+              failed && !preserveSource,
+            )
+          : await authority().durableReceiverSettled(token, effectId, failed);
+      if (!acknowledged) throw new Error("native_receiver_settlement_refused");
+    } catch (settlement) {
+      // A failed required settlement cannot report success or replay-safe failure.
+      // The coordinator ledger remains authoritative and pending/fenced.
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: hasPrimary
+          ? new AggregateError(
+              [primary, settlement],
+              "Native operation and settlement failed",
+              { cause: primary },
+            )
+          : settlement,
+        diagnostic: { phase: "native.receiver_settlement" },
+      });
     }
+    if (hasPrimary) throw primary;
+    return result;
   }
 
   private get container(): Container {

@@ -593,8 +593,15 @@ try {
     "role_deadline_exhausted",
     "record_invalid",
   ]);
-  process.stderr.write(
-    categories.has(error?.message) ? error.message : "supervision_failed",
-  );
+  // Keep native infrastructure reasons in the same bounded private stderr pipe.
+  // Customer command streams still use their separate output allocation.
+  let reason = categories.has(error?.message)
+    ? error.message
+    : `${error?.name ?? "Error"}: ${error?.message ?? "supervision_failed"}${typeof error?.code === "string" ? ` (${error.code})` : ""}`;
+  if (authSecret) reason = reason.split(authSecret).join("[REDACTED]");
+  const bytes = Buffer.from(reason);
+  if (bytes.length > 4096)
+    reason = bytes.subarray(0, 4096).toString("utf8").replace(/\S+$/, "");
+  process.stderr.write(reason);
   process.exitCode = 70;
 }

@@ -1,5 +1,6 @@
 import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
+import { sanitizeFailureTail } from "./build-diagnostic.js";
 import type { IOperationDeadline } from "./deadlines.js";
 import {
   type CommandResult,
@@ -252,6 +253,8 @@ export async function startDevServer(
     );
     return { processId: process.id, port: DEV_SERVER_PORT };
   } catch (cause) {
+    const secondary: unknown[] = [];
+    const diagnosticId = crypto.randomUUID();
     const evidence: DevServerStartupEvidence = {
       failure:
         cause instanceof Error &&
@@ -283,7 +286,11 @@ export async function startDevServer(
         evidence.processState = state.state;
         evidence.statusInspection = "ok";
       }
-    } catch {}
+    } catch (error) {
+      secondary.push(
+        enrichError(error, { phase: "startup.status_inspection" }),
+      );
+    }
     try {
       if (Date.now() >= deadlineMs)
         throw new Error("startup_evidence_deadline_exhausted");
@@ -292,9 +299,21 @@ export async function startDevServer(
         STARTUP_EVIDENCE_BYTES,
         Math.min(deadlineMs, Date.now() + 1000),
       );
-      evidence.stdout = logs.stdout;
-      evidence.stderr = logs.stderr;
-      evidence.outputTruncated = logs.truncated;
+      const secrets = options?.auth ? [options.auth.secret] : [];
+      const stdout = sanitizeFailureTail(
+        logs.stdout,
+        STARTUP_EVIDENCE_BYTES,
+        secrets,
+      );
+      const stderr = sanitizeFailureTail(
+        logs.stderr,
+        STARTUP_EVIDENCE_BYTES - new TextEncoder().encode(stdout.text).length,
+        secrets,
+      );
+      evidence.stdout = stdout.text;
+      evidence.stderr = stderr.text;
+      evidence.outputTruncated =
+        logs.truncated || stdout.truncated || stderr.truncated;
       evidence.outputInspection = "ok";
       evidence.outputBytes = new TextEncoder().encode(
         logs.stdout + logs.stderr,
@@ -313,14 +332,29 @@ export async function startDevServer(
               : evidence.outputBytes
                 ? "other_output"
                 : "no_output";
-    } catch {}
+    } catch (error) {
+      secondary.push(
+        enrichError(error, { phase: "startup.output_inspection" }),
+      );
+    }
     // Never grant cleanup a fresh readiness budget after the original deadline.
     if (Date.now() < deadlineMs) {
       try {
         await sandbox.stopRole("dev", deadlineMs, process.id);
         evidence.cleanup = "ok";
-      } catch {}
+      } catch (error) {
+        secondary.push(enrichError(error, { phase: "startup.cleanup" }));
+      }
     }
+    // Select only a bounded recognized failure line, never the surrounding source
+    // excerpt or arbitrary application stream, for the actionable summary.
+    const failureReason = `${evidence.stderr}\n${evidence.stdout}`
+      .split("\n")
+      .find((line) =>
+        /^(?:Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package)|SyntaxError:|(?:Error: )?(?:listen )?EADDRINUSE\b|FATAL ERROR:.*(?:memory|heap))/i.test(
+          line,
+        ),
+      );
     const known =
       evidence.processState === "exited" || evidence.cleanup === "ok";
     const error = new VibeEasyError(
@@ -333,8 +367,19 @@ export async function startDevServer(
         ? "workspace.unavailable"
         : "workspace.outcome_unknown",
       {
-        cause,
+        cause: secondary.length
+          ? new AggregateError(
+              [cause, ...secondary],
+              "Development startup observations failed",
+              { cause },
+            )
+          : cause,
         diagnostic: {
+          phase: "startup.readiness",
+          startup_diagnostic_id: diagnosticId,
+          ...(failureReason
+            ? { startup_failure_reason: failureReason.slice(0, 512) }
+            : {}),
           provider_failure_kind: evidence.failure,
           process_state: evidence.processState,
           startup_status_inspection: evidence.statusInspection,
@@ -348,6 +393,29 @@ export async function startDevServer(
       },
     );
     startupEvidence.set(error, evidence);
+    // Failure-only restricted console record, emitted before the ephemeral evidence
+    // leaves this isolate. Generic Telemetry/Sentry receives only the reference.
+    try {
+      console.error({
+        event: "workspace.startup_failed",
+        startup_diagnostic_id: diagnosticId,
+        phase: "startup.readiness",
+        process_state: evidence.processState,
+        failure: evidence.failure,
+        output_category: evidence.outputCategory,
+        stdout_tail: evidence.stdout,
+        stderr_tail: evidence.stderr,
+        truncated: evidence.outputTruncated,
+        status_inspection: evidence.statusInspection,
+        output_inspection: evidence.outputInspection,
+        cleanup: evidence.cleanup,
+      });
+      enrichError(error, { startup_diagnostic_delivery: "emitted" });
+    } catch {
+      enrichError(error, { startup_diagnostic_delivery: "sink_failed" });
+      /* Diagnostic sink failure never replaces the product failure. */
+    }
+
     throw error;
   }
 }
@@ -358,14 +426,11 @@ export async function getDevServerLogs(
 ): Promise<SandboxLogs> {
   try {
     return await sandbox.roleLogs("dev", maxOutputBytes);
-  } catch {
-    return {
-      process_id: null,
-      stdout: "",
-      stderr: "",
-      truncated: false,
-      status: "read_error",
-    };
+  } catch (cause) {
+    throw new VibeEasyError("workspace.unavailable", {
+      cause,
+      diagnostic: { phase: "workspace.logs" },
+    });
   }
 }
 export async function stopDevServer(sandbox: SandboxIo): Promise<void> {

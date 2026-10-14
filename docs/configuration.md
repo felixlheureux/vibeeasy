@@ -61,6 +61,8 @@ snapshots bucket with a distinct deployment artifact prefix. It is not forwarded
 customer compute. `DeploymentBuildRunner` owns separate credential-free compute/image;
 it never reuses `ProductionMigrationRunner` or the mutable Project Sandbox.
 
+Native supervisor stderr and combined managed-startup evidence keep their existing fixed 4 KiB bounds and original absolute deadlines. Restricted startup records reuse build-tail sanitization with that smaller allocation, including known transient auth-secret masking. There is no new diagnostic timeout, environment variable or provider resource. Platform and its native test provider/consumer use compatibility date `2026-09-21`, enabling enhanced error serialization without a new flag; original stacks still need source capture.
+
 ## Central rule
 
 Server defect capture uses separate optional runtime secrets `SENTRY_AUTH_DSN`

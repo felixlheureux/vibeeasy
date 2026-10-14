@@ -1,6 +1,6 @@
 # Task 441 — Preserve Actionable Errors from Runtime to Operator and Agent
 
-**Status:** In progress — 2026-10-13;442 complete locally,443 next. **Priority:** P0 developer usability. **Parent plan, not executable.**
+**Status:** In progress — 2026-10-13;442–443 complete locally,444 next. **Priority:** P0 developer usability. **Parent plan, not executable.**
 **Children:** [442 private evidence](442-preserve-private-error-evidence.md) → [443 native propagation](443-native-error-propagation.md) → [444 server Sentry](444-actionable-server-sentry-events.md) → [445 tool errors](445-actionable-rest-mcp-errors.md) → [446 dashboard diagnostics](446-actionable-dashboard-exceptions.md) → [447 background failures](447-background-failure-cause-preservation.md) → [448 hosted acceptance](448-error-diagnostics-hosted-acceptance.md).
 **Planning baseline:** main 029961eabe0d1b06245d105ce4f521c6077ef356. 429–433 and 436–440 are complete locally; 434 is queued for integrated development acceptance. Preserve their evidence and any already-admitted work. This human-requested correction is next before starting another queued workstream; after 448 resume 434, then 418–421 and independent 324/339.
 
@@ -18,8 +18,8 @@ Keep original errors through internal layers. Add semantic wrapping only where a
 | control-panel/src/lib/errors/sentry.ts | Replaces the message, retains only one exception and loses the cause chain. |
 | platform/src/observability.ts | Fixed locally in442: bounded versioned graph preserves deep/aggregate/provider evidence and native copies; independent console/defect attempts and nonrecursive fallback preserve product errors. Focused42/42 and fresh gate32/32 passed. Hosted retention remains448. |
 | scripts/diagnose/{model,render}.ts | Fixed locally in442: actual emitted graph survives JSON/text with same-type cause and aggregate relationships; old flat/nested records stay useful with incomplete provenance. Diagnose/adapter44/44 passed; hosted query proof remains448. |
-| sandbox/native-process.ts | Nonzero supervisor stderr outside a small category set becomes only “Native supervision failed”. |
-| sandbox/processes.ts | Startup collects bounded stdout/stderr into an in-memory WeakMap but exposes category/count only through diagnostics; read-log failure becomes an empty read_error result. |
+| sandbox/native-process.ts | Fixed locally in443: bounded concrete native reason/exit/phase retained; image supervisor no longer discards unknown infrastructure messages; actual workerd RPC source stack/caller reference and settlement causes proven. Hosted retention remains448. |
+| sandbox/processes.ts | Fixed locally in443: bounded redacted restricted startup tails, recognized failure summary and truthful delivery reference; log-read/cleanup causes survive and failed observation propagates. Focused131/131, PostgreSQL22/22, native proof and fresh gate32/32 passed. Hosted retention remains448. |
 | error catalog/capture policy | Source-continuity and recovery-required errors are expected, so their causes go to WARN logs but not Sentry. A safety fence requiring operator repair should not disappear because its HTTP/domain classification is expected. |
 | publicError/mcpToolError | Current responses give generic catalog prose and omit underlying explanation. The observed host INVALID_ARGUMENT wrapper is not emitted by mcpToolError in this source; verify host transformation separately. |
 | deployments/{workflow,workflow-runner}.ts | Both admission and phase callbacks catch the original failure and throw fixed NonRetryableError labels without retaining it; awaited database cleanup can also mask the primary failure. |

@@ -228,6 +228,13 @@ async function createTestServices(options?: {
       truncated: false,
     })),
     inspectRole: vi.fn(async () => null),
+    roleLogs: vi.fn(async () => ({
+      process_id: null,
+      stdout: "",
+      stderr: "",
+      truncated: false,
+      status: "not_running",
+    })),
   } as unknown as ProjectSandboxStub;
   const sandboxForProject = vi.fn(() => mockSandbox);
   const workspace = {
@@ -328,10 +335,38 @@ describe("sandbox hydration semantics", () => {
           development_process: { status: "not_running" },
           preview: { status: "unavailable", reason: "workspace_not_ready" },
         });
+      if (operation === "logs")
+        expect(result).toEqual({
+          stdout: "",
+          stderr: "",
+          truncated: false,
+          status: "not_running",
+        });
       expect(workspace.ensure).not.toHaveBeenCalled();
       expect(workspace.prepare).not.toHaveBeenCalled();
     },
   );
+
+  it("propagates a logs observation failure without source hydration or mutation admission", async () => {
+    const {
+      service,
+      actor,
+      projectPublicId,
+      mockSandbox,
+      workspace,
+      coordinator,
+    } = await createTestServices();
+    const cause = new Error("native logs transport refused");
+    vi.mocked(mockSandbox.roleLogs).mockRejectedValueOnce(cause);
+    await expect(service.logs(actor, projectPublicId)).rejects.toMatchObject({
+      code: "workspace.unavailable",
+      cause,
+      diagnostic: { phase: "workspace.logs" },
+    });
+    expect(workspace.ensure).not.toHaveBeenCalled();
+    expect(workspace.prepare).not.toHaveBeenCalled();
+    expect(coordinator.acquire).not.toHaveBeenCalled();
+  });
 
   it("observation operations do not acquire a lease", async () => {
     const { service, actor, projectPublicId, coordinator } =

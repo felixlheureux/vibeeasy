@@ -2,16 +2,22 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { getDiagnosticContext } from "../../../src/errors.js";
 import { withProjectLease } from "../../../src/ide/coordinator-client.js";
 import type { LeaseState } from "../../../src/sandbox/coordinator-lease.js";
+import { receiveNativeFailure } from "../../../src/sandbox/native-error.js";
 import { execNative, waitForNative } from "../../../src/sandbox/native-exec.js";
 import {
   nativeFiles,
   readNativeFile,
 } from "../../../src/sandbox/native-files.js";
 import { executionEnvironment } from "../../../src/sandbox/native-io.js";
-import { withNativeDeadline } from "../../../src/sandbox/native-process.js";
+import {
+  supervisedJson,
+  withNativeDeadline,
+} from "../../../src/sandbox/native-process.js";
+import { startDevServer } from "../../../src/sandbox/processes.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
@@ -447,4 +453,211 @@ describe("native Project lease recycle fence", () => {
       });
     }
   });
+});
+
+it.each(["primary", "primary_and_settlement", "success_and_settlement"])(
+  "443 real RPC retains origin cause and settlement state: %s",
+  async (scenario) => {
+    const id = newUuidV7();
+    const compute = env.PROJECT_SANDBOX.getByName(id);
+    const authority = env.PROJECT_COORDINATOR.getByName(id);
+    const owner = await authority.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + 10_000,
+    );
+    if (owner.status !== "acquired") throw Error("Missing test owner");
+    const sourceRecords: Record<string, unknown>[] = [];
+    let restoreOperation = () => {};
+    let restoreSettlement = () => {};
+    try {
+      await runInDurableObject(compute, async (instance) => {
+        const previous = instance.mkdir;
+        const sink = vi.spyOn(console, "error").mockImplementation((record) => {
+          sourceRecords.push(record);
+        });
+        restoreOperation = () => {
+          instance.mkdir = previous;
+          sink.mockRestore();
+        };
+        instance.mkdir = async () => {
+          if (scenario === "success_and_settlement") return;
+          class NativeFixtureError extends Error {
+            name = "NativeFixtureError";
+            operatorSummary() {
+              return "source method";
+            }
+            code = "NATIVE_FIXTURE_EIO";
+          }
+          throw new NativeFixtureError(
+            "native fixture read refused token=canary",
+            { cause: new Error("distinctive nested filesystem cause") },
+          );
+        };
+      });
+      if (scenario !== "primary")
+        await runInDurableObject(authority, async (instance) => {
+          const prototype = Object.getPrototypeOf(instance);
+          const previous = prototype.settleEffect;
+          prototype.settleEffect = async () => {
+            throw Error("coordinator storage unavailable");
+          };
+          restoreSettlement = () => {
+            prototype.settleEffect = previous;
+          };
+        });
+      // This is the actual RPC rejection, not a direct instance invocation.
+      const received = await compute
+        .perform(owner.token, "mkdir", ["/workspace/project"])
+        .catch((error) => error);
+      expect(received).toBeInstanceOf(Error);
+      expect(received.nativeOrigin).toMatchObject({
+        status: "emitted",
+        error_id: expect.any(String),
+      });
+      const origin = sourceRecords.find(
+        (record) => record.event === "platform.error",
+      );
+      expect(origin?.error_id).toBe(received.nativeOrigin.error_id);
+      expect(JSON.stringify(origin)).toContain(
+        scenario === "success_and_settlement"
+          ? "project-sandbox.ts"
+          : "project-sandbox.runtime.test.ts",
+      );
+      expect(JSON.stringify(origin)).not.toContain("canary");
+      expect(received.stack).not.toBe(origin?.["exception.stacktrace"]);
+      if (scenario === "primary") {
+        expect(received).toMatchObject({
+          name: "NativeFixtureError",
+          code: "NATIVE_FIXTURE_EIO",
+          cause: { message: "distinctive nested filesystem cause" },
+        });
+      } else {
+        expect(received.code).toBe("workspace.outcome_unknown");
+        expect(received.diagnostic.phase).toBe("native.receiver_settlement");
+        expect(
+          JSON.stringify(
+            (await import("../../../src/errors.js")).projectPrivateError(
+              received,
+            ).evidence,
+          ),
+        ).toContain("coordinator storage unavailable");
+        const effects = await runInDurableObject(
+          authority,
+          async (_instance, state) =>
+            state.storage.get<Record<string, unknown>>("admitted-effects"),
+        );
+        expect(Object.keys(effects ?? {})).toHaveLength(1);
+        if (scenario === "primary_and_settlement") {
+          expect(received.cause.cause.message).toContain(
+            "native fixture read refused",
+          );
+          expect(received.cause.cause.code).toBe("NATIVE_FIXTURE_EIO");
+          expect(received.cause.errors[1].message).toBe(
+            "coordinator storage unavailable",
+          );
+        }
+      }
+      expect(received.operatorSummary).toBeUndefined();
+      let callerError: unknown;
+      try {
+        receiveNativeFailure(received);
+      } catch (error) {
+        callerError = error;
+      }
+      expect(getDiagnosticContext(callerError)?.origin_error_id).toBe(
+        origin?.error_id,
+      );
+      expect(await compute.inspectCompute()).toEqual({ status: "cold" });
+      expect(await compute.inspectDestruction()).toBeNull();
+    } finally {
+      await runInDurableObject(compute, async () => restoreOperation());
+      const effects = await runInDurableObject(
+        authority,
+        async (_instance, state) => {
+          restoreSettlement();
+          // Only this synthetic owner's effect is removed after injected work is settled.
+          return state.storage.get<Record<string, { token: string }>>(
+            "admitted-effects",
+          );
+        },
+      );
+      for (const [effect, record] of Object.entries(effects ?? {}))
+        if (record.token === owner.token)
+          await authority.settleEffect(owner.token, effect, false);
+      await authority.release(owner.token, owner.epoch);
+    }
+  },
+);
+
+it("443 actual managed startup retains a redacted missing-module tail", async () => {
+  const id = newUuidV7();
+  const sandbox = await leasedNativeSandbox(id);
+  const sink = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await sandbox.mkdir("/workspace/project");
+    await runInDurableObject(
+      rawNativeSandbox(sandbox),
+      async (_instance, state) => {
+        if (!state.container) throw Error("Missing native container");
+        await expect(
+          supervisedJson(
+            state.container,
+            "443-unknown-mode",
+            {},
+            Date.now() + 10_000,
+            4096,
+          ),
+        ).rejects.toMatchObject({
+          message: "Native supervision failed (exit 70): Error: invalid_role",
+          exit_code: 70,
+          phase: "native.supervisor.exit",
+        });
+      },
+    );
+    const written = await sandbox.runCommand({
+      argv: [
+        "node",
+        "-e",
+        `require('node:fs').writeFileSync('package.json', JSON.stringify({scripts:{dev:'node startup-fixture.cjs'}}));require('node:fs').writeFileSync('startup-fixture.cjs', "console.error('secret=canary');require('./distinctive-443-missing-module.cjs');");`,
+      ],
+      cwd: "/workspace/project",
+      env: executionEnvironment(),
+      deadlineMs: Date.now() + 10_000,
+      maxOutputBytes: 4096,
+    });
+    expect(written).toMatchObject({
+      exit_code: 0,
+      execution_outcome: "completed",
+    });
+    const error = await startDevServer(sandbox).catch((error) => error);
+    expect(error.code).toBe("workspace.unavailable");
+    const record = sink.mock.calls
+      .map(([record]) => record)
+      .find((record) => record.event === "workspace.startup_failed");
+    expect(record).toMatchObject({
+      startup_diagnostic_id: getDiagnosticContext(error)?.startup_diagnostic_id,
+      output_category: "module_missing",
+    });
+    expect(getDiagnosticContext(error)?.startup_failure_reason).toContain(
+      "Cannot find module",
+    );
+    expect(getDiagnosticContext(error)?.startup_diagnostic_delivery).toBe(
+      "emitted",
+    );
+    expect(record.stderr_tail).toContain(
+      "Cannot find module './distinctive-443-missing-module.cjs'",
+    );
+    expect(JSON.stringify(record)).not.toContain("canary");
+    expect(
+      new TextEncoder().encode(record.stdout_tail + record.stderr_tail).length,
+    ).toBeLessThanOrEqual(4096);
+    expect(await sandbox.inspectRole("dev")).toBeNull();
+  } finally {
+    sink.mockRestore();
+    await env.PROJECT_SANDBOX.getByName(id).destroyCompute({
+      purpose: "cleanup",
+      correlationId: crypto.randomUUID(),
+    });
+  }
 });

@@ -1,6 +1,6 @@
 # Task 443 — Preserve Native Runtime Failure Causes Across RPC
 
-**Status:** Queued — 2026-10-13. **Priority:** P0. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** [442](442-preserve-private-error-evidence.md). **Next:** [444](444-actionable-server-sentry-events.md).
+**Status:** Complete locally — 2026-10-13. Hosted retention remains448. **Priority:** P0. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** [442](442-preserve-private-error-evidence.md). **Next:** [444](444-actionable-server-sentry-events.md).
 
 ## Task-size gate / goal
 
@@ -86,14 +86,144 @@ Handoff includes 443-A–H mapping, exact source/caller capture decision, a reda
 
 ## Acceptance criteria
 
-- [ ] Native failures retain useful original message, code/exit status, phase and causal evidence. **Proof: 443-A/B.**
-- [ ] Actual RPC propagation preserves supported fields and correlates the originating stack without relying on custom prototypes. **Proof: 443-C/G.**
-- [ ] Startup failure tails are bounded, redacted and retrievable; category-only evidence is insufficient. **Proof: 443-E.**
-- [ ] Log-read and secondary cleanup/settlement failures do not vanish or replace the primary explanation. **Proof: 443-D/F.**
-- [ ] Source, lease, unknown-outcome and active-only preview guarantees remain unchanged. **Proof: 443-D/H.**
-- [ ] Focused/native/RPC and fresh deterministic proof plus implemented docs pass. **Proof: 443-A–H.**
+- [x] Native failures retain useful original message, code/exit status, phase and causal evidence. **Proof: 443-A/B.**
+- [x] Actual RPC propagation preserves supported fields and correlates the originating stack without relying on custom prototypes. **Proof: 443-C/G.**
+- [x] Startup failure tails are bounded, redacted and retrievable; category-only evidence is insufficient. **Proof: 443-E.**
+- [x] Log-read and secondary cleanup/settlement failures do not vanish or replace the primary explanation. **Proof: 443-D/F.**
+- [x] Source, lease, unknown-outcome and active-only preview guarantees remain unchanged. **Proof: 443-D/H.**
+- [x] Focused/native/RPC and fresh deterministic proof plus implemented docs pass. **Proof: 443-A–H.**
 
 ## Stop / report
 
 Stop at native workspace evidence. No workflow/auth rewrite, diagnostic service or source recovery. Report TEMPLATE fields, precise source/caller capture ownership, pinned RPC evidence, meaningful retained output, redaction tests, unrun hosted proof and debug residues.
 
+
+
+## Implementation and local evidence — 2026-10-13
+
+Implemented: the native supervisor preserves unknown infrastructure reasons in its
+existing 4 KiB stderr pipe; supervisedJson retains reason, actual exit status and
+launch/read/parse/exit phase. ProjectSandbox retains the primary failure alongside
+required settlement rejection/refusal and reports inspect-first uncertainty.
+Managed startup emits a redacted failure-only restricted console record, retains
+secondary observation/cleanup causes and supplies a bounded recognized failure
+line plus correlation/delivery status. Independent logs rejection propagates its
+original cause; no-process and empty logs remain observations.
+
+Engineering evidence:
+- Authoritative path: CloudflareWorkspaceRuntime → getProjectSandbox → actual
+  `ProjectSandbox.perform` RPC → admitted native operation → native supervisor.
+  Existing source/lease admission, deadlines, role cleanup and pending-effect
+  ledger remain the owners; diagnostics do not replay or settle unknown effects.
+- Source capture owner: ProjectSandbox's final perform rejection, before RPC.
+  It uses442's Telemetry/private projection without a defect sink. Caller capture
+  remains the existing IDE/transport Telemetry/Sentry boundary; its own occurrence
+  links `origin_error_id`. The trusted runtime adapter reconstructs only recognized
+  VibeEasy codes and context. Unknown native errors remain unclassified/uncertain.
+- Supported serialized own fields: name/message/cause, selected code/status/phase,
+  bounded pinned SDK file/protocol recognition properties, diagnostic context and
+  server-issued `nativeOrigin` emission status/reference. Origin fields from the
+  thrown input are overwritten. No field suppresses caller capture. Custom
+  prototype methods and original stacks are not assumed to survive.
+- Configuration: existing 4 KiB supervisor/startup bounds, restricted build-tail
+  sanitizer and private projection limits; no new timeout/env/binding/budget.
+  Both runtime ends retain2026-09-21 with no legacy serialization flag.
+- Shortcuts avoided: no WeakMap-only operator evidence, output archive in Sentry,
+  category-only unknown reason, empty-success log failure, cleanup masking, replay,
+  source hydration/reset authority or prototype-dependent RPC classification.
+
+Research: checked official Workers RPC error handling and Workers best practices,
+against Sandbox1.0.0, Wrangler4.147.0 and Vitest plugin1.3.6 / Miniflare
+5.20261001.0-alpha / workerd1.20261001.1. Enhanced error serialization defaults
+on after2026-04-21; serializable own fields/cause survive, custom prototypes and
+original stacks do not. Inspected pinned SDK recognizers: file errors require
+code/operation/path/detail and protocol errors require code/detail. Their narrow
+bounded fields must survive projection to preserve existing classification.
+Sources: [RPC errors](https://developers.cloudflare.com/workers/runtime-apis/rpc/error-handling/),
+[Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/).
+
+### Required case proof
+
+| ID | Actual proof / retained evidence |
+| --- | --- |
+|443-A|native-exec tests retain `distinctive native EIO reason`, exit70 and `native.supervisor.exit` beside a redacted canary; exact known category remains visible. Real Container supervisor unknown-mode invocation retains `Error: invalid_role`, exit70 and phase, rather than `supervision_failed`.|
+|443-B|Actual supervisedJson port tests retain the native SyntaxError object, launch rejection and stream rejection with distinct phases; no fabricated exit or stdout dump.|
+|443-C|Actual `compute.perform(owner.token, "mkdir", …)` RPC rejects a custom NativeFixtureError: received name/code/nested cause survive, prototype method is absent, source record contains the original test/source frame, received stack differs, runtime adapter attaches the same origin ID.|
+|443-D|Real coordinator RPC settlement rejection after primary failure and after success: unknown outcome, both available explanations, pending admitted-effect row retained, compute remains cold and no destruction receipt. Required settlement acknowledgement is checked.|
+|443-E|Real managed pnpm dev/Node missing-module fixture emits a <=4096-byte combined tail with `Cannot find module './distinctive-443-missing-module.cjs'`; `secret=canary` is removed. Generic diagnostic retains the recognized summary/reference, not surrounding streams. Owned dev role is stopped.|
+|443-F|Focused startDevServer port failures preserve readiness/disconnected plus logs/cleanup causes and phases; independent logs rejection differs from legitimate no-process and empty output.|
+|443-G|Source sink failure records `not_emitted` and leaves caller capture available; caller defect-sink failure retains independent console/fallback evidence; repeated caller capture produces one defect attempt. Restricted startup sink failure reports `sink_failed` without replacing startup failure.|
+|443-H|Native ProjectSandbox source/Git/SQLite bookkeeping-recovery and expired-native lease fences pass. Basic active-only stopped/replacement refusal and non-waking prepared-source/continuity/cold observations pass with no destructive recovery or successor mutation.|
+
+Actual emitted examples, inspected through the existing console sink in the real
+fixture: `NativeFixtureError: native fixture read refused token=[REDACTED]`,
+code `NATIVE_FIXTURE_EIO`, nested `distinctive nested filesystem cause`, source
+frame in project-sandbox.runtime.test.ts. Settlement additionally retains
+`coordinator storage unavailable` and `native.receiver_settlement`.
+The restricted startup record is `event=workspace.startup_failed` with a
+server-generated matching `startup_diagnostic_id`, actual missing-module reason,
+process state and observation/cleanup status. An operator can query the owning
+Platform Worker's restricted Workers Logs by that event/reference; source records
+use `pnpm diagnose <origin_error_id> --kind error_id`. Emission is not ingestion.
+
+### Commands and result scope
+
+- Focused vitest.config.ts selection: native-admission, native-exec, native-error,
+  native-files, processes-bounds, runtime, build-diagnostic and workspace:131/131.
+- Real PostgreSQL sandbox-hydration.integration.test.ts:22/22, including truthful
+  no-process logs and preserved logs rejection without hydration/admission.
+- Native project-sandbox.runtime.test.ts:10/10 on the final TypeScript candidate.
+  Rebuilt native image then ran all10:9/10 passed; the added supervisor assertion
+  expected invalid_mode but source validates role first. Corrected that fixture
+  assertion to the actual invalid_role, then the exact supervisor/startup case
+  passed1/1 (9 deliberately unselected). The other9 on that same image passed.
+- Native Basic selector `active-only startup|observes prepared source`:3/3
+  (one deliberately unselected). Unchanged full Basic startup journey in isolation:
+  1/1 (three deliberately unselected),82.27s, original180-second bound.
+- Preserved earlier combined native result:13/14; Basic startup hit180s while
+  reading source after startup (`Native outcome unknown after deadline`). The
+  isolated unchanged pass establishes sensitivity, not the cause. No timeout,
+  assertion or product fence was relaxed. Subsequent heavyweight runs were serial;
+  the full gate uses one outer task at the human's contention direction.
+- Typecheck, architecture and docs checks passed before final acceptance.
+- Initial fresh serial gate:27 successful /30 scheduled, zero cached; failed at
+  two hydration tests because their narrow Sandbox double omitted roleLogs. The
+  old swallowed TypeError had hidden that incomplete fixture. Added the actual
+  no-process role port and positive failure/no-wake regression; focused22/22 pass.
+- Native output projection additionally reads SDK recognition fields by own data
+  descriptors rather than invoking thrown-error accessors; positive getter guard
+  and pinned SDK recognition tests pass.
+- Final native `-t 443` selection on the accessor-safe candidate and rebuilt image:
+  4/4 (six intentionally unselected),15.93s; three owned creations, zero residue.
+- Final fresh `corepack pnpm check --concurrency=1 --summarize`:32/32 successful,
+  zero cached,3m44.208s; run summary3Kf5tp2Dn0uz3dgiHCScuYTtXx0. Required
+  Worker/CLI/PostgreSQL/unit/root/starter/static/type/build tiers all executed.
+  Source candidate is the intentional working diff over
+  d0cdfa64dc6eee1ed99244741c706123687dddea; no rollout is claimed.
+
+Failure/recovery evidence: settlement retains both primary and secondary causes
+and durable pending state rather than success/retry-safe failure. Source/lease
+and active-only preview refusal remain intact. Original exceptions are preserved
+internally; the actual RPC output boundary uses the existing bounded redacted
+copy. No diagnostic delivery failure changes product semantics.
+
+Provider/cloud/AX evidence: actual local workerd/Container RPC and process proof,
+not hosted ingestion. No deployment, cloud mutation, customer Project experiment
+or AX/public-contract change.448 owns matching hosted source/caller/Sentry/tail
+retention;444–447 remain queued.
+
+Docs impact: architecture, code-architecture, configuration, testing and debugging
+now describe the implemented propagation, restricted-tail and retrieval owners.
+Agent-interface was rechecked; no tool/schema/discovery surface was added.
+Deviation: one narrow image-supervisor change was necessary because it hid the
+reason before supervisedJson. No external dependency or image package upgrade.
+Follow-ups intentionally not done: server/dashboard Sentry, public actionable
+REST/MCP error shaping, background failures and hosted acceptance.
+
+Debug residues: no probes, scratch files, bypasses or test timeout overrides.
+Every native run reported exact owned cleanup and zero container/tag residue.
+The rebuilt `vibeeasy-project-sandbox-native:local` image is intentionally retained
+as the existing development-test prerequisite (manifest
+`sha256:d0635d18655601f5db5b4189a56c8bd76cdc804d762c74a0323cfb0d31500e7a`).
+Ignored normal validation outputs are retained. No customer/provider resource or
+preexisting local database was reset or removed.
