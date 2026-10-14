@@ -33,7 +33,7 @@ export function captureNativeOrigin(
     },
     sink,
   );
-  const originId = telemetry.capture(error);
+  const origin = telemetry.captureReceipt(error);
   // At the RPC output boundary retain only the existing bounded projection and
   // selected own fields. Do not transport provider objects or customer payloads.
   const projected = projectPrivateError(error);
@@ -84,8 +84,8 @@ export function captureNativeOrigin(
   Object.assign(copy, {
     diagnostic: getDiagnosticContext(error),
     nativeOrigin: {
-      status: originId ? "emitted" : "not_emitted",
-      ...(originId ? { error_id: originId } : {}),
+      status: origin?.console === "emitted" ? "emitted" : "not_emitted",
+      ...(origin ? { error_id: origin.error_id } : {}),
     },
   });
   return copy;

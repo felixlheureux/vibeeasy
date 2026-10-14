@@ -305,8 +305,14 @@ function sanitizeSafeValues(
   return result;
 }
 
+/** Occurrence identity is independent of local console acceptance or hosted ingestion. */
+interface CaptureReceipt {
+  error_id: string;
+  console: "emitted" | "not_emitted" | "sink_failed";
+}
+
 export class Telemetry {
-  private readonly captured: WeakMap<object, string>;
+  private readonly captured: WeakMap<object, CaptureReceipt>;
   private emittingViolation = false;
 
   /** Real capture-owner correlation; an operation ID does not imply a job handle. */
@@ -321,7 +327,7 @@ export class Telemetry {
     private readonly base: TelemetryBase,
     private readonly context: TelemetryContext = {},
     private readonly sink: TelemetrySink = consoleSink,
-    captured?: WeakMap<object, string>,
+    captured?: WeakMap<object, CaptureReceipt>,
     private readonly captureDefect?: (
       exception: Error,
       fields: Record<string, unknown>,
@@ -494,6 +500,12 @@ export class Telemetry {
 
   /** Call only at the response/protocol boundary. Nested layers enrich, then rethrow. */
   capture(error: unknown): string | undefined {
+    return this.captureReceipt(error)?.error_id;
+  }
+
+  /** Native origin callers need local emission evidence as well as identity. */
+  captureReceipt(error: unknown): Readonly<CaptureReceipt> | undefined {
+    let receipt: CaptureReceipt | undefined;
     try {
       const { exception, evidence, objects } = projectPrivateError(error);
       const previous = objects
@@ -508,6 +520,10 @@ export class Telemetry {
       )
         return undefined;
       const errorId = crypto.randomUUID();
+      receipt = { error_id: errorId, console: "not_emitted" };
+      // Claim this occurrence before either sink can fail or reenter capture.
+      for (const object of objects) this.captured.set(object, receipt);
+      this.captured.set(normalized, receipt);
       const firstCause = evidence.nodes.find(
         (node) => node.parent === 0 && node.relation === "cause",
       );
@@ -565,13 +581,13 @@ export class Telemetry {
         "exception.evidence": evidence,
         exception,
       };
-      let emitted = false;
       let consoleFailed = false;
       try {
         this.sink[level](payload);
-        emitted = true;
+        receipt.console = "emitted";
       } catch {
         consoleFailed = true;
+        receipt.console = "sink_failed";
       }
       let defectFailed = false;
       if (reporting !== "quiet" && !applicationFailure && this.captureDefect) {
@@ -594,13 +610,10 @@ export class Telemetry {
       }
       if (consoleFailed) this.deliveryFailure(errorId, "console_sink");
       if (defectFailed) this.deliveryFailure(errorId, "defect_sink");
-      if (!emitted) return undefined;
-      for (const object of objects) this.captured.set(object, errorId);
-      this.captured.set(normalized, errorId);
-      return errorId;
+      return receipt;
     } catch {
-      // Projection/delivery never replaces the product error.
-      return undefined;
+      // Projection/delivery never replaces the product error or an allocated identity.
+      return receipt;
     }
   }
 

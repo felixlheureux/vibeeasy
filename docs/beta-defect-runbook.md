@@ -108,6 +108,10 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    of newer fields is not absence of failure. Native exceptions and structured
    graph fields come from one bounded redacted projection. Console emission does
    not prove searchable retention; SDK queuing does not prove Sentry ingestion.
+   A public occurrence ID survives either or both sinks failing and does not
+   promise a searchable event. Repeated capture within the invocation reuses the
+   ID without redelivery. Native receipts distinguish an allocated origin ID
+   from `emitted`; only an emitted origin is linked as `origin_error_id`.
    Independent sink failures emit `telemetry.delivery_failed` where possible,
    without replacing the operation error. Hosted retrieval of this new shape
    is recorded in Task448. Workers Logs can nest dotted console keys into

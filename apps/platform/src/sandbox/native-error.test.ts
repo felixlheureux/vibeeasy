@@ -82,7 +82,9 @@ it("does not claim origin delivery when its sink fails and leaves caller fallbac
     warn: fail,
     error: fail,
   });
-  expect(copy).toMatchObject({ nativeOrigin: { status: "not_emitted" } });
+  expect(copy).toMatchObject({
+    nativeOrigin: { status: "not_emitted", error_id: expect.any(String) },
+  });
   expect(copy.message).toBe(original.message);
   let received: unknown;
   try {

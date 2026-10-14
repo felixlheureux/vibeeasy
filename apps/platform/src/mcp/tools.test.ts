@@ -16,6 +16,7 @@ import { FIXTURE_CREATION_CATALOG } from "../../../../evals/ax/fixtures.js";
 import { registerDeploymentsMcpTools } from "../deployments/mcp.js";
 import { VibeEasyError } from "../errors.js";
 import { registerIdeMcpTools } from "../ide/mcp.js";
+import { Telemetry } from "../observability.js";
 import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { deriveToolAnnotations, registerVibeEasyTool } from "./registry.js";
 import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
@@ -2345,3 +2346,90 @@ it.each([
     expect(ide.state).toHaveBeenCalledOnce();
   },
 );
+
+describe("450 MCP correlation through failed sinks", () => {
+  it.each(["console", "defect", "both", "async_defect"])(
+    "450-B/C preserves public failure and dedupe when %s fails",
+    async (failure) => {
+      const sink = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      if (failure === "console" || failure === "both")
+        sink.error.mockImplementation(() => {
+          throw Error("console unavailable");
+        });
+      if (failure === "both")
+        sink.warn.mockImplementation(() => {
+          throw Error("fallback unavailable");
+        });
+      const defect = vi.fn(() => {
+        if (failure === "defect" || failure === "both")
+          throw Error("defect unavailable");
+        if (failure === "async_defect")
+          return Promise.reject(Error("defect unavailable"));
+      });
+      const telemetry = new Telemetry(
+        {
+          service: "platform",
+          environment: "test",
+          release: "test",
+          trace_id: "trace_450",
+          request_id: "req_450",
+        },
+        { operation_id: "op_450" },
+        sink,
+        undefined,
+        defect,
+      );
+      const run = createMcpToolRunner(new Set(["workspace:read"]), telemetry);
+      const error = new VibeEasyError("workspace.unavailable", {
+        cause: new Error("provider socket refused password=canary"),
+        diagnostic: { phase: "workspace.read" },
+      });
+      const fail = async () => {
+        throw error;
+      };
+      const first = await run("workspace:read", fail);
+      const second = await run("workspace:read", fail);
+      await Promise.resolve();
+      expect(first).toEqual(second);
+      expect(first).toMatchObject({ isError: true });
+      const content = first.content[0];
+      if (content?.type !== "text") throw Error("Missing MCP error text");
+      const body = JSON.parse(content.text);
+      expect(body).toMatchObject({
+        error_id: expect.any(String),
+        code: "workspace.unavailable",
+        retry: "backoff",
+        request_id: "req_450",
+        operation_id: "op_450",
+      });
+      expect(content.text).toContain("provider socket refused");
+      expect(content.text).not.toContain("canary");
+      expect(error.cause).toMatchObject({
+        message: "provider socket refused password=canary",
+      });
+      expect(sink.error).toHaveBeenCalledOnce();
+      expect(defect).toHaveBeenCalledOnce();
+      expect(telemetry.captureReceipt(error)).toMatchObject({
+        error_id: body.error_id,
+        console:
+          failure === "console" || failure === "both"
+            ? "sink_failed"
+            : "emitted",
+      });
+      if (failure === "defect" || failure === "async_defect") {
+        expect(sink.error.mock.calls[0]?.[0]).toMatchObject({
+          error_id: body.error_id,
+          "exception.cause_message":
+            "provider socket refused password=[REDACTED]",
+        });
+        expect(sink.warn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: "telemetry.delivery_failed",
+            error_id: body.error_id,
+            sink: "defect_sink",
+          }),
+        );
+      }
+    },
+  );
+});

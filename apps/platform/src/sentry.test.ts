@@ -1,6 +1,7 @@
 import type { CloudflareOptions, ErrorEvent } from "@sentry/cloudflare";
 import { describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "./errors.js";
+import { createMcpToolRunner } from "./mcp/runner.js";
 import { Telemetry } from "./observability.js";
 import { platformDefectCapture, platformDefectEvent } from "./sentry.js";
 
@@ -59,6 +60,61 @@ function fixture(
   };
 }
 describe("Platform Sentry defect owner", () => {
+  it("450-A/E correlates actual MCP text with one SDK envelope when console fails, across bounded cyclic evidence and independent invocations", async () => {
+    const original = new VibeEasyError("workspace.unavailable", {
+      cause: new Error(`filesystem refused token=canary ${"x".repeat(20_000)}`),
+      diagnostic: { phase: "native.read" },
+    });
+    (original.cause as Error).cause = original;
+    const ids: string[] = [];
+    for (let invocation = 0; invocation < 2; invocation++) {
+      const f = fixture();
+      f.sink.error.mockImplementation(() => {
+        throw Error("console failed");
+      });
+      const run = createMcpToolRunner(new Set(["workspace:read"]), f.telemetry);
+      const fail = async () => {
+        throw original;
+      };
+      const first = await run("workspace:read", fail);
+      const second = await run("workspace:read", fail);
+      expect(first).toEqual(second);
+      expect(first).toMatchObject({ isError: true });
+      const content = first.content[0];
+      if (content?.type !== "text") throw Error("Missing MCP error text");
+      const body = JSON.parse(content.text);
+      const id = body.error_id;
+      expect(id).toEqual(expect.any(String));
+      ids.push(id);
+      expect(body).toMatchObject({
+        code: "workspace.unavailable",
+        retry: "backoff",
+      });
+      expect(content.text).toContain("filesystem refused");
+      expect(content.text).not.toContain("canary");
+      expect(f.telemetry.captureReceipt(original)).toMatchObject({
+        error_id: id,
+        console: "sink_failed",
+      });
+      await f.settle();
+      expect(f.sink.error).toHaveBeenCalledOnce();
+      expect(f.envelopes).toHaveLength(1);
+      const serialized = JSON.stringify(f.envelopes);
+      expect(serialized).toContain(id);
+      expect(serialized).toContain("filesystem refused");
+      expect(serialized).toContain('"diagnostic_incomplete":"true"');
+      expect(serialized).not.toContain("canary");
+      // Sentry's SDK event identity is separate from the occurrence correlation tag.
+      const envelope = f.envelopes[0] as [
+        { event_id: string },
+        Array<[unknown, { tags: Record<string, string> }]>,
+      ];
+      expect(envelope[0].event_id).toMatch(/^[0-9a-f]{32}$/);
+      expect(envelope[1][0]?.[1].tags.error_id).toBe(id);
+    }
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
   it("isolates correlation and delivery for concurrent captures", async () => {
     const first = fixture(false, "operation-first", "prj_first");
     const second = fixture(false, "operation-second", "prj_second");

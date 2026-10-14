@@ -455,7 +455,12 @@ describe("native Project lease recycle fence", () => {
   });
 });
 
-it.each(["primary", "primary_and_settlement", "success_and_settlement"])(
+it.each([
+  "primary",
+  "primary_and_settlement",
+  "success_and_settlement",
+  "origin_sink_failed",
+])(
   "443 real RPC retains origin cause and settlement state: %s",
   async (scenario) => {
     const id = newUuidV7();
@@ -474,6 +479,8 @@ it.each(["primary", "primary_and_settlement", "success_and_settlement"])(
       await runInDurableObject(compute, async (instance) => {
         const previous = instance.mkdir;
         const sink = vi.spyOn(console, "error").mockImplementation((record) => {
+          if (scenario === "origin_sink_failed")
+            throw Error("origin console unavailable");
           sourceRecords.push(record);
         });
         restoreOperation = () => {
@@ -495,7 +502,10 @@ it.each(["primary", "primary_and_settlement", "success_and_settlement"])(
           );
         };
       });
-      if (scenario !== "primary")
+      if (
+        scenario === "primary_and_settlement" ||
+        scenario === "success_and_settlement"
+      )
         await runInDurableObject(authority, async (instance) => {
           const prototype = Object.getPrototypeOf(instance);
           const previous = prototype.settleEffect;
@@ -512,21 +522,25 @@ it.each(["primary", "primary_and_settlement", "success_and_settlement"])(
         .catch((error) => error);
       expect(received).toBeInstanceOf(Error);
       expect(received.nativeOrigin).toMatchObject({
-        status: "emitted",
+        status: scenario === "origin_sink_failed" ? "not_emitted" : "emitted",
         error_id: expect.any(String),
       });
       const origin = sourceRecords.find(
         (record) => record.event === "platform.error",
       );
-      expect(origin?.error_id).toBe(received.nativeOrigin.error_id);
-      expect(JSON.stringify(origin)).toContain(
-        scenario === "success_and_settlement"
-          ? "project-sandbox.ts"
-          : "project-sandbox.runtime.test.ts",
-      );
-      expect(JSON.stringify(origin)).not.toContain("canary");
-      expect(received.stack).not.toBe(origin?.["exception.stacktrace"]);
-      if (scenario === "primary") {
+      if (scenario === "origin_sink_failed") {
+        expect(origin).toBeUndefined();
+      } else {
+        expect(origin?.error_id).toBe(received.nativeOrigin.error_id);
+        expect(JSON.stringify(origin)).toContain(
+          scenario === "success_and_settlement"
+            ? "project-sandbox.ts"
+            : "project-sandbox.runtime.test.ts",
+        );
+        expect(JSON.stringify(origin)).not.toContain("canary");
+        expect(received.stack).not.toBe(origin?.["exception.stacktrace"]);
+      }
+      if (scenario === "primary" || scenario === "origin_sink_failed") {
         expect(received).toMatchObject({
           name: "NativeFixtureError",
           code: "NATIVE_FIXTURE_EIO",

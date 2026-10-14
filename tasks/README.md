@@ -2,9 +2,9 @@
 
 This is the authoritative execution order. Take **one executable task at a time**; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup.
 
-**Next: [450](450-diagnostic-correlation-through-sink-failure.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
+**Next: [451](451-lease-settlement-cause-preservation.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
 
-**Order:** **450–469 → 470** → **472–488 → 491–492 → 489 → 490** → **324–337** → resume 434 → **339–345** → 418–421. Source autosave follows 470 by human direction. Completed 448 is retained; 470 validates diagnostics and 490 validates the source redesign. Older next-task pointers do not override this index.
+**Order:** **451–469 → 470** → **472–488 → 491–492 → 489 → 490** → **324–337** → resume 434 → **339–345** → 418–421. Source autosave follows 470 by human direction. Completed 448 is retained; 470 validates diagnostics and 490 validates the source redesign. Older next-task pointers do not override this index.
 
 ## 1. Remaining error visibility — next
 
@@ -12,7 +12,6 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 | Task | Outcome |
 | --- | --- |
-| [450](450-diagnostic-correlation-through-sink-failure.md) | Correlation survives sink failure |
 | [451](451-lease-settlement-cause-preservation.md) | Lease and settlement causes |
 | [452](452-checkpoint-recovery-cause-preservation.md) | Checkpoint and recovery causes |
 | [453](453-workspace-preview-observation-diagnostics.md) | Workspace/preview observation |

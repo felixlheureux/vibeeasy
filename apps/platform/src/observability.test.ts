@@ -397,7 +397,7 @@ describe("platform observability", () => {
     });
   });
 
-  it("returns no ID and permits retry if the sink fails", () => {
+  it("keeps identity and failed delivery status without repeating a failed sink", () => {
     const throwingSink = {
       log: vi.fn(),
       warn: vi.fn(),
@@ -418,12 +418,14 @@ describe("platform observability", () => {
       returnedId = prodTelemetry.capture(error);
     }).not.toThrow();
 
-    expect(returnedId).toBeUndefined();
+    expect(returnedId).toEqual(expect.any(String));
+    expect(prodTelemetry.captureReceipt(error)?.console).toBe("sink_failed");
     throwingSink.error.mockImplementation(() => {});
     const retryId = prodTelemetry.capture(error);
-    expect(retryId).toBeDefined();
+    expect(retryId).toBe(returnedId);
+    expect(prodTelemetry.captureReceipt(error)?.console).toBe("sink_failed");
     expect(prodTelemetry.capture(error)).toBe(retryId);
-    expect(throwingSink.error).toHaveBeenCalledTimes(2);
+    expect(throwingSink.error).toHaveBeenCalledTimes(1);
   });
 
   it("omits malformed diagnostic material without losing the exception", () => {
@@ -941,7 +943,7 @@ describe("Task 442 private evidence", () => {
       trace_id: "trace_442",
     };
     const telemetry = new Telemetry(base, {}, output, undefined, defect);
-    expect(telemetry.capture(original)).toBeUndefined();
+    expect(telemetry.capture(original)).toEqual(expect.any(String));
     expect(defect).toHaveBeenCalledWith(
       expect.objectContaining({ message: original.message }),
       expect.objectContaining({ diagnostic_console: "sink_failed" }),
@@ -950,7 +952,9 @@ describe("Task 442 private evidence", () => {
     defect.mockImplementation(() => {
       throw new Error("sentry failed");
     });
-    expect(telemetry.capture(original)).toBeDefined();
+    expect(
+      new Telemetry(base, {}, output, undefined, defect).capture(original),
+    ).toBeDefined();
     expect(output.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         event: "telemetry.delivery_failed",
@@ -965,7 +969,7 @@ describe("Task 442 private evidence", () => {
     });
     expect(
       new Telemetry(base, {}, output, undefined, defect).capture(original),
-    ).toBeUndefined();
+    ).toEqual(expect.any(String));
     expect(original.message).toBe("original operation failure");
     await expect(
       new Telemetry(base, {}, output, undefined, defect).span(
