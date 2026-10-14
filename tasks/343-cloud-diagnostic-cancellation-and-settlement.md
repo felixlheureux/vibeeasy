@@ -26,23 +26,26 @@ tests/cloud/fixtures.ts
  tests/cloud/providers/cloudflare.ts       # inspectDiagnostics -> instances -> actual fetch
 ```
 
-Paths above are under the repository root; whitespace is formatting only. May change narrow associated provider/helper tests. Inspect custom diagnostic-hook consumers and `tests/cloud/role-diagnostics.ts` before signature changes. Do not change write/reset/release provider paths for a read-only diagnostic deadline.
+Paths above are under the repository root; whitespace is formatting only. May change narrow associated provider/helper tests. Inspect custom diagnostic-hook consumers and `tests/cloud/role-diagnostics.ts` before signature changes. Do not change write/reset/release provider paths for a read-only diagnostic deadline. `role-diagnostics.ts` currently issues `workspace.exec`; that is not a cancellable observation-only API and can prepare compute. Do not add it to the bounded read scope or apply diagnostic timeouts to it. Preserve existing admission/unknown-outcome semantics; route any separate exec-diagnostic policy defect to its own owner.
 
-Source observations at `5d64fb4`:
+Source review at `6a4284c` confirms the original nested races remain; current owners are:
 
 ```text
 outer captureDiagnostics race: 4,000 ms
 individual Cloudflare/status/logs race: 3,000 ms each, potentially sequential
 Cloudflare instances fetch: AbortSignal.timeout(15,000)
-MCP callToolResult request timeout: 150,000 ms
-cleanup dependency order: browser -> client -> cloudflare -> postgres rows -> postgres close
+MCP callToolResult timeout: canonical defaultOperationTimeoutMs + existing 30,000 ms margin
+current default cleanup: browser -> dashboardPreview -> client -> cloudflare -> postgres rows -> postgres close
+release-acceptance/custom cleanup: inspect actual per-owner order and conditional metadata retention
 ```
+
+The same read path has concrete contract drift at this revision: it reads top-level `status.status` and `logs.logs`, while `WorkspaceStateSchema` nests workspace status and `WorkspaceLogsResultSchema` returns `stdout`, `stderr`, `truncated` and `status`; the logs input has no `limit` field. Reconcile these exact projections while changing collection, using existing contracts rather than a parallel result shape. Preserve bounded/redacted output and explicitly distinguish no process, empty logs, failed observation and timeout. A cancellation test with a stale fake payload is insufficient.
 
 These are not measured failure durations. Outer timeout can return while lower work continues; bare race timers are not cleared on fast success. Record the actual expired clock and first blocked phase before implementation. No global timeout increase is an option.
 
 ## Engineering-quality gate
 
-**A/B:** keep existing diagnostic collection/format/redaction and dependency-safe cleanup. Thread one owned diagnostic deadline/cancellation scope into the actual read requests; no separate authorization/client implementation for diagnostics. Ordinary product test mutations retain existing request budgets and inspect-first behavior.
+**A/B:** keep existing diagnostic collection/format/redaction and dependency-safe cleanup. Reconcile error evidence accepted through 442–448; retain useful nonsecret cause/phase/correlation plus targeted secret masking. Preserve diagnostics that completed before cancellation; a timed-out stage cannot become an empty success or erase the primary error. Thread one owned diagnostic deadline/cancellation scope into the actual read requests; no separate authorization/client implementation for diagnostics. Ordinary product test mutations retain existing request budgets and inspect-first behavior.
 
 **C — State/races:** cancelling a local wait is not proof the remote server stopped work, nor rollback. Diagnostics are observation-only. Abort pending local I/O where supported, check cancellation before every subsequent stage/page, and join the started local continuations before closing resources they can access. Prevent late results from mutating/emitting a report after it is finalized. If a dependency ignores cancellation, it must remain owned until safely bounded settlement or explicit failure; do not await an unbounded promise or silently proceed as though it ended.
 
@@ -58,7 +61,7 @@ These are not measured failure durations. Outer timeout can return while lower w
 
 - Capture available first-failure evidence before destructive teardown. Missing or timed-out observations are explicitly labelled unavailable/timed out, not fabricated empty success.
 - On a normal successful test, do not add extra cloud diagnostic polling. On failure, perform only bounded observation reads; do not wake cold compute or call mutation tools just to diagnose.
-- Cleanup retains browser/client/provider/DB dependency order and attempts all safe stages. Do not run provider deletion and SQL metadata deletion in `Promise.all`.
+- Cleanup preserves each owner's actual dependency order and attempts independent safe stages. The default world includes dashboard logout/APIRequestContext disposal. `release-acceptance.ts` and manual release/process-lifecycle cleanup can retain MCP for release reconciliation and retain SQL ownership after uncertain provider cleanup; do not replace those paths with one generic order or delete their records unconditionally. Do not run provider deletion and SQL metadata deletion in `Promise.all`. If an existing path cannot meet this invariant, record a narrow blocker/follow-up rather than silently accepting lost cleanup authority.
 - A successfully cancelled read's local promise must settle; report construction cannot be touched later. Timers must not keep the process alive or fire during another test.
 - Distinguish primary test failure, diagnostic collection failure and cleanup failure. A clean diagnostic phase cannot erase the original failed test. Cleanup failure alongside the primary stays an AggregateError or the existing safe equivalent.
 - Repeated dispose while a first disposal is settling must join the same work; a boolean `disposed` alone cannot imply cleanup finished. Coordinate with Task 342 rather than install two teardown authorities.
@@ -68,7 +71,7 @@ These are not measured failure durations. Outer timeout can return while lower w
 
 Expected: diagnostics in `fixtures.ts`, narrow optional read-request cancellation/timeout support in the existing CloudMcpClient helper and Cloudflare diagnostic-instance reads, plus focused tests. Do not globally shorten every tool request or use a diagnostic option on mutating `workspace.exec/checkpoint` calls. Reuse the canonical MCP client types and Cloudflare bounded pagination. Choose a small typed diagnostic context or AbortSignal + deadline pair; do not build a general lifecycle library.
 
-If current custom hooks cannot be safely cancelled, adapt the few known hook owners to consume the scope. Any unrelated leak, byte-bound/redaction defect or arbitrary raw-env issue found during inspection gets a separate scoped follow-up unless needed to keep newly changed diagnostic output safe. Do not opportunistically rewrite the whole fixture.
+Inventory default capture, any custom hooks and direct/manual failure diagnostics separately. The reviewed source currently has one default capture hook, plus independent `role-diagnostics.ts` and release-specific error/cleanup paths. A change to default world disposal does not prove those paths settled. If current custom read-only hooks cannot be safely cancelled, adapt the few known hook owners to consume the scope. Any unrelated leak, byte-bound/redaction defect or arbitrary raw-env issue found during inspection gets a separate scoped follow-up unless needed to keep newly changed diagnostic output safe. Do not opportunistically rewrite the whole fixture.
 
 ## Milestone 1 — Reproduce and specify lifetime before patching
 
@@ -78,7 +81,7 @@ Add deterministic tests with deferred operations and fake timers at the narrow o
 
 ## Milestone 2 — Propagate cancellation to actual diagnostic reads
 
-Implement the smallest deadline owner and thread it through status/log reads and provider inspection/pagination. Check the remaining budget before each stage; suppress new reads once expired. Clear owned timers/listeners on success, failure and cancellation. Keep partial completed evidence and a safe classification for missing stages. Join started operations before their client/provider is closed and prevent late report mutation.
+Implement the smallest deadline owner and thread it through status/log reads and provider inspection/pagination. Use current schema-valid status/log inputs and results; positive fixtures must exercise real nested status and stdout/stderr fields, alongside unavailable/failed observations. Check the remaining budget before each stage; suppress new reads once expired. Clear owned timers/listeners on success, failure and cancellation. Keep partial completed evidence and a safe classification for missing stages. Join started operations before their client/provider is closed and prevent late report mutation.
 
 If a real underlying read cannot settle within its bounded cancellation contract, fail the fixture with explicit unresolved lifetime evidence and keep ownership available; do not hide it by discarding a promise. A new general transport cancellation capability beyond existing pins requires a separate task.
 
@@ -88,11 +91,11 @@ If a real underlying read cannot settle within its bounded cancellation contract
 
 Use a disposable local HTTP server that holds a response until an observable barrier, then exercise the actual helper's fetch/SDK cancellation mechanism. Verify disconnect/body-read settlement and no subsequent request after deadline; do not claim a stub that honours abort proves the installed SDK does. Fake only the upstream hosted data at the owned local boundary, not the cancellation implementation itself.
 
-Extend existing `fixtures.test.ts` cases for diagnostics-before-cleanup, one stage failing while later safe cleanup proceeds, and primary-plus-cleanup AggregateError. Run a focused disposable cloud failure-path probe through the existing test target or reuse a same-revision recorded failure when it exercises this actual path. Do not create a production outage for evidence; a controlled test-body throw after owned setup is sufficient for diagnostics/teardown. Record request/timer/cleanup counts and failure-path latency separately from successful suite timing.
+Extend existing `fixtures.test.ts` cases for diagnostics-before-cleanup, dashboard API-context closure, one stage failing while later independent safe cleanup proceeds, and primary-plus-cleanup AggregateError. Reuse release-acceptance tests for any affected conditional cleanup ordering; explicitly prove no database/client closure precedes a continuation still using it and no unresolved receipt is discarded. Run a focused disposable cloud failure-path probe through the existing test target or reuse a same-revision recorded failure when it exercises this actual path. Do not create a production outage for evidence; a controlled test-body throw after owned setup is sufficient for diagnostics/teardown. Record request/timer/cleanup counts and failure-path latency separately from successful suite timing.
 
 ## Required failures and outcomes
 
-Fast success -> timers cleared; report precedes cleanup. Parent expires while one read is in-flight -> local abort/settlement, partial report, no next read. Delayed noncooperative fake -> failure exposing unfulfilled cancellation contract, not clean teardown green. Body parsing rejects -> redacted stage failure and cleanup. Parent/caller cancellation plus timer -> one settlement, no double-close. Diagnostic exception -> primary survives. Provider cleanup fails -> later safe row/close steps attempted per existing policy and failure aggregated. Closed MCP/browser -> no diagnostic continuation calls it.
+Fast success -> timers cleared; report precedes cleanup. Parent expires while one read is in-flight -> local abort/settlement, partial report, no next read. Delayed noncooperative fake -> failure exposing unfulfilled cancellation contract, not clean teardown green. Body parsing rejects -> redacted stage failure and cleanup. Parent/caller cancellation plus timer -> one settlement, no double-close. Diagnostic exception -> primary survives. Provider cleanup fails -> independent local closes continue and failure is aggregated; ownership rows/receipts required for unresolved remote cleanup remain. Never interpret 'attempt all stages' as authority to delete reconciliation metadata. Closed MCP/browser -> no diagnostic continuation calls it.
 
 ## Verification ladder
 

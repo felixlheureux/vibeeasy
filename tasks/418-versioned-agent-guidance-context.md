@@ -1,6 +1,6 @@
 # Task 418 — Deliver Current Agent Guidance and a Verifiable Work Context
 
-**Status:** Queued — 2026-10-12. **Priority:** P0 after [434](434-container-browser-hosted-acceptance.md), following the [428 container-browser replacement](428-container-browser-verification-plan.md) and completed source-integrity acceptance416. **Parent:** [417](417-required-agent-guidance-plan.md). **Next:** [419](419-required-guidance-agent-admission.md).
+**Status:** Queued — 2026-10-12. **Priority:** P0 after cloud-performance acceptance [345](345-cloud-e2e-performance-and-coverage-acceptance.md) in the current queue; [434](434-container-browser-hosted-acceptance.md) remains the preceding product acceptance, following the [428 container-browser replacement](428-container-browser-verification-plan.md) and completed source-integrity acceptance416. **Parent:** [417](417-required-agent-guidance-plan.md). **Next:** [419](419-required-guidance-agent-admission.md).
 
 ## Task-size gate
 

@@ -8,7 +8,7 @@
 
 ## Task-size gate / goal
 
-One lifecycle outcome: compatible OAuth and preview work in the same CloudAcceptanceWorld borrow one lazily owned local Chromium process while retaining separate fresh contexts and all real auth steps. At most three milestones across the existing browser/OAuth/world boundary. No global pool, persistent browser/profile, process reuse across independent worlds or remote Browser Run refactor.
+One lifecycle outcome: compatible OAuth and preview work in the same CloudAcceptanceWorld borrow one lazily owned local Chromium process while retaining separate fresh contexts and all real auth steps. At most three milestones across the existing browser/OAuth/world boundary. No global pool, persistent browser/profile, process reuse across independent worlds or change to Chromium running inside Project compute.
 
 ## Current path and scope
 
@@ -20,9 +20,9 @@ tests/cloud/oauth.ts       # CloudOAuthFlow.completeAuthorization; construction/
 tests/cloud/fixtures.ts    # CloudAcceptanceWorld.browser and dependency-safe disposal
 ```
 
-Inspect `tests/cloud/mcp.ts` because `authorize()` calls `flow.completeAuthorization()`; adapt only the smallest test-helper capability passing if required. Inspect Task 339's full call sites, including standalone PreviewBrowser/local consumers and custom world construction, before changing constructor defaults. Add focused lifetime tests under the existing root helper test selector; optional new owner implementation should remain specific to this fixture, not a package or generic pool.
+Inspect `tests/cloud/mcp.ts` because `authorize()` calls `flow.completeAuthorization()`; adapt only the smallest test-helper capability passing if required. Inspect Task 339's full call sites, including standalone PreviewBrowser/local consumers and custom world construction, before changing constructor defaults. Include `release-acceptance.ts`, manual teardown in production-release/development-process-lifecycle, and mid-scenario `world.browser.close()` in development-process-lifecycle/development-db-recovery. A change to world.dispose alone does not close browsers in those paths. Add focused lifetime tests under the existing root helper test selector; optional new owner implementation should remain specific to this fixture, not a package or generic pool.
 
-Currently OAuth launches/closes its own Chromium; preview launches another later. Preview already keeps its process while replacing contexts. The proposed improvement does not assume every suite starts two browsers: a cold-ensure world without preview may have no process-start saving. Measure actual counts.
+At `6a4284c`, OAuth launches/closes its own test-runner Chromium; preview launches another later. The separate `DashboardPreview` owns an APIRequestContext and login/logout lifetime, not a Chromium process. Native verification launches Chromium inside Project compute through finite exec and must never borrow this local process. Preview already keeps its process while replacing contexts. The proposed improvement does not assume every suite starts two browsers: a cold-ensure world without preview may have no process-start saving. Measure actual counts.
 
 ## Engineering-quality gate
 
@@ -45,7 +45,8 @@ Currently OAuth launches/closes its own Chromium; preview launches another later
 - Preview `open` retains its existing fresh-context behavior; `closeContext` cannot close Auth/dashboard contexts or the world process. On world teardown, all remaining contexts and the process are closed before dependent provider/SQL cleanup.
 - Standalone OAuth/PreviewBrowser consumers remain self-contained owners unless explicitly injected a borrowed process. They must not leak or accidentally acquire a second process after injection. Preserve existing return types/real auth semantics at public helper call sites where possible.
 - All OAuth checks remain: unauthenticated MCP challenge, signup, DCR, SDK PKCE S256, native Enter-key login, expected consent client/scopes, secure HttpOnly consent cookie, exact callback state/issuer/code, consumed consent binding and final authenticated client. Do not use cached tokens to prove these.
-- Remote `browser.open/inspect/interact` product calls still exercise the actual hosted Browser Run service. The local Playwright optimization must not replace or suppress them.
+- Browser Run and MCP `browser.*` are retired. Keep modern/legacy discovery absence and the current native exec/read_image interaction/HMR/failure/recovery evidence. Native browser/profile/image cleanup remains inside its existing Project-owned path; never substitute a local test-runner browser for that product proof.
+- Classify each PreviewBrowser.close call as mid-journey context/process retirement or final owner disposal. Reuse must not leave an orphaned world process in manual cleanup, unexpectedly kill another borrowed context, or remove a deliberately fresh-process assertion. Keep incompatible consumers independently owned with an explicit reason rather than forcing every caller into sharing. Adapt only necessary lifetime calls; preserve release reconciliation and receipt-retention order.
 
 ## Implementation decisions / exclusions
 
@@ -91,7 +92,7 @@ Use actual introduced test names and supported commands. Local fake launch asser
 
 ## Documentation / acceptance
 
-Document world process versus context versus remote Browser Run ownership and standalone callers. Record migrated/retained consumers, real launch counts, failure-settlement and hosted evidence.
+Document the local world process, each browser/API context, independent in-container native verification and standalone callers. Include every custom finalizer and mid-journey close decision. Record migrated/retained consumers, real launch counts, failure-settlement and hosted evidence.
 
 - [ ] one process per compatible world with explicit borrowed/owned lifetime and delayed-launch cleanup;
 - [ ] fresh Auth/preview/dashboard contexts remain isolated in real Chromium, with no credential transfer introduced;

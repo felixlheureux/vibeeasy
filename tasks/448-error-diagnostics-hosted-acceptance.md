@@ -1,6 +1,6 @@
 # Task 448 — Prove Errors Are Diagnosable in Tools, Cloudflare and Sentry
 
-**Status:** Queued — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 under parent 323, then resume 434, 418–421 and separate 339–345.
+**Status:** Queued — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 under parent 323, then resume 434, execute cloud performance 339–345, and continue with 418–421.
 **Type:** Integrated acceptance, not exploratory implementation.
 
 ## Task-size / engineering-quality gate

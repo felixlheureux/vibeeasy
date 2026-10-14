@@ -5,7 +5,7 @@
 **Priority:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Depends on:** Tasks 324–336 resolved, with explicit evidence for any candidate deliberately retained unchanged.
-**Successor:** Resume [434](434-container-browser-hosted-acceptance.md), then 418–421 and the separate cloud-performance queue 339–345. This acceptance does not deploy product changes or satisfy 434/448 hosted criteria.
+**Successor:** Resume [434](434-container-browser-hosted-acceptance.md), then cloud performance 339–345 and agent guidance 418–421. This acceptance does not deploy product changes or satisfy 434/448 hosted criteria.
 
 ## Task-size gate
 

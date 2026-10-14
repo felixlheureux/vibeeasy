@@ -5,7 +5,8 @@
 **Priority:** P0
 **Parent:** [338](338-cloud-e2e-performance-plan.md)
 **Depends on:** Tasks 339–344 resolved with local and focused-hosted evidence or explicit remaining blockers.
-**Related acceptance:** Task 337 remains local/deterministic; Task 310 retains its original App-auth product acceptance scope.
+**Related acceptance:** 337 remains local/deterministic; 434 owns preceding native/browser/human-preview acceptance and 448 owns preceding diagnostics acceptance. Preserve their actual evidence and recorded deferrals; they do not certify this optimized cloud harness.
+**Successor:** [418](418-versioned-agent-guidance-context.md) under parent 417.
 
 ## Task-size gate / goal
 
@@ -33,7 +34,7 @@ Expected changes are this completion record, parent 338 status/evidence and accu
 
 ## Mandatory cloud coverage reconciliation
 
-Inventory all final matching files, not just the baseline 15 or edited consumers. Retain all baseline scenario titles/variants/loops and account/Project freshness, with explicit old-to-new assertion mapping where helper mechanics changed. New tests may add coverage; missing tests cannot be explained merely as 'covered locally'.
+Inventory all final matching files against Task 339's actual post-434 baseline, not the historical 15-file list, this review's 26 files or only edited consumers. Retain all baseline scenario titles/variants/loops and account/Project freshness, with explicit old-to-new assertion mapping where helper mechanics changed. New tests may add coverage; missing tests cannot be explained merely as 'covered locally'.
 
 Particularly preserve:
 
@@ -43,22 +44,32 @@ SDK PKCE, native Enter-key login, consent/cookie binding, state/issuer/code and 
 cross-Project/auth scope and generated-origin trust boundaries
 actual initial application rendering and required-resource failure sensitivity
 HMR with unchanged document identity and URL
-browser-loop/product Browser Run interactions distinct from local Playwright
+finite in-container Playwright exec, real interaction/HMR/failure/recovery and read_image delivery
+modern/legacy retired-browser-tool absence and no agent preview-navigation disclosure
+human Start preview click on an active workspace, no auto-start, no wake/hydration from inactive preview
+native App authentication/Working D1 and private human iframe/HMR behavior
 layered cold/process/preview-unavailable states and recovery
-checkpointed source/R2/D1 authority; discarded uncheckpointed edits
+checkpointed source/R2/D1 authority; explicit fixture destruction and uncovered-source safety fences
 physical replacement identity and boot/sentinel evidence
 three fresh cold-ensure Projects with three resets each (nine total)
+three development-DB replacements and both consecutive process-lifecycle journeys
+source-integrity DB/no-DB and request/reply-loss variants, source-to-release lineage
 process lifecycle recovery and code intelligence state
 DB-free, enabled-but-unused and DB-backed scenarios where currently present
+current App/Basic/Website/Game template variants; retired Starter absence
+App-owned ordinary signup/login, Working–Live isolation, protected Notes and retired first-user-route rejection
+checkpoint ZIP exact revision/dirty-source exclusion, cold/foreign/revoked access and automatic-save cases
+agent/dashboard Project creation, response-loss reconciliation and included-entitlement/quota boundaries
 actual Live release/candidate health/activation and preserved previous serving release
-all failure diagnostics, partial-setup ownership and exact cleanup requirements
+all failure diagnostics, useful cause/phase/correlation and targeted-redaction proof added through 448
+partial-setup ownership, custom finalizers and exact receipt-preserving cleanup
 ```
 
 The specific file bodies determine remaining required assertions. Similar startup or OAuth setup does not make golden, readiness, preview, D1-recovery and production-release tests interchangeable. No reduced smoke selection closes this task.
 
 ## Performance evidence requirements
 
-Use Task 339 baseline and equivalent final work. Report command, harness SHA, deployed releases, selected scenario and repetition inventory, machine/browser pins, actual sample count and outcome. Deployment/provider changes during sampling are confounders; do not attribute them to harness changes. Where possible compare old/new harness against the same verified deployment using owned disposable checkouts, not by reverting the shared branch or deploying a historical service.
+Use Task 339 baseline and equivalent final work. Report command, harness SHA, deployed releases, selected scenario and repetition inventory, machine/browser pins, actual sample count and outcome. Deployment/provider changes during sampling are confounders; do not attribute them to harness changes. Where possible compare old/new harness against the same verified deployment using owned disposable checkouts, not by reverting the shared branch or deploying a historical service. First inspect exact-revision guards: source-integrity currently requires the serving release to equal checkout HEAD. Preserve that assertion. If it prevents a same-deployment full comparison, report the constraint, arrange any separately authorized matching rollout through the existing owner, and label release differences as confounders. Never disable a guard, auto-deploy from this task or claim unchanged deployments when they differ.
 
 Measure separately:
 
@@ -86,7 +97,7 @@ Check changes to helper lifetimes, call sites, launcher and documentation agains
 
 Execute changed deterministic helper tests and any actual local Chromium/transport probes, then the complete real cloud command under approved verified test target. Preserve scenario order/isolation requirements and all inner loops. Reuse focused child evidence for unchanged parts, but run the combined code after the last corrective diff.
 
-Verify at least one compatible world performs real OAuth and preview with one owned process while contexts remain fresh; cold worlds still have separate identities/Projects. Confirm completed browser launches/diagnostics leave no local pending work when world cleanup begins. Review exact SQL/provider/OAuth cleanup receipts and unresolved resources, not only process exit zero.
+If Task 342 adopted process reuse, verify at least one compatible world performs real OAuth and preview with one owned local process while contexts remain fresh; if safely retained unchanged, report that decision and actual counts without fabricating a launch reduction. Cold worlds still have separate identities/Projects, and finite in-container Chromium verification retains its own lifecycle. Confirm completed browser launches/diagnostics leave no local pending work when world cleanup begins. Review exact SQL/provider/OAuth cleanup receipts and unresolved resources, not only process exit zero.
 
 Use the smallest controlled failure probe needed for early identity ownership, preview required-script failure or diagnostics/teardown. Prefer already-proven local negative cases plus disposable hosted failure-path evidence; do not induce a shared service outage. A controlled test-body failure after owned setup can exercise hosted diagnostics. Record it as an expected negative probe, not a successful product journey.
 
@@ -94,7 +105,7 @@ Use the smallest controlled failure probe needed for early identity ownership, p
 
 ## Milestone 3 — Publish comparable results and close independently
 
-Reconcile discovered/executed case and reset counts, cleanup evidence and actual phase timings. Explain which changes reduce setup versus improve failure-path lifetime or focused developer scope. Report safe candidates retained unchanged with reasons. Close cloud parent 338 only when full hosted correctness is proven; Task 337/local track status remains independent. Resume the product queue without claiming this replaces its outstanding acceptance.
+Reconcile discovered/executed case and reset counts, cleanup evidence and actual phase timings. Explain which changes reduce setup versus improve failure-path lifetime or focused developer scope. Report safe candidates retained unchanged with reasons. Close cloud parent 338 only when full hosted correctness is proven; Task 337/local track status remains independent. Then start 418–421 under parent 417 without claiming this replaces its outstanding acceptance.
 
 ## Verification ladder
 

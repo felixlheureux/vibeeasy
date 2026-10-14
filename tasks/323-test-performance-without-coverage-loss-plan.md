@@ -1,7 +1,7 @@
 # Task 323 — Test Performance Without Coverage Loss
 
 **Type:** Parent Plan / Engineering Productivity + Acceptance — execute children, not this file.
-**Status:** Queued immediately after [448](448-error-diagnostics-hosted-acceptance.md), by human direction on 2026-10-13. Execute 324–337 before resuming 434 and 418–421; preserve already-admitted work and cleanup.
+**Status:** Queued immediately after [448](448-error-diagnostics-hosted-acceptance.md), by human direction on 2026-10-13. Execute 324–337 before resuming 434, then 339–345 and 418–421; preserve already-admitted work and cleanup.
 **Priority:** P0 local/deterministic performance; first workstream after diagnostic acceptance 448.
 **Queue prerequisite:** [448](448-error-diagnostics-hosted-acceptance.md) completed under its actual acceptance contract. Earlier Sentry 111–113 and guidance 399 prerequisites are already closed. This queue placement applies to every child; technical dependencies below remain unchanged. [tasks/README.md](README.md) is the authoritative execution index.
 **Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. Task 324 must measure the actual post 448 candidate; this review did not run benchmarks or certify test redundancy.

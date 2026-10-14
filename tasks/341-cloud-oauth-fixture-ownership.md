@@ -24,7 +24,7 @@ tests/cloud/fixtures.ts                      # CloudAcceptanceWorld ownership/di
 tests/cloud/providers/postgres.ts            # actual cleanup/close semantics
 ```
 
-Use Task 339's complete caller list, including helpers and local consumers; not only the two named examples. Expected change is compatible cloud call sites and ownership tests. `create` already accepts `postgres?` and `recordOwnedIdentity?`; preserve that supported mechanism rather than create another same-purpose wrapper. Change its signature only if an actual gap cannot be resolved by using the existing API.
+The `6a4284c` review finds 30 source-visible cloud call sites: golden and cold-ensure are the only two-argument calls; the rest already pass a fixture and early identity callback. These are static counts, not executed calls or a frozen total. Use Task 339's complete caller list, including helpers and local consumers; preserve correctly owned secondary/foreign worlds rather than mechanically rewriting them. Expected change is compatible cloud call sites and ownership tests. `create` already accepts `postgres?` and `recordOwnedIdentity?`; preserve that supported mechanism rather than create another same-purpose wrapper. Change its signature only if an actual gap cannot be resolved by using the existing API.
 
 ## Engineering-quality gate
 
@@ -53,7 +53,7 @@ const oauth = await CloudOAuthFlow.create(
 );
 ```
 
-Retain all subsequent real OAuth and MCP calls. Do not replace them with `CloudMcpClient.connect` and a cached token. Later `identity()` can provide the same email but cannot be the first ownership registration. Do not share a human account/Project across the three fresh worlds in cold-ensure.
+Retain all subsequent real OAuth and MCP calls. Do not replace them with `CloudMcpClient.connect` and a cached token. Later `identity()` can provide the same email but cannot be the first ownership registration. Do not share a human account/Project across the three fresh worlds in cold-ensure. Multiple fresh identities inside private-preview/browser/download tests keep their own owner and PostgreSQL cleanup; never overwrite one world's sole userEmail field with another identity to force reuse.
 
 Distinguish a separate PostgresFixture instance from a database server/container: avoid claiming a container-start reduction without measuring it. This task reduces redundant fixture/client lifecycle and the verified early-identity gap; no promise of a particular runtime saving.
 

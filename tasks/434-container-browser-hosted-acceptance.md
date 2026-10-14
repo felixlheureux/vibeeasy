@@ -1,9 +1,9 @@
 # Task 434 — Accept Native Agent Verification and the Retained Dashboard Preview
 
-**Status:** Development deployed; remaining hosted acceptance queued after diagnostics 441–448 and local/deterministic performance 324–337 — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [429](429-container-playwright-tooling.md) → [430](430-workspace-verification-images.md) → [431](431-local-browser-app-origin.md) → [432](432-agent-browser-tool-retirement.md) → [433](433-browser-run-retirement.md) → [436](436-active-workspace-preview-eligibility.md) → [437](437-explicit-development-process-start.md) → [438](438-active-only-preview-runtime.md) → [439](439-human-preview-start-operation.md) → [440](440-dashboard-preview-start-flow.md). **Also accepts:** [435](435-human-controlled-preview-plan.md). **Next:** [418](418-versioned-agent-guidance-context.md).
+**Status:** Development deployed; remaining hosted acceptance queued after diagnostics 441–448 and local/deterministic performance 324–337 — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [429](429-container-playwright-tooling.md) → [430](430-workspace-verification-images.md) → [431](431-local-browser-app-origin.md) → [432](432-agent-browser-tool-retirement.md) → [433](433-browser-run-retirement.md) → [436](436-active-workspace-preview-eligibility.md) → [437](437-explicit-development-process-start.md) → [438](438-active-only-preview-runtime.md) → [439](439-human-preview-start-operation.md) → [440](440-dashboard-preview-start-flow.md). **Also accepts:** [435](435-human-controlled-preview-plan.md). **Next:** [339](339-cloud-e2e-baseline-and-proof-inventory.md) through 345, then 418–421.
 **Type:** Integrated acceptance/audit, not exploratory implementation.
 
-**Queue update — 2026-10-13:** Human direction places 324–337 immediately after 448, before resuming this task. Preserve every recorded acceptance failure, deployment, cleanup receipt and human deferral below. This changes scheduling only; it does not resize or waive this task.
+**Queue update — 2026-10-13:** Human direction places 324–337 immediately after 448, before resuming this task. Preserve every recorded acceptance failure, deployment, cleanup receipt and human deferral below. The same human queue direction places cloud performance 339–345 immediately after this task and before 418–421. This changes scheduling only; it does not resize or waive this task.
 
 ## Task-size / engineering-quality gate
 
@@ -41,7 +41,7 @@ Run the required fresh deterministic gate once the candidate is credible; verify
 
 ### Milestone 2 — integrated agent/human proof and cleanup
 
-Run the selected existing cloud/native journey and named supported-host image/action check, plus the explicit-start human iframe/HMR/auth and inactive-refusal path. Record actual checks, assertions, screenshot consumption and source/save/Live distinctions. Remove only fixture-owned runtime/browser/profile/artifact/provider resources, preserve safe first-failure evidence and inspect the final candidate/residues. Close parents428/435 and advance418 only for the evidence actually obtained.
+Run the selected existing cloud/native journey and named supported-host image/action check, plus the explicit-start human iframe/HMR/auth and inactive-refusal path. Record actual checks, assertions, screenshot consumption and source/save/Live distinctions. Remove only fixture-owned runtime/browser/profile/artifact/provider resources, preserve safe first-failure evidence and inspect the final candidate/residues. Close parents 428/435 only for the evidence actually obtained; then start 339 under parent 338. Guidance 418–421 follows cloud acceptance 345.
 
 ## Failure/recovery / verification policy
 

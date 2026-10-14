@@ -58,9 +58,9 @@ The [task queue](tasks/README.md) owns execution order and current status.
 Finish [actionable diagnostics 441–448](tasks/441-actionable-error-diagnostics-plan.md),
 then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
 immediately after 448. Resume [native browser/human preview acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
-then [mandatory agent guidance 418–421](tasks/417-required-agent-guidance-plan.md).
-[Cloud test performance 339–345](tasks/338-cloud-e2e-performance-plan.md) remains a
-separate later track; it does not block the local improvements.
+then run [cloud test performance 339–345](tasks/338-cloud-e2e-performance-plan.md)
+immediately after 434, before [mandatory agent guidance 418–421](tasks/417-required-agent-guidance-plan.md).
+Cloud evidence remains separate from local acceptance.
 
 Preserve in-flight work, the full assertion/path inventory and fresh acceptance.
 Task 324 establishes measurements; Task 337 verifies actual savings and retained

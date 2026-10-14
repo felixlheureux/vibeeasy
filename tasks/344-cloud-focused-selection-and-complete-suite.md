@@ -53,9 +53,9 @@ corepack pnpm test:cloud tests/cloud/workspace-cold-ensure.cloud.test.ts
 corepack pnpm test:cloud:production-release
 ```
 
-Verify the actual existing release alias before recommending it. Title selection examples must quote exact supported regex/argument syntax and state that other tests are omitted. Selecting cold-ensure still creates three fresh Projects and executes nine physical resets; a filter must not control its inner loops. The golden journey is not a replacement for D1 recovery, layered readiness, full-size dashboard preview or Live release continuity.
+Verify the actual existing release alias before recommending it. Title selection examples must quote exact supported regex/argument syntax and state that other tests are omitted. Selecting cold-ensure still creates three fresh Projects and executes nine physical resets; a filter must not control its inner loops. The golden journey is not a replacement for D1 recovery, layered readiness, explicit human-start/active-only iframe preview, native container verification or Live release continuity. Full-size preview and Browser Run are retired; keep their supported replacements and absence proofs.
 
-Do not hardcode '15 files forever' as the coverage test. The full command must include future matching files as well; verify required baseline paths and that a synthetic newly matching file is selected in a small fixture, without contacting cloud. A no-filter discovery operation is inventory evidence, not a hosted pass.
+The review at `6a4284c` finds 26 cloud files. Do not hardcode either 15 or 26 as the coverage test. The full command must include future matching files as well; verify required baseline paths and that a synthetic newly matching file is selected in a small fixture, without contacting cloud. A no-filter discovery operation is inventory evidence, not a hosted pass.
 
 ## Scope and open choices
 
@@ -65,7 +65,7 @@ A small test seam for child invocation/argv is allowed. Do not replace the launc
 
 ## Milestone 1 — Verify current forwarding and fail-closed behavior
 
-Trace both `DOPPLER_CONFIG !== "test"` and already-test branches through `corepack pnpm test:cloud:run`. Use controlled subprocess stubs/owned executables to capture exact argument arrays and exit codes without Doppler credentials or provider calls. Verify filename, quoted title filter and ordinary reporter flags arrive at Vitest after preflight, not at a different command. Ensure unknown/no-match selection yields nonzero or explicit failure rather than green empty acceptance.
+Trace both `DOPPLER_CONFIG !== "test"` and already-test branches through `corepack pnpm test:cloud:run`. Use controlled subprocess stubs/owned executables to capture exact argument arrays and exit codes without Doppler credentials or provider calls. Verify filename, quoted title filter and ordinary reporter flags arrive at Vitest after preflight, not at a different command. Ensure unknown/no-match selection yields nonzero or explicit failure rather than green empty acceptance. Test unmatched filename and unmatched title separately: discovered files with every case filtered out may differ from no discovered files. Observe the pinned runner's actual result rather than assuming one no-tests setting covers both; neither may report a successful selected acceptance.
 
 **Gate:** no scripted test is allowed to execute real hosted fixtures just to test argument forwarding.
 

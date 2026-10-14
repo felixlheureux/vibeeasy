@@ -22,7 +22,7 @@ tests/cloud/browser.ts       # PreviewBrowser.open; preserve assertHmr and conte
 
 May add narrow deterministic policy tests in `tests/cloud/browser.test.ts` and, only if necessary to prove real event ordering, an explicit local Chromium fixture such as `tests/local/cloud-preview-readiness.ts`. Reuse existing local-browser fixture conventions first. A real Chromium helper check must stay out of the ordinary root selector that requires no installed browser; classify its runner/tsconfig explicitly.
 
-Inspect all consumers found by Task 339, especially `golden.cloud.test.ts`, `preview-hmr.cloud.test.ts`, `control-panel-preview.cloud.test.ts` and suites using a PreviewBrowser directly. Do not assume each uses `open()` or the same marker. No scenario body/loop or application source mutation is expected.
+At `6a4284c`, direct `open()` consumers are `golden.cloud.test.ts`, `preview-hmr.cloud.test.ts`, `development-db-recovery.cloud.test.ts` and `development-process-lifecycle.cloud.test.ts`. Recheck them after 434. `control-panel-preview` and `container-verification` use their own dashboard/iframe paths: this helper change does not certify those flows. The two separate network-idle reloads in preview-hmr remain outside this narrow change unless separately justified at their owner; do not turn this into a repository-wide wait replacement. No scenario body/loop or application source mutation is expected.
 
 ## Engineering-quality gate
 
@@ -30,7 +30,7 @@ Inspect all consumers found by Task 339, especially `golden.cloud.test.ts`, `pre
 
 **C:** a page with active background requests may be ready; a page returning HTTP 200 but unable to execute its required JavaScript is not ready. Listener/context ownership must remain correct on navigation, assertion failure and close. Do not add blind reload/retry or share pages between independent worlds.
 
-**D:** preview URLs/cookies are capabilities. Do not expand diagnostic output with raw URLs, response bodies, headers or page text; keep safe failure counts/resource types/statuses and existing secret handling. No Auth cookie/header forwarding to the generated app.
+**D:** preview URLs/cookies are capabilities. Do not expand diagnostic output with raw URLs, response bodies, headers or page text; keep safe failure counts/resource types/statuses and existing secret handling. No Auth cookie/header forwarding to the generated app. Preserve the actionable cause/phase and targeted redaction contract accepted through 448 in any changed error path; neither a new blanket wrapper nor an unredacted credential-bearing Playwright cause is acceptable.
 
 **E:** official Playwright `page.goto` documents `networkidle` as discouraged for test readiness; this supports replacing the condition, not a guarantee that `domcontentloaded` means the app works. Verify the pinned API's navigation and assertion semantics against https://playwright.dev/docs/api/class-page#page-goto and installed source. Record the chosen milestone and why the separate marker assertion proves readiness.
 
@@ -73,7 +73,7 @@ Use actual local Chromium against a disposable local HTTP fixture, or an existin
 
 Also prove a 200 document whose required script returns 503 does not pass; a wrong/missing marker fails; a non-200 navigation fails; an intentional full reload cannot masquerade as no-reload HMR. Use the existing owned HMR-capable fixture or hosted golden journey for genuine Vite HMR rather than inventing a fake reload proof. Do not wait the entire production-size timeout repeatedly for negative unit fixtures; use the existing supported narrow fixture clock/input seam, preserving actual configured bounds.
 
-Then run focused real cloud golden/HMR consumers with the unchanged actions/repetitions and actual deployment. Record before/after readiness phase time, not a claimed overall suite speedup from removing a wait. Local fixture pass and hosted pass are separate rows.
+Then run focused real cloud golden/HMR consumers with the unchanged actions/repetitions and actual deployment. Include existing direct recovery/lifecycle consumers in the assertion map and final 345 run; do not repeat every expensive suite per patch. Preserve the separate `container-verification` human-click/no-wake proof. `DashboardPreview.url()` only obtains a navigation capability; do not make `open()` or that helper prepare a workspace or start the dev server. Record before/after readiness phase time, not a claimed overall suite speedup from removing a wait. Local fixture pass and hosted pass are separate rows.
 
 ## Failure/recovery and tests
 

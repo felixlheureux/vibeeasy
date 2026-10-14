@@ -4,7 +4,7 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 **Next: [444](444-actionable-server-sentry-events.md).** [442](442-preserve-private-error-evidence.md) and [443](443-native-error-propagation.md) are complete locally; hosted diagnostic proof belongs to 448.
 
-**Order:** 444–448 → **324–337** → resume 434 → 418–421 → 339–345. The 2026-10-13 human direction places the entire local/deterministic performance workstream immediately after 448. Older task-history pointers do not override this index.
+**Order:** 444–448 → **324–337** → resume 434 → **339–345** → 418–421. The 2026-10-13 human directions place local/deterministic performance immediately after 448 and cloud E2E performance immediately after 434. Older task-history pointers do not override this index.
 
 ## 1. Actionable errors and diagnostics — in progress
 
@@ -43,7 +43,19 @@ Parents [428](428-container-browser-verification-plan.md) and [435](435-human-co
 
 The preview can start only on an already-active Project workspace after a human click; it cannot create, wake or hydrate a workspace. Agents verify through container Playwright/Chromium. A rollout shared with 448 is allowed only for a matching candidate; neither task's acceptance substitutes for the other. Do not restart admitted operations or repeat settled cleanup because the queue moved.
 
-## 4. Mandatory agent guidance — after 434
+## 4. Cloud E2E performance — immediately after 434
+
+Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 340–344 in order, then 345 before agent guidance. Cloud access does not block the earlier local workstream, and 337 does not satisfy 345.
+
+- [ ] [339](339-cloud-e2e-baseline-and-proof-inventory.md) — Inventory the cloud suite after 434, including native verification and active-only human preview.
+- [ ] [340](340-cloud-preview-readiness-without-networkidle.md) — Replace incidental network-idle waits with real rendered readiness.
+- [ ] [341](341-cloud-oauth-fixture-ownership.md) — Own and reuse the world-scoped OAuth/PostgreSQL fixture safely.
+- [ ] [342](342-cloud-browser-process-ownership.md) — Reuse a world-owned Chromium process with isolated sessions/contexts.
+- [ ] [343](343-cloud-diagnostic-cancellation-and-settlement.md) — Settle diagnostics and timers before dependent cleanup.
+- [ ] [344](344-cloud-focused-selection-and-complete-suite.md) — Make focused selection truthful while retaining a complete suite.
+- [ ] [345](345-cloud-e2e-performance-and-coverage-acceptance.md) — Accept complete fresh real-cloud coverage, measurements and cleanup; then start 418.
+
+## 5. Mandatory agent guidance — after 345
 
 Parent [417](417-required-agent-guidance-plan.md) owns the guide, caller/version-bound work context and pre-effect enforcement.
 
@@ -51,18 +63,6 @@ Parent [417](417-required-agent-guidance-plan.md) owns the guide, caller/version
 - [ ] [419](419-required-guidance-agent-admission.md) — Require valid guidance context before protected delegated operations.
 - [ ] [420](420-required-guidance-and-product-clarification.md) — Align requirements-first, resumed-conversation and error-recovery guidance.
 - [ ] [421](421-required-guidance-hosted-acceptance.md) — Accept enforcement and actual supported-agent behavior; keep hosted limits explicit.
-
-## 5. Cloud E2E performance — separate later track
-
-Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. It follows 421 in the default queue. Cloud access does not block the earlier local workstream, and 337 does not satisfy 345.
-
-- [ ] [339](339-cloud-e2e-baseline-and-proof-inventory.md) — Inventory current cloud scenarios, repetitions, costs and resource ownership.
-- [ ] [340](340-cloud-preview-readiness-without-networkidle.md) — Replace incidental network-idle waits with real rendered readiness.
-- [ ] [341](341-cloud-oauth-fixture-ownership.md) — Own and reuse the world-scoped OAuth/PostgreSQL fixture safely.
-- [ ] [342](342-cloud-browser-process-ownership.md) — Reuse a world-owned Chromium process with isolated sessions/contexts.
-- [ ] [343](343-cloud-diagnostic-cancellation-and-settlement.md) — Settle diagnostics and timers before dependent cleanup.
-- [ ] [344](344-cloud-focused-selection-and-complete-suite.md) — Make focused selection truthful while retaining a complete suite.
-- [ ] [345](345-cloud-e2e-performance-and-coverage-acceptance.md) — Accept complete fresh real-cloud coverage, measurements and cleanup.
 
 ## Deferred work and independent prerequisites
 
