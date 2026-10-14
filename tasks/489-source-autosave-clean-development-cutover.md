@@ -49,7 +49,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - **Trust:** authorized Project identity and platform configuration are control data. Container file inventories, file bytes, config and returned streams are untrusted. Validate at the consuming boundary; keep provider keys/credentials internal, safe correlation public and actual causes in the existing diagnostics.
 - **External guarantees:** Recheck pinned Cloudflare deployment/image/binding behavior using docs/local-development.md and existing rollout tooling. No new migration framework or discovery of secret values in logs.
 - **Configuration:** Remove obsolete config only after consumer search. Keep one binding/environment owner; code defaults and schema state must match deployed development configuration.
-- **Applicable rules → owner → observable proof:** Use the explicit VibeEasy development target and authorized clean reset. Old dev operations may be stopped/discarded; preserve unrelated repository edits and the new runtime's human preview rules. Remove obsolete task/docs files and keep reported test results truthful.
+- **Applicable rules → owner → observable proof:** Use the explicit VibeEasy development target and authorized clean reset. Old dev operations may be stopped/discarded; preserve unrelated repository edits and 505's completed preview retirement and optional local application startup. Remove obsolete task/docs files and keep reported test results truthful.
 - **Timeout rule:** a failing clock requires the unchanged focused reproduction, phase/elapsed time, actual awaited invariant, normal-scheduling comparison, pinned version and cause classification from docs/testing.md. Unknown cause is not permission to increase a timeout. No sleeps or blind replay to get a green test.
 
 ## Locked decisions / invariants
@@ -82,7 +82,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, complete hosted-preview removal under 505, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -158,3 +158,4 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
+

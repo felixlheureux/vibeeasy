@@ -1,5 +1,7 @@
 # Task 435 — Human-Controlled Preview on an Already-Active Workspace
 
+**Superseded product scope — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) now requires complete hosted-preview removal. The body below records the former design and completed 436–440 evidence, not active implementation or acceptance instructions. Do not execute its preservation requirements. 512 removes obsolete feature-only instructions after preserving any necessary mixed evidence; 434 retains native-only acceptance.
+
 **Status:** In progress — 2026-10-13; 436–440 implemented, development rollout recorded in 434, integrated hosted acceptance incomplete. **Priority:** P1 human preview lifecycle. **Parent plan, not executable.** Extends [428](428-container-browser-verification-plan.md).
 **Children:** [436 observation](436-active-workspace-preview-eligibility.md) → [437 separate startup](437-explicit-development-process-start.md) → [438 active-only runtime](438-active-only-preview-runtime.md) → [439 human API](439-human-preview-start-operation.md) → [440 dashboard](440-dashboard-preview-start-flow.md) → integrated [434 acceptance](434-container-browser-hosted-acceptance.md).
 **Baseline:** main 266901712ee65fa401b66418d2d65a3ae89980a6. Re-read main before assignment; preserve completed and in-flight work. 429–433 and 436–440 are complete locally. Current queue: 444–448 → 324–337 → resume 434 → 339–345 → 418–421; 434 still owns parent completion and its pending hosted evidence.
@@ -52,3 +54,4 @@ This supports the approach, not proof of the exact implementation.438 must inspe
 Use [TEMPLATE](TEMPLATE.md) and [task authoring](../docs/task-authoring.md). Each executable child has one dominant outcome, at most three milestones and eight criteria. No production rollout or protected customer-Project reproduction. New defects route to the smallest owning follow-up; do not reopen completed413–416/422–423/427.
 
 Close only after 434 proves: active-without-server is Available; no automatic start; click starts/reuses the app; inactive/stale/racing requests never boot compute or hydrate source; native agent verification still works; retained human preview/HMR/privacy remain correct. Update active architecture/guidance with implementation, not as if this plan already shipped.
+

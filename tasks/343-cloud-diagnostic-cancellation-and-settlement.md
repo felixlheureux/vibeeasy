@@ -1,5 +1,7 @@
 # Task 343 — Cloud Diagnostic Cancellation and Settlement Before Cleanup
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Status:** Queued
 **Priority:** P0 — failure-path correctness as well as wasted-work reduction.
 **Parent:** [338](338-cloud-e2e-performance-plan.md)
@@ -35,7 +37,7 @@ outer captureDiagnostics race: 4,000 ms
 individual Cloudflare/status/logs race: 3,000 ms each, potentially sequential
 Cloudflare instances fetch: AbortSignal.timeout(15,000)
 MCP callToolResult timeout: canonical defaultOperationTimeoutMs + existing 30,000 ms margin
-current default cleanup: browser -> dashboardPreview -> client -> cloudflare -> postgres rows -> postgres close
+historical cleanup included browser/dashboardPreview; after 512 inspect surviving runner contexts -> client -> cloudflare -> postgres rows -> postgres close
 release-acceptance/custom cleanup: inspect actual per-owner order and conditional metadata retention
 ```
 
@@ -61,7 +63,7 @@ These are not measured failure durations. Outer timeout can return while lower w
 
 - Capture available first-failure evidence before destructive teardown. Missing or timed-out observations are explicitly labelled unavailable/timed out, not fabricated empty success.
 - On a normal successful test, do not add extra cloud diagnostic polling. On failure, perform only bounded observation reads; do not wake cold compute or call mutation tools just to diagnose.
-- Cleanup preserves each owner's actual dependency order and attempts independent safe stages. The default world includes dashboard logout/APIRequestContext disposal. `release-acceptance.ts` and manual release/process-lifecycle cleanup can retain MCP for release reconciliation and retain SQL ownership after uncertain provider cleanup; do not replace those paths with one generic order or delete their records unconditionally. Do not run provider deletion and SQL metadata deletion in `Promise.all`. If an existing path cannot meet this invariant, record a narrow blocker/follow-up rather than silently accepting lost cleanup authority.
+- Cleanup preserves each owner's actual dependency order and attempts independent safe stages. Retain dashboard logout/APIRequestContext disposal only for actual surviving consumers; DashboardPreview itself is removed by 512. `release-acceptance.ts` and manual release/process-lifecycle cleanup can retain MCP for release reconciliation and retain SQL ownership after uncertain provider cleanup; do not replace those paths with one generic order or delete their records unconditionally. Do not run provider deletion and SQL metadata deletion in `Promise.all`. If an existing path cannot meet this invariant, record a narrow blocker/follow-up rather than silently accepting lost cleanup authority.
 - A successfully cancelled read's local promise must settle; report construction cannot be touched later. Timers must not keep the process alive or fire during another test.
 - Distinguish primary test failure, diagnostic collection failure and cleanup failure. A clean diagnostic phase cannot erase the original failed test. Cleanup failure alongside the primary stays an AggregateError or the existing safe equivalent.
 - Repeated dispose while a first disposal is settling must join the same work; a boolean `disposed` alone cannot imply cleanup finished. Coordinate with Task 342 rather than install two teardown authorities.
@@ -143,3 +145,4 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+

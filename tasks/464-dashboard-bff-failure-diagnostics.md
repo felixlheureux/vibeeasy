@@ -20,7 +20,7 @@ Make BFF-local failures diagnosable while preserving upstream problem details. B
 
 Read AGENTS.md, apps/control-panel/AGENTS.md where dashboard code is involved, docs/project-vocabulary.md, [`README.md`](../docs/README.md), [`debugging.md`](../docs/debugging.md), [`testing.md`](../docs/testing.md), [`external-dependency-research.md`](../docs/external-dependency-research.md), [`control-panel-frontend.md`](../docs/control-panel-frontend.md), [`code-architecture.md`](../docs/code-architecture.md), [`configuration.md`](../docs/configuration.md), [`beta-defect-runbook.md`](../docs/beta-defect-runbook.md), and the parent research/inventory. Inspect these exact current starting points:
 
-- `apps/control-panel/src/worker.ts` — archive, security mutation, creation, Project/status/preview and session catch branches; asset/CSP response owner.
+- `apps/control-panel/src/worker.ts` — archive, security mutation, creation, Project/status and session catch branches after 508 removes preview routes; asset/CSP response owner.
 - `apps/control-panel/src/worker.test.ts` — actual Worker request/response tests.
 - `apps/control-panel/scripts/wrangler-config.ts` and `wrangler.jsonc` — generated versus base logging configuration.
 - `packages/contracts/src/errors.ts` — canonical ProblemDetails and public classification.
@@ -32,9 +32,9 @@ Read AGENTS.md, apps/control-panel/AGENTS.md where dashboard code is involved, d
 - Preserve valid upstream problems/references instead of wrapping them again or generating a second unrelated occurrence.
 - Capture only BFF-owned transport/decode/response-contract defects at this owner; expected invalid form/body/auth denial stays quiet.
 - Use the existing protected log destination; do not add Sentry DSNs, a service, a log proxy endpoint or backend source imports.
-- Correlate without logging raw request URL/body/cookies, forwarded credentials, preview capabilities or archive content.
+- Correlate without logging raw request URL/body/cookies, forwarded credentials, other credentials or archive content.
 
-**Expected to change:** worker.ts plus a small Worker-owned bounded diagnostic helper only if needed. **May change:** generated config/read-only correlation headers and shared canonical schema only if an actual missing contract is proved. **Do not change:** business logic in BFF, source buffering, preview auto-wake, auth admission changes, new logging infrastructure. Local helper names and the smallest coherent file split remain open; product invariants do not.
+**Expected to change:** worker.ts plus a small Worker-owned bounded diagnostic helper only if needed. **May change:** generated config/read-only correlation headers and shared canonical schema only if an actual missing contract is proved. **Do not change:** business logic in BFF, source buffering, restoration of removed preview routes, auth admission changes, new logging infrastructure. Local helper names and the smallest coherent file split remain open; product invariants do not.
 
 ## External research / pre-implementation record
 
@@ -64,7 +64,7 @@ Official Workers Logs permits custom logs while invocation logs remain off. Veri
 | --- | --- | --- |
 | 464-A | Upstream canonical problem with error_id | Problem and reference preserved, no duplicate unrelated local defect. |
 | 464-B | BFF service binding/fetch rejects during read | Useful original cause/route phase in protected record, canonical safe response/reference. |
-| 464-C | Create/security/preview-start response lost | Truthful unknown/inspect-first result; no automatic repeat or workspace wake. |
+| 464-C | Create/security mutation response lost | Truthful unknown/inspect-first result; no automatic repeat or workspace wake. |
 | 464-D | Malformed/oversized upstream response or response cleanup failure | Useful contract/secondary reason, bounded processing, no raw body. |
 | 464-E | Archive streaming failure or cancellation | Reference follows existing stream contract; no buffering or fake JSON after headers. |
 | 464-F | Expected input/auth denial, normal success and failed log sink | Expected paths quiet; sink failure cannot change auth/product result. |
@@ -90,7 +90,7 @@ Test the exported Worker with the real BFF routing/mapper. Narrow upstream bindi
 - [ ] Every BFF catch/returned error has explicit expected-versus-owned-failure handling.
 - [ ] Upstream canonical problems retain identity; BFF-local failures gain usable protected cause/phase/reference.
 - [ ] Mutation uncertainty and public classification remain correct for the actual operation.
-- [ ] Source streaming, auth/cookie trust, no-store and active-only preview invariants remain intact.
+- [ ] Source streaming, auth/cookie trust, no-store and non-waking observation and completed preview-retirement invariants remain intact.
 - [ ] Actual emitted log evidence is useful and bounded without new monitoring infrastructure.
 - [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
@@ -99,4 +99,5 @@ Test the exported Worker with the real BFF routing/mapper. Narrow upstream bindi
 Stop when this outcome and its cases are proven. Do not absorb independent defects, perform unowned cleanup, upgrade dependencies, add a monitoring framework or mark unavailable hosted evidence passed. Route additional gaps through 449 before final acceptance.
 
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
+
 

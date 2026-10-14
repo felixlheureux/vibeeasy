@@ -51,7 +51,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 - Persist dirty coverage/attempt and due time. A single alarm chooses earliest save/reconciliation/retirement deadline; no competing setAlarm calls that overwrite earlier work.
 - Initial defaults: 2-second debounce, 15-second maximum postponement while dirty, bounded 15-second reconciliation when active writers exist. These are targets, not guaranteed provider execution times.
-- No active compute means no periodic scan, wake, ensure, preview start or checkpoint retry loop. Schedule only real pending work; known cold loss remains visible.
+- No active compute means no periodic scan, wake, ensure, app start or checkpoint retry loop. Schedule only real pending work; known cold loss remains visible.
 - At-least-once alarm delivery reuses the same attempt; claimed/unknown work is reconciled before retry. Recoverable failures get bounded backoff; unsupported path/quota/terminal blockers stop automatic hot-loop retries until relevant change or explicit recovery.
 - Separate user activity/idle timers from internal save activity. Autosave cannot keep the workspace alive forever or postpone retirement by touching last-user-activity.
 
@@ -74,7 +74,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, complete hosted-preview removal under 505, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -144,3 +144,4 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
+

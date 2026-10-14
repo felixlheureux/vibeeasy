@@ -1,107 +1,61 @@
 # Task 338 — Cloud E2E Performance Without Coverage Loss
 
-**Type:** Parent Plan / Cloud Harness + Acceptance — execute children, never this file as one implementation.
-**Status:** Queued immediately after [434](434-container-browser-hosted-acceptance.md), by human direction on 2026-10-13. Execute 339–345 after 434. The local/deterministic track 324–337 follows 504 and precedes 434; its acceptance is separate.
-**Priority:** P0 within the separate cloud-performance workstream; preserve current queue admission.
-**Queue prerequisite:** 434 completed under its actual acceptance contract and recorded human deferrals; follow [the current execution order](README.md), preserving admitted operations and cleanup. Guidance is handled earlier by 502; the obsolete receipt-gate proposal is removed. The earlier diagnostic 448 and local 337 evidence stays intact; neither replaces this track's real-cloud baseline or acceptance.
-**Related parent:** [323 — Test Performance Without Coverage Loss](323-test-performance-without-coverage-loss-plan.md).
-**Original authoring baseline:** `5d64fb4682af1df18db0802ff949a814a8e20964` (historical). **Current-source review:** `6a4284c8aa132d65a64b0e19be8fd97eedf73ba1`, 2026-10-13 Toronto. Task 339 must inventory the actual candidate after 434; this review ran no tests or benchmarks.
+**Type:** Parent plan, not executable. **Status:** Queued after [434](434-container-browser-hosted-acceptance.md). **Priority:** P0 within its workstream.
+**Order:** 339 → 341 → 342 → 343 → 344 → 345. [340](340-cloud-preview-readiness-without-networkidle.md) is canceled by [505](505-hosted-preview-removal-plan.md). [README.md](README.md) owns admission. Local 324–337 and cloud acceptance remain separate.
+**Scope update — 2026-10-14:** 506–513 remove hosted preview before this track. Use the actual post-434 suite and 512's assertion-removal/migration ledger; never restore a removed helper to satisfy historical case counts.
 
-## Outcome and scope authority
+## Outcome and boundaries
 
-Improve real-cloud E2E feedback without removing tests, assertions, parameter variants, independent identities, cold-state transitions or reliability repetitions. The approved work is cloud-harness efficiency and correctness: observed application readiness, owned browser-process reuse with fresh contexts, reuse of existing PostgreSQL fixture ownership, bounded diagnostic lifetime, truthful focused selection and separate hosted acceptance.
+Improve real-cloud feedback while preserving every retained assertion, parameter, independent identity, cold transition and reliability repetition. Removing preview-only product coverage is explicitly owned by 505, not a performance saving. The baseline is taken after that removal and after the workspace/source redesign. Do not compare different product scope and claim a harness speedup.
 
-Tasks 323–337 primarily own deterministic/local validation. They intentionally keep hosted tests separate and uncached; they are not evidence of hosted performance or coverage. This new cloud parent is independently assigned, so unavailable cloud prerequisites do not block useful local improvements. Preserve any in-flight scope. Do not retroactively expand Task 337 or reopen historical acceptance, Task 310, Tasks 193/206, or their failed/waived evidence. Closing the local track does not close this cloud track.
+Retain real OAuth admission/signup/DCR/PKCE/Enter-key login/consent/cookie/state/issuer/token exchange and authenticated MCP. Keep native app interaction/local HMR/failure/image and App authentication, source/recovery, source download, Project creation, production health/activation and previous-Live continuity. Source/DB assertions follow actual 471/493 implementation; retired DB snapshots and hosted preview are not resurrected. Preserve independent identities, reset/recovery loops and meaningful variant coverage remaining in 339's audited baseline.
 
-This planning request does not run cloud tests, deploy Platform/Auth, reset shared data, activate CI, publish retained templates or approve optional Accounts. Future explicit hosted executions must use the existing Doppler `test` launcher, verified target, destructive-test opt-in and exact receipt-owned fixture cleanup. A Live application hosted in development/test is not authorization to operate production infrastructure.
+No caching hosted results, smaller default suite, .skip/passWithNoTests, timeout increases, test retries, parallel cloud admission, prewarmed cold Projects, shared identity or provider substitution. No deployment, production mutation, shared reset, new paid service or automatic scheduled campaign is authorized by task authoring.
 
-## Ordered children and technical prerequisites
+## Ordered children
 
-| Task | Single outcome | Technical prerequisite |
+| Task | Outcome | Technical dependency |
 | --- | --- | --- |
-| [339](339-cloud-e2e-baseline-and-proof-inventory.md) | Complete cloud scenario/repetition/ownership inventory and comparable phase evidence | Current source and existing preflight; reuse 324's machine inventory where applicable |
-| [340](340-cloud-preview-readiness-without-networkidle.md) | Replace network-idle gating with observed rendered readiness without weakening preview/HMR proof | 339 |
-| [341](341-cloud-oauth-fixture-ownership.md) | Use existing world-owned PostgreSQL fixture and register every OAuth identity before side effects | 339 |
-| [342](342-cloud-browser-process-ownership.md) | One lazily owned Chromium process per compatible world, isolated contexts and exact teardown | 340, 341 |
-| [343](343-cloud-diagnostic-cancellation-and-settlement.md) | End diagnostic timers and work before their dependencies are torn down | 339; implement after 342 if both touch world disposal |
-| [344](344-cloud-focused-selection-and-complete-suite.md) | Existing focused file/title selection is tested, explicit and never a smaller full suite | 339; refresh helper ownership from 340–343 |
-| [345](345-cloud-e2e-performance-and-coverage-acceptance.md) | Real hosted coverage-preservation and performance acceptance | 339–344 resolved |
+| [339](339-cloud-e2e-baseline-and-proof-inventory.md) | Actual post-removal scenario/ownership/timing inventory | 434 and current target |
+| [341](341-cloud-oauth-fixture-ownership.md) | Early world-owned PostgreSQL identity registration without skipped OAuth | 339 |
+| [342](342-cloud-browser-process-ownership.md) | Reuse one process only among measured compatible surviving runner-browser consumers | 339,341 |
+| [343](343-cloud-diagnostic-cancellation-and-settlement.md) | Settle diagnostics/timers before dependent cleanup | 339; reconcile 342 |
+| [344](344-cloud-focused-selection-and-complete-suite.md) | Truthful focused selection and complete no-filter suite | 339,341–343 |
+| [345](345-cloud-e2e-performance-and-coverage-acceptance.md) | Independent complete hosted acceptance and comparable measurements | 339,341–344 |
 
-Numbered order is the default execution/review order, not permission to concurrently edit `fixtures.ts` or `browser.ts`. No new generic browser pool, fixture framework, reporter platform, scheduler or coverage service. A candidate may remain unchanged when a safe optimization cannot be demonstrated; unresolved required evidence remains blocked, not passed.
+Read TEMPLATE.md and re-size actual implementation before assignment. One task at a time; no competing fixture owner or generic process pool.
 
 ## Current-source review and exact owners
 
-All seven children retain one useful outcome. Keep the task boundaries; this source review establishes candidates, not measured savings or equivalence. Re-read current owners after 434 and preserve changes from 442–448.
+The historical 2026-10-13 audit of 6a4284c counted 26 cloud files and found separate OAuth/PreviewBrowser launches, delayed diagnostics, mixed cleanup and network-idle navigation. This is provenance, not the new inventory. PreviewBrowser/DashboardPreview and their dedicated scripts are deleted by 512; 340 is canceled. 339 inventories all surviving cloud files/runtime cases and current direct process owners after 434.
 
-| Task | Source observation and execution consequence |
+| Owner | Required current-source check |
 | --- | --- |
-| 339 | The selector currently matches 26 cloud files, not the original 15. Include the newer App authentication/recovery, Basic/Website/Game, checkpoint download, Project creation, source-integrity, private-preview and container-verification families. Discover runtime cases/parameters rather than equating file count with coverage. |
-| 340 | `PreviewBrowser.open()` still waits for network idle before its marker. Its direct consumers are golden, preview-hmr, development-db-recovery and development-process-lifecycle. Dashboard iframe/native verification use other paths; helper-only evidence cannot certify them. Preserve HTTP 200, rendered marker, HMR URL/global sentinel and diagnostics. |
-| 341 | Among 30 source-visible OAuth-create call sites in cloud files, only golden and cold-ensure still use the two-argument form. The borrowed PostgreSQL/early-email API is already present. Migrate those gaps; retain all correctly owned callers and distinct foreign identities. No database-container saving is established. |
-| 342 | OAuth still owns a local Chromium launch; PreviewBrowser owns another. Some journeys close/reopen PreviewBrowser during a world; others use manual or release-specific cleanup. Audit every close owner before sharing. Container Playwright/Chromium is a separate product process and must remain independent. |
-| 343 | Outer 4-second and inner 3-second Promise.race timers still do not cancel or join lower work. The default teardown now includes DashboardPreview; release-specific cleanup deliberately keeps MCP alive for reconciliation. Preserve those dependencies and durable receipts; fix the collector's stale flat status/log field assumptions at the same read boundary. |
-| 344 | Both launcher branches still forward argv through preflight to the full glob. Cloud config remains serial, with 20/7-minute defaults and case overrides. Verify exact installed no-match/title behavior; no runner execution was performed during review. Retain the dynamic selector and newer families. |
-| 345 | Accept the actual post-434 suite, native verification, explicit human preview startup and diagnostic fidelity. Do not restore Browser Run, full-size preview or retired account-management routes. Complete hosted evidence remains separate from 337/434/448 and their historical waivers. |
+| fixtures.ts / actual world and custom release cleanup | Preserve identity ownership, current conditional provider/SQL cleanup and exact receipt ordering |
+| oauth.ts / oauth-ownership.test.ts | Find remaining late/missing registration without skipping real protocol actions |
+| Surviving OAuth/dashboard/Live runner-browser consumers | Measure process counts and actual same-world compatibility; container Chromium cannot join this pool |
+| diagnostics / MCP and provider observation reads | Verify real cancellation/settlement and current shared result shapes |
+| cloud launcher / Vitest selector | Nonempty focused selection, serial uncached full suite and complete inner loops |
+| native-app-auth / browser-loop / container-verification | Actual Project-local browser, auth and image lifecycle remain independent of runner-browser optimization |
 
-The original 15 cloud files still exist, but names do not freeze their behavior: `browser-loop.cloud.test.ts` now tests finite native execution, interaction/HMR/failure/recovery, image delivery and retired-tool absence. The 11 additional files are:
+If 339 finds no useful compatible multi-consumer browser world after removal, 342 records evidence and retains the simpler ownership; do not invent replacement preview traffic to justify sharing.
 
-```text
-agent-project-creation.cloud.test.ts
-app-authentication.cloud.test.ts
-app-checkpoint-recovery.cloud.test.ts
-basic-template.cloud.test.ts
-checkpoint-download.cloud.test.ts
-container-verification.cloud.test.ts
-dashboard-project-creation.cloud.test.ts
-game-template.cloud.test.ts
-preview-private-boundary.cloud.test.ts
-source-integrity.cloud.test.ts
-website-template.cloud.test.ts
-```
+## Preservation and measurement ledger
 
-All paths above are under `tests/cloud/`; the count is a dated observation, never a maximum. Preserve three fresh cold-ensure Projects × three physical resets, golden's two explicit fixture destructions, development DB recovery's three replacements, both process-lifecycle journeys, and every current parameterized template/source-integrity variant. Explicit fixture destruction does not authorize automatic loss of uncovered Working source during ordinary recovery.
+Map old file/title/variant/assertion → current retained owner or 505-authorized feature removal. For each current case record identities/Projects, initial state, mutation/replacement sequence, repetition count, actual deployed boundary, output authority and cleanup. Exact source reference and live release guards remain enforced.
 
-## Coverage and product boundaries locked for every child
+Maintain nine cold-ensure resets across three fresh Projects, golden replacement states and other current retained recovery/lifecycle repetitions unless a separately authorized product redesign explicitly superseded a particular assertion. Record that owner rather than silently lowering loops. Auth/dashboard/Live contexts stay isolated; no copying platform cookies into a generated app. Native Chromium stays inside Project compute through finite exec/image tools.
 
-Use parent 323's old-file/title/variant/assertion/path → retained-owner ledger. For cloud proof also record fresh identities/Projects, initial cold/warm state, mutation sequence, repeat count, deployed boundary, authoritative observation and cleanup. Local mocks or numeric coverage cannot replace hosted OAuth, native scheduling, preview, release or recovery evidence.
+Capture harness SHA, actual Auth/Platform/dashboard/Dispatch/image/template releases, Node/Playwright/MCP/Vitest pins, target and sample conditions. Inspect exact-version guards before old/new comparisons. Different deployed versions or removed product scope are confounders, not harness improvements. Report process/context counts and phases separately; keep failures and state sample limitations without invented percentages.
 
-Keep real signup, DCR, unauthenticated MCP challenge, SDK-managed PKCE, native Enter-key sign-in, consent scope/client content, secure HttpOnly consent binding, callback state/issuer validation, token exchange and authenticated MCP continuation wherever currently exercised. No access-token shortcut, imported storageState, cached application credentials, shared test account or public-route bypass to speed up setup.
+Use official Playwright context/navigation, Node AbortController and Vitest CLI docs plus installed source/types for changed mechanisms. Revalidate after 434; no timeout increase as a first correction. Use docs/debugging.md's focused inner loop and explicit expensive-run question/ownership/cleanup.
 
-Browser contexts remain isolated across Auth, preview/generated application, dashboard and independent worlds. Never copy Auth cookies or headers into a generated app. Distinguish the test runner's local Playwright browser from Chromium inside Project compute, exercised through finite `workspace.exec` and `workspace.read_image`. Browser Run and MCP `browser.*` are retired: preserve their absence, not their former sessions/cursors/quotas.
+## Integration and stop
 
-Keep the full cloud command uncached and serial, preserve all unique scenarios and repetitions, fail preflight when prerequisites are absent, and retain nonzero assertion/cleanup outcomes. No `.skip`, `passWithNoTests`, test retry, increased timeout, broad parallel teardown, global browser pool, persistent Project reuse, prewarmed cold test or smaller default selector. Focused commands are explicitly partial and still run whole selected test bodies/loops.
+Children prove local harness semantics and their named real retained boundaries. 345 runs the complete matching uncached serial cloud suite; no local or historical pass substitutes. Missing access/target or unsettled fixture state remains blocked. New independent defects get a narrow task, not another milestone.
 
-Real source+D1 recovery, live candidate health/activation, old release continuity, cross-Project trust, DB-free versus DB-backed behavior, layered readiness and HMR without page reload remain independent proof obligations. Shared setup does not establish equivalent behavior. Preserve human-click startup only on an active workspace, refusal without waking cold/replaced compute, preparation without implicit dev-server start, native App authentication/D1 and private iframe/HMR behavior. Capability navigation helpers are not proof of the human Start preview flow.
+Parent closes only after retained coverage/loops, full hosted outcome, exact cleanup and comparable performance evidence are reviewed. Completed historical acceptance and human deferrals remain unchanged. Return to the authoritative queue; do not auto-admit deferred work.
 
-## Research and measurement discipline
+## Completion report
 
-Read `AGENTS.md`, `docs/task-authoring.md`, `tasks/TEMPLATE.md`, active testing/configuration/cloud-target guidance, then actual source/pins before coding. Official references reviewed for task authoring on 2026-10-08: [Playwright navigation](https://playwright.dev/docs/api/class-page#page-goto), [isolated browser contexts](https://playwright.dev/docs/api/class-browser#browser-new-context), [Node AbortController](https://nodejs.org/api/globals.html#class-abortcontroller), [Vitest CLI](https://vitest.dev/guide/cli). Public Node documentation may describe a newer major than the repository's Node 24; installed APIs/types are mandatory evidence. Task-specific pinned API questions remain in the children. The 2026-10-13 review rechecked the Playwright navigation/context and Vitest CLI references: rendered assertions remain the readiness evidence, separate contexts isolate cookies/cache, and no-tests success must not be enabled. The lockfile currently resolves Playwright 1.63.0, Vitest 4.1.11 and MCP client 2.0.0; package.json requires Node 24.x. This is source/documentation evidence, not installed-runner or transport-cancellation proof.
-
-Capture harness Git SHA, deployed Auth/Platform/preview/dispatch releases and relevant template/runtime identity, target configuration without secrets, machine/browser/toolchain, actual sample count and provider conditions. Compare the same scenario/repeat sequence against unchanged deployments when possible. A harness checkout SHA alone does not identify the deployed product. No test cache, fixture prewarming or reduced work may be counted as equivalent hosted speedup.
-
-Break elapsed time into preflight, admission/signup/consent, browser launch/context creation, Project/compute setup, actions, checkpoint/release/recovery, diagnostics and cleanup. Use existing safe receipts/observations and bounded local instrumentation, not a new production telemetry feature. Keep all failed attempts and primary evidence. Take repeated targeted samples only within existing authorized fixture/cost limits; do not mandate three complete expensive cloud runs per child. Report limited samples honestly and no invented percentage/SLA.
-
-## Integration and completion
-
-Task 345 owns complete hosted validation; each implementation child owns cheap deterministic harness tests and its named focused real-cloud confirmation. A local/fixture pass may be committed for review but is not full completion of a required hosted acceptance check. Missing credentials, target mismatch, unavailable hosted runtime or an unrelated product blocker must be explicit.
-
-Discover additional leaks/duplicates → preserve evidence and create the smallest separate task, not extra milestones in these children. No unrelated correction to active product docs that conflict with old prose; record the discrepancy at its owner. Current code wins over stale example paths without dropping the invariant.
-
-Parent closes only after the preservation ledger, full no-filter cloud run, exact cleanup evidence and comparable performance results are reviewed. Then return to the current queue; no new deferred work is automatically admitted. The local track and earlier product acceptances retain their own status.
-
-## Parent completion report
-
-```text
-Baseline/final harness and deployed revisions:
-Children implemented, blocked or deliberately retained:
-All cloud cases, loops, identities and repetitions reconciled:
-Preview/Auth/process/diagnostic invariants retained:
-Focused local versus real-hosted evidence:
-Full uncached cloud run and fixture cleanup receipts:
-Comparable phase timings, sample counts and failures:
-Unverified provider conditions and remaining narrow follow-ups:
-```
-
-## Authentication scope reconciliation — 2026-10-08
-
-Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, invalid-input and same-email-uniqueness checks, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.
+Report baseline/final harness and deployed identities; children implemented or deliberately unchanged; retained/removed assertion mapping with authority; actual phase/process/context counts and sample sizes; focused/local/native/hosted distinctions; full no-filter run; cleanup receipts; failed/blocked conditions and narrow follow-ups. Use TEMPLATE.md fields for executable children.

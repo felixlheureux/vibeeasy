@@ -1,5 +1,7 @@
 # Task 35 — Closed-Beta Product Golden E2E — Final Acceptance Specification
 
+**Hosted-preview removal amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) supersedes every hosted-preview requirement in this older broad specification. The target after 513 has no iframe, preview URL/token/cookie, startup/navigation API, external dev proxy or preview provider resources. Replace app-render/interaction/local-HMR/auth proof with real in-container Playwright; human smoke uses the retained workspace/source summary and confirmed Live release. Preserve source/DB/recovery, App/Platform auth, deployment/previous-Live continuity and all unrelated evidence under their current owning plans. No user-code rewrite, backward compatibility or replacement staging feature is required. Older preview-specific stages below are historical context, not an executable instruction; 512 reconciles the final specification with implemented code.
+
 **Priority:** P0 — final closed-beta product acceptance
 
 > **Acceptance specification — do not assign as a broad feature implementation task.**
@@ -455,3 +457,4 @@ Provider cleanup result:
 Blocked owning tasks / none:
 Docs impact:
 ```
+

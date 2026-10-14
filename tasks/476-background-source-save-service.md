@@ -52,7 +52,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - Claim → capture → upload changed blobs → manifest → fenced publish; only published is saved. Empty/no-change captures do not create needless new revisions.
 - Native staging, transfer and publication have independent observed outcomes; exact attempt identity survives lost responses. Reuse same immutable capture when valid, never replay arbitrary user commands.
 - New edits during upload remain pending. Publication covers only captured generation, not whatever dirty counter exists when upload finishes.
-- The transfer is independent of the initiating HTTP request and foreground mutation lease. Background reads do not hydrate cold compute or stop preview.
+- The transfer is independent of the initiating HTTP request and foreground mutation lease. Background reads do not hydrate cold compute or stop local application processes.
 - Cleanup is attributed and secondary. A cleanup or diagnostic sink failure cannot erase a completed save or replace its initiating failure. Save failure remains inspectable without a working container.
 
 ## Implementation decisions still open
@@ -73,7 +73,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, complete hosted-preview removal under 505, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -142,3 +142,4 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
+

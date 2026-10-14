@@ -44,7 +44,7 @@ Paths are starting owners, not permission to overwrite newer correct code. New f
 - Before 481, select the exact current checkpoint source through its existing integrity owner; after 481, consume latest saved source. Do not invent template fallback for missing/corrupt persisted source.
 - Expose source-ready separately from dependency/application readiness. A prepared-source marker must not falsely claim node_modules, DB or dev readiness.
 - Explicit ensure/command prerequisites may install dependencies using current fingerprints; a failed install leaves files readable and editable. Runtime configuration/migration errors cannot invalidate already verified source.
-- Keep ensure default start_development_process:false and human active-only preview rules. This task does not wake preview or remove database capability enforcement.
+- Keep ensure default start_development_process:false and explicit on-demand local app startup. Hosted preview is removed by 505; do not restore it or remove database capability enforcement.
 
 ## Implementation decisions still open
 
@@ -54,7 +54,7 @@ Choose narrow helper names, exact local file extraction and test placement after
 
 **Expected to change:** the starting owners above and their directly coupled tests. Public API tasks must enumerate the actual canonical registry/REST renderer consumers rather than add transport-local logic.
 **May change:** adjacent exports, generated types/catalog bytes and docs required for this outcome only.
-**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand Chromium and the current human active-only preview contract.
+**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand local app/Chromium execution and 505's completed hosted-preview removal; never recreate preview routes, metadata, flags or aliases.
 
 ## External research questions
 
@@ -137,3 +137,4 @@ Change active documentation in the same implementation diff as the owning behavi
 
 Stop at source/runtime separation. 480 removes DB recovery, 481 changes durable source selection and 483 simplifies checkpoint.
 All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
+

@@ -7,7 +7,7 @@
 
 The human requested the follow-up series before 448 while 448 was active. During this source/research review, commit `44259aeb04c087b0f6a197d221c9a511d1a97242` closed [448](448-error-diagnostics-hosted-acceptance.md), recording actual hosted evidence, final clean deterministic acceptance, resolved rollout/cleanup and explicit supported-host deferral. Preserve that completed record. This task is the **fresh follow-up acceptance for the expanded source audit**, scheduled after the new fixes and before performance work; it does not retroactively uncheck 448 or invalidate its earlier evidence.
 
-Task 448's explicit human deferral of named ChatGPT/Claude observation remains deferred, not passed. Synthetic SDK/tool wire observations are still required. Task 434's independent native-browser/human-preview scope and deferrals remain unchanged. Original-client IP/location capture remains separate; current Sentry delivery-IP inference suppression is retained.
+Task 448's explicit human deferral of named ChatGPT/Claude observation remains deferred, not passed. Synthetic SDK/tool wire observations are still required. Task 434 retains native-browser/local-auth/image-host proof and its existing deferrals; human-preview obligations are superseded by 505, not marked passed. Original-client IP/location capture remains separate; current Sentry delivery-IP inference suppression is retained.
 
 ## Task-size and engineering-quality gate
 
@@ -30,7 +30,7 @@ Inspect actual registrations, exported Worker/DO/Workflow methods, Query/mutatio
 - Exercise the first loss point. A central serializer, capture spy or negative secret assertion cannot close an upstream-loss case. Distinctive useful reason text must survive the actual changed boundary.
 - Use each existing destination. Platform/Auth/browser Sentry ownership and protected BFF/Dispatch Worker logs are not interchangeable. Do not install Sentry in Dispatch or enable raw Auth logs to make the matrix uniform.
 - Public output keeps authorized safe explanation/phase, stable code/retry/next action and correlation. Protected evidence retains applicable cause/aggregate roles, origin frame, provider status/code/request identity and partial markers. Never invent a field the provider did not supply.
-- Verify unchanged source/lease/auth/activation/preview semantics. Preview starts only after a human click on an already-active workspace and cannot wake it. Unknown effects are inspected, not replayed. Customer compiler/application output is not automatically a platform defect.
+- Verify retained source/lease/auth/activation semantics and 505's completed preview retirement. Status stays non-waking; no preview transport/API is recreated for fault injection. Unknown effects are inspected, not replayed. Customer compiler/application output is not automatically a platform defect.
 - Prior 448 evidence may support unchanged mechanisms with exact artifact equivalence; it cannot replace proof for a newly changed failure boundary. Fresh gate and matching hosted artifacts certify this candidate.
 
 ## Milestone 1 — Reconcile final-source coverage and child proof
@@ -52,7 +52,7 @@ Before any paid/provider execution, record the question, why local proof is insu
 | Preflight | Required evidence |
 | --- | --- |
 | Candidate | Commit containing 450–469, child ledgers and fresh gate |
-| Serving identity | Auth/Platform/dashboard/Dispatch/Preview Worker versions; relevant ProjectSandbox/build/migration images; browser/Worker assets and debug IDs; unchanged components |
+| Serving identity | Auth/Platform/dashboard/Dispatch Worker versions and 513's preview resource-retirement receipts; relevant ProjectSandbox/build/migration images; browser/Worker assets and debug IDs; unchanged components |
 | Configuration | Generated versus deployed custom/invocation logging, sampling, Sentry project/environment/release and inference policy; no secret values |
 | Access/query | Actual supported destination/API, query window/retention, event-read access and bounded polling owner |
 | Fixture/cleanup | Synthetic resource receipts, safe labels/canary classes, state-dependent teardown and unknown-outcome inspection path |
@@ -63,7 +63,7 @@ Group compatible cases into existing fixtures, but do not replace distinct proce
 
 | Case | Required observation | Evidence and preserved behavior |
 | --- | --- | --- |
-| 470-A | Workspace/lease/checkpoint failure through ProjectSandbox; status/preview observation | Actual tool/REST explanation/action/reference; origin/caller record; source/lease fence and no-wake intact. Include native preview returned-response failure |
+| 470-A | Workspace/lease/checkpoint failure through ProjectSandbox; retained workspace/local-process observation | Actual tool/REST explanation/action/reference; origin/caller record; source/lease fence and no-wake intact. Hosted preview failure rows are retired by 505; retain useful native observation cause |
 | 470-B | Actual maintenance alarm entering permanent-blocked state | Retrieved cause/pending identity/attempt/next action; no repeated checkpoint execution while blocked; 454 proves transient backoff, eviction and safe resume. Lower log count alone fails |
 | 470-C | Native build **and** migration runner failure | Each distinct runner's own origin reaches terminal deployment capture; secondary causes retained; exact-source and uncertain-apply rules preserved |
 | 470-D | Public deployment reconciliation, provider rejection and final health failure | Public construction captures returned reconciling errors; selected HTTP/health evidence; no duplicate KV put/restart/apply and old release retained |
@@ -122,10 +122,11 @@ Update the beta-defect runbook and debugging/testing/configuration docs only for
 - [ ] All 450–469 cases have positive cause-retention, negative privacy and unchanged-state evidence at actual native/protocol/stream/browser boundaries where claimed.
 - [ ] 470-A–J have matching candidate/serving identity and required retrieved evidence; no local emission is mislabeled ingestion.
 - [ ] An operator can trace a user-visible reference/background intent to a useful first cause, phase and source location where supported; absent/omitted evidence stays explicit.
-- [ ] Source/lease/unknown mutation, activation/auth, stream/privacy, active-only preview and serving independence remain intact; maintenance pending work is retained and safely resumable.
+- [ ] Source/lease/unknown mutation, activation/auth, stream/privacy, completed preview retirement and serving independence remain intact; maintenance pending work is retained and safely resumable.
 - [ ] Final fresh deterministic gate passes, implemented docs and actual artifacts are clean, and exact owned cleanup/residues are accounted for.
 - [ ] 448/434 evidence and explicit host deferrals are preserved; queue advances to 324 only after this expanded verdict.
 
 ## Stop condition and completion report
 
 Stop at one truthful verdict. Do not start performance work with unresolved required rows or implement a runtime rewrite here. Use TEMPLATE.md's complete report including Research, Tests, Failure/recovery evidence, Provider/cloud/AX evidence, Docs impact, Deviations, Follow-ups and Debug residues. Attach the closed inventory/retrieval ledger. Named-host deferral is not evidence of actual ChatGPT/Claude rendering.
+

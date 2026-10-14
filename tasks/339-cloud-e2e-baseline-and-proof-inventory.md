@@ -1,10 +1,12 @@
 # Task 339 — Cloud E2E Baseline and Proof Inventory
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Type:** Bounded inventory/measurement audit; not a harness implementation.
-**Status:** First executable immediately after [434](434-container-browser-hosted-acceptance.md), by human direction on 2026-10-13. Execute 339–345 before 418–421; local 324–337 remains immediately after 448.
+**Status:** First executable immediately after [434](434-container-browser-hosted-acceptance.md), by human direction on 2026-10-13. Execute 339 then 341–345; 340 is canceled. Local 324–337 follows 504 and precedes 434.
 **Priority:** P0
-**Depends on:** completed 434 under its recorded acceptance/deferral contract, current target prerequisites and the actual post-434 checkout. Reuse Task 324 environment evidence only when still applicable; neither 337, 434 nor 448 substitutes for this cloud baseline. Do not wait for 418–421.
-**Successor:** [340](340-cloud-preview-readiness-without-networkidle.md).
+**Depends on:** completed 434 under its recorded acceptance/deferral contract, current target prerequisites and the actual post-434 checkout. Reuse Task 324 environment evidence only when still applicable; neither 337, 434 nor 448 substitutes for this cloud baseline. The old guidance gate is removed; 502 owns current instructions.
+**Successor:** [341](341-cloud-oauth-fixture-ownership.md).
 
 ## Task-size gate and goal
 
@@ -19,12 +21,12 @@ package.json; scripts/cloud-test.ts; vitest.cloud.config.ts
 vitest.root.config.ts; tsconfig.cloud.json
 tests/cloud/config.ts; preflight.ts; preflight.test.ts
 tests/cloud/fixtures.ts; fixtures.test.ts
-tests/cloud/oauth.ts; oauth-ownership.test.ts; mcp.ts; browser.ts
+tests/cloud/oauth.ts; oauth-ownership.test.ts; mcp.ts; actual surviving runner-browser owners
 tests/cloud/providers/cloudflare.ts; providers/postgres.js import's actual TS source
 all tests/cloud/**/*.cloud.test.ts and their directly imported helpers
 ```
 
-[Parent 338's current-source review](338-cloud-e2e-performance-plan.md#current-source-review-and-exact-owners) finds 26 cloud files at `6a4284c`, including 11 added since the original 15-file audit; discover the actual post-434 files and runtime cases rather than hardcoding either count. Ordinary helper `.test.ts` files and explicit provider-only tests are not the same as hosted `.cloud.test.ts` scenarios. No implementation change to these inputs is expected.
+[Parent 338's current-source review](338-cloud-e2e-performance-plan.md#current-source-review-and-exact-owners) records the historical 26-file audit; discover actual post-505/post-434 files and runtime cases instead of restoring deleted preview files or hardcoding a count. Use 512's explicit assertion migration/removal ledger. Ordinary helper `.test.ts` files and explicit provider-only tests are not the same as hosted `.cloud.test.ts` scenarios. No implementation change to these inputs is expected.
 
 ## Engineering-quality gate
 
@@ -57,14 +59,14 @@ Expected cleanup order/receipts and partial-setup failure behavior:
 Phase timings/counts, sample result and limitations:
 ```
 
-Trace both CloudAcceptanceWorld.run/dispose and manual teardown through `release-acceptance.ts`, release/process-lifecycle fixtures and DashboardPreview. Record conditional provider/SQL cleanup and any browser close/reopen within a scenario; do not assume the generic world's order is universal.
+Trace both CloudAcceptanceWorld.run/dispose and manual teardown through `release-acceptance.ts`, release/process-lifecycle fixtures and surviving dashboard/Live browser contexts. DashboardPreview was removed by 512. Record conditional provider/SQL cleanup and any browser close/reopen within a scenario; do not assume the generic world's order is universal.
 
-Also count helper calls across all suites: `CloudOAuthFlow.create`, `completeAuthorization`, `CloudMcpClient.authorize/connect`, direct `chromium.launch`, `PreviewBrowser.open/newPage`, custom `CloudAcceptanceWorld` construction/disposal and overridden diagnostics. A source-visible count is not a measured network/process count.
+Also count helper calls across all suites: `CloudOAuthFlow.create`, `completeAuthorization`, `CloudMcpClient.authorize/connect`, direct `chromium.launch`, actual surviving dashboard/Live browser-context creation, custom `CloudAcceptanceWorld` construction/disposal and overridden diagnostics. A source-visible count is not a measured network/process count.
 
 ## Milestone 1 — Complete inventory and unchanged preflight
 
 1. Capture exact Git SHA/status, installed tool/browser versions, machine/OS/architecture and selected deployment release identities. Reuse prior local inventory only if it still matches. Do not use a task title saying 'complete' as fresh proof.
-2. Inspect every cloud test body and record each distinct assertion, repetition and destructive action. Specifically retain three Projects × three resets in cold-ensure, both golden destruction states, three development-DB replacements, both process-lifecycle journeys, and all current source-integrity/template parameters. Map native browser/image verification, retired-tool absence, human-click/active-only preview, App signup/Working–Live isolation, checkpoint download, agent/dashboard creation, optional-DB and release cases. Preserve all diagnostic positive/redaction/recovery assertions added through 448. Do not restore retired Browser Run, full-size preview or first-user routes. Identify which helper each case actually uses, including direct browser processes outside the world.
+2. Inspect every cloud test body and record each distinct assertion, repetition and destructive action. Specifically retain three Projects × three resets in cold-ensure, both golden destruction states, three development-DB replacements, both process-lifecycle journeys, and all current source-integrity/template parameters. Map native browser/image verification, retired-tool absence, removed-preview route absence and confirmed Live review, App signup/Working–Live isolation, checkpoint download, agent/dashboard creation, optional-DB and release cases. Preserve all diagnostic positive/redaction/recovery assertions added through 448. Do not restore retired Browser Run, full-size preview or first-user routes. Identify which helper each case actually uses, including direct browser processes outside the world.
 3. Record current complete selector and focused path/title forwarding from `package.json` through the Doppler launcher. Separate root deterministic helper tests from hosted tests and provider-only lanes.
 4. Confirm authorization/target/readiness preflight without changing configuration. If unavailable, finish source inventory and label measurements blocked; no dummy provider or altered test config substitutes for a hosted result.
 
@@ -138,3 +140,4 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+

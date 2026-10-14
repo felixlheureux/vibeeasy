@@ -27,7 +27,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - apps/platform/tests/runtime/native/source-recovery.runtime.test.ts — new owner introduced by 501
 - tasks/493-agent-workspace-reliability-plan.md
 
-**Known-good pattern:** Reuse existing cloud preflight, world-scoped ownership, auth fixture and diagnostics-before-cleanup. 490's source acceptance is complementary; 434 retains its separate preview/browser proof.
+**Known-good pattern:** Reuse existing cloud preflight, world-scoped ownership, auth fixture and diagnostics-before-cleanup. 490's source acceptance is complementary; 434 retains its separate native browser/image-host proof.
 Paths are starting owners, not permission to overwrite newer correct code. New files/test selectors mentioned below are proposed owners to create only if needed. Locate actual exports/callers first.
 
 ## Engineering-quality preflight
@@ -55,7 +55,7 @@ Choose narrow helper names, exact local file extraction and test placement after
 
 **Expected to change:** the starting owners above and their directly coupled tests. Public API tasks must enumerate the actual canonical registry/REST renderer consumers rather than add transport-local logic.
 **May change:** adjacent exports, generated types/catalog bytes and docs required for this outcome only.
-**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand Chromium and the current human active-only preview contract.
+**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand local app/Chromium execution and 505's completed hosted-preview removal; never recreate preview routes, metadata, flags or aliases.
 
 ## External research questions
 
@@ -83,7 +83,7 @@ Select the real cloud command from docs/testing.md and current scripts (do not i
 
 ### Milestone 3 — Reconcile integrated acceptance and cleanup
 
-**Deliverable / implementation:** Confirm autosave during held commands, recovery of exact saved bytes, deployment from pin without healthy preview, stale writer denial, unauthorized access rejection and bounded resources. Run final deterministic gate once on clean candidate and finish exact owned cleanup.
+**Deliverable / implementation:** Confirm autosave during held commands, recovery of exact saved bytes, deployment from pin without a healthy local app, stale writer denial, unauthorized access rejection and bounded resources. Run final deterministic gate once on clean candidate and finish exact owned cleanup.
 
 **Touch points:** the corresponding starting owners above; record the actual exports in completion evidence. **Validate before continuing:** run the focused owner test and relevant rejection/race case from the table below. Fix a red boundary before adding the next milestone; do not accumulate speculative changes.
 
@@ -160,3 +160,4 @@ Change active documentation in the same implementation diff as the owning behavi
 
 Stop when evidence, clean resources and all applicable gates certify this candidate. Resume 324; do not silently complete 434 or model-host proof that was not run.
 All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
+

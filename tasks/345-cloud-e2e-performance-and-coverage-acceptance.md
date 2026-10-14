@@ -1,11 +1,13 @@
 # Task 345 — Cloud E2E Performance and Coverage-Preservation Acceptance
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Type:** Integrated hosted acceptance/audit — discovered defects require narrow follow-ups.
 **Status:** Queued
 **Priority:** P0
 **Parent:** [338](338-cloud-e2e-performance-plan.md)
 **Depends on:** Tasks 339–344 resolved with local and focused-hosted evidence or explicit remaining blockers.
-**Related acceptance:** 337 remains local/deterministic; 434 owns preceding native/browser/human-preview acceptance and 448 owns preceding diagnostics acceptance. Preserve their actual evidence and recorded deferrals; they do not certify this optimized cloud harness.
+**Related acceptance:** 337 remains local/deterministic; 434 owns preceding native/browser/local-auth/image-host acceptance and 448 owns preceding diagnostics acceptance. Preserve their actual evidence and recorded deferrals; they do not certify this optimized cloud harness.
 **Successor:** Return to [README.md](README.md); no deferred work is automatically admitted.
 
 ## Task-size gate / goal
@@ -14,7 +16,7 @@ One integrated outcome in three validation milestones: prove the cloud-harness i
 
 ## Required context and authority
 
-Read parent 338, Task 339's complete baseline ledger, all changed helper/caller source and 340–344 completion evidence. Inspect the actual final `package.json`, cloud launcher/config, helper unit-test selectors, world cleanup and all `.cloud.test.ts` bodies. A 'done' task checkbox or cached local test log is not hosted evidence.
+Read parent 338, Task 339's complete baseline ledger, all changed helper/caller source and 341–344 completion evidence. Inspect the actual final `package.json`, cloud launcher/config, helper unit-test selectors, world cleanup and all `.cloud.test.ts` bodies. A 'done' task checkbox or cached local test log is not hosted evidence.
 
 Expected changes are this completion record, parent 338 status/evidence and accurate queue status only. Corrective code goes to its owning new child or narrow follow-up, followed by focused rerun and refreshed acceptance. Preserve old product acceptance and failed/waived records unchanged.
 
@@ -46,9 +48,9 @@ actual initial application rendering and required-resource failure sensitivity
 HMR with unchanged document identity and URL
 finite in-container Playwright exec, real interaction/HMR/failure/recovery and read_image delivery
 modern/legacy retired-browser-tool absence and no agent preview-navigation disclosure
-human Start preview click on an active workspace, no auto-start, no wake/hydration from inactive preview
-native App authentication/Working D1 and private human iframe/HMR behavior
-layered cold/process/preview-unavailable states and recovery
+hosted-preview API/ingress absence and non-waking workspace observation
+native App authentication/Working D1 and confirmed Live human review
+truthful cold/source/local-process/unknown states and recovery
 checkpointed source/R2/D1 authority; explicit fixture destruction and uncovered-source safety fences
 physical replacement identity and boot/sentinel evidence
 three fresh cold-ensure Projects with three resets each (nine total)
@@ -65,7 +67,7 @@ all failure diagnostics, useful cause/phase/correlation and targeted-redaction p
 partial-setup ownership, custom finalizers and exact receipt-preserving cleanup
 ```
 
-The specific file bodies determine remaining required assertions. Similar startup or OAuth setup does not make golden, readiness, preview, D1-recovery and production-release tests interchangeable. No reduced smoke selection closes this task.
+The specific file bodies determine remaining required assertions. Similar startup or OAuth setup does not make golden, readiness, native app, D1-recovery and production-release tests interchangeable. No reduced smoke selection closes this task.
 
 ## Performance evidence requirements
 
@@ -97,9 +99,9 @@ Check changes to helper lifetimes, call sites, launcher and documentation agains
 
 Execute changed deterministic helper tests and any actual local Chromium/transport probes, then the complete real cloud command under approved verified test target. Preserve scenario order/isolation requirements and all inner loops. Reuse focused child evidence for unchanged parts, but run the combined code after the last corrective diff.
 
-If Task 342 adopted process reuse, verify at least one compatible world performs real OAuth and preview with one owned local process while contexts remain fresh; if safely retained unchanged, report that decision and actual counts without fabricating a launch reduction. Cold worlds still have separate identities/Projects, and finite in-container Chromium verification retains its own lifecycle. Confirm completed browser launches/diagnostics leave no local pending work when world cleanup begins. Review exact SQL/provider/OAuth cleanup receipts and unresolved resources, not only process exit zero.
+If Task 342 adopted process reuse, verify at least one compatible world performs real OAuth and an actual compatible surviving dashboard/Live consumer with one owned local process while contexts remain fresh; if safely retained unchanged, report that decision and actual counts without fabricating a launch reduction. Cold worlds still have separate identities/Projects, and finite in-container Chromium verification retains its own lifecycle. Confirm completed browser launches/diagnostics leave no local pending work when world cleanup begins. Review exact SQL/provider/OAuth cleanup receipts and unresolved resources, not only process exit zero.
 
-Use the smallest controlled failure probe needed for early identity ownership, preview required-script failure or diagnostics/teardown. Prefer already-proven local negative cases plus disposable hosted failure-path evidence; do not induce a shared service outage. A controlled test-body failure after owned setup can exercise hosted diagnostics. Record it as an expected negative probe, not a successful product journey.
+Use the smallest controlled failure probe needed for early identity ownership, retained application required-script failure or diagnostics/teardown. Prefer already-proven local negative cases plus disposable hosted failure-path evidence; do not induce a shared service outage. A controlled test-body failure after owned setup can exercise hosted diagnostics. Record it as an expected negative probe, not a successful product journey.
 
 **Gate:** unresolved cleanup or an unrelated deployed product failure means acceptance is blocked/failed with exact owner, not silently skipped. No automatic redeploy, global reset or timeout change to finish.
 
@@ -109,7 +111,7 @@ Reconcile discovered/executed case and reset counts, cleanup evidence and actual
 
 ## Verification ladder
 
-Use the final implemented filenames/commands from 340–344, with no no-tests-success flags:
+Use the final implemented filenames/commands from 341–344, with no no-tests-success flags:
 
 ```bash
 git diff --check
@@ -162,3 +164,4 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+

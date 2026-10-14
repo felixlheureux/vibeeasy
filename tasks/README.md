@@ -2,18 +2,32 @@
 
 This is the authoritative execution order. Take **one executable task at a time**; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup.
 
-**Next: [452](452-checkpoint-recovery-cause-preservation.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
+**In progress: [452](452-checkpoint-recovery-cause-preservation.md), unchanged. Next after 452: [506](506-dashboard-preview-removal.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
 
-**Order:** **452–469 → 470 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 324–337 → 434 → 339–345**. Parents 493/471 own one coordinated runtime/source redesign after 470; 490 and 504 accept different outcomes. Older next-task pointers do not override this index.
+**Order:** **452 → 506–513 → 453–470 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 324–337 → 434 → 339 → 341–345**. Parent 505 owns preview retirement after 452. Parents 493/471 own one coordinated runtime/source redesign after 470; 490 and 504 accept different outcomes. Older next-task pointers do not override this index.
 
-## 1. Remaining error visibility — next
+## 1. Finish 452, then completely remove hosted preview
 
-[441](441-actionable-error-diagnostics-plan.md) retains the initial implementation record. [449](449-remaining-error-visibility-plan.md) contains the full source audit, official/pinned research and flow coverage. Use existing diagnostics; only 454 redesigns maintenance scheduling. Execute one child at a time in numbered order.
+[441](441-actionable-error-diagnostics-plan.md) retains the initial implementation record. [449](449-remaining-error-visibility-plan.md) contains the full source audit, official/pinned research and flow coverage. Use existing diagnostics; only 454 redesigns maintenance scheduling. Finish the in-flight 452 unchanged. Execute preview retirement 506–513 next, then resume narrowed 453 through 470. Do not improve removed preview paths.
+
+[505 — Complete hosted-preview removal](505-hosted-preview-removal-plan.md) owns the next bounded sequence. No feature flags, legacy routes/readers, backward-compatible metadata, disabled Worker or obsolete feature archive. Keep local app/Chromium/auth/source tools and Live. 513 retires only exact development preview resources while preserving shared domains/TLS and Project source; it is separate from 492/489's later reset.
 
 | Task | Outcome |
 | --- | --- |
-| [452](452-checkpoint-recovery-cause-preservation.md) | Checkpoint and recovery causes |
-| [453](453-workspace-preview-observation-diagnostics.md) | Workspace/preview observation |
+| [506](506-dashboard-preview-removal.md) | Replace dashboard iframe with workspace summary and confirmed Live review |
+| [507](507-local-app-auth-without-preview.md) | Remove hosted-origin dependence from local authenticated apps |
+| [508](508-preview-api-and-status-removal.md) | Delete preview APIs, capability issuance and status fields |
+| [509](509-preview-ingress-and-native-transport-removal.md) | Delete public ingress and native HTTP/WebSocket preview transport |
+| [510](510-preview-free-template-artifacts.md) | Remove template bridges and preview-bearing bundled fallback artifacts |
+| [511](511-preview-configuration-and-infrastructure-removal.md) | Remove preview deployment/config; preserve shared domains/Live TLS |
+| [512](512-preview-test-and-guidance-retirement.md) | Remove exclusive fixtures/docs; migrate retained product assertions |
+| [513](513-preview-removal-development-acceptance.md) | Coherent development rollout, exact resource retirement and retained-product acceptance |
+
+After 513, resume the remaining diagnostics:
+
+| Task | Outcome |
+| --- | --- |
+| [453](453-workspace-preview-observation-diagnostics.md) | Workspace/local process observation; after 513 |
 | [454](454-maintenance-failure-scheduling.md) | Maintenance scheduling |
 | [455](455-native-build-failure-diagnostics.md) | Native build evidence |
 | [456](456-migration-runner-cause-preservation.md) | Migration process/RPC causes |
@@ -90,22 +104,21 @@ Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the curren
 - [ ] [336](336-measured-validation-concurrency-policy.md) — Measure one safe concurrency candidate or retain current policy.
 - [ ] [337](337-test-performance-and-coverage-preservation-acceptance.md) — Accept preserved coverage/isolation and measured performance; then resume 434.
 
-## 4. Native browser and human preview — resume after 337
+## 4. Native browser acceptance — resume after 337
 
-Parents [428](428-container-browser-verification-plan.md) and [435](435-human-controlled-preview-plan.md) retain their implementation records. Tasks 429–433/436–440 are implemented; development is deployed, but integrated acceptance is incomplete.
+[428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.
 
-- [ ] [434](434-container-browser-hosted-acceptance.md) — Finish remaining native/browser/Basic and active-only human-preview acceptance. Preserve failed evidence and the recorded human deferral of its assistant-host check.
+- [ ] [434](434-container-browser-hosted-acceptance.md) — Finish remaining native browser/App/Basic and named-host image acceptance. Preserve failed evidence and the recorded human deferral of its assistant-host check.
 
-The preview can start only on an already-active Project workspace after a human click; it cannot create, wake or hydrate a workspace. Agents verify through container Playwright/Chromium. A rollout shared with 470/490/504 is allowed only for a matching candidate with explicit per-case evidence; none of those acceptances substitutes for 434. Do not restart admitted operations or repeat settled cleanup because the queue moved.
+Hosted preview is removed by 513. Agents verify locally through optional container Playwright/Chromium; humans review confirmed Live releases. A run shared with 513/470/490/504 is usable only for an identical candidate and exact assertion; none substitutes for 434's separate host evidence. Do not restart admitted operations or repeat settled cleanup because the queue moved.
 
 ## 5. Cloud E2E performance — immediately after 434
 
-Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 340–344 in order, then 345. Cloud access does not block the earlier local workstream, and 337 does not satisfy 345.
+Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341–344 in order, then 345. Cloud access does not block the earlier local workstream, and 337 does not satisfy 345.
 
-- [ ] [339](339-cloud-e2e-baseline-and-proof-inventory.md) — Inventory the cloud suite after 434, including native verification and active-only human preview.
-- [ ] [340](340-cloud-preview-readiness-without-networkidle.md) — Replace incidental network-idle waits with real rendered readiness.
+- [ ] [339](339-cloud-e2e-baseline-and-proof-inventory.md) — Inventory the cloud suite after 434, including native verification, retired-preview absence and confirmed Live review.
 - [ ] [341](341-cloud-oauth-fixture-ownership.md) — Own and reuse the world-scoped OAuth/PostgreSQL fixture safely.
-- [ ] [342](342-cloud-browser-process-ownership.md) — Reuse a world-owned Chromium process with isolated sessions/contexts.
+- [ ] [342](342-cloud-browser-process-ownership.md) — Evaluate shared Chromium ownership for surviving consumers; preserve isolated sessions/contexts.
 - [ ] [343](343-cloud-diagnostic-cancellation-and-settlement.md) — Settle diagnostics and timers before dependent cleanup.
 - [ ] [344](344-cloud-focused-selection-and-complete-suite.md) — Make focused selection truthful while retaining a complete suite.
 - [ ] [345](345-cloud-e2e-performance-and-coverage-acceptance.md) — Accept complete fresh real-cloud coverage, measurements and cleanup; then return to this queue.
@@ -129,6 +142,7 @@ These are retained, **not automatically admitted by reaching the end of the sequ
 
 Keep this index short: one entry per unfinished executable, parent links for scope, and only material blockers. On completion, retain evidence in the task file and remove its active queue row; update the next pointer. Do not append another competing priority/history block or copy test totals into this index.
 
-Guidance receipt-gate proposals 417–421 are removed; their useful workflow requirements now belong to 502. Unrelated completed, cancelled and superseded tasks are unchanged. For the source/snapshot redesign, 491/489 explicitly delete obsolete feature docs and task/history files and repair links; no legacy archive is required. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
+Task 340's preview-only optimization is canceled by 505; no executable preservation work remains there. Guidance receipt-gate proposals 417–421 are removed; their useful workflow requirements now belong to 502. Unrelated completed, cancelled and superseded tasks are unchanged. For the source/snapshot redesign, 491/489 explicitly delete obsolete feature docs and task/history files and repair links; no legacy archive is required. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
 
 [Queue snapshot before this cleanup](queue-record-before-2026-10-14-cleanup.md) preserves the removed summaries, exact evidence and prior-history links. Individual task files remain the detailed records; historical “next” pointers are not executable instructions.
+

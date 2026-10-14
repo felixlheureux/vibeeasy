@@ -29,7 +29,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 ## Current implementation / starting map
 
 - apps/control-panel/AGENTS.md and docs/control-panel-frontend.md — mandatory UI boundaries
-- apps/control-panel/src/features/projects/components/working-app.tsx and working-app-message.ts — current Working state
+- The workspace-summary presenter introduced by 506 (currently apps/control-panel/src/features/projects/components/working-app.tsx) — inspect the actual retained owner; do not recreate deleted working-app-message/iframe helpers
 - apps/control-panel/src/features/projects/components/project-code.tsx and source-download.tsx — saved code/download
 - apps/control-panel/src/features/projects/api.ts and queries.ts — scoped request/query ownership
 
@@ -47,9 +47,9 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 ## Locked decisions / invariants
 
-- Render the canonical 485 projection: never saved, saving/pending, saved-at/revision, failed with retained previous save, and observation unknown. Show explicit risk when changes are pending; never label preview availability as saved source.
-- Keep source persistence independent of release state and preview. A download describes the selected saved revision and warns if newer observed work is pending; a fresh dev DB reset message does not imply lost source.
-- Passive Projects/Working/Code rendering and refetch never call ensure/start. The human can start preview only for an already-active workspace via the existing button; autosave does not auto-start or refresh a new preview session.
+- Render the canonical 485 projection: never saved, saving/pending, saved-at/revision, failed with retained previous save, and observation unknown. Show explicit risk when changes are pending; never label local application readiness or Live availability as saved source.
+- Keep source persistence independent of release state and optional local application health. A download describes the selected saved revision and warns if newer observed work is pending; a fresh dev DB reset message does not imply lost source.
+- Passive Projects/Working/Code rendering and refetch never call ensure/start/checkpoint/deploy. Extend 506's workspace summary and confirmed Live review; no preview button, iframe or session is reintroduced.
 - Errors have inline useful cause/action/correlation and are not toast-only. Account/Project switch cancels and rejects stale results; inaccessible states do not retain private revision or error content from a previous account.
 
 ## Implementation decisions still open
@@ -62,7 +62,7 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 - apps/control-panel/src/features/projects/components/working-app.tsx and project-code.tsx
 - apps/control-panel/src/features/projects/components/source-download.tsx
-- apps/control-panel/src/features/projects/working-app-message.ts
+- the retained workspace/source status presenter from 506; no deleted preview-message helper
 - apps/control-panel/src/features/projects/api.ts / queries.ts only where new schema projection requires
 
 ### May change if required
@@ -71,7 +71,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, complete hosted-preview removal under 505, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -83,7 +83,7 @@ Unrelated product features, unrelated task acceptance, another agent's in-flight
 
 ### Milestone 2 — Present source durability in the existing views
 
-**Deliverable and implementation:** Add concise saved time/pending/failure presentation using current components. Update download eligibility to completed saved source. Keep checkpoint/release controls separate and retain human-only active-workspace preview behavior.
+**Deliverable and implementation:** Add concise saved time/pending/failure presentation using current components. Update download eligibility to completed saved source. Keep checkpoint/release controls separate and retain the preview-free workspace summary and confirmed Live navigation.
 
 **Touch points:** use the corresponding owners in Expected to change; record actual functions/exports in the completion evidence. **Validate before continuing:** exercise the actual changed effect/read path plus one race or unknown outcome from the failure table; do not use mock-only results as provider proof.
 
@@ -99,7 +99,7 @@ Unrelated product features, unrelated task acceptance, another agent's in-flight
 | --- | --- |
 | Polling/network error | Show observation uncertainty without clearing the last known completed save or promising current durability. |
 | Account/Project switch with in-flight response | Ignore stale scoped result, clear private UI state and cancel owned work. |
-| Save blocked by unsupported file/quota | Show the safe actionable cause and pending risk; do not offer a misleading deploy/preview fix. |
+| Save blocked by unsupported file/quota | Show the safe actionable cause and pending risk; do not offer deployment as a source-save repair. |
 
 Preserve original cause, phase and request/operation correlation; cleanup or telemetry failure must not replace the primary failure. Latest completed source stays usable unless its own integrity verification fails. An observation error is not absence, rollback or proof of non-execution.
 
@@ -113,7 +113,7 @@ corepack pnpm --filter @vibeeasy/control-panel test:working-app-ui
 corepack pnpm --filter @vibeeasy/control-panel test:source-download-ui
 ```
 
-Add a focused component test beside the actual changed Working/Code presenter if missing. Browser checks must verify no ensure/preview-start request on load/refetch and one authorized start on human click.
+Add a focused component test beside the actual changed Working/Code presenter if missing. Browser checks must verify no ensure/start/checkpoint/deployment request or iframe on load/refetch, and navigation only to the confirmed Live release when present. Use the compiled summary script retained/renamed by 506; do not restore an obsolete test:working-app-ui alias.
 
 Run focused proof during implementation, then affected typechecks/architecture/docs checks. Follow the required complete deterministic gate for the final candidate, not after every edit. Real native/PG/Worker tiers require their documented Docker/database/runtime prerequisites. CI triggers must be inspected; a local result or manual workflow_dispatch is not automatic CI proof. Task 490 owns the fresh integrated hosted run.
 
@@ -140,3 +140,4 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
+

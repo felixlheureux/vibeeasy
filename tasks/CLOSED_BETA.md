@@ -1,5 +1,7 @@
 # VibeEasy Closed Beta MVP Contract
 
+**Hosted-preview removal amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) supersedes every hosted-preview requirement in this older broad specification. The target after 513 has no iframe, preview URL/token/cookie, startup/navigation API, external dev proxy or preview provider resources. Replace app-render/interaction/local-HMR/auth proof with real in-container Playwright; human smoke uses the retained workspace/source summary and confirmed Live release. Preserve source/DB/recovery, App/Platform auth, deployment/previous-Live continuity and all unrelated evidence under their current owning plans. No user-code rewrite, backward compatibility or replacement staging feature is required. Older preview-specific stages below are historical context, not an executable instruction; 512 reconciles the final specification with implemented code.
+
 This document is the release contract for the first controlled VibeEasy closed beta.
 
 It does **not** describe behavior that is already implemented. Active implementation truth remains in `../docs/`, code, tests, and provider state. The numbered task files in this folder define the work required to make this contract true.
@@ -818,3 +820,4 @@ Custom/developer connector paths are sufficient for the closed beta when they ex
 The beta is ready when every task in the required sequence above—including Tasks 38/40/39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, architecture import/normalized-contract checks are green, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry/cancellation plumbing, trust boundaries, or editing protocol to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
+

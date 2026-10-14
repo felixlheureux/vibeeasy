@@ -1,5 +1,7 @@
 # Task 324 — Test Performance Baseline and Proof Inventory
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Type:** Bounded measurement/audit task; no optimization implementation.
 **Status:** First executable after [504](504-workspace-reliability-hosted-acceptance.md); parent 323 owns ordered 324–337.
 **Priority:** P0
@@ -123,3 +125,4 @@ Follow-ups intentionally not done:
 ```
 
 Attach the inventory/ledger, raw sample references, actual sample count and coverage-instrumentation limitation under the relevant fields.
+

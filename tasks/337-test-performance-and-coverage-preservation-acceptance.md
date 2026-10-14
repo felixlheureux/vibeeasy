@@ -1,5 +1,7 @@
 # Task 337 — Test Performance and Coverage-Preservation Acceptance
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Type:** Integrated acceptance/audit — do not implement unrelated fixes in this file.
 **Status:** Queued
 **Priority:** P0
@@ -74,7 +76,7 @@ real Vite/D1 process-restart persistence
 current App/Basic/Website/Game compatibility and retired Starter absence
 all independently reachable form/BFF/Platform/generated-App trust boundaries
 native exec/Playwright/read_image verification and failed/missing-image reporting
-source-continuity, active-only human preview and no-wake guarantees
+source-continuity, completed hosted-preview retirement and non-waking status guarantees
 post 448 cause/aggregate retention, targeted redaction, independent sinks and transport/background proofs
 ```
 
@@ -190,3 +192,4 @@ Follow-ups intentionally not done:
 ```
 
 Attach the baseline/final inventory and preservation ledger, comparable timing table, actual structural counts, fresh-cache-bypass evidence, cleanups and explicitly unverified external boundaries.
+
