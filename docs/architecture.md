@@ -475,6 +475,14 @@ manual release intent remain durable. Ready-history replay never covers subseque
 activity or rewinds current/desired pointers. PostgreSQL and native storage remain
 separate authorities, without a distributed transaction.
 
+Checkpoint settlement preserves primary capture/verification failures alongside
+independent receipt, metadata, coverage-inspection and writer-resume failures.
+Failed receipt observation is not verified absence. A finalized pair remains
+saved when coverage or restart is uncertain. Exact read-only coverage/retirement
+confirmation may resolve a lost reply without repeating the mutation; the
+initiating exception remains in protected origin evidence with its reconciliation
+status. Unconfirmed effects keep their existing fences.
+
 Project checkpoint source truth is an immutable DirectoryBackup object in R2, with an optional D1 snapshot selected by the PostgreSQL current-checkpoint pointer. Normal IDE authorization and hydration consume authorized internal source metadata and the private backup gateway, with no repository identity or GitHub credentials. The Platform has no GitHub Project-source client, credential mediation, configuration or dependency. Deployment source verification and clean builds receive the exact Project revision through their existing narrow capabilities; the queued service reads no provider repository identity. This contract does not establish deployed production acceptance.
 
 The mutable Project checkout lives at:

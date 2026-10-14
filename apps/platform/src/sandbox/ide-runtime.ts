@@ -23,6 +23,7 @@ import {
   readWorkspaceFile,
   writeWorkspaceFile,
 } from "./files.js";
+import { captureNativeOrigin } from "./native-error.js";
 import {
   getDevServerLogs,
   runCommand,
@@ -240,13 +241,22 @@ export class CloudflareWorkspaceRuntime
               auth,
             );
             if (observed.status === "ready") return observed;
-          } catch {
+          } catch (inspection) {
             reconciliation = "unavailable";
-            // Inspection itself may be unavailable; preserve the original outcome.
+            targetError = new AggregateError(
+              [
+                error,
+                enrichError(inspection, {
+                  phase: "workspace_ensure.readiness_inspection",
+                }),
+              ],
+              "Workspace preparation and readiness inspection failed",
+              { cause: error },
+            );
           }
         }
         targetError = new VibeEasyError("workspace.outcome_unknown", {
-          cause: error,
+          cause: targetError,
         });
       }
       throw enrichError(targetError, {
@@ -337,12 +347,37 @@ export class CloudflareWorkspaceRuntime
           Date.now() +
             getRuntimeConfig(this.env).operations.checkpointTimeoutMs,
       );
-    } catch {
+    } catch (cause) {
       // A lost reply never causes another coverage write or action replay.
-      return this.sandbox(projectId).inspectCheckpointCoverage(
-        position,
-        checkpoint,
+      let covered: boolean;
+      try {
+        covered = await this.sandbox(projectId).inspectCheckpointCoverage(
+          position,
+          checkpoint,
+        );
+      } catch (inspection) {
+        throw new AggregateError(
+          [
+            cause,
+            enrichError(inspection, {
+              phase: "checkpoint.coverage_inspection",
+            }),
+          ],
+          "Checkpoint coverage and inspection failed",
+          { cause },
+        );
+      }
+      if (!covered) throw cause;
+      captureNativeOrigin(
+        enrichError(cause, {
+          phase: "checkpoint.coverage",
+          reconciliation_status: "coverage_confirmed",
+        }),
+        this.env,
+        projectId,
+        "checkpoint_coverage",
       );
+      return true;
     }
   }
 

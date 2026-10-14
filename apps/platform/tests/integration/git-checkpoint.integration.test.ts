@@ -25,7 +25,7 @@ import {
   DevelopmentSourceBackupService,
   sourceBackupRecord,
 } from "../../src/development-source-backups/service.js";
-import { VibeEasyError } from "../../src/errors.js";
+import { projectPrivateError, VibeEasyError } from "../../src/errors.js";
 import {
   AdmittedIdeOperations,
   type WorkspaceCoordinator,
@@ -1269,13 +1269,76 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(await rows()).toEqual([]);
   });
 
+  it("452-C preserves checkpoint verification and writer resume failures without advancing the pair", async () => {
+    await checkpoint();
+    const before = await current();
+    const prior = await rows();
+    runtime.verifySource.mockRejectedValueOnce(
+      new Error("exact source verification EIO token=checkpoint-canary"),
+    );
+    runtime.resumeAfterCheckpoint.mockRejectedValueOnce(
+      new Error("controlled writer restart refused"),
+    );
+    const error = await checkpoint().catch((error) => error);
+    expect(error.code).toBe("internal.unexpected");
+    expect(error.cause).toBeInstanceOf(AggregateError);
+    const evidence = JSON.stringify(projectPrivateError(error).evidence);
+    expect(evidence).toContain("exact source verification EIO");
+    expect(evidence).toContain("controlled writer restart refused");
+    expect(evidence).toContain("checkpoint.writer_resume");
+    expect(evidence).not.toContain("checkpoint-canary");
+    expect(await current()).toBe(before);
+    expect((await rows()).filter((row) => row.status === "ready")).toEqual(
+      prior,
+    );
+  });
+
+  it("452-B retains an exact capture receipt when metadata persistence fails without checkpoint success or recapture", async () => {
+    const intent = newUuidV7();
+    runtime.inspectSourceCapture.mockResolvedValueOnce({
+      status: "ready",
+      record,
+      commit_sha: sha,
+    });
+    const register = vi
+      .spyOn(backups, "register")
+      .mockRejectedValueOnce(
+        new Error("source metadata insert connection lost"),
+      );
+    try {
+      const error = await replay(intent).catch((error) => error);
+      expect(error.code).toBe("workspace.outcome_unknown");
+      expect(JSON.stringify(projectPrivateError(error).evidence)).toContain(
+        "source metadata insert connection lost",
+      );
+      expect(await current()).toBeNull();
+      expect(await rows()).toEqual([]);
+      expect(runtime.captureSource).not.toHaveBeenCalled();
+      expect(runtime.resumeAfterCheckpoint).not.toHaveBeenCalled();
+    } finally {
+      register.mockRestore();
+    }
+    runtime.inspectSourceCapture.mockResolvedValueOnce({
+      status: "ready",
+      record,
+      commit_sha: sha,
+    });
+    await expect(replay(intent)).resolves.toMatchObject({ commit_sha: sha });
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect((await rows())[0]).toMatchObject({ status: "ready", snapshotId });
+  });
+
   it("keeps the durable current pair when restart fails", async () => {
     runtime.resumeAfterCheckpoint.mockRejectedValueOnce(
       new Error("port not ready"),
     );
-    await expect(checkpoint()).rejects.toMatchObject({
+    const error = await checkpoint().catch((error) => error);
+    expect(error).toMatchObject({
       code: "workspace.checkpoint_runtime_unavailable",
     });
+    expect(JSON.stringify(projectPrivateError(error).evidence)).toContain(
+      "port not ready",
+    );
     expect((await rows())[0]?.status).toBe("ready");
     expect(await current()).toBeTruthy();
   });

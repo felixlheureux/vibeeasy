@@ -637,6 +637,53 @@ describe("native ProjectSandbox lifecycle", () => {
   });
 });
 
+it("retains post-backup verification and rejected archive retirement failures without recapture", async () => {
+  const f = fixture();
+  const sandbox = f.create();
+  const record = {
+    id: crypto.randomUUID(),
+    dir: "/workspace/project",
+    size: 10,
+    sha256: "a".repeat(64),
+    format: "tar+zstd/1",
+  };
+  const backup = vi.fn(async () => record);
+  const remove = vi.fn(async () => {
+    throw new Error("rejected archive deletion reply lost");
+  });
+  Reflect.set(sandbox, "sourceBackupsValue", {
+    backup,
+    delete: remove,
+    intercept: async () => {},
+  });
+  vi.spyOn(sandbox, "inspectRole").mockResolvedValue(null);
+  Reflect.set(sandbox, "localSource", () => ({
+    prepare: async () => "b".repeat(40),
+    verify: vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("post-backup source verification EIO")),
+    verifyBackupPolicy: async () => {},
+  }));
+  const operation = crypto.randomUUID();
+  const error = await sandbox
+    .backupSource(operation, Date.now() + 10_000)
+    .catch((error) => error);
+  const evidence = JSON.stringify(projectPrivateError(error).evidence);
+  expect(evidence).toContain("post-backup source verification EIO");
+  expect(evidence).toContain("rejected archive deletion reply lost");
+  expect(evidence).toContain("source_backup.rejected_retirement");
+  expect(await sandbox.inspectSourceBackup(operation)).toEqual({
+    status: "retiring",
+    record,
+  });
+  await expect(
+    sandbox.backupSource(operation, Date.now() + 10_000),
+  ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+  expect(backup).toHaveBeenCalledOnce();
+  expect(remove).toHaveBeenCalledOnce();
+});
+
 describe("checkpoint-covered idle retirement", () => {
   it("retires once and observes the same identity after replacement without destroying it", async () => {
     const f = fixture();
@@ -707,9 +754,21 @@ describe("checkpoint-covered idle retirement", () => {
         if (cold) f.container.running = false;
         throw new Error("destroy response lost");
       });
-      expect(await sandbox.retireIdleCompute(intent)).toEqual({
-        retirement: cold ? "retired" : "unknown",
-      });
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        expect(await sandbox.retireIdleCompute(intent)).toEqual({
+          retirement: cold ? "retired" : "unknown",
+        });
+        expect(log).toHaveBeenCalledOnce();
+        expect(JSON.stringify(log.mock.calls)).toContain(
+          "destroy response lost",
+        );
+        expect(JSON.stringify(log.mock.calls)).toContain(
+          cold ? "retirement_confirmed" : "unknown",
+        );
+      } finally {
+        log.mockRestore();
+      }
       const restored = f.create();
       await f.reconstruction();
       expect(await restored.retireIdleCompute(intent)).toEqual({
@@ -725,6 +784,35 @@ describe("checkpoint-covered idle retirement", () => {
       }
     },
   );
+  it("452-G preserves destroy and inspection failures and keeps the physical fence", async () => {
+    const f = fixture();
+    const sandbox = f.create();
+    await sandbox.ensureCompute();
+    const intent = crypto.randomUUID();
+    const primary = new Error(
+      "owned destroy response lost token=retirement-canary",
+    );
+    f.container.destroy.mockRejectedValueOnce(primary);
+    const inspect = vi
+      .spyOn(sandbox, "inspectIdleRetirement")
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error("retirement observation EIO"));
+    const error = await sandbox
+      .retireIdleCompute(intent)
+      .catch((error) => error);
+    const evidence = JSON.stringify(projectPrivateError(error).evidence);
+    expect(evidence).toContain("owned destroy response lost");
+    expect(evidence).toContain("retirement observation EIO");
+    expect(evidence).toContain("idle_retirement.inspection");
+    expect(evidence).not.toContain("retirement-canary");
+    expect(await sandbox.idleComputeAvailable()).toBe(false);
+    inspect.mockRestore();
+    expect(await sandbox.retireIdleCompute(intent)).toEqual({
+      retirement: "unknown",
+    });
+    expect(f.container.destroy).toHaveBeenCalledOnce();
+  });
+
   it("observes fallback cold compute without destruction or fabricated retirement receipt", async () => {
     const f = fixture();
     const sandbox = f.create();
@@ -805,9 +893,16 @@ it("lost retirement receipt persistence cannot request a blind lease-recovery de
   };
   const intent = crypto.randomUUID();
   const token = crypto.randomUUID();
-  await expect(
-    sandbox.perform(token, "retireIdleCompute", [intent]),
-  ).rejects.toThrow("receipt storage unavailable");
+  const error = await sandbox
+    .perform(token, "retireIdleCompute", [intent])
+    .catch((error) => error);
+  const evidence = projectPrivateError(error).evidence;
+  expect(
+    evidence.nodes.filter(
+      (node) => node.message === "receipt storage unavailable",
+    ),
+  ).toHaveLength(2);
+  expect(JSON.stringify(evidence)).toContain("idle_retirement.inspection");
   expect(f.container.destroy).toHaveBeenCalledOnce();
   expect(f.authority.settleEffect).toHaveBeenLastCalledWith(
     token,

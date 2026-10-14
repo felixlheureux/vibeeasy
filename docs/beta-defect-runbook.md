@@ -155,6 +155,17 @@ fence after restart. Keepalive cleanup evidence links the preceding native origi
 expected stale-token cleanup alone is quiet. No diagnostic justifies replay,
 lease reacquisition, destruction or clearing an unresolved effect.
 
+Checkpoint/source diagnostics retain `source_backup.receipt_inspection`,
+`source_backup.receiver_inspection`, `source_backup.failure_receipt`,
+`source_backup.ready_receipt`, `checkpoint.writer_resume`,
+`checkpoint.coverage_inspection` and `idle_retirement.inspection` phases on their
+owning failure branches. Inspect all aggregate members before attributing the
+failure. `coverage_confirmed` and `retirement_confirmed` describe exact read-only
+reconciliation after a lost reply; `unknown` does not permit a repeated mutation.
+Receipt-read failure never establishes absence, source loss or rollback. A
+`checkpoint_runtime_unavailable` error after finalization leaves the saved pair
+intact. These local evidence paths require matching hosted retrieval in Task 470.
+
 For new isolated release-build failures, operators can open development `api-dev`
 Workers Observability (or its `DeploymentBuildRunner` Durable Object logs) and
 filter `event = deployment.build_failed` and the canonical `deployment_id = dep_…`

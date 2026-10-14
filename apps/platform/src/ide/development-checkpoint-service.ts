@@ -5,7 +5,7 @@ import {
   type DevelopmentSourceBackupService,
   sourceBackupRecord,
 } from "../development-source-backups/service.js";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 import type {
   CheckpointSnapshotCapability,
   WorkspaceCoordinator,
@@ -423,7 +423,23 @@ export class DevelopmentCheckpointService {
             source,
           );
       } catch (error) {
-        if (!failure)
+        if (failure) {
+          failure = new VibeEasyError(
+            failure instanceof VibeEasyError
+              ? failure.code
+              : "internal.unexpected",
+            {
+              cause: new AggregateError(
+                [
+                  failure,
+                  enrichError(error, { phase: "checkpoint.writer_resume" }),
+                ],
+                "Checkpoint and writer resume failed",
+                { cause: failure },
+              ),
+            },
+          );
+        } else
           failure = new VibeEasyError(
             finalized
               ? "workspace.checkpoint_runtime_unavailable"

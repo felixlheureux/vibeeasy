@@ -8,7 +8,7 @@ import {
   type SourceCapture,
   SourceCaptureSchema,
 } from "../development-source-backups/record.js";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 
 export { DirectoryBackupGateway } from "@cloudflare/sandbox";
 export const SOURCE_BACKUP_STORAGE = {
@@ -91,7 +91,23 @@ export class SourceBackupReceipts {
     try {
       capture = SourceCaptureSchema.parse(await backup());
     } catch (cause) {
-      const receipt = await this.inspect(operationId).catch(() => null);
+      let receipt: SourceBackupReceipt | null;
+      try {
+        receipt = await this.inspect(operationId);
+      } catch (inspection) {
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new AggregateError(
+            [
+              cause,
+              enrichError(inspection, {
+                phase: "source_backup.receipt_inspection",
+              }),
+            ],
+            "Source backup and receipt inspection failed",
+            { cause },
+          ),
+        });
+      }
       if (!receipt || receipt.status === "retiring")
         throw new VibeEasyError("workspace.outcome_unknown", { cause });
       // These errors prove no record was returned. Abort/runtime errors remain
@@ -101,7 +117,22 @@ export class SourceBackupReceipts {
         SandboxBackupError.is(cause) ||
         SandboxFileError.is(cause)
       ) {
-        await this.storage.put(storageKey, { status: "failed" });
+        try {
+          await this.storage.put(storageKey, { status: "failed" });
+        } catch (persistence) {
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new AggregateError(
+              [
+                cause,
+                enrichError(persistence, {
+                  phase: "source_backup.failure_receipt",
+                }),
+              ],
+              "Source backup rejection and receipt persistence failed",
+              { cause },
+            ),
+          });
+        }
         throw new VibeEasyError("workspace.unavailable", { cause });
       }
       throw new VibeEasyError("workspace.outcome_unknown", { cause });
@@ -109,7 +140,13 @@ export class SourceBackupReceipts {
     try {
       await this.storage.put(storageKey, { status: "ready", ...capture });
     } catch (cause) {
-      throw new VibeEasyError("workspace.outcome_unknown", { cause });
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause,
+        diagnostic: {
+          phase: "source_backup.ready_receipt",
+          reconciliation_status: "capture_returned",
+        },
+      });
     }
     return capture;
   }

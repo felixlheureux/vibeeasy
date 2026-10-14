@@ -306,10 +306,25 @@ export class ProjectSandbox extends DurableObject<Env> {
       if (operation === "backupSource" && typeof args[0] === "string") {
         // A provider rejection with no ready record is observable. Uncertain
         // helper cleanup/storage failures remain durable fenced effects.
-        settled =
-          (await this.sourceBackupReceipts.inspect(args[0]).catch(() => null))
-            ?.status === "failed";
-        preserveSource = settled;
+        try {
+          settled =
+            (await this.sourceBackupReceipts.inspect(args[0]))?.status ===
+            "failed";
+          preserveSource = settled;
+        } catch (inspection) {
+          primary = new VibeEasyError("workspace.outcome_unknown", {
+            cause: new AggregateError(
+              [
+                error,
+                enrichError(inspection, {
+                  phase: "source_backup.receiver_inspection",
+                }),
+              ],
+              "Source backup and receiver receipt inspection failed",
+              { cause: error },
+            ),
+          });
+        }
       }
       inspectSourceFailure =
         typeof error === "object" &&
@@ -443,11 +458,24 @@ export class ProjectSandbox extends DurableObject<Env> {
       } catch (cause) {
         // Even uncertain post-observation cannot accept this artifact. Delete is
         // convergent; if deletion fails the receipt/fence remains pending.
-        await this.sourceBackupReceipts.retire(operationId, record, () =>
-          withNativeDeadline(deadlineMs, (signal) =>
-            this.sourceBackups.delete(record, { signal }),
-          ),
-        );
+        try {
+          await this.sourceBackupReceipts.retire(operationId, record, () =>
+            withNativeDeadline(deadlineMs, (signal) =>
+              this.sourceBackups.delete(record, { signal }),
+            ),
+          );
+        } catch (retirement) {
+          throw new AggregateError(
+            [
+              cause,
+              enrichError(retirement, {
+                phase: "source_backup.rejected_retirement",
+              }),
+            ],
+            "Source verification and rejected backup retirement failed",
+            { cause },
+          );
+        }
         throw new SourceCaptureRejected(
           "source_changed_or_unverifiable_after_backup",
           { cause },
@@ -1583,8 +1611,30 @@ export class ProjectSandbox extends DurableObject<Env> {
       });
       this.retirementUncertain = false;
       return { retirement: "retired" };
-    } catch {
-      const observed = await this.inspectIdleRetirement(intentId);
+    } catch (cause) {
+      let observed: IdleRetirementOutcome | null;
+      try {
+        observed = await this.inspectIdleRetirement(intentId);
+      } catch (inspection) {
+        throw new AggregateError(
+          [
+            cause,
+            enrichError(inspection, { phase: "idle_retirement.inspection" }),
+          ],
+          "Idle retirement and inspection failed",
+          { cause },
+        );
+      }
+      captureNativeOrigin(
+        enrichError(cause, {
+          phase: "idle_retirement",
+          reconciliation_status:
+            observed === "retired" ? "retirement_confirmed" : "unknown",
+        }),
+        this.env,
+        projectId,
+        "idle_retirement",
+      );
       return { retirement: observed ?? "unknown" };
     }
   }

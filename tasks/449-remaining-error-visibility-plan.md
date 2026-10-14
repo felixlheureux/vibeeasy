@@ -109,3 +109,15 @@ Refresh the inventory in both directions: every externally registered action/rou
 Run 470's expanded boundary cases with synthetic owned fixtures and exact cleanup. Demonstrate that an operator can start from the user-visible occurrence/reference and find the original cause, phase and originating code in the correct protected destination. Do not require Sentry in services intentionally using only protected Worker logs; explicitly prove their configured searchable destination. Document provider-terminated CPU/OOM/boot failures that cannot execute application capture using provider outcome evidence, without weakening existing URL/credential protections or fabricating an application stack.
 
 **Stop:** all 450–469 handoffs accounted for, every inventory row closed with evidence, and 470 accepted with any explicit human deferral still labeled. Only then proceed to 324–337 → resume 434 → 339–345 → 418–421. Further independent gaps require a scoped owner, not an unbounded rewrite inside acceptance.
+
+### Additional inspection during 452
+
+`CloudflareWorkspaceComputeControl.retire` in `sandbox/runtime.ts` has a separate
+caller-side catch where `inspectIdleRetirement` can replace a failed `perform`
+exception. Task 452 preserves both causes at the named native retirement owner;
+this additional adapter seam is not covered by that claim. Recheck it during
+470's bidirectional catch/entry inventory and assign a narrow fix before final
+closure; do not infer physical completion or replay destroy. Also verify actual
+native exception rejection transport: 452's direct stub fixture timed out, while
+the real receiver + handled runInDurableObject RPC projection passed. That fixture
+difference is recorded, not classified as a provider guarantee or product defect.

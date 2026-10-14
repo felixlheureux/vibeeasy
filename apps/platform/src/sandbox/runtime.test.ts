@@ -5,7 +5,7 @@ import {
   parseProjectId,
 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
-import { getDiagnosticContext } from "../errors.js";
+import { getDiagnosticContext, projectPrivateError } from "../errors.js";
 import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
 import { CloudflareWorkspaceComputeControl } from "./runtime.js";
@@ -22,6 +22,60 @@ const source = {
 };
 
 describe("native workspace reconciliation", () => {
+  it.each(["failed", "unconfirmed", "confirmed"])(
+    "retains coverage failure through read-only reconciliation: %s",
+    async (outcome) => {
+      const primary = new Error("coverage reply lost");
+      const cover = vi.fn().mockRejectedValue(primary);
+      const inspect = vi.fn(async () => {
+        if (outcome === "failed")
+          throw new Error("coverage receipt unavailable");
+        return outcome === "confirmed";
+      });
+      const runtime = new CloudflareWorkspaceRuntime(
+        {} as never,
+        (() => ({
+          coverCheckpointContinuity: cover,
+          inspectCheckpointCoverage: inspect,
+        })) as never,
+      );
+      const logs = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const result = runtime.coverCheckpointContinuity(
+          "project",
+          { generation: "generation", activity: 1 },
+          {
+            checkpointId: "checkpoint",
+            backupId: "backup",
+            commitSha: "a".repeat(40),
+            archiveSha256: "b".repeat(64),
+          },
+        );
+        if (outcome === "confirmed") {
+          await expect(result).resolves.toBe(true);
+          expect(JSON.stringify(logs.mock.calls)).toContain(
+            "coverage reply lost",
+          );
+          expect(JSON.stringify(logs.mock.calls)).toContain(
+            "coverage_confirmed",
+          );
+        } else {
+          const error = await result.catch((error) => error);
+          const evidence = JSON.stringify(projectPrivateError(error).evidence);
+          expect(evidence).toContain("coverage reply lost");
+          if (outcome === "failed") {
+            expect(evidence).toContain("coverage receipt unavailable");
+            expect(evidence).toContain("checkpoint.coverage_inspection");
+          } else expect(error).toBe(primary);
+        }
+        expect(cover).toHaveBeenCalledOnce();
+        expect(inspect).toHaveBeenCalledOnce();
+      } finally {
+        logs.mockRestore();
+      }
+    },
+  );
+
   it("narrows active startup to one generation-bound RPC without ordinary ensure/replay", async () => {
     const generation = crypto.randomUUID();
     const start = vi.fn(async () => ({ status: "ready" }));
@@ -123,8 +177,14 @@ describe("native workspace reconciliation", () => {
           .catch((value) => value);
         expect(error).toMatchObject({
           code: "workspace.outcome_unknown",
-          cause,
+          cause: state === "failed" ? expect.any(AggregateError) : cause,
         });
+        if (state === "failed") {
+          const evidence = JSON.stringify(projectPrivateError(error).evidence);
+          expect(evidence).toContain("lost native RPC");
+          expect(evidence).toContain("B unavailable");
+          expect(evidence).toContain("workspace_ensure.readiness_inspection");
+        }
         expect(getDiagnosticContext(error)).toMatchObject({
           provider_failure_kind: "outcome_unknown",
           reconciliation_status:
