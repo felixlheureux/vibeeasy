@@ -54,7 +54,7 @@ Expected changes: the two test files and, only when useful, a pure root `tests/m
 
 ## Mandatory union of retained semantic assertions
 
-Inventory the current lists before editing; this is the audited minimum, not permission to drop newer entries.
+Inventory the current lists before editing; this is the original audited minimum, not permission to drop newer entries. The 2026-10-13 source review also finds first 512-character guidance assertions and product/recovery text checks in tests/ax.test.ts; these are mandatory parts of the union.
 
 Required terms in at least the combined proof:
 
@@ -84,6 +84,8 @@ D1 database
 ```
 
 Preserve exact-case/substr semantics unless the current guard intentionally defines another rule. The pure proof retains UTF-8 encoded length <=2048 and >500, or current stronger equivalents. Do not construct the expected term list by parsing the product instruction string itself. Preserve negative drift fixtures for excess bytes, forbidden vocabulary, missing guidance, internal schema fields, missing tools, incorrect retry and annotation metadata; these prove the guard can fail.
+
+Retain the current first 512-character assertions for explicit new-app intent, included catalog/create, exact existing/manual Project ID, no creation during brainstorming, no local terminal requirement, source inspection, behavior verification and checkpoint queue-versus-Live authority. Retain the full-string assertions for missing product questions, routine technical choices, useful increments, failed-browser truth, reporting limitations, private preview links and inspection after unknown outcomes. Include new error-text/recovery guards from 445 where they actually belong; deduplication must not change product instructions. Preserve native Playwright/exec/read_image guidance and retired-tool absence in their current owners.
 
 ## Mandatory modern and legacy wire assertions
 
@@ -133,7 +135,7 @@ corepack pnpm --filter @vibeeasy/platform typecheck
 corepack pnpm check --summarize
 ```
 
-Run modern and legacy titles separately with `-t`; run the new pure owner separately without Docker. Fresh final execution after Task 332 is mandatory. No hosted ChatGPT/Gemini/OAuth acceptance or deployment required for this test-only consolidation.
+Run modern and legacy titles separately with `-t`; run the new pure owner separately without Docker. Fresh final execution after Task 332 is mandatory. No hosted ChatGPT/Claude/OAuth acceptance or deployment required for this test-only consolidation.
 
 ## Documentation impact
 

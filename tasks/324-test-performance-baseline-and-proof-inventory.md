@@ -1,9 +1,9 @@
 # Task 324 — Test Performance Baseline and Proof Inventory
 
 **Type:** Bounded measurement/audit task; no optimization implementation.
-**Status:** Queued after Sentry integration Tasks 111–113; first executable in parent 323 when that queue prerequisite is complete.
+**Status:** First executable immediately after [448](448-error-diagnostics-hosted-acceptance.md), by human direction on 2026-10-13; parent 323 owns the ordered 324–337 workstream.
 **Priority:** P0
-**Depends on:** completed Sentry integration Tasks 111–113 for queue admission; no new feature; inspect current checkout and preserve ongoing work.
+**Depends on:** completed diagnostic acceptance 448 for queue admission. Baseline the actual post 448 checkout; preserve already-admitted work, completed 442 evidence and all later diagnostic proofs.
 **Successor:** [325](325-reuse-immutable-workflow-test-bundles.md); this evidence also gates all later children.
 
 ## Task-size gate
@@ -57,7 +57,7 @@ Expected output: baseline and ledger sections appended to this task's completion
 1. Record `git status --short`, exact `git rev-parse HEAD`, machine CPU/RAM/architecture/OS, power/load conditions, Node/Corepack/pnpm and installed Turbo/Vitest versions, Docker runtime/allocation and image presence. Do not stop unrelated user processes to create a benchmark.
 2. Record `corepack pnpm check --dry=json` and dry runs for the package/worker/native lane commands. Inspect the shell commands too: an inner `pnpm` invocation is not visible merely because the outer graph has one node.
 3. Discover each test owner from actual includes/excludes/projects. Preserve ordinary TS and TSX tests, App client+worker projects, Basic/Website/Game, direct Worker, CLI runtime, native foundation/DB/build/migration/egress and explicit provider/cloud/OAuth/LLM selections. Capture parameterized case names with the installed reporter/list capability where supported. No inferred total from grep is an exact runtime case count.
-4. Capture the audit F01–F13 candidate map and old assertions/path distinctions for each changed file. Start with the exact titles in subsequent tasks; do not classify unread tests as redundant.
+4. Capture the audit F01–F13 candidate map and old assertions/path distinctions for each changed file. Reconcile [323's current-source review](323-test-performance-without-coverage-loss-plan.md#current-source-review--2026-10-13): native exec/image replaces retired browser tools; App-owned signup replaces bootstrap; App/Basic/Website/Game replace Starter. Include every positive diagnostic-retention, redaction, same-type/aggregate cause, sink-isolation, RPC, protocol and background-failure proof added by 442–448. Feature retirement is not permission to remove supported replacement or absence tests. Start with the exact titles in subsequent tasks; do not classify unread tests as redundant.
 5. Inspect existing coverage scripts/providers/configuration. Record any installed compatible coverage instrumentation, thresholds and denominators. Where available, get a baseline report without changing exclusions. Where unsupported, explicitly record that limitation and the behavioral preservation/fault-probe alternative. Do not add a coverage dependency solely to satisfy this audit.
 
 **Validate before continuing:** no unresolved port collision or owned cleanup; expanded graph and file inventory recorded; every proposed consolidation has an old-case inventory. A pre-existing test failure is retained, not silently filtered out.

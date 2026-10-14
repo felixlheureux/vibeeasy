@@ -35,7 +35,8 @@ Also inspect each selected package's `package.json` and Vitest configs, `pnpm-wo
 Audited graph anchors:
 
 ```text
-//#check:repo -> //#typecheck:tooling, //#test:root, control-panel#build
+//#check:repo -> //#typecheck:tooling, //#test:root, control-panel#build,
+                 vibeeasy-basic#build, vibeeasy-website#build, vibeeasy-game#build
 //#test:root -> //#test:starter plus current package test:lanes
 Auth test:lanes -> test:unit, test:integration, test:worker
 Platform test:lanes -> test:unit, test:integration, test:worker, test:worker:cli

@@ -1,10 +1,10 @@
 # Task 323 — Test Performance Without Coverage Loss
 
 **Type:** Parent Plan / Engineering Productivity + Acceptance — execute children, not this file.
-**Status:** Queued after Sentry integration by human direction on 2026-10-08. Task 324 is the first executable in this workstream once Tasks 111–113 are complete.
-**Priority:** P0 within the post-Sentry test-improvement queue; do not start this workstream before Sentry integration is complete.
-**Queue prerequisite:** completed [111](111-sentry-defect-capture-and-source-maps.md), [112](112-control-panel-observability-and-privacy.md) and [113](113-beta-observability-alerts-and-runbook.md). This sequencing applies to every child; technical dependencies below remain unchanged.
-**Source baseline:** `main` at `e636888079a775d8f020659ca69d287fc3329ef3`.
+**Status:** Queued immediately after [448](448-error-diagnostics-hosted-acceptance.md), by human direction on 2026-10-13. Execute 324–337 before resuming 434 and 418–421; preserve already-admitted work and cleanup.
+**Priority:** P0 local/deterministic performance; first workstream after diagnostic acceptance 448.
+**Queue prerequisite:** [448](448-error-diagnostics-hosted-acceptance.md) completed under its actual acceptance contract. Earlier Sentry 111–113 and guidance 399 prerequisites are already closed. This queue placement applies to every child; technical dependencies below remain unchanged. [tasks/README.md](README.md) is the authoritative execution index.
+**Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. Task 324 must measure the actual post 448 candidate; this review did not run benchmarks or certify test redundancy.
 
 ## Human outcome and authority
 
@@ -12,7 +12,7 @@ Make validation faster **without reducing test coverage**. The approved work is 
 
 The source-level audit supplied in the conversation was selective, not an assertion-by-assertion certification of every repository test. Its process/scenario counts are observations of source, not measured durations. Tasks below carry those observations and exact starting paths so implementation needs no chat history. Task 324 establishes real baseline evidence; Task 337 checks the final result. Do not claim a percentage speedup before those measurements.
 
-Read `AGENTS.md`, `docs/task-authoring.md`, `tasks/TEMPLATE.md`, and relevant current testing/configuration documentation. Existing Tasks 175 and 201–206 contain historical reliability/scheduling evidence; keep their completion records and accepted limitations intact. This is a new follow-up, not reopening them. Task 310 and the recipe/starter queue remain independent product work. This parent does not change Accounts policy or authorize any deployment.
+Read `AGENTS.md`, `docs/task-authoring.md`, `tasks/TEMPLATE.md`, and relevant current testing/configuration documentation. Existing Tasks 175 and 201–206 contain historical reliability/scheduling evidence; keep their completion records and accepted limitations intact. This is a new follow-up, not reopening them. Completed App-authentication, recipe/starter, entitlement and native-browser work remain intact. This parent does not change Accounts policy or authorize any deployment.
 
 ## Queue and children
 
@@ -37,7 +37,28 @@ Take one child at a time. The numbered order is the default review sequence; dep
 
 A task may close with a documented decision to preserve a candidate unchanged when equivalence/performance cannot be proved; that is not a fabricated optimization. An implementation blocked by missing required evidence remains blocked. Do not hold all low-risk fixture improvements hostage to an unresolved cache or concurrency experiment.
 
-## Audit observations and exact owners
+## Current-source review — 2026-10-13
+
+All fourteen children remain scoped to valid local/deterministic outcomes. Keep their order and conditional decisions; do not combine them into one large refactor. Current source confirms the major candidates still exist. The table is a source review, not measured savings or permission to delete a test.
+
+| Children / finding | Current evidence and execution consequence |
+| --- | --- |
+| 324 — baseline | Rebaseline after 448. Include the newer diagnostic, source-continuity, active-only preview and native verification proof owners; old audit totals are not the new inventory. |
+| 325 / 329 — F02/F03 | Both Workflow fixtures still bundle inside setup; the deployment file still has nine scenario setup calls and the safe/unknown direct/public pairs. Compilation reuse is valid scope; recovery-path equivalence still requires proof. Preserve 447's later failure/cleanup assertions. |
+| 326 — F01 | Current baseline contains 19 scenarios. Seven original detailed metric consumers remain candidates; two newer normal scenario reruns additionally inspect live harness state. Do not replace their state assertions with the final state after the whole corpus. Native exec/image verification replaces retired browser tools. |
+| 327 — F04 | All three positive checker tests still scan the actual checkout. Keep new image/tooling and architecture negative cases while isolating the positive fixtures. |
+| 328 — F05 | Two modern clients and a separate legacy journey remain; the AX instruction test now also protects the first 512 characters and nontechnical/recovery guidance. Preserve the full current union, not just the original term list. |
+| 330 — F08 | Project membership still originates in the first test, and the discovery summary still relies on earlier rows. Preserve current App/Basic/Website/Game selectors, not retired Starter behavior. |
+| 331 / 332 — F09/F10/F12 | Leaf lanes still depend on dependency test aggregates; every Turbo task remains uncached. Existing narrow graph/cache scope is relevant. Full check still owns starter builds, Worker/CLI and Vite/D1 persistence; no blanket cache enablement. |
+| 333 — F06 | Notes has four cases, five cleanup statements and ordinary HTTP signup in beforeEach; it no longer creates credentials through the retired bootstrap path. The old auth-signup-closed fixture is absent. Preserve current auth.runtime.test.ts signup/login/ownership and retired-route rejection. |
+| 334 — F07 | The same real CLI export/import/persistence-root fixture and first-result-only query parser remain. Batching remains conditional on complete pinned CLI result validation. |
+| 335 — F13 | Migration test now hardcodes 30 and checks App/Basic/Website/Game plus absence of Starter rows. Derive expectations from committed history; never restore retired catalog entries to satisfy the old ledger. |
+| 336 — F11 | Outer Turbo cap 1, ordinary Vitest workers 2 and manual CI overrides 2 remain. Measure only the bounded candidate; retaining current policy is a valid result. |
+| 337 — acceptance | Reconcile the actual post 448 baseline and final source. Preserve newly added diagnostics and native verification evidence; retired feature proofs map to supported replacements/absence. Then resume 434. |
+
+Before editing any test, re-read its current assertions and amend the child preservation ledger for changes since this review. No task is completed by this review. Existing cache, equivalence and concurrency decision gates remain: reject an unsafe candidate or keep it unchanged with evidence; do not perform open-ended experiments or weaken correctness to force a speedup.
+
+## Original audit observations and exact owners
 
 - **F01:** `tests/ax.test.ts` runs all 16 entries from `evals/ax/scenarios/index.ts`, then separately repeats seven unchanged scenarios for detailed metrics. `runAllScenarios` already returns `results`.
 - **F02:** `deployment-workflow.integration.test.ts` and `production-workflow.integration.test.ts` under `apps/platform/tests/integration/` compile constant esbuild entries inside `setup()`. The former contains nine setup calls. Reuse bytes, never mutable Miniflare/SQL state.
@@ -52,7 +73,7 @@ A task may close with a documented decision to preserve a candidate unchanged wh
 - **F11:** outer concurrency is one in `turbo.json`; shared ordinary Vitest permits two workers. Some documentation/comments still describe two outer tasks. This discrepancy is not authorization to raise native parallelism.
 - **F13:** `migrations.integration.test.ts` reads overlapping schema projections, queries constraints per table, and hardcodes 18 migrations. Preserve catalog seeds, explicit FK definitions and negative constraints.
 
-All file descriptions above are starting observations at the baseline SHA; re-read actual source before implementation. Preserve newer correct work rather than restoring the old shape.
+The F01–F13 descriptions above are historical observations at the original audit SHA; the current-source review supersedes their obsolete counts/feature assumptions. Re-read actual source before implementation. Preserve newer correct work rather than restoring the old shape.
 
 ## Coverage-preservation contract — mandatory for every child
 
@@ -115,4 +136,4 @@ Remaining independently scoped follow-ups:
 
 ## Authentication scope reconciliation — 2026-10-08
 
-Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, closed-signup policy, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.
+Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, invalid-signup and same-email-uniqueness checks, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.

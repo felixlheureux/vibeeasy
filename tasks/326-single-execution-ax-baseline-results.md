@@ -8,11 +8,11 @@
 
 ## Task-size gate
 
-One outcome, principally `tests/ax.test.ts`: consume one baseline run's returned results instead of repeating seven unchanged scenarios. Two milestones, no new scenario/result framework and no unrelated MCP contract cleanup.
+One outcome, principally `tests/ax.test.ts`: consume one baseline run's returned results instead of repeating unchanged metric-only scenarios. Two milestones, no new scenario/result framework and no unrelated MCP contract cleanup.
 
 ## Goal / current issue
 
-At `e636888`, `runAllScenarios(harness)` executes 16 baseline scenarios and returns individual `results`. Seven later tests call `runScenario` again with unchanged inputs. Reuse those results while preserving aggregate checks, detailed metrics, actual scenario execution and isolated failure variants.
+At the original `e636888` audit, the corpus had 16 scenarios and seven repeated detailed metric runs. The 2026-10-13 review at `d0cdfa6` finds 19 baseline scenarios, those seven metric consumers and two newer normal reruns with additional live-state assertions. Reuse only real immutable results that prove the same assertions; keep distinct state/fault evidence. Task 324 refreshes these observations after 448.
 
 ## Required context / authoritative map
 
@@ -55,7 +55,7 @@ Before editing, expand this starting map to every current assertion, including a
 | Original detailed consumer / scenario | Assertions that must remain on the returned baseline result |
 | --- | --- |
 | `accurately tracks payload bytes and tool selections for read-edit` / `readEditScenario` | success; two calls; read/edit order; validity 1; zero invalid args; request/response bytes positive; zero conflicts/unsafe retries |
-| `builds an explicitly requested Project without an ensure preflight or approval inputs` / `editExecTestScenario` | exact create/read/edit/exec/checkpoint/browser open-inspect-close sequence; valid arguments; zero unsafe retries; exact first creation input; no approved/confirmed fields on every call |
+| `develops a selected existing Project without an ensure preflight or approval inputs` / `editExecTestScenario` | exact current read/edit/exec/ensure/exec/read_image/exec/checkpoint order; valid arguments; zero unsafe retries; exact selected Project ID on first read; no approved/confirmed fields on every call; source reads need no ensure preflight |
 | stale edit recovery / `staleEditRecoveryScenario` | exact search/inspect/read/edit/recovery/exec/read order; matching total calls; one conflict; successful recovery; zero unsafe retries |
 | ambiguous edit / `ambiguousEditRecoveryScenario` | three calls edit/read/edit; one conflict; successful recovery; zero unsafe retries |
 | invalid arguments / `invalidArgRecoveryScenario` | two calls; one invalid call; validity 0.5; success |
@@ -64,9 +64,13 @@ Before editing, expand this starting map to every current assertion, including a
 
 Keep baseline aggregate total/pass/fail counts, total tool calls, positive payload bytes, conflict/recovery minimums and zero unsafe retries. Keep scenario-inventory assertions, including all currently registered scenario names. A name lookup must fail on missing or duplicate results; never `if (result) expect(...)`.
 
+## Newer normal runs with live-state assertions
+
+The explicit new-game/brainstorm/lost-response and manual exact-ID continuation tests also call baseline scenarios, but assert current harness.runtime.commandsRun/checkpoints are empty. AxRunSummary results are not a snapshot of that live state after each scenario. Keep these executions separate unless existing per-scenario immutable evidence genuinely preserves those no-effect assertions. Do not add a generic result framework, read the final corpus state as if it belonged to an earlier scenario, or remove state assertions to increase the deduplication count. Preserve the full tool order, exact-ID and no-extra-creation assertions.
+
 ## Explicitly separate executions to preserve
 
-The unknown `exec` outcome test changes runtime behavior and must still execute `editExecTestScenario` with the fault. Deliberately unsafe retries, failed checkpoint/brief certification (`workspace.unavailable` and `workspace.outcome_unknown`), contract-drift fixtures and any newer injected variants stay separate. Do not reuse a normal result to assert these negative paths. Preserve harness reset, spy restoration and close even on failure.
+Native verification unknown, missing ephemeral image, entitlement denial/unknown and any actionable-error recovery variants added through 445 remain independent fault executions. Never restore retired browser.open/inspect/interact/screenshot/close calls. The unknown `exec` outcome test changes runtime behavior and must still execute `editExecTestScenario` with the fault. Deliberately unsafe retries, failed checkpoint/brief certification (`workspace.unavailable` and `workspace.outcome_unknown`), contract-drift fixtures and any newer injected variants stay separate. Do not reuse a normal result to assert these negative paths. Preserve harness reset, spy restoration and close even on failure.
 
 ## Scope / open implementation choices
 
@@ -80,7 +84,7 @@ Run the existing file unchanged and record the exact corpus/repeated counts. Bui
 
 ### Milestone 2 — Preservation and focused behavior
 
-Prove all 16 baseline scenarios (or the current larger inventory) still run exactly once; the seven duplicate normal executions disappear. Verify every separately fault-injected case still runs. Run the baseline selected alone, a static test alone, and an unknown-exec failure variant alone; no hidden dependence on another test's output. Use one bounded temporary counter/fault probe rather than adding another permanently duplicated corpus. A missing scenario/result or wrong call-order value must fail with the relevant scenario name.
+Prove every scenario in the current inventory runs exactly once in the baseline (19 at this review); eliminate only the mapped metric-only duplicate runs. Verify every separately fault-injected case still runs. Run the baseline selected alone, a static test alone, and an unknown-exec failure variant alone; no hidden dependence on another test's output. Use one bounded temporary counter/fault probe rather than adding another permanently duplicated corpus. A missing scenario/result or wrong call-order value must fail with the relevant scenario name.
 
 ## Failure / recovery
 
@@ -113,7 +117,7 @@ Record old/new title mapping, actual scenario counts, metrics equality and timin
 
 ## Stop / non-goals
 
-Stop at seven redundant normal scenario executions removed without coverage loss. No corpus shrinkage, manufactured metrics, test skipping, instruction redesign, model/provider calls or new test framework.
+Stop when the mapped redundant metric-only executions are removed without coverage loss; report the actual count, not a fixed seven/nine deletion target. No corpus shrinkage, manufactured metrics, test skipping, instruction redesign, model/provider calls or new test framework.
 
 ## Completion report
 

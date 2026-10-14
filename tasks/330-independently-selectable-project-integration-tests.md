@@ -59,7 +59,7 @@ Later cases must work independently, including:
 
 ```text
 reclaims expired idempotency keys and creates a new project
-honors explicit App and historical starter selectors without aliasing
+honors explicit App, Basic, Website, Game selectors without aliasing
 converges concurrent creation requests using the same idempotency key
 creates a project naturally with only name (no workspace_id, no idempotency_key)
 converges concurrent creation with the same name without idempotency keys

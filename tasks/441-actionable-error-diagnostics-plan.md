@@ -2,7 +2,7 @@
 
 **Status:** In progress — 2026-10-13;442–443 complete locally,444 next. **Priority:** P0 developer usability. **Parent plan, not executable.**
 **Children:** [442 private evidence](442-preserve-private-error-evidence.md) → [443 native propagation](443-native-error-propagation.md) → [444 server Sentry](444-actionable-server-sentry-events.md) → [445 tool errors](445-actionable-rest-mcp-errors.md) → [446 dashboard diagnostics](446-actionable-dashboard-exceptions.md) → [447 background failures](447-background-failure-cause-preservation.md) → [448 hosted acceptance](448-error-diagnostics-hosted-acceptance.md).
-**Planning baseline:** main 029961eabe0d1b06245d105ce4f521c6077ef356. 429–433 and 436–440 are complete locally; 434 is queued for integrated development acceptance. Preserve their evidence and any already-admitted work. This human-requested correction is next before starting another queued workstream; after 448 resume 434, then 418–421 and independent 324/339.
+**Planning baseline:** main 029961eabe0d1b06245d105ce4f521c6077ef356. 429–433 and 436–440 are complete locally; 434 is queued for integrated development acceptance. Preserve their evidence and any already-admitted work. This human-requested correction is next before starting another queued workstream; after 448 execute local/deterministic performance 324–337, then resume 434, 418–421 and the separate cloud-performance track 339–345. The 2026-10-13 queue change preserves this diagnostic scope and all admitted work.
 
 ## Human direction / goal
 

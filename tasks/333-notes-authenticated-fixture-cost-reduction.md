@@ -12,7 +12,7 @@ One outcome: the four non-auth Notes tests use the cheapest legitimate authentic
 
 ## Goal and current source evidence
 
-At `e636888`, `templates/app/tests/worker/notes.runtime.test.ts` deletes five tables in separate D1 calls, creates a real Better Auth password credential, and performs HTTP sign-in before each of four tests. Those tests mainly concern Notes validation, ordering, bounds and query errors. The auth suite separately verifies real login/cookies/user isolation/logout. Reduce preparation, not those proof obligations.
+The original `e636888` audit predates App-owned authentication. At the 2026-10-13 review (`d0cdfa6`), `templates/app/tests/worker/notes.runtime.test.ts` deletes five tables in separate D1 calls and performs ordinary HTTP /api/auth/sign-up/email before each of four tests; signup returns the actual user ID and session cookie. Those tests mainly concern Notes validation, ordering, bounds and query errors. The auth suite separately verifies real login/cookies/user isolation/logout. Reduce preparation, not those proof obligations.
 
 ## Required context / exact owners
 
@@ -21,7 +21,6 @@ Read parent 323, `docs/app-standard.md`, current test isolation rules and:
 ```text
 templates/app/tests/worker/notes.runtime.test.ts   # expected change
 templates/app/tests/worker/auth.runtime.test.ts    # full auth/owner/login proof to preserve
-templates/app/tests/worker/auth-signup-closed.runtime.test.ts
 templates/app/vitest.config.ts
 templates/app/tests/worker/env.d.ts
 templates/app/src/server/auth.ts
@@ -54,9 +53,9 @@ All four Notes cases retain their complete assertion sets:
 3. 105 rows seeded for the authenticated user produce only the newest 100, from note 104 through note 5.
 4. Actual D1 table failure produces safe 500 responses for read and write, restores the table, and preserves safe 404 behavior for an unknown route.
 
-Keep all existing auth runtime cases: closed direct signup/admin surface, unauthenticated Notes rejection, actual login and secure host-only HttpOnly cookies, two-user ownership, forged ownership rejection, logout invalidation scoped to the correct user, rate limiting, foreign origin rejection, sanitized database errors/no logs and missing runtime auth inputs. First-user signature/replay/concurrency/partial-write/reset tests are out of scope and must not be collapsed.
+Keep all existing auth.runtime.test.ts cases: ordinary signup and invalid/malformed/oversized input rejection, same-email uniqueness and exact password bytes/library-owned hashing, retired internal/admin/first-user-route rejection, unauthenticated Notes rejection, actual login and secure host-only HttpOnly cookies, two-user ownership, forged ownership rejection, logout invalidation scoped to the correct user, rate limiting, foreign origin rejection, sanitized database errors/no logs and missing runtime auth inputs. The old auth-signup-closed.runtime.test.ts and first-user bootstrap/recovery mechanisms were removed with their feature; do not restore them or forbid ordinary signup to satisfy this task.
 
-At least one existing real password-create → HTTP login → Notes read/write journey must still execute in full validation. A cheaper setup for a Notes-only test is not proof that password hashing or signup works; the retained auth owner supplies that evidence.
+At least one existing real HTTP signup → HTTP login → Notes read/write journey must still execute in full validation. A cheaper setup for a Notes-only test is not proof that password hashing or signup works; the retained auth owner supplies that evidence.
 
 ## Scope and allowed mechanism choices
 
@@ -74,7 +73,7 @@ Do not manually implement cookie signing, password hashing or a custom auth adap
 
 ### Milestone 1 — Measure and prove fixture lifecycle
 
-Run Notes/auth files unchanged; count credential-create, HTTP sign-in and cleanup calls separately from assertions. Inspect test storage isolation and the exact Better Auth API to choose the smallest legitimate mechanism. Demonstrate in a temporary focused probe that one test's Notes/session/rate-limit mutation cannot leak into another and that selected tests have all prerequisites.
+Run Notes/auth files unchanged; count HTTP signup, password-hashing/session creation, any separate sign-in and cleanup calls separately from assertions. Inspect test storage isolation and the exact Better Auth API to choose the smallest legitimate mechanism. Demonstrate in a temporary focused probe that one test's Notes/session/rate-limit mutation cannot leak into another and that selected tests have all prerequisites.
 
 **Gate:** unsupported restoration/session mechanics means fall back to the conservative option, not silent auth bypass.
 
@@ -88,7 +87,7 @@ Preserve all four assertion bodies except necessary fixture variables. Ensure th
 
 Run each Notes title alone, the full Notes/auth files, the App worker project and a supported reordered run. Verify invalid/expired session does not authorize Notes and a different valid user cannot see/write another user's data through the actual route. Prefer reusing the existing auth negative cases plus a small fixture-specific proof over adding a duplicate broad matrix.
 
-Count actual credential/log-in/cleanup invocations and compare same-scope samples. Report when only batching improved; do not claim all four logins disappeared unless observed. Confirm no production code or retained artifact changed.
+Count actual signup/log-in/cleanup invocations and compare same-scope samples. Report when only batching improved; do not claim all four signup/hash operations disappeared unless observed. Confirm no production code or retained artifact changed.
 
 ## Failure/recovery cases
 
@@ -115,7 +114,7 @@ Record lifecycle research, chosen fallback/optimization, old/new setup counts, t
 
 - [ ] chosen fixture mechanism is supported by pinned Better Auth/Cloudflare isolation evidence;
 - [ ] all four Notes assertion sets still execute through real Hono/session/D1;
-- [ ] full actual password/login/cookie/ownership/logout and ordinary signup/closed-signup security coverage remains;
+- [ ] full actual password/login/cookie/ownership/logout and ordinary signup/input/uniqueness and retired-route security coverage remains;
 - [ ] selected/reordered tests are isolated and invalid/foreign sessions still fail;
 - [ ] no product auth bypass, weaker hashing, private logging or retained artifact mutation;
 - [ ] measured setup-call reduction or justified conservative retention is recorded;

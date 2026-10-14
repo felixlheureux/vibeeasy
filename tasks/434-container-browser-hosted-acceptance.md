@@ -1,7 +1,9 @@
 # Task 434 — Accept Native Agent Verification and the Retained Dashboard Preview
 
-**Status:** Development deployed; remaining hosted acceptance pending prioritized441–448 diagnostics — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [429](429-container-playwright-tooling.md) → [430](430-workspace-verification-images.md) → [431](431-local-browser-app-origin.md) → [432](432-agent-browser-tool-retirement.md) → [433](433-browser-run-retirement.md) → [436](436-active-workspace-preview-eligibility.md) → [437](437-explicit-development-process-start.md) → [438](438-active-only-preview-runtime.md) → [439](439-human-preview-start-operation.md) → [440](440-dashboard-preview-start-flow.md). **Also accepts:** [435](435-human-controlled-preview-plan.md). **Next:** [418](418-versioned-agent-guidance-context.md).
+**Status:** Development deployed; remaining hosted acceptance queued after diagnostics 441–448 and local/deterministic performance 324–337 — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [429](429-container-playwright-tooling.md) → [430](430-workspace-verification-images.md) → [431](431-local-browser-app-origin.md) → [432](432-agent-browser-tool-retirement.md) → [433](433-browser-run-retirement.md) → [436](436-active-workspace-preview-eligibility.md) → [437](437-explicit-development-process-start.md) → [438](438-active-only-preview-runtime.md) → [439](439-human-preview-start-operation.md) → [440](440-dashboard-preview-start-flow.md). **Also accepts:** [435](435-human-controlled-preview-plan.md). **Next:** [418](418-versioned-agent-guidance-context.md).
 **Type:** Integrated acceptance/audit, not exploratory implementation.
+
+**Queue update — 2026-10-13:** Human direction places 324–337 immediately after 448, before resuming this task. Preserve every recorded acceptance failure, deployment, cleanup receipt and human deferral below. This changes scheduling only; it does not resize or waive this task.
 
 ## Task-size / engineering-quality gate
 

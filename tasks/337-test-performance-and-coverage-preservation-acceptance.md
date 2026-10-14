@@ -5,7 +5,7 @@
 **Priority:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Depends on:** Tasks 324–336 resolved, with explicit evidence for any candidate deliberately retained unchanged.
-**Successor:** Resume the existing product execution queue; this acceptance does not approve blocked optional Accounts work or replace Task 310.
+**Successor:** Resume [434](434-container-browser-hosted-acceptance.md), then 418–421 and the separate cloud-performance queue 339–345. This acceptance does not deploy product changes or satisfy 434/448 hosted criteria.
 
 ## Task-size gate
 
@@ -35,7 +35,7 @@ Read parent 323 and every child completion record, especially:
 336 comparable fresh concurrency evidence and final policy
 ```
 
-Inspect actual final files/configs, not only completion prose. The definitive source/test inventory is the final Git tree and installed runner discovery. Commands reported in older tasks may need current names, but missing owners cannot be dismissed as renamed without mapping them.
+Inspect actual final files/configs, not only completion prose. The definitive source/test inventory is the actual post 448 Task 324 baseline, final Git tree and installed runner discovery; the original October 8 counts/retired features are not requirements to restore. Commands reported in older tasks may need current names, but missing owners cannot be dismissed as renamed without mapping them.
 
 ## Engineering-quality gate
 
@@ -67,12 +67,15 @@ safe/unknown Workflow recovery, complete restart reuse, attempts and public term
 automatic retry, supersession, contention and both cancellation stages
 real PostgreSQL constraints, template selection, ownership and migration rules
 real App password/login/cookie/logout/rate-limit/ownership behavior
-ordinary signup/same-email uniqueness, closed-signup policy, session expiry and cookie/CSRF behavior
+ordinary signup/input validation/same-email uniqueness, session expiry and cookie/CSRF behavior
 retired dashboard/BFF/Platform/internal account route absence (Tasks 347–350)
 real Wrangler persistence/export/import/schema/value/FTS proof
 real Vite/D1 process-restart persistence
-retained historical starter compatibility
+current App/Basic/Website/Game compatibility and retired Starter absence
 all independently reachable form/BFF/Platform/generated-App trust boundaries
+native exec/Playwright/read_image verification and failed/missing-image reporting
+source-continuity, active-only human preview and no-wake guarantees
+post 448 cause/aggregate retention, targeted redaction, independent sinks and transport/background proofs
 ```
 
 Compare numerical statement/branch/function/line coverage only where Task 324 established support. Keep the same included product files, thresholds and exclusions; explain changes caused by legitimate source line movement using covered-branch/function mapping rather than averaging away a lost branch. No unsupported Workerd/native coverage claim. If numerical evidence is unavailable, state it and supply the explicit behavior/path ledger and bounded failure probes; do not call an absent report 100% preservation.
@@ -125,7 +128,7 @@ Run changed suites individually, the applicable package/runtime owners and one c
 
 ### Milestone 3 — Compare performance and close the workstream
 
-Collect comparable final samples; reconcile structural count reductions with actual timings. Distinguish cache, scheduling and fixture effects. Publish a redacted result table and remaining safe limitations. Close only when every coverage obligation is preserved and the final complete gate is fresh/green. A candidate retained unchanged is reported as such, not claimed as a speed gain.
+Collect comparable final samples; reconcile structural count reductions with actual timings. Distinguish cache, scheduling and fixture effects. Publish a redacted result table and remaining safe limitations. Close only when every coverage obligation is preserved and the final complete gate is fresh/green. Then resume 434; local optimization acceptance does not certify its hosted product behavior. A candidate retained unchanged is reported as such, not claimed as a speed gain.
 
 ## Verification command contract
 

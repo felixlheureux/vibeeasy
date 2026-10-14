@@ -52,41 +52,19 @@ A fresh coding agent should read, in order:
 
 Historical migration/design material is not an implementation contract. The [documentation contract](docs/README.md) defines what is authoritative and how documentation drift is handled.
 
-## Current diagnostic priority
+## Current work
 
-[Error fidelity and actionable diagnostics](tasks/441-actionable-error-diagnostics-plan.md)
-is the immediate priority: preserve original causes through runtime/tools and make
-Sentry/Cloudflare failures diagnosable with targeted redaction. The
-[current queue](tasks/README.md) starts with442, preserves admitted work and resumes434
-and agent guidance after diagnostic acceptance. This is planned implementation;
-no runtime or deployed logging improvement is claimed by these documentation changes.
+The [task queue](tasks/README.md) owns execution order and current status.
+Finish [actionable diagnostics 441–448](tasks/441-actionable-error-diagnostics-plan.md),
+then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
+immediately after 448. Resume [native browser/human preview acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
+then [mandatory agent guidance 418–421](tasks/417-required-agent-guidance-plan.md).
+[Cloud test performance 339–345](tasks/338-cloud-e2e-performance-plan.md) remains a
+separate later track; it does not block the local improvements.
 
-## Priority validation-performance workstream
-
-The requested coverage-preserving performance work is queued under
-[Task 323](tasks/323-test-performance-without-coverage-loss-plan.md). Preserve any
-already-running task and finish the higher-priority source-integrity, [container browser verification](tasks/428-container-browser-verification-plan.md),
-[human-controlled preview on active workspaces](tasks/435-human-controlled-preview-plan.md),
-and agent-guidance sequence in the [current queue](tasks/README.md). When that queue
-reaches this workstream, start with [Task 324 — baseline and proof inventory](tasks/324-test-performance-baseline-and-proof-inventory.md). Task 323 is the ordered index for Tasks 324–337;
-execute one child at a time, not the parent as one large implementation.
-
-The complementary real-cloud track is indexed by
-[Task 338 — Cloud E2E Performance](tasks/338-cloud-e2e-performance-plan.md), starting
-with [Task 339 — cloud baseline and proof inventory](tasks/339-cloud-e2e-baseline-and-proof-inventory.md)
-and continuing through Tasks 340–345. Its hosted acceptance is separate from
-Task 337's deterministic/local acceptance. Cloud prerequisites must not block
-unrelated local improvements, and neither track substitutes for the other.
-Preserve in-flight work and all existing cloud scenarios, freshness and repetitions.
-
-The [current execution queue](tasks/README.md) owns precedence over older next-feature
-pointers. The product queue and historical completion evidence remain intact;
-resume their applicable sequence after the prioritized work.
-
-These are planned improvements, not implemented speedups. Every consolidation
-requires a retained assertion/path map; complete validation and fresh acceptance
-remain mandatory. No tests, coverage thresholds or runtime policies are changed
-by this planning update.
+Preserve in-flight work, the full assertion/path inventory and fresh acceptance.
+Task 324 establishes measurements; Task 337 verifies actual savings and retained
+coverage. Queue changes do not claim implemented speedups.
 
 ## Debugging and validation cadence
 

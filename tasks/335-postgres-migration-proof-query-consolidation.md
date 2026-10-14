@@ -31,7 +31,7 @@ apps/platform/tests/integration/deployments.integration.test.ts
 apps/platform/src/projects/templates/registry.ts
 ```
 
-The current test receives an already-migrated invocation-owned real PostgreSQL database. It compares complete column metadata against Drizzle, reads global indexes, then queries constraints per table and some overlapping table/column projections. It hardcodes a migration count of 18 at `e636888`. Do not rewrite committed migrations to simplify this test.
+The current test receives an already-migrated invocation-owned real PostgreSQL database. It compares complete column metadata against Drizzle, reads global indexes, then queries constraints per table and some overlapping table/column projections. The old audit counted 18; current source at `d0cdfa6` hardcodes 30. Both are source observations, not a target to freeze after later migrations. Do not rewrite committed migrations to simplify this test.
 
 ## Engineering-quality gate
 
@@ -63,7 +63,8 @@ removed source_sha columns remain absent where required
 exact composite development_checkpoints_project_source_backup_fk definition remains
 required current tables/indexes exist; forbidden legacy tables remain absent
 App catalog key/version/source_ref/accounts_enabled values match current registry
-historical starter v1 remains retained and active starter v2 remains correct
+Basic/Website/Game active versions and database/accounts flags match their current registry
+retired Starter template and version rows remain absent; no legacy catalog restoration
 removed workspace_bootstrap_claimed_at column remains absent
 same-template activation succeeds; cross-template activation is rejected
 ```

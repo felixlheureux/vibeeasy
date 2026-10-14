@@ -1,6 +1,6 @@
 # Task 448 — Prove Errors Are Diagnosable in Tools, Cloudflare and Sentry
 
-**Status:** Queued — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Next:** resume [434](434-container-browser-hosted-acceptance.md), then 418–421 and independent 324/339.
+**Status:** Queued — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 under parent 323, then resume 434, 418–421 and separate 339–345.
 **Type:** Integrated acceptance, not exploratory implementation.
 
 ## Task-size / engineering-quality gate
@@ -116,7 +116,7 @@ Use existing bounded polling for eventual ingestion; no arbitrary sleep/replay l
 
 Map 448-A–H and all six acceptance criteria to the completed ledger. State each result as local verified, hosted verified, failed or blocked. Keep 441 open if any required causal evidence, supported-host observation, matching source frame or cleanup is unresolved. Local success cannot be relabelled hosted success.
 
-Remove temporary fault injection/debug routes and preserve only bounded redacted evidence. Verify the cleaned final candidate and exact serving versions according to the existing acceptance workflow; if cleanup changes shipped code, the final candidate must include that change and its required fresh proof. Do not leave an old fault-enabled deployment serving while reporting cleanup complete. Update the queue truthfully and resume 434 only as its separate scope permits.
+Remove temporary fault injection/debug routes and preserve only bounded redacted evidence. Verify the cleaned final candidate and exact serving versions according to the existing acceptance workflow; if cleanup changes shipped code, the final candidate must include that change and its required fresh proof. Do not leave an old fault-enabled deployment serving while reporting cleanup complete. Update the queue truthfully; next is 324–337 by human direction, followed by 434 under its separate acceptance scope.
 
 ## Acceptance criteria
 
@@ -129,5 +129,5 @@ Remove temporary fault injection/debug routes and preserve only bounded redacted
 
 ## Stop / completion
 
-Close 441 only on the obtained evidence. Update implemented docs/runbook and queue, retaining completed historical records and unverified limits. Use TEMPLATE completion fields plus one evidence table of source failure, tool output, Cloudflare occurrence, Sentry event/source frame, host, redaction and cleanup. Then resume 434/current queue; no opportunistic monitoring redesign.
+Close 441 only on the obtained evidence. Update implemented docs/runbook and queue, retaining completed historical records and unverified limits. Use TEMPLATE completion fields plus one evidence table of source failure, tool output, Cloudflare occurrence, Sentry event/source frame, host, redaction and cleanup. Then start 324 under parent 323; resume 434 only after 337 under the current queue. No opportunistic monitoring redesign.
 
