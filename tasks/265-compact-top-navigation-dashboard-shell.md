@@ -6,7 +6,7 @@
 
 **Basis:** [Dashboard UI/UX Foundation discussion](../discussions/dashboard-ui-ux-foundation.md)
 
-**Depends on:** [264 — Working-App HMR Status Bridge](264-working-app-hmr-status-bridge.md) and completed Phase-K dashboard shell work.
+**Depends on:** [preview removal](505-hosted-preview-removal-plan.md) and completed Phase-K dashboard shell work.
 
 **Successor:** [266 — Ongoing Guide and Prompt Recipes](266-dashboard-guide-and-prompt-recipes.md).
 

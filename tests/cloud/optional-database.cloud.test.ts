@@ -14,6 +14,7 @@ import { BASIC_INITIAL_SHA } from "../../apps/platform/src/projects/templates/re
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeBrowser } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
@@ -219,16 +220,11 @@ export default app;
 `,
       );
       const originalServer = await read("src/server/index.ts");
-      const page = await world.browser.newPage();
-      await world.dashboardPreview.navigate(
-        page,
-        oauth.identity(),
+      await verifyNativeBrowser(
+        client,
         project.id,
-        {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
-        },
-      );
+        `
+      await page.goto("http://127.0.0.1:5173");
       await browserExpect(
         page.getByRole("heading", {
           name: "Temperature studio",
@@ -237,11 +233,13 @@ export default app;
       ).toBeVisible({ timeout: 10_000 });
       const working = new URL(page.url()).origin;
       expect(
-        (await page.request.get(`${working}/api/acceptance`)).status(),
+        (await page.request.get(\`\${working}/api/acceptance\`)).status(),
       ).toBe(200);
       expect(
-        await (await page.request.get(`${working}/api/acceptance`)).json(),
+        await (await page.request.get(\`\${working}/api/acceptance\`)).json(),
       ).toEqual({ marker: "source-only-v1", database: false });
+`,
+      );
       report("A: source-only checkpoint and physical recovery");
       const a = await save();
       const sourceOnly = await fixture.checkpoint(project.internalId);
@@ -279,6 +277,7 @@ export default app;
       await fixture.noDatabase(project.id);
       await world.cloudflare.inspectSnapshotAbsence(project.internalId);
 
+      const page = await world.browser.newPage();
       report("G: real dashboard Settings Off");
       const dashboard = getEnvironmentConfig("development").dashboardUrl;
       const identity = oauth.identity();

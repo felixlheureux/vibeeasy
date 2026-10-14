@@ -134,7 +134,7 @@ Do not invent pending/in-progress product states solely to exercise every tone.
 
 ## Execution plan
 
-1. [248 — Warm-only dashboard preview capability](248-warm-only-dashboard-preview.md)
+1. [preview removal](505-hosted-preview-removal-plan.md)
 2. [249 — Shared semantic status system](249-semantic-status-system.md)
 
 Required order:

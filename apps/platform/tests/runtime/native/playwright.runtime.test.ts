@@ -127,9 +127,10 @@ it("executes the discovered Playwright example and reads its exact ephemeral PNG
   try {
     await stub.mkdir(PROJECT_DIR);
     const script = `import {createServer} from 'node:http';
+import {expect as browserExpect} from '/opt/vibeeasy-playwright/node_modules/playwright/test.mjs';
 const server=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<button onclick="this.textContent=\\'Clicked\\'">Act</button>')});
 await new Promise(resolve=>server.listen(5173,'127.0.0.1',resolve));
-${NATIVE_VERIFICATION_EXAMPLE}
+${NATIVE_VERIFICATION_EXAMPLE.replace("eq(e,0);", "await browserExpect(p.getByRole('button',{name:'Clicked',exact:true})).toBeVisible(); await browserExpect.poll(()=>e).toBe(0); eq(e,0);")}
 await new Promise(resolve=>server.close(resolve));`;
     const result = await command(["node", "--input-type=module", "-e", script]);
     expect(result, JSON.stringify(result)).toMatchObject({

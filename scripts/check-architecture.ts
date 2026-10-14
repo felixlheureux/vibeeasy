@@ -147,6 +147,33 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
   const panelDir = join(rootDir, "apps/control-panel");
   const panelSrc = join(panelDir, "src");
 
+  for (const retired of [
+    "apps/preview",
+    "tests/cloud/dashboard-preview.ts",
+    "tests/cloud/dashboard-preview.test.ts",
+    "tests/cloud/preview-hmr.cloud.test.ts",
+    "tests/cloud/preview-private-boundary.cloud.test.ts",
+    "tests/cloud/control-panel-preview.cloud.test.ts",
+    "tests/support/preview-host.ts",
+  ]) {
+    if (existsSync(join(rootDir, retired)))
+      errors.push(`Retired hosted-preview owner must not exist: ${retired}`);
+  }
+  for (const file of findFiles(join(rootDir, "tests/cloud"), (p) =>
+    p.endsWith(".ts"),
+  )) {
+    const content = readFileSync(file, "utf8");
+    if (
+      /\b(?:DashboardPreview|PreviewBrowser|fixturePreviewHost)\b/.test(content)
+    )
+      errors.push(
+        `Retired hosted-preview harness in ${relative(rootDir, file)}`,
+      );
+  }
+  details.enforcedRules.push(
+    "Hosted-preview fixtures and deployment unit remain removed",
+  );
+
   // Serving-plane imports cannot acquire the control-plane database/runtime path.
   for (const file of findFiles(
     join(rootDir, "apps/dispatch/src"),

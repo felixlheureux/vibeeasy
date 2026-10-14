@@ -22,7 +22,8 @@ export async function verifyNativeScript(
     timed_out: false,
     truncated: false,
   });
-  const path = String(result.stdout).trim();
+  const lines = String(result.stdout).trim().split("\n");
+  const path = lines.pop() ?? "";
   expect(path).toMatch(/^run-[a-zA-Z0-9]+\/result\.png$/);
   let primary: unknown;
   try {
@@ -71,4 +72,7 @@ export async function verifyNativeScript(
     throw cleanup;
   }
   if (primary) throw primary;
+  return lines
+    .find((line) => line.startsWith("NATIVE_RESULT:"))
+    ?.slice("NATIVE_RESULT:".length);
 }

@@ -23,6 +23,7 @@ import {
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, redactSecrets } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeBrowser } from "./native-browser.js";
 import { verifyNativeScript } from "./native-verification.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
@@ -151,7 +152,6 @@ describe("hosted immutable Basic starter", () => {
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "unknown" },
       });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(BASIC_INITIAL_SHA);
       const files = templateSource(BASIC_VERSION_ID, BASIC_SOURCE_REF).files;
@@ -195,60 +195,14 @@ describe("hosted immutable Basic starter", () => {
           .database_enabled,
       ).toBe(false);
       report("Working UI/API and real HMR");
-      const page = await world.browser.newPage();
-      await world.dashboardPreview.navigate(
-        page,
-        oauth.identity(),
-        project.id,
-        {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
-        },
-      );
-      await browserExpect(
-        page.getByRole("heading", {
-          name: "Temperature studio",
-          exact: true,
-        }),
-      ).toBeVisible();
-      await page.getByLabel("Temperature", { exact: true }).fill("100");
-      await browserExpect(
-        page.getByRole("status", { name: "Converted temperature" }),
-      ).toHaveText("212 °F");
-      const working = new URL(page.url()).origin;
-      expect(
-        await (await page.request.get(`${working}/health`)).json(),
-      ).toEqual({ status: "ok" });
-      expect(
-        await (
-          await page.request.get(
-            `${working}/api/convert?value=100&from=celsius`,
-          )
-        ).json(),
-      ).toEqual({ value: 212, unit: "fahrenheit" });
-      const browserMarker = await page.evaluate(() => {
-        const marker = crypto.randomUUID();
-        Object.assign(globalThis, { basicHmrMarker: marker });
-        return marker;
-      });
       const original = await read("src/client/App.tsx");
       const heading = `Basic saved ${runId}`;
       const edited = original.replace("Temperature studio", heading);
-      await call("workspace.edit", {
-        path: "src/client/App.tsx",
-        old_text: "Temperature studio",
-        new_text: heading,
-      });
-      await browserExpect(
-        page.getByRole("heading", { name: heading, exact: true }),
-      ).toBeVisible({ timeout: 60_000 });
-      expect(
-        await page.evaluate(
-          () =>
-            (globalThis as typeof globalThis & { basicHmrMarker?: string })
-              .basicHmrMarker,
-        ),
-      ).toBe(browserMarker);
+      await verifyNativeBrowser(
+        client,
+        project.id,
+        `import {verifyLocal} from "./tests/cloud/native/basic.ts"; await verifyLocal(page, ${JSON.stringify(runId)});`,
+      );
       report("source-only checkpoint and physical replacement");
       let verificationPath = "";
       const script = NATIVE_VERIFICATION_EXAMPLE.replace(
@@ -283,7 +237,6 @@ print('ephemeral verification excluded')`,
         expect(absent.trim()).toBe("ephemeral verification excluded");
         // Verified idle retirement covers this exact saved tree. An operator reset
         // carries sticky loss risk and cannot stand in for clean cold recovery.
-        await page.close();
         await expect
           .poll(
             async () =>
@@ -328,28 +281,12 @@ print('ephemeral verification excluded')`,
       expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
       expect(recovered).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "unknown" },
       });
-      const recoveredPage = await world.browser.newPage();
-      await world.dashboardPreview.navigate(
-        recoveredPage,
-        oauth.identity(),
+      await verifyNativeBrowser(
+        client,
         project.id,
-        {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
-        },
+        `await page.goto("http://127.0.0.1:5173"); await expect(page.getByRole("heading",{name:${JSON.stringify(heading)},exact:true})).toBeVisible(); expect(await (await page.request.get("http://127.0.0.1:5173/health")).json()).toEqual({status:"ok"});`,
       );
-      await browserExpect(
-        recoveredPage.getByRole("heading", { name: heading, exact: true }),
-      ).toBeVisible();
-      expect(
-        await (
-          await recoveredPage.request.get(
-            `${new URL(recoveredPage.url()).origin}/health`,
-          )
-        ).json(),
-      ).toEqual({ status: "ok" });
       report("Live release and no-D1 provider proof");
       const inspect = async () =>
         DeploymentResourceSchema.parse(

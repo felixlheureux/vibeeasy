@@ -34,6 +34,18 @@ describe("architecture and boundary enforcement", () => {
       rmSync(tempDir, { recursive: true, force: true });
     });
 
+    it("rejects a restored hosted viewer and its fixture harness", () => {
+      mkdirSync(join(tempDir, "apps/preview"), { recursive: true });
+      mkdirSync(join(tempDir, "tests/cloud"), { recursive: true });
+      writeFileSync(
+        join(tempDir, "tests/cloud/browser.ts"),
+        "new PreviewBrowser();",
+      );
+      expect(checkArchitecture({ rootDir: tempDir }).errors.join("\n")).toMatch(
+        /hosted-preview/,
+      );
+    });
+
     it.each([
       'import { createDb } from "@vibeeasy/db";',
       'import { getEnvironmentConfig } from "@vibeeasy/config";',

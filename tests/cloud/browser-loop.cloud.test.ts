@@ -1,7 +1,6 @@
 import { NATIVE_VERIFICATION_EXAMPLE } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { parseId } from "../../packages/contracts/src/index.js";
-import { fixturePreviewHost } from "../support/preview-host.js";
 import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
@@ -43,30 +42,7 @@ describe("real native browser product loop", () => {
       world.projectId = parseId("project", projectId);
       await prepareBasicTestApplication(client, projectId);
 
-      // Real delegated OAuth authority cannot mint, even with forged framing or
-      // the same human's Cookie mixed in. The response body stays private.
       const identity = oauth.identity();
-      for (const cookie of [undefined, identity.sessionCookie]) {
-        const denied = await fetch(
-          new URL(
-            `/v1/projects/${projectId}/workspace/preview-url`,
-            config.platformUrl,
-          ),
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${identity.accessToken}`,
-              Origin: config.platformUrl,
-              "Sec-Fetch-Site": "same-origin",
-              ...(cookie ? { Cookie: cookie } : {}),
-            },
-            redirect: "manual",
-          },
-        );
-        expect([401, 403]).toContain(denied.status);
-        expect(denied.headers.get("cache-control")).toBe("no-store");
-        await denied.body?.cancel();
-      }
       const noNavigation = (value: unknown) => {
         // This fixture authors no URLs in application text. Check the full wire
         // without printing credentials if a stale serving revision leaks one.
@@ -89,17 +65,6 @@ describe("real native browser product loop", () => {
         noNavigation(tool);
         expect(tool.outputSchema?.properties).not.toHaveProperty("url");
       }
-
-      // Navigation identity is checked only through the authorized human BFF.
-      // Never read it from machine results or print the signed capability.
-      const humanPreview = new URL(
-        await world.dashboardPreview.url(identity, projectId),
-      );
-      expect(
-        humanPreview.protocol === "https:" &&
-          humanPreview.hostname ===
-            fixturePreviewHost(projectId, "preview.vibeeasy.dev", "prj-"),
-      ).toBe(true);
 
       const legacy = await CloudMcpClient.connect(
         config.platformUrl,
@@ -138,7 +103,6 @@ describe("real native browser product loop", () => {
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "unknown" },
       });
       const restEnsure = await fetch(
         new URL(

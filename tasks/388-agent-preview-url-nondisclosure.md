@@ -2,7 +2,7 @@
 
 **Status:** Complete — local implementation scope after required size split, 2026-10-11. Complete policy and selected hosted proof accepted in Task 393 after the Task-384 lease repair and final integrated development cutover; historical failures remain below.
 **Priority:** P0 — human-only Working preview, agent-only internal browser verification.
-**Depends on:** [387 — Dashboard-only preview capability issuance](387-dashboard-only-preview-capability-issuance.md).
+**Depends on:** [preview removal](505-hosted-preview-removal-plan.md).
 **Successor:** [393 — Preview consumer migration and hosted proof](393-preview-consumer-migration-and-hosted-proof.md), then [383 — Hosted Browser Run proof](383-hosted-browser-open-positive-proof.md), then 384–386 and late Task 37. **Do not publish a partial "fixed" migration before this task's complete acceptance.**
 
 ## Task-size gate — before implementation

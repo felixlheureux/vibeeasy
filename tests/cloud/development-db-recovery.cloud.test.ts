@@ -8,6 +8,7 @@ import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeMarker } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
@@ -370,12 +371,7 @@ export default app;`,
               project_id: projectId,
             });
             expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
-            expect(ensured.preview).toMatchObject({ status: "unknown" });
-            await world.browser.open(
-              await world.dashboardPreview.url(oauth.identity(), projectId),
-              markerA,
-            );
-            await world.browser.close();
+            await verifyNativeMarker(client, projectId, markerA);
             console.info(
               "CLOUD_DEVELOPMENT_DB_RECOVERY",
               JSON.stringify({

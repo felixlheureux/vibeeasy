@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { expect as browserExpect } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import { parseProjectId } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
@@ -15,9 +14,9 @@ import { ProductionReleaseFixture } from "./providers/production-release.js";
 import { SourceControlFixture } from "./providers/source-control.js";
 
 const config = cloudTestConfig();
-const dashboard = getEnvironmentConfig("development").dashboardUrl;
+const _dashboard = getEnvironmentConfig("development").dashboardUrl;
 
-describe("hosted container verification and human preview lifecycle", () => {
+describe("hosted container verification and passive workspace lifecycle", () => {
   it("authenticates a native App session and retains protected Working notes", async () => {
     const privateValues: string[] = [];
     await CloudAcceptanceWorld.run(
@@ -70,7 +69,7 @@ describe("hosted container verification and human preview lifecycle", () => {
       { customSecrets: privateValues },
     );
   });
-  it("starts only on a human click, shares Working App/D1 with native authentication, retains HMR and refuses inactive startup", async () => {
+  it("starts only on explicit agent intent, reuses the local App/D1 role and keeps cold observation passive", async () => {
     const privateValues: string[] = [];
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
@@ -125,11 +124,6 @@ describe("hosted container verification and human preview lifecycle", () => {
           expect(prepared).toMatchObject({
             workspace: { status: "ready" },
             development_process: { status: "not_running" },
-            preview_start: { status: "available", reason: "none" },
-            preview: {
-              status: "unavailable",
-              reason: "development_process_not_running",
-            },
           });
           const git = await call("workspace.exec", {
             argv: ["git", "rev-parse", "HEAD"],
@@ -143,188 +137,27 @@ describe("hosted container verification and human preview lifecycle", () => {
             await world.postgres.developmentCheckpointCount(world.projectId),
           ).toBe(0);
 
-          const page = await world.browser.newPage();
-          await page.goto(dashboard);
-          await page.getByLabel("Email", { exact: true }).fill(identity.email);
-          await page
-            .getByLabel("Password", { exact: true })
-            .fill(identity.password);
-          const login = page.waitForResponse(
-            (r) => new URL(r.url()).pathname === "/api/sign-in",
-          );
-          await page
-            .getByRole("button", { name: "Login", exact: true })
-            .click();
-          expect((await login).status()).toBe(204);
-          await browserExpect(
-            page.getByRole("heading", { name: "Projects", exact: true }),
-          ).toBeVisible();
-          let starts = 0,
-            navigation = 0,
-            ensures = 0;
-          page.on("request", (r) => {
-            const path = new URL(r.url()).pathname;
-            if (path === `/api/projects/${projectId}/workspace/preview-start`)
-              starts++;
-            if (path === `/api/projects/${projectId}/workspace/preview-url`)
-              navigation++;
-            if (path.endsWith("/workspace/ensure")) ensures++;
-          });
-          await page
-            .getByRole("link", { name: created.name, exact: true })
-            .click();
-          const button = page.getByRole("button", {
-            name: "Start preview",
-            exact: true,
-          });
-          const iframe = page.locator('iframe[title="Working app"]');
-          await browserExpect(button).toBeEnabled();
-          await browserExpect(
-            page.getByText("Available", { exact: true }),
-          ).toBeVisible();
-          await page
-            .getByRole("button", {
-              name: "Refresh working app status",
-              exact: true,
-            })
-            .click();
-          await browserExpect(button).toBeEnabled();
-          expect({ starts, navigation, ensures }).toEqual({
-            starts: 0,
-            navigation: 0,
-            ensures: 0,
-          });
-          await browserExpect(iframe).toHaveCount(0);
+          // Status observations stay passive; only explicit agent startup creates a role.
           expect(await call("workspace.processes")).toEqual({ processes: [] });
-
-          const starting = page.waitForResponse(
-            (r) =>
-              new URL(r.url()).pathname ===
-              `/api/projects/${projectId}/workspace/preview-start`,
-          );
-          await button.click();
-          const response = await starting;
-          expect(response.status()).toBe(200);
-          expect(response.headers()["cache-control"]).toBe("no-store");
-          await browserExpect(iframe).toHaveAttribute(
-            "sandbox",
-            "allow-scripts allow-same-origin allow-forms",
-          );
-          await browserExpect(iframe).toHaveAttribute(
-            "referrerpolicy",
-            "no-referrer",
-          );
-          const app = page.frameLocator('iframe[title="Working app"]');
-          await browserExpect(
-            app.getByRole("heading", { name: "Sign in", exact: true }),
-          ).toBeVisible({ timeout: 60_000 });
+          await call("workspace.ensure", { start_development_process: true });
           const processes = await call("workspace.processes");
           expect((processes.processes as unknown[]).length).toBe(1);
-
-          // Disposable App credentials only: no dashboard/OAuth/preview credentials in native argv.
-          // Ordinary local signup and independent preview sign-in prove one actual Working D1/key.
           const user = {
             email: `${world.runId}@fixture.invalid`,
             password: randomBytes(24).toString("base64url"),
           };
           privateValues.push(user.password);
-          const note = `Native Working ${world.runId}`;
-          const script = nativeAppAuthScript(user, note);
-          await verifyNativeScript(client, projectId, script);
-          expect(await call("workspace.processes")).toEqual(processes);
-          await app.getByLabel("Email", { exact: true }).fill(user.email);
-          await app.getByLabel("Password", { exact: true }).fill(user.password);
-          await app
-            .getByRole("button", { name: "Sign in", exact: true })
-            .click();
-          await browserExpect(
-            app.getByText(note, { exact: true }),
-          ).toBeVisible();
-          const handle = await iframe.elementHandle();
-          const frame = await handle?.contentFrame();
-          if (!frame) throw new Error("PRODUCT: private Working frame missing");
-          const origin = new URL(frame.url()).origin;
-          const cookies = await page.context().cookies(origin);
-          expect(
-            cookies.some(
-              (c) =>
-                c.name === "__Secure-vibeeasy-app.session_token" &&
-                c.secure &&
-                c.httpOnly &&
-                c.domain === new URL(origin).hostname,
-            ),
-          ).toBe(true);
-          expect(cookies.some((c) => c.name.includes("better-auth"))).toBe(
-            false,
+          await verifyNativeScript(
+            client,
+            projectId,
+            nativeAppAuthScript(user, `Native Working ${world.runId}`),
           );
-          await frame.evaluate(() => {
-            (
-              globalThis as typeof globalThis & { task434Document?: boolean }
-            ).task434Document = true;
-          });
-          await call("workspace.edit", {
-            path: "src/client/features/notes/notes.tsx",
-            old_text: ">Notes</h2>",
-            new_text: ">Native verified Notes</h2>",
-          });
-          await browserExpect(
-            app.getByRole("heading", {
-              name: "Native verified Notes",
-              exact: true,
-            }),
-          ).toBeVisible({ timeout: 60_000 });
-          await page
-            .getByRole("button", {
-              name: "Refresh working app status",
-              exact: true,
-            })
-            .click();
-          expect(
-            await frame.evaluate(
-              () =>
-                (
-                  globalThis as typeof globalThis & {
-                    task434Document?: boolean;
-                  }
-                ).task434Document,
-            ),
-          ).toBe(true);
-          expect(
-            await iframe.evaluate(
-              (node, previous) => node === previous,
-              handle,
-            ),
-          ).toBe(true);
-          expect({ starts, navigation, ensures }).toEqual({
-            starts: 1,
-            navigation: 0,
-            ensures: 0,
-          });
-
-          // Re-enter after explicit agent startup: the human still clicks and reuses the role.
-          await page.reload();
-          await browserExpect(button).toBeEnabled();
-          await browserExpect(iframe).toHaveCount(0);
           await call("workspace.ensure", { start_development_process: true });
           expect(await call("workspace.processes")).toEqual(processes);
-          const reused = page.waitForResponse(
-            (r) =>
-              new URL(r.url()).pathname ===
-              `/api/projects/${projectId}/workspace/preview-start`,
+          const before = await world.cloudflare.inspectDiagnostics(
+            world.projectId,
           );
-          await button.click();
-          expect((await reused).status()).toBe(200);
-          await browserExpect(
-            app.getByText(note, { exact: true }),
-          ).toBeVisible();
-          expect(await call("workspace.processes")).toEqual(processes);
-
-          // One owned inactive-before-click case; no injected outage or destructive repetition.
-          await page.reload();
-          await browserExpect(button).toBeEnabled();
-          const active = await world.cloudflare.sourceControl("inspect");
-          expect(active.compute.status).toBe("available");
-          expect(active.generation).toMatch(/^[a-f0-9-]{36}$/);
+          expect(before.error).toBeUndefined();
           await world.cloudflare.destroyPhysicalState(world.projectId);
           const inactive = await world.cloudflare.sourceControl("inspect");
           expect(inactive.compute.status).toBe("cold");
@@ -332,32 +165,8 @@ describe("hosted container verification and human preview lifecycle", () => {
           expect(inactive.destruction).toMatchObject({
             purpose: "owned_test_reset",
           });
-          const before = await world.cloudflare.inspectDiagnostics(
-            world.projectId,
-          );
-          expect(before.error).toBeUndefined();
-          const stale = await page.request.post(
-            `${dashboard}/api/projects/${projectId}/workspace/preview-start`,
-            {
-              headers: { Origin: dashboard, "Sec-Fetch-Site": "same-origin" },
-              data: {},
-            },
-          );
-          expect(stale.status()).toBe(503);
-          expect(stale.headers()["cache-control"]).toBe("no-store");
-          await page
-            .getByRole("button", {
-              name: "Refresh working app status",
-              exact: true,
-            })
-            .click();
-          await browserExpect(button).toHaveCount(0);
-          await browserExpect(iframe).toHaveCount(0);
-          const staleHttp = await page.request.get(origin);
-          expect(staleHttp.status()).toBe(503);
           expect(await call("workspace.status")).toMatchObject({
             workspace: { status: "cold" },
-            preview_start: { status: "unavailable" },
           });
           const after = await world.cloudflare.inspectDiagnostics(
             world.projectId,

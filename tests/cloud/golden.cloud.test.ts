@@ -4,6 +4,7 @@ import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeBrowser, verifyNativeMarker } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import type { RuntimeIdentity } from "./providers/cloudflare.js";
@@ -112,29 +113,15 @@ describe("real-cloud golden development loop", () => {
         workspace: { status: "ready" },
       });
       expect(Object.hasOwn(ensured2 ?? {}, "preview_url")).toBe(false);
-      expect(ensured1.preview).toMatchObject({ status: "unknown" });
-      expect(ensured2.preview).toMatchObject({ status: "unknown" });
-      const previewUrl = await world.dashboardPreview.url(
-        oauth.identity(),
-        projectId,
-      );
-
       const initial = await client.callTool("workspace.read", {
         project_id: projectId,
         path: "src/App.tsx",
       });
       const initialSource = stringField(initial, "content");
       expect(initialSource).toContain("VIBEEASY_E2E_INITIAL");
-      let page = await world.browser.open(previewUrl, "VIBEEASY_E2E_INITIAL");
+      await verifyNativeMarker(client, projectId, "VIBEEASY_E2E_INITIAL");
 
       const probeRuntimeIdentity = async (): Promise<RuntimeIdentity> => {
-        // Exercise the live preview; a rendered page alone is not evidence
-        // that subsequent requests still reach compute.
-        const response = await page.request.get(page.url(), {
-          timeout: 10_000,
-        });
-        expect(response.status()).toBe(200);
-
         const bootResult = await client.callTool("workspace.exec", {
           project_id: projectId,
           argv: ["cat", "/proc/sys/kernel/random/boot_id"],
@@ -217,13 +204,29 @@ describe("real-cloud golden development loop", () => {
         "VIBEEASY_E2E_INITIAL",
         baselineMarker,
       );
-      await world.browser.assertHmr(
-        page,
+      await verifyNativeBrowser(
         client,
         projectId,
-        baselineSource,
-        baselineMarker,
+        `
+await page.goto('http://127.0.0.1:5173');
+await expect(page.locator('#e2e-marker')).toBeVisible();
+await page.evaluate(() => Object.assign(globalThis, {hmrSentinel: 'retained'}));
+const url=page.url();
+await writeFile('/workspace/project/src/App.tsx', ${JSON.stringify(baselineSource)});
+await expect(page.locator('#e2e-marker')).toHaveText(${JSON.stringify(baselineMarker)}, {timeout:60000});
+expect(page.url()).toBe(url);
+expect(await page.evaluate(() => globalThis.hmrSentinel)).toBe('retained');
+`,
       );
+      expect(
+        stringField(
+          await client.callTool("workspace.read", {
+            project_id: projectId,
+            path: "src/App.tsx",
+          }),
+          "content",
+        ),
+      ).toBe(baselineSource);
 
       const execution = await client.callTool("workspace.exec", {
         project_id: projectId,
@@ -277,14 +280,10 @@ describe("real-cloud golden development loop", () => {
       });
       expect(providerFieldNames(recovered)).toEqual([]);
       expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
-      expect(recovered.preview).toMatchObject({ status: "unknown" });
       expect(recovered).toMatchObject({
         workspace: { status: "ready" },
       });
-      page = await world.browser.open(
-        await world.dashboardPreview.url(oauth.identity(), projectId),
-        baselineMarker,
-      );
+      await verifyNativeMarker(client, projectId, baselineMarker);
 
       const runtimeB = await probeRuntimeIdentity();
       await world.cloudflare.observeProviderTelemetry(
@@ -302,13 +301,29 @@ describe("real-cloud golden development loop", () => {
 
       const dirtyMarker = `VIBEEASY_E2E_EPHEMERAL_${crypto.randomUUID()}`;
       const dirtySource = baselineSource.replace(baselineMarker, dirtyMarker);
-      await world.browser.assertHmr(
-        page,
+      await verifyNativeBrowser(
         client,
         projectId,
-        dirtySource,
-        dirtyMarker,
+        `
+await page.goto('http://127.0.0.1:5173');
+await expect(page.locator('#e2e-marker')).toBeVisible();
+await page.evaluate(() => Object.assign(globalThis, {hmrSentinel: 'retained'}));
+const url=page.url();
+await writeFile('/workspace/project/src/App.tsx', ${JSON.stringify(dirtySource)});
+await expect(page.locator('#e2e-marker')).toHaveText(${JSON.stringify(dirtyMarker)}, {timeout:60000});
+expect(page.url()).toBe(url);
+expect(await page.evaluate(() => globalThis.hmrSentinel)).toBe('retained');
+`,
       );
+      expect(
+        stringField(
+          await client.callTool("workspace.read", {
+            project_id: projectId,
+            path: "src/App.tsx",
+          }),
+          "content",
+        ),
+      ).toBe(dirtySource);
       const sentinelB = crypto.randomUUID();
       await writeSentinel(sentinelB);
 
@@ -325,14 +340,10 @@ describe("real-cloud golden development loop", () => {
       });
       expect(providerFieldNames(restored)).toEqual([]);
       expect(Object.hasOwn(restored ?? {}, "preview_url")).toBe(false);
-      expect(restored.preview).toMatchObject({ status: "unknown" });
       expect(restored).toMatchObject({
         workspace: { status: "ready" },
       });
-      page = await world.browser.open(
-        await world.dashboardPreview.url(oauth.identity(), projectId),
-        baselineMarker,
-      );
+      await verifyNativeMarker(client, projectId, baselineMarker);
 
       const runtimeC = await probeRuntimeIdentity();
       await world.cloudflare.observeProviderTelemetry(

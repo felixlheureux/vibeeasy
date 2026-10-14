@@ -6,7 +6,7 @@
 
 **Depends on:** completed MCP usability Task 178, preview Tasks 247–248, production observation Tasks 96/98, and current deployed development topology.
 
-**Successor:** [270 — Dedicated Preview Namespace, TLS, and Hostname Cutover](270-dedicated-preview-namespace-tls-cutover.md).
+**Successor:** [preview removal](505-hosted-preview-removal-plan.md).
 
 ## Task-size gate — must pass before implementation
 

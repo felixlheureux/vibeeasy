@@ -1,7 +1,7 @@
 # Task 338 — Cloud E2E Performance Without Coverage Loss
 
 **Type:** Parent plan, not executable. **Status:** Queued after [434](434-container-browser-hosted-acceptance.md). **Priority:** P0 within its workstream.
-**Order:** 339 → 341 → 342 → 343 → 344 → 345. [340](340-cloud-preview-readiness-without-networkidle.md) is canceled by [505](505-hosted-preview-removal-plan.md). [README.md](README.md) owns admission. Local 324–337 and cloud acceptance remain separate.
+**Order:** 339 → 341 → 342 → 343 → 344 → 345. [preview removal](505-hosted-preview-removal-plan.md) is canceled by [505](505-hosted-preview-removal-plan.md). [README.md](README.md) owns admission. Local 324–337 and cloud acceptance remain separate.
 **Scope update — 2026-10-14:** 506–513 remove hosted preview before this track. Use the actual post-434 suite and 512's assertion-removal/migration ledger; never restore a removed helper to satisfy historical case counts.
 
 ## Outcome and boundaries

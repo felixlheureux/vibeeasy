@@ -2,7 +2,7 @@
 
 **Status:** Complete — 2026-10-11. Integrated matching development cutover, four selected hosted journeys, fresh deterministic acceptance and owned cleanup passed. Earlier failed evidence remains below.
 **Priority:** P0 — complete the human-only Working policy before browser reliability work.
-**Depends on:** [387](387-dashboard-only-preview-capability-issuance.md) and [388](388-agent-preview-url-nondisclosure.md).
+**Depends on:** [preview removal](505-hosted-preview-removal-plan.md) and [388](388-agent-preview-url-nondisclosure.md).
 **Historical queue direction — 2026-10-11:** Human instruction prioritized the hosted browser reliability/source-recovery section (383 → 384 → 385 → 386), then resumed this task. That sequence and integrated closure are complete; failed evidence remains preserved.
 
 **Next executable:** [389](389-checkpoint-archive-stream-endpoint.md). The original successor sequence 383–386 is complete; its historical evidence remains preserved.

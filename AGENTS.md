@@ -21,11 +21,11 @@ Do not create a second architectural pattern because it feels shorter locally. I
 Read [`docs/project-vocabulary.md`](docs/project-vocabulary.md) before changing Project-owned behavior.
 
 ```text
-Project = the VibeEasy-owned resource a human creates in the dashboard and humans/agents select, edit, preview, deploy, and manage.
+Project = the VibeEasy-owned resource a human creates in the dashboard and humans/agents select, edit, test, deploy, and manage.
 Application / app = executable/generated software produced or run by a Project.
 ```
 
-Use **Project** for identity, ownership, lifecycle, authorization, persistence, coordination, source ownership, preview ownership, development state, deployments, and provider resources owned by VibeEasy.
+Use **Project** for identity, ownership, lifecycle, authorization, persistence, coordination, source ownership, local verification ownership, development state, deployments, and provider resources owned by VibeEasy.
 
 Use **application/app** only when it genuinely means executable/generated software or an upstream/framework term.
 
@@ -41,7 +41,7 @@ PROJECT_COORDINATOR Durable Object binding
 projects.* public tools
 /projects REST project resources
 projects.active_deployment_id
-per-Project preview/browser/runtime ownership
+per-Project local verification/runtime ownership
 Project-owned D1/R2/deployment/provider state
 ```
 
@@ -121,7 +121,7 @@ Agent / LLM
 VibeEasy Platform
   ├── Project source
   ├── Project development workspace
-  ├── preview/generated application
+  ├── local generated application
   ├── durable checkpoint
   ├── deployment
   └── production application
@@ -137,7 +137,7 @@ run commands
 install dependencies
 run tests
 observe processes/logs
-preview the generated application
+verify the generated application locally
 checkpoint durable source
 deploy an exact tested revision
 verify production
@@ -314,7 +314,7 @@ argv = pnpm dev --host 0.0.0.0 --port 5173
 port = 5173
 ```
 
-The generated application's framework owns HMR. VibeEasy edits source, runs commands, manages process lifecycle, proxies preview traffic, and observes runtime state.
+The generated application's framework owns HMR. VibeEasy edits source, runs commands, manages process lifecycle and observes runtime state. Agents may use finite local Playwright/Chromium scripts through workspace.exec and inspect images through workspace.read_image. Humans review confirmed Live releases; no hosted development preview or navigation capability exists.
 
 Readiness means the actual configured port/application is ready—not merely that process creation returned.
 
@@ -472,7 +472,7 @@ Provider/runtime types and identifiers must not leak into ordinary public DTOs.
 
 ---
 
-# 13. Authentication, authorization, and preview trust
+# 13. Authentication, authorization, and application trust
 
 Better Auth is the platform auth system. Do not add a parallel auth mechanism.
 
@@ -490,9 +490,7 @@ MCP scopes are transport/delegation authorization and do not replace Project own
 
 The Auth Worker owns OAuth/session identity. The Platform Worker is a resource server and uses the established JWKS/session boundary. Do not leak `BETTER_AUTH_SECRET` into `apps/platform`.
 
-Preview/generated-application code is untrusted. Platform auth cookies, OAuth credentials, provider credentials, internal control headers, and reserved preview-control cookies must never be forwarded into generated application requests.
-
-Preview authorization is Project-scoped. Host identity and signed preview authorization must agree. Generated applications must not be able to overwrite reserved VibeEasy control cookies.
+Generated application code is untrusted. Platform auth cookies, OAuth credentials, provider credentials and internal control headers must never enter generated application browser scripts or requests. Local application accounts sign in independently. DOM, screenshots and logs never establish platform authorization. Hosted preview ingress, signed navigation and reserved preview-control cookies are removed; do not recreate a proxy or compatibility reader.
 
 Do not turn arbitrary URL fetching/client metadata into SSRF by performing a DNS pre-check followed by an unpinned `fetch`. Preserve the established fail-closed security model unless current provider capabilities prove a safe implementation.
 
@@ -508,7 +506,6 @@ Good examples:
 WorkspaceRuntime
 ProjectCoordinator capability
 WorkspaceSourceRuntime
-PreviewUrlIssuer
 BrowserRuntime
 ProductionPublisher
 DeploymentBuilder
@@ -606,7 +603,6 @@ High-level structure:
 apps/
 ├── auth/          # identity/session/OAuth authorization server
 ├── platform/      # modular control plane/resource server
-├── preview/       # preview ingress application
 └── dispatch/      # production application router
 
 packages/
@@ -687,7 +683,7 @@ selected immutable template/source backup exists
 ensure real Project Sandbox workspace
 hydrate /workspace/project from internal source
 start generated application
-load preview
+verify local rendering/interaction through finite exec and image reading
 edit Project source
 observe HMR/application result
 checkpoint

@@ -277,11 +277,11 @@ For a focused Settings retirement review, run
 `node --import tsx tests/local/project-accounts-ui.ts` against the local dashboard.
 It uses synthetic read fixtures and real Worker rejection of retired App-account
 URLs; the connected `test:dashboard:local` smoke retains human Account/Security,
-Database mutations and preview navigation. Dashboard Project-user administration
+Database mutations and passive workspace observation. Dashboard Project-user administration
 is removed. Newly published App-owned registration and legacy-source limitations
 are described in [frontend architecture](control-panel-frontend.md#application-accounts).
 
-The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; preview hosts do not receive it.
+The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; generated applications do not receive it.
 
 Worker binding/runtime types are generated from the current Wrangler configuration and committed as the corresponding `worker-configuration.d.ts`.
 
@@ -383,7 +383,7 @@ The monorepo `apps/` directories contain deployable applications; Project remain
 
 Agent verification uses native Playwright through exec and bounded image reading.
 The five MCP tools, REST browser endpoints, provider implementation, observer and
-quota binding are removed. Human dashboard preview is independent and retained.
+quota binding are removed. Hosted development preview is removed; humans review confirmed Live releases.
 Applied v1–v9 migrations remain unchanged; v10 deletes only BrowserQuotaLedger.
 That deletion permanently removes its SQLite accounting and must follow the
 [development drain procedure](../tasks/433-browser-run-retirement.md#development-drain-and-rollout-prerequisite).
@@ -393,10 +393,11 @@ namespace deletion. ProjectCoordinator leaves historical browser-session evidenc
 untouched; no source, lease, generation or recovery state is reset.
 
 The cloud native loop/readiness selectors retain local interaction/HMR, failure,
-recovery and PNG assertions. Dashboard iframe, OAuth, private-preview, external HMR,
-Working/Live authentication and source/D1/release suites keep their separate host
-Playwright drivers. Old observer/provider/quota unit suites are retired with their
-implementation; source/semantic/coordinator and human preview regressions remain.
+recovery and PNG assertions. Dashboard/OAuth and confirmed Live use runner-owned
+Playwright; local applications use image-owned Chromium through finite workspace.exec.
+These browsers never share processes, profiles or credentials. Source/D1/release
+journeys retain their physical recovery repetitions and exact receipt cleanup.
+The assertion ownership ledger lives in Task 512; Task 513 owns coherent hosted acceptance.
 
 The canonical development service origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev` and `dash.vibeeasy.dev`. Live uses `prj-<Project payload>.apps.vibeeasy.dev`; local application verification uses container-local execution. Hosted preview coordinates, secret requirements and deployment targets are removed. OpenTofu preserves exact service Custom Domains and Live DNS/Dispatch/TLS ownership. Task 513 executes the [staged retirement plan](../tasks/511-preview-configuration-and-infrastructure-removal.md#development-retirement-plan-for-513); these local declarations do not claim cloud deletion. Provider IDs come from Doppler `platform/dev_ops`.
 
@@ -437,7 +438,7 @@ immutable selected template/source backup
 real Project Sandbox workspace
 hydrate /workspace/project
 start generated application
-load preview
+verify local rendering/interaction
 edit source
 verify behavior/HMR
 checkpoint
@@ -683,11 +684,11 @@ The deterministic suite starts native containers with `enableInternet:false`, ve
 
 The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 
-The native fixture includes complete supported-application/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and lease recycle proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
+The native fixture includes complete supported-application/D1 restore, semantic generation, native file/command bounds, local authentication/HMR and lease recycle proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
-Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Active preview sockets/requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires a verified source+D1 pair and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
+Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires a verified source+D1 pair and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
 
 Deployment orchestration adds a migration that requires checkpoint-backed deployments
 and removes the unused deployment SHA column. A retained source-only legacy row causes
@@ -812,14 +813,12 @@ only; production uses the normal same-origin compiled Worker and unchanged CSP.
 
 ### Generated App local browser authentication
 
-App's Vite-serve-only capability admits exactly `http://127.0.0.1:5173` for native
-browser scripts without replacing the managed `VIBEEASY_APP_ORIGIN` (the human
-Working preview). Local and preview clients use one running Working app/D1/key,
-with independent ordinary sign-ins and host-only cookies. No environment override,
-TLS proxy, CSRF bypass or credential copying is needed. Live has no local capability.
-The [application standard](app-standard.md#exact-local-development-authentication)
-owns request admission and existing-source adaptation limits. New image tooling
-does not upgrade old Project source during ensure, recovery or rollout.
+App's development capability admits exactly `http://127.0.0.1:5173` for finite
+native browser scripts. Local accounts use ordinary sign-in and host-only cookies;
+no dashboard/OAuth credential copying, TLS proxy or CSRF bypass is needed. Live has
+no local capability. The [application standard](app-standard.md#exact-local-development-authentication)
+owns admission and existing-source adaptation limits. Image tooling never upgrades
+old Project source during ensure, recovery or rollout.
 
 Run the explicit Docker-backed proof from the repository root:
 
@@ -829,15 +828,17 @@ corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.sandbo
 
 It uses the prepared development image and one disposable fixture, with actual
 Chromium, local workerd/D1 and exact owned cleanup; no hosted credentials or customer
-Project. External dashboard preview acceptance remains separate.
+Project. Confirmed Live and named-host image acceptance remain separate.
 
 ## Current MCP UI verification
 
 Agent UI checks use ordinary Playwright in the development workspace through
 `workspace.exec`; its discovery description supplies the canonical executable
 example and image-reading sequence. The five former browser MCP tools are retired;
-refresh cached discovery after rollout. See [agent verification semantics](agent-interface.md#17-project-previewbrowser-semantics).
+refresh cached discovery after rollout. See [agent verification semantics](agent-interface.md#17-project-local-verification-semantics).
 Ordinary `workspace.ensure` prepares source/dependencies without launching the app.
 Use `start_development_process: true` for intentional managed local app startup;
-source reads need no ensure preflight. Human dashboard
-Working preview/HMR remains separate, Remote REST/provider acquisition is retired;434 owns matching hosted acceptance.
+source reads need no ensure preflight. Working is a workspace summary; humans review
+confirmed releases in Live. Local verification is optional and does not block saving.
+Remote REST/provider acquisition is retired; 434 owns matching native/host evidence
+and 513 owns coherent preview removal acceptance.

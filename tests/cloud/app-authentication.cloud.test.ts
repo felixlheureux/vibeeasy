@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { setTimeout as waitForRetryAfter } from "node:timers/promises";
-import { type Page, expect as playwrightExpect } from "@playwright/test";
+import { expect as playwrightExpect } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
   DeploymentResourceSchema,
@@ -16,9 +15,21 @@ import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
 } from "../../apps/platform/src/projects/templates/registry.js";
+import {
+  cookieProof,
+  login,
+  logout,
+  note,
+  openSignup,
+  privacy,
+  rejectedLogin,
+  sessionProof,
+  signup,
+} from "./app-auth-browser.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeBrowser } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
@@ -38,215 +49,6 @@ type Credential = { email: string; password: string };
 function credential(email: string): Credential {
   return { email, password: randomBytes(24).toString("base64url") };
 }
-async function signup(page: Page, input: Credential) {
-  await page.getByRole("link", { name: "Create account", exact: true }).click();
-  await browserExpect(
-    page.getByRole("heading", { name: "Create account", exact: true }),
-  ).toBeVisible();
-  await page.getByLabel("Name", { exact: true }).fill("Ordinary user");
-  await page.getByLabel("Email", { exact: true }).fill(input.email);
-  await page.getByLabel("Password", { exact: true }).fill(input.password);
-  await page
-    .getByLabel("Confirm password", { exact: true })
-    .fill(input.password);
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/auth/sign-up/email" &&
-        response.request().method() === "POST",
-      { timeout: browserTimeoutMs },
-    ),
-    page.getByRole("button", { name: "Create account", exact: true }).click(),
-  ]);
-  expect(response.status()).toBe(200);
-  // Compare booleans only: failed assertions must never render a token/body.
-  const body = await response.json();
-  expect(
-    Boolean(
-      body.user &&
-        body.user.emailVerified === false &&
-        !("role" in body.user) &&
-        !("project_id" in body.user) &&
-        !("bootstrapClaim" in body.user),
-    ),
-  ).toBe(true);
-  await browserExpect(
-    page.getByRole("heading", { name: "Notes", exact: true }),
-  ).toBeVisible();
-  return sessionProof(page, input);
-}
-async function sessionProof(page: Page, input: Credential) {
-  const result = await page.evaluate(async (email) => {
-    const response = await fetch("/api/auth/get-session");
-    const body = await response.json();
-    return {
-      status: response.status,
-      matches: body?.user?.email === email,
-      ordinary:
-        body?.user?.emailVerified === false && !("role" in (body?.user ?? {})),
-      id: body?.user?.id,
-    };
-  }, input.email);
-  expect(result.status).toBe(200);
-  expect(
-    result.matches && result.ordinary && typeof result.id === "string",
-  ).toBe(true);
-  return result.id as string;
-}
-async function openSignup(page: Page) {
-  await browserExpect(
-    page.getByRole("heading", { name: "Sign in", exact: true }),
-  ).toBeVisible();
-  await browserExpect(
-    page.getByRole("link", { name: "Create account", exact: true }),
-  ).toBeVisible();
-  const statuses = await page.evaluate(async () => {
-    const health = await fetch("/health");
-    const notes = await fetch("/api/notes");
-    return {
-      health: health.status,
-      healthy: JSON.stringify(await health.json()) === '{"status":"ok"}',
-      notes: notes.status,
-    };
-  });
-  expect(statuses).toEqual({ health: 200, healthy: true, notes: 401 });
-}
-// A 429 is a known pre-auth rejection, never an uncertain credential mutation.
-// Simulate one explicit user resubmission after the provider-declared backoff.
-async function submitSignIn(page: Page, keyboard: boolean) {
-  const submit = async () => {
-    const [response] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          new URL(response.url()).origin === new URL(page.url()).origin &&
-          new URL(response.url()).pathname === "/api/auth/sign-in/email" &&
-          response.request().method() === "POST",
-        { timeout: browserTimeoutMs },
-      ),
-      keyboard
-        ? page.getByLabel("Password", { exact: true }).press("Enter")
-        : page.getByRole("button", { name: "Sign in", exact: true }).click(),
-    ]);
-    return response;
-  };
-  let response = await submit();
-  if (response.status() === 429) {
-    const retryAfter = Number(response.headers()["x-retry-after"]);
-    // Pinned Better Auth's sign-in rule is three requests per ten seconds.
-    expect(
-      Number.isSafeInteger(retryAfter) && retryAfter > 0 && retryAfter <= 10,
-    ).toBe(true);
-    await browserExpect(page.getByRole("alert")).toHaveText(
-      "Too many attempts. Try again later.",
-    );
-    console.info(
-      "APP_AUTH_RATE_LIMIT",
-      JSON.stringify({ status: 429, retryAfter }),
-    );
-    // This is protocol backoff from an observed response, not a readiness sleep.
-    await waitForRetryAfter(retryAfter * 1000);
-    response = await submit();
-  }
-  return response.status();
-}
-async function login(page: Page, input: Credential) {
-  await browserExpect(
-    page.getByRole("heading", { name: "Sign in", exact: true }),
-  ).toBeVisible();
-  await page.getByLabel("Email", { exact: true }).fill(input.email);
-  await page.getByLabel("Password", { exact: true }).fill(input.password);
-  expect(await submitSignIn(page, true)).toBe(200);
-  await browserExpect(
-    page.getByRole("heading", { name: "Notes", exact: true }),
-  ).toBeVisible();
-}
-async function rejectedLogin(page: Page, input: Credential) {
-  await page.getByLabel("Email", { exact: true }).fill(input.email);
-  await page.getByLabel("Password", { exact: true }).fill(input.password);
-  expect(await submitSignIn(page, false)).toBe(401);
-  await browserExpect(page.getByRole("alert")).toHaveText(
-    "Email or password is incorrect.",
-  );
-}
-async function logout(page: Page) {
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await browserExpect(
-    page.getByRole("heading", { name: "Sign in", exact: true }),
-  ).toBeVisible();
-}
-async function note(page: Page, text: string) {
-  await page.getByLabel("What’s on your mind?").fill(text);
-  await page.getByRole("button", { name: "Add note", exact: true }).click();
-  await browserExpect(
-    page.getByRole("listitem").filter({ hasText: text }),
-  ).toBeVisible();
-}
-async function privacy(page: Page, secrets: string[]) {
-  expect(
-    await page.evaluate((values) => {
-      const storage = JSON.stringify({ ...localStorage, ...sessionStorage });
-      return values.every((value) => !storage.includes(value));
-    }, secrets),
-  ).toBe(true);
-}
-async function cookieProof(page: Page) {
-  const cookies = await page.context().cookies(page.url());
-  const session = cookies.find(
-    (cookie) => cookie.name === "__Secure-vibeeasy-app.session_token",
-  );
-  expect(
-    Boolean(
-      session?.httpOnly &&
-        session.secure &&
-        session.sameSite === "Lax" &&
-        session.domain === new URL(page.url()).hostname,
-    ),
-  ).toBe(true);
-  expect(
-    await page.evaluate(() => !document.cookie.includes("session_token")),
-  ).toBe(true);
-}
-async function closed(page: Page) {
-  await browserExpect(
-    page.getByRole("heading", { name: "Sign in", exact: true }),
-  ).toBeVisible();
-  await browserExpect(
-    page.getByRole("link", { name: "Create account", exact: true }),
-  ).toHaveCount(0);
-  const statuses = await page.evaluate(async () => {
-    const health = await fetch("/health");
-    const notes = await fetch("/api/notes");
-    const signup = await fetch("/api/auth/sign-up/email", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: "Closed",
-        email: "closed@example.invalid",
-        password: "closed-signup-fixture-password",
-      }),
-    });
-    const internal = await fetch("/api/internal/accounts/first-user", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    return {
-      health: health.status,
-      healthy: JSON.stringify(await health.json()) === '{"status":"ok"}',
-      notes: notes.status,
-      signup: signup.status,
-      internal: internal.status,
-    };
-  });
-  expect(statuses).toMatchObject({
-    health: 200,
-    healthy: true,
-    notes: 401,
-    signup: 400,
-  });
-  expect(statuses.internal >= 400).toBe(true);
-}
-
 // Each selectable test creates its own human, Project and App users. The full
 // lifecycle remains an explicit unfiltered test, never an environment shortcut.
 let unresolvedOwnership = false;
@@ -403,19 +205,22 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       typeof git.stdout === "string" && git.stdout.trim() === APP_INITIAL_SHA,
     ).toBe(true);
     expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
-    expect(ensured.preview).toMatchObject({ status: "unknown" });
-    const working = await world.browser.newPage();
-    report("fresh Working browser navigation");
-    await world.dashboardPreview.navigate(
-      working,
-      oauth.identity(),
-      project.id,
-      {
-        waitUntil: "domcontentloaded",
-        timeout: 60_000,
-      },
-    );
-    report("fresh Working ordinary signup and public health assertions");
+    const workingCredential = credential(`working-${runId}@example.invalid`);
+    secrets.push(workingCredential.password);
+    const workingNote = `Working owned note ${runId}`;
+    const nativeArgs = () =>
+      `const workingCredential=${JSON.stringify(workingCredential)}; const workingNote=${JSON.stringify(workingNote)};`;
+    const native = (body: string) =>
+      verifyNativeBrowser(
+        client,
+        project.id,
+        'import {signup,sessionProof,openSignup,login,logout,note,privacy,cookieProof,closed} from "./tests/cloud/app-auth-browser.ts"; ' +
+          nativeArgs() +
+          body,
+        secrets,
+      );
+    const initialNative =
+      await native(`const working=page; await working.goto("http://127.0.0.1:5173");
     await openSignup(working);
     const workingOrigin = new URL(working.url()).origin;
     for (const width of [1280, 375, 320]) {
@@ -426,13 +231,12 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
         ),
       ).toBe(true);
     }
-    const workingCredential = credential(`working-${runId}@example.invalid`);
-    secrets.push(workingCredential.password);
+
     const workingUserId = await signup(working, workingCredential);
     await cookieProof(working);
     await logout(working);
     const forged = await working.request.post(
-      `${workingOrigin}/api/auth/sign-in/email`,
+      \`\${workingOrigin}/api/auth/sign-in/email\`,
       {
         headers: { Origin: "https://untrusted.example.invalid" },
         data: {
@@ -444,15 +248,20 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
     expect(forged.status()).toBe(403);
     await forged.dispose();
     await working.goto(
-      `${workingOrigin}/login?redirect=https%3A%2F%2Funtrusted.example.invalid`,
+      \`\${workingOrigin}/login?redirect=https%3A%2F%2Funtrusted.example.invalid\`,
       { waitUntil: "domcontentloaded" },
     );
     await login(working, workingCredential);
     expect(new URL(working.url()).origin).toBe(workingOrigin);
     expect(await sessionProof(working, workingCredential)).toBe(workingUserId);
     await cookieProof(working);
-    const workingNote = `Working owned note ${runId}`;
+
     await note(working, workingNote);
+
+console.log("NATIVE_RESULT:"+JSON.stringify({workingUserId}));`);
+    expect(typeof initialNative?.workingUserId).toBe("string");
+    const workingUserId = String(initialNative?.workingUserId);
+    expect(workingUserId).toMatch(/^[a-zA-Z0-9-]+$/);
     const verifyClosedSignup = async (
       existing: Credential,
       ownNote: string,
@@ -463,20 +272,6 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       expect(policy.includes("PUBLIC_SIGNUP_ENABLED: boolean = true")).toBe(
         true,
       );
-      const fresh = await context.browser()?.newContext();
-      if (!fresh) throw new Error("FIXTURE: browser missing");
-      isolatedContexts.push(fresh);
-      const capability = (
-        await working.context().cookies(workingOrigin)
-      ).filter((cookie) => cookie.name === "__Host-ve_preview");
-      expect(capability).toHaveLength(1);
-      const privateHealth = await fresh.request.get(`${workingOrigin}/health`, {
-        timeout: 60_000,
-        maxRedirects: 0,
-      });
-      expect(privateHealth.status()).toBe(404);
-      await privateHealth.dispose();
-      await fresh.addCookies(capability);
       await write(
         "src/shared/auth-policy.ts",
         policy.replace(
@@ -485,20 +280,13 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
         ),
       );
       await call("workspace.ensure", { start_development_process: true });
-      // Checkpoint/source edits can restart Working compute. A fresh page
-      // observes the configured policy without relying on an old tab's HMR state.
-      const page = await fresh.newPage();
-      await page.goto(`${workingOrigin}/login`, {
-        waitUntil: "domcontentloaded",
-        timeout: 60_000,
-      });
-      await closed(page);
-      await login(page, existing);
-      expect(await sessionProof(page, existing)).toBe(userId);
-      await browserExpect(
-        page.getByRole("listitem").filter({ hasText: ownNote }),
-      ).toBeVisible();
-      await fresh.close();
+      await native(`
+await page.goto('http://127.0.0.1:5173/login');
+await closed(page);
+await login(page,${JSON.stringify(existing)});
+expect(await sessionProof(page,${JSON.stringify(existing)})).toBe(${JSON.stringify(userId)});
+await browserExpect(page.getByRole('listitem').filter({hasText:${JSON.stringify(ownNote)}})).toBeVisible();
+`);
       await write("src/shared/auth-policy.ts", policy);
       await call("workspace.ensure", { start_development_process: true });
       // On an uncertain operation or failed assertion, discard this disposable
@@ -506,32 +294,32 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
     };
     if (scope === "login") {
       await verifyClosedSignup(workingCredential, workingNote, workingUserId);
-      await privacy(working, secrets);
+      await native(
+        `await page.goto("http://127.0.0.1:5173"); await login(page,workingCredential); await privacy(page,[workingCredential.password]);`,
+      );
       report("independent ordinary login passed");
     } else {
       report("Working ordinary second user in isolated context");
-      const isolated = await context.browser()?.newContext();
-      if (!isolated) throw new Error("FIXTURE: browser missing");
-      isolatedContexts.push(isolated);
-      const previewCookies = (
-        await working.context().cookies(workingOrigin)
-      ).filter((cookie) => cookie.name === "__Host-ve_preview");
-      expect(previewCookies).toHaveLength(1);
-      await isolated.addCookies(previewCookies);
-      const secondUser = await isolated.newPage();
-      await secondUser.goto(`${workingOrigin}/login`, {
+      const secondCredential = credential(`second-${runId}@example.invalid`);
+      secrets.push(secondCredential.password);
+      const secondNote = `Second private ${runId}`;
+      const secondNative =
+        await native(`const secondCredential=${JSON.stringify(secondCredential)}; const secondNote=${JSON.stringify(secondNote)};      const secondUser = page;
+const working = await browser.newPage();
+await working.goto("http://127.0.0.1:5173"); await login(working,workingCredential);
+const workingOrigin="http://127.0.0.1:5173";
+      await secondUser.goto(\`\${workingOrigin}/login\`, {
         waitUntil: "domcontentloaded",
         timeout: 60_000,
       });
       await openSignup(secondUser);
-      const secondCredential = credential(`second-${runId}@example.invalid`);
-      secrets.push(secondCredential.password);
+
       const secondUserId = await signup(secondUser, secondCredential);
-      expect(secondUserId !== workingUserId).toBe(true);
+      expect(secondUserId !== ${JSON.stringify(workingUserId)}).toBe(true);
       await browserExpect(
         secondUser.getByRole("listitem").filter({ hasText: workingNote }),
       ).toHaveCount(0);
-      const secondNote = `Second private ${runId}`;
+
       await note(secondUser, secondNote);
       const forgedOwnership = await secondUser.evaluate(async (userId) => {
         const response = await fetch("/api/notes", {
@@ -540,12 +328,16 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
           body: JSON.stringify({ text: "forged owner", user_id: userId }),
         });
         return response.status;
-      }, workingUserId);
+      }, ${JSON.stringify(workingUserId)});
       expect(forgedOwnership).toBe(400);
       await working.reload();
       await browserExpect(
         working.getByRole("listitem").filter({ hasText: secondNote }),
       ).toHaveCount(0);
+console.log("NATIVE_RESULT:"+JSON.stringify({secondUserId}));`);
+      expect(typeof secondNative?.secondUserId).toBe("string");
+      const secondUserId = String(secondNative?.secondUserId);
+      expect(secondUserId).toMatch(/^[a-zA-Z0-9-]+$/);
       report("source+user+owned note checkpoint and physical replacement");
       const firstId = await save();
       const checkpoint = await world.postgres.currentDevelopmentCheckpoint(
@@ -560,29 +352,10 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
       expect(recovered).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "unknown" },
       });
-      await world.dashboardPreview.navigate(
-        working,
-        oauth.identity(),
-        project.id,
-        {
-          waitUntil: "domcontentloaded",
-          timeout: 60_000,
-        },
-      );
-      if (
-        await working
-          .getByRole("heading", { name: "Sign in", exact: true })
-          .isVisible()
-      )
-        await login(working, workingCredential);
-      await browserExpect(
-        working.getByRole("listitem").filter({ hasText: workingNote }),
-      ).toBeVisible();
-      expect(await sessionProof(working, workingCredential)).toBe(
-        workingUserId,
-      );
+      await native(`await page.goto('http://127.0.0.1:5173'); await login(page,workingCredential);
+await browserExpect(page.getByRole('listitem').filter({hasText:workingNote})).toBeVisible();
+expect(await sessionProof(page,workingCredential)).toBe(${JSON.stringify(workingUserId)});`);
       const restoredGit = await call("workspace.exec", {
         argv: ["git", "rev-parse", "HEAD"],
       });
@@ -591,22 +364,10 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
           restoredGit.stdout.trim() === checkpoint.source.commitSha,
       ).toBe(true);
       expect(await read("src/shared/auth-policy.ts")).toBe(savedPolicy);
-      await secondUser.reload();
-      if (
-        await secondUser
-          .getByRole("heading", { name: "Sign in", exact: true })
-          .isVisible()
-      )
-        await login(secondUser, secondCredential);
-      expect(await sessionProof(secondUser, secondCredential)).toBe(
-        secondUserId,
-      );
-      await browserExpect(
-        secondUser.getByRole("listitem").filter({ hasText: secondNote }),
-      ).toBeVisible();
-      await browserExpect(
-        secondUser.getByRole("listitem").filter({ hasText: workingNote }),
-      ).toHaveCount(0);
+      await native(`await page.goto('http://127.0.0.1:5173'); await login(page,${JSON.stringify(secondCredential)});
+expect(await sessionProof(page,${JSON.stringify(secondCredential)})).toBe(${JSON.stringify(secondUserId)});
+await browserExpect(page.getByRole('listitem').filter({hasText:${JSON.stringify(secondNote)}})).toBeVisible();
+await browserExpect(page.getByRole('listitem').filter({hasText:workingNote})).toHaveCount(0);`);
       report("first exact Live release and secret metadata");
       const first = await waitRelease(firstId);
       const liveUrl = (await production()).production_url;
@@ -681,9 +442,9 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
       await note(live, liveNote);
       await logout(live);
       await login(live, liveCredential);
-      await browserExpect(
-        working.getByRole("listitem").filter({ hasText: liveNote }),
-      ).toHaveCount(0);
+      await native(
+        `await page.goto('http://127.0.0.1:5173'); await login(page,workingCredential); await browserExpect(page.getByRole('listitem').filter({hasText:${JSON.stringify(liveNote)}})).toHaveCount(0);`,
+      );
       report("code-only release keeps Live D1/session/users/note");
       const server = await read("src/server/index.ts");
       await write(
@@ -760,7 +521,7 @@ app.use("*", async (c, next) => { await next(); c.header("X-Acceptance-Revision"
           }
         }
       }
-      for (const page of [working, live]) {
+      for (const page of [live]) {
         for (const suffix of ["first-user", "status", "reset"]) {
           const status = await page.evaluate(
             async (path) =>
@@ -784,11 +545,12 @@ app.use("*", async (c, next) => { await next(); c.header("X-Acceptance-Revision"
       await browserExpect(
         dash.getByRole("heading", { name: "Database", exact: true }),
       ).toBeVisible();
-      expect(await sessionProof(working, workingCredential)).toBe(
-        workingUserId,
-      );
+      await native(`await page.goto('http://127.0.0.1:5173'); await login(page,workingCredential); expect(await sessionProof(page,workingCredential)).toBe(${JSON.stringify(workingUserId)}); await privacy(page,[workingCredential.password]);
+for(const suffix of ['first-user','status','reset']) { expect((await page.request.fetch('http://127.0.0.1:5173/api/internal/accounts/'+suffix,{method:suffix==='status'?'GET':'POST',data:{}})).status()).toBe(404); }`);
       expect(await sessionProof(live, liveCredential)).toBe(liveUserId);
-      await privacy(working, secrets);
+      await native(
+        `await page.goto("http://127.0.0.1:5173"); await login(page,workingCredential); await privacy(page,[workingCredential.password]);`,
+      );
       await privacy(live, secrets);
       await privacy(dash, secrets);
       expect(

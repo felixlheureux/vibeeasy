@@ -1444,7 +1444,11 @@ try {
       page.getByRole("button", { name: "Copy live link" }),
     ).toHaveCount(0);
     await page.getByRole("link", { name: "Working · Private" }).click();
-    await expect(page.getByText("Your app is resting")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Your workspace is asleep. Continue with your agent when you are ready to work.",
+      ),
+    ).toBeVisible();
     // These are DB read fixtures with incomplete source history: observation must not wake compute.
     const workspaceResponse = await page.request.get(
       new URL(
@@ -1461,10 +1465,7 @@ try {
     expect(workspaceState.development_process).toEqual({
       status: "not_running",
     });
-    expect(workspaceState.preview).toEqual({
-      status: "unavailable",
-      reason: "workspace_not_ready",
-    });
+    expect(workspaceState).not.toHaveProperty("preview");
     expect(Object.keys(workspaceState.workspace)).toEqual(["status"]);
     const otherWorkspace = await page.request.get(
       new URL(
@@ -1554,9 +1555,13 @@ try {
       await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
       await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
-      await expect(page.getByText("Your app is resting")).toBeVisible();
+      await expect(
+        page.getByText(
+          "Your workspace is asleep. Continue with your agent when you are ready to work.",
+        ),
+      ).toBeVisible();
       const refreshAction = page.getByRole("button", {
-        name: "Refresh working app status",
+        name: "Refresh workspace status",
         exact: true,
       });
       await refreshAction.focus();
@@ -1566,7 +1571,7 @@ try {
           (element) => getComputedStyle(element).boxShadow,
         ),
       ).not.toBe("none");
-      for (const name of ["Refresh working app status", "Overview"]) {
+      for (const name of ["Refresh workspace status", "Overview"]) {
         const action =
           name === "Overview"
             ? page.getByRole("link", { name })
@@ -1610,24 +1615,16 @@ try {
       0,
     );
     await page.getByRole("link", { name: last.name }).click();
-    // Cold development never issues a capability; direct POST still fails at Platform.
-    await expect(page.getByText("Your app is resting")).toBeVisible();
-    await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
-    const coldPreview = await page.request.post(
-      new URL(
-        `/api/projects/${formatProjectId(last.id)}/workspace/preview-url`,
-        dashboardUrl,
-      ).toString(),
-      { headers: { Origin: new URL(dashboardUrl).origin } },
-    );
-    const directPreviewUrl = new URL(
-      `/v1/projects/${formatProjectId(last.id)}/workspace/preview-url`,
+    // Retained auth framing uses the authoritative read resource.
+    await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    const directWorkspaceUrl = new URL(
+      `/v1/projects/${formatProjectId(last.id)}/workspace`,
       platformUrl,
     ).toString();
     const humanCookie = (await context.cookies(dashboardUrl))
       .map(({ name, value }) => `${name}=${value}`)
       .join("; ");
-    // Real Auth, Platform and PostgreSQL: Origin cannot promote bearer authority.
     for (const headers of [
       { Cookie: "", Origin: new URL(platformUrl).origin },
       {
@@ -1645,72 +1642,23 @@ try {
         Origin: new URL(platformUrl).origin,
       },
     ]) {
-      const denied = await page.request.post(directPreviewUrl, { headers });
+      const denied = await page.request.get(directWorkspaceUrl, { headers });
       expect(denied.status()).toBe(401);
-      expect(denied.headers()["cache-control"]).toBe("no-store");
       expect((await denied.json()).code).toBe("auth.required");
     }
-    const directHuman = await page.request.post(directPreviewUrl, {
-      headers: { Cookie: humanCookie, Origin: new URL(platformUrl).origin },
+    const directHuman = await page.request.get(directWorkspaceUrl, {
+      headers: { Cookie: humanCookie },
     });
-    expect(directHuman.status()).toBe(503);
-    expect((await directHuman.json()).code).toBe("workspace.unavailable");
-    expect(directHuman.headers()["cache-control"]).toBe("no-store");
-    expect(coldPreview.status()).toBe(503);
-    expect((await coldPreview.json()).code).toBe("workspace.unavailable");
+    expect(directHuman.status()).toBe(200);
+    expect((await directHuman.json()).workspace).toEqual({ status: "cold" });
     await page
-      .getByRole("button", { name: "Refresh working app status", exact: true })
+      .getByRole("button", { name: "Refresh workspace status", exact: true })
       .click();
     await expect(page.getByText("Asleep", { exact: true })).toBeVisible();
-    // Controlled stale browser observation only; capability rejection remains the real BFF/Platform path.
     const statusUrl = new URL(
       `/api/projects/${formatProjectId(last.id)}/workspace`,
       dashboardUrl,
     ).toString();
-    for (const viewport of [
-      { width: 1280, height: 720 },
-      { width: 375, height: 812 },
-      { width: 640, height: 360 },
-    ]) {
-      await page.setViewportSize(viewport);
-      let staleReady = true;
-      await page.route(statusUrl, async (route) => {
-        if (staleReady) {
-          staleReady = false;
-          await route.fulfill({
-            json: {
-              workspace: { status: "ready" },
-              preview_start: { status: "available", reason: "none" },
-              development_process: { status: "running" },
-              preview: { status: "available", reason: "none" },
-            },
-          });
-        } else await route.continue();
-      });
-      try {
-        const rejection = page.waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname ===
-            `/api/projects/${formatProjectId(last.id)}/workspace/preview-start`,
-        );
-        await page.reload();
-        await page
-          .getByRole("button", { name: "Start preview", exact: true })
-          .click();
-        expect((await rejection).status()).toBe(503);
-        await expect(page.getByText("Your app is resting")).toBeVisible();
-        await expect(page.locator('iframe[title="Working app"]')).toHaveCount(
-          0,
-        );
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= window.innerWidth,
-          ),
-        ).toBe(true);
-      } finally {
-        await page.unroute(statusUrl);
-      }
-    }
     // Frontend fixture evidence for presentation only: actual workspace reads above
     // prove the cold state; these controlled observations exercise other visual states.
     for (const dark of [false, true]) {
@@ -1722,10 +1670,10 @@ try {
       ]) {
         await page.setViewportSize(viewport);
         for (const [status, label, tone] of [
-          ["ready", "Unavailable", "danger"],
+          ["ready", "Workspace active", "success"],
           ["cold", "Asleep", "neutral"],
           ["stopped", "Stopped", "neutral"],
-          ["query-error", "Unavailable", "danger"],
+          ["query-error", "Unknown", "neutral"],
         ]) {
           await page.route(statusUrl, (route) =>
             status === "query-error"
@@ -1735,7 +1683,7 @@ try {
           try {
             await page
               .getByRole("button", {
-                name: "Refresh working app status",
+                name: "Refresh workspace status",
                 exact: true,
               })
               .click();
@@ -1817,9 +1765,9 @@ try {
     }
     await chooseAppearance(page, false);
     await page
-      .getByRole("button", { name: "Refresh working app status", exact: true })
+      .getByRole("button", { name: "Refresh workspace status", exact: true })
       .click();
-    await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
+    await expect(page.getByText("Unknown", { exact: true })).toBeVisible();
     await expect(page.getByRole("alert")).toContainText(
       "Working app could not be loaded. Try again.",
     );

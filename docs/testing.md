@@ -397,7 +397,7 @@ dashboard browser journey changes only owned PostgreSQL release fixtures and
 observes active-to-terminal history/detail convergence through real BFF/Platform
 reads without manual refresh or provider effects.
 
-The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; preview hosts do not receive it.
+The deployed beta origin is always `https://dash.vibeeasy.dev`, currently bound to development Auth/Platform infrastructure. Its session cookie is host scoped and HttpOnly; generated applications do not receive it.
 
 Worker binding/runtime types are generated from the current Wrangler configuration and committed as the corresponding `worker-configuration.d.ts`.
 
@@ -411,7 +411,7 @@ Local Platform Worker secrets live in ignored:
 apps/platform/.dev.vars
 ```
 
-The Platform Worker owns its Sandbox preview signing secret. It does **not** own `BETTER_AUTH_SECRET`.
+The Platform Worker has no hosted preview signing secret. It does **not** own `BETTER_AUTH_SECRET`.
 
 Non-sensitive configuration belongs in the canonical environment/Wrangler configuration, not duplicated across ad-hoc env files.
 
@@ -485,17 +485,11 @@ The Project and clean deployment images prefetch dependencies into `/pnpm/store`
 
 Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and PostgreSQL own durability. No GitHub credentials are required for Platform config generation or cloud acceptance.
 
-## Preview Worker
-
-`apps/preview` is a deployable **application** because it is executable ingress software. That monorepo/app terminology is legitimate and must not be renamed to “project.”
-
-Preview authorization/routing state itself is Project-scoped.
-
 ## Browser Run retirement and development drain
 
 Agent verification uses native Playwright through exec and bounded image reading.
 The five MCP tools, REST browser endpoints, provider implementation, observer and
-quota binding are removed. Human dashboard preview is independent and retained.
+quota binding are removed. Hosted development preview is removed; humans review confirmed Live releases.
 Applied v1–v9 migrations remain unchanged; v10 deletes only BrowserQuotaLedger.
 That deletion permanently removes its SQLite accounting and must follow the
 [development drain procedure](../tasks/433-browser-run-retirement.md#development-drain-and-rollout-prerequisite).
@@ -505,12 +499,15 @@ namespace deletion. ProjectCoordinator leaves historical browser-session evidenc
 untouched; no source, lease, generation or recovery state is reset.
 
 The cloud native loop/readiness selectors retain local interaction/HMR, failure,
-recovery and PNG assertions. Dashboard iframe, OAuth, private-preview, external HMR,
-Working/Live authentication and source/D1/release suites keep their separate host
-Playwright drivers. Old observer/provider/quota unit suites are retired with their
-implementation; source/semantic/coordinator and human preview regressions remain.
+recovery and PNG assertions. Dashboard/OAuth and confirmed Live use runner-owned
+Playwright; local applications use image-owned Chromium through finite workspace.exec.
+These browsers never share processes, profiles or credentials. Source/D1/release
+journeys retain their physical recovery repetitions and exact receipt cleanup.
+The assertion ownership ledger lives in Task 512; Task 513 owns coherent hosted acceptance.
 
-The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `prj-<Project payload>.preview.vibeeasy.dev`. Typed `previewDomain`/`previewHostPrefix` project the public preview namespace independently of Sandbox provider URLs. OpenTofu owns exact Auth/API/dashboard Custom Domains, dedicated wildcard DNS/routing and an ACM advanced wildcard certificate. Provision and verify active TLS before routing cutover; broad first-level preview routing and shared-host fallback paths are absent. Provider IDs come from Doppler `platform/dev_ops`.
+The canonical development service origins and retained Live/TLS resource ownership
+are documented in [local development](local-development.md#browser-run-retirement-and-development-drain).
+Task 513 owns exact preview-resource retirement; local declarations do not claim cloud deletion.
 
 ## Dispatch Worker
 
@@ -549,7 +546,7 @@ immutable selected template/source backup
 real Project Sandbox workspace
 hydrate /workspace/project
 start generated application
-load preview
+verify local rendering/interaction
 edit source
 verify behavior/HMR
 checkpoint
@@ -808,7 +805,7 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:foundation tests/
 ```
 
 Rebuild the image first. This is local native evidence, with internet disabled;
-Task 434 separately owns hosted image, application-auth and dashboard-preview
+Task 434 separately owns hosted image and native application-auth
 acceptance. The standard-2 allocation, command clocks, source fences, Tini and
 Docker security settings remain unchanged. The pinned local workerd runner
 requests SYS_ADMIN, FUSE and apparmor:unconfined for its native container support;
@@ -934,7 +931,7 @@ Activation tests use real PostgreSQL for durable intent, desired/cancel fences, 
 
 `corepack pnpm test:provider:wfp` requires Workers Scripts Write, D1 Write, Workers KV Write and an account workers.dev subdomain. It creates disposable receipt-owned D1/dispatch/KV/bridge resources, healths B while A serves, loses one accepted B response and observes convergence at the tested location without another put. Condition-based provider polling accommodates documented KV propagation; it proves no global convergence SLA. Cleanup verifies exact receipt identities and keys before deleting owned resources. Failed ownership receipts stay private. Ordinary checks remain independent of SaaS. Task 98 owns full hosted checkpoint-to-release acceptance.
 
-Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; active ACM coverage includes both apps and preview wildcards. `deploy:development` publishes Auth → Platform → Dispatch → preview ingress and dashboard; `--platform-only` publishes Platform → Dispatch → preview ingress. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; retained ACM coverage includes the apps wildcard. `deploy:development` publishes Auth → Platform → Dispatch → dashboard; `--platform-only` publishes Platform → Dispatch. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
 
 
 
@@ -976,10 +973,9 @@ incomplete-generation rejection and explicit local ensure admission. MCP modern/
 legacy transports and content-only guidance use local source/process evidence and
 confirmed Live links. BFF reads forward only the session cookie.
 
-Preview-only issuance/readiness tests retire with the deleted feature. The cloud
-preview fixture remains test-owned until Task 512 migrates its mixed source/auth/
-recovery assertions; its private wire expectation is not a public schema or a
-supported client path. No such fixture or local test establishes hosted removal.
+Preview-only issuance/readiness tests and hosted-viewer fixtures retire with the
+deleted feature. Mixed source/auth/recovery assertions use native local or confirmed
+Live owners. No local fixture test establishes hosted removal.
 Task 513 owns the matched coherent rollout; 434 retains named-host image proof.
 
 ## Native private/local transport proof
@@ -1230,8 +1226,7 @@ reset routes for stale human-session, bearer and anonymous callers with canonica
 not-found responses, zero provider/Auth/database/coordinator invocation and no
 credential reflection. Feature-only service, signer, invocation, replay and target
 selection tests were removed with the unreachable feature. Project authorization,
-maintenance/dirty activity, checkpoint quiescence, native writer fencing, preview
-cookie filtering and deployment inspect-first proofs remain in their existing owners.
+maintenance/dirty activity, checkpoint quiescence, native writer fencing, application privacy and deployment inspect-first proofs remain in their existing owners.
 
 The native managed-auth fixture retains real Vite/workerd startup, session-secret
 and origin projection, absence of obsolete verifier/process-only bindings, secret
@@ -1260,7 +1255,7 @@ local Chromium at desktop/mobile light/dark sizes, keyboard focus, navigation/re
 absence of App-account reads/storage and actual local BFF denial. HTTP fixtures
 supply only read state; APIRequestContext denial requests reach the local Worker.
 It requires `dev:dashboard`. The complete `test:dashboard:local` smoke retains real
-VibeEasy sign-in, Account/Security, Database mutations and preview/navigation proof.
+VibeEasy sign-in, Account/Security, Database mutations and passive workspace observation proof.
 Neither fixture establishes hosted App signup/login; revised Task 310 owns that.
 
 ## Hosted authenticated App acceptance
@@ -1287,11 +1282,13 @@ positive integer within its ten-second signin window before one explicit
 resubmission. A second rejection fails. No other rejection, timeout or unknown
 mutation is replayed. Rate limits and all deadlines remain unchanged.
 
-Synthetic credentials remain transient, outside MCP/source/traces/screenshots and
-diagnostics. Failure reporting exposes only phase, safe IDs and canonical evidence
-before cleanup. Each second-user context receives only the reserved preview
-capability cookie, and Live uses its own clean context. Neither inherits an App
-session or VibeEasy human cookies. Privileged first-user/reset fault cases were
+Synthetic application credentials remain transient: native commands receive only
+these disposable App credentials, never VibeEasy/OAuth credentials. They are absent
+from retained source, screenshots and diagnostics. Native failures retain bounded
+explanations with known credential redaction. Each user signs in through a fresh
+independent native context; Live uses its own runner context. No cookies cross those
+boundaries. User IDs are returned as bounded fixture metadata before PNG reading and
+exact run cleanup; recovery compares the same restored IDs and owned notes. Privileged first-user/reset fault cases were
 retired with the feature; exhaustive ordinary auth negatives remain in workerd,
 with deployed absence checks in the full hosted journey.
 
@@ -1724,40 +1721,25 @@ Existing account-race, stale-data, Form, frame and unknown-write proof stays wit
 owning feature. These are local presentation/lifetime proofs, not hosted acceptance;
 no runtime fault route, provider reset or new retry policy is introduced.
 
-## Agent preview navigation nondisclosure proof
+## Supported local verification and Project access proof
 
-The browser HTTP adapter unit fixture injects private navigation fields into
-workspace ensure and browser inspect/interact results, then checks actual Hono
-JSON serialization. The modern/legacy SDK HTTP tool suite checks the same
-injection across model text, structured content and discovery. Application-authored
-text remains untrusted and is preserved, without a global URL scrubber. Browser
-service/runtime/observer tests retain acquisition, origin confinement, quota,
-unknown outcomes, event bounds and cleanup. PostgreSQL MCP contract regression
-checks private readiness probe capabilities while public results omit URLs.
+REST/MCP schemas omit development navigation and removed preview metadata. Modern
+and legacy SDK discovery retains finite exec and image results; stale browser tools
+are unsupported. Application text/DOM remains untrusted without global URL scrubbing.
+`browser-loop.cloud.test.ts` retains local HMR, interaction, failure/recovery and PNG,
+including foreign-Project image denial. `workspace-readiness.cloud.test.ts` separates
+non-waking workspace/process status from actual local HEAD/GET/rendered assertions.
+`project-access.cloud.test.ts` retains revoked-session and independent-account denial
+through supported Project resources, with no viewer capability.
 
-Browser error regressions distinguish healthy HTTP readiness with unknown browser acquisition from a known unavailable preview, preserving quota ownership and no automatic reacquisition. Runtime failure injection covers connect/context/navigation/observer/capture and observed HTTP rejection with safe private phases. Retained catalog/REST/provider tests assert inspection-first browser semantics without provider payloads; current modern/legacy SDK calls instead prove these retired browser tools are unsupported. This proves classification locally; prior hosted lifecycle evidence does not certify a new serving error catalog.
-
-Hosted HTML, HMR, template, authentication and recovery consumers use the shared
-`tests/cloud/dashboard-preview.ts` fixture: ordinary dashboard sign-in establishes
-its own Cookie jar, then each navigation requests a fresh warm-only capability
-through the canonical dashboard BFF. It never copies the OAuth flow's Cookie or
-bearer token into that jar or the generated application browser. Capabilities and
-responses remain private/transient; sign-out and context disposal precede provider
-and PostgreSQL cleanup. Failed/unknown requests are not automatically repeated.
-Loopback HTTP fixture tests prove this framing/lifetime, not real authorization.
-Machine browser tests use finite local Playwright via exec and bounded image reads.
-The layered readiness journey separately proves external HEAD rejection can coexist
-with local React rendering/PNG verification. Retired tools are absent/unsupported;
-no remote acquisition occurs. Matching hosted execution remains Task 434 evidence.
-
-`tests/cloud/preview-private-boundary.cloud.test.ts` selects the actual human
-iframe/HMR, cold non-waking mint, revoked session and account-switch boundary
-without a checkpoint or production release. The migrated native browser loop retains
-interaction, HMR, failure/recovery and screenshot assertions;
-the full dashboard App/release journey remains separate and unchanged in scope.
-Matched development rollout/results and retained failures are recorded in
-[Task 393](../tasks/393-preview-consumer-migration-and-hosted-proof.md).
-Local tests do not certify the hosted cutover.
+The cloud source/auth/template/recovery journeys use finite native scripts and real
+local D1; dashboard and Live use runner Playwright. Native scripts bundle retained
+fixture assertions against the image's pinned Playwright test export; no browser is
+installed per Project and no remote browser API is added. Exact image/run cleanup
+precedes later resource cleanup. Assertions retire or migrate according to Task 512's
+ledger; source safety, independent identities and cold repetitions are retained.
+Task 513 owns fresh hosted proof; Task 434 retains named-host image consumption and
+its explicit human deferral. Local migration is not a hosted pass.
 
 Project admission unit regressions use coordinator clocks both ahead of and behind
 the caller, with delayed epoch lookup. They prove unchanged local expiry, one
@@ -2109,22 +2091,19 @@ read_image and exact run cleanup before checkpoint. Unknown verification or miss
 image stops success/checkpoint claims. These synthetic outcomes prove protocol and
 ordering, not actual Chromium or model behavior. Cloud browser-loop/readiness
 consumers now use finite native scripts and images while retaining HMR, application
-failure/recovery and external human preview assertions. Remote persistent observer
+failure/recovery assertions; external human preview assertions retire. Remote persistent observer
 cursor/quota assertions and their obsolete provider tests are retired with that
 implementation. Task434 owns drain and execution on matching hosted inputs and supported
 ChatGPT/Claude image consumption. No hosted pass is inferred from local migration.
 
-The selected `container-verification.cloud.test.ts` journey uses real OAuth MCP,
-the published App and Working D1, and the compiled hosted dashboard. Preparation
-leaves the app stopped; entry/status refresh cause no startup or iframe. A human
-click starts the managed role, a finite native signup/login/Notes/image check and
-independent preview sign-in share its D1, and source edits preserve frame/HMR.
-Re-entry requires a fresh click and reuses the role. One owned inactive-before-click
-case checks stale startup and preview HTTP refusal against provider activity and
-unchanged checkpoint/release state. Private generation/destruction observation
-reuses the existing receipt-owned
-source-control Worker and loopback Service Binding, calling only its inspection
-method; no fault injection, Project lease, public debug endpoint or source repair.
+The selected `container-verification.cloud.test.ts` journeys use real OAuth MCP,
+the immutable App and local D1. Preparation leaves the app stopped. Explicit agent
+startup creates/reuses one role; finite ordinary signup/login/Notes/image assertions
+use that role. One exact owned physical reset remains; subsequent status/diagnostic
+reads prove cold observation stays passive and checkpoint/release truth is unchanged.
+Inspection uses the existing receipt-owned private source-control Worker; no public
+probe, source repair or lease bypass is added. Human preview click/frame assertions
+retire with their removed feature.
 The retained Basic release journey performs a
 local conversion/image check and captures a checkpoint while the verified PNG is
 still outside source; independent bounded TAR and build-artifact inspection exclude

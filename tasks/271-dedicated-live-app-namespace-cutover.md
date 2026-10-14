@@ -4,9 +4,9 @@
 
 **Priority:** P0
 
-**Depends on:** completed [270 — Dedicated Preview Namespace, TLS, and Hostname Cutover](270-dedicated-preview-namespace-tls-cutover.md), the existing KV-backed Dispatch serving path from Tasks 255/98, and the deployed development Workers-for-Platforms namespace.
+**Depends on:** completed [preview removal](505-hosted-preview-removal-plan.md), the existing KV-backed Dispatch serving path from Tasks 255/98, and the deployed development Workers-for-Platforms namespace.
 
-**Successor:** [261 — Secure Embedded Working-App Viewer](261-secure-embedded-working-app-viewer.md).
+**Successor:** [preview removal](505-hosted-preview-removal-plan.md).
 
 ## Task-size gate — explicit unsplittable migration exception
 

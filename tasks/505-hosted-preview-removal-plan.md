@@ -1,8 +1,8 @@
 # Task 505 — Completely remove hosted Project preview
 
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan, not executable.**
-**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–511 are complete locally; 512 is next.**
-**Queue:** 512–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
+**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–512 are complete locally; 513 is next.**
+**Queue:** 513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
 
 ## Product decision and precise boundary
 
@@ -167,3 +167,15 @@ and staged old-pack preservation until new Active/TLS proof. No apply/deletion,
 publication or rotation occurred. Historical cloud fixture host constants remain
 only for 512's migration; no runtime compatibility input remains. 513 owns exact
 Worker/direct-access/secret/DNS/route/SAN retirement and retained-product acceptance.
+
+## 512 local verification/guidance closure
+
+[512's assertion ledger and completion evidence](512-preview-test-and-guidance-retirement.md#assertion-ownership-ledger--accepted-local-implementation)
+map removed viewer contracts to explicit retirement and retained source/D1/auth/HMR/
+recovery/release checks to native, supported Project-resource or Live owners. No
+hosted navigation helper/host formatter remains. Runner dashboard/Live browsers
+and finite image-owned Chromium have separate lifetimes and credentials. Obsolete
+feature instructions are deleted with repaired links, while mixed unresolved source/
+cleanup evidence and 434's host deferral remain truthful. Fresh deterministic gate
+passed; no publication or deployed deletion occurred. Task 513 is the next executable
+and owns fresh matched hosted acceptance and exact preview resource retirement.

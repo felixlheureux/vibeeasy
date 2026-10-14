@@ -1,6 +1,6 @@
 # Task 512 — Retire preview fixtures and reconcile the supported workflow
 
-**Status:** Queued, 2026-10-14. **Priority:** P0. **Parent:** [505](505-hosted-preview-removal-plan.md). **Predecessor:** 511. **Final development acceptance:** [513](513-preview-removal-development-acceptance.md).
+**Status:** Complete locally, 2026-10-14. Hosted rollout remains with 513. **Priority:** P0. **Parent:** [505](505-hosted-preview-removal-plan.md). **Predecessor:** 511. **Final development acceptance:** [513](513-preview-removal-development-acceptance.md).
 
 ## Task-size gate
 
@@ -107,11 +107,11 @@ Reconcile the specific active docs listed in Required context in the same implem
 
 ## Acceptance criteria
 
-- [ ] No hosted-preview harness, viewer-only test, obsolete instruction or feature archive remains in maintained code/docs.
-- [ ] Every removed/moved meaningful assertion has a retained real owner or explicit authorized feature retirement.
-- [ ] Local browser/auth/image, source/DB/recovery and Live evidence remain covered without mandatory per-edit browser use.
-- [ ] Current MCP/Skill/dashboard prompts consistently separate source/checks/release/Live and never advertise a development URL.
-- [ ] Fresh nonempty focused/full checks pass and unresolved 434 evidence/cleanup survives accurately.
+- [x] No hosted-preview harness, viewer-only test, obsolete instruction or feature archive remains in maintained code/docs.
+- [x] Every removed/moved meaningful assertion has a retained real owner or explicit authorized feature retirement.
+- [x] Local browser/auth/image, source/DB/recovery and Live evidence remain covered without mandatory per-edit browser use.
+- [x] Current MCP/Skill/dashboard prompts consistently separate source/checks/release/Live and never advertise a development URL.
+- [x] Fresh nonempty focused/full checks pass and unresolved 434 evidence/cleanup survives accurately.
 
 ## Stop condition / non-goals
 
@@ -130,3 +130,113 @@ Cloud viewer fixtures temporarily use tests/support/preview-host.ts; remove that
 test-only formatter when their mixed owners are migrated. No supported product
 navigation API or compatibility parser remains. Retained HTTP lifetime/semantic
 health and native ordinary startup/source/auth proofs are recorded in 509.
+
+## Assertion ownership ledger — accepted local implementation
+
+| Former owner/assertions | Retained owner or explicit retirement |
+| --- | --- |
+| PreviewBrowser/DashboardPreview capability, bootstrap/cookie/proxy/framing lifecycle and loopback issuance fixture | Hosted-viewer feature retired; helpers, dedicated unit fixture and test-only host formatter deleted. Runner `AcceptanceBrowser` owns only dashboard/Live contexts. |
+| golden concurrent ensure, local rendered markers/document sentinel HMR, public read/write/exec, exact R2 checkpoint, two physical replacements, boot identities/tmp sentinels and dirty-source loss | Same golden journey; finite native marker/HMR/image checks replace external navigation. Both replacements remain. |
+| Basic conversion/health/API/document sentinel HMR and recovered rendering | Same cloud journey + `native/basic.ts`, with image/checkpoint/archive/build exclusion and verified idle retirement retained. |
+| Website navigation, noindex/canonical/OG exclusion, content/CSS HMR, errors, recovered rendering and both selectable variants | Same cloud journey + `native/website.ts`. Astro content reload and Vite CSS readiness stay explicit. Live SEO/assets/analytics checks remain runner-owned. |
+| Game Phaser keyboard/touch/pause/focus/lifecycle/viewport/end/restart, HMR sentinel and destroyed old scene | Same game journey + `native/game.ts`, reusing actual `game-browser.ts`; recovered native movement and full Live journey retained. |
+| App auth ordinary signup/keyboard login/session/cookie/origin/redirect/private Notes, second identity/forged owner/privacy, populated D1 reset/restored user IDs, closed signup | Same two selectable authentication journeys using `app-auth-browser.ts` in finite native scripts; fresh independent native contexts sign in normally. Live users/two releases/D1/secret metadata/dashboard Account remain runner-owned. |
+| control-panel-preview exact App version/catalog/idempotent create/Git/manifest/check, Notes/HMR/D1 and exact Live source lineage | `app-template.cloud.test.ts`; native ordinary App signup/Notes/HMR and independent ordinary Live signup replace old unauthenticated preview assumptions. |
+| preview-private-boundary revoked session and independent foreign account Project visibility | `project-access.cloud.test.ts` through supported Project workspace/read resources. Cold status remains passive. Signed capability/iframe/CSP/cookie/account-switch viewer assertions retire. |
+| container-verification ordinary local App auth/image, prepare without app, one explicit role/reuse, owned inactive reset, provider identity/cold no-wake/checkpoint/release facts | Same two journeys. Human click/reentry/private-frame/HMR/stale preview HTTP refusal retire; local HMR owned by App-template/native auth and golden. Exactly one reset retained. |
+| preview-hmr external namespace/bootstrap/cross-token/proxy query/POST/same-origin socket, open hosted socket maintenance veto | Hosted ingress/authorization/lifetime feature retired. Native browser-loop/golden retain local HMR/interaction/failure sensitivity; native Basic/Website/Game/App tests own their real local framework/server behavior. Project isolation remains in supported source/image authorization owners. |
+| process-lifecycle and DB recovery repeated rendered markers | Same repetitions through native marker/image verification; source/SQLite/process/role assertions unchanged. |
+| optional-database local UI/API before source-only checkpoint, Settings/enable/provider/Live | Same journey via native UI/API; Settings and Live retain independent runner pages. |
+| source-integrity A/B rendering, lost completion/source/DB/archive/release recovery | A and settled B use finite native rendering. Fenced B admits no new command: external after-fence HTTP/module/DB response assertions retire with ingress; actual B source/local D1 preservation remains owned by `checkpoint-continuity.runtime.test.ts` request_lost/database cases and `project-sandbox.runtime.test.ts`. Existing cloud admission/refusal/generation/checkpoint/archive/release assertions and clean-retirement repetitions remain. No lease bypass or new operator execution is added. |
+| browser-loop discovery/legacy unsupported tools/local HMR/failure/recovery/image foreign denial; readiness cold/process versus HEAD/GET | Same journeys; removed human mint/host parsing and preview status fields retire. Actual local HEAD rejection is inspected through finite exec independently of GET/rendering. |
+| local dashboard smoke cold auth framing, UI keyboard/responsive/themes/statuses and retained source/DB/auth | Supported workspace GET replaces deleted preview POST; passive status labels refresh at all existing sizes/appearances. Stale viewer-start rejection retires. |
+
+No new browser, provider resource, public API or product runtime value is introduced.
+Finite fixture bundling follows existing esbuild usage; compiled assertions import
+Playwright's image-owned `test.mjs` export (pin 1.63.0). Fixture scripts retain exact
+owned image/run cleanup and never automatically replay unknown exec. Only synthetic
+App credentials enter native commands; platform/OAuth secrets remain runner-owned.
+User-ID fixture metadata precedes the PNG path and is checked against restored IDs.
+
+Research: official Playwright [assertions](https://playwright.dev/docs/test-assertions),
+[Page navigation](https://playwright.dev/docs/api/class-page#page-goto) and
+[release notes](https://playwright.dev/docs/release-notes) checked; pinned
+`playwright@1.63.0` package exports/source confirm `test.mjs` includes expect and
+Chromium without another installation. Use rendered locator assertions/polling,
+not networkidle/screenshot-only success. MCP image support is unchanged.
+
+Expensive-run record: selected existing native discovered-example fixture must
+prove the image's Playwright test export executes real locator/poll assertions,
+interaction, PNG and exact cleanup. Static bundles/types cannot establish image
+contents or actual Chromium behavior. Target: local disposable leased native
+fixture, no hosted publication/resource deletion; existing finally owns destruction.
+Final full deterministic acceptance is required after focused/cloud type/architecture
+checks; cheaper selections cannot establish complete retained regression coverage.
+Baseline HEAD: 2624af9fb8dbfa8ec20f25465f800cc0df756ff6 plus this implementation diff.
+
+Obsolete dedicated feature instructions deleted: 02/27/67–70/140/142/248/261/263/264/270/340/387 and 435–440. Incoming local links resolve to current removal ownership. Mixed App/D1/source/semantic/UI/download evidence (including 247/372/388/393) remains, as do 428/434's unresolved evidence and deferrals. The only necessary historical TLS/deferred-acceptance facts from 270 are retained at 513 for fresh exact inspection; no feature archive or compatibility guide is created.
+
+## Completion report — 2026-10-14
+
+Implemented: retired hosted-viewer helpers/exclusive suites and obsolete feature
+instructions; migrated mixed cloud/local assertions to finite native, supported
+Project access or confirmed Live owners. The ledger above maps each outcome.
+
+Engineering evidence:
+- authoritative path reused: workspace.exec/read_image, existing public source/checkpoint/release services, actual local Playwright/App auth and existing runner dashboard/Live contexts.
+- invariants/atomicity/concurrency model: no product persistence/admission changes; finite commands retain the Project mutation lease and unknown outcomes are never replayed. All golden/DB/lifecycle recovery repetitions and independent user identities remain. Fenced B admits no successor command.
+- config/constant ownership: image Playwright 1.63.0 and current exec/image limits remain; no dependency/configuration/timeout/retry/sleep change or provider resource added.
+- applicable contract/frontend/developer rules and proof: architecture negative fixture rejects restored hosted owners; source/process contracts remain the public truth. Compiled fixture bodies and actual image assertion export are checked; retained responsive/status/auth smoke selectors follow current Working summary.
+- shortcuts explicitly avoided: no remote browser/proxy, fake URL, lease bypass, provider reset, skip, retry, acceptance waiver or hidden installation. No autosave claim.
+
+Research: exact Playwright pin/export, official assertion/navigation/release sources
+and implementation consequence are recorded above. MCP image behavior is unchanged.
+
+Tests:
+- Focused root harness/preflight/native-verification/architecture: 69/69; expanded compilation selection 70/70 before the added diagnostic case; final root full gate 353/353 across 35 files includes both compilation and cause/redaction/cleanup cases.
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.config.ts src/mcp/tools.test.ts`: 36/36 (modern/legacy discovery, wire results and instructions).
+- `corepack pnpm exec vitest run --config vitest.root.config.ts tests/cloud/native-browser.test.ts`: 2/2; finite-body compilation plus original cause preservation, synthetic credential exclusion and actual Node/filesystem driver cleanup. Its narrow image stub is not Chromium proof.
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.sandbox-native.config.ts tests/runtime/native/playwright.runtime.test.ts -t 'executes the discovered'`: selected 1/1 passed; four unrelated cases unselected, no test skip added. Real Chromium, locator/poll assertions, interaction and PNG used image sha256:d0635d18655601f5db5b4189a56c8bd76cdc804d762c74a0323cfb0d31500e7a. Cleanup verified three owned creations, zero residue.
+- Cloud/tooling TypeScript, docs and architecture passed; fresh `corepack pnpm check`: 32/32 tasks, zero cached, 3m47.661s, exit 0. Existing nonfatal lint/provider-local warnings remain, without config changes.
+- Effective candidate: HEAD 2624af9fb8dbfa8ec20f25465f800cc0df756ff6 plus this final task diff. CI is workflow_dispatch-only; no push/hosted CI execution claimed.
+
+Failure/recovery evidence: initial finite-body compilation failed at an import inside
+try; the focused compiler check falsified the assembler, import declarations were
+hoisted without a dependency/browser change, and the identical regression passed.
+Driver failure preserves useful cause while removing credentials and exact run
+files/closing its browser. Existing aggregate cleanup test preserves the primary
+failure when cleanup also fails without replay. Source/D1 fences and physical
+recovery evidence retain their owners; none is labeled a fresh cloud pass.
+
+Provider/cloud/AX evidence: no provider mutation or hosted acceptance executed.
+513 owns coherent development publication/removal and migrated hosted journeys;
+434 retains native/named-host image proof and its prior explicit human deferral.
+Unchanged discovery contracts were exercised through the SDK; no model/host
+image-consumption or differential AX improvement is claimed.
+
+Docs impact: updated AGENTS.md, README.md, docs/README.md, agent-interface.md,
+architecture.md, code-architecture.md, testing.md and local-development.md; Skill
+review directs humans to confirmed Live and makes local checking optional. Template
+instructions/dashboard prompts already match the supported model and remain intact.
+Deleted feature instructions and repaired incoming links; 513 retains the concise
+historical TLS/deferred-acceptance inspection context. Configuration/infrastructure
+ownership is unchanged; 511's current resource-retirement plan remains authoritative.
+
+Deviations from task: exact owner extraction uses image assertion scripts plus small
+existing-fixture bundling. After-fence external HTTP proof is explicitly retired,
+with real source/local-D1 preservation mapped to existing native continuity cases;
+starting a new command there would violate the retained fence. No hosted proof is
+pulled into local task 512.
+
+Follow-ups intentionally not done: 513 rollout/resource retirement; 434 named-host
+image acceptance; later 470/471/493 diagnostics and source/runtime redesign.
+
+Debug residues: removed exact temporary migration/docs scripts and all helper-test
+temporary files. Native fixture cleanup verified zero residue. Inspected tracked/
+untracked changes and diff whitespace; only intended task/source/test/docs changes
+remain. Ordinary ignored build/test outputs remain as tooling outputs, not debug
+probes. No temporary logging, bypass, credential file, browser/profile, trace or
+owned provider resource is retained. Existing unresolved 428/434/pre-415 ownership
+and failure records remain untouched with their existing safe inspection handoffs.
+
+Final clean-candidate regression after scratch cleanup and queue/report updates: the five root selectors above passed 71/71; docs:check passed and git diff --check was clean. 428/434 have no diff.

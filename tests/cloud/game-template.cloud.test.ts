@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { expect as browserExpect } from "@playwright/test";
 import {
   DeploymentResourceSchema,
   ProductionResourceSchema,
@@ -17,8 +16,9 @@ import {
 } from "../../apps/platform/src/projects/templates/registry.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
-import { observeGame, play, start, state } from "./game-browser.js";
+import { observeGame, play } from "./game-browser.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeBrowser } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
@@ -131,7 +131,6 @@ describe("hosted immutable Game starter", () => {
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "unknown" },
       });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(GAME_INITIAL_SHA);
       const files = templateSource(GAME_VERSION_ID, GAME_SOURCE_REF).files;
@@ -175,69 +174,14 @@ describe("hosted immutable Game starter", () => {
           .database_enabled,
       ).toBe(false);
       report("Working UI/API and real HMR");
-      const page = await world.browser.newPage();
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.name));
-      await observeGame(page);
-      await world.dashboardPreview.navigate(
-        page,
-        oauth.identity(),
-        project.id,
-        {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
-        },
-      );
-      await play(page);
-      expect(
-        await (
-          await page.request.get(`${new URL(page.url()).origin}/health`)
-        ).json(),
-      ).toEqual({ status: "ok" });
       const original = await read("src/game/create-game.ts");
       const marker = `Ready ${runId}. Choose Start to play.`;
-      const oldText = "Ready. Choose Start to play.";
-      const edited = original.replace(oldText, marker);
-      const browserMarker = await page.evaluate(() => {
-        const value = crypto.randomUUID();
-        Object.assign(globalThis, { gameHmrMarker: value });
-        return value;
-      });
-      await call("workspace.edit", {
-        path: "src/game/create-game.ts",
-        old_text: oldText,
-        new_text: marker,
-      });
-      await browserExpect(page.locator("#status")).toHaveText(marker, {
-        timeout: 60_000,
-      });
-      await browserExpect(page.locator("#game canvas")).toHaveCount(1);
-      expect(
-        await page.evaluate(
-          () =>
-            (globalThis as typeof globalThis & { gameHmrMarker?: string })
-              .gameHmrMarker,
-        ),
-      ).toBe(browserMarker);
-      expect(
-        await page.evaluate(() => ({
-          count: observedGames.length,
-          old: observedGames.slice(0, -1).map((game) => ({
-            attached: game.canvas?.isConnected ?? false,
-            running: game.loop.running,
-            events: game.events.eventNames().length,
-          })),
-        })),
-      ).toEqual({
-        count: 2,
-        old: [{ attached: false, running: false, events: 0 }],
-      });
-      await start(page);
-      await page.locator("#pause").click();
-      await browserExpect(page.locator("#pause")).toHaveText("Resume");
-      await page.locator("#pause").click();
-      await browserExpect(page.locator("#pause")).toHaveText("Pause");
-      expect(errors).toEqual([]);
+      const edited = original.replace("Ready. Choose Start to play.", marker);
+      await verifyNativeBrowser(
+        client,
+        project.id,
+        `import {verifyLocal} from "./tests/cloud/native/game.ts"; await verifyLocal(page, ${JSON.stringify(runId)});`,
+      );
       report("source-only checkpoint and physical replacement");
       await call("workspace.checkpoint", {
         message: `Game acceptance ${runId}`,
@@ -269,17 +213,11 @@ describe("hosted immutable Game starter", () => {
       expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
       expect(recovered).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "unknown" },
       });
-      await world.dashboardPreview.navigate(
-        page,
-        oauth.identity(),
+      await verifyNativeBrowser(
+        client,
         project.id,
-        {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
-        },
-      );
+        `import {start,state,observeGame} from "./tests/cloud/game-browser.ts"; const marker=${JSON.stringify(marker)}; await observeGame(page);      await page.goto("http://127.0.0.1:5173");
       await browserExpect(page.locator("#status")).toHaveText(marker);
       await start(page);
       await page.keyboard.down("ArrowRight");
@@ -292,9 +230,11 @@ describe("hosted immutable Game starter", () => {
       await page.keyboard.up("ArrowRight");
       expect(
         await (
-          await page.request.get(`${new URL(page.url()).origin}/health`)
+          await page.request.get(\`\${new URL(page.url()).origin}/health\`)
         ).json(),
       ).toEqual({ status: "ok" });
+`,
+      );
       report("Live release and no-D1 provider proof");
       const inspect = async () =>
         DeploymentResourceSchema.parse(
@@ -329,6 +269,7 @@ describe("hosted immutable Game starter", () => {
       await world.cloudflare.inspectSnapshotAbsence(project.internalId);
       const url = (await production()).production_url;
       if (!url) throw new Error("PRODUCT: Live URL missing");
+      const errors: string[] = [];
       const live = await world.browser.newPage();
       live.on("pageerror", (error) => errors.push(error.name));
       const liveScripts = await observeGame(live);

@@ -18,6 +18,7 @@ import {
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeBrowser } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { isEdgeAnalyticsScript } from "./providers/edge-analytics.js";
@@ -134,7 +135,6 @@ describe("hosted immutable Website starter", () => {
       expect(Object.hasOwn(ensured ?? {}, "preview_url")).toBe(false);
       expect(ensured).toMatchObject({
         workspace: { status: "ready" },
-        preview: { status: "unknown" },
       });
       expect(await exec(["git", "rev-parse", "HEAD"])).toBe(
         WEBSITE_INITIAL_SHA,
@@ -193,91 +193,14 @@ describe("hosted immutable Website starter", () => {
         ).toBe(false);
       }
       report("Working UI/API and real HMR");
-      const page = await world.browser.newPage();
-      let hmrConnected = false;
-      page.on("framenavigated", (frame) => {
-        if (frame === page.mainFrame()) hmrConnected = false;
-      });
-      page.on("console", (message) => {
-        if (message.text() === "[vite] connected.") hmrConnected = true;
-      });
-      await world.dashboardPreview.navigate(
-        page,
-        oauth.identity(),
-        project.id,
-        {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
-        },
-      );
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.name));
-      await browserExpect(
-        page.getByRole("heading", { name: "Room for good ideas." }),
-      ).toBeVisible();
-      report("Working health and SEO");
-      const working = new URL(page.url()).origin;
-      expect(
-        await (await page.request.get(`${working}/health`)).json(),
-      ).toEqual({ status: "ok" });
-      await browserExpect(page.locator('meta[name="robots"]')).toHaveAttribute(
-        "content",
-        "noindex, nofollow",
-      );
-      expect(
-        await page
-          .locator(
-            'link[rel="canonical"], meta[property="og:url"], meta[property="og:image"]',
-          )
-          .count(),
-      ).toBe(0);
-      report("Working About navigation");
-      await page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("link", { name: "About", exact: true })
-        .click();
-      await browserExpect(page.getByRole("heading", { level: 1 })).toHaveText(
-        "A thoughtfulstarting point.",
-      );
-      await page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("link", { name: "Contact", exact: true })
-        .click();
-      await browserExpect(page.getByRole("heading", { level: 1 })).toHaveText(
-        "Good things startwith hello.",
-      );
-      await page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("link", { name: "Home", exact: true })
-        .click();
-      report("Working source HMR");
-      await browserExpect.poll(() => hmrConnected).toBe(true);
       const original = await read("src/pages/index.astro");
       const heading = `Website saved ${runId}`;
       const edited = original.replace("good ideas.", heading);
-      await call("workspace.edit", {
-        path: "src/pages/index.astro",
-        old_text: "good ideas.",
-        new_text: heading,
-      });
-      await browserExpect(
-        page.getByRole("heading", { level: 1 }),
-      ).toContainText(heading, { timeout: 60_000 });
-      report("Working CSS HMR");
-      // Astro content HMR reloads the document. Wait for the new pinned Vite
-      // client connection before editing CSS, so the update cannot be missed.
-      await browserExpect.poll(() => hmrConnected).toBe(true);
-      const style = "src/styles/global.css";
-      await call("workspace.edit", {
-        path: style,
-        old_text: ".intro {",
-        new_text: ".intro { outline: 3px solid rgb(20, 40, 60);",
-      });
-      await browserExpect(page.locator(".intro")).toHaveCSS(
-        "outline-color",
-        "rgb(20, 40, 60)",
+      await verifyNativeBrowser(
+        client,
+        project.id,
+        `import {verifyLocal} from "./tests/cloud/native/website.ts"; await verifyLocal(page, ${JSON.stringify(runId)});`,
       );
-      expect(errors).toEqual([]);
       if (journey === "complete source-only recovery and Live") {
         report("source-only checkpoint and physical replacement");
         await call("workspace.checkpoint", {
@@ -310,25 +233,21 @@ describe("hosted immutable Website starter", () => {
         expect(Object.hasOwn(recovered ?? {}, "preview_url")).toBe(false);
         expect(recovered).toMatchObject({
           workspace: { status: "ready" },
-          preview: { status: "unknown" },
         });
-        await world.dashboardPreview.navigate(
-          page,
-          oauth.identity(),
+        await verifyNativeBrowser(
+          client,
           project.id,
-          {
-            waitUntil: "domcontentloaded",
-            timeout: 30_000,
-          },
-        );
+          `const heading=${JSON.stringify(heading)};        await page.goto("http://127.0.0.1:5173");
         await browserExpect(
           page.getByRole("heading", { level: 1 }),
         ).toContainText(heading);
         expect(
           await (
-            await page.request.get(`${new URL(page.url()).origin}/health`)
+            await page.request.get(\`\${new URL(page.url()).origin}/health\`)
           ).json(),
         ).toEqual({ status: "ok" });
+`,
+        );
         report("Live release and no-D1 provider proof");
         const inspect = async () =>
           DeploymentResourceSchema.parse(
@@ -483,7 +402,7 @@ describe("hosted immutable Website starter", () => {
         const xml = await sitemap.text();
         for (const path of ["/", "/about/", "/contact/"])
           expect(xml).toContain(`<loc>${new URL(path, url).href}</loc>`);
-        expect(xml).not.toContain(working);
+        expect(xml).not.toContain("http://127.0.0.1:5173");
         for (const path of ["/favicon.svg", "/og-default.png"])
           expect(
             (await live.request.get(new URL(path, url).href)).status(),

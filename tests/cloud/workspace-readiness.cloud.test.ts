@@ -15,7 +15,7 @@ import { CloudflareFixture } from "./providers/cloudflare.js";
 const config = cloudTestConfig();
 
 describe("real-cloud layered workspace readiness", () => {
-  it("observes cold, reachable and rejected application preview without confusing runtime health", async () => {
+  it("observes cold, reachable and rejected local application HTTP without confusing runtime health", async () => {
     await new CloudflareFixture(config.cloudflare).verifyNativeTarget();
     const runId = createRunId();
     await CloudAcceptanceWorld.run(
@@ -55,11 +55,6 @@ describe("real-cloud layered workspace readiness", () => {
         ).toEqual({
           workspace: { status: "cold" },
           development_process: { status: "not_running" },
-          preview: { status: "unavailable", reason: "workspace_not_ready" },
-          preview_start: {
-            status: "unavailable",
-            reason: "workspace_not_ready",
-          },
         });
         // A fixture application rejects HEAD on demand while GET/dev process
         // remain healthy. No platform routing or provider fault is manufactured.
@@ -76,7 +71,7 @@ describe("real-cloud layered workspace readiness", () => {
             `  plugins: [
     { name: "readiness-fixture", configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (request.method === "HEAD" && existsSync(".preview-reject")) {
+        if (request.method === "HEAD" && existsSync(".local-head-reject")) {
           response.statusCode = 503; response.end(); return;
         }
         next();
@@ -100,7 +95,6 @@ describe("real-cloud layered workspace readiness", () => {
         expect(ensured.structuredContent).toMatchObject({
           workspace: { status: "ready" },
           development_process: { status: "running" },
-          preview: { status: "unknown", reason: "observation_failed" },
         });
         const observe = async () =>
           WorkspaceStateSchema.parse(
@@ -109,8 +103,6 @@ describe("real-cloud layered workspace readiness", () => {
         expect(await observe()).toEqual({
           workspace: { status: "ready" },
           development_process: { status: "running" },
-          preview: { status: "available", reason: "none" },
-          preview_start: { status: "available", reason: "none" },
         });
         const tools = await client.listTools();
         for (const name of [
@@ -131,20 +123,36 @@ describe("real-cloud layered workspace readiness", () => {
         );
         await client.callTool("workspace.write", {
           ...selection,
-          path: ".preview-reject",
+          path: ".local-head-reject",
           content: "reject HEAD",
         });
         expect(await observe()).toEqual({
           workspace: { status: "ready" },
           development_process: { status: "running" },
-          preview: { status: "unavailable", reason: "application_unavailable" },
-          preview_start: { status: "available", reason: "none" },
         });
-        // Local verification is independent of the deliberately rejected external HEAD.
+        // Public status observes the process; actual HTTP health is checked locally.
+        const head = await client.callTool("workspace.exec", {
+          ...selection,
+          argv: [
+            "curl",
+            "--silent",
+            "--output",
+            "/dev/null",
+            "--write-out",
+            "%{http_code}",
+            "--head",
+            "http://127.0.0.1:5173",
+          ],
+        });
+        expect(head).toMatchObject({
+          execution_outcome: "completed",
+          exit_code: 0,
+          stdout: "503",
+        });
         await verifyNativeScript(client, projectId, script);
         const removed = await client.callTool("workspace.exec", {
           ...selection,
-          argv: ["rm", ".preview-reject"],
+          argv: ["rm", ".local-head-reject"],
         });
         expect(removed).toMatchObject({
           execution_outcome: "completed",
@@ -155,8 +163,6 @@ describe("real-cloud layered workspace readiness", () => {
         expect(restored).toEqual({
           workspace: { status: "ready" },
           development_process: { status: "running" },
-          preview: { status: "available", reason: "none" },
-          preview_start: { status: "available", reason: "none" },
         });
 
         // React rendering and image transport remain separate from HEAD readiness.

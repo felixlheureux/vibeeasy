@@ -8,6 +8,7 @@ import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeMarker } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { captureRoleIdentityDiagnostic } from "./role-diagnostics.js";
@@ -188,12 +189,7 @@ describe("real-development process lifecycle", () => {
           expect(result).toMatchObject({ workspace: { status: "ready" } });
           await exec(["node", "-e", roleScript("dev")]);
           expect(Object.hasOwn(result ?? {}, "preview_url")).toBe(false);
-          expect(result.preview).toMatchObject({ status: "unknown" });
-          await world.browser.open(
-            await world.dashboardPreview.url(oauth.identity(), projectId),
-            marker,
-          );
-          await world.browser.close();
+          await verifyNativeMarker(client, projectId, marker);
         };
         expect(
           await client.callTool("workspace.status", { project_id: projectId }),
@@ -339,13 +335,8 @@ describe("real-development process lifecycle", () => {
         expect(Object.hasOwn(resumed ?? {}, "preview_url")).toBe(false);
         expect(resumed).toMatchObject({
           workspace: { status: "ready" },
-          preview: { status: "unknown" },
         });
-        await world.browser.open(
-          await world.dashboardPreview.url(oauth.identity(), projectId),
-          marker,
-        );
-        await world.browser.close();
+        await verifyNativeMarker(client, projectId, marker);
         expect(
           await exec([
             "curl",

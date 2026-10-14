@@ -4,9 +4,9 @@
 
 **Priority:** P0
 
-**Depends on:** [261 — Secure Embedded Working-App Viewer](261-secure-embedded-working-app-viewer.md), completed production observation Task 102, and completed Phase-K coherence Task 257.
+**Depends on:** [preview removal](505-hosted-preview-removal-plan.md), completed production observation Task 102, and completed Phase-K coherence Task 257.
 
-**Successor:** [263 — Working-App Startup and Automatic Recovery UX](263-working-app-startup-and-recovery-ux.md).
+**Successor:** [preview removal](505-hosted-preview-removal-plan.md).
 
 ## Task-size gate — must pass before implementation
 

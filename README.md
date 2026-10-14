@@ -1,6 +1,6 @@
 # VibeEasy Platform
 
-VibeEasy is an agent-first application development platform. Users and agents work with **Projects**; each Project owns managed source, a development workspace, preview/runtime state, checkpoints, deployments, and related provider resources. The software produced by a Project is the generated/customer **application**.
+VibeEasy is an agent-first application development platform. Users and agents work with **Projects**; each Project owns managed source, a development workspace, local application/runtime state, checkpoints, deployments, and related provider resources. The software produced by a Project is the generated/customer **application**.
 
 Canonical terminology is defined in [`docs/project-vocabulary.md`](docs/project-vocabulary.md):
 
@@ -66,7 +66,7 @@ resources completely, with one authorized clean development reset and no legacy 
 [504](tasks/504-workspace-reliability-hosted-acceptance.md) accepts continued development after failures.
 This is planned work; the architecture above describes the current implementation.
 Then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
-against the accepted post 504 baseline. Resume [native browser/human preview acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
+against the accepted post 504 baseline. Resume [native browser/image acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
 then [cloud test performance 339–345](tasks/338-cloud-e2e-performance-plan.md).
 [502](tasks/502-simple-agent-development-guidance.md) replaces the proposed guidance receipt gate within the redesign.
 Cloud evidence remains separate from local acceptance.
@@ -98,7 +98,7 @@ DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corep
 
 Tests create their own database container.
 
-The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth auth behavior. The Platform Worker does **not** hold that secret; it uses its own Sandbox preview signing secret and validates human sessions through the Auth Worker boundary. Local Worker secrets live in the respective ignored `apps/auth/.dev.vars` and `apps/platform/.dev.vars` files.
+The Auth Worker owns `BETTER_AUTH_SECRET` and human/OAuth auth behavior. The Platform Worker does **not** hold that secret; it validates human sessions through the Auth Worker boundary. Local Worker secrets live in the respective ignored `apps/auth/.dev.vars` and `apps/platform/.dev.vars` files.
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to the local PostgreSQL URL, then run the documented Auth/Platform local commands. Deployment config requires `VIBEEASY_HYPERDRIVE_ID` from OpenTofu.
 

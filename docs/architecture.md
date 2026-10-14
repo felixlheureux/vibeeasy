@@ -591,7 +591,7 @@ The coordinator is not public product state and does not make arbitrary in-conta
 
 If `truncated` is true, list a known child directory. For a large flat directory, use bounded `workspace.exec` inspection with an explicit filename prefix and count cap (for example, `node -e` with `fs.opendirSync`, stop after 50 matches). Do not infer absence from a truncated result or claim repeating the same call yields unseen entries. No pagination cursor or listing state is maintained. This intentionally replaces the old recursive default; consumers must navigate directories explicitly. Deploy the Platform change before relying on these semantics in remote clients; shared source does not update an already deployed server.
 
-Native verification scripts use the canonical exec error/outcome taxonomy independently of HTTP preview availability; see [verification semantics](agent-interface.md#17-project-previewbrowser-semantics). Unknown command outcomes require inspection and never change observed preview availability.
+Native verification scripts use the canonical exec error/outcome taxonomy; see [verification semantics](agent-interface.md#17-project-local-verification-semantics). Unknown command outcomes require inspection. Local checks, saved source, queued release and confirmed Live are separate facts; no hosted development preview is available.
 
 ## Source editing
 

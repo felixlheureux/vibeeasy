@@ -24,6 +24,7 @@ import {
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld } from "./fixtures.js";
 import { CloudMcpClient } from "./mcp.js";
+import { verifyNativeBrowser } from "./native-browser.js";
 import { CloudOAuthFlow } from "./oauth.js";
 import { createDashboardProject } from "./project-creation.js";
 import { OptionalDatabaseFixture } from "./providers/optional-database.js";
@@ -272,19 +273,19 @@ it.each([
       report("A preview ensure");
       await call("workspace.ensure", { start_development_process: true });
       report("A private preview navigation");
-      const page = await world.browser.newPage();
-      await world.dashboardPreview.navigate(
-        page,
-        oauth.identity(),
+      await verifyNativeBrowser(
+        client,
         project.id,
-        { waitUntil: "domcontentloaded", timeout: 30_000 },
-      );
+        `
+      await page.goto("http://127.0.0.1:5173");
       await browserExpect(
         page.getByRole("heading", {
-          name: `A soundboard fixture ${runId}`,
+          name: ${JSON.stringify(`A soundboard fixture ${runId}`)},
           exact: true,
         }),
       ).toBeVisible();
+`,
+      );
       report("actual native B mutation and completion fault");
       const beforeB = await world.cloudflare.sourceControl("inspect");
       const fault = (await world.cloudflare.sourceControl(
@@ -305,12 +306,12 @@ it.each([
         actions: 1,
         releases: 1,
       });
-      await browserExpect(
-        page.getByRole("heading", {
-          name: `B visual customizer ${runId}`,
-          exact: true,
-        }),
-      ).toBeVisible({ timeout: 60_000 });
+      if (completion === "reply_lost")
+        await verifyNativeBrowser(
+          client,
+          project.id,
+          `await page.goto('http://127.0.0.1:5173'); await expect(page.getByRole('heading',{name:${JSON.stringify(`B visual customizer ${runId}`)},exact:true})).toBeVisible();`,
+        );
       if (completion === "request_lost") {
         report("fenced B remains served and A cannot be promoted");
         await expect(call("workspace.checkpoint")).rejects.toThrow(
@@ -325,18 +326,9 @@ it.each([
         expect(
           await world.cloudflare.sourceControl("stale", fault.owner),
         ).toEqual({ released: false, write: { kind: "ownership_revoked" } });
-        // A new response from the extant Vite process confirms B after refusal.
-        const module = await page.request.get(
-          `${new URL(page.url()).origin}/src/client/App.tsx`,
-        );
-        expect(module.ok()).toBe(true);
-        expect(await module.text()).toContain(`B visual customizer ${runId}`);
-        const sentinel = await page.request.get(
-          `${new URL(page.url()).origin}/api/source-sentinel`,
-        );
-        expect(JSON.stringify(await sentinel.json())).toContain(
-          `B sentinel ${runId}`,
-        );
+        // The fenced runtime is deliberately not admitted for another native command.
+        // Source/local D1 preservation remains proven by native source-integrity tests;
+        // the removed external viewer can no longer observe its HTTP responses.
         expect(
           (await inspection.checkpoint(project.internalId)).checkpoint.id,
         ).toBe(a.checkpoint.id);
@@ -404,7 +396,6 @@ it.each([
           )
           .toBe(1);
         report("clean physical loss, exact B recovery and saved failing C");
-        await page.close();
         // Observe the real retirement condition; an attributed operator reset
         // deliberately retains risk and cannot certify clean cold recovery.
         await expect

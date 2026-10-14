@@ -3,7 +3,7 @@
 **Priority:** P0
 **Parent:** [242 — Project Operation Lifecycle Hardening](242-project-operation-lifecycle-hardening.md)
 **Depends on:** [245 — Cancellable and Bounded Project Lease Admission](245-cancellable-bounded-project-admission.md)
-**Successor:** [248 — Warm-Only Dashboard Preview Capability](248-warm-only-dashboard-preview.md), followed by 249 before automatic checkpointing.
+**Successor:** [preview removal](505-hosted-preview-removal-plan.md), followed by 249 before automatic checkpointing.
 **Status:** Complete — 2026-10-05; deterministic, native and development tracing proof passed.
 
 ## Task-size gate — must pass before implementation

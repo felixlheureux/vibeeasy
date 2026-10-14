@@ -685,3 +685,9 @@ pinned decoders, with independent decompression/allocation guards. Adapters
 reuse shared contracts and the MCP image renderer; only safe metadata enters
 structured output. No remote browser acquisition, arbitrary filesystem root,
 URL fetch, capture or durable artifact path is introduced.
+
+Hosted-preview retirement is mechanically enforced: the retired deployment unit,
+viewer-only cloud suites, navigation fixture and test-only host formatter cannot
+return. Retained cloud verification uses finite image-owned Playwright scripts;
+runner browsers belong to dashboard/Live consumers, with no shared profiles or
+credentials. These checks prohibit removed owners rather than exempting old paths.

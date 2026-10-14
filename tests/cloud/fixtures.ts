@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { encodeId } from "../../packages/contracts/src/index.js";
-import { PreviewBrowser } from "./browser.js";
+import { AcceptanceBrowser } from "./browser.js";
 import type { CloudTestConfig } from "./config.js";
-import { DashboardPreview } from "./dashboard-preview.js";
 import type { CloudMcpClient } from "./mcp.js";
 import { CloudflareFixture } from "./providers/cloudflare.js";
 import { PostgresFixture } from "./providers/postgres.js";
@@ -49,7 +48,6 @@ export interface FailureDiagnostics {
 
 export interface CloudResourceOwnership {
   browser: { close(): Promise<void> };
-  dashboardPreview?: { close(): Promise<void> };
   client?: { close(): Promise<void> } | undefined;
   cloudflare: {
     cleanup(projectId?: string): Promise<void>;
@@ -90,17 +88,6 @@ export function redactSecrets(input: string, customSecrets?: string[]): string {
   if (!input) return "";
 
   let result = input;
-
-  // Preview capabilities are credentials too. This is diagnostic-only redaction,
-  // never a scrubber of public source, DOM, or command results.
-  result = result.replace(
-    /https?:\/\/[^\s"'<>]+\/s\/[^\s"'<>]+/gi,
-    "[REDACTED_PREVIEW_CAPABILITY]",
-  );
-  result = result.replace(
-    /\b(?:__Host-ve_preview|ve_preview)=([^;\s,"']+)/g,
-    "ve_preview=[REDACTED]",
-  );
 
   // 1. Custom literal secrets if provided
   if (customSecrets && customSecrets.length > 0) {
@@ -454,9 +441,7 @@ export async function cleanupCloudResources(
   };
 
   await attempt("browser", () => resources.browser.close());
-  const dashboardPreview = resources.dashboardPreview;
-  if (dashboardPreview)
-    await attempt("dashboard", () => dashboardPreview.close());
+
   await attempt("client", () => resources.client?.close() ?? Promise.resolve());
   await attempt("cloudflare", () =>
     resources.cloudflare.cleanup(resources.projectId),
@@ -485,8 +470,7 @@ export async function cleanupCloudResources(
 /** Owns the concrete resources in dependency-safe cleanup order. */
 export class CloudAcceptanceWorld implements CloudResourceOwnership {
   readonly runId: string;
-  readonly browser = new PreviewBrowser();
-  readonly dashboardPreview = new DashboardPreview();
+  readonly browser = new AcceptanceBrowser();
   readonly postgres: PostgresFixture;
   readonly cloudflare: CloudflareFixture;
   client: CloudMcpClient | undefined;

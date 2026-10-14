@@ -129,3 +129,18 @@ Stop when this outcome and its named proof are complete. No feature flag, legacy
 ## Completion report
 
 Use TEMPLATE.md's exact fields: Implemented; Engineering evidence (authoritative path, invariants/atomicity/concurrency, config ownership, applicable rules/proof, shortcuts avoided); Research (actual official source/pin and consequence); Tests (exact selectors/discovered cases/revision/results); Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations from task; Follow-ups intentionally not done. Also report Debug residues: removed / intentionally retained with reason / unresolved with exact safe next action. Update 505's ownership/assertion ledger and the queue only when evidence supports it.
+
+## Retained evidence from retired preview-only instructions
+
+Task 512 deletes obsolete feature instructions, not provider state. The historical
+namespace cutover observed certificate `26696690-7312-45a1-8615-73f0dcec3fd2` Active
+for `vibeeasy.dev` and `*.preview.vibeeasy.dev` (Google/TXT/90 days). Its reviewed
+cutover replaced broad first-level wildcard routing with dedicated proxied AAAA
+`100::` and `*.preview.vibeeasy.dev/*`, preserving exact Auth/API/dashboard domains.
+This historical identity is inspection context, never current deletion authority;
+511's staged plan and fresh exact ownership inventory remain authoritative.
+That run's two-Project HTTP/HMR proof passed; its dashboard check failed at a stale
+expectation, emitted cleanup, and remaining dashboard acceptance was explicitly
+deferred to the later integrated owner. The aggregate command failed, not passed.
+Historical native/image failures, named-host deferral and private-DO cleanup remain
+in 428/434 and the pre-415 ownership record; none is erased or relabeled by 512.

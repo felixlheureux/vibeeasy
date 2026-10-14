@@ -3,7 +3,7 @@
 **Status:** Complete — 2026-10-05
 **Priority:** P0
 **Parent:** [247 — Preview Availability and Semantic Status UX](247-preview-availability-status-ux.md)
-**Depends on:** [248 — Warm-Only Dashboard Preview Capability](248-warm-only-dashboard-preview.md)
+**Depends on:** [preview removal](505-hosted-preview-removal-plan.md)
 **Successor:** [233 — Automatic Development Checkpointing and Idle Sandbox Retirement](233-automatic-development-checkpointing.md)
 
 ## Task-size gate — must pass before implementation

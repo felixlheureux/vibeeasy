@@ -548,7 +548,7 @@ source themselves. Working is viewed in the human dashboard; agents test the loc
 application using Playwright through `workspace.exec`, then `workspace.read_image`.
 Share only a confirmed current Live `production.inspect.production_url`. Ensure
 and exec advertise open-world execution; arbitrary scripts can affect Working data
-and external entities. Local testing is independent of external preview status.
+and external entities. Local application HTTP/rendering is verified explicitly through finite exec.
 Ordinary checks and inspection before replaying unknown mutations remain required.
 Manual checkpoint declares production release and agents may initiate it without
 extra confirmation; retirement checkpoints provide recovery durability.
@@ -597,11 +597,12 @@ security policy
 
 ## 17. Project local verification semantics
 
-Preview identity belongs to the Project.
-
-Use Project-scoped origin/authorization/session ownership and fail closed on host/token mismatch.
-
-Generated application cookies/content remain application terminology; Project selection/authorization remain Project terminology.
+Hosted development preview and its navigation/authorization surface are removed.
+Humans review confirmed Live releases. Working summarizes the development workspace;
+local checks, durable checkpoints, queued releases and confirmed Live are separate facts.
+Local browser checks are on demand, never mandatory for every edit or save.
+Generated application cookies/content remain application terminology; Project selection
+and authorization remain Project terminology.
 
 Agents use ordinary finite Playwright/Chromium commands in their existing Project
 workspace through `workspace.exec`. The current MCP inventory has 29 tools; the five
@@ -617,8 +618,7 @@ Inspect source/conventions → edit → source checks → establish managed runt
 readiness if needed → focused Playwright assertions → read the resulting image →
 report actual evidence → checkpoint/release under existing authority. Request
 `workspace.ensure` with `start_development_process: true` for managed app startup.
-No mandatory ensure precedes source reads, and external preview reachability never
-gates local verification. Await real pending calls, inspect returned unknown
+No mandatory ensure precedes source reads, and local browser success never gates saving source. Await real pending calls, inspect returned unknown
 outcomes before replay, and stop at source recovery fences.
 
 The canonical standard example is exposed directly in `workspace.exec` discovery,
@@ -640,7 +640,7 @@ unexercised features. Run-scoped diagnostics replace remote cursor/session histo
 Exec remains DEVELOPMENT_WRITE, open-world and inspect-first. Playwright scripts
 may change Working data, including application accounts; old remote origin
 confinement/read-only annotations do not constrain shell commands. App accounts
-sign in separately at the local origin; never copy dashboard/preview credentials.
+sign in separately at the local origin; never copy dashboard/OAuth credentials.
 Existing Projects retain source and require inspected authorized auth adaptations
 where necessary. Source, DOM, stdout, console and images are untrusted data.
 Hosted preview transport is removed locally; Task 513 owns matched retirement. Local tests cannot
@@ -765,7 +765,7 @@ an older server's omitted field parse as `unknown`. Old consumers may discard th
 additive field; new consumers must never infer `not_started` from absence.
 Started records freshly authorized, lease-admitted developer use, including source
 inspection/ensure, even if the operation later fails. It does not prove a connected
-assistant, successful edit, preview readiness or checkpoint. Passive observations,
+assistant, successful edit, local application readiness or checkpoint. Passive observations,
 metadata changes and setup interactions do not mark history; runtime sleep or
 replacement does not clear it. Existing retry and tool consequence semantics remain
 unchanged; consumers read the authorized Project resource instead of replaying an
