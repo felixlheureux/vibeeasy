@@ -212,7 +212,7 @@ try {
   await reviewGuide(await guide.newPage(), new URL(productOrigin).origin);
   await guide.close();
   console.log(
-    "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion product fallback paths and compiled shell navigation/iframe/Form/account lifetime under actual asset CSP, plus Project collection/settings/deployment/Live/creation and Guide/Account/Security/Appearance presentation, long-email, keyboard and single-submit/reflow proof, plus multiline creation, Edit/catalog-policy preservation and pending/unknown/conflict recovery.",
+    "Design reference Chromium passed: desktop/mobile/reflow light/dark, local Form, keyboard/portal focus, zero API/external requests or storage, compiled dashboard/Auth exclusion product fallback paths and compiled shell navigation/workspace/Form/account lifetime under actual asset CSP, plus Project collection/settings/deployment/Live/creation and Guide/Account/Security/Appearance presentation, long-email, keyboard and single-submit/reflow proof, plus multiline creation, Edit/catalog-policy preservation and pending/unknown/conflict recovery.",
   );
 } finally {
   await browser?.close();

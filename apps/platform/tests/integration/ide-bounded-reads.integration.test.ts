@@ -104,17 +104,12 @@ describe("HeadlessIdeService bounded reads", () => {
           rejectSettled,
         }),
     };
-    const previewIssuer = {
-      issuePreviewUrl: async (_projectId: string) =>
-        "https://example.com/preview",
-    };
 
     const service = new AdmittedIdeOperations(
       db,
       mockProjects as never,
       mockRuntime as never,
       coordinator,
-      previewIssuer,
     );
 
     return { service, mockRuntime, rejectSettled };

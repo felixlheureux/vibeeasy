@@ -533,66 +533,6 @@ export class WorkspaceManager {
     };
   }
 
-  /** Validate existing inputs only; preparation/recovery has no authority here. */
-  async startActiveDevelopmentProcess(
-    sandbox: WorkspaceSandbox,
-    spec: WorkspaceSpec,
-    deadline: IOperationDeadline,
-    auth?: WorkingAppAuth,
-  ): Promise<WorkspaceStatusResult> {
-    const unavailable = () =>
-      new VibeEasyError("workspace.unavailable", {
-        cause: new Error("active_workspace_prerequisites_required"),
-      });
-    if (!(await sandbox.observePreparedSource(deadline.deadlineMs)))
-      throw unavailable();
-    const prepared = await this.preparedState(
-      sandbox,
-      spec,
-      deadline.deadlineMs,
-    );
-    if (
-      !prepared?.dependencies ||
-      !prepared.fingerprint ||
-      prepared.fingerprint !==
-        (await computeDependencyFingerprint(sandbox, deadline))
-    )
-      throw unavailable();
-    const d1 = await localD1Fingerprint(sandbox, deadline);
-    if (
-      (d1 && !spec.databaseEnabled) ||
-      prepared.localD1Fingerprint !== (d1 ?? undefined)
-    )
-      throw unavailable();
-    const modules = await runCommand(
-      sandbox,
-      ["test", "-d", `${PROJECT_DIR}/node_modules`],
-      { deadline },
-    );
-    requireCommandCompletion(modules);
-    if (modules.exit_code !== 0) throw unavailable();
-    const role = await this.startDevelopmentProcess(
-      sandbox,
-      { devServerRestartRequired: false },
-      deadline,
-      { auth },
-    );
-    const headSha = await this.git.getHeadSha(sandbox, deadline);
-    // Late completion cannot certify a stopped/replaced or newly fenced source.
-    if (!(await sandbox.observePreparedSource(deadline.deadlineMs)))
-      throw new VibeEasyError("workspace.outcome_unknown", {
-        cause: new Error("active_workspace_changed_after_start"),
-      });
-    return {
-      status: "ready",
-      branch: spec.branch,
-      head_sha: headSha,
-      dev_process_id: role.id,
-      dev_process_pid: role.pid,
-      dev_process_port: DEV_SERVER_PORT,
-    };
-  }
-
   private async startDevelopmentProcess(
     sandbox: WorkspaceSandbox,
     preparation: { devServerRestartRequired: boolean },
@@ -715,47 +655,42 @@ export class WorkspaceManager {
       dev_process_pid: null,
       dev_process_port: null,
     };
-    try {
-      const bytes = await sandbox.observePreparedSource(end);
-      const devProc = await findDevServerProcess(sandbox, end);
-      const generation =
-        bytes || devProc ? await sandbox.inspectGeneration(end) : null;
-      if (devProc && devProc.generation !== generation)
-        return { ...inactive, observation_failed: true };
-      const observed = {
-        ...inactive,
-        dev_process_id: devProc?.id ?? null,
-        dev_process_pid: devProc?.pid ?? null,
-        dev_process_port: devProc ? DEV_SERVER_PORT : null,
-      };
-      if (!bytes) return observed;
-      const marker = JSON.parse(new TextDecoder().decode(bytes));
-      if (
-        marker.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
-        marker.runtime_compatibility_version !==
-          RUNTIME_COMPATIBILITY_VERSION ||
-        marker.branch !== defaultBranch ||
-        typeof marker.template_source_ref !== "string" ||
-        !marker.template_source_ref ||
-        typeof marker.template_version_id !== "string" ||
-        !marker.template_version_id ||
-        typeof marker.dependencies !== "boolean" ||
-        typeof marker.dependency_fingerprint !== "string" ||
-        (marker.dependencies &&
-          !/^[0-9a-f]{64}$/.test(marker.dependency_fingerprint)) ||
-        typeof marker.local_d1_fingerprint !== "string"
-      )
-        return observed;
-      if (
-        !generation ||
-        marker.runtime_generation !== generation ||
-        (devProc && devProc.generation !== generation)
-      )
-        return observed;
-      return { ...observed, status: "ready" };
-    } catch {
+    const bytes = await sandbox.observePreparedSource(end);
+    const devProc = await findDevServerProcess(sandbox, end);
+    const generation =
+      bytes || devProc ? await sandbox.inspectGeneration(end) : null;
+    if (devProc && devProc.generation !== generation)
       return { ...inactive, observation_failed: true };
-    }
+    const observed = {
+      ...inactive,
+      dev_process_id: devProc?.id ?? null,
+      dev_process_pid: devProc?.pid ?? null,
+      dev_process_port: devProc ? DEV_SERVER_PORT : null,
+    };
+    if (!bytes) return observed;
+    const marker = JSON.parse(new TextDecoder().decode(bytes));
+    if (
+      marker.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
+      marker.runtime_compatibility_version !== RUNTIME_COMPATIBILITY_VERSION ||
+      marker.branch !== defaultBranch ||
+      typeof marker.template_source_ref !== "string" ||
+      !marker.template_source_ref ||
+      typeof marker.template_version_id !== "string" ||
+      !marker.template_version_id ||
+      typeof marker.dependencies !== "boolean" ||
+      typeof marker.dependency_fingerprint !== "string" ||
+      (marker.dependencies &&
+        !/^[0-9a-f]{64}$/.test(marker.dependency_fingerprint)) ||
+      typeof marker.local_d1_fingerprint !== "string"
+    )
+      return observed;
+    if (
+      !generation ||
+      marker.runtime_generation !== generation ||
+      (devProc && devProc.generation !== generation)
+    )
+      return observed;
+    return { ...observed, status: "ready" };
   }
 
   async prepareLocalCheckpoint(

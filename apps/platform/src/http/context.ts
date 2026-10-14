@@ -1,4 +1,3 @@
-import type { ParsedPreviewHost } from "@vibeeasy/contracts";
 import { createDb, type Database } from "@vibeeasy/db";
 import type { Context } from "hono";
 import { type Env, getQuotaPolicy } from "../env.js";
@@ -17,7 +16,6 @@ export type AppBindings = {
   Bindings: Env;
   Variables: {
     telemetry: Telemetry;
-    projectPreview?: ParsedPreviewHost;
     actor?: Principal;
   };
 };

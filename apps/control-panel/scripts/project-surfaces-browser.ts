@@ -52,7 +52,10 @@ export async function reviewProjectSurfaces(
   let releaseEnable = () => {};
   let enableOutcome: "pending" | "lost" | "failed" = "pending";
   let databaseWrites = 0;
-  let workspace: WorkspaceState = { workspace: { status: "cold" } };
+  let workspace: WorkspaceState = {
+    workspace: { status: "cold" },
+    development_process: { status: "not_running" },
+  };
   const release = (
     status: DeploymentResource["status"],
     current = false,
@@ -238,7 +241,10 @@ export async function reviewProjectSurfaces(
       continuationFailed = true;
       collection = "populated";
       observedProject = project;
-      workspace = { workspace: { status: "cold" } };
+      workspace = {
+        workspace: { status: "cold" },
+        development_process: { status: "not_running" },
+      };
       await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
       await page.goto(origin);
       await expect(
@@ -778,9 +784,10 @@ export async function reviewProjectSurfaces(
       await expect(
         page.getByRole("heading", { name: "Start building with your agent" }),
       ).toBeVisible();
+      await expect(page.locator("iframe")).toHaveCount(0);
       await expect(
-        page.getByRole("region", { name: "Working app canvas" }),
-      ).toBeHidden();
+        page.getByRole("region", { name: "Development workspace" }),
+      ).toBeVisible();
       await reflow();
       await capture?.(`agent-setup-${width}-${dark ? "dark" : "light"}`);
       await reviewProjectAgentSetup(page);
@@ -798,7 +805,11 @@ export async function reviewProjectSurfaces(
       await expect(choice).toBeFocused();
       await expect(choice).toBeChecked();
       await page.getByRole("button", { name: "Hide agent setup" }).click();
-      await expect(page.getByText("Your app is resting")).toBeVisible();
+      await expect(
+        page.getByText(
+          "Your workspace is asleep. Continue with your agent when you are ready to work.",
+        ),
+      ).toBeVisible();
       await capture?.(`working-resting-${width}-${dark ? "dark" : "light"}`);
       await page.reload();
       await expect(
@@ -812,28 +823,32 @@ export async function reviewProjectSurfaces(
       ).toBeVisible();
       observedProject = { ...observedProject, development_state: "unknown" };
       await page.reload();
-      await expect(page.getByText("Your app is resting")).toBeVisible();
+      await expect(
+        page.getByText(
+          "Your workspace is asleep. Continue with your agent when you are ready to work.",
+        ),
+      ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Set up your agent" }),
       ).toBeVisible();
       await reflow();
       observedProject = { ...observedProject, development_state: "started" };
-      workspace = { workspace: { status: "ready" } };
+      workspace = {
+        workspace: { status: "ready" },
+        development_process: { status: "not_running" },
+      };
       await page.reload();
-      await expect(page.getByText("Starting your app…")).toBeVisible();
+      await expect(page.getByText("Workspace active")).toBeVisible();
       await reflow();
       await capture?.(`working-starting-${width}-${dark ? "dark" : "light"}`);
       workspace = {
-        workspace: { status: "ready" },
-        development_process: { status: "running" },
-        preview: { status: "unavailable", reason: "application_unavailable" },
+        workspace: { status: "stopped" },
+        development_process: { status: "not_running" },
       };
       await page
-        .getByRole("button", { name: "Refresh working app status" })
+        .getByRole("button", { name: "Refresh workspace status" })
         .click();
-      await expect(
-        page.getByText("The working app could not be reached."),
-      ).toBeVisible();
+      await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
       await expect(
         page.getByRole("region", { name: "Assistant handoff" }),
       ).toHaveCount(0);
@@ -841,7 +856,10 @@ export async function reviewProjectSurfaces(
       await capture?.(
         `working-unavailable-${width}-${dark ? "dark" : "light"}`,
       );
-      workspace = { workspace: { status: "cold" } };
+      workspace = {
+        workspace: { status: "cold" },
+        development_process: { status: "not_running" },
+      };
 
       await page.getByRole("link", { name: "Live · Public" }).click();
       await expect(

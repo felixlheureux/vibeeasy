@@ -6,7 +6,6 @@ import type { Env } from "../../src/env.js";
 import type { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
-import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_SOURCE_REF,
@@ -108,10 +107,6 @@ describe("projects service with PostgreSQL", () => {
       service,
       new CloudflareWorkspaceRuntime(env, sandboxForProject, workspace),
       createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
-      createPreviewUrlIssuer({
-        sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
-        previewBaseHost: env.PREVIEW_BASE_HOST,
-      }),
     );
     expect(
       (await ide.ensure({ userId: actorId }, first.id)).workspace.status,

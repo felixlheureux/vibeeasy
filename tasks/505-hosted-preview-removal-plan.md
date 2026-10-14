@@ -1,8 +1,8 @@
 # Task 505 — Completely remove hosted Project preview
 
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan, not executable.**
-**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Task 452 is currently in progress and remains untouched.**
-**Queue:** Finish 452 → 506–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
+**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–508 are complete locally; 509 is next.**
+**Queue:** 509–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
 
 ## Product decision and precise boundary
 
@@ -64,7 +64,7 @@ Do not remove generic credential redaction, account session handling, generated-
 
 ## Existing task reconciliation
 
-- 452 remains in flight, unedited. 453 follows 513 and now owns workspace/local process observation diagnostics only; 449/470 drop removed preview failures while retaining no-wake/source/auth evidence.
+- 452 is complete locally, with its hosted handoff retained in 470. 453 follows 513 and now owns workspace/local process observation diagnostics only; 449/470 drop removed preview failures while retaining no-wake/source/auth evidence.
 - 493 and 494–504 consume a preview-free baseline. 497/498 retain local source/process truth, no preview eligibility; 502 maintains the new guide after execution/autosave changes.
 - 471 and 472–492 retain local writers/dev processes; 486 extends the retained Working/source summary, never recreates the iframe.
 - 428/434 retain native tooling, real local App auth, image delivery/host evidence and exact old cleanup. Human-preview acceptance is superseded, never marked passed. 435's implementation history is not reopened; its obsolete feature instructions are removed with 512 after implementation.
@@ -84,3 +84,54 @@ These are documented constraints, not proof of deployed versions or successful r
 ## Acceptance and stop
 
 513 closes this parent only after a coherent development rollout, exact provider retirement receipts, preserved source and actual retained source/local-auth/native-image/Live behavior. Required unavailable/failed checks stay explicit; 434's named-host deferral remains separate. No new preview/staging system, runtime coordination rewrite, autosave implementation, performance campaign or production environment mutation belongs here. Then resume 453 and the existing queue.
+
+
+## Implemented child ledger
+
+506: local acceptance complete; [its record](506-dashboard-preview-removal.md)
+contains exact focused/package/compiled/fresh gate evidence and inspected before/
+after UI. Dashboard iframe/start/capability/message/alias owners are deleted.
+Retained workspace observations/setup/source, scope cancellation, Form/Account/
+Guide and confirmed-current-versus-next Live assertions remain in their actual
+owners. Viewer-exclusive assertions retire with the feature; no disabled viewer
+or compatibility script alias remains. Shared backend/cloud/native fixture
+migration stays with 512. No hosted cutover or provider deletion occurred; 513
+still owns coherent rollout/retirement and retained-product proof.
+
+507: local acceptance complete; [its record](507-local-app-auth-without-preview.md)
+contains focused real App/workerd/D1, two isolated native Chromium and fresh
+32/32 repository-gate evidence. Managed runtime derives the exact fixed local
+origin without preview coordinates and versioned identity replaces prior-origin
+roles. Native preview-proxy login assertions retire with that feature; local
+signup/login/session/cookies/protected data/logout remain in the native owner,
+while 13 additional direct origin/callback cases run in Platform's App-auth fixture.
+Original App test/artifact parity and production HTTPS/ownership tests remain.
+No root rotation, template publication, hosted cutover or provider deletion;
+510/511/513 retain their assigned boundaries.
+
+508: local acceptance complete; [its record](508-preview-api-and-status-removal.md)
+contains fresh 32/32 repository, native 2/2 selected and compiled dashboard proof.
+Preview API/BFF operations, public fields/schemas, signer/issuer/probe and human IDE
+startup wrapper are deleted. Registered not-found tests replace capability-only
+assertions. Real PostgreSQL state/admission/auth/source tests, actual modern/legacy
+MCP and all scripted AX preserve surviving behavior; original inspection causes
+propagate without fabricated cold. Unit694→670 and integration538→512 reductions
+are explicitly accounted for in the child. Native receiver/guards and ingress
+verifier/markers remain only for 509's existing boundary; signing is test-only.
+The cloud preview fixture's private test expectation remains solely until 512
+migrates mixed assertions; no public compatibility schema/route/output remains.
+No hosted cutover or destructive resource change occurred.
+
+509: local acceptance complete; [its record](509-preview-ingress-and-native-transport-removal.md)
+contains fresh32/32 repository-gate and15 distinct native-case proof on a new
+isolated image, with all35 owned creations settled and zero residue. Hosted
+classification/bootstrap/proxy/token/WebSocket/native-fetch and active-only human
+startup are deleted. Old reachability assertions are replaced by real router and
+retiring-entrypoint refusal matrices. Private semantic/local readiness, native
+response lifetime, source/Git/SQLite/lease/cancellation, local auth/Chromium and
+all template application assertions retain real owners. Exclusive local embedding/
+HMR helpers retire with the feature; mixed fixtures/test-only host formatting remain
+512. apps/preview404 entrypoint and exclusive tests disappear with511's deployment
+unit. No template publication or hosted/provider mutation;513 still owns exact old
+session/resource settlement without source-destructive reset. Queue now510; user
+requested stopping after509, so510 has not begun.

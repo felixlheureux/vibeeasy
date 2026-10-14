@@ -105,8 +105,10 @@ it("redirects old bookmarks to the canonical Guide and exposes recurring prompts
   expect(screen.getByText(/Saving queues an update/)).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Help", exact: true }));
   await waitFor(() => expect(window.location.hash).toBe("#help"));
-  await user.click(screen.getByText("My Working app is resting"));
-  expect(screen.getByText(/it will start Working when needed/)).toBeTruthy();
+  await user.click(screen.getByText("My workspace is asleep"));
+  expect(
+    screen.getByText(/Continue with your agent when you are ready to work/),
+  ).toBeTruthy();
 });
 
 it("preserves every section bookmark and help answer with generic prompts", async () => {

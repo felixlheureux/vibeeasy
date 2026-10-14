@@ -135,20 +135,23 @@ pre-use regeneration exception never authorizes rewriting applied migration hist
 ### Exact local development authentication
 
 Vite serve projects the fixed `VIBEEASY_APP_LOCAL_ORIGIN` capability for
-`http://127.0.0.1:5173` in addition to the canonical Working preview binding.
+`http://127.0.0.1:5173`. Managed startup supplies that same fixed canonical origin
+without requiring preview coordinates.
 `packages/config/src/development-app.ts` owns the port/origin; immutable packaging
 copies that module into standalone App source with parity proof. The auth/session
-factory first validates the direct origin/Host or the existing preview proxy's
-exact localhost transport plus canonical forwarded host/protocol. Unknown hosts,
+factory first validates the direct origin/Host and corroborating forwarded
+headers. Unknown hosts,
 ports, origins, forwarded values and callbacks fail closed. Each request trusts
 only its effective origin; Better Auth's static string baseURL determines Secure
 cookies for HTTPS and ordinary host-only HttpOnly SameSite=Lax cookies for local
 HTTP. CSRF remains enabled. No wildcard or broad trustedProxyHeaders inference.
 
-Local Chromium and the human preview share the same running Working application,
-D1 and key, with independent sign-ins and browser cookie scopes; neither requires
-changing the global origin or restarting the server. Live receives no local
-capability, requires its exact configured HTTPS origin and refuses loopback.
+Local Chromium uses the running Working application, D1 and Working key. Managed
+role input identity advances to `working-v4`; a prior preview-origin role retires
+before local readiness. The current immutable artifact retains the old preview-proxy
+branch until Task 510 removes it and republishes matching authoring/bundled bytes.
+Live receives no local capability, requires its exact configured HTTPS origin and
+refuses loopback. Task 513 owns the coherent hosted removal rollout.
 
 App remains v1 by human direction. The additive catalog replacement locks Project
 writes, requires zero active or archived App references and checks the exact prior

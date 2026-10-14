@@ -70,7 +70,7 @@ export function Guide() {
             Choose AI setup or choose the setup yourself, then send the prompt
             to your connected assistant.
           </li>
-          <li>Review the private Working app in your Project.</li>
+          <li>Let your assistant build and test in the Project workspace.</li>
           <li>Your assistant can save and release stable work.</li>
           <li>Confirm the update is Live before sharing it.</li>
         </ol>
@@ -142,8 +142,8 @@ export function Guide() {
         />
         <h3 className="text-base font-medium">Working vs Live</h3>
         <p className="text-sm text-muted-foreground">
-          Working is your private app in progress. Live is the public version
-          you can share, and shows the last successful release.
+          Working summarizes your private development workspace. Live is the
+          public version you can share, and shows the last successful release.
         </p>
         <p className="text-sm text-muted-foreground">
           Your assistant can save and release stable work as it builds. You can

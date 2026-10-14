@@ -13,7 +13,6 @@ import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
-import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { projectOperations } from "../../src/ide/project-operation.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
@@ -288,10 +287,6 @@ async function createTestServices(options?: {
     projects,
     new CloudflareWorkspaceRuntime(env, sandboxForProject, workspace),
     createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
-    createPreviewUrlIssuer({
-      sandboxAccessSecret: env.SANDBOX_ACCESS_SECRET,
-      previewBaseHost: env.PREVIEW_BASE_HOST,
-    }),
     options?.telemetry,
     options?.quotaPolicy,
     options?.runtimeConfig,
@@ -328,12 +323,7 @@ describe("sandbox hydration semantics", () => {
       if (operation === "state")
         expect(result).toEqual({
           workspace: { status: "cold" },
-          preview_start: {
-            status: "unavailable",
-            reason: "workspace_not_ready",
-          },
           development_process: { status: "not_running" },
-          preview: { status: "unavailable", reason: "workspace_not_ready" },
         });
       if (operation === "logs")
         expect(result).toEqual({

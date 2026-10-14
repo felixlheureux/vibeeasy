@@ -1,6 +1,3 @@
-import { nativeAdmissions } from "./native-admission.js";
-import { SUPERVISOR } from "./native-io.js";
-
 /** Cancellation belongs to one native process, not to its output pipes. */
 export async function execNative(
   container: Pick<Container, "exec">,
@@ -24,32 +21,9 @@ export async function execNative(
   };
   parent?.addEventListener("abort", abort, { once: true });
   try {
-    const active = nativeAdmissions.getStore()?.active;
-    active?.assertRunning();
-    const guardedArgv = !active
-      ? argv
-      : argv[1] === SUPERVISOR
-        ? [
-            argv[0] ?? "node",
-            SUPERVISOR,
-            argv[2] ?? "",
-            JSON.stringify({
-              ...JSON.parse(argv[3] ?? "{}"),
-              expectedGeneration: active.generation,
-            }),
-          ]
-        : [
-            "node",
-            SUPERVISOR,
-            "active-exec",
-            JSON.stringify({
-              generation: active.generation,
-              argv,
-            }),
-          ];
     // Listen during launch too. Attach exit observation before exposing the
     // handle to Files or a caller that might start draining its pipes.
-    const process = await container.exec(guardedArgv, {
+    const process = await container.exec(argv, {
       ...options,
       signal: controller.signal,
     });

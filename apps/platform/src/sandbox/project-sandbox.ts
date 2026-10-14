@@ -22,7 +22,6 @@ import {
 } from "../development-source-backups/record.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { enrichError, getDiagnosticContext, VibeEasyError } from "../errors.js";
-import type { WorkspaceSource } from "../ide/runtime.js";
 import { requestTelemetry } from "../observability.js";
 import { OperationDeadline } from "./deadlines.js";
 import { LocalGitSource } from "./local-git.js";
@@ -42,6 +41,7 @@ import {
   pinnedSource,
   readNativeFile,
 } from "./native-files.js";
+import { retainNativeResponse } from "./native-http-response.js";
 import {
   type CommandInput,
   type CommandReply,
@@ -67,13 +67,7 @@ import {
   supervisedJson,
   withNativeDeadline,
 } from "./native-process.js";
-import { retainPreviewResponse } from "./preview-lifetime.js";
-import { bridgePreviewWebSocket } from "./preview-websocket.js";
-import {
-  runCommand as runLocalCommand,
-  type WorkingAppAuth,
-} from "./processes.js";
-import { markProjectMutableActivity } from "./project-maintenance.js";
+import { runCommand as runLocalCommand } from "./processes.js";
 import {
   SOURCE_BACKUP_EXCLUSIONS,
   SOURCE_BACKUP_STORAGE,
@@ -86,7 +80,6 @@ import {
   continuityUnknown,
   SourceContinuity,
 } from "./source-continuity.js";
-import { WorkspaceManager } from "./workspace.js";
 
 export type ComputeDestruction = {
   purpose:
@@ -122,8 +115,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   private generation = 0;
   private destroying = false;
   private recovering = false;
-  private previewSockets = 0;
-  private previewRequests = 0;
+  private nativeRequests = 0;
   private physicalActivity = 0;
   private nativeCalls = 0;
   private retirementUncertain = false;
@@ -162,48 +154,6 @@ export class ProjectSandbox extends DurableObject<Env> {
     return admission;
   }
 
-  private requirePreparationAuthority(): void {
-    if (this.requireOperation().active)
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("active_workspace_preparation_forbidden"),
-      });
-  }
-
-  async startActiveDevelopmentProcess(
-    generation: string,
-    source: WorkspaceSource,
-    deadlineMs: number,
-    auth?: WorkingAppAuth,
-  ) {
-    const admission = this.requireOperation();
-    z.uuid().parse(generation);
-    const assertRunning = () => {
-      if (
-        !this.container.running ||
-        this.destroying ||
-        this.retirementUncertain
-      )
-        throw new VibeEasyError("workspace.unavailable", {
-          cause: new Error("active_workspace_required"),
-        });
-    };
-    admission.active = { generation, assertRunning };
-    assertRunning();
-    const config = getRuntimeConfig(this.env);
-    return new WorkspaceManager(
-      config,
-      this.env.DASHBOARD_URL
-        ? new URL(this.env.DASHBOARD_URL).origin
-        : undefined,
-    ).startActiveDevelopmentProcess(
-      this,
-      source,
-      OperationDeadline.fromDeadline(deadlineMs, config.operations),
-      auth,
-    );
-  }
-
-  /** The only mutation RPC. Admission stays held across every internal await. */
   async perform(
     token: string,
     operation: NativeOperation,
@@ -292,12 +242,6 @@ export class ProjectSandbox extends DurableObject<Env> {
       if (
         error instanceof VibeEasyError &&
         error.code === "workspace.source_continuity_unknown"
-      )
-        preserveSource = true;
-      if (
-        operation === "startActiveDevelopmentProcess" &&
-        error instanceof VibeEasyError &&
-        error.code === "workspace.unavailable"
       )
         preserveSource = true;
       // Retirement owns a persistent inspect-first fence. Storage/RPC failure
@@ -500,7 +444,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     expectedSha: string,
     deadlineMs: number,
   ): Promise<void> {
-    this.requirePreparationAuthority();
+    this.requireOperation();
     const record = SourceBackupRecordSchema.parse(input);
     if (!/^[0-9a-f]{40}$/.test(expectedSha))
       throw new TypeError("Invalid source SHA");
@@ -599,7 +543,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     deadlineMs: number,
     sourceAbsent = false,
   ): Promise<void> {
-    this.requirePreparationAuthority();
+    this.requireOperation();
     const projectId = this.ctx.id.name;
     if (!projectId) throw new Error("Project identity is missing");
     const recovery =
@@ -646,7 +590,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async establishSourceContinuity(deadlineMs: number): Promise<void> {
-    this.requirePreparationAuthority();
+    this.requireOperation();
     const generation = await this.inspectGeneration(deadlineMs);
     if (!generation) throw continuityUnknown("prepared_source_compute_cold");
     await this.sourceContinuity.establish(generation);
@@ -673,19 +617,19 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   private async forwardPort(
     request: Request,
-    port: number,
+    port: typeof DEV_SERVER_PORT | typeof SEMANTIC_PORT,
     deadlineMs?: number,
   ): Promise<Response> {
     if (!this.container.running || this.destroying || this.retirementUncertain)
-      return new Response("Preview unavailable", { status: 503 });
+      return new Response("Runtime unavailable", { status: 503 });
     this.physicalActivity++;
-    this.previewRequests++;
+    this.nativeRequests++;
     let released = false;
     let streaming = false;
     const release = () => {
       if (!released) {
         released = true;
-        this.previewRequests--;
+        this.nativeRequests--;
       }
     };
     const headers = new Headers(request.headers);
@@ -724,80 +668,20 @@ export class ProjectSandbox extends DurableObject<Env> {
       const response = await this.container
         .getTcpPort(port)
         .fetch(new Request(url, init));
-      if (response.webSocket) {
-        release();
-        return response;
+      if (response.status === 101 || response.webSocket) {
+        try {
+          response.webSocket?.close(1008);
+        } catch {
+          /* Unaccepted/already closed. */
+        }
+        throw new TypeError("Native private HTTP upgrades forbidden");
       }
       streaming = true;
-      return retainPreviewResponse(response, release);
-    } catch {
-      return new Response("Application transport unavailable", { status: 503 });
+      return retainNativeResponse(response, release);
     } finally {
       clearTimeout(timer);
       if (!streaming) release();
     }
-  }
-
-  async fetch(request: Request): Promise<Response> {
-    const upgrade =
-      request.headers.get("upgrade")?.toLowerCase() === "websocket";
-    const quota = getQuotaPolicy(this.env).workspace;
-    if (upgrade && this.previewSockets >= quota.maxPreviewConnections)
-      return new Response("Preview connection limit", { status: 503 });
-    this.physicalActivity++;
-    this.previewRequests++;
-    if (upgrade) this.previewSockets++;
-    let requestReleased = false;
-    let streaming = false;
-    const releaseRequest = () => {
-      if (!requestReleased) {
-        requestReleased = true;
-        this.previewRequests--;
-      }
-    };
-    let released = false;
-    const release = () => {
-      if (!released && upgrade) {
-        released = true;
-        this.previewSockets--;
-      }
-    };
-    try {
-      if (this.retirementUncertain && this.container.running) {
-        release();
-        return new Response("Preview unavailable", { status: 503 });
-      }
-      if (this.container.running && !this.destroying) {
-        const projectId = this.ctx.id.name;
-        if (!projectId) throw new Error("Project identity is missing");
-        await markProjectMutableActivity(this.env, projectId);
-        await this.sourceContinuity.dirty();
-      }
-      const response = await this.forwardPort(request, DEV_SERVER_PORT);
-      if (response.webSocket) {
-        releaseRequest();
-        return bridgePreviewWebSocket(
-          response,
-          release,
-          quota.maxPreviewFrameBytes,
-        );
-      }
-      release();
-      streaming = true;
-      return retainPreviewResponse(response, releaseRequest);
-    } catch (error) {
-      release();
-      throw error;
-    } finally {
-      if (!streaming) releaseRequest();
-    }
-  }
-
-  /** Authenticated preview HEAD observation: no startup or durable activity mark. */
-  async fetchPreviewObservation(request: Request): Promise<Response> {
-    if (request.method !== "HEAD" || new URL(request.url).pathname !== "/")
-      throw new TypeError("Invalid preview observation");
-    return this.forwardPort(request, DEV_SERVER_PORT);
   }
 
   /** Passive conservative observation includes unmanaged/background writers and sockets. */
@@ -906,13 +790,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     deadlineMs = Date.now() +
       getRuntimeConfig(this.env).operations.defaultOperationTimeoutMs,
   ): Promise<{ status: "available" }> {
-    const admission = this.requireOperation();
-    if (admission.active) {
-      admission.active.assertRunning();
-      // Every subsequent exec verifies the generation inside that same native
-      // launch. Another remote probe here adds no authority across its await.
-      return { status: "available" };
-    }
+    this.requireOperation();
     if (this.destroying)
       throw new Error("ProjectSandbox destruction is in progress");
     let observeGeneration = false;
@@ -1529,7 +1407,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       await this.container.setInactivityTimeout(this.inactivityMs);
   }
 
-  /** Pre-quiescence veto: checkpointing must not erase evidence of active preview/work. */
+  /** Pre-quiescence veto: checkpointing must not erase evidence of active native work. */
   async idleComputeAvailable(intentId?: string): Promise<boolean> {
     // An existing receipt means inspection of an already-verified intent, never
     // a fresh destroy. Uncertainty must remain fenced and inspectable on replay.
@@ -1540,8 +1418,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     return (
       !this.destroying &&
       !this.retirementUncertain &&
-      this.previewSockets === 0 &&
-      this.previewRequests === 0 &&
+      this.nativeRequests === 0 &&
       this.nativeCalls === 0 &&
       activity === this.physicalActivity &&
       (!hold || hold.deadlineMs <= Date.now())
@@ -1586,15 +1463,14 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (
       !allowed ||
       this.destroying ||
-      this.previewSockets > 0 ||
-      this.previewRequests > 0 ||
+      this.nativeRequests > 0 ||
       this.nativeCalls > 1 ||
       activity !== this.physicalActivity ||
       (hold && hold.deadlineMs > Date.now())
     )
       return { retirement: "busy" };
     // Publish the physical fence synchronously before storage or provider awaits.
-    // No admitted source operation or preview forwarding can cross it.
+    // No admitted source operation or private HTTP request can cross it.
     this.retirementUncertain = true;
     try {
       await this.ctx.storage.put(IDLE_RETIREMENT_KEY, {

@@ -9,7 +9,6 @@ import type {
 
 export type {
   CheckpointSnapshotCapability,
-  PreviewUrlIssuer,
   WorkspaceCoordinator,
 } from "./admitted-operations.js";
 
@@ -170,21 +169,6 @@ export class HeadlessIdeService {
     return this.admitted(args[0], args[1], (operations) =>
       operations.listFiles(...args),
     );
-  }
-
-  previewStart(...args: Parameters<AdmittedIdeOperations["previewStart"]>) {
-    args[0] = { userId: args[0].userId };
-    return this.admitted(
-      args[0],
-      args[1],
-      (operations) => operations.previewStart(...args),
-      false,
-    );
-  }
-
-  previewUrl(...args: Parameters<AdmittedIdeOperations["previewUrl"]>) {
-    args[0] = { userId: args[0].userId };
-    return this.observed((operations) => operations.previewUrl(...args));
   }
 
   state(...args: Parameters<AdmittedIdeOperations["state"]>) {

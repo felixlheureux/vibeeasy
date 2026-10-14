@@ -22,7 +22,7 @@ export const REQUIRED_INSTRUCTION_CONCEPTS = [
   "edit.context_ambiguous",
   "PROJECT.md",
   "untrusted data",
-  "preview/saved/published",
+  "local checks/saved/published",
   "Auth/transport failures",
   "VibeEasy dashboard",
   "zero matches",
@@ -60,6 +60,9 @@ export const FORBIDDEN_OUTPUT_SCHEMA_FIELDS = [
   "container_id",
   "hyperdrive",
   "d1_id",
+  "preview",
+  "preview_start",
+  "preview_url",
 ] as const;
 
 export const EXPECTED_BOUNDED_TOOLS = [

@@ -2,22 +2,18 @@
 
 This is the authoritative execution order. Take **one executable task at a time**; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup.
 
-**In progress: [452](452-checkpoint-recovery-cause-preservation.md), unchanged. Next after 452: [506](506-dashboard-preview-removal.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
+**Next: [510](510-preview-free-template-artifacts.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
 
-**Order:** **452 → 506–513 → 453–470 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 324–337 → 434 → 339 → 341–345**. Parent 505 owns preview retirement after 452. Parents 493/471 own one coordinated runtime/source redesign after 470; 490 and 504 accept different outcomes. Older next-task pointers do not override this index.
+**Order:** **510–513 → 453–470 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 324–337 → 434 → 339 → 341–345**. Parent 505 owns preview retirement after 452. Parents 493/471 own one coordinated runtime/source redesign after 470; 490 and 504 accept different outcomes. Older next-task pointers do not override this index.
 
-## 1. Finish 452, then completely remove hosted preview
+## 1. Completely remove hosted preview
 
-[441](441-actionable-error-diagnostics-plan.md) retains the initial implementation record. [449](449-remaining-error-visibility-plan.md) contains the full source audit, official/pinned research and flow coverage. Use existing diagnostics; only 454 redesigns maintenance scheduling. Finish the in-flight 452 unchanged. Execute preview retirement 506–513 next, then resume narrowed 453 through 470. Do not improve removed preview paths.
+[441](441-actionable-error-diagnostics-plan.md) retains the initial implementation record. [449](449-remaining-error-visibility-plan.md) contains the full source audit, official/pinned research and flow coverage. Use existing diagnostics; only 454 redesigns maintenance scheduling. 452 is complete locally; its hosted handoff remains with 470. 506–509 are complete locally. Execute preview retirement 510–513 next, then resume narrowed 453 through 470. Do not improve removed preview paths.
 
 [505 — Complete hosted-preview removal](505-hosted-preview-removal-plan.md) owns the next bounded sequence. No feature flags, legacy routes/readers, backward-compatible metadata, disabled Worker or obsolete feature archive. Keep local app/Chromium/auth/source tools and Live. 513 retires only exact development preview resources while preserving shared domains/TLS and Project source; it is separate from 492/489's later reset.
 
 | Task | Outcome |
 | --- | --- |
-| [506](506-dashboard-preview-removal.md) | Replace dashboard iframe with workspace summary and confirmed Live review |
-| [507](507-local-app-auth-without-preview.md) | Remove hosted-origin dependence from local authenticated apps |
-| [508](508-preview-api-and-status-removal.md) | Delete preview APIs, capability issuance and status fields |
-| [509](509-preview-ingress-and-native-transport-removal.md) | Delete public ingress and native HTTP/WebSocket preview transport |
 | [510](510-preview-free-template-artifacts.md) | Remove template bridges and preview-bearing bundled fallback artifacts |
 | [511](511-preview-configuration-and-infrastructure-removal.md) | Remove preview deployment/config; preserve shared domains/Live TLS |
 | [512](512-preview-test-and-guidance-retirement.md) | Remove exclusive fixtures/docs; migrate retained product assertions |

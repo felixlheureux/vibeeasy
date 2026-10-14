@@ -182,73 +182,67 @@ describe("dashboard Projects read adapter", () => {
   });
 });
 
+it("maps passive workspace reads to Platform with only the current session cookie", async () => {
+  const id = newId("project");
+  const { env, fetch } = environment(() =>
+    Response.json({
+      workspace: { status: "ready" },
+      development_process: { status: "not_running" },
+    }),
+  );
+  const response = await handleControlPanel(
+    new Request(`${dashboard}/api/projects/${id}/workspace`, {
+      headers: { Cookie: "session=valid", Authorization: "Bearer untrusted" },
+    }),
+    env,
+  );
+  expect(response.status).toBe(200);
+  const forwarded = fetch.mock.calls[0]?.[0];
+  expect(forwarded?.url).toBe(
+    `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace`,
+  );
+  expect(forwarded?.method).toBe("GET");
+  expect(forwarded?.headers.get("Cookie")).toBe("session=valid");
+  expect(forwarded?.headers.get("Authorization")).toBeNull();
+  expect(forwarded?.headers.get("Origin")).toBeNull();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
 it.each(["preview-url", "preview-start"])(
-  "maps workspace observation and human %s to Platform without accepting client headers",
+  "leaves stale %s calls absent for every credential shape",
   async (operation) => {
     const id = newId("project");
-    const { env, fetch } = environment(() => Response.json({}));
-    await handleControlPanel(
-      new Request(`${dashboard}/api/projects/${id}/workspace`),
-      env,
-    );
-    expect(fetch.mock.calls[0]?.[0].url).toBe(
-      `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace`,
-    );
-    const previewPost = (path: string) =>
-      new Request(`${dashboard}${path}`, {
-        method: "POST",
-        headers: { Origin: dashboard },
-      });
-    const path = `/api/projects/${id}/workspace/${operation}`;
-    expect(
-      (
-        await handleControlPanel(
-          new Request(`${dashboard}${path}`, {
-            method: "POST",
-            headers: { Origin: "https://attacker.invalid" },
-          }),
+    const { env, fetch } = environment(() => {
+      throw Error("No forwarding for absent routes");
+    });
+    for (const method of ["GET", "POST"])
+      for (const headers of Array.of<Record<string, string>>(
+        {},
+        { Cookie: "session=valid", Origin: dashboard },
+        { Authorization: "Bearer untrusted" },
+        {
+          Cookie: "session=valid",
+          Authorization: "Bearer untrusted",
+          Origin: dashboard,
+        },
+        {
+          Cookie: "session=valid",
+          Origin: "https://foreign.invalid",
+          "Sec-Fetch-Site": "cross-site",
+        },
+      )) {
+        const response = await handleControlPanel(
+          new Request(
+            `${dashboard}/api/projects/${id}/workspace/${operation}`,
+            { method, headers: new Headers(headers) },
+          ),
           env,
-        )
-      ).status,
-    ).toBe(403);
-    const crossSite = previewPost(path);
-    crossSite.headers.set("Cookie", "better-auth.session_token=valid");
-    crossSite.headers.set("Sec-Fetch-Site", "cross-site");
-    expect((await handleControlPanel(crossSite, env)).status).toBe(403);
-    expect((await handleControlPanel(previewPost(path), env)).status).toBe(401);
-    const authorized =
-      operation === "preview-start"
-        ? new Request(`${dashboard}${path}`, {
-            method: "POST",
-            headers: { Origin: dashboard, "Content-Type": "application/json" },
-            body: JSON.stringify({ project_id: id }),
-          })
-        : previewPost(path);
-    authorized.headers.set("Cookie", "better-auth.session_token=valid");
-    authorized.headers.set("Authorization", "Bearer untrusted");
-    authorized.headers.set("Idempotency-Key", "untrusted");
-    const result = await handleControlPanel(authorized, env);
-    expect(result.headers.get("Cache-Control")).toBe("no-store");
-    expect(fetch.mock.calls[1]?.[0].headers.get("Cookie")).toBe(
-      "better-auth.session_token=valid",
-    );
-    expect(fetch.mock.calls[1]?.[0].headers.get("Authorization")).toBeNull();
-    expect(fetch.mock.calls[1]?.[0].headers.get("Origin")).toBe(
-      "https://api-dev.vibeeasy.dev",
-    );
-    expect(fetch.mock.calls[1]?.[0].headers.get("Sec-Fetch-Site")).toBe(
-      "same-origin",
-    );
-    expect(fetch.mock.calls[1]?.[0].method).toBe("POST");
-    expect(fetch.mock.calls[1]?.[0].url).toBe(
-      `https://api-dev.vibeeasy.dev/v1/projects/${id}/workspace/${operation}`,
-    );
-    expect(fetch.mock.calls[1]?.[0].headers.get("Idempotency-Key")).toBeNull();
-    expect(
-      (await handleControlPanel(new Request(`${dashboard}${path}`), env))
-        .status,
-    ).toBe(404);
-    expect(fetch).toHaveBeenCalledTimes(2);
+        );
+        expect(response.status).toBe(404);
+        expect(response.headers.get("Cache-Control")).toBe("no-store");
+      }
+    expect(fetch).not.toHaveBeenCalled();
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   },
 );
 
@@ -1196,39 +1190,4 @@ describe("private source archive BFF", () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
-});
-
-it("does not replay uncertain BFF startup and refuses runtime override framing", async () => {
-  const id = newId("project");
-  const { env, fetch } = environment(() => {
-    throw new Error("lost private response");
-  });
-  const path = `/api/projects/${id}/workspace/preview-start`;
-  const startup = new Request(`${dashboard}${path}`, {
-    method: "POST",
-    headers: { Origin: dashboard },
-  });
-  startup.headers.set("Cookie", "better-auth.session_token=valid");
-  const response = await handleControlPanel(startup, env);
-  expect(response.status).toBe(504);
-  expect(await response.json()).toMatchObject({
-    code: "workspace.outcome_unknown",
-    retry: "inspect_first",
-  });
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(fetch).toHaveBeenCalledOnce();
-  for (const request of [
-    new Request(`${dashboard}${path}?wake=true`, {
-      method: "POST",
-      headers: startup.headers,
-    }),
-    new Request(`${dashboard}${path}`, {
-      method: "POST",
-      headers: startup.headers,
-      body: '{"wake":true}',
-    }),
-  ]) {
-    expect((await handleControlPanel(request, env)).status).toBe(400);
-  }
-  expect(fetch).toHaveBeenCalledOnce();
 });

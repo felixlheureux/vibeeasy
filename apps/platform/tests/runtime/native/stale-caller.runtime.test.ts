@@ -48,6 +48,7 @@ import {
   RUNTIME_COMPATIBILITY_VERSION,
 } from "../../../src/sandbox/workspace.js";
 import type {} from "../native-test-config.js";
+import { readLocalApplicationJson } from "./local-application.js";
 import { nativePhase } from "./phase-fixture.js";
 
 const env = bindings as Env;
@@ -603,7 +604,6 @@ export default app;
           withProjectLease: (project, action) =>
             withProjectLease(env.PROJECT_COORDINATOR, project, action),
         },
-        { issuePreviewUrl: async () => "" },
         undefined,
         undefined,
         undefined,
@@ -640,10 +640,9 @@ export default app;
       await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
         const sandbox = getProjectSandbox(env, id);
         expect((await sandbox.inspectRole("dev"))?.state).toBe("running");
-        const response = await sandbox.fetch(
-          new Request("http://localhost:5173/api/database"),
-        );
-        expect(await response.json()).toMatchObject({
+        expect(
+          await readLocalApplicationJson(sandbox, "/api/database", deadline),
+        ).toMatchObject({
           status: "ok",
           count: databaseUsed ? 1 : 0,
         });
@@ -707,10 +706,9 @@ export default app;
               )) ?? undefined,
             ),
           ).toBe("automatic source");
-          const response = await sandbox.fetch(
-            new Request("http://localhost:5173/api/database"),
-          );
-          expect(await response.json()).toMatchObject({
+          expect(
+            await readLocalApplicationJson(sandbox, "/api/database", deadline),
+          ).toMatchObject({
             status: "ok",
             count: 2,
           });
@@ -998,11 +996,7 @@ export default app;
             ).toEqual({ exists: false });
           }
           expect(
-            await (
-              await sandbox.fetch(
-                new Request("http://localhost:5173/api/database"),
-              )
-            ).json(),
+            await readLocalApplicationJson(sandbox, "/api/database", deadline),
           ).toMatchObject({ status: "ok", count: databaseUsed ? 2 : 0 });
         });
       if (mode === "fallback") {

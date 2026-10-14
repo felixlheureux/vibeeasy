@@ -23,8 +23,6 @@ import { reviewFirstProjectExperience } from "./first-project-experience.js";
 import { reviewProjectDatabaseSettings } from "./project-database-settings.js";
 import { reviewProjectDestination } from "./project-destination.js";
 import { reviewSourceDownload } from "./source-download.js";
-import { reviewWorkingAppEmbedding } from "./working-app-embedding.js";
-import { reviewWorkingAppHmr } from "./working-app-hmr.js";
 
 const accountGuideOnly = process.argv.includes("--account-guide");
 const databaseUrl = process.env.DATABASE_URL;
@@ -1711,19 +1709,6 @@ try {
         ).toBe(true);
       } finally {
         await page.unroute(statusUrl);
-      }
-    }
-    await reviewWorkingAppEmbedding(page, formatProjectId(last.id));
-    if (process.argv.includes("--working-app-hmr")) {
-      const hmrContext = await browser.newContext({
-        storageState: await context.storageState(),
-      });
-      const hmrPage = await hmrContext.newPage();
-      try {
-        await hmrPage.goto(page.url());
-        await reviewWorkingAppHmr(hmrPage, formatProjectId(last.id));
-      } finally {
-        await hmrContext.close();
       }
     }
     // Frontend fixture evidence for presentation only: actual workspace reads above

@@ -521,7 +521,7 @@ describe("Deterministic AX Evaluation Harness", () => {
       "useful increment",
       "Failed browser means unverified, not undone work",
       "Report implementation/checks/browser evidence/limitations",
-      "keep preview links private",
+      "production.inspect: current Live URL",
       "inspect unknown outcomes",
     ])
       expect(MCP_SERVER_INSTRUCTIONS).toContain(essential);

@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { retainPreviewResponse } from "./preview-lifetime.js";
+import { retainNativeResponse } from "./native-http-response.js";
 
 it("retains the request fence after headers and bytes until the application stream finishes", async () => {
   let producer!: ReadableStreamDefaultController<Uint8Array>;
   const release = vi.fn();
-  const response = retainPreviewResponse(
+  const response = retainNativeResponse(
     new Response(
       new ReadableStream({
         start(controller) {
@@ -32,7 +32,7 @@ it.each(["cancel", "error"])(
   async (ending) => {
     let producer!: ReadableStreamDefaultController<Uint8Array>;
     const release = vi.fn();
-    const response = retainPreviewResponse(
+    const response = retainNativeResponse(
       new Response(
         new ReadableStream({
           start(controller) {

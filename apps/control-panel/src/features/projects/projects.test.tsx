@@ -56,6 +56,7 @@ const server = setupServer(
   http.get("/api/projects/:id/workspace", () =>
     HttpResponse.json({
       workspace: { status: "cold" },
+      development_process: { status: "not_running" },
     }),
   ),
   http.get("/api/identity", () =>

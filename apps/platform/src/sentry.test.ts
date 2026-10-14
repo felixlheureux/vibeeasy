@@ -515,7 +515,7 @@ it("444-D exercises operator policy independently of public retry through Teleme
     new VibeEasyError("workspace.recovery_required", {
       cause: new Error("Native writer barrier unproved"),
     }),
-    new VibeEasyError("preview.unavailable", {
+    new VibeEasyError("deployment.execution_unavailable", {
       cause: new Error("Provider ingress connection refused"),
     }),
     Object.assign(new Error("Database socket refused"), {

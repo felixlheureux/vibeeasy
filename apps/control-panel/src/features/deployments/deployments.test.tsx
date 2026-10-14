@@ -75,7 +75,10 @@ const server = setupServer(
     }),
   ),
   http.get("/api/projects/:id/workspace", () =>
-    HttpResponse.json({ workspace: { status: "cold" } }),
+    HttpResponse.json({
+      workspace: { status: "cold" },
+      development_process: { status: "not_running" },
+    }),
   ),
   http.get(`/api/projects/${projectId}/production`, () =>
     HttpResponse.json(production()),
@@ -102,7 +105,7 @@ function mount(suffix = "") {
 
 it("shows a neutral Overview and useful empty history with URL-owned navigation", async () => {
   mount();
-  await screen.findByRole("navigation", { name: "App versions" });
+  await screen.findByRole("navigation", { name: "Project views" });
   await userEvent.click(screen.getByRole("link", { name: "Live · Public" }));
   await screen.findByText("Not published yet");
   expect(screen.queryByRole("button", { name: "Copy live link" })).toBeNull();
@@ -110,7 +113,9 @@ it("shows a neutral Overview and useful empty history with URL-owned navigation"
     screen.getByRole("link", { name: "Working · Private" }),
   );
   expect(screen.queryByRole("link", { name: "Open production" })).toBeNull();
-  await screen.findByText("Your app is resting");
+  await screen.findByText(
+    "Your workspace is asleep. Continue with your agent when you are ready to work.",
+  );
   expect(screen.queryByTitle("Working app")).toBeNull();
   await userEvent.click(
     screen.getByRole("link", { name: "Deployments", exact: true }),

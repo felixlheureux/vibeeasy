@@ -42,37 +42,18 @@ Projects use one feature-local read-only Table with fully wrapping Project links
 
 ## Project workspace and deployment observation
 
-The selected Project route owns one wider workspace shell with identity/lifecycle
-and URL-owned Overview / Deployments navigation. `/projects/:projectId` remains
-Overview, with the stage-aware Working canvas. Its validated Router search state
-selects Working · Private (`?app=working`, the default) or Live · Public
-(`?app=live`); refresh and browser history retain selection, and server changes
-never switch the view. Working uses the existing warm-only embedded viewer and
-exposes no preview URL or copy/share action. The canonical overview uses the full
-workspace width, with one compact status/inspection/help strip and a responsive
-app canvas. There is no full-size entry control or separate viewer.
-`/projects/:projectId/app` is only a private old-bookmark alias: after the existing
-session/Project gate admits its outlet, typed navigation replaces history with
-`/projects/:projectId?app=working`, discarding obsolete search/hash state. The alias
-mounts no viewer and performs no workspace operation. Capability state is discarded on
-view/route/account/Project replacement. Live uses only the production query’s
-confirmed `current` release for the public URL and open/copy actions. A pending
-or failed next release remains subordinate; it cannot replace the confirmed Live
-app. No current release means “Not published yet”, with no shareable link.
-The confirmed address and existing open/copy controls share a restrained Public
-address surface; unpublished and failed-inspection states remain distinct.
-Clipboard feedback is local and resets when the public URL changes. Detailed
-failures link to Deployments.
-
-Once the Working frame is loaded, its development-only Vite bridge may update
-local presentation to Ready, Updating…, Reconnecting… or Needs attention. The
-receiver requires the exact selected preview origin, current iframe window and
-strict content-free version-1 payload. It discards listeners/state with frame,
-Project or account replacement. Messages are untrusted presentation hints; they
-never establish readiness, authorization, source or deployment truth, enter
-telemetry, trigger API polling or reload/remount a frame. Updates/reconnects keep
-the app visible; errors add only “Your latest changes need attention.” Vite owns
-socket recovery and any document reload. Live has no bridge.
+The selected Project route owns the shared identity/lifecycle shell and
+Overview / Deployments / Settings / Code navigation. Overview's validated Router
+search selects Working · Private (`?app=working`, default) or Live · Public
+(`?app=live`), preserved through refresh/history. Working summarizes existing
+workspace state, source navigation and optional agent setup; it contains no app
+iframe, preview startup/capability request or message protocol. The old
+`/projects/:projectId/app` alias is deleted. See the
+[workspace presentation contract](#ui-accessibility-and-project-workspace).
+Live uses only the production query's confirmed current release for public open/
+copy actions; queued or failed attempts cannot replace it. No current release
+means Not published yet. Clipboard feedback remains local and resets when the
+confirmed public address changes; failures link to Deployments.
 
 `/projects/:projectId/deployments` owns the production summary and bounded history;
 `/projects/:projectId/deployments/:deploymentId` independently inspects a release
@@ -223,7 +204,7 @@ catalog. Other retains generic connection instructions. This is a UI support
 policy, not a backend client restriction, account-availability guarantee or proof
 of connection or authorization.
 
-`features/getting-started/guides.ts` owns client-specific steps, documented availability, official source links and review dates. Verify official sources when updating this content; documented client capability is distinct from observed VibeEasy interoperability. Explain unavailable account/surface choices and offer another guide. Show the connection URL only after selecting a client; technical explanation and conceptual help use native disclosures. Copy actions handle failure inline and copy plain text only. Goal-oriented prompt recipes follow the shared [conversational playbook](agent-interface.md#conversational-start-save-and-handoff); connection is not creation intent, dashboard login is not assistant authorization, and preview, saved development and publication remain distinct.
+`features/getting-started/guides.ts` owns client-specific steps, documented availability, official source links and review dates. Verify official sources when updating this content; documented client capability is distinct from observed VibeEasy interoperability. Explain unavailable account/surface choices and offer another guide. Show the connection URL only after selecting a client; technical explanation and conceptual help use native disclosures. Copy actions handle failure inline and copy plain text only. Goal-oriented prompt recipes follow the shared [conversational playbook](agent-interface.md#conversational-start-save-and-handoff); connection is not creation intent, dashboard login is not assistant authorization, and runtime activity, saved development and publication remain distinct.
 
 Project appearance comes only from the existing scoped, cancellable query with normal focus/reconnect/manual refresh. There is no onboarding polling, optimistic Project, localStorage completion flag or client authorization inference.
 
@@ -246,7 +227,7 @@ from exact-ID continuation. Both compose `AssistantHandoff` with the same provid
 choices, instructions and CopyBlock; `project-prompt.ts` owns both prompt builders.
 The new prompt needs no identity or form input: it asks for clear creation intent,
 a check for an existing match, current included catalog choices, build/test and
-dashboard Working review. Both builders ask only missing product/appearance
+local application testing and confirmed Live review. Both builders ask only missing product/appearance
 questions, delegate routine technology, require source inspection and interaction
 tests, and separate unverified work, queued updates and confirmed Live. Agents
 may save and release stable work without another approval loop; prompt copying
@@ -492,9 +473,9 @@ normalization and a focused real-ingestion contract establish that the empty geo
 prevents enrichment; no `setUser`, fake identity/IP or project-settings permission
 is required. This marker is reconstructed rather than copied from scope data.
 
-## UI, accessibility, and preview
+## UI, accessibility, and Project workspace
 
-Every data surface distinguishes initial loading, success, true empty, search-no-match, background refresh, initial failure, permission/terminal failure, and unknown mutation outcome. Keep useful data during a same-scope background refresh; never show onboarding for a failed request. Use stable layout/skeletons, one obvious primary action, concise outcome-oriented copy, and inline recovery. Sonner supplements transient confirmation, not essential errors or next steps. Authentication alone is not workspace readiness; preview, saved checkpoint, and production publication remain distinct.
+Every data surface distinguishes initial loading, success, true empty, search-no-match, background refresh, initial failure, permission/terminal failure, and unknown mutation outcome. Keep useful data during a same-scope background refresh; never show onboarding for a failed request. Use stable layout/skeletons, one obvious primary action, concise outcome-oriented copy, and inline recovery. Sonner supplements transient confirmation, not essential errors or next steps. Authentication alone is not workspace readiness; runtime activity, saved checkpoint, and production publication remain distinct.
 
 Target WCAG 2.2 AA: semantic links/buttons/headings/landmarks, labels/descriptions, visible focus, keyboard navigation, dialog focus return, non-colour status cues, and useful loading/error announcements. Support narrow-screen reflow and zoom, reduced motion, and focus not hidden by sticky/overlay UI. No hover-only action or pointer-only interaction. Use existing sizing/composition where suitable; improve targets, contrast and responsive behaviour through appropriate local or shared changes when needed. Accessibility fixes do not require approval merely because appearance changes; preserve the design direction and report a genuine unresolved conflict. Automated axe checks supplement keyboard/browser review.
 
@@ -509,85 +490,30 @@ handoff and concise announced acknowledgement.
 Projects uses the shell title with concise feature context, a dominant search filter and secondary archive/refresh controls. Initial loading preserves table geometry with decorative skeletons and one status announcement; background refresh retains real rows and does not move focus. Search-empty and active-only-empty offer filter recovery; failed reads never render account onboarding. The loaded count describes retrieved rows, not an account total. The semantic table retains server order, real Project links and a keyboard-scrollable region on narrow screens.
 
 Selected Project identity shows name, slug and Active/Archived lifecycle together.
-Overview presents Working/Private and Live/Public version links without repeated
-Your app/Working headings. The selected route shares its authorized Project query
-with Working composition through a feature-local context. Explicit not_started
-history makes setup primary until a ready app is available; started and unknown
-history retain the ordinary runtime view with optional reconnect/setup access.
-Local focused disclosure survives history updates; neither setup nor dismissal
-changes backend history. Preview remains mounted at its stable keyed owner.
-Working automatically observes the selected Project's existing workspace without
-starting compute, an application process or an iframe. A ready workspace with
-explicit `preview_start.available` shows a green success badge for Available and
-Start preview, independently
-of development-process or preview HTTP readiness. Cold/stopped state rests;
-missing or fenced eligibility is unavailable, and unknown observation remains
-Checking. Before a click, normal focus/reconnect/manual refresh owns observation;
-there is no continuous polling of inactive or unknown workspaces. After successful
-startup, first-load readiness refresh uses the browser policy cadence, with
-background polling disabled; loaded frames, failed reads and disposal stop it.
-Live uses canonical read-only current/desired/latest resources; detailed release
-history remains on Deployments.
+Overview retains URL-owned Working/Private and Live/Public views. Working is a
+read-only development workspace summary with scoped status reads, explicit
+Checking/Unknown/error states, Source code navigation and a Review Live link.
+It has no application iframe, preview start/capability requests, message listener,
+readiness polling or old `/projects/:projectId/app` alias. Passive refresh, focus,
+reconnect, help, theme and viewport changes never start compute or publish work.
+A ready workspace means compute is active; it does not establish application
+readiness, tested changes, saved source or a successful release.
 
-Only a human click invokes `POST /api/projects/:projectId/workspace/preview-start`.
-One pending attempt disables duplicate input and announces Starting preview. The
-feature-local client uses canonical strict input/result schemas and retains the
-navigation capability outside Query/mutation caches. Refresh, focus/reconnect,
-readiness transitions and returning to Working never start or reopen preview.
-A successful startup supplies a validated capability for the current window;
-first iframe load still requires authoritative process/HTTP inspection.
+The selected route shares its authorized Project query with Working through the
+existing feature-local context. Explicit not_started history opens agent setup;
+started and unknown history retain compact optional help. Focused setup survives
+history updates and teardown cancels scoped reads and discards late results.
+Live continues using canonical current/desired/latest production resources. Only
+a confirmed current release supplies its public open/copy link; pending/failed
+attempts remain separate and cannot replace a previous confirmed release. With no
+release, Live shows an honest unpublished state without automatic deployment.
+Manual checkpoints retain their current durable-save/release meaning.
 
-Platform independently verifies a Better Auth human cookie session, rejects any
-Authorization header (including mixed credentials), and rechecks Project authority
-after lease admission. The BFF forwards only Cookie with Platform-origin framing;
-requests and responses remain uncached. Active-only managed startup cannot ensure,
-wake, hydrate or recover compute. The retained navigation-only preview-url endpoint
-still supports explicit test/acceptance consumers; it is not a startup alias, and
-the dashboard viewer no longer consumes it.
-
-Unknown startup outcomes inspect status without replay: the app may still be
-running. A later deliberate eligible click is a new backend-admitted attempt;
-status refresh never sends it. Invalid navigation envelopes remain settled
-security failures. Definite stop/fence, invalid access, route/view/Project/account
-replacement abort local waiting and discard late responses. Client cancellation
-and view teardown do not promise server rollback or stop a shared process.
-Healthy frames survive transient observation failures, ordinary refresh, help,
-theme, resize and HMR. The existing canvas, wrapping status strip, shared controls
-and safe inline errors own presentation. Capabilities and viewing intent remain
-transient; no startup preference is persisted.
-
-The working app runs directly at the exact Project preview origin in a cross-origin
-iframe. Validate HTTPS, canonical selected-Project host and bootstrap path before
-mounting it. The sandbox permits only scripts, same-origin application behavior
-and forms; no top navigation, popups, downloads or permission delegation. Use a
-meaningful title and no-referrer. The signed capability exists only in the request
-result and component-local navigation state, never visible text/links, Query,
-storage or reporting. Route/account/Project teardown aborts pending requests and
-discards late results and the frame. Initial load triggers one fresh readiness
-inspection before removing the startup overlay; the load event itself cannot
-prove customer application health. Browsers do not reliably emit iframe
-navigation errors, so the viewer uses authoritative readiness to avoid opening
-too early. A delivered navigation failure, or a failed first-load readiness inspection,
-clears the frame and waits for new authoritative availability before another
-attempt. Once loaded, transient observations retain the same frame;
-definitive cold/stopped state or security failure clears it. HMR state belongs to
-Task 264, with no event bridge in startup handling.
-
-Built/deployed dashboard assets run through the Worker, whose CSP allows frames only from the
-configured dedicated preview namespace (`https://*.preview.vibeeasy.dev` in
-development). SPA Project navigation needs no document reload; exact Project
-validation remains mandatory. Preview HTML replaces only customer CSP
-frame-ancestors directives with the exact configured dashboard origin and removes
-conflicting X-Frame-Options. Other CSP directives, streamed bodies and application
-headers remain intact; non-HTML assets and websocket upgrades are unchanged.
-Dashboard documents retain frame-ancestors none. Vite development keeps its
-existing local HTML/refresh routing; its inline preamble is not a deployed asset. Generated application bytes never
-pass through the dashboard BFF.
-
-Preview capabilities are fetched only after observed availability from Platform.
-They are never reconstructed from provider IDs, persisted in browser storage,
-Query persistence or analytics, or eagerly prefetched as ordinary data. Preview
-origins receive no dashboard auth credentials.
+Tasks 506–508 implement the dashboard removal, fixed local auth and API/status
+removal locally. Native ingress, template and infrastructure removal remain
+children 509–512; 513 owns the
+coherent development rollout and retained backend/provider acceptance. The
+dashboard has no compatibility caller for those backend operations.
 
 Test built assets under actual Worker headers/CSP, including fonts, portals, styles, and navigation. Keep CSP/header generation single-owned; no blanket script/CSP relaxation for a component. Browser-only network destinations require an explicit allowlist when introduced. Support a safe recoverable stale-deployment/chunk-load failure without repeated auto-reloads or silent loss of form input. Prefer route-level lazy loading for substantial features; devtools/optional heavy packages stay out of the initial production bundle. Measure before adding virtualization or memoization ceremony.
 

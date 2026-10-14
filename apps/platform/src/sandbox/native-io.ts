@@ -204,7 +204,6 @@ export const NATIVE_OPERATIONS = [
   "restoreSource",
   "verifySource",
   "ensureCompute",
-  "startActiveDevelopmentProcess",
   "runCommand",
   "readSource",
   "readVerificationImage",
@@ -229,7 +228,6 @@ export type { IdleRetirementOutcome } from "../ide/idle-retirement.js";
 
 import type { IdleRetirementOutcome } from "../ide/idle-retirement.js";
 export type NativeOperationResult =
-  | import("./workspace.js").WorkspaceStatusResult
   | import("./source-continuity.js").ContinuityPosition
   | SourceCapture
   | CommandReply

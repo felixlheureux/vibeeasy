@@ -1,0 +1,12 @@
+{
+  "extends": "../../templates/app/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node",
+      "../../templates/app/node_modules/@cloudflare/workers-types",
+      "@cloudflare/vitest-plugin/types"
+    ]
+  },
+  "include": ["tests/app-auth/**/*.ts"]
+}

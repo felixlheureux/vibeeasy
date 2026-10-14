@@ -153,12 +153,6 @@ describe("HeadlessIdeService editFile", () => {
       },
     };
 
-    const previewIssuer = {
-      issuePreviewUrl: vi
-        .fn()
-        .mockResolvedValue("https://preview.vibeeasy.dev"),
-    };
-
     const telemetryInfo = vi.fn();
     const telemetry = { child: () => ({ info: telemetryInfo }) };
     const service = new AdmittedIdeOperations(
@@ -166,7 +160,6 @@ describe("HeadlessIdeService editFile", () => {
       mockProjects as never,
       mockRuntime as never,
       coordinator,
-      previewIssuer,
       telemetry as never,
       undefined,
       undefined,

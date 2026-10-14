@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { getEnvironmentConfig } from "@vibeeasy/config";
-import { buildPreviewHost, newId } from "@vibeeasy/contracts";
+import { newId } from "@vibeeasy/contracts";
 import { creationCatalogFixture } from "../src/features/project-creation/catalog-fixture.js";
 import { reviewAccessibleShell } from "./design-accessibility-browser.js";
 
@@ -20,15 +19,6 @@ export async function reviewDashboardShell(page: Page, origin: string) {
     updated_at: "2026-10-09T00:00:00Z",
     last_activity_at: "2026-10-09T00:00:00Z",
   };
-  const prefix = getEnvironmentConfig("local").previewHostPrefix;
-  if (prefix !== "prj-" && prefix !== "project-")
-    throw new Error("Unsupported local preview prefix");
-  const host = buildPreviewHost(
-    projectId,
-    getEnvironmentConfig("local").previewDomain,
-    prefix,
-  );
-  const capability = `https://${host}/s/shell-fixture`;
   const calls: string[] = [];
   let signOuts = 0;
   let identityUnavailable = false;
@@ -94,23 +84,13 @@ export async function reviewDashboardShell(page: Page, origin: string) {
       return route.fulfill({
         json: {
           workspace: { status: "ready" },
-          development_process: { status: "running" },
-          preview: { status: "available", reason: "none" },
+          development_process: { status: "not_running" },
         },
       });
-    if (path === `/api/projects/${projectId}/workspace/preview-url`)
-      return route.fulfill({ json: { preview_url: capability } });
     throw new Error(
       `Unexpected shell fixture request: ${request.method()} ${path}`,
     );
   });
-  await page.context().route(`https://${host}/**`, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: "<!doctype html><h1>Shell frame fixture</h1><input aria-label='In-frame state'>",
-    }),
-  );
-
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 375, height: 812 },
@@ -122,13 +102,12 @@ export async function reviewDashboardShell(page: Page, origin: string) {
     for (const dark of [false, true]) {
       await page.goto(`${origin}/projects/${projectId}?app=working`);
       await expect(page.getByRole("heading", { name })).toBeVisible();
-      const frame = page.frameLocator('iframe[title="Working app"]');
       await expect(
-        frame.getByRole("heading", { name: "Shell frame fixture" }),
+        page.getByText("Workspace active", { exact: true }),
       ).toBeVisible();
-      await frame.getByLabel("In-frame state").fill("retained");
-      const frameHandle = await page
-        .locator('iframe[title="Working app"]')
+      await expect(page.locator("iframe")).toHaveCount(0);
+      const summaryHandle = await page
+        .getByRole("region", { name: "Development workspace" })
         .elementHandle();
       const triggerHandle = await page
         .getByRole("button", { name: "Account", exact: true })
@@ -139,11 +118,11 @@ export async function reviewDashboardShell(page: Page, origin: string) {
         page.getByRole("region", { name: "Assistant handoff" }),
       ).toBeVisible();
       await page.getByRole("button", { name: "Hide agent setup" }).click();
-      await expect(frame.getByLabel("In-frame state")).toHaveValue("retained");
       expect(
-        await frameHandle?.evaluate(
+        await summaryHandle?.evaluate(
           (node) =>
-            node === document.querySelector('iframe[title="Working app"]'),
+            node ===
+            document.querySelector('[aria-label="Development workspace"]'),
         ),
       ).toBe(true);
       expect(calls).toEqual(before);
@@ -215,12 +194,12 @@ export async function reviewDashboardShell(page: Page, origin: string) {
         ),
       ).toBe(true);
       expect(
-        await frameHandle?.evaluate(
+        await summaryHandle?.evaluate(
           (element) =>
-            element === document.querySelector('iframe[title="Working app"]'),
+            element ===
+            document.querySelector('[aria-label="Development workspace"]'),
         ),
       ).toBe(true);
-      await expect(frame.getByLabel("In-frame state")).toHaveValue("retained");
       expect(calls).toEqual(before);
       await page.setViewportSize(viewport);
       expect(
@@ -229,7 +208,7 @@ export async function reviewDashboardShell(page: Page, origin: string) {
         ),
       ).toBe(true);
       expect(new URL(page.url()).search).toBe("?app=working");
-      await frameHandle?.dispose();
+      await summaryHandle?.dispose();
       await triggerHandle?.dispose();
     }
   }
@@ -360,39 +339,21 @@ export async function reviewDashboardShell(page: Page, origin: string) {
     }
   }
 
-  // Enter an old bookmark from a known prior history entry. Only the canonical
-  // viewer issues a capability; Back returns directly to that prior page.
   await page.goto(`${origin}/guide`);
-  const issuedBeforeAlias = calls.filter((call) =>
-    call.endsWith("/workspace/preview-url"),
-  ).length;
-  await page.evaluate((path) => {
-    window.location.href = path;
-  }, `/projects/${projectId}/app?app=live&obsolete=1#old`);
-  await expect(page).toHaveURL(`${origin}/projects/${projectId}?app=working`);
-  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
-  expect(
-    calls.filter((call) => call.endsWith("/workspace/preview-url")).length,
-  ).toBe(issuedBeforeAlias + 1);
-  await expect(page.locator('iframe[title="Working app"]')).toHaveCount(1);
+  await page.goto(`${origin}/projects/${projectId}?app=working`);
   await expect(
-    page.getByRole("link", { name: /full size|fullscreen|expand/i }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /full size|fullscreen|expand/i }),
-  ).toHaveCount(0);
+    page.getByText("Workspace active", { exact: true }),
+  ).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(`${origin}/guide`);
-  await expect(page.locator('iframe[title="Working app"]')).toHaveCount(0);
   await page.goForward();
   await expect(page).toHaveURL(`${origin}/projects/${projectId}?app=working`);
-  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
 
   for (const path of [
     "/account/security",
     `/projects/${projectId}/deployments`,
     `/projects/${projectId}?app=live`,
-    `/projects/${projectId}/app`,
     "/projects/new",
   ]) {
     await page.goto(`${origin}${path}`);
@@ -400,11 +361,7 @@ export async function reviewDashboardShell(page: Page, origin: string) {
     await expect(
       page.getByRole("button", { name: "Account", exact: true }),
     ).toBeVisible();
-    const destination =
-      path === `/projects/${projectId}/app`
-        ? `/projects/${projectId}?app=working`
-        : path;
-    await expect(page).toHaveURL(`${origin}${destination}`);
+    await expect(page).toHaveURL(`${origin}${path}`);
   }
   await expect(
     page.getByRole("heading", { name: "How would you like to get started?" }),
@@ -448,13 +405,16 @@ export async function reviewDashboardShell(page: Page, origin: string) {
   ).toHaveCount(0);
   identityUnavailable = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "How would you like to get started?" }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Choose the setup myself" }).click();
+  await expect(page).toHaveURL(`${origin}/projects/new?method=manual`);
   await expect(
     page.getByRole("heading", { name: "Choose a starter" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Basic", exact: true }),
+  ).not.toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Continue", exact: true }),
+  ).toBeDisabled();
   expect(signOuts).toBe(1);
   expect(calls.filter((call) => call.includes("ensure"))).toEqual([]);
   expect(errors).toEqual([]);

@@ -364,23 +364,6 @@ export const errors = {
     reporting: "reportable",
     next_action: "retry_with_backoff",
   },
-  "preview.unavailable": {
-    cause: "required",
-    title: "Preview unavailable",
-    detail: "The preview is temporarily unavailable.",
-    status: 503,
-    retry: "backoff",
-    reporting: "expected",
-    next_action: "retry_with_backoff",
-  },
-  "preview.not_found": {
-    cause: "forbidden",
-    title: "Preview not found",
-    detail: "Preview not found.",
-    status: 404,
-    retry: "never",
-    reporting: "expected",
-  },
   "deployment.not_found": {
     cause: "forbidden",
     title: "Deployment not found",
@@ -465,7 +448,6 @@ export function operatorReporting(
     case "workspace.recovery_required":
       return "defect";
     case "execution.outcome_unknown":
-    case "preview.unavailable":
     case "deployment.execution_unavailable":
     case "deployment.outcome_unknown":
     case "provider.rate_limited":

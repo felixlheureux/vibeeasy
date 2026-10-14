@@ -109,10 +109,6 @@ function fixture(
     })),
     readFile: vi.fn(async () => new TextEncoder().encode("fresh")),
     ensure: vi.fn(async () => ({ status: "ready" as const })),
-    startActiveDevelopmentProcess: vi.fn(async () => ({
-      status: "ready" as const,
-      dev_process_id: "one-role",
-    })),
     exec: vi.fn(async () => ({
       exit_code: 0,
       execution_outcome: "completed" as const,
@@ -181,9 +177,6 @@ function fixture(
               projects,
               runtime as never,
               lease,
-              {
-                issuePreviewUrl: async () => "https://preview.example.invalid",
-              },
               undefined,
               undefined,
               undefined,
@@ -193,9 +186,6 @@ function fixture(
               undefined,
               undefined,
               undefined,
-              {
-                observe: async () => ({ status: "available", reason: "none" }),
-              },
             ),
         });
         if (index === 0 && options.breakPre) {
@@ -387,7 +377,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     expect(f.release).toHaveBeenCalledOnce();
   });
 
-  it.each(["ensure", "exec", "checkpoint", "previewStart"])(
+  it.each(["ensure", "exec", "checkpoint"])(
     "%s also reauthorizes after admission",
     async (operation) => {
       const f = fixture();
@@ -398,9 +388,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
           ? f.service.ensure(actor, publicId)
           : operation === "exec"
             ? f.service.exec(actor, publicId, ["true"])
-            : operation === "previewStart"
-              ? f.service.previewStart(actor, publicId)
-              : f.service.checkpoint(actor, publicId),
+            : f.service.checkpoint(actor, publicId),
       );
       const rejected = expect(pending).rejects.toMatchObject({
         code: "project.archived",
@@ -415,7 +403,6 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
       expect(await developmentState()).toBe("not_started");
       expect(f.runtime.ensure).not.toHaveBeenCalled();
       expect(f.runtime.exec).not.toHaveBeenCalled();
-      expect(f.runtime.startActiveDevelopmentProcess).not.toHaveBeenCalled();
       expect(f.runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
       expect(f.release).toHaveBeenCalledOnce();
     },
@@ -507,9 +494,6 @@ it("passive observations and metadata preserve new, unknown and started history"
     await f.service.state(actor, id);
     await f.service.logs(actor, id);
     await f.service.processes(actor, id);
-    await expect(f.service.previewUrl(actor, id)).rejects.toMatchObject({
-      code: "workspace.unavailable",
-    });
     expect(await developmentState()).toBe(state);
   }
   expect(f.mark).not.toHaveBeenCalled();
@@ -604,45 +588,4 @@ it("denies fenced image reads before runtime access", async () => {
   await rejected;
   expect(f.runtime.readImage).not.toHaveBeenCalled();
   expect(f.mark).not.toHaveBeenCalled();
-});
-
-it("human preview startup closes its pre-admission DB and ignores cancellation after grant", async () => {
-  const controller = new AbortController();
-  const f = fixture({ signal: controller.signal });
-  f.runtime.startActiveDevelopmentProcess.mockImplementationOnce(async () => {
-    controller.abort();
-    return { status: "ready", dev_process_id: "one-role" };
-  });
-  const pending = track(
-    f.service.previewStart({ userId }, formatProjectId(projectId)),
-  );
-  await f.queued.promise;
-  expect(f.live()).toBe(0);
-  f.admit.resolve();
-  expect(await pending).toEqual({
-    preview_url: "https://preview.example.invalid",
-  });
-  expect(await developmentState()).toBe("not_started");
-  expect(f.mark).not.toHaveBeenCalled();
-  expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledOnce();
-  expect(f.runtime.ensure).not.toHaveBeenCalled();
-  expect(f.release).toHaveBeenCalledOnce();
-  expect(f.live()).toBe(0);
-});
-it("human preview startup preserves unknown completion on release refusal without replay", async () => {
-  const f = fixture({ refuseRelease: true });
-  const pending = track(
-    f.service.previewStart({ userId }, formatProjectId(projectId)),
-  );
-  const rejected = expect(pending).rejects.toMatchObject({
-    code: "workspace.outcome_unknown",
-  });
-  await f.queued.promise;
-  f.admit.resolve();
-  await rejected;
-  expect(f.runtime.startActiveDevelopmentProcess).toHaveBeenCalledOnce();
-  expect(f.runtime.ensure).not.toHaveBeenCalled();
-  expect(f.release).toHaveBeenCalledOnce();
-  expect(f.mark).not.toHaveBeenCalled();
-  expect(f.live()).toBe(0);
 });

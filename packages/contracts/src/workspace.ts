@@ -22,49 +22,8 @@ export type WorkspaceStatusInput = z.infer<typeof WorkspaceStatusInputSchema>;
 export const DevelopmentProcessSchema = z.object({
   status: z.enum(["running", "not_running", "unknown"]),
 });
-export const PreviewReadinessSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("available"), reason: z.literal("none") }),
-  z.object({
-    status: z.literal("unavailable"),
-    reason: z.enum([
-      "workspace_not_ready",
-      "development_process_not_running",
-      "preview_route_unavailable",
-      "application_unavailable",
-    ]),
-  }),
-  z.object({
-    status: z.literal("unknown"),
-    reason: z.literal("observation_failed"),
-  }),
-]);
-export type PreviewReadiness = z.infer<typeof PreviewReadinessSchema>;
-
-export const PreviewStartEligibilitySchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("available"), reason: z.literal("none") }),
-  z.object({
-    status: z.literal("unavailable"),
-    reason: z.literal("workspace_not_ready"),
-  }),
-  z.object({
-    status: z.literal("unknown"),
-    reason: z.literal("observation_failed"),
-  }),
-]);
-export type PreviewStartEligibility = z.infer<
-  typeof PreviewStartEligibilitySchema
->;
-
-// Optional for consumers connecting to older servers. Current producers always
-// return all layers; absence never establishes preview availability.
-const readinessFields = {
-  development_process: DevelopmentProcessSchema.optional(),
-  preview: PreviewReadinessSchema.optional(),
-  preview_start: PreviewStartEligibilitySchema.optional(),
-};
-
 export const WorkspaceStateSchema = z.object({
-  ...readinessFields,
+  development_process: DevelopmentProcessSchema,
   workspace: z.object({
     status: WorkspaceStatusSchema,
   }),
@@ -77,40 +36,8 @@ export const WorkspaceEnsureInputSchema = z.strictObject({
 });
 export type WorkspaceEnsureInput = z.infer<typeof WorkspaceEnsureInputSchema>;
 
-export const WorkspaceEnsureResultSchema = z.object({
-  ...readinessFields,
-  workspace: z.object({
-    status: WorkspaceStatusSchema,
-  }),
-});
+export const WorkspaceEnsureResultSchema = WorkspaceStateSchema;
 export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
-
-/** Dashboard-human-only navigation capability for an already-ready workspace. */
-export const WorkspacePreviewInputSchema = z.object({
-  project_id: ProjectIdSchema,
-});
-export type WorkspacePreviewInput = z.infer<typeof WorkspacePreviewInputSchema>;
-
-export const WorkspacePreviewResultSchema = z.object({
-  preview_url: z.string(),
-});
-export type WorkspacePreviewResult = z.infer<
-  typeof WorkspacePreviewResultSchema
->;
-
-/** Human-only startup in an already-active workspace; no runtime overrides. */
-export const WorkspacePreviewStartInputSchema = z
-  .object({ project_id: ProjectIdSchema })
-  .strict();
-export type WorkspacePreviewStartInput = z.infer<
-  typeof WorkspacePreviewStartInputSchema
->;
-export const WorkspacePreviewStartResultSchema = z
-  .object({ preview_url: z.url({ protocol: /^https$/ }) })
-  .strict();
-export type WorkspacePreviewStartResult = z.infer<
-  typeof WorkspacePreviewStartResultSchema
->;
 
 export const WorkspaceReadInputSchema = z
   .object({

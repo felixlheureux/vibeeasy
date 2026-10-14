@@ -4,39 +4,39 @@ import type { AxScenario, AxScenarioResult } from "../types.js";
 export const projectDiscoveryScenario: AxScenario = {
   name: "project-discovery",
   description:
-    "Discover accessible apps, inspect app metadata, list workspace files, and inspect workspace status",
+    "Discover accessible Projects, inspect Project metadata, list workspace files, and inspect workspace status",
   async run(harness: AxHarness): Promise<AxScenarioResult> {
     harness.reset();
     const { agent, projectId, metrics } = harness;
 
     try {
-      // 1. List apps in workspace
-      const listApps = await agent.callTool("projects.list", {});
+      // 1. List Projects in workspace
+      const listProjects = await agent.callTool("projects.list", {});
 
-      if (listApps.isError) {
+      if (listProjects.isError) {
         return metrics.finalizeScenario("project-discovery", false, {
           error: "projects.list failed",
         });
       }
 
-      // 2. Inspect target app
-      const inspectApp = await agent.callTool("projects.inspect", {
+      // 2. Inspect target Project
+      const inspectProject = await agent.callTool("projects.inspect", {
         project_id: projectId,
       });
 
-      if (inspectApp.isError) {
+      if (inspectProject.isError) {
         return metrics.finalizeScenario("project-discovery", false, {
           error: "projects.inspect failed",
         });
       }
 
-      const inspectText = inspectApp.content
+      const inspectText = inspectProject.content
         .filter((item) => item.type === "text")
         .map((item) => item.text)
         .join("\n");
       if (
         !inspectText.includes("database_enabled: true") ||
-        inspectApp.structuredContent?.database_enabled !== true
+        inspectProject.structuredContent?.database_enabled !== true
       ) {
         throw new Error(
           "Project database capability is missing from discovery",
@@ -75,7 +75,10 @@ export const projectDiscoveryScenario: AxScenario = {
         | { files?: Array<{ path: string }> }
         | undefined;
       const statusStructured = statusResult.structuredContent as
-        | { workspace?: { status: string } }
+        | {
+            workspace?: { status: string };
+            development_process?: { status: string };
+          }
         | undefined;
 
       const hasRequiredFiles = Boolean(
@@ -95,7 +98,8 @@ export const projectDiscoveryScenario: AxScenario = {
       const success =
         hasRequiredFiles &&
         readinessText.includes("development_process: running") &&
-        readinessText.includes("preview: available") &&
+        statusStructured?.development_process?.status === "running" &&
+        !/preview:|preview_start/.test(readinessText) &&
         readinessText.includes("local Playwright") &&
         statusStructured?.workspace?.status === "ready" &&
         Object.keys(statusStructured.workspace).length === 1;

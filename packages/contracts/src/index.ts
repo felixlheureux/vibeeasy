@@ -113,13 +113,7 @@ export {
 } from "./manifest.js";
 export { MAX_MCP_MODEL_TEXT_BYTES } from "./mcp.js";
 export * from "./native-verification.js";
-export {
-  buildPreviewHost,
-  type ParsedPreviewHost,
-  type PreviewHostPrefix,
-  parsePreviewHost,
-  validatePreviewBaseHost,
-} from "./preview.js";
+
 export {
   type ProductionRoute,
   parseProductionRoute,
@@ -174,8 +168,6 @@ export {
   MAX_LIST_BYTES,
   MAX_LIST_ENTRIES,
   MAX_READ_LINES,
-  type PreviewReadiness,
-  PreviewReadinessSchema,
   VerificationImagePathSchema,
   WORKSPACE_IMAGE_LIMITS,
   type WorkspaceCheckpointInput,
@@ -206,14 +198,6 @@ export {
   WorkspaceLogsInputSchema,
   type WorkspaceLogsResult,
   WorkspaceLogsResultSchema,
-  type WorkspacePreviewInput,
-  WorkspacePreviewInputSchema,
-  type WorkspacePreviewResult,
-  WorkspacePreviewResultSchema,
-  type WorkspacePreviewStartInput,
-  WorkspacePreviewStartInputSchema,
-  type WorkspacePreviewStartResult,
-  WorkspacePreviewStartResultSchema,
   type WorkspaceProcessesInput,
   WorkspaceProcessesInputSchema,
   type WorkspaceProcessesResult,

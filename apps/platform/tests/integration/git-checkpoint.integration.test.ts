@@ -132,7 +132,6 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     } as never,
     runtime as never,
     coordinator,
-    { issuePreviewUrl: async () => "" },
     undefined,
     undefined,
     undefined,

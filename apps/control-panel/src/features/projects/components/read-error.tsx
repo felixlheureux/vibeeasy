@@ -14,10 +14,9 @@ export function ReadError({
   error: unknown;
   retry?: (() => void) | undefined;
   resource?:
+    | "Workspace"
     | "Projects"
     | "Starters"
-    | "Working app status"
-    | "Working app"
     | "Live app"
     | "App accounts"
     | "Production"

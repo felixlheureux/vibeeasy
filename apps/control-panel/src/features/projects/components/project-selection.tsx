@@ -88,7 +88,7 @@ export function ProjectSelection({
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              Build with your agent. Working is private; Live is public.
+              Build and test with your agent. Review confirmed releases in Live.
             </p>
             {result.isFetching && (
               <p role="status" className="text-sm text-muted-foreground">

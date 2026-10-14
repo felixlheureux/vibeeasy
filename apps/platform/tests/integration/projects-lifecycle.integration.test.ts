@@ -12,7 +12,6 @@ import type { VibeEasyError } from "../../src/errors.js";
 import type { AppBindings } from "../../src/http/context.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
-import { createPreviewUrlIssuer } from "../../src/ide/preview-token.js";
 import { createMcpToolRunner } from "../../src/mcp/runner.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
@@ -389,10 +388,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       const coordinator = createWorkspaceCoordinator({
         getCoordinator: () => ({}) as never,
       });
-      const previewIssuer = createPreviewUrlIssuer({
-        sandboxAccessSecret: "test-secret-at-least-32-bytes-long-now",
-        previewBaseHost: "sandbox.vibeeasy.dev",
-      });
       const runtime = new CloudflareWorkspaceRuntime({
         PROJECT_SANDBOX: { getByName: vi.fn() },
       } as unknown as WorkspaceManager);
@@ -402,7 +397,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         service,
         runtime,
         coordinator,
-        previewIssuer,
       );
 
       // Archive project

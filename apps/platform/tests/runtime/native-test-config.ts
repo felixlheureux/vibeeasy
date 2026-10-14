@@ -14,8 +14,8 @@ declare module "vitest" {
   }
 }
 
-export function nativeTestConfig(): ViteUserConfig {
-  const { plugins, nativeImage } = nativeContainerFixture(true);
+export function nativeTestConfig(imageBase?: string): ViteUserConfig {
+  const { plugins, nativeImage } = nativeContainerFixture(true, imageBase);
 
   const workingAuthWorker = buildSync({
     stdin: {

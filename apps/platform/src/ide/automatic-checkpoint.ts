@@ -43,7 +43,7 @@ export class AutomaticDevelopmentCheckpointService {
         if (!project) throw new VibeEasyError("project.not_found");
         if (project.archivedAt !== null)
           throw new VibeEasyError("project.archived");
-        // Capture the active-preview/work veto before checkpoint quiescence can
+        // Capture the active native-work veto before checkpoint quiescence can
         // close a socket or finish a request. A veto applies to this whole intent.
         const retireEligible =
           retire && (await this.retirement?.available(projectId, intentId));

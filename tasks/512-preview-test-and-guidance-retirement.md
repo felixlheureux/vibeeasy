@@ -120,3 +120,13 @@ Stop when this outcome and its named proof are complete. No feature flag, legacy
 ## Completion report
 
 Use TEMPLATE.md's exact fields: Implemented; Engineering evidence (authoritative path, invariants/atomicity/concurrency, config ownership, applicable rules/proof, shortcuts avoided); Research (actual official source/pin and consequence); Tests (exact selectors/discovered cases/revision/results); Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations from task; Follow-ups intentionally not done. Also report Debug residues: removed / intentionally retained with reason / unresolved with exact safe next action. Update 505's ownership/assertion ledger and the queue only when evidence supports it.
+
+## Predecessor assertion handoff
+
+509 removed exclusive local working-app-embedding/HMR modules and their direct
+smoke calls because their product imports were deleted host/embedding owners.
+Mixed control-panel-smoke source/auth/DB assertions remain to migrate here.
+Cloud viewer fixtures temporarily use tests/support/preview-host.ts; remove that
+test-only formatter when their mixed owners are migrated. No supported product
+navigation API or compatibility parser remains. Retained HTTP lifetime/semantic
+health and native ordinary startup/source/auth proofs are recorded in 509.

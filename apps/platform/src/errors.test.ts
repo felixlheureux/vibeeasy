@@ -16,7 +16,7 @@ import {
 } from "./errors.js";
 
 describe("error adapters", () => {
-  it.each(["workspace.unavailable", "preview.not_found"] as const)(
+  it.each(["workspace.unavailable", "project.not_found"] as const)(
     "shares safe %s semantics across REST, MCP and foreign coded errors",
     async (code) => {
       const error =
@@ -86,14 +86,15 @@ describe("error adapters", () => {
   it("enforces catalog cause policy at type and runtime boundaries", () => {
     const compileOnly = () => {
       // @ts-expect-error Operational wrappers require an explicit cause.
-      new VibeEasyError("preview.unavailable");
+      new VibeEasyError("workspace.unavailable");
       // @ts-expect-error Domain conditions cannot carry provider causes.
       new VibeEasyError("project.not_found", { cause: new Error() });
     };
     expect(compileOnly).toBeTypeOf("function");
 
     expect(
-      () => new VibeEasyError("preview.unavailable", {} as { cause: unknown }),
+      () =>
+        new VibeEasyError("workspace.unavailable", {} as { cause: unknown }),
     ).toThrow("error_cause_required");
     expect(
       () =>

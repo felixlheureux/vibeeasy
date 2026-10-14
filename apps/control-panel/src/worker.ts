@@ -9,13 +9,10 @@ import {
   DeploymentIdSchema,
   EnableProjectDatabaseInputSchema,
   errors,
-  MAX_FILE_BYTES,
   MAX_PROJECT_CREATION_REQUEST_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   parseProjectId,
   SessionSignOutSchema,
-  WorkspacePreviewInputSchema,
-  WorkspacePreviewStartInputSchema,
 } from "@vibeeasy/contracts";
 
 import { dashboardAssetContentSecurityPolicy } from "./asset-policy.js";
@@ -401,7 +398,7 @@ export async function handleControlPanel(
     }
   }
   const projectMatch =
-    /^\/api\/projects\/([^/]+)(\/database\/enable|\/workspace(?:\/preview-(?:url|start))?|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
+    /^\/api\/projects\/([^/]+)(\/database\/enable|\/workspace|\/production|\/deployments(?:\/([^/]+))?)?$/.exec(
       incoming.pathname,
     );
   const creationCatalog = incoming.pathname === "/api/project-creation";
@@ -409,12 +406,9 @@ export async function handleControlPanel(
     if (incoming.search) return problem("request.validation_failed");
     if (!request.headers.get("Cookie")) return problem("auth.required");
   }
-  const previewStart = projectMatch?.[2] === "/workspace/preview-start";
-  const preview =
-    previewStart || projectMatch?.[2] === "/workspace/preview-url";
   const enableDatabase = projectMatch?.[2] === "/database/enable";
   if (
-    (preview || enableDatabase) &&
+    enableDatabase &&
     request.method === "POST" &&
     !originMatches(request, dashboard)
   )
@@ -423,20 +417,13 @@ export async function handleControlPanel(
     (request.method === "GET" &&
       (incoming.pathname === "/api/projects" ||
         creationCatalog ||
-        (projectMatch && !preview && !enableDatabase))) ||
-    (request.method === "POST" && (preview || enableDatabase))
+        (projectMatch && !enableDatabase))) ||
+    (request.method === "POST" && enableDatabase)
   ) {
     if (projectMatch) {
       try {
-        if (preview)
-          (previewStart
-            ? WorkspacePreviewStartInputSchema
-            : WorkspacePreviewInputSchema
-          ).parse({ project_id: projectMatch[1] });
-        else {
-          parseProjectId(projectMatch[1] ?? "");
-          if (projectMatch[3]) DeploymentIdSchema.parse(projectMatch[3]);
-        }
+        parseProjectId(projectMatch[1] ?? "");
+        if (projectMatch[3]) DeploymentIdSchema.parse(projectMatch[3]);
       } catch {
         return problem("request.validation_failed");
       }
@@ -452,31 +439,7 @@ export async function handleControlPanel(
     // Explicit mappings; Platform independently authorizes the session.
     const headers = new Headers({ Accept: "application/json" });
     const cookie = request.headers.get("Cookie");
-    if (preview && !cookie) return problem("auth.required");
-    if (previewStart) {
-      // Startup grants no command, port, wake or recovery override.
-      const body: unknown =
-        request.body === null
-          ? {}
-          : await credentialBody(request, MAX_FILE_BYTES).catch(() => null);
-      const parsed = WorkspacePreviewStartInputSchema.safeParse(
-        typeof body === "object" && body !== null && !Array.isArray(body)
-          ? { project_id: projectMatch?.[1], ...body }
-          : null,
-      );
-      if (
-        !parsed.success ||
-        parsed.data.project_id !== projectMatch?.[1] ||
-        incoming.search
-      )
-        return problem("request.validation_failed");
-    }
-
     if (cookie) headers.set("Cookie", cookie);
-    if (preview) {
-      headers.set("Origin", new URL(env.PLATFORM_URL).origin);
-      headers.set("Sec-Fetch-Site", "same-origin");
-    }
     if (enableDatabase) headers.set("Content-Type", "application/json");
     try {
       const result = await env.PLATFORM.fetch(
@@ -486,7 +449,7 @@ export async function handleControlPanel(
             ? "/v1/control-panel/project-creation"
             : `/v1${incoming.pathname.slice(4)}${incoming.search}`,
           {
-            method: preview || enableDatabase ? "POST" : "GET",
+            method: enableDatabase ? "POST" : "GET",
             headers,
             ...(enableDatabase ? { body: "{}" } : {}),
             signal: request.signal,
@@ -503,11 +466,7 @@ export async function handleControlPanel(
       });
     } catch {
       return problem(
-        previewStart
-          ? "workspace.outcome_unknown"
-          : enableDatabase
-            ? "auth.outcome_unknown"
-            : "auth.unavailable",
+        enableDatabase ? "auth.outcome_unknown" : "auth.unavailable",
       );
     }
   }

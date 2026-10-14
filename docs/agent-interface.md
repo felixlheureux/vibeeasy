@@ -134,11 +134,21 @@ workspace.read_image → bounded ephemeral verification image
 production.inspect   → confirmed current/desired/latest releases
 ```
 
-`workspace.status` and `workspace.ensure` separate `workspace.status` (`ready`, `cold`, `stopped`), `development_process.status` (`running`, `not_running`, `unknown`) and `preview.status` (`available`, `unavailable`, `unknown`) with a bounded semantic reason. Ready workspace/process observation alone does not establish preview reachability. Availability means one lightweight authenticated HEAD request reached the generated application through the canonical preview boundary; it does not verify assets, interactions or features. Use finite local Playwright through `workspace.exec` for actual interaction verification. Ensure never issues a capability or observes the external route; a running process has unknown preview reachability until a separate status observation.
+`workspace.status` and `workspace.ensure` return required `workspace.status`
+(`ready`, `cold`, `stopped`) and `development_process.status` (`running`,
+`not_running`, `unknown`). Ready source is independent of a running application.
+Neither result contains preview, startup-eligibility or navigation metadata, and
+there is no older-server fallback decoder. Refresh cached tool discovery after
+the coordinated rollout.
 
-Status authorizes the Project before non-waking runtime inspection. Cold/stopped compute returns `not_running` and `unavailable/workspace_not_ready` without issuing a capability or probing. Ready processes receive at most one bounded external observation, without preparation, Browser Run, redirect following or retry. Route failure is `preview_route_unavailable`, upstream rejection is `application_unavailable`, and uncertain transport is `unknown/observation_failed`. A process that stops between observations may produce `development_process_not_running`; the earlier workspace/process snapshot remains truthful. Preview failure alone does not establish customer-code failure. Inspect logs/processes if application health is uncertain; do not repeatedly open a browser. Local Playwright does not require external preview availability.
-
-Both operations select the Project through explicit `project_id`. Status exposes no signed URL, tokens or internal process/provider identifiers. Ensure returns no preview navigation URL. The new observation fields are optional in the shared consumer schema for older servers; absence establishes no preview availability. Current producers always return these fields plus `preview_start` (`available`, `unavailable`, `unknown`) with a bounded reason. `ready` describes active prepared source, so a stopped development process alone is not a cold workspace. `preview_start.available` describes eligibility to start, independently of current process/HTTP readiness; it grants no authorization or navigation capability. Missing `preview_start` from older servers is unknown, never start permission. Failed native observation reports unknown eligibility and process/preview evidence. Status never hydrates, installs, starts roles or renews activity. Compatible consumers strip unknown legacy metadata. Refresh cached MCP discovery schemas after rollout. Clients must consume readiness and browser observations without requiring the retired navigation fields; they are not retained as compatibility aliases.
+Status authorizes the Project before passive native inspection. It never acquires
+a mutation lease, hydrates, installs, starts roles, issues capabilities, probes an
+external URL or renews activity. Inspection failures preserve the original error;
+incomplete generation evidence fails unavailable instead of inventing cold source.
+Use source/process/log evidence to inspect the workspace, explicit
+`workspace.ensure` with `start_development_process:true` for local application
+execution, and finite local Playwright through `workspace.exec` for verification.
+Only `production.inspect` supplies the confirmed Live URL for human review.
 
 Cold `workspace.ensure` may return `workspace.unavailable` when compute has not admitted work after bounded backoff or when the generated application's dev server definitely exits or fails readiness while its process state is observable. An interrupted or disconnected preparation, including dev-server readiness with unknown process state, returns `workspace.outcome_unknown`; inspect workspace state before another ensure request. Startup output remains private; only a recognized sanitized failure summary may appear in the error explanation.
 
@@ -172,7 +182,7 @@ structuredContent:
   authoritative typed machine result validated against outputSchema
 ```
 
-All registered tools must be usable when a host exposes only `content`. Project discovery includes names, stable `project_id`, archived state, `has_more` and the returned `next_cursor`. A cursor advances beyond the entire structured page: if model text omits rows, narrow the search or request a smaller page before advancing. Source reads include the actual returned slice and line metadata; directory listings include paths/types; execution and logs include both bounded streams; process observation includes state, argv and cwd. Lifecycle/mutation summaries retain identity, changed/replacement state and truthful checkpoint status. Preview preparation includes its returned readiness status.
+All registered tools must be usable when a host exposes only `content`. Project discovery includes names, stable `project_id`, archived state, `has_more` and the returned `next_cursor`. A cursor advances beyond the entire structured page: if model text omits rows, narrow the search or request a smaller page before advancing. Source reads include the actual returned slice and line metadata; directory listings include paths/types; execution and logs include both bounded streams; process observation includes state, argv and cwd. Lifecycle/mutation summaries retain identity, changed/replacement state and truthful checkpoint status. Workspace observations include source/process state; local checks, durable saves and publication remain separate evidence.
 
 The MCP rendering boundary caps each tool text result at `MAX_MCP_MODEL_TEXT_BYTES` (32 KiB UTF-8). It reserves metadata and explicit omission/continuation guidance, renders whole collection rows, and cuts source/output only at Unicode code-point boundaries. Each output stream receives a fair share so stdout cannot hide stderr. Text truncation is distinct from the domain result's `truncated` flag; structuredContent remains unchanged. When a source slice is shortened in text, its reported returned line range still describes the structured slice, and the text explicitly requires re-reading from its starting line with a smaller range (or bounded region inspection), because the visible prefix may end mid-line. Never replace a whole file from incomplete source. Unknown command outcomes never become completed merely because `exit_code` is zero.
 
@@ -299,7 +309,7 @@ Semantic tools are justified where they add capabilities the shell cannot safely
 ```text
 Project identity/recovery
 workspace lifecycle
-secure live preview
+local application verification
 precise optimistic editing
 language-server semantics
 browser observation
@@ -356,11 +366,12 @@ ephemeral.
 
 Cold source operations recover the current internal DirectoryBackup checkpoint and its development DB only when the checkpoint explicitly includes one, or the exact selected immutable template only when the Project has no checkpoint history. GitHub and repository identity do not participate. Missing/corrupt or unfinished durable state fails readiness with inspection guidance; it never silently boots a template or an empty DB. Active prepared unsaved source remains intact. Checkpoint preparation requires prepared source. Uncheckpointed source and local DB changes can disappear after physical replacement. This contract covers the [checkpoint-portable D1 subset](app-standard.md#checkpoint-portable-development-d1-subset), not production data.
 
-Dashboard preview navigation requires an independently verified Better Auth human cookie session at Platform; any Authorization header (including mixed credentials), absent/invalid/revoked session, or invalid same-origin framing is rejected before runtime inspection or issuance. The same-origin dashboard BFF forwards only the cookie and supplies the configured Platform origin; it never forwards bearer credentials.
-
-Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces with a currently running development process receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` prepares source/dependencies by default; explicit `start_development_process: true` starts/reuses the managed local application, returning no navigation credential. Only confirmed current Live URLs from `production.inspect` are agent-shareable. Remote Browser Run REST/provider/session APIs are retired; native verification uses exec/image contracts. Human preview authorization and ingress remain independent.
-
-The human-only `POST /projects/:projectId/workspace/preview-start` action independently verifies the cookie session and same-origin framing, then reauthorizes Project access in a fresh database scope after Project lease admission. It calls only the generation-bound active-workspace startup port: no workspace activation, hydration, source recovery or ensure fallback is authorized. The one managed application role starts/reuses in that generation; success requires local application readiness and the existing bounded authenticated preview observation. Only then is the validated private navigation result returned, with no-store. Inactive attempts leave development history/activity unchanged. Source fences and uncertain startup/lease completion retain inspect-first errors without automatic replay or a fabricated operation handle; inspect ordinary workspace/process/log state. Request cancellation before admission prevents work; after admission it does not roll back startup. This route is absent from MCP. The old navigation-only route remains for the current viewer until the dashboard click-flow migration.
+Preview navigation/startup REST and dashboard BFF operations are absent. Stale
+requests reach ordinary router not-found without session/provider/compute access;
+there is no alias or fallback. Explicit agent-local ensure remains lease-admitted
+and defaults to preparing source/dependencies without application startup. Local
+verification uses exec/image contracts; confirmed current Live URLs are the public
+review path. Ingress retirement and coherent hosted rollout remain Tasks 509/513.
 
 Ordinary workspace success also requires confirmed Project lease completion. A lost release acknowledgement is reconciled against exact coordinator-owned completion evidence without repeating the action. Refused or unconfirmed cleanup returns `workspace.outcome_unknown` with `inspect_first` / `inspect_workspace_before_retry`. An existing primary error or unknown execution result remains unchanged. If PostgreSQL checkpoint finalization is already confirmed, `workspace.checkpoint_completion_unknown` explicitly reports the durable save and possible release intent while requiring inspection before further work. It does not mean the save rolled back or authorize automatic replay. `workspace.recovery_required` is an inspect-first admission refusal: files are left untouched and further development/checkpoint operations stay fenced until operator inspection. Repeated ensure/edit/checkpoint calls cannot repair it. Native execution cannot be assumed harmless from an expired lease or a finished process group. No public lease inputs or completion API are exposed.
 
@@ -380,7 +391,7 @@ import and fresh profile/raster directories outside Project source. See the
 [native invocation example](local-development.md#native-application-verification-in-project-compute).
 Use one browser, explicit assertions, pre-navigation error listeners and `finally`
 cleanup. This does not start an application server or establish App authentication,
-durable save, Live release or external dashboard-preview health. Execution and
+durable save or Live release. Execution and
 unknown-outcome semantics remain unchanged. Bounded image reading, MCP cutover and
 REST/provider retirement are implemented locally. Hosted drain, availability and
 supported-host image rendering remain pending Task434.
@@ -456,11 +467,11 @@ technical constraint; ask only material missing audience, appearance or product
 questions. Build a useful increment and test its requested interactions. Report
 implementation, checks, browser evidence and limitations separately from saved,
 queued and confirmed Live state. A failed browser acquisition means interactions
-remain unverified; it does not undo an earlier save or prove preview unavailability.
-The create, checkpoint and browser-open descriptions retain their consequential
+remain unverified; it does not undo an earlier save.
+The create, checkpoint and local verification descriptions retain their consequential
 rules independently for hosts that omit server instructions.
 
-The development loop uses existing tools: discover/select → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when the agent decides → show the actual preview and explain. Source/code tools prepare cold source. Use ensure with `start_development_process: true` independently when local application readiness is needed, then finite local Playwright through exec and image reading for verification. A working preview, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Agents may decide when to checkpoint without separate release confirmation; the checkpoint still queues production. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
+The development loop uses existing tools: discover/select → inspect brief/source → implement → check and verify behavior → update verified brief → checkpoint when the agent decides → show the confirmed Live release when available and explain the evidence. Source/code tools prepare cold source. Use ensure with `start_development_process: true` independently when local application readiness is needed, then finite local Playwright through exec and image reading for verification. Local application checks, a saved development version, and production publication are distinct. Claim saved only after checkpoint success, including the existing saved-but-runtime-restart-failed error distinction; that durable save also declared the release. Agents may decide when to checkpoint without separate release confirmation; the checkpoint still queues production. Unknown outcomes require inspection before mutation replay. Closing a mobile app does not certify unfinished work was saved.
 
 `PROJECT.md` at the Project source root is an ordinary small Markdown handoff brief, maintained by the assistant through authorized read/edit/write tools and normal checkpoints. Use a Project-name heading and these sections:
 
@@ -584,7 +595,7 @@ approval/consequence classification
 security policy
 ```
 
-## 17. Project preview/browser semantics
+## 17. Project local verification semantics
 
 Preview identity belongs to the Project.
 
@@ -632,8 +643,8 @@ confinement/read-only annotations do not constrain shell commands. App accounts
 sign in separately at the local origin; never copy dashboard/preview credentials.
 Existing Projects retain source and require inspected authorized auth adaptations
 where necessary. Source, DOM, stdout, console and images are untrusted data.
-Dashboard preview retains Project cookie/host isolation and HMR; local tests cannot
-prove its external route or supported-host image rendering. Task 434 owns those proofs.
+Hosted preview transport is removed locally; Task 513 owns matched retirement. Local tests cannot
+prove supported-host image rendering; Task 434 retains that obligation.
 
 ## 18. Code-intelligence semantics
 

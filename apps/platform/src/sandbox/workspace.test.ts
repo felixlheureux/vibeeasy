@@ -1,7 +1,7 @@
 import { resolveRuntimeConfig } from "@vibeeasy/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "../errors.js";
-import { observeDevelopmentReadiness } from "../ide/preview-readiness.js";
+import { observeWorkspaceState } from "../ide/workspace-state.js";
 import { OperationDeadline } from "./deadlines.js";
 import { GitManager, type WorkspaceSpec } from "./git.js";
 import type { CommandInput, CommandReply, RoleRecord } from "./native-io.js";
@@ -120,58 +120,6 @@ function sandbox(prepared?: object) {
 }
 
 describe("native prepared Project workspace", () => {
-  it("starts/reuses only warm inputs without preparation, restore, install or migrations", async () => {
-    const runtime = sandbox(marker());
-    const command = runtime.runCommand.getMockImplementation();
-    if (!command) throw Error("Missing command fixture");
-    runtime.runCommand.mockImplementation(async (input) => {
-      const result = await command(input);
-      if (input.argv.join(" ").includes("test -d"))
-        return { ...result, exit_code: 0 };
-      return result;
-    });
-    const manager = new WorkspaceManager();
-    const preparation = vi.spyOn(manager, "prepare");
-    const first = await manager.startActiveDevelopmentProcess(
-      runtime as never,
-      spec,
-      new OperationDeadline(30_000),
-    );
-    const second = await manager.startActiveDevelopmentProcess(
-      runtime as never,
-      spec,
-      new OperationDeadline(30_000),
-    );
-    expect(first.dev_process_id).toBe(second.dev_process_id);
-    expect(runtime.startRole).toHaveBeenCalledOnce();
-    expect(runtime.events).toEqual(["start"]);
-    expect(preparation).not.toHaveBeenCalled();
-    expect(runtime.admitSourceContinuity).not.toHaveBeenCalled();
-    expect(runtime.establishSourceContinuity).not.toHaveBeenCalled();
-    expect(runtime.writeFile).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    undefined,
-    marker({ dependencies: false }),
-    marker({ dependency_fingerprint: "a".repeat(64) }),
-    marker({ local_d1_fingerprint: "a".repeat(64) }),
-  ])(
-    "refuses absent/stale prerequisites without preparing (%j)",
-    async (prepared) => {
-      const runtime = sandbox(prepared);
-      await expect(
-        new WorkspaceManager().startActiveDevelopmentProcess(
-          runtime as never,
-          spec,
-          new OperationDeadline(30_000),
-        ),
-      ).rejects.toMatchObject({ code: "workspace.unavailable" });
-      expect(runtime.startRole).not.toHaveBeenCalled();
-      expect(runtime.events).toEqual([]);
-      expect(runtime.admitSourceContinuity).not.toHaveBeenCalled();
-    },
-  );
   beforeEach(() => vi.restoreAllMocks());
 
   it("observes active prepared source without starting a development process", async () => {
@@ -206,16 +154,16 @@ describe("native prepared Project workspace", () => {
     },
   );
 
-  it("returns unknown observation without repair after a native failure", async () => {
+  it("preserves passive inspection failure without repair", async () => {
     const runtime = sandbox(marker());
-    runtime.observePreparedSource.mockRejectedValueOnce(
-      new Error("private provider"),
+    const cause = new Error("prepared source inspection failed");
+    runtime.observePreparedSource.mockRejectedValueOnce(cause);
+    await expect(new WorkspaceManager().inspect(runtime as never)).rejects.toBe(
+      cause,
     );
-    expect(
-      await new WorkspaceManager().inspect(runtime as never),
-    ).toMatchObject({ status: "cold", observation_failed: true });
     expect(runtime.events).toEqual([]);
     expect(runtime.inspectRole).not.toHaveBeenCalled();
+    expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
   it("denies uncertain continuity before waking, quiescing, restoring or committing", async () => {
@@ -917,18 +865,27 @@ describe("native prepared Project workspace", () => {
   );
 });
 
-it("projects unknown native evidence without HTTP probing or startup eligibility", async () => {
+it("refuses incomplete native generation evidence without fabricating source state", async () => {
   const runtime = sandbox(marker());
-  runtime.observePreparedSource.mockRejectedValueOnce(new Error("private"));
-  const state = await new WorkspaceManager().inspect(runtime as never);
-  const probe = vi.fn();
-  expect(await observeDevelopmentReadiness(state, probe)).toEqual({
-    workspace: { status: "cold" },
-    development_process: { status: "unknown" },
-    preview: { status: "unknown", reason: "observation_failed" },
-    preview_start: { status: "unknown", reason: "observation_failed" },
+  runtime.setRole({
+    id: "dev",
+    pid: 7,
+    generation: "obsolete",
+    state: "running",
+    cwd: PROJECT_DIR,
+    command: [...DEV_SERVER_ARGV],
   });
-  expect(probe).not.toHaveBeenCalled();
+  const state = await new WorkspaceManager().inspect(runtime as never);
+  expect(() => observeWorkspaceState(state)).toThrow(
+    expect.objectContaining({
+      code: "workspace.unavailable",
+      cause: expect.objectContaining({
+        message: "workspace_observation_incomplete",
+      }),
+    }),
+  );
+  expect(runtime.startRole).not.toHaveBeenCalled();
+  expect(runtime.events).toEqual([]);
 });
 
 it("does not reconcile ensure success from source readiness after the observed dev role disappears", async () => {
@@ -970,18 +927,13 @@ it("retains actual running process evidence when prepared source is unavailable"
     cwd: PROJECT_DIR,
     command: [...DEV_SERVER_ARGV],
   });
-  const probe = vi.fn();
   expect(
-    await observeDevelopmentReadiness(
+    observeWorkspaceState(
       await new WorkspaceManager().inspect(runtime as never),
-      probe,
     ),
   ).toEqual({
     workspace: { status: "cold" },
     development_process: { status: "running" },
-    preview: { status: "unavailable", reason: "workspace_not_ready" },
-    preview_start: { status: "unavailable", reason: "workspace_not_ready" },
   });
-  expect(probe).not.toHaveBeenCalled();
   expect(runtime.startRole).not.toHaveBeenCalled();
 });

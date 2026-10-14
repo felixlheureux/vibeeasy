@@ -18,7 +18,7 @@ export function ProjectAgentSetup({
       heading={
         returning ? "Continue in your agent" : "Start building with your agent"
       }
-      description="Paste this prompt into your connected assistant to build in this existing Project. When Working shows Available, choose Start preview to review its progress here."
+      description="Paste this prompt into your connected assistant to build in this existing Project. Your agent runs and tests the application locally. Review confirmed releases in Live."
       promptText={buildProjectPrompt({ projectId, name, idea })}
     />
   );

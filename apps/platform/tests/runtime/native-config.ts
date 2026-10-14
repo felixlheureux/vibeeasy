@@ -2,8 +2,8 @@ import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { prepareNativeImage } from "./native-container-setup.js";
 
 // Only image/container ownership is shared. Each lane owns its setup and data.
-export function nativeContainerFixture(offline = false) {
-  const nativeImage = prepareNativeImage();
+export function nativeContainerFixture(offline = false, imageBase?: string) {
+  const nativeImage = prepareNativeImage(imageBase);
   return {
     plugins: [
       cloudflareTest({

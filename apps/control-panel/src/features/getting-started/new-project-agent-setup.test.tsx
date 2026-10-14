@@ -24,7 +24,7 @@ it("distinguishes new intent from existing continuation and bounds creation and 
   expect(prompt).toContain("When I’m ready to build, create one new Project");
   expect(prompt).toContain("Brainstorming alone is not permission to create");
   expect(prompt).toContain("build and test it");
-  expect(prompt).toContain("Working in the VibeEasy dashboard");
+  expect(prompt).toContain("Live in the VibeEasy dashboard");
   expect(prompt).toContain("Never purchase upgrades, incur charges");
   expect(prompt).toContain("passwords or payment tokens");
   expect(prompt).toContain("quota is full");
@@ -172,8 +172,8 @@ it("keeps both handoffs focused on product preferences, verified interactions an
     expect(prompt).toContain("Inspect current source");
     expect(prompt).toContain("including its requested interactions");
     expect(prompt).toContain("what remains unverified");
-    expect(prompt).toContain("Working in the VibeEasy dashboard");
-    expect(prompt).toContain("do not share a private preview link");
+    expect(prompt).toContain("Live in the VibeEasy dashboard");
+    expect(prompt).toContain("Only call it Live after confirming the release");
     expect(prompt).toContain(
       "You may save and release stable work when appropriate",
     );

@@ -60,17 +60,11 @@ REST + MCP resource server
         ├── native browser verification → workspace.exec / image reading
         └── deployment domain → durable Workflow/provider adapters
 
-preview request
+agent-local verification
         ↓
-apps/preview (dedicated preview ingress)
-        ↓
-apps/platform (canonical Project preview host)
-        ↓
-Project development application
+workspace.exec → native Playwright → http://127.0.0.1:5173
 
 production request
-        ↓
-apps/preview (canonical Project production host)
         ↓
 apps/dispatch
         ↓
@@ -79,7 +73,14 @@ Workers for Platforms dispatch namespace
 Project production application/User Worker
 ```
 
-`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth authorization/consent. Better Auth retains only human identity/session behavior; Cloudflare owns MCP OAuth, with all protocol state in Auth-only OAUTH_KV. `apps/platform` is the core OAuth resource server and control plane and handles Project preview authorization/routing. In development, `apps/preview` validates `prj-<payload>.preview.vibeeasy.dev` hosts before forwarding to Platform. Live `prj-<payload>.apps.vibeeasy.dev` hosts route directly to Dispatch; preview ingress has no production branch or Dispatch binding. Production requests do not contact Platform or Auth. `apps/dispatch` remains the deliberately tiny KV-to-candidate router.
+`apps/auth` owns Better Auth human identity/sessions and Cloudflare MCP OAuth
+with protocol state in Auth-only OAUTH_KV. `apps/platform` is the OAuth resource
+server/control plane. It accepts only configured API hosts and has no hosted
+Project preview dispatch, bootstrap, cookie or HTTP/WebSocket proxy. Old preview
+hosts fail closed before Project/auth/provider access. The retiring `apps/preview`
+entry no longer forwards; Task 511 removes its deployment/config and Task 513 owns
+coherent hosted retirement. Live hosts route directly to `apps/dispatch`, the tiny
+KV-to-candidate router, without Platform/Auth or development compute.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
@@ -284,9 +285,8 @@ auth-secret primitive derives stable, distinct Working/Live secrets from one
 Platform-only root and canonical internal Project identity, without persistence
 or public projection. The IDE runtime derives Working inputs from current
 Project capability after authorization/admission. Only the managed dev role
-receives `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` constructed
-with the canonical preview host helper; request hosts and dashboard origins
-cannot select it. Ordinary exec/install/migration/semantic roles receive neither.
+receives `BETTER_AUTH_SECRET` and the fixed local `VIBEEASY_APP_ORIGIN` from
+LOCAL_APP_ORIGIN; request hosts and dashboard origins cannot select it. Ordinary exec/install/migration/semantic roles receive neither.
 The generated Worker contract loads only the declared auth secret through
 Wrangler `secrets.required` and explicitly projects the public origin through
 Vite Cloudflare `config.vars`; Platform does not promote the dev process
@@ -530,25 +530,26 @@ Definition and reference lookup use the same semantic bridge and generation barr
 
 The Project coordinator persists a monotonic IDE source generation. Write/edit and arbitrary command execution reserve a new generation before their possible source mutation under the same Project lease. Failed or unknown provider outcomes may conservatively advance it; an acknowledged change can never remain at an older generation. All four semantic reads hold one Project lease across source preparation, semantic-role startup, provider work and the final generation recheck. For a new generation, the bridge arms a TypeScript project-load progress waiter before opening the target file and reloading disk-backed project state. It advances the synchronized generation only after a matching load start and finish plus a valid project-info response. If no load cycle can be proved before the deadline, the query fails unavailable. A process loss, failed barrier, or changed generation at response time also returns workspace unavailability. Changed diagnostic scope uses Git's current checkout diff and untracked files, expanding to the workspace file index when project/package configuration changed; workspace scope uses that index directly. Both are bounded and advisory rather than a replacement for build/test execution.
 
-REST workspace state/ensure and MCP `workspace.status`/`workspace.ensure` share the IDE service projection and contracts. Public `workspace` contains only `status`; ensure reports workspace, development-process and preview readiness without a navigation URL. Ownership Workspace IDs remain internal to authorization, quotas and permitted diagnostics. Status observes without hydration or a mutation lease. `ready` means active safely prepared Working source, independent of a managed development process. The additive `preview_start` projection reports available/unavailable/unknown; a ready source with no dev role is start-eligible while its preview remains unavailable/development_process_not_running. This observation grants no startup authority. Native observation validates physical generation, compatible prepared marker, source/Git directories and durable continuity, and refuses pending/blocked recovery. It survives DO reactivation without relying on in-memory initialization. Missing/unprepared/stale evidence is unavailable; failed observation is unknown. Status never prepares source, installs, starts roles or renews durable activity.
+REST workspace state/ensure and MCP `workspace.status`/`workspace.ensure` share
+the IDE source/process projection and contracts described in
+[the agent interface](agent-interface.md). Both fields
+are required; preview/readiness/eligibility/navigation fields are deleted.
+Status authorizes before non-waking inspection and never fetches an external URL,
+acquires a mutation lease or touches durable activity. Ready prepared source can
+have no dev role. Original observation errors propagate; incomplete generation
+evidence fails unavailable rather than fabricating cold source.
 
-The internal active-workspace startup capability starts/reuses the managed app only
-within the physical generation observed by the runtime adapter. One Project native
-admission covers existing prepared-source, dependency and D1 validation, role identity
-and local readiness. Missing prerequisites return unavailable to ordinary agent
-preparation; this capability never prepares source, restores a checkpoint, installs
-or migrates. Invocation-local native restrictions bypass compute startup and check
-the generation inside every native command/file helper before execution. Stopped or
-replacement compute cannot become a successor target, including during readiness or
-cleanup. Unknown launch/late completion retains inspection fences without replay.
-This is a runtime capability; human HTTP admission and dashboard startup wiring
-remain separate consumers.
+Managed local startup uses ordinary explicit ensure under Project admission.
+The old human-only native active-start receiver/guard and supervisor mode are
+removed. Existing role-generation validation, source continuity, descriptor-pinned
+I/O, pending-effect accounting and source-preserving recovery barriers remain.
 
-Dashboard preview navigation requires an independently verified Better Auth human cookie session at Platform; any Authorization header (including mixed credentials), absent/invalid/revoked session, or invalid same-origin framing is rejected before runtime inspection or issuance. The same-origin dashboard BFF forwards only the cookie and supplies the configured Platform origin; it never forwards bearer credentials.
-
-Dashboard preview navigation uses the dedicated REST `POST /projects/:projectId/workspace/preview-url` capability operation. The IDE service authorizes the active Project and inspects current runtime readiness; only ready workspaces with a currently running development process receive a fresh preview URL. This path never starts compute or acquires a mutation lease. Dashboard status can become stale between observation and click, so rejection refreshes status without ensure fallback. URLs remain transient and uncached. Agent `workspace.ensure` prepares source/dependencies by default; explicit `start_development_process: true` starts/reuses the managed local application. It issues no preview capability and never probes external preview; a running process retains unknown preview reachability in its result. Only confirmed current Live URLs from `production.inspect` are agent-shareable. Remote Browser Run REST/provider/session APIs are retired; native verification uses exec/image contracts. Human preview authorization and ingress remain independent.
-
-The human-only `POST /projects/:projectId/workspace/preview-start` action independently verifies the cookie session and same-origin framing, then reauthorizes Project access in a fresh database scope after Project lease admission. It calls only the generation-bound active-workspace startup port: no workspace activation, hydration, source recovery or ensure fallback is authorized. The one managed application role starts/reuses in that generation; success requires local application readiness and the existing bounded authenticated preview observation. Only then is the validated private navigation result returned, with no-store. Inactive attempts leave development history/activity unchanged. Source fences and uncertain startup/lease completion retain inspect-first errors without automatic replay or a fabricated operation handle; inspect ordinary workspace/process/log state. Request cancellation before admission prevents work; after admission it does not roll back startup. This route is absent from MCP. The old navigation-only route remains for the current viewer until the dashboard click-flow migration.
+Dashboard/REST preview navigation and startup operations are absent, with ordinary
+not-found handling before auth/provider/compute access. Agent ensure defaults to
+source/dependency preparation; explicit local startup remains available. Native
+exec/image verification and confirmed current Live URLs are the retained paths.
+Capability issuance and external status probes are deleted. Hosted ingress/verifier/preview transport are deleted locally; Task 513 owns
+coherent hosted rollout.
 
 A generic native/RPC rejection cannot prove non-admission, including initial directory admission. Unknown ensure outcomes permit fresh same-Project observational reconciliation only after the DB restore/migration phases have completed and the operation reached dev-server readiness. The original deadline bounds marker, physical generation, role and HTTP readiness observation. A fresh observation failure retains the initiating cause with a bounded reconciliation classification; it never repeats preparation or destroys compute automatically.
 
@@ -600,41 +601,34 @@ No fuzzy matching, hidden normalization, regex repair, line-number mutation iden
 
 UTF-8/text semantics, byte bounds, BOM/line-ending preservation, and final filesystem atomicity/path/symlink/unknown-write guarantees are owned by the current workspace implementation plus Task 114's release audit.
 
-## Preview architecture and trust boundary
+## Native application access and trust boundary
 
-Preview traffic serves **generated application code**, which is untrusted relative to the VibeEasy control plane.
+Generated application code and its source, DOM, output and images remain untrusted.
+The Platform has no hosted preview host parser, signed bootstrap/control cookie,
+proxy or WebSocket bridge. Old hosts, tokens, cookies and upgrade requests cannot
+select a Project or become API/Live routing. Removing this path does not authorize
+copying Platform sessions, OAuth/provider credentials or internal control metadata
+into generated application code.
 
-The preview model is Project-scoped:
+Agent-local verification uses the managed application inside Project compute at
+the fixed LOCAL_APP_ORIGIN. Application accounts remain separate from Platform
+identity and Live; their `vibeeasy-app` cookies and HTTPS production-origin policy
+retain their existing owners. Confirmed Live is the human review path.
 
-```text
-Project identity
-→ deterministic Project preview host/origin
-→ signed Project-scoped preview authorization
-→ Project Sandbox generated application
-```
+Two private native HTTP consumers remain: lease-admitted semantic calls at the
+fixed semantic port, and local application readiness during exact ensure
+reconciliation. Neither accepts a public port/origin selector or upgrade. Native
+request counters and response-consumption/cancel/error fences protect retirement
+through the response lifetime. The existing operation/readiness clocks apply;
+transport failures retain their cause. Preview-only socket counters, frame/
+connection quotas and token lifetime are gone. Source/lease/native-work/finite-hold
+fences remain independent of these HTTP observations.
 
-Host identity and signed authorization must agree. Host-based preview tokens bind to the canonical public Project ID in the hostname; the preview runtime resolves that identity to the internal Project ID before accessing Sandbox compute. Unknown hosts fail closed. Development/test hosts use `prj-<payload>.preview.vibeeasy.dev`, a reversible representation of public Project IDs. Shared-host path routing and legacy hostname/token fallbacks are absent.
-
-Preview bootstrap converts a signed, project-scoped, purpose-scoped preview token into a host-only, HttpOnly, SameSite=Lax control cookie (`__Host-ve_preview` on HTTPS) with no `Domain` attribute. Token-bearing bootstrap responses issue a 302 redirect with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, stripping the token from ordinary browser location and history.
-
-Platform credentials must never reach generated application requests, including:
-
-```text
-Authorization
-human session cookies
-OAuth control cookies
-provider credentials
-internal platform headers
-reserved VibeEasy preview-control cookies
-```
-
-The generated App uses the `vibeeasy-app` cookie prefix, distinct from platform Better Auth credentials. Generated applications cannot overwrite or delete reserved preview-control cookies (`__Host-ve_preview`, `ve_preview`), but ordinary application cookies remain isolated and intact for that project origin.
-
-The preview origin is intentionally separate from Auth/API origins. The preview/application framework owns HMR semantics; VibeEasy forwards HTTP and authenticated WebSocket upgrades through the native ProjectSandbox `fetch` entrypoint to `getTcpPort(5173).fetch`. Requests are forwarded once, including application GETs; a method alone does not prove absence of side effects. An upgraded Response contains a WebSocket and cannot cross a named Workers RPC method. The DO accepts both sides of a bounded bridge, preserving the negotiated subprotocol and closing both sides on closure, error or oversized messages. Only an active authorized socket extends native lifetime; after closure inactivity applies again. Both transports enforce the same Project-bound preview authorization and strip platform credentials before generated application code sees the request.
-
-Query bootstrap uses only `ve_token`. Application query parameters, including Vite's `token` WebSocket handshake parameter, pass through after the Project preview cookie is authorized.
-
-Workspace readiness observations separate runtime/process truth from external preview reachability. Status never prepares compute or acquires Browser Run; only a currently running dev process permits one bounded public HEAD request, using the same signed capability as a host-only preview cookie. The preview proxy strips upstream readiness headers and sets its own semantic classification. A dedicated fixed-port, HEAD-root native observation checks running compute without starting it or marking durable mutable activity; its transient request fence still prevents overlapping retirement. Responses are never consumed and redirects are never followed. Route failure, application rejection and transport uncertainty remain separate safe states, without retries or provider details. This is a point-in-time reachability check, not browser/application feature verification.
+Cloudflare documents eventual Worker/DO code propagation and socket termination
+on DO code updates. This does not prove arbitrary commands stopped or authorize
+compute destruction/source replacement. Task 513 owns actual old-session inventory,
+matched publication and safe resource retirement; no partial hosted cutover is
+claimed from local tests.
 
 ## Browser and code-intelligence ownership
 
@@ -643,13 +637,13 @@ Verification uses finite ordinary Playwright through `workspace.exec` and bounde
 remote session, connected observer or browser quota. Native scripts retain exec's
 write/open-world/inspect-first semantics. Run-owned profiles and images are ephemeral;
 source, application text, logs and images remain untrusted. Local verification does
-not prove authenticated external preview works.
+not prove hosted image consumption or production publication.
 
 ProjectCoordinator retains source/semantic admission and generation ownership;
 retired browser storage is not cleared automatically. Applied migration history is
 preserved, with a separate quota namespace deletion after the
 [ownership-safe development drain](local-development.md#browser-run-retirement-and-development-drain).
-Human dashboard preview, signed tokens, credential stripping and HMR remain intact.
+Task 506 removes dashboard preview viewing. Backend signed preview routing and template bridge removal remain sequenced under 508–512.
 
 TypeScript semantic tooling operates against the current Project workspace generation rooted at `/workspace/project`. Public locations are workspace-relative and bounded; provider/LSP absolute paths and internals remain private.
 
@@ -706,9 +700,9 @@ The durable current Project checkpoint pointer is VibeEasy/PostgreSQL state; imm
 
 The internal DevelopmentCheckpointService owns this protocol for caller-identified intents. Manual checkpointing supplies a fresh internal UUID while retaining its existing public fields and result. Replaying a completed intent observes its immutable PostgreSQL checkpoint without touching compute or moving the current pointer, including when a newer checkpoint is current. An unfinished current staged intent reuses its recorded pair; a superseded staged intent remains inspect-first. Source receipts prevent duplicate capture, and unstaged DB artifacts retain the existing immutable snapshot convergence. Manual and automatic checkpoints share this service. A private verified-completion continuation can retire idle compute under the same lease before restarting controlled writers; source/D1 capture and PostgreSQL finalization are unchanged. Ready-intent replay also reconciles that continuation without recapture.
 
-ProjectMaintenance is a separate Project-scoped SQLite Durable Object, keyed by the trusted internal Project UUID. It owns durable activity/checkpoint epochs and one maintenance alarm, independently of ProjectSandbox's work-hold alarm and ProjectCoordinator's lease. Authorized admitted IDE operations mark potential activity before runtime access, including source reads that may hydrate/install/start code. Authorized preview requests mark before forwarding, including GET and WebSocket handshakes. No customer request content enters maintenance storage. Passive status/log/preview-URL observations remain non-waking and do not mark activity.
+ProjectMaintenance is a separate Project-scoped SQLite Durable Object, keyed by the trusted internal Project UUID. It owns durable activity/checkpoint epochs and one maintenance alarm, independently of ProjectSandbox's work-hold alarm and ProjectCoordinator's lease. Authorized admitted IDE operations mark potential activity before runtime access, including source reads that may hydrate/install/start code. No hosted preview visitor can mark activity. No customer request content enters maintenance storage. Passive status/log observations remain non-waking and do not mark activity.
 
-Automatic checkpointing is retirement-only. Activity schedules the idle-retirement deadline; neither quiet development nor first-dirty age triggers a periodic checkpoint. At the deadline an alarm persists an intent, target epoch and future watchdog before invoking the private WorkspaceMaintenance WorkerEntrypoint. The entrypoint admits through ProjectCoordinator, opens a fresh DB scope and checks active Project truth. Before any checkpoint quiescence, ProjectSandbox must permit retirement: active preview requests/streams/sockets, native work, finite holds and uncertainty veto checkpointing itself. A deferred outcome leaves the epoch dirty and re-arms a bounded retirement retry without stopping managed roles.
+Automatic checkpointing is retirement-only. Activity schedules the idle-retirement deadline; neither quiet development nor first-dirty age triggers a periodic checkpoint. At the deadline an alarm persists an intent, target epoch and future watchdog before invoking the private WorkspaceMaintenance WorkerEntrypoint. The entrypoint admits through ProjectCoordinator, opens a fresh DB scope and checks active Project truth. Before any checkpoint quiescence, ProjectSandbox must permit retirement: private native requests/response streams, native work, finite holds and uncertainty veto checkpointing itself. A deferred outcome leaves the epoch dirty and re-arms a bounded retirement retry without stopping managed roles.
 
 Dirty eligible compute uses DevelopmentCheckpointService to verify its source and optional D1 snapshot before retirement; clean idle compute needs no redundant checkpoint. Completion covers only the captured epoch. Activity arriving during the await remains dirty, denies retirement and moves the next idle deadline. Resumed writers conservatively retain dirty state for another retirement attempt, without a periodic checkpoint loop. The final ProjectSandbox fence checks current maintenance permission and physical activity under the same Project lease before destruction. A final refusal resumes controlled writers.
 
@@ -1114,7 +1108,7 @@ They never become trusted VibeEasy instructions, OAuth scopes, provider credenti
 
 ## Sandbox 1.0 migration checkpoint
 
-The physical compute foundation is now the VibeEasy-owned native `ProjectSandbox` Durable Object with `PROJECT_SANDBOX`, a pinned 1.0 Files/shim package pair and native inactivity management. Physical availability is separate from Project source hydration and generated-application readiness. Native bounded execution, descriptor-pinned source I/O and generation-aware dev/semantic roles are implemented. Native Git egress and authenticated HTTP/WebSocket preview transport are implemented. Workspace, D1 snapshot/import, checkpoint and semantic consumers use the native ports. Task 193 owns cloud cutover and resource retirement. The intermediate migration branch is not a deployable product release.
+The physical compute foundation is now the VibeEasy-owned native `ProjectSandbox` Durable Object with `PROJECT_SANDBOX`, a pinned 1.0 Files/shim package pair and native inactivity management. Physical availability is separate from Project source hydration and generated-application readiness. Native bounded execution, descriptor-pinned source I/O and generation-aware dev/semantic roles are implemented. Native Git egress and private semantic/local-readiness HTTP are implemented; hosted preview HTTP/WebSocket transport is removed. Workspace, D1 snapshot/import, checkpoint and semantic consumers use the native ports. Task 193 owns cloud cutover and resource retirement. The intermediate migration branch is not a deployable product release.
 
 Native source reads pin directory components and the final regular file without following symlinks. Replacement writes use a pinned same-directory temporary inode and atomic rename; interrupted transport after rename requires re-reading, never blind replay. This resists symlink redirection and preserves the old file on pre-rename failure. It is not an isolation boundary against arbitrary root processes in the same container: hardlinks, moving pinned directories, runtime-tool tampering and hostile concurrent changes remain Task 114's production audit. Logical Project coordination serializes platform callers, not arbitrary application processes.
 
@@ -1123,27 +1117,18 @@ Dev and semantic roles keep physical-generation records outside Project source. 
 Public preview always selects the development port in code; incoming port/control headers never select a port. Semantic access uses a separate internal method fixed to port 5174, retaining generation checks and bounded, timed JSON consumption. Human preview remains a client of the canonical signed preview route.
 
 
-## Private working-app embedding
+## Dashboard workspace and Live review
 
-The dashboard embeds warm Project previews directly at their isolated preview
-origins, with only scripts, application-origin behavior and forms enabled in the
-iframe sandbox. The same authorized warm-only capability/cookie path remains
-in force. Dashboard CSP confines frame destinations to its environment's dedicated
-preview namespace; exact selected-Project URL validation precedes navigation.
-Preview HTML permits only the canonical dashboard origin as frame ancestor while
-preserving other customer CSP directives. Dashboard documents cannot be framed.
-Capabilities remain transient component navigation state, never product links,
-shared caches, storage or telemetry. This boundary introduces no compute startup,
-readiness polling, production embedding or HMR transport.
+Task 506 replaces the dashboard application iframe with a read-only workspace
+summary. It retains scoped status reads, fresh/returning agent setup and source
+navigation, without preview startup/capability calls or message listeners. The
+former app bookmark alias is removed. Humans review the confirmed current release
+in Live; pending/failed attempts never establish or replace that public link.
+Passive navigation/refetch starts no compute and publishes no release.
 
-App, Basic and Game have a development-only Vite plugin reporting connection,
-update, reconnect and error states to the exact configured dashboard origin.
-The dashboard validates the preview origin, current iframe window and a strict
-content-free versioned message before changing local presentation. These are
-untrusted hints, never authorization/readiness/business truth or telemetry.
-Vite retains update/reconnection authority; dashboard messages never reload the
-iframe. The plugin applies only to development serving and is absent from
-production artifacts. Existing Project source is never automatically rewritten.
+Backend preview APIs/ingress, template bridges and infrastructure remain until
+their scoped removal in 507–512. Existing customer source is never rewritten.
+Task 513 owns coherent development rollout and retained-product acceptance.
 
 ## App-owned authentication and retired administration
 
@@ -1165,9 +1150,10 @@ unchanged. Source publication and development rollout belong to Task 350; hosted
 application authentication acceptance belongs to Task 310.
 
 App's development-only fixed local-origin capability permits native Chromium to
-authenticate against the same Working application/D1 as the human preview. Exact
-request/proxy admission precedes auth/session lookup; per-request static Better
-Auth configuration retains independent cookie scopes and CSRF. Live has no local
+authenticate against the Working application/D1. Managed auth uses the canonical
+`LOCAL_APP_ORIGIN` without hosted preview coordinates; version `working-v4` fences
+roles launched with prior origins. Exact request admission precedes auth/session
+lookup; static Better Auth configuration retains host-only cookies and CSRF. Live has no local
 capability. See [the application standard](app-standard.md#exact-local-development-authentication)
 for origin admission and retained-source compatibility; no platform identity or
 preview authorization is reused as application login.

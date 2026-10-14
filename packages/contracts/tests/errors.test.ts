@@ -91,8 +91,10 @@ describe("public error registry and schemas", () => {
       "checkpoint is durable",
     );
   });
-  it("retires remote browser errors while retaining preview recovery", () => {
+  it("retires remote browser and hosted preview errors", () => {
     for (const code of [
+      "preview.unavailable",
+      "preview.not_found",
       "browser.unavailable",
       "browser.session_not_found",
       "browser.target_not_found",
@@ -102,10 +104,6 @@ describe("public error registry and schemas", () => {
       "browser.outcome_unknown",
     ])
       expect(ErrorCodeSchema.safeParse(code).success).toBe(false);
-    expect(errors["preview.unavailable"]).toMatchObject({
-      retry: "backoff",
-      next_action: "retry_with_backoff",
-    });
   });
   it("guides database enablement and conditional recipe discovery without changing retry semantics", () => {
     const definition = errors["project.database_not_enabled"];

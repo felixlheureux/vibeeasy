@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers";
-import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
+import { DEFAULT_QUOTA_POLICY, LOCAL_APP_ORIGIN } from "@vibeeasy/config";
 import {
-  buildPreviewHost,
   formatProjectId,
   newUuidV7,
   parseProjectId,
@@ -40,6 +39,7 @@ import {
   leasedNativeSandbox,
   nativeLeaseToken,
 } from "./lease-fixture.js";
+import { readLocalApplicationJson } from "./local-application.js";
 import { nativePhase } from "./phase-fixture.js";
 
 describe("native supported-application D1 snapshot integration", () => {
@@ -301,13 +301,8 @@ describe("native supported-application D1 snapshot integration", () => {
         `--persist-to=${LOCAL_D1_PERSIST_PATH}`,
         `--command=${query}`,
       ]);
-    const count = async () => {
-      const response = await resolve().fetch(
-        new Request("http://localhost:5173/api/database"),
-      );
-      expect(response.status).toBe(200);
-      return response.json();
-    };
+    const count = () =>
+      readLocalApplicationJson(resolve(), "/api/database", deadline);
     try {
       await sandbox.mkdir(PROJECT_DIR);
       for (const [name, content] of Object.entries(
@@ -479,7 +474,7 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
     const ready = await nativePhase("initial auth role readiness", () =>
       runtime.ensure(id, source, true),
     );
-    const origin = `https://${buildPreviewHost(formatProjectId(id), config.PREVIEW_BASE_HOST, config.PREVIEW_HOST_PREFIX)}`;
+    const origin = LOCAL_APP_ORIGIN;
     const inspection = await command([
       "curl",
       "--silent",

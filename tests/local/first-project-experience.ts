@@ -158,11 +158,7 @@ export async function reviewFirstProjectExperience(
           return action({
             projects,
             operations: (lease) =>
-              new AdmittedIdeOperations(scopedDb, projects, runtime, lease, {
-                issuePreviewUrl: async () => {
-                  throw new Error("Unexpected preview capability");
-                },
-              }),
+              new AdmittedIdeOperations(scopedDb, projects, runtime, lease),
           });
         }),
       coordinator,

@@ -17,6 +17,7 @@
     "tests/runtime/project-sandbox-offline-worker.ts",
     "tests/runtime/native/playwright.runtime.test.ts",
     "tests/runtime/native/local-app-auth.runtime.test.ts",
+    "tests/runtime/native/network.runtime.test.ts",
     "tests/runtime/source-control-worker.ts",
     "tests/runtime/native/checkpoint-continuity.runtime.test.ts",
     "tests/runtime/native/stale-caller.runtime.test.ts",

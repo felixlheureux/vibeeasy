@@ -1,6 +1,6 @@
 # Task 507 — Run authenticated local apps without a hosted preview origin
 
-**Status:** Queued, 2026-10-14. **Priority:** P0. **Parent:** [505](505-hosted-preview-removal-plan.md). **Predecessor:** 506. **Final development acceptance:** [513](513-preview-removal-development-acceptance.md).
+**Status:** Complete locally, 2026-10-14; coherent hosted rollout remains 513. **Priority:** P0. **Parent:** [505](505-hosted-preview-removal-plan.md). **Predecessor:** 506. **Final development acceptance:** [513](513-preview-removal-development-acceptance.md).
 
 ## Task-size gate
 
@@ -104,11 +104,11 @@ Reconcile the specific active docs listed in Required context in the same implem
 
 ## Acceptance criteria
 
-- [ ] Managed local startup and auth derive no hosted preview origin and work with preview coordinates absent.
-- [ ] Real local signup/login/protected request/logout works with current Working D1.
-- [ ] Foreign/forged origins fail and production remains HTTPS-only without local capability.
-- [ ] Working/Live secrets remain separate and unexposed; changed role inputs cannot reuse stale auth.
-- [ ] Runtime docs and focused/fresh checks match; 510 deletes obsolete auth/bridge source and 513 owns matched hosted publication.
+- [x] Managed local startup and auth derive no hosted preview origin and work with preview coordinates absent.
+- [x] Real local signup/login/protected request/logout works with current Working D1.
+- [x] Foreign/forged origins fail and production remains HTTPS-only without local capability.
+- [x] Working/Live secrets remain separate and unexposed; changed role inputs cannot reuse stale auth.
+- [x] Runtime docs and focused/fresh checks match; 510 deletes obsolete auth/bridge source and 513 owns matched hosted publication.
 
 ## Stop condition / non-goals
 
@@ -117,3 +117,59 @@ Stop when this outcome and its named proof are complete. No feature flag, legacy
 ## Completion report
 
 Use TEMPLATE.md's exact fields: Implemented; Engineering evidence (authoritative path, invariants/atomicity/concurrency, config ownership, applicable rules/proof, shortcuts avoided); Research (actual official source/pin and consequence); Tests (exact selectors/discovered cases/revision/results); Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations from task; Follow-ups intentionally not done. Also report Debug residues: removed / intentionally retained with reason / unresolved with exact safe next action. Update 505's ownership/assertion ledger and the queue only when evidence supports it.
+
+## Implementation record — 2026-10-14
+
+Authoritative path: CloudflareWorkspaceRuntime.workingAuth → existing managed-role auth identity/restart → existing App exact-local origin admission. Reuse LOCAL_APP_ORIGIN from config; advance identity to working-v4 so prior preview-origin roles cannot be reused. No source hydration, coordination, HKDF or production binding behavior changes. Template authoring/artifact changes remain 510.
+
+Research: Better Auth 1.7.7 and drizzle adapter 1.7.6, Vite 6.4.3, Cloudflare Vite plugin 1.57.0 and Sandbox SDK 1.0.0. Official [options](https://www.better-auth.com/docs/reference/options) and [security](https://www.better-auth.com/docs/reference/security) support static baseURL/trustedOrigins and origin/callback admission. Installed cookie getter derives secure cookies from the static URL scheme; installed origin middleware enforces trustedOrigins. [Cloudflare Vite API](https://developers.cloudflare.com/workers/vite-plugin/reference/api/) supports development config.vars projection. Existing exact-local capability supplies these inputs; no upstream mechanism changes or wildcard trust. Native testing must observe pinned forwarding rather than infer proxy behavior from documentation.
+
+Validation plan: focused composition and real App workerd/D1 security first, platform workerd next, then isolated native Chromium with existing immutable App artifact and cached image. Native question: does the actual managed runtime replace a prior-origin role and support real localhost sessions without preview coordinates? Mocks cannot prove process retirement, Vite forwarding or browser cookie acceptance. Target one owned Project/runtime; finally destroy only that compute and remove its verification profile/scripts. Keep all heavy runners sequential, deadlines unchanged, then fresh repository acceptance.
+
+First native candidate passed 1/1 in 115.86s (112.12s test), three owned container creations and zero residue. Final type checks exposed only fixture typing: preview config is still required by generated Worker types until 511, and raw Cloudflare AUTH lacks the application Env's validated-token type. The native fixture now deletes preview properties and uses the established Env bridge from checkpoint-continuity tests. App adversarial headers use explicit string records. Platform and App type checks pass. Final native repeat asks whether entirely absent coordinates behave identically; same cached image/deadlines and exact owned cleanup, no concurrent heavy runner.
+
+First App workerd run: 22 passed/1 failed because multiple callback checks in one case reached the unchanged real signup limiter (429). Isolated parameterized rejection cases retain real rate limiting and account-write assertions; rerun 34/34 passed. Focused runtime/workspace composition 77/77, missing-root platform workerd 1/1 and production upload-binding regression 1/1 passed.
+
+Final native candidate passed 1/1 in 115.40s (111.44s test), three owned creations and zero residue, image sha256:d0635d18655601f5db5b4189a56c8bd76cdc804d762c74a0323cfb0d31500e7a. No image/template bytes changed. Before the fresh full gate: focused and real native invariants are green; the remaining question is repository-wide contract/type/lint/build regressions on this final candidate. No cheaper focused suite certifies all affected consumers. Run `corepack pnpm check` alone after fixture teardown; it owns temporary runner resources. CI is workflow_dispatch-only in .github/workflows/ci.yml; no push-triggered or hosted evidence is claimed.
+
+First fresh gate: 29/30 tasks passed, then bundled-template parity rejected the changed App test file. The immutable App includes tests; changing its assertions was authoring/artifact drift even though runtime source bytes were unchanged. Preserve that invariant: restore the original template test bytes, move all 13 new managed-local checks into Platform-owned tests/app-auth/local-origin.runtime.test.ts, with a separate real App workerd/D1 fixture using the same cloudflareTest pattern. Platform test:worker runs it after the existing suite; affected typecheck includes it. No assertion or parity check is weakened and no artifact regenerated ahead of 510. Focused registry parity + moved real-workerd proof must pass before another fresh gate.
+
+Moved fixture: 13/13 actual workerd/D1 cases pass; registry parity 7/7 passes; App template test file has no diff. Migration initially found a stale test-local variable (zero discovered, not counted as a pass), corrected before proof. Type boundary diagnosis: importing unchanged App into Platform's noUncheckedIndexedAccess project surfaced an existing App-source compiler mismatch; this is not a runtime defect or authority to modify the artifact. A dedicated project extends the existing App tsconfig and resolves its pinned Worker type library explicitly, with the repository's allowed TypeScript source-extension convention. Its typecheck and tooling typecheck pass. Architecture, docs and lint pass (existing lint warnings retained). No source safety or artifact assertion was removed.
+
+Second fresh gate rationale: the first gate identified an actual artifact parity boundary; the final candidate now preserves template bytes and integrates the external fixture into ordinary Platform test:worker/typecheck. Focused parity, 13 real local-auth assertions and compiler owners are green. Run the same unmodified full gate alone to certify all callers after this coherent correction; no native rerun is required because native test/product bytes have not changed since the final 1/1 native proof.
+
+Second fresh gate: 30/31 tasks passed, then root test-lanes ownership correctly rejected a new fixture missing from its enumerated config owners (362 other root tests passed). All 694 Platform unit, 538 PostgreSQL integration, 97 ordinary worker and 13 managed-App worker tests passed; no runtime defect. Add the actual app-auth config to the existing exhaustive one-owner and no-PostgreSQL-global-setup assertions, without changing discovery or coverage. Focused lane inventory/type checks before final acceptance. This is new failure evidence, not an unexplained broad repeat.
+
+Focused lane ownership 7/7 and tooling typecheck pass with the actual fixture config included. Third full-gate rationale: exhaustive fixture discovery is now integrated and independently green; run the required fresh gate on the clean final candidate. No speculative runtime correction, timeout/worker-cap increase, test removal or provider replay was made.
+
+## Completion report — 2026-10-14
+
+**Implemented:** Managed Accounts-enabled development uses the config-owned exact LOCAL_APP_ORIGIN without preview coordinates. Working identity advances to working-v4; the managed role retires old inputs before readiness and reuses matching inputs. Added 13 Platform-owned real App workerd/D1 cases and migrated the existing native local-auth proof from preview proxying to actual local managed-runtime startup. No template authoring/artifact bytes changed.
+
+**Engineering evidence:** Authoritative workingAuth → existing managed role lifecycle → unchanged App applicationAuthOrigin/Better Auth path. Existing Project coordination owns mutation/retirement; no new transaction, lease, replay or source authority. Root/HKDF Working/Live separation is unchanged; unit assertions compare both derived targets and opaque identity changes, checkpoint resume retains exact inputs, and missing root fails before Sandbox contact. Default ensure remains no-start. LOCAL_APP_ORIGIN remains the single config owner. Production upload metadata still contains exactly session secret plus Live origin; actual App production origin/cookie/ownership checks remain green. No wildcard origin, broad environment import, caller override, compatibility path or test/parity weakening.
+
+**Research:** Exact pins and official Better Auth/Cloudflare Vite sources are recorded above. Static baseURL/trustedOrigins and cookie scheme behavior match installed source. Final native proof observes the actual pinned Vite/workerd/Chromium forwarding and cookie behavior. No external API or provider mechanism was changed.
+
+**Tests:** Candidate based on HEAD 6d405136 plus the preserved working diff; Node 24.19.0 / pnpm 12.5.1. Commands from root:
+
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.config.ts src/sandbox/runtime.test.ts src/sandbox/workspace.test.ts`: 77/77.
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.config.ts src/deployments/account-verifier-bindings.test.ts`: 1/1.
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.config.ts src/projects/templates/registry.test.ts`: 7/7, original template test bytes restored.
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.app-auth.config.ts`: 13/13 real managed-local signup/session/protected-data/logout/login and isolated adversarial inputs; included in ordinary test:worker.
+- `corepack pnpm --filter vibeeasy-app exec vitest run --project worker tests/worker/local-auth.runtime.test.ts tests/worker/auth.runtime.test.ts`: initial extended fixture 34/34 after rate-limit isolation; assertions moved externally and original template tests preserved. Fresh gate reruns original App suite plus the 13 external cases.
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.runtime.config.ts tests/runtime/working-app-auth.runtime.test.ts`: 1/1, missing root.
+- `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.sandbox-native.config.ts tests/runtime/native/local-app-auth.runtime.test.ts`: final 1/1, 115.40s suite/111.44s test, real prior-origin retirement/local-role reuse, browser auth/cookies/CSRF/protected rows and clean source; 3 owned creations, zero residue. Initial candidate also passed 1/1 with zero residue.
+- `corepack pnpm exec vitest run --config vitest.root.config.ts tests/test-lanes.test.ts`: 7/7; exhaustive discovery includes the real fixture exactly once. Affected runtime/App/tooling/fixture type checks pass.
+- Fresh `corepack pnpm check`: **32/32 successful, zero cache, 3m48.138s**; includes 694 Platform unit, 538 PostgreSQL integration, 97 Platform worker, 13 external App auth and 363 root tests, plus all other required package/build/static checks. Architecture/docs/lint and diff checks pass. Heavy native/full gates were sequential.
+
+**Failure/recovery evidence:** First auth batch hit the real signup limiter; per-case database isolation fixes test framing without changing rate policy. First full gate preserved immutable artifact parity by rejecting edited template tests; all new cases moved to their external owner. Second full gate caught the missing exhaustive lane owner, now registered and focused-proven. Fixture typing errors and a stale migrated local variable were diagnosed at their owning boundary; no zero-test run counted as success. Final native and fresh full acceptance are green without changed clocks, retries or worker caps.
+
+**Provider/cloud/AX evidence:** Real local Docker image/workerd/D1/Chromium only, exact cached image digest recorded above. No cloud deployment, external auth session, hosted cookie/preview claim or provider resource mutation. CI is manual-only; no push-triggered execution claimed.
+
+**Docs impact:** configuration owns fixed origin/version; application standard and architecture describe managed-local auth and unchanged Live separation; testing documents external immutable-artifact-safe fixture ownership.
+
+**Deviations from task:** New workerd assertions live in Platform's tests/app-auth instead of changing immutable template test bytes. Its separate runner/TypeScript project reuses the existing cloudflareTest pattern and App compiler settings; ordinary worker/type gates execute both owners.
+
+**Follow-ups intentionally not done:** 510 removes obsolete preview-proxy/bridge authoring code and publishes matching artifacts. 511 removes preview config/control secret independently of App auth root. 513 owns coherent hosted publication, and 434 retains its image-consumption obligation.
+
+**Debug residues:** Removed all exact task507 scratch logs after retaining bounded failure/result evidence here. Both native runs settled only owned resources and verified zero residue. No temporary probes, screenshots, bypasses, widened clocks or debug config remain. New fixture/config/compiler files are intentional permanent regression owners. Concurrent 506/452 work remains preserved. No unresolved task507 residue.

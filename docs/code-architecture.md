@@ -423,29 +423,19 @@ observability package or alternate product error owner is introduced.
 
 Project mutation serialization uses `ProjectCoordinator` and Project identity. The private invocation context captures its exact token and cancellation signal. Native receivers admit effects durably at that coordinator before accessing compute; tracked continuations and durable checkpoint effects block replacement until settled. Revocation forbids new admission, while settlement can report already-committed work under the original token. Empty queues retain the monotonic epoch. Recovery destruction uses a separately persisted identity and cannot target a newer owner. Unresolved durable outcomes remain fenced for inspection, rather than being cleared by expiry or physical destruction.
 
-Active-workspace app startup is one aggregate operation through the existing native
-receiver, rather than an outer running check followed by wake-capable helper RPCs.
-Its admission carries one invocation-local physical-generation restriction through
-all nested awaits. `ensureCompute` under that restriction observes only; continuity
-admission, establishment and source restore are refused. Files/shim, descriptor
-pinning, commands, role inspection/start/stop, logs and local readiness all use the
-same native exec owner. Image-owned supervision checks the generation before its
-action; Files/pinning use a read-only generation check followed by execve, preserving
-the native PID and standard pipes without another supervisor child. A missing
-generation cannot be initialized by either guard. Guest records/results,
-public flags and headers cannot supply this restriction. Existing wake-capable
-agent operations retain their admission and preparation path.
+Explicit local app startup uses the ordinary ensure application/runtime path and
+existing source preparation/Project admission. The human-only active-start receiver,
+invocation-local restriction and supervisor active-exec mode are deleted. Generic
+role generation/identity, descriptor-pinned file access, cancellation, tracked
+continuations and source-recovery barriers retain their existing authority.
 
-Human preview startup uses the same pre/post-admission authorization and fresh
-DB scopes, with first-development/dirty marking disabled because the operation
-cannot activate a workspace. AdmittedIdeOperations resolves durable source
-metadata under the lease and delegates exclusively to the active-only runtime
-port. Local readiness plus the existing authenticated external preview observation
-gate navigation; ordinary lease completion still gates the public result.
-Shared contracts own strict startup inputs and the HTTPS navigation result;
-HTTP and the uncached dashboard client parse those schemas. The BFF forwards
-only the cookie and server-owned same-origin framing, strips caller authority
-headers, and reports a lost startup response as workspace outcome unknown.
+The IDE has no human preview-start/navigation method, capability issuer or external
+status observer. REST/MCP reuse required shared source/process results through one
+synchronous projection. Inspection failures propagate without invented cold state.
+Platform dispatch accepts only configured API hosts. Native HTTP is private to
+semantic operations and local readiness, with fixed ports, no upgrades, bounded
+owning-layer consumption and one response-lifetime retirement fence. No generic
+public proxy or replacement tunnel exists. Preview-only transport/quotas are gone.
 
 Every acquired `withProjectLease` invocation attempts one release on completion or failure. The coordinator transaction checks the active token and durable admitted-effects ledger before releasing. Application exceptions, public retry codes, guest results and `rejectSettled` do not establish settlement. Ordinary success waits for release acceptance or one fresh-stub, read-only exact token/epoch completion lookup. The release transaction retains one latest clean-completion receipt in lease state; successor acquisition preserves it, the next clean release replaces it, and absent/legacy/pruned evidence remains uncertain. Unconfirmed completion uses shared inspect-first errors without replay. Only DevelopmentCheckpointService's narrow internal finalization notification distinguishes a known durable save from uncertain cleanup; guest results cannot supply that evidence. Primary errors retain their identity and receive safe private reconciliation context. Expiry, revocation and stale cleanup cannot clear newer ownership or unresolved effects.
 
@@ -646,7 +636,7 @@ ProjectMaintenance owns only Project-keyed durable activity/dirty state and reti
 
 Automatic system checkpointing exists only for eligible idle retirement. The pre-quiescence physical veto returns a private deferred outcome without invoking DevelopmentCheckpointService or covering an epoch. A settled deferred attempt re-arms retirement at a bounded rate; uncertain effects retain their original intent.
 
-Idle retirement uses a narrow binding-only WorkspaceOperations capability and the existing CloudflareWorkspaceComputeControl/ProjectSandbox owner. A checkpoint continuation runs after verified finalization and before controlled-writer restart, under the original admitted lease; clean retirement uses fresh post-admission active Project checks. A veto is durably retained before restarting writers, so lost-response replay cannot retire from a checkpoint that predates resumed background work. ProjectSandbox consults maintenance coverage and synchronously fences before awaiting destruction. Native admissions, preview response consumption, sockets and finite work holds participate in the final physical check. Durable retirement receipts and a persistent unknown-outcome fence prevent destructive replay or new writes into uncertain compute; passive cold inspection permits recovery. No epoch, cutoff, destruction purpose or correlation selector is added to public REST/MCP.
+Idle retirement uses a narrow binding-only WorkspaceOperations capability and the existing CloudflareWorkspaceComputeControl/ProjectSandbox owner. A checkpoint continuation runs after verified finalization and before controlled-writer restart, under the original admitted lease; clean retirement uses fresh post-admission active Project checks. A veto is durably retained before restarting writers, so lost-response replay cannot retire from a checkpoint that predates resumed background work. ProjectSandbox consults maintenance coverage and synchronously fences before awaiting destruction. Native admissions, private HTTP response consumption and finite work holds participate in the final physical check. Durable retirement receipts and a persistent unknown-outcome fence prevent destructive replay or new writes into uncertain compute; passive cold inspection permits recovery. No epoch, cutoff, destruction purpose or correlation selector is added to public REST/MCP.
 
 ## Generated App identity boundary
 

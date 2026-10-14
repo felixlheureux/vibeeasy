@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { diagnosticData, getDiagnosticContext } from "../errors.js";
-import { nativeAdmissions } from "./native-admission.js";
 import { execNative } from "./native-exec.js";
 import { nativeFiles, pinnedSource } from "./native-files.js";
-import { SUPERVISOR } from "./native-io.js";
 import { supervisedJson } from "./native-process.js";
 
 function deferred<T>() {
@@ -54,45 +52,6 @@ const closed = () =>
     },
   });
 
-it("restricts every nested native launch without leaking authority to another invocation", async () => {
-  const active = fixture(Promise.resolve(0));
-  const ordinary = fixture(Promise.resolve(0));
-  const generation = crypto.randomUUID();
-  const assertRunning = vi.fn();
-  await Promise.all([
-    nativeAdmissions.run(
-      {
-        token: crypto.randomUUID(),
-        pending: new Set(),
-        active: { generation, assertRunning },
-      },
-      async () => {
-        await Promise.resolve();
-        await execNative(active.container, ["true"]);
-        assertRunning.mockImplementationOnce(() => {
-          throw Error("stopped");
-        });
-        await expect(execNative(active.container, ["true"])).rejects.toThrow(
-          "stopped",
-        );
-      },
-    ),
-    execNative(ordinary.container, ["true"]),
-  ]);
-  expect(active.exec).toHaveBeenCalledExactlyOnceWith(
-    [
-      "node",
-      SUPERVISOR,
-      "active-exec",
-      JSON.stringify({ generation, argv: ["true"] }),
-    ],
-    expect.anything(),
-  );
-  expect(ordinary.exec).toHaveBeenCalledExactlyOnceWith(
-    ["true"],
-    expect.anything(),
-  );
-});
 afterEach(() => vi.useRealTimers());
 
 describe("native process cancellation lifetime", () => {

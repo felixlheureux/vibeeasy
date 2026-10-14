@@ -6,6 +6,7 @@ import {
   parseProjectId,
 } from "@vibeeasy/contracts";
 import { expect, it } from "vitest";
+import type { Env } from "../../../src/env.js";
 import { deriveGeneratedAppAuthSecret } from "../../../src/projects/generated-app-auth-secret.js";
 import {
   APP_INITIAL_SHA,
@@ -13,6 +14,7 @@ import {
   APP_VERSION_ID,
 } from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
+import { CloudflareWorkspaceRuntime } from "../../../src/sandbox/ide-runtime.js";
 import {
   PLAYWRIGHT_MODULE,
   PROJECT_DIR,
@@ -26,15 +28,23 @@ import { WorkspaceManager } from "../../../src/sandbox/workspace.js";
 import { expectCompletedCommandResult } from "../native-command-result.js";
 import { leasedNativeSandbox } from "./lease-fixture.js";
 
-it("authenticates native Chromium and canonical preview against one exact Working App/D1 without restart", async () => {
+it("replaces a prior-origin role and authenticates native Chromium at the fixed local origin without preview coordinates", async () => {
   const id = newUuidV7();
   const sandbox = await leasedNativeSandbox(id);
   const deadline = new OperationDeadline(180_000);
   const run = `${VERIFICATION_DIR}/${id}`;
-  const preview = "https://app.test";
+  const root = "native-fixture-only-root-secret-at-least-32-bytes";
   try {
-    const manager = new WorkspaceManager();
-    let ready: Awaited<ReturnType<WorkspaceManager["ensure"]>>;
+    // Preview coordinates remain required by the current Worker config until
+    // Task 511 removes them. Omit them here to prove runtime independence.
+    const localEnv = { ...env, VIBEEASY_APP_AUTH_ROOT_SECRET: root };
+    Reflect.deleteProperty(localEnv, "PREVIEW_BASE_HOST");
+    Reflect.deleteProperty(localEnv, "PREVIEW_HOST_PREFIX");
+    const runtime = new CloudflareWorkspaceRuntime(
+      localEnv as Env,
+      () => sandbox,
+    );
+    let ready: Awaited<ReturnType<CloudflareWorkspaceRuntime["ensure"]>>;
     try {
       const source = {
         branch: "vibeeasy/dev",
@@ -48,30 +58,24 @@ it("authenticates native Chromium and canonical preview against one exact Workin
         },
       };
       const auth = {
-        origin: preview,
+        origin: "https://prior-preview.test",
         secret: await deriveGeneratedAppAuthSecret(
-          "native-fixture-only-root-secret-at-least-32-bytes",
+          root,
           parseProjectId(formatProjectId(id)),
           "working",
         ),
         identity: "a".repeat(64),
       };
-      const prepared = await manager.ensure(sandbox, source, { deadline });
+      const prepared = await runtime.ensure(id, source);
       expect(prepared.dev_process_id).toBeNull();
-      const generation = await sandbox.inspectGeneration(deadline.deadlineMs);
-      if (!generation) throw Error("Missing generation");
-      ready = await sandbox.startActiveDevelopmentProcess(
-        generation,
-        source,
-        deadline.deadlineMs,
+      const prior = await new WorkspaceManager().ensure(sandbox, source, {
+        deadline,
+        startDevelopmentProcess: true,
         auth,
-      );
-      const reused = await sandbox.startActiveDevelopmentProcess(
-        generation,
-        source,
-        deadline.deadlineMs,
-        auth,
-      );
+      });
+      ready = await runtime.ensure(id, source, true);
+      expect(ready.dev_process_id).not.toBe(prior.dev_process_id);
+      const reused = await runtime.ensure(id, source, true);
       expect(reused.dev_process_id).toBe(ready.dev_process_id);
     } catch (error) {
       if (error instanceof Error) {
@@ -121,7 +125,27 @@ try {
   await page.getByText('Native same Working data', { exact: true }).waitFor();
   await page.reload();
   await page.getByText('Native same Working data', { exact: true }).waitFor();
-  console.log('native signup/login/session/protected Notes; host-only local cookie accepted');
+  for (const headers of [
+    { Origin: 'https://foreign.test' },
+    { Host: 'foreign.test' },
+    { Forwarded: 'host=foreign.test;proto=https' },
+    { 'x-forwarded-host': 'foreign.test' },
+    { 'x-forwarded-proto': 'https' },
+  ]) {
+    const rejected = await page.request.get(origin + '/api/auth/get-session', { headers });
+    assert.equal(rejected.status(), 403);
+    assert.equal(rejected.headers()['set-cookie'], undefined);
+  }
+  const callback = await page.request.post(origin + '/api/auth/sign-in/email', {
+    headers: { Origin: origin },
+    data: { email: 'native@app.test', password: 'native-password-123', callbackURL: 'https://foreign.test' },
+  });
+  assert.equal(callback.status(), 403);
+  assert.equal(callback.headers()['set-cookie'], undefined);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByLabel('Email', { exact: true }).waitFor();
+  assert.equal((await page.request.get(origin + '/api/notes')).status(), 401);
+  console.log('native signup/login/session/protected Notes; fixed local cookie and origin rejection accepted');
 } finally {
   await context.close();
   fs.rmSync(run + '/profile', { recursive: true, force: true });
@@ -141,37 +165,6 @@ try {
     expect(result.stdout).toContain(
       "native signup/login/session/protected Notes",
     );
-    const proxyHeaders = {
-      "x-forwarded-host": "app.test",
-      "x-forwarded-proto": "https",
-      Origin: preview,
-      "Content-Type": "application/json",
-    };
-    const login = await sandbox.fetch(
-      new Request("http://localhost:5173/api/auth/sign-in/email", {
-        method: "POST",
-        headers: proxyHeaders,
-        body: JSON.stringify({
-          email: "native@app.test",
-          password: "native-password-123",
-        }),
-      }),
-    );
-    expect(login.status).toBe(200);
-    const cookieHeader = login.headers.get("Set-Cookie") ?? "";
-    expect(cookieHeader).toMatch(/^__Secure-vibeeasy-app.session_token=/);
-    expect(cookieHeader).toContain("Secure");
-    expect(cookieHeader).toContain("HttpOnly");
-    expect(cookieHeader).not.toMatch(/Domain=/i);
-    const notes = await sandbox.fetch(
-      new Request("http://localhost:5173/api/notes", {
-        headers: { ...proxyHeaders, Cookie: cookieHeader.split(";")[0] ?? "" },
-      }),
-    );
-    expect(notes.status).toBe(200);
-    expect(await notes.json()).toMatchObject({
-      notes: [{ text: "Native same Working data" }],
-    });
     expect((await sandbox.inspectRole("dev"))?.id).toBe(roleBefore?.id);
     const cleanup = await runCommand(
       sandbox,

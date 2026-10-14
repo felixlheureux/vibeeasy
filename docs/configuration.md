@@ -28,9 +28,9 @@ The dashboard's developer profile is separate from deployment environment select
 
 `DASHBOARD_URL` is the single human origin (`dash.vibeeasy.dev`) in deployed environments. Dashboard Wrangler generation projects it and the selected Platform URL as server-side Worker variables. The current deployment selects development upstreams; later cutover selects production upstreams without changing `DASHBOARD_URL`.
 
-`DASHBOARD_URL` is projected to the dashboard and Platform Workers (Platform owns preview framing and the development bridge target); `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
+`DASHBOARD_URL` is projected to the dashboard and Platform Workers (Platform still projects the template bridge target until Task 510); `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
 
-The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. Dashboard routing uses same-origin `/api/` and Worker bindings. Vite projects only the public, copy-only assistant connection URL from `getDerivedCoordinates(getEnvironmentConfig(...))` for the selected local/cloud/deploy profile through `lib/env.ts`. This URL is not a browser fetch target or credential; no secret-bearing `VITE_*` input is added. Cloud and deployed dashboard builds use development coordinates, matching the enforced Worker deployment selection. Vite also projects the public preview base host and prefix from that same environment through `lib/env.ts`; these validate on-demand preview navigation and are neither credentials nor browser fetch destinations.
+The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. Dashboard routing uses same-origin `/api/` and Worker bindings. Vite projects only the public, copy-only assistant connection URL from `getDerivedCoordinates(getEnvironmentConfig(...))` for the selected local/cloud/deploy profile through `lib/env.ts`. This URL is not a browser fetch target or credential; no secret-bearing `VITE_*` input is added. Cloud and deployed dashboard builds use development coordinates, matching the enforced Worker deployment selection. The browser no longer receives preview navigation coordinates; remaining Worker/infrastructure projections retire in Task 511.
 
 `dashboardQueryPolicy.activeReleaseRefreshMs` owns the five-second visible-tab
 deployment refresh interval. Only observed unstable releases enable it;
@@ -181,7 +181,12 @@ Do **not** create an environment variable merely because a value is named. Confi
 
 ## Canonical configuration model
 
-The development/test Project preview hostname is derived from committed environment coordinates: `previewDomain = preview.vibeeasy.dev` projects as `PREVIEW_BASE_HOST`, and `previewHostPrefix = prj-` projects as `PREVIEW_HOST_PREFIX`. The projection inventory lists both Platform and preview-ingress destinations for these coordinates. The fixed label prefix is a correctness/security invariant, not an ambient operator override. `packages/contracts` owns the canonical builder/parser. Local/production keep their supported `project-` grammar. Sandbox 1.0 forwards to `getTcpPort` directly; no provider-generated URL or Sandbox hostname coordinate is required. Issuance requires the Project host and has no shared-host fallback. Legacy v1 tokens and cookies do not authorize navigation; the current v2 signature/purpose/expiry/Project binding and host-only cookie bootstrap remain unchanged.
+Hosted preview host contracts and routing are removed locally. The remaining
+previewDomain/previewHostPrefix deployment projections are temporary infrastructure
+state owned by Task 511, with coherent development retirement in Task 513. They do
+not select a Project or authorize any Platform/native application request. Local
+auth uses the fixed LOCAL_APP_ORIGIN; production URLs keep their separate
+appsDomain/contracts owner.
 
 After Task 118, `@vibeeasy/config` owns these categories:
 
@@ -261,7 +266,6 @@ Typical examples:
 workspace command/install/Git/dev-server timeouts
 operation deadline/headroom
 coordinator lease/heartbeat/waiter timing
-preview token TTL
 snapshot export/import/transfer timing
 ```
 
@@ -357,7 +361,7 @@ and are removed. Retired `VIBEEASY_QUOTA_BROWSER_*` and
 
 The Project coordinator retains one latest clean-completion token/epoch receipt as internal correctness state, atomically with release. The next clean release replaces it; acquisition and eviction retain it. This is a fixed bounded evidence policy, not a tunable request-history quota or TTL. Missing/superseded evidence never proves success. Completion reconciliation makes one release attempt and at most one read; coordinator clocks and product quotas are unchanged.
 
-`RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, retry interval, and the distinct admission-wait budget for workspace clients using the ProjectCoordinator. `RuntimeConfig.preview` owns signed preview-token lifetime. These are sibling groups with explicit units. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection. Admission consumes one fixed `admissionWaitMs` deadline (60 seconds by default), including epoch lookup, polling and recycle waits. It must exceed `retryAfterMs` and is independent of the active lease, native operation, checkpoint and test clocks. The epoch lookup returns the coordinator clock; the client translates only its remaining local budget onto that clock once. Durable admission validation, waiter expiry and cancellation tombstones use the coordinator deadline; the original local deadline and timer still bound lookup and polling. Cross-isolate wall clocks need not agree. Polling never extends either deadline. Cancellation confirmation uses at most one retry interval; a missing confirmation stops the caller without replay, with waiter expiry and the original admission deadline as durable fallback. Cancellation tombstones expire at that deadline; delayed acquisitions must carry the same deadline and cannot revive the ticket after pruning. Platform enables `enable_request_signal` without changing its compatibility date. HTTP/MCP composition passes the request signal and a narrow `waitUntil` cleanup capability; only the bounded cancellation cleanup is retained on disconnect.
+`RuntimeConfig.workspace` owns command, Git clone/operation, dependency install, and dev-server readiness timing. `RuntimeConfig.operations` owns the overall operation deadline and minimum headroom. `RuntimeConfig.coordinator` owns lease duration, heartbeat extension and client interval, waiter lifetime, retry interval, and the distinct admission-wait budget for workspace clients using the ProjectCoordinator. Preview token timing is removed with hosted ingress. These are sibling groups with explicit units. The coordinator schema requires at least two heartbeat intervals within the lease and extension durations, and rejects retry intervals that reach waiter expiry. These committed defaults have no new environment-variable projection. Admission consumes one fixed `admissionWaitMs` deadline (60 seconds by default), including epoch lookup, polling and recycle waits. It must exceed `retryAfterMs` and is independent of the active lease, native operation, checkpoint and test clocks. The epoch lookup returns the coordinator clock; the client translates only its remaining local budget onto that clock once. Durable admission validation, waiter expiry and cancellation tombstones use the coordinator deadline; the original local deadline and timer still bound lookup and polling. Cross-isolate wall clocks need not agree. Polling never extends either deadline. Cancellation confirmation uses at most one retry interval; a missing confirmation stops the caller without replay, with waiter expiry and the original admission deadline as durable fallback. Cancellation tombstones expire at that deadline; delayed acquisitions must carry the same deadline and cannot revive the ticket after pruning. Platform enables `enable_request_signal` without changing its compatibility date. HTTP/MCP composition passes the request signal and a narrow `waitUntil` cleanup capability; only the bounded cancellation cleanup is retained on disconnect.
 
 Platform's committed Wrangler config explicitly enables `durable_object_io_tasks_prevent_eviction` at compatibility date `2026-09-21`. Pending DO RPC/fetch, Service Binding calls, container monitors, `waitUntil` promises and timers can protect post-disconnect DO lifetime for up to 15 minutes per operation. This provider safety net does not establish settlement, exactly-once delivery or durable execution; ProjectCoordinator effects and recycle/reconciliation remain authoritative. Local Platform Wrangler/Miniflare/workerd tooling must support the October 1 behavior independently of the pinned Worker compatibility date.
 
@@ -457,9 +461,16 @@ Native execution uses one provider-local environment owner for PATH/HOME, Git's 
 
 Managed dev/semantic roles retain bounded rolling tails, split equally between stdout and stderr within the existing output policy. Runtime records and pin handshakes have small fixed internal wire caps; these are protocol validation details, not product quotas. File reads use an explicit owning byte cap before accumulation. Source uses the public file cap; internal snapshot consumers must supply their separate snapshot policy when integrated.
 
-Native networking uses the canonical development and semantic ports owned by `sandbox/native-io.ts`. Public preview cannot override them. Preview HTTP/handshake admission uses `RuntimeConfig.operations.defaultOperationTimeoutMs` and clears its timer when headers return, so an established socket does not inherit a handshake timer. Private semantic JSON consumption uses the resolved semantic readiness budget and cancels a stalled stream. Application preview requests have no automatic transport retry.
+Private native HTTP uses only the canonical development/semantic ports owned by
+sandbox/native-io.ts for local readiness and semantic operations. No visitor port
+selector, preview HTTP/WebSocket proxy or token lifetime remains. Header waits reuse
+the existing operation deadline; owning semantic JSON consumption remains bounded
+by its existing readiness/byte budgets. Shared native response/request fences
+remain until body completion/cancellation/failure and prevent premature retirement.
+No new timeout, retry, connection knob or public transport is introduced.
 
-`QuotaPolicy.workspace.maxPreviewConnections` and `maxPreviewFrameBytes` own the preview bridge allocations: defaults are 32 concurrent upgrade attempts/connections per Project DO and 1 MiB per frame. These cap transport resources while supporting multiple development tabs and ordinary HMR updates; no new environment override or preview-token policy was added. Admission releases on rejected upgrade, acceptance failure, close, send failure and error. There is no application-owned frame queue, global keepalive or reconnect loop. A browser reconnects through the normal signed route after a DO replacement.
+Preview connection/frame allocations and their configuration fields are removed.
+Native operation, source, output, semantic and finite-work limits are unchanged.
 
 The native workspace integration uses internal version-2 prepared/runtime compatibility markers; this is filesystem provenance, not a configurable public knob or PostgreSQL schema version. No control-plane database migration/reset is required by this SDK migration. `workspace.compute_destroy` telemetry accepts owned test reset, cleanup, operator retirement or checkpoint-covered idle retirement with validated operation correlation; direct lease-recovery destruction is refused. It records no provider payloads or source. Task 193 owns deployed namespace/container retirement and exact resource inventory.
 
@@ -494,9 +505,9 @@ Changing the root changes every derived secret and invalidates App sessions;
 beta has no rotation protocol.
 
 For Accounts-enabled Projects, the IDE runtime requires the root before managed
-dev launch and derives only the Working key. `VIBEEASY_APP_ORIGIN` uses
-`PREVIEW_BASE_HOST`/`PREVIEW_HOST_PREFIX` through the existing canonical host
-contract. No caller origin override exists.
+dev launch and derives only the Working key. `VIBEEASY_APP_ORIGIN` is the existing fixed
+`LOCAL_APP_ORIGIN` (`http://127.0.0.1:5173`), independent of preview coordinates.
+No caller origin override exists.
 The managed dev process receives both values without broad process-environment
 import. Auth source declares `BETTER_AUTH_SECRET` in Wrangler `secrets.required`
 and projects `VIBEEASY_APP_ORIGIN` through Vite Cloudflare `config.vars`.
@@ -606,25 +617,22 @@ Light/Dark/System are presentation choices, not RuntimeConfig or environment kno
 CSS owns browser color-scheme and no private Query/auth state is persisted.
 
 
-## Workspace preview observation
+## Workspace status observation
 
-Platform enables `global_fetch_strictly_public` so its single readiness HEAD request traverses public preview ingress even within the same Cloudflare zone, rather than bypassing Worker routes to the zone origin. The target derives only from the existing signed PreviewUrlIssuer capability; redirects remain manual and credentials never follow them. The probe reuses `RuntimeConfig.operations.defaultOperationTimeoutMs`, the existing preview HTTP admission deadline, and clears its timer on settlement. No timeout increase, retry interval, new environment variable or independent timeout default is introduced. The fixed internal observation/result headers are preview trust-boundary metadata, not runtime knobs; generated application headers cannot override the classification.
+Status uses passive native source/process inspection only. It has no external HEAD
+probe, signed capability or independent timer/configuration value. The existing
+command/operation budgets retain their owning layers. Preview observation markers, issuer, verifier and transport are deleted; no status
+producer issues credentials or performs application HTTP.
 
 
-Working-app embedding projects `EnvironmentConfig.dashboardUrl` into Platform as
-`DASHBOARD_URL`, and `previewDomain` into the dashboard Worker as
-`PREVIEW_BASE_HOST`. Preview HTML uses the exact dashboard origin for
-frame-ancestors; dashboard frame-src uses only the dedicated preview namespace.
-The iframe sandbox/referrer/permission restrictions are fixed security invariants,
-not operator toggles. Cloud-backed local dashboard development can inspect remote
-state, but the deployed preview's canonical dashboard-only framing policy does
-not grant localhost embedding permission.
-
+Hosted embedding/response security code and its cookie/header transport are removed.
+Dashboard frame policy/deployment coordinate cleanup belongs to Task 511. No
+replacement iframe, origin allowance or local tunnel is introduced.
 
 ## Working development bridge configuration
 
-`DASHBOARD_URL` also supplies the preview frame-ancestor and development bridge
-target. Workspace provider composition passes its exact origin to both initial
+`DASHBOARD_URL` still supplies the existing generated-application development bridge
+target until Task 510 removes that template contract. Workspace provider composition passes its exact origin to both initial
 and checkpoint-resumed dev roles as `VIBEEASY_DASHBOARD_ORIGIN`; this is generated
 non-secret application process configuration, not an operator env override or
 control-plane credential. The starter serve-only plugin fails on non-origin
@@ -641,7 +649,7 @@ or database quota. MCP retains its shared selector-only input schema.
 
 ## Retired App account provisioning inputs
 
-New Working roles hash version `working-v3`, exact origin and the Working session
+New Working roles hash version `working-v4`, exact origin and the Working session
 secret, without persisting secret bytes. Obsolete roles retire through normal
 readiness fencing. Live uploads contain no `VIBEEASY_INTERNAL_ACCOUNTS` binding.
 Build compute and artifacts receive no runtime auth inputs; Accounts-disabled
@@ -748,8 +756,11 @@ this increase covers the added operation without expanding existing descriptions
 standalone browser-safe module; registry tests verify source parity. Vite serve
 projects the fixed `VIBEEASY_APP_LOCAL_ORIGIN` binding without reading an environment
 override. Its presence enables exact local admission; invalid values fail
-configuration. Auth/session factories validate the effective request origin and
-existing canonical preview proxy shape before giving Better Auth a static baseURL.
+configuration. Managed startup supplies this same fixed local canonical origin;
+prior preview-origin roles retire through the versioned auth identity. Auth/session
+factories validate the effective request origin before giving Better Auth a static
+baseURL. The current immutable App artifact still contains the old preview-proxy
+admission branch; Task 510 removes it with matching artifact publication.
 Each request trusts only its selected origin for callbacks and CSRF. Production
 builds/publication do not receive this capability and retain HTTPS-only single-origin
 auth. These are security constants, not RuntimeConfig or EnvironmentConfig knobs.

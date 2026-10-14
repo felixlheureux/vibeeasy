@@ -131,28 +131,21 @@ production preserved through running/failed next releases at desktop/mobile
 widths. Overview additionally proves URL-owned Working/Live selection through
 reload/back/forward, unpublished state without a share link, exact confirmed Live
 URL copying, and current Live preserved through running/failed updates. The
-Working embedding fixture observes an active workspace without a dev server,
-Available + Start preview, and zero startup requests before an explicit click.
-It proves pending duplicate suppression, one capability, retained healthy frames,
-authoritative first-load rejection of a real 503 navigation, deliberate subsequent
-retry, and desktop/mobile light/dark private canvas presentation. Reload and the
-old-bookmark alias require a new click. These controlled HTTP transitions prove
-browser scheduling/presentation and embedding security, not provider convergence.
-Focused jsdom observers prove inactive/missing/unknown eligibility does not poll,
-hidden-tab gating during first-load readiness, stable/error stop and consumed-signal
-teardown. Component failures prove unknown startup outcomes inspect without replay,
-late account/Project/route/stop results are discarded and healthy frames survive
-transient observation failures.
+workspace summary fixtures prove active/cold/stopped/unknown observation, manual
+and focus reads without mutations or frames, setup/history focus and scoped
+late-response cancellation. Existing deployment presenters retain no-release,
+confirmed current and failed/pending update assertions.
 
 `corepack pnpm --filter @vibeeasy/control-panel build` followed by
-`corepack pnpm --filter @vibeeasy/control-panel test:working-app-ui` runs the existing
-embedding fixture against compiled dashboard assets and their real CSP, on the
-owned local dashboard port (fail on collision). It uses synthetic HTTP identity,
-Project and readiness fixtures, with no Auth/PostgreSQL/provider claim. Add `--hmr`
-to run the existing owned native development-image Vite/Chromium HMR fixture;
-its exact container, checkout and browser resources are closed by the harness.
-This is explicit browser validation, not an extra provider-dependent ordinary
-check lane.434 owns matching development human startup/auth/no-wake/HMR acceptance.
+`corepack pnpm --filter @vibeeasy/control-panel test:workspace-ui` runs the compiled
+workspace/Live presentation under actual dashboard CSP on the strict owned local
+port. Synthetic HTTP identities/Projects prove desktop/mobile light/dark, keyboard
+refresh, error recovery, confirmed Live preservation and zero mutations/iframes.
+It owns and closes its Vite server and Chromium. This is presentation proof;
+513 owns retained backend/provider and coherent removal acceptance. The removed
+viewer command has no compatibility alias. Mixed backend/native fixtures retain
+their independent source/auth/D1 assertions until their 512 migration.
+
 Workspace presentation proof additionally covers 320px and zoom-equivalent
 640px reflow, long Unicode Project identity, active-section cues, headings/landmarks,
 route focus and keyboard table access. Deployment history retains three desktop
@@ -809,11 +802,11 @@ requests SYS_ADMIN, FUSE and apparmor:unconfined for its native container suppor
 these are existing harness settings, not Chromium launch workarounds. This local
 proof cannot certify hosted microVM privileges/isolation.
 
-The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, authenticated preview/HMR and source-preserving lease recovery proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
+The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, private semantic/local health, local browser and source-preserving lease recovery proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
-Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Active preview sockets/requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires verified source and any configured D1 snapshot and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
+Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Private native response requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires verified source and any configured D1 snapshot and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
 
 Deployment orchestration adds a migration that requires checkpoint-backed deployments
 and removes the unused deployment SHA column. A retained source-only legacy row causes
@@ -958,49 +951,48 @@ proof remains an acceptance obligation. First-failure evidence is retained in
 `/private/tmp/vibeeasy-task97-check.log` for this development session.
 
 
-## Layered workspace readiness proof
+## Workspace source/process observation proof
 
-Contracts preserve legacy consumers and reject contradictory preview and startup-eligibility status/reason pairs. Native Basic source preparation without dependency installation or a dev role proves active-source eligibility, including DO reactivation, recovery/continuity fencing and cold compute; focused runtime mapper cases reject stale-generation markers; observation preserves the durable source/activity hold records. REST authorization and unchanged PostgreSQL activity are proven with the real database, while modern/legacy MCP decoding and content summaries retain the additive eligibility field. The dashboard uses explicit startup eligibility for Available + Start preview; only the human click invokes active-only startup. Actual process/HTTP evidence still gates first iframe load. Real PostgreSQL IDE/REST tests prove authorization before observation, unchanged activity, cold/stopped no-probe behavior and ready runtime preserved across safe preview results. Focused adapter tests use the actual preview handler to prove signed authentication, credential stripping and overwritten customer classification; native lifecycle tests prove no compute startup or durable activity marking. Transport deadlines use fake time and one request, without retries or body collection. Native verification keeps its independent local-origin path; external preview availability does not gate exec. AX checks model-visible runtime/preview distinctions and exact checkpoint-to-release follow-up.
+Shared contract tests require source/process fields and exclude preview metadata.
+Actual REST/MCP/BFF tests exercise deleted paths and no external observation. The
+registered API returns normal not-found for stale preview calls with anonymous,
+cookie, bearer, mixed and foreign-origin framing before auth/runtime access. The
+PostgreSQL `ide-state.integration.test.ts` owner retains membership/archive checks,
+unchanged activity, cold/stopped/active-no-process truth, native failure identity,
+incomplete-generation rejection and explicit local ensure admission. MCP modern/
+legacy transports and content-only guidance use local source/process evidence and
+confirmed Live links. BFF reads forward only the session cookie.
 
-After matching development publication, run `corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts`. This owned OAuth/MCP fixture proves cold status, reachable preview, a fixture application's controlled HEAD rejection while its dev process stays running, independent local verification, and restored reachability after removing the fixture flag. It creates no checkpoint/production release and uses the existing verified resource cleanup. Local tests do not establish external routing reachability; failed or unconfigured cloud evidence is not a pass.
+Preview-only issuance/readiness tests retire with the deleted feature. The cloud
+preview fixture remains test-owned until Task 512 migrates its mixed source/auth/
+recovery assertions; its private wire expectation is not a public schema or a
+supported client path. No such fixture or local test establishes hosted removal.
+Task 513 owns the matched coherent rollout; 434 retains named-host image proof.
 
-The dashboard preview cloud fixture first proves cold preview is disabled, then prepares development through the real MCP workspace.ensure operation and refreshes status. The human explicitly clicks Start preview to invoke preview-start; browser-origin ensure requests are forbidden. The retained navigation-only fixture separately exercises warm preview-url and cannot start a workspace. Matching hosted proof of the new click flow belongs to Task 434; fixture migration alone is not a hosted pass. The release cloud fixture checks the canonical Live URL, HTML/assets/API and stable URL across successive releases with persistent production D1 data. These suites retain receipt-owned cleanup and run only through explicit cloud commands.
+## Native private/local transport proof
 
+The actual Platform router rejects old Project/foreign/production hosts and
+bootstrap/cookie/upgrade attempts without reaching Auth, a Project namespace,
+compute or another serving route. Preview-only verifier/forwarding/embedding/
+WebSocket tests retire with the feature. Private native response completion,
+cancellation, error and retirement fences remain in native-http-response and
+ProjectSandbox tests. Private semantic HTTP retains fixed-port request/body/query
+behavior and refuses upgrades. Actual managed local readiness, role generation,
+source/Git/SQLite preservation, lease-recovery fencing, cancellation and finite
+Playwright/image proofs run against a freshly built native image.
 
-Task 261's local dashboard journey adds owned HTTP fixtures for the iframe security
-boundary: real Chromium loads the viewer, enforces parent isolation and blocked
-top navigation, permits forms, and rejects attacker framing using the actual
-preview header transformer. These fixtures do not prove provider bootstrap or
-HMR. `tests/cloud/control-panel-preview.cloud.test.ts` owns actual signed bootstrap,
-host-only HttpOnly cookie isolation, clean preview path, embedded starter interaction
-and exact-source HMR without iframe reload. It also proves default App v1 selection,
-complete retained bytes/clean initial Git/no remotes, generated `pnpm check`, Notes
-UI/API/development D1, and explicit checkpoint-to-Live Notes with production D1
-kept separate. It reuses release fixture ownership/cleanup. Run it against the canonical deployed
-dashboard after matching Platform/dashboard publication; localhost hybrid origins
-are deliberately outside deployed preview frame-ancestors. The App acceptance explicitly checkpoints and releases the owned Project; its
-production resources are removed only after terminal execution and verified ownership.
+Use the existing optional image-base argument through native test composition to
+select an owned build when shared :local tag contention matters. Default runners
+retain their documented image prerequisite and behavior; no environment override
+or production runtime flag is introduced. Record the exact image, selectors,
+passed/skipped cases and fixture cleanup. A task-only composition and image tag
+must be removed after proof; never prune unrelated Docker resources.
 
-## Working development HMR bridge proof
-
-Dashboard component tests reject forged windows/origins, old frame messages,
-extra/customer fields and unknown versions, while preserving iframe identity
-and API counts across valid states. The explicit local command
-`DATABASE_URL=postgres://postgres:postgres@localhost:5432/vibeeasy-postgres corepack pnpm test:dashboard:local --working-app-hmr`
-runs with the local dashboard/Auth/Platform launcher and prebuilt
-`vibeeasy-project-sandbox-native:local` image. Its receipt-owned Docker fixture
-serves the actual starter with Vite and the Cloudflare plugin, adapting HTTP routing to the canonical preview origin and advertising the owned
-local socket port with Vite’s documented HMR configuration in Chromium. A dedicated
-disposable browser context grants local-network permission for this loopback-only
-fixture; product iframe capabilities and the normal security smoke stay unchanged.
-Dependencies use a container-owned Linux volume, retained on stop/start and removed
-with the exact receipt-owned container. Real edits,
-compile failure and container stop/start prove content-free state, preserved
-iframe/capability and Vite-owned reconnect/document reload. It also builds the
-actual production output with the origin present and rejects bridge markers.
-This proves local image/browser behavior; it does not claim hosted preview
-bootstrap, provider routing or production publication. The separate existing
-native transport and hosted preview suites retain those obligations.
+The exclusive local viewer/embedding/HMR helper modules and their smoke calls are
+deleted because they depended on removed production transport/header owners.
+Task 512 still migrates the mixed local/cloud journeys and their source/auth/
+recovery assertions. Local proof is not hosted retirement: Task 513 owns matched
+rollout/old-session settlement, while Task 434 retains named-host image proof.
 
 Account foundation proof uses the canonical email-only schema, focused Platform session-capability/BFF tests and scoped Query teardown. The local dashboard journey reads Account through actual Auth/PostgreSQL sessions, checks anonymous/logout rejection and account replacement, and visits Account/Appearance at desktop, mobile and reflow widths with keyboard focus. The shared local/hosted appearance review also verifies the Light explanation and retains an unsent Security form/focus across another tab’s appearance change and phone resize; its synthetic field is cleared before leaving without submission. It uses native radios on `/account/appearance` and verifies persistence, system preference and cross-tab changes through the existing theme owner. Local proof does not claim hosted publication.
 
@@ -2066,12 +2058,20 @@ customer Project or provider credentials.
 
 The native foundation lane discovers `local-app-auth.runtime.test.ts`: exact retained
 App v1 materialization, offline frozen install, real local D1 migrations, image-owned
-Chromium ordinary signup/login/session/logout and protected Notes. Canonical preview
-proxy requests then sign in to the same running app and read those same rows, with
-Secure host-only cookie assertions and unchanged managed-process identity. This
-local proxy-shape evidence does not certify external preview TLS, iframe, HMR or
-hosted cookie acceptance; Task 434 owns that matching hosted path. Exact fixture
+Chromium ordinary signup/login/session/logout and protected Notes at the fixed
+local origin. Actual managed-runtime startup with absent preview coordinates
+retires a prior-origin role, then reuses the matching local role. Browser requests
+reject forged Origin/Host/forwarded hints and a foreign callback without cookies;
+local session cookies remain host-only and HttpOnly. This does not certify hosted
+image consumption; Task 434 retains its named-host obligation and Task 513 owns
+coherent preview-removal publication. Exact fixture
 compute, browser/profile and verification files are cleaned by existing owners.
+Platform's `vitest.app-auth.config.ts` fixture runs 13 managed-local-origin cases
+against the unchanged App source with real workerd/D1; `test:worker` includes it
+after the Platform worker suite. Its TypeScript project extends the App's compiler
+settings because that source has its own compilation contract. Template test files
+are themselves immutable artifact bytes: managed-runtime contract additions belong
+in this external fixture until a task explicitly republishes the artifact.
 App's workerd/D1 tests independently reject foreign hosts/origins, ports, forwarded
 values, callback targets, invalid capability and production loopback, while retaining
 two-user ownership, closed signup, rate limits and error privacy. PostgreSQL migration
@@ -2133,41 +2133,15 @@ checks actual local HTTP behavior. Auth/D1 and other startup fixtures opt in exp
 Hosted matching-version verification belongs to Task 434.
 
 
-Active-only startup proof extends the same Basic native fixture with concurrent
-start/reuse, unchanged unsaved source/prepared marker, cold rejection, and actual
-provider stop after the owned nested-readiness await and replacement injected at
-native exec. The offline fixture permits a temporary start counter so the race
-asserts zero product starts;
-replacement is separately owned test setup. Native generation rejection must leave
-successor sentinel bytes and runtime/source absence unchanged. The retained App
-fixture prepares first, starts/reuses through the active capability, then performs
-ordinary Chromium and preview authentication against the same Working D1.
-Imported receiver tests separately cover disappearance after coordinator admission,
-forbidden preparation and invocation isolation; RPC doubles are timing evidence,
-not hosted provider proof. Existing native creation receipts own exact cleanup.
-Matching hosted human startup and rendering remain Task 434's acceptance.
-
-## Human preview startup admission proof
-
-The retained IDE preview PostgreSQL suite exercises the actual HTTP decoder,
-independent human-session verification, same-origin/OAuth negatives, membership,
-active-only runtime port, serialized concurrency, stop/revocation while waiting,
-readiness refusal and unchanged history/activity on inactive requests. These
-runtime-port doubles prove service dispatch and timing, not physical no-wake.
-The admission PostgreSQL fixture additionally uses independent DB scopes and the
-real coordinator client for archive reauthorization, cancellation after grant
-and refused lease completion without startup replay. Existing native active-only
-fixtures own generation/role/source/D1 proof. The BFF tests retain cookie-only
-forwarding, no-store, strict framing and inspect-first lost startup responses;
-the uncached feature-local client parses shared input/output schemas. Task 440
-owns UI migration; Task 434 owns matching hosted startup/iframe/HMR proof.
-
-Synthetic native App acceptance retains fixed phase/error/resource context and a
-bounded original failure message with exact password/session-value redaction. It
-does not print credential-bearing scripts, stacks or response bodies. Expected auth-transition aborts
-are limited to exact local Notes/session GETs; other network failures and page errors
-remain fatal, with explicit auth/data HTTP and protected UI assertions.
-
+The Basic native fixture additionally preserves unsaved source/prepared marker
+and converges concurrent ordinary ensure calls on the same managed role. App native
+acceptance starts/reuses through ordinary ensure at the fixed local origin and
+proves Chromium signup/login/session/logout and protected Working D1 data. Human
+preview-only active-start generation races and startup/capability framing tests
+retire with their removed receiver/API. Registered route/host refusal replaces
+that reachability proof; generic lease/source/role generation/cancellation and
+pending-effect tests remain in their actual owners. Existing exact native creation
+receipts own cleanup; local tests do not claim hosted session drain.
 
 ## Native error fidelity
 
@@ -2178,6 +2152,6 @@ and truthful independent source/caller capture. The existing native
 `project-sandbox.runtime.test.ts` includes actual `perform` RPC custom-error
 reconstruction and injected coordinator settlement failure with pending-effect
 inspection, plus a real managed missing-module startup and restricted tail.
-The same fixture retains source/lease fences; Basic native cases retain active-only
-preview no-wake behavior. These are local workerd/Container proofs. Task448 owns
+The same fixture retains source/lease fences; Basic native cases retain ordinary
+local role reuse, unsaved-source preservation and passive prepared-source observation. These are local workerd/Container proofs. Task448 owns
 hosted linked-origin retention and retrieval; console emission is not ingestion.

@@ -15,7 +15,6 @@ import {
   type WorkspaceEditResult,
   WorkspaceEnsureResultSchema,
   type WorkspaceLogsResult,
-  WorkspacePreviewStartResultSchema,
   type WorkspaceProcessInfo,
   type WorkspaceTextSlice,
 } from "@vibeeasy/contracts";
@@ -38,26 +37,19 @@ import {
 import { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import { planExactEdit } from "./exact-edit.js";
 import type { IOperationDeadline } from "./operation-deadline.js";
-import {
-  observeDevelopmentReadiness,
-  type PreviewReadinessObserver,
-} from "./preview-readiness.js";
 import type {
   WorkspaceRuntime,
   WorkspaceSource,
   WorkspaceState,
 } from "./runtime.js";
 import { WorkspaceSourceService } from "./workspace-source.js";
+import { observeWorkspaceState } from "./workspace-state.js";
 
 export interface WorkspaceCoordinator {
   withProjectLease<T>(
     projectId: string,
     action: (lease: SourceGenerationLease) => Promise<T>,
   ): Promise<T>;
-}
-
-export interface PreviewUrlIssuer {
-  issuePreviewUrl(projectId: string): Promise<string>;
 }
 
 export interface CheckpointSnapshotCapability {
@@ -79,7 +71,6 @@ export class AdmittedIdeOperations {
     private readonly projects: ProjectsService,
     private readonly runtime: WorkspaceRuntime,
     private readonly coordinator: WorkspaceCoordinator,
-    private readonly previewIssuer: PreviewUrlIssuer,
     private readonly telemetry?: Telemetry,
     private readonly quotaPolicy: Pick<
       QuotaPolicy,
@@ -103,7 +94,6 @@ export class AdmittedIdeOperations {
       DeploymentIntentService,
       "handoff"
     >,
-    private readonly previewReadiness?: PreviewReadinessObserver,
   ) {}
 
   async outline(principal: Principal, projectPublicId: string, path: string) {
@@ -275,61 +265,7 @@ export class AdmittedIdeOperations {
   ): Promise<PublicWorkspaceState> {
     const project = await this.authorizedProject(principal, projectPublicId);
     const state = await this.runtime.inspect(project.id);
-    return observeDevelopmentReadiness(state, async () => {
-      const url = await this.previewIssuer.issuePreviewUrl(project.id);
-      return this.previewReadiness?.observe(url);
-    });
-  }
-
-  /** Navigation only: never hydrate source, acquire a mutation lease, or start compute. */
-  async previewUrl(principal: Principal, projectPublicId: string) {
-    const project = await this.authorizedProject(principal, projectPublicId);
-    const state = await this.runtime.inspect(project.id);
-    if (state.status !== "ready" || !state.dev_process_id)
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("preview_workspace_not_ready"),
-      });
-    return {
-      preview_url: await this.previewIssuer.issuePreviewUrl(project.id),
-    };
-  }
-
-  /** Human startup: lease-admitted, active-only, with no source preparation fallback. */
-  async previewStart(principal: Principal, projectPublicId: string) {
-    const { projectId, source } = await this.authorizedWorkspace(
-      principal,
-      projectPublicId,
-    );
-    return this.serialized(
-      projectId,
-      async (lease) => {
-        await lease.current();
-        const state = await this.runtime.startActiveDevelopmentProcess(
-          projectId,
-          source,
-        );
-        let previewUrl: string | undefined;
-        const readiness = await observeDevelopmentReadiness(state, async () => {
-          previewUrl = await this.previewIssuer.issuePreviewUrl(projectId);
-          return this.previewReadiness?.observe(previewUrl);
-        });
-        await lease.current();
-        if (readiness.preview?.status !== "available" || !previewUrl) {
-          throw new VibeEasyError(
-            readiness.preview?.status === "unknown"
-              ? "workspace.outcome_unknown"
-              : "workspace.unavailable",
-            { cause: new Error("preview_start_readiness_unconfirmed") },
-          );
-        }
-        const result = WorkspacePreviewStartResultSchema.parse({
-          preview_url: previewUrl,
-        });
-        await this.projects.touchActivity(projectId, new Date());
-        return result;
-      },
-      source,
-    );
+    return observeWorkspaceState(state);
   }
 
   async ensure(
@@ -391,9 +327,7 @@ export class AdmittedIdeOperations {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
     await this.projects.touchActivity(projectId, new Date());
-    return WorkspaceEnsureResultSchema.parse(
-      await observeDevelopmentReadiness(state, () => undefined),
-    );
+    return WorkspaceEnsureResultSchema.parse(observeWorkspaceState(state));
   }
 
   async checkpoint(

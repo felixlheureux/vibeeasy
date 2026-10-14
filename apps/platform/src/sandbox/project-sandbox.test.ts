@@ -17,7 +17,6 @@ import { nativeAdmissions } from "./native-admission.js";
 import { NATIVE_OPERATIONS } from "./native-io.js";
 import { ProjectSandbox } from "./project-sandbox.js";
 import { getProjectSandbox } from "./runtime.js";
-import { WorkspaceManager } from "./workspace.js";
 
 function fixture(running = false) {
   const data = new Map<string, unknown>();
@@ -135,66 +134,6 @@ function fixture(running = false) {
 }
 
 describe("native ProjectSandbox lifecycle", () => {
-  it("rechecks active startup after coordinator admission without waking", async () => {
-    const f = fixture(true);
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    await f.reconstruction();
-    f.authority.admitEffect.mockImplementationOnce(async () => {
-      f.container.running = false;
-      return true;
-    });
-    await expect(
-      sandbox.perform(crypto.randomUUID(), "startActiveDevelopmentProcess", [
-        crypto.randomUUID(),
-        {},
-        Date.now() + 10_000,
-      ]),
-    ).rejects.toMatchObject({ code: "workspace.unavailable" });
-    expect(f.container.start).not.toHaveBeenCalled();
-    expect(f.container.exec).not.toHaveBeenCalled();
-    expect(f.authority.settleEffect).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.any(String),
-      false,
-    );
-  });
-
-  it("keeps the active restriction through nested awaits and forbids preparation", async () => {
-    const f = fixture(true);
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    await f.reconstruction();
-    const active = vi
-      .spyOn(WorkspaceManager.prototype, "startActiveDevelopmentProcess")
-      .mockImplementationOnce(async (owned) => {
-        await Promise.resolve();
-        await expect(
-          owned.admitSourceContinuity(true, null, Date.now() + 10_000),
-        ).rejects.toMatchObject({ code: "workspace.unavailable" });
-        f.container.running = false;
-        await owned.runCommand({
-          argv: ["true"],
-          cwd: "/workspace",
-          env: {},
-          deadlineMs: Date.now() + 10_000,
-          maxOutputBytes: 16,
-        });
-        throw Error("unreachable");
-      });
-    try {
-      await expect(
-        sandbox.perform(crypto.randomUUID(), "startActiveDevelopmentProcess", [
-          crypto.randomUUID(),
-          {},
-          Date.now() + 10_000,
-        ]),
-      ).rejects.toMatchObject({ code: "workspace.unavailable" });
-      expect(f.container.start).not.toHaveBeenCalled();
-      expect(f.container.exec).not.toHaveBeenCalled();
-      expect(f.data.get("source-continuity")).toBeUndefined();
-    } finally {
-      active.mockRestore();
-    }
-  });
   it("records cold bookkeeping completion without starting or destroying compute", async () => {
     const f = fixture();
     const id = crypto.randomUUID();
@@ -700,7 +639,7 @@ describe("checkpoint-covered idle retirement", () => {
     expect(f.container.running).toBe(true);
     expect(f.container.destroy).toHaveBeenCalledOnce();
   });
-  it.each(["activity", "hold", "socket", "request", "native"])(
+  it.each(["activity", "hold", "request", "native"])(
     "rejects retirement behind the %s fence",
     async (fence) => {
       const f = fixture();
@@ -712,8 +651,7 @@ describe("checkpoint-covered idle retirement", () => {
           token: crypto.randomUUID(),
           deadlineMs: Date.now() + 1000,
         });
-      if (fence === "socket") Reflect.set(sandbox, "previewSockets", 1);
-      if (fence === "request") Reflect.set(sandbox, "previewRequests", 1);
+      if (fence === "request") Reflect.set(sandbox, "nativeRequests", 1);
       if (fence === "native") Reflect.set(sandbox, "nativeCalls", 2);
       expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
         retirement: "busy",
@@ -824,7 +762,7 @@ describe("checkpoint-covered idle retirement", () => {
   });
 });
 
-it("an actual preview response stream vetoes retirement before quiescence and through consumption", async () => {
+it("an actual private semantic response stream vetoes retirement before quiescence and through consumption", async () => {
   const f = fixture();
   const sandbox = f.create();
   await sandbox.ensureCompute();
@@ -841,8 +779,8 @@ it("an actual preview response stream vetoes retirement before quiescence and th
         ),
     ),
   });
-  const response = await sandbox.fetch(
-    new Request("https://preview.example.com/stream"),
+  const response = await sandbox.fetchSemantic(
+    new Request("http://localhost:5174/stream"),
   );
   expect(await sandbox.idleComputeAvailable()).toBe(false);
   expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
@@ -936,7 +874,7 @@ it("physical fallback clears a pre-destroy receipt-storage fence before replacem
 });
 
 it.each([false, true])(
-  "preview observation never starts compute or marks durable activity (running=%s)",
+  "private semantic transport never starts compute or marks durable activity (running=%s)",
   async (running) => {
     const f = fixture(running);
     const markMutableActivity = vi.fn(async () => {});
@@ -946,8 +884,8 @@ it.each([false, true])(
     });
     const sandbox = f.create();
     await f.reconstruction();
-    const response = await sandbox.fetchPreviewObservation(
-      new Request("http://localhost:5173/", { method: "HEAD" }),
+    const response = await sandbox.fetchSemantic(
+      new Request("http://localhost:5174/", { method: "HEAD" }),
     );
     expect(response.status).toBe(running ? 200 : 503);
     await response.body?.cancel();
@@ -1067,4 +1005,31 @@ it("retains recovery receiver source evidence before the coordinator RPC boundar
   } finally {
     log.mockRestore();
   }
+});
+
+it("preserves private native transport failures and releases the response fence", async () => {
+  const f = fixture();
+  const sandbox = f.create();
+  await sandbox.ensureCompute();
+  const cause = new Error("private semantic connection reset");
+  f.container.getTcpPort.mockReturnValue({
+    fetch: vi.fn().mockRejectedValue(cause),
+  });
+  await expect(
+    sandbox.fetchSemantic(new Request("http://localhost:5174/health")),
+  ).rejects.toBe(cause);
+  expect(await sandbox.idleComputeAvailable()).toBe(true);
+});
+it("refuses semantic upgrades before reaching the native port", async () => {
+  const f = fixture();
+  const sandbox = f.create();
+  await sandbox.ensureCompute();
+  await expect(
+    sandbox.fetchSemantic(
+      new Request("http://localhost:5174/", {
+        headers: { Upgrade: "websocket" },
+      }),
+    ),
+  ).rejects.toThrow("Semantic upgrades forbidden");
+  expect(f.container.getTcpPort).not.toHaveBeenCalled();
 });

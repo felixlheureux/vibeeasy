@@ -1,5 +1,5 @@
-/** Keep retirement fenced through response consumption, without buffering application bytes. */
-export function retainPreviewResponse(
+/** Keep retirement fenced through response consumption, without buffering native response bytes. */
+export function retainNativeResponse(
   response: Response,
   release: () => void,
 ): Response {

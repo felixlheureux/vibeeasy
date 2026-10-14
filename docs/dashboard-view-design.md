@@ -8,7 +8,7 @@ The human likes the implemented Project-creation flow and requests the same care
 
 Cover populated Projects, canonical Working/Live workspace, deployment overview/history/detail, Database, Account/Appearance/Security, Guide, platform human credentials/consent, recovery/session states and existing menus/dialogues. Every route/state must be changed, preserved with evidence, or explicitly retired. No new billing/domains/teams, profile editor, generated-app account administration, connection detector or provider installation feature is authorized.
 
-**Open full size is explicitly unwanted.** Task 372 removed the action and dead full-size-only presentation. Do not fix, rename or replace it with Expand, Fullscreen, an icon, popup or raw Working URL. The ordinary overview uses available workspace space directly. Existing `/projects/:projectId/app` bookmarks become a minimal authorized history-replacing alias to canonical Working; they do not mount a second viewer. Normal Live public open/copy remains. The alias is implemented; historical completed evidence remains unchanged.
+**Hosted application viewing is removed from the dashboard by Task 506.** Working is a read-only workspace summary with optional agent setup and source navigation. Live retains confirmed public open/copy. The former `/projects/:projectId/app` alias is deleted. No replacement full-size, popup or raw Working URL is introduced. Historical Task 372 evidence remains unchanged.
 
 ## Review baseline and limits
 
@@ -19,7 +19,7 @@ Source review began at `cf6549700ec0a27e86971f54225e5ee3a75eb5f3` and was refres
 | Owner | Current composition / opportunity | Retained authority |
 | --- | --- | --- |
 | ProjectsPage/Table/Toolbar | Shared header, toolbar, tabular records and continuation can form one collection surface | Scoped server order/search/cursors and true-empty redirect |
-| WorkingApp/LiveApp/PreviewOpen | Stage-aware setup and compact canonical status/help/canvas implemented; redundant full-size branch retired | Warm-only private frame, development history, verified current Live |
+| WorkingWorkspace/LiveApp | Read-only workspace summary, stage-aware setup/source links and confirmed Live | Scoped workspace observations, development history, verified current Live |
 | ProductionSummary/DeploymentsPage | Primary confirmed Live, subordinate deduplicated attempts and unified responsive history | Current versus next attempt, independent read states |
 | DeploymentDetail | Safe outcome/role, labelled facts and six static timeline steps | Canonical order/status, not synthetic progress |
 | ProjectDatabaseSettings | Explanation and permanent enable action; no observation must not mean Off | Project capability, not proof of Live DB existence |
@@ -56,11 +56,18 @@ Filtered empty offers clear search or include-archived through the existing Rout
 
 ### Canonical Working/Live workspace
 
-One identity/context header, clear URL-owned Working · Private / Live · Public links and a slim status/action bar precede the app canvas. Task 372 removed the full-size control and its special return/header/prop branches, with no substitute. Preserve 367's new-versus-returning setup and memory handoff.
+One identity/context header and URL-owned Working · Private / Live · Public links
+remain. Working uses a compact workspace summary with a labelled observation,
+explicit refresh, Source code and Review Live links. It never mounts an app or
+starts compute. Unknown/read failure is distinct from asleep/stopped. Untouched
+Projects open existing agent setup; returning/unknown Projects expose optional
+help. Preserve focused setup across fresh history observations and cancel scoped
+reads across account/Project/view changes. No iframe/message/capability or old app
+route alias remains in this feature.
 
-Resting/starting/unavailable states get one honest explanation and existing recovery/help—not a fake screenshot or empty giant frame. Loaded content remains during HMR/updating/reconnect. Theme, resize, help and background observation preserve actual iframe state. Genuine account/Project/view transitions still discard capabilities. Live emphasizes confirmed public URL/open/copy, with the next attempt subordinate. No current release means an intentional unpublished state, not a guessed link. Do not add device emulation, editor/chat/log panes, deployment controls or automatic wake.
-
-Legacy full-size URLs remain under current session/Project authorization and replace to Working before mounting an obsolete viewer. No arbitrary return URL, duplicate capability, raw preview address or back-loop. Retain and migrate useful security/identity/HMR assertions from former full-size tests rather than dropping preview coverage.
+Live emphasizes the confirmed public URL/open/copy, with a pending/failed attempt
+subordinate. No current release means an unpublished state with agent guidance.
+Task 506 changes the dashboard only; 513 owns coherent development rollout.
 
 ### Deployment overview and history
 
@@ -125,7 +132,7 @@ Distinguish first load, expired session, permission denial, missing resource, re
 
 Use the semantic values in `packages/ui/theme.css`, existing `@theme inline` aliases and complete static utility classes. No class fragments, duplicate color objects, broad safelists or raw feature palettes. Shared changes require actual dashboard/native Auth compiled proof. Preserve Base UI's props/ref/events and native semantics; styled navigation uses real anchors/Router links with `buttonVariants`, not forced buttons or nested interactive elements.
 
-Keep component identities stable. CSS handles ordinary responsive presentation; do not swap mounted Form/iframe trees or key them by theme, viewport, status or refresh time. Query owns server state, Router location, Form editable values/submission, React local disclosure/copy. Do not mirror them in effects/stores or add speculative memoization, preloads or new global context for visuals.
+Keep component identities stable. CSS handles ordinary responsive presentation; do not swap mounted Form/setup trees or key them by theme, viewport, status or refresh time. Query owns server state, Router location, Form editable values/submission, React local disclosure/copy. Do not mirror them in effects/stores or add speculative memoization, preloads or new global context for visuals.
 
 Use existing WCAG 2.2 AA/touch-target requirements. Links styled like tabs are not ARIA tab widgets unless their actual interaction follows that pattern. Use native tables/description lists/radios/fields, visible focus and non-color status/selection. Check 320px reflow, phone/desktop, zoom, reduced motion, forced colors and long values. Announce meaningful status changes, not the whole page on every refresh. Keep essential actions usable without hover.
 

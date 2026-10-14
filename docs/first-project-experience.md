@@ -26,7 +26,7 @@ At `531931640eac7dcba79c7146e6b80c9fffad5408`, source inspection found:
 | `features/getting-started/getting-started.tsx` | Four-step guide places assistant choice/connection before Project creation and includes a generic name-placeholder prompt | Creation first; contextual setup after a Project exists |
 | `features/project-creation/new-project-page.tsx` | Three-step working Form, radio-card starter selection, single-line optional idea and independent pending/inspection handling | Preserve semantics; improve hierarchy, starter affordances, multiline idea and review/action composition |
 | `features/project-creation/project-handoff.tsx` | Separate confirmation/metadata/prompt page with Open Project and Guide; refresh supported via `?project_id=` | Confirm directly in the Project; old bookmark safely resolves without recreating |
-| Project overview route and `working-app.tsx` | Always compose app version navigation/Working preview wrapper; repeated Your app/Working headings; no dedicated untouched-Project guide in these owners | Stage-appropriate new workspace, reduced repeated headings, ordinary preview/recovery for previously used Projects |
+| Project overview route and `working-app.tsx` | Always compose app version navigation/Working preview wrapper; repeated Your app/Working headings; no dedicated untouched-Project guide in these owners | Stage-appropriate new workspace, reduced repeated headings, ordinary workspace summary/recovery for previously used Projects |
 | `projects/service.ts`, database schema | General activity timestamps also change for rename/archive/database enablement; public Project projection has no explicit development-start field | Do not infer never-used from these timestamps or current process state |
 
 That initial inspection was a code/flow review. [Task 361](../tasks/361-first-project-flow-and-rendered-design-review.md) separately records the actual compiled post-359 rendered baseline, synthetic fixture limits, inspected defects, preserved strengths and the accepting child for each change. It confirms the empty-account/tutorial and receipt detours, narrow creation composition and repeated workspace headings. Existing catalog copy already differentiates starter outcomes; the requested starter composition change was a design judgment. At that baseline first-development history was unavailable; Task 362 now supplies the durable/public contract described below. Keep what 353–359 already improve; creation presentation, concise setup and stage-aware workspace are implemented in 364–367; integrated after-state acceptance remains queued in 368.
@@ -121,11 +121,11 @@ known-Project link and does not unlock creation.
 
 The presentation distinguishes **not started**, **started**, and **unknown** history. This is different from workspace resting/starting/ready/error and from assistant connection status.
 
-Task 362 implements the smallest Project-owned state: one nullable checked PostgreSQL discriminator, initially `not_started` for newly created Projects, legacy null projected as `unknown`, advanced monotonically to `started` at the authoritative admitted IDE boundary. The canonical Project schema also parses missing history from an older server as `unknown`; it rejects invalid supplied values. Activity timestamps, checkpoint presence and current runtime state cannot establish complete history. It is an observation that a development session was entered, not successful edits, a working preview, a checkpoint, a connected model or an administrator role.
+Task 362 implements the smallest Project-owned state: one nullable checked PostgreSQL discriminator, initially `not_started` for newly created Projects, legacy null projected as `unknown`, advanced monotonically to `started` at the authoritative admitted IDE boundary. The canonical Project schema also parses missing history from an older server as `unknown`; it rejects invalid supplied values. Activity timestamps, checkpoint presence and current runtime state cannot establish complete history. It is an observation that a development session was entered, not successful edits, a running application, a checkpoint, a connected model or an administrator role.
 
 An explicitly admitted developer operation through `HeadlessIdeService.admitted` counts as starting development, including source inspection/ensure that can enter runtime code. Passive Project/list/status/log/preview observations, selecting an assistant, copying/opening a link, rename/archive/database enablement and catalog/bootstrap publication do not. Record the distinction and verify actual current callers; do not widen a generic activity callback used elsewhere. Failure after admission may leave started plus a real error; it does not become not_started again.
 
-Unknown legacy history gets neutral optional setup help, not You have never worked on this Project. Sleeping/restarted previously used Projects keep started. No browser checkbox or URL can assert the server history. Do not introduce an analytics/onboarding event platform, provider polling, connection detection service, or synchronization dependency on logs. Merely viewing the guide must not wake compute or create preview credentials.
+Unknown legacy history gets neutral optional setup help, not You have never worked on this Project. Sleeping/restarted previously used Projects keep started. No browser checkbox or URL can assert the server history. Do not introduce an analytics/onboarding event platform, provider polling, connection detection service, or synchronization dependency on logs. Merely viewing the guide must not wake compute or publish a release.
 
 ## 7. Concise Project-specific agent setup
 
@@ -141,7 +141,7 @@ Use up to three short action groups, with only the chosen provider's necessary d
 3. **Send your Project prompt.** One copyable exact-Project prompt containing authorized identity/name and optional saved description. It tells the agent to select/read the existing Project, not create another. After copying, clear feedback such as Copied—paste it into your assistant. Opening another app does not automatically send the prompt. Both new and existing
 Project prompts ask only missing product/appearance questions and delegate routine
 technology choices. They ask for source inspection and interaction tests, dashboard
-Working review without private links, and separate unverified work, saved/queued
+local application testing and confirmed Live review, and separate unverified work, saved/queued
 updates and confirmed Live. Agents may decide when to save and release stable work;
 copying does not perform or confirm any of those actions.
 
@@ -149,7 +149,7 @@ Use `guides.ts`, `AssistantConnection`, `CopyBlock` and `buildProjectPrompt` as 
 
 Keep MCP internals, eligibility detail and troubleshooting in progressive disclosure/Guide. Do not bury a required permission or prerequisite. The default screen should communicate its next action without requiring a long manual. Existing customers starting another Project can use Already connected immediately. Guide/setup remains reachable later; closing instructions never destroys the Project, marks development successful or changes backend state.
 
-When actual development begins, retain useful setup context while the user is interacting; announce progress without stealing focus. Ordinary startup/preview/recovery becomes primary, with compact reconnect/help access. A ready frame is not replaced because a guide is expanded or dismissed. Long copy, errors, unavailable clipboard, popup restrictions and external-app return must all remain usable.
+When actual development begins, retain useful setup context while the user is interacting; announce progress without stealing focus. The read-only workspace summary becomes primary, with compact reconnect/help access. No application viewer is mounted. Long copy, errors, unavailable clipboard, popup restrictions and external-app return must all remain usable.
 
 Task 366 implements the three groups in a reusable ProjectAgentSetup, also shown
 with synthetic identity/context in the offline design reference. Native radios
@@ -173,7 +173,7 @@ Task 361 records before captures on actual post-359 screens and exact defects; T
 
 ## 9. Validation, safety and maintenance
 
-Use current Form, Query, Router, Zod and component exports; no effect-based server fetch, duplicate palette, interpolated Tailwind class fragments or generic wizard framework. State-owning forms stay outside presentational step components. Changing layout or helper expansion does not reset inputs, replace the QueryClient or remount a loaded app frame. Reuse the existing local-only reference from 355 for synthetic states, and keep it excluded from production.
+Use current Form, Query, Router, Zod and component exports; no effect-based server fetch, duplicate palette, interpolated Tailwind class fragments or generic wizard framework. State-owning forms stay outside presentational step components. Changing layout or helper expansion does not reset inputs, replace the QueryClient or start compute. Reuse the existing local-only reference from 355 for synthetic states, and keep it excluded from production.
 
 Test the boundaries that changed: real zero/nonzero Project reads, atomic creation/no provider effects, authorization and scope changes, first-development transition, fresh versus resting history, exact redirect/back behavior, copy/guide interactions and real local browser integration. Preserve independent cloud/native proofs and existing repetitions; do not rerun all cloud recovery for every layout edit. Follow [debugging.md](debugging.md), including focused inner loops and final cleaned-candidate acceptance. No cloud deployment or customer-data reset is authorized by planning.
 
@@ -191,25 +191,23 @@ These principles do not establish conversion improvements or a measured usabilit
 
 ### Implemented stage-aware workspace
 
-The selected Project route exposes its existing authorized Project observation to
-Working composition; nested help does not fetch Project identity again. Untouched
-Projects show the concise setup panel as the primary canvas while no ready app is
-available. Used/resting and unknown Projects show the ordinary runtime canvas,
-with optional Continue in your agent or neutral Set up your agent access. Explicit
-Live, settings and deployment routes retain their destination. The old full-size
-bookmark is now an authorized history-replacing alias to canonical Working, without
-a second viewer or entry control (Task 372).
+The selected Project route shares one authorized Project observation with Working
+and nested setup. Untouched Projects open setup; started/unknown history shows the
+read-only workspace summary with optional Continue in your agent / Set up your
+agent access. Explicit Live, Code, settings and deployment routes retain their
+destination. No old full-size alias or application viewer remains.
 
-The preview viewer keeps its key and iframe position. An active usable workspace
-shows Available + Start preview; only a human click starts/reuses the application
-and mounts the frame. Refresh and returning to Working never auto-open it.
-The canonical client owns private capability admission; the scoped Query owns
-first-load readiness cadence. Help is a sibling; a ready frame takes precedence over stale fresh
-history. No setup action wakes compute, requests a capability or writes history.
 A started observation cannot regress within the mounted account/Project lifetime.
-Focus within setup retains its local disclosure through history/readiness updates;
-started history is announced without claiming connection or successful edits.
-Non-interacted setup naturally yields to the ordinary workspace on a started read;
-later route entry defaults to the ordinary workspace. Dismissal is reversible and
-local. Project history uses existing focus/reconnect/manual read controls, with no
-new polling. Only a real transient creation receipt announces creation.
+Focus within setup retains its disclosure through history updates; started history
+is announced without claiming connection or successful edits. Non-interacted setup
+yields to the summary on a started read. Dismissal is local and reversible.
+Existing scoped queries own focus/reconnect/manual observations; no readiness
+polling, compute startup, capability request or release comes from this view.
+Only a real transient creation receipt announces creation.
+
+Task 506 replaces the Working app canvas and preview controls with a compact,
+read-only development workspace summary. Fresh/returning setup and focused
+history transitions remain. Humans review a confirmed release in Live; the
+handoff prompt asks the agent to test locally, release stable work and confirm
+Live truth. Viewing/refocusing/refetching never deploys. Backend preview removal
+and coherent development acceptance remain with 507–513.

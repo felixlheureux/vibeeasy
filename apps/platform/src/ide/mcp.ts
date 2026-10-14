@@ -45,15 +45,15 @@ function modelRange(range: {
   return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} (one-based line:character)`;
 }
 
-function readinessText(result: WorkspaceState): string {
-  const state = `Workspace status: ${result.workspace.status}; development_process: ${result.development_process?.status ?? "unknown"}; preview: ${result.preview?.status ?? "unknown"}; reason: ${result.preview?.reason ?? "observation_failed"}; preview_start: ${result.preview_start?.status ?? "unknown"}; start_reason: ${result.preview_start?.reason ?? "observation_failed"}.`;
+function workspaceStateText(result: WorkspaceState): string {
+  const state = `Workspace status: ${result.workspace.status}; development_process: ${result.development_process.status}.`;
   if (result.workspace.status !== "ready")
-    return `${state} Workspace is not ready. Use workspace.ensure only when the user's intent requires starting development.`;
-  if (result.development_process?.status === "not_running")
-    return `${state} Project source is active; the development process is not running. Use workspace.ensure with start_development_process:true when application execution is needed. Startup eligibility is an observation, not authorization or a navigation capability.`;
-  if (result.preview?.status === "available")
-    return `${state} Development is ready; preview is reachable. Use workspace.exec with local Playwright to verify the app.`;
-  return `${state} Preview reachability is ${result.preview?.status ?? "unknown"}; this alone does not establish a customer-code failure. Local Playwright does not require external preview availability. Inspect workspace.logs/processes if application health is uncertain.`;
+    return `${state} Use workspace.ensure when development is needed.`;
+  if (result.development_process.status === "not_running")
+    return `${state} Project source is active. Use workspace.ensure with start_development_process:true when application execution is needed.`;
+  if (result.development_process.status === "unknown")
+    return `${state} Process observation is incomplete. Inspect workspace.logs/processes before changing application state.`;
+  return `${state} Verify application behavior with finite local Playwright through workspace.exec; use production.inspect for the confirmed Live URL.`;
 }
 
 export function registerIdeMcpTools(
@@ -186,7 +186,7 @@ export function registerIdeMcpTools(
     run,
     {
       name: "workspace.status",
-      description: "Observe source/start eligibility/process/preview; no wake.",
+      description: "Observe workspace source/process state; no wake.",
       scope: "workspace:read",
       inputSchema: WorkspaceStatusInputSchema,
       outputSchema: WorkspaceStateSchema,
@@ -196,7 +196,7 @@ export function registerIdeMcpTools(
     },
     ({ project_id }) => ide.state(actor, project_id),
     {
-      summary: readinessText,
+      summary: workspaceStateText,
     },
   );
 
@@ -206,7 +206,7 @@ export function registerIdeMcpTools(
     {
       name: "workspace.ensure",
       description:
-        "Prepare source/dependencies; no app by default. start_development_process:true starts managed local app. No preview URL/probe. Unknown: inspect first.",
+        "Prepare source/dependencies; no app by default. start_development_process:true starts managed local app. Unknown: inspect first.",
       scope: "workspace:write",
       inputSchema: WorkspaceEnsureInputSchema,
       outputSchema: WorkspaceEnsureResultSchema,
@@ -221,7 +221,7 @@ export function registerIdeMcpTools(
     {
       summary: (result) =>
         modelRows(
-          `${readinessText(result)} View Working in the dashboard; verify with local Playwright and workspace.read_image. Share only confirmed Live URLs from production.inspect.`,
+          `${workspaceStateText(result)} View Working in the dashboard; verify with local Playwright and workspace.read_image. Share only confirmed Live URLs from production.inspect.`,
           [],
           "Inspect readiness before retrying.",
         ),

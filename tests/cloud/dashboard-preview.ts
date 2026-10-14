@@ -5,7 +5,12 @@ import {
   request,
 } from "@playwright/test";
 import { DEFAULT_RUNTIME_CONFIG, getEnvironmentConfig } from "@vibeeasy/config";
-import { WorkspacePreviewResultSchema } from "@vibeeasy/contracts";
+import { z } from "zod";
+
+// Test-only wire expectation for the old cloud fixture. Task 512 deletes this
+// fixture and migrates its mixed assertions before coherent rollout in 513.
+const previewNavigationFixture = z.object({ preview_url: z.string() });
+
 import type { CloudIdentity } from "./oauth.js";
 
 /** Ordinary dashboard login and Cookie-only BFF navigation. Credentials never
@@ -66,7 +71,7 @@ export class DashboardPreview {
       200,
     );
     try {
-      const parsed = WorkspacePreviewResultSchema.safeParse(
+      const parsed = previewNavigationFixture.safeParse(
         await result.json().catch(() => null),
       );
       if (!parsed.success)

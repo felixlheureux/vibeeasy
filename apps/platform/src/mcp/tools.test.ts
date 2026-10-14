@@ -422,9 +422,13 @@ describe("MCP domain adapters", () => {
           height: 720,
           bytes: new Uint8Array([1, 2, 3]),
         }),
-        state: vi.fn().mockResolvedValue({ workspace: { status: "cold" } }),
+        state: vi.fn().mockResolvedValue({
+          workspace: { status: "cold" },
+          development_process: { status: "not_running" },
+        }),
         ensure: vi.fn().mockResolvedValue({
           workspace: { status: "ready" },
+          development_process: { status: "not_running" },
           preview_url: "https://preview.example/",
         }),
         listFiles: vi.fn().mockResolvedValue({
@@ -1050,11 +1054,6 @@ describe("MCP domain adapters", () => {
         const activeNoProcess = {
           workspace: { status: "ready" },
           development_process: { status: "not_running" },
-          preview: {
-            status: "unavailable",
-            reason: "development_process_not_running",
-          },
-          preview_start: { status: "available", reason: "none" },
         };
         for (const name of ["workspace.status", "workspace.ensure"]) {
           (name === "workspace.status"
@@ -1070,7 +1069,7 @@ describe("MCP domain adapters", () => {
           expect(observed.content).toEqual([
             expect.objectContaining({
               type: "text",
-              text: expect.stringContaining("preview_start: available"),
+              text: expect.stringContaining("development_process: not_running"),
             }),
           ]);
         }
@@ -1435,9 +1434,13 @@ describe("MCP domain adapters", () => {
       reopen: vi.fn().mockResolvedValue({ id: "prj_1", name: "Reopened" }),
     };
     const ide = {
-      state: vi.fn().mockResolvedValue({ workspace: { status: "ready" } }),
+      state: vi.fn().mockResolvedValue({
+        workspace: { status: "ready" },
+        development_process: { status: "not_running" },
+      }),
       ensure: vi.fn().mockResolvedValue({
         workspace: { status: "ready" },
+        development_process: { status: "not_running" },
         preview_url: "https://sandbox.vibeeasy.dev/s/token/",
       }),
       readText: vi.fn().mockResolvedValue({
@@ -2286,39 +2289,25 @@ it.each([
   {
     workspace: { status: "ready" },
     development_process: { status: "not_running" },
-    preview: {
-      status: "unavailable",
-      reason: "development_process_not_running",
-    },
-    preview_start: { status: "available", reason: "none" },
     guidance: "Project source is active",
   },
   {
     workspace: { status: "cold" },
     development_process: { status: "not_running" },
-    preview: { status: "unavailable", reason: "workspace_not_ready" },
-    guidance: "Use workspace.ensure only",
+    guidance: "Use workspace.ensure when",
   },
   {
     workspace: { status: "ready" },
     development_process: { status: "running" },
-    preview: { status: "available", reason: "none" },
-    guidance: "Use workspace.exec with local Playwright",
+    guidance: "finite local Playwright",
   },
   {
     workspace: { status: "ready" },
-    development_process: { status: "running" },
-    preview: { status: "unavailable", reason: "preview_route_unavailable" },
-    guidance: "Local Playwright does not require external preview availability",
-  },
-  {
-    workspace: { status: "ready" },
-    development_process: { status: "running" },
-    preview: { status: "unknown", reason: "observation_failed" },
-    guidance: "does not establish a customer-code failure",
+    development_process: { status: "unknown" },
+    guidance: "Process observation is incomplete",
   },
 ])(
-  "presents actionable layered readiness in model content ($preview.reason)",
+  "presents actionable local source/process evidence ($development_process.status)",
   async ({ guidance, ...state }) => {
     const { server, tools } = fakeServer();
     const ide = { state: vi.fn(async () => state) };
@@ -2339,10 +2328,8 @@ it.each([
     expect(text).toContain(
       `development_process: ${state.development_process.status}`,
     );
-    expect(text).toContain(`preview: ${state.preview.status}`);
-    expect(text).toContain(state.preview.reason);
     expect(text).toContain(guidance);
-    expect(text).not.toContain("https://");
+    expect(text).not.toMatch(/preview:|preview_start|https:\/\//);
     expect(ide.state).toHaveBeenCalledOnce();
   },
 );

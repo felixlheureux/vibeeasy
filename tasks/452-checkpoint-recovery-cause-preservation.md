@@ -1,6 +1,6 @@
 # Task 452 — Preserve Checkpoint and Source-Recovery Causes
 
-**Status:** Implemented; final sequential native acceptance in progress. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 451. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Implemented; local acceptance complete. Hosted retrieval remains Task 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 451. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -89,12 +89,12 @@ PostgreSQL integration uses the existing Testcontainers prerequisites. If native
 
 ## Acceptance criteria
 
-- [ ] Each confirmed receipt/metadata/resume/continuity loss point retains actual cause and role.
-- [ ] Failed observation is not mislabeled verified absence or source loss.
-- [ ] Exact checkpoint/source+D1 and finalized-success semantics are preserved.
-- [ ] Unknown backup/continuity never triggers duplicate mutation or destructive recovery.
-- [ ] Useful evidence survives targeted redaction and real receipt/RPC handoff.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] Each confirmed receipt/metadata/resume/continuity loss point retains actual cause and role.
+- [x] Failed observation is not mislabeled verified absence or source loss.
+- [x] Exact checkpoint/source+D1 and finalized-success semantics are preserved.
+- [x] Unknown backup/continuity never triggers duplicate mutation or destructive recovery.
+- [x] Useful evidence survives targeted redaction and real receipt/RPC handoff.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -292,3 +292,19 @@ successful isolated first failure and the finished full repository gate; a
 single case cannot establish complete native regression. Preserve every original
 case and clock. Existing harness owns exact resource teardown. Do not repeat this
 full suite again without new failing-boundary evidence.
+
+
+Final sequential N passed **6/6**, 658.37s test / 666.66s total, with unchanged
+code, image and deadlines. Native cleanup verified **15 owned creations, zero
+residue**. This proves all existing ordinary/staged source+D1, source-only
+reply-loss/request-loss/expiry and paired request-loss cases. The first contended
+failure remains recorded above; no failure was erased or counted as a pass.
+452-F's native row is now passed for this candidate. Real local Git,
+DirectoryBackup/R2 and D1 fidelity are included; hosted retrieval remains 470.
+
+Debug residues: removed. No temporary product probes or configuration overrides
+remain. Removed exact task-owned `/tmp/task452-*.log` scratch files after preserving
+bounded failure/results here; normal ignored test/build artifacts remain owned by
+the existing tools. Reviewed tracked/untracked changes and diff whitespace. Native,
+PostgreSQL and workerd fixture resources settled with zero reported residue.
+No unowned resources, customer Projects or provider operations were reset.

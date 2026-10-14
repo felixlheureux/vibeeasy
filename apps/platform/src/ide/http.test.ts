@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   session: { user: { id: "user-1" } } as { user: { id: string } } | null,
   ensure: vi.fn(),
-  previewStart: vi.fn(),
   exec: vi.fn(),
   checkpoint: vi.fn(),
   readFile: vi.fn(),
@@ -23,7 +22,6 @@ vi.mock("@vibeeasy/db", async (importOriginal) => ({
 vi.mock("./service.js", () => ({
   HeadlessIdeService: class {
     ensure = mocks.ensure;
-    previewStart = mocks.previewStart;
     exec = mocks.exec;
     checkpoint = mocks.checkpoint;
     readFile = mocks.readFile;
@@ -113,11 +111,6 @@ describe("workspace REST surface", () => {
       const result = {
         workspace: { status: "ready" },
         development_process: { status: "not_running" },
-        preview: {
-          status: "unavailable",
-          reason: "development_process_not_running",
-        },
-        preview_start: { status: "available", reason: "none" },
       };
       mocks.ensure.mockResolvedValueOnce(result);
       const response = await request("/ensure", {
@@ -439,74 +432,4 @@ it("serves verification bytes privately and validates image paths before the IDE
   mocks.readImage.mockClear();
   expect((await request("/read_image?path=run/result.png")).status).toBe(401);
   expect(mocks.readImage).not.toHaveBeenCalled();
-});
-
-it("decodes human preview startup and validates its private result", async () => {
-  mocks.session = { user: { id: "user-1" } };
-  mocks.previewStart.mockResolvedValueOnce({
-    preview_url: "https://preview.example/s/private",
-  });
-  const response = await request("/preview-start", {
-    method: "POST",
-    headers: { Origin: "https://api.vibeeasy.dev" },
-  });
-  expect(response.status).toBe(200);
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(await response.json()).toEqual({
-    preview_url: "https://preview.example/s/private",
-  });
-  expect(mocks.previewStart).toHaveBeenLastCalledWith(
-    { userId: "user-1" },
-    projectId,
-  );
-  mocks.previewStart.mockResolvedValueOnce({
-    preview_url: "http://invalid.example/s/token",
-  });
-  const invalid = await request("/preview-start", {
-    method: "POST",
-    headers: { Origin: "https://api.vibeeasy.dev" },
-  });
-  expect(invalid.status).toBe(500);
-  expect(await invalid.text()).not.toContain("invalid.example");
-  expect(invalid.headers.get("Cache-Control")).toBe("no-store");
-});
-
-it.each([
-  "null",
-  "[]",
-  "{",
-  '{"wake":true}',
-  '{"port":5173}',
-  '{"start_development_process":true}',
-])("rejects preview startup overrides: %s", async (body) => {
-  mocks.previewStart.mockClear();
-  const response = await request("/preview-start", {
-    method: "POST",
-    headers: { Origin: "https://api.vibeeasy.dev" },
-    body,
-  });
-  expect(response.status).toBe(400);
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(mocks.previewStart).not.toHaveBeenCalled();
-});
-
-it("preserves inspect-first preview startup errors without replay or private causes", async () => {
-  mocks.previewStart.mockClear();
-  mocks.previewStart.mockRejectedValueOnce(
-    new VibeEasyError("workspace.outcome_unknown", {
-      cause: new Error("private-generation"),
-    }),
-  );
-  const response = await request("/preview-start", {
-    method: "POST",
-    headers: { Origin: "https://api.vibeeasy.dev" },
-  });
-  expect(response.status).toBe(504);
-  const problem = await response.json();
-  expect(problem).toMatchObject({
-    code: "workspace.outcome_unknown",
-    retry: "inspect_first",
-  });
-  expect(JSON.stringify(problem)).not.toContain("private-generation");
-  expect(mocks.previewStart).toHaveBeenCalledOnce();
 });

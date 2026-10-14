@@ -171,11 +171,6 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
                 projects,
                 runtime as WorkspaceRuntime,
                 lease,
-                {
-                  issuePreviewUrl: async () => {
-                    throw new Error("Unexpected preview issuance");
-                  },
-                },
               ),
           });
         }),

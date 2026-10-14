@@ -120,3 +120,9 @@ Stop when this outcome and its named proof are complete. No feature flag, legacy
 ## Completion report
 
 Use TEMPLATE.md's exact fields: Implemented; Engineering evidence (authoritative path, invariants/atomicity/concurrency, config ownership, applicable rules/proof, shortcuts avoided); Research (actual official source/pin and consequence); Tests (exact selectors/discovered cases/revision/results); Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations from task; Follow-ups intentionally not done. Also report Debug residues: removed / intentionally retained with reason / unresolved with exact safe next action. Update 505's ownership/assertion ledger and the queue only when evidence supports it.
+
+## Predecessor handoff from509
+
+apps/preview/src/index.ts is now a plain404 retiring entrypoint with no forwarding/bindings use; its deployed/config ownership is removed here before the coherent513 rollout. Remove its direct route-absence case/import from apps/platform/src/routing.test.ts when deleting the deployable. Platform rejects all old preview hosts itself; do not restore a fallback/proxy. Preview coordinates/secrets/projections remain here for complete destination cleanup; preserve the App auth root.
+
+Root tests/project-ingress.test.ts also imports the retiring deployment entrypoint;509 migrated its canonical-forwarding assertion to no-forwarding/no-redirect/no-cookie refusal for all6 old/malformed hosts and upgrades. Delete that exclusive file with apps/preview here; Platform routing refusal tests remain authoritative.

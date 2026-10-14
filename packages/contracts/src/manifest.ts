@@ -318,7 +318,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
   },
   {
     name: "workspace.status",
-    description: "Observe source/start eligibility/process/preview; no wake.",
+    description: "Observe workspace source/process state; no wake.",
     scope: "workspace:read",
     consequence: "READ",
     retry: "safe",
@@ -330,12 +330,12 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: false,
     },
     inputSchemaKeys: ["project_id"],
-    outputSchemaKeys: ["workspace", "development_process", "preview"],
+    outputSchemaKeys: ["workspace", "development_process"],
   },
   {
     name: "workspace.ensure",
     description:
-      "Prepare source/dependencies; no app by default. start_development_process:true starts managed local app. No preview URL/probe. Unknown: inspect first.",
+      "Prepare source/dependencies; no app by default. start_development_process:true starts managed local app. Unknown: inspect first.",
     scope: "workspace:write",
     consequence: "DEVELOPMENT_WRITE",
     retry: "safe",
@@ -347,7 +347,7 @@ export const PUBLIC_CONTRACT_MANIFEST: readonly AgentToolManifestEntry[] = [
       openWorldHint: true,
     },
     inputSchemaKeys: ["project_id", "start_development_process"],
-    outputSchemaKeys: ["workspace", "development_process", "preview"],
+    outputSchemaKeys: ["workspace", "development_process"],
   },
   {
     name: "workspace.read_image",

@@ -45,8 +45,6 @@ describe("typed policy ownership", () => {
       maxSourceArchivePathBytes: 4096,
       maxOutputBytes: 1_048_576,
       maxOutputLines: 2_000,
-      maxPreviewConnections: 32,
-      maxPreviewFrameBytes: 1_048_576,
     });
     expect(DEFAULT_QUOTA_POLICY.snapshots.maxSnapshotBytes).toBe(10_485_760);
     expect(DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs).toBe(
@@ -68,7 +66,6 @@ describe("typed policy ownership", () => {
       retryAfterMs: 500,
       clientHeartbeatIntervalMs: 30_000,
     });
-    expect(DEFAULT_RUNTIME_CONFIG.preview.tokenTtlMs).toBe(86_400_000);
     expect(DEFAULT_RUNTIME_CONFIG.snapshots).toEqual({
       snapshotExportTimeoutMs: 90_000,
       snapshotImportTimeoutMs: 90_000,
@@ -121,9 +118,6 @@ describe("typed policy ownership", () => {
     expect(() =>
       resolveRuntimeConfig({ coordinator: { retryAfterMs: 1_800_000 } }),
     ).toThrow(/strictly less/);
-    expect(() =>
-      resolveRuntimeConfig({ preview: { tokenTtlMs: 1_001 } }),
-    ).toThrow();
     expect(() =>
       resolveRuntimeConfig({ snapshots: { snapshotExportTimeoutMs: 210_001 } }),
     ).toThrow(/cannot exceed/);

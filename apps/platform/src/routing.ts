@@ -1,14 +1,12 @@
-import { type ParsedPreviewHost, parsePreviewHost } from "@vibeeasy/contracts";
 import type { Env } from "./env.js";
 
 export type HostClassification =
   | { kind: "control_plane" }
-  | { kind: "preview_project"; project: ParsedPreviewHost }
   | { kind: "unknown" };
 
 /**
  * Checks whether a hostname matches the canonical control-plane host.
- * Trailing dots, uppercase, and non-canonical variants are rejected.
+ * Trailing dots are rejected; configured DNS names compare case-insensitively.
  * Localhost exceptions are strictly rejected in production environments.
  */
 export function isControlPlaneHost(hostname: string, env?: Env): boolean {
@@ -67,19 +65,6 @@ export function classifyRequestHost(url: URL, env?: Env): HostClassification {
     return { kind: "unknown" };
   }
   const normalized = hostname.toLowerCase();
-
-  // Check for canonical preview project host
-  const previewBase = env?.PREVIEW_BASE_HOST;
-  if (previewBase) {
-    const project = parsePreviewHost(
-      normalized,
-      previewBase,
-      env?.PREVIEW_HOST_PREFIX,
-    );
-    if (project) {
-      return { kind: "preview_project", project };
-    }
-  }
 
   // Check for control-plane host
   if (isControlPlaneHost(normalized, env)) {

@@ -1,6 +1,6 @@
 /** Shared development copy; actual tool results alone establish progress. */
 const developmentPrompt =
-  "Ask only missing questions about my goals, users, features and appearance; choose routine technical details yourself. Inspect current source, then build and test the first useful version, including its requested interactions. Tell me where to review Working in the VibeEasy dashboard; do not share a private preview link. Explain what you tested and what remains unverified. You may save and release stable work when appropriate; saving queues an update. Only call it Live after confirming the release.";
+  "Ask only missing questions about my goals, users, features and appearance; choose routine technical details yourself. Inspect current source, then build and test the first useful version, including its requested interactions. Run and test the application locally within this Project. For human review, save and release stable work, confirm the release, then direct me to Live in the VibeEasy dashboard. Explain what you tested and what remains unverified. You may save and release stable work when appropriate; saving queues an update. Only call it Live after confirming the release.";
 
 const includedOptionsPrompt =
   "Never purchase upgrades, incur charges, or collect passwords or payment tokens. If an included option is unavailable or quota is full, explain and let me resolve it in the dashboard.";

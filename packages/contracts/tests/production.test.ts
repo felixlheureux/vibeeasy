@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { encodeId, newUuidV7 } from "../src/ids.js";
-import { parsePreviewHost } from "../src/preview.js";
 import {
   parseProductionRoute,
   productionApplicationUrl,
@@ -45,7 +44,6 @@ describe("production routing", () => {
     const projectId = `prj_${encodeId(newUuidV7())}`;
     const payload = projectId.slice(4);
     const host = `prj-${payload}.apps.vibeeasy.dev`;
-    expect(parsePreviewHost(host, "preview.vibeeasy.dev", "prj-")).toBeNull();
     for (const invalid of [
       `${projectId}.vibeeasy.dev`,
       `prj-${payload}.vibeeasy.dev`,

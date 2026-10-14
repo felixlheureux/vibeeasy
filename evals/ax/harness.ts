@@ -213,11 +213,6 @@ export class AxHarness {
         }),
     };
 
-    const previewIssuer = {
-      issuePreviewUrl: async (_projectId: string) =>
-        "https://preview.vibeeasy.dev",
-    };
-
     const actor: Principal = {
       userId: "usr_01933f7b687e7c59a29d54188078f111",
     };
@@ -236,7 +231,6 @@ export class AxHarness {
               mockProjects as never,
               runtime,
               lease,
-              previewIssuer,
               undefined,
               undefined,
               undefined,
@@ -303,9 +297,6 @@ export class AxHarness {
                 currentCheckpoint: async () => null,
               },
               undefined,
-              {
-                observe: async () => ({ status: "available", reason: "none" }),
-              },
             ),
         }),
       coordinator,

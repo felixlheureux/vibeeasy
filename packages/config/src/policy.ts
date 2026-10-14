@@ -19,8 +19,6 @@ export const QuotaPolicySchema = z.object({
     maxSourceArchivePathBytes: positive,
     maxOutputBytes: positive,
     maxOutputLines: positive,
-    maxPreviewConnections: positive,
-    maxPreviewFrameBytes: positive,
   }),
   observation: z.object({
     maxCodeOutlineDepth: positive,
@@ -68,7 +66,6 @@ export const RuntimeConfigSchema = z
       retryAfterMs: positive,
       clientHeartbeatIntervalMs: positive,
     }),
-    preview: z.object({ tokenTtlMs: positive.multipleOf(1_000) }),
     snapshots: z.object({
       snapshotExportTimeoutMs: positive,
       snapshotImportTimeoutMs: positive,
@@ -184,8 +181,6 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
     ...sourceArchivePolicy,
     maxOutputBytes: 1024 * 1024,
     maxOutputLines: 2_000,
-    maxPreviewConnections: 32,
-    maxPreviewFrameBytes: 1024 * 1024,
   }),
   observation: Object.freeze({
     maxCodeOutlineDepth: 5,
@@ -230,7 +225,6 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     retryAfterMs: 500,
     clientHeartbeatIntervalMs: 30_000,
   }),
-  preview: Object.freeze({ tokenTtlMs: 86_400_000 }),
   snapshots: Object.freeze({
     snapshotExportTimeoutMs: 90_000,
     snapshotImportTimeoutMs: 90_000,

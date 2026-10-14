@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { LOCAL_APP_ORIGIN } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { expect, it } from "vitest";
 import {
@@ -52,13 +53,23 @@ it("starts exact immutable Game offline through the managed Vite role without D1
     }
     expect(result.status).toBe("ready");
     expect(result.head_sha).toBe(GAME_INITIAL_SHA);
-    const response = await sandbox.fetch(
-      new Request("http://localhost:5173/health"),
+    const localChecks = await runCommand(
+      sandbox,
+      [
+        "node",
+        "--input-type=module",
+        "-e",
+        `import assert from 'node:assert/strict'; const origin=${JSON.stringify(LOCAL_APP_ORIGIN)}; const health=await fetch(origin+'/health'); assert.equal(health.status,200); assert.deepEqual(await health.json(),{status:'ok'}); const page=await fetch(origin+'/'); assert.equal(page.status,200); assert.ok((await page.text()).includes('Star Run')); console.log('Local application checks accepted');`,
+      ],
+      {
+        cwd: "/workspace/project",
+        deadline,
+        timeoutMs: deadline.remainingMs(10_000),
+        maxOutputBytes: 8192,
+      },
     );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "ok" });
-    const html = await sandbox.fetch(new Request("http://localhost:5173/"));
-    expect(await html.text()).toContain("Star Run");
+    expectCompletedCommandResult(localChecks);
+    expect(localChecks.stdout).toContain("Local application checks accepted");
     const d1Files = await runCommand(
       sandbox,
       [

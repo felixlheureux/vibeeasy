@@ -8,13 +8,6 @@ export const browserConfig = dashboardQueryPolicy;
 declare const __VIBEEASY_MCP_RESOURCE_URL__: string;
 export const assistantConnectionUrl = __VIBEEASY_MCP_RESOURCE_URL__;
 
-declare const __VIBEEASY_PREVIEW_BASE_HOST__: string;
-declare const __VIBEEASY_PREVIEW_HOST_PREFIX__: string;
-export const previewCoordinates = {
-  baseHost: __VIBEEASY_PREVIEW_BASE_HOST__,
-  prefix: __VIBEEASY_PREVIEW_HOST_PREFIX__,
-};
-
 // The single public build projection; no raw environment reads in browser source.
 declare const __VIBEEASY_SENTRY_CONFIG__: {
   dsn: string;

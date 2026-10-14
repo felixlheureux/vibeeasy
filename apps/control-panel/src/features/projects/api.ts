@@ -5,8 +5,6 @@ import {
   ProjectResourceSchema,
   ProjectsListRestResponseSchema,
   SearchProjectsInputSchema,
-  WorkspacePreviewStartInputSchema,
-  WorkspacePreviewStartResultSchema,
   WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
 import {
@@ -91,17 +89,6 @@ export function readWorkspace(projectId: string, signal: AbortSignal) {
   return getJson(
     `/api/projects/${asProjectId(projectId)}/workspace`,
     WorkspaceStateSchema,
-    signal,
-  );
-}
-
-// Explicit human intent; callers retain the private result only for current navigation.
-export function requestPreviewStart(projectId: string, signal: AbortSignal) {
-  return postJson(
-    `/api/projects/${asProjectId(projectId)}/workspace/preview-start`,
-    { project_id: projectId },
-    WorkspacePreviewStartInputSchema,
-    WorkspacePreviewStartResultSchema,
     signal,
   );
 }

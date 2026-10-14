@@ -1,7 +1,6 @@
 import { expect as browserExpect } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
-  buildPreviewHost,
   ControlPanelIdentitySchema,
   DeploymentResourceSchema,
   ProductionResourceSchema,
@@ -17,6 +16,7 @@ import {
   APP_VERSION_ID,
   templateSource,
 } from "../../apps/platform/src/projects/templates/registry.js";
+import { fixturePreviewHost } from "../support/preview-host.js";
 import { cloudTestConfig } from "./config.js";
 import {
   boundLogTail,
@@ -149,7 +149,7 @@ describe("dashboard canonical Project preview", () => {
         expect(result.exit_code).toBe(0);
         return String(result.stdout);
       };
-      const origin = `https://${buildPreviewHost(projectId, getEnvironmentConfig("development").previewDomain, "prj-")}`;
+      const origin = `https://${fixturePreviewHost(projectId, getEnvironmentConfig("development").previewDomain, "prj-")}`;
       const page = await world.browser.newPage();
       const browserErrors: string[] = [];
       const previewResponses: {

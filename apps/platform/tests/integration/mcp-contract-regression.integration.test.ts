@@ -817,24 +817,13 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
   );
 
   it.each(["modern", "legacy"] as const)(
-    "projects workspace state and preview through REST and %s SDK HTTP without ownership IDs",
+    "projects workspace source/process state through REST and %s SDK HTTP without ownership IDs",
     async (mode) => {
       const secondId = newUuidV7();
       const foreignId = newUuidV7();
       const probe = vi
         .spyOn(globalThis, "fetch")
-        .mockImplementation(async (input, init) => {
-          const url = new URL(String(input));
-          if (
-            !url.hostname.endsWith(".sandbox.vibeeasy.dev") ||
-            init?.method !== "HEAD" ||
-            init.redirect !== "manual"
-          )
-            throw new Error("Unexpected network in readiness fixture");
-          return new Response(null, {
-            headers: { "x-vibeeasy-preview-result": "available" },
-          });
-        });
+        .mockRejectedValue(new Error("Unexpected external status probe"));
       const runtimeState = {
         status: "cold" as const,
         branch: "vibeeasy/dev",
@@ -888,13 +877,9 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           expect(status.isError).toBeFalsy();
           expect(status.structuredContent).toEqual({
             workspace: { status: "cold" },
-            preview_start: {
-              status: "unavailable",
-              reason: "workspace_not_ready",
-            },
+
             // Source readiness no longer masks the explicitly observed live role.
             development_process: { status: "running" },
-            preview: { status: "unavailable", reason: "workspace_not_ready" },
           });
           expect(ensure).not.toHaveBeenCalled();
           expect(inspect).toHaveBeenLastCalledWith(internalId);
@@ -931,9 +916,8 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           );
           expect(result.structuredContent).toEqual({
             workspace: { status: "ready" },
-            preview_start: { status: "available", reason: "none" },
+
             development_process: { status: "running" },
-            preview: { status: "unknown", reason: "observation_failed" },
           });
           expect(JSON.stringify(result)).not.toMatch(
             /workspace_id|sandbox_id|private-process|head_sha/,
@@ -989,7 +973,10 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         expect(explicitRest.status).toBe(200);
         expect(
           WorkspaceEnsureResultSchema.parse(await explicitRest.json()),
-        ).toMatchObject({ preview: { status: "unknown" } });
+        ).toEqual({
+          workspace: { status: "ready" },
+          development_process: { status: "running" },
+        });
         expect(ensure).toHaveBeenLastCalledWith(
           testProjectId,
           expect.anything(),
@@ -1701,7 +1688,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         "edit.context_ambiguous",
         "PROJECT.md",
         "untrusted data",
-        "preview/saved/published",
+        "local checks/saved/published",
         "VibeEasy dashboard",
         "No REST creation workaround",
         "Auth/transport failures",

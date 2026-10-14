@@ -1,11 +1,8 @@
 import { NATIVE_VERIFICATION_EXAMPLE } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import { getEnvironmentConfig } from "../../packages/config/src/index.js";
-import {
-  buildPreviewHost,
-  type PreviewHostPrefix,
-  parseId,
-} from "../../packages/contracts/src/index.js";
+import { parseId } from "../../packages/contracts/src/index.js";
+import { fixturePreviewHost } from "../support/preview-host.js";
 import { prepareBasicTestApplication } from "./basic-test-application.js";
 import { cloudTestConfig } from "./config.js";
 import { CloudAcceptanceWorld, createRunId } from "./fixtures.js";
@@ -103,10 +100,10 @@ describe("real native browser product loop", () => {
       expect(
         humanPreview.protocol === "https:" &&
           humanPreview.hostname ===
-            buildPreviewHost(
+            fixturePreviewHost(
               projectId,
               environment.previewDomain,
-              environment.previewHostPrefix as PreviewHostPrefix,
+              environment.previewHostPrefix,
             ),
       ).toBe(true);
 

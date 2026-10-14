@@ -5,6 +5,7 @@ import authUnit from "../apps/auth/vitest.config.js";
 import authIntegration from "../apps/auth/vitest.integration.config.js";
 import authNoCimd from "../apps/auth/vitest.oauth-no-cimd.config.js";
 import authWorker from "../apps/auth/vitest.runtime.config.js";
+import platformAppAuth from "../apps/platform/vitest.app-auth.config.js";
 import platformUnit from "../apps/platform/vitest.config.js";
 import platformIntegration from "../apps/platform/vitest.integration.config.js";
 import oauthBrowser from "../apps/platform/vitest.oauth-browser.config.js";
@@ -38,6 +39,7 @@ describe("test resource lane ownership", () => {
           platformUnit,
           platformIntegration,
           platformWorker,
+          platformAppAuth,
           platformWorkerCli,
           oauthBrowser,
           nativeSelector("apps/platform/vitest.sandbox-native.config.ts"),
@@ -62,6 +64,7 @@ describe("test resource lane ownership", () => {
       authUnit,
       platformUnit,
       platformWorker,
+      platformAppAuth,
       platformWorkerCli,
     ]) {
       expect(config.test?.globalSetup ?? []).toEqual([]);

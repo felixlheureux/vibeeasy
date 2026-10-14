@@ -116,16 +116,16 @@ export const promptRecipes = [
     description:
       "Replace <name> and <what I want changed> with your own details.",
     prompt:
-      'Open my VibeEasy Project "<name>" and change <what I want changed>.\nKeep the Working app usable while you work and tell me when the change is ready to review.',
+      'Open my VibeEasy Project "<name>" and change <what I want changed>.\nTest the changes locally and tell me when a confirmed release is ready to review in Live.',
   },
   {
-    id: "review-working",
+    id: "review-release",
     category: "build",
-    title: "Review your Working app",
+    title: "Review a confirmed release",
     description:
-      "Open your Project in the dashboard and choose Working. Try the parts you asked to change.",
+      "Ask your agent to test and release stable changes. Open Live in your Project after the release is confirmed.",
     prompt:
-      'Test the latest changes in my VibeEasy Project "<name>". Tell me what you checked, what remains unverified and where to review Working in the VibeEasy dashboard; do not share a private preview link.',
+      'Test the latest changes in my VibeEasy Project "<name>". Tell me what you checked, what remains unverified and where to review the confirmed release in Live.',
   },
   {
     id: "check-live",
@@ -147,15 +147,15 @@ export const guideHelp = [
   },
   {
     id: "resting",
-    title: "My Working app is resting",
+    title: "My workspace is asleep",
     answer:
-      "Working rests when you are not using it. Continue building in your AI assistant; it will start Working when needed. Review it inside your Project in the dashboard. Then refresh Working app status in the dashboard.",
+      "The workspace can sleep between development sessions. Continue with your agent when you are ready to work. Refresh workspace status in your Project to inspect it. Review confirmed releases in Live.",
   },
   {
     id: "not-updated",
     title: "My app did not update",
     answer:
-      "Check whether you are looking at Working or Live. Working shows development changes; Live shows the last successful release. If Working looks right, ask your assistant to save and release it, then use Check whether an update is live above. A failed update leaves the previous Live version available.",
+      "Live shows the last successful release. Ask your assistant to test, save and release stable changes, then use Check whether an update is live above. A failed update leaves the previous Live version available.",
   },
   {
     id: "new-chat",

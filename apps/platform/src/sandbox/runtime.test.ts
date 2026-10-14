@@ -1,9 +1,5 @@
-import { resolveRuntimeConfig } from "@vibeeasy/config";
-import {
-  buildPreviewHost,
-  formatProjectId,
-  parseProjectId,
-} from "@vibeeasy/contracts";
+import { LOCAL_APP_ORIGIN, resolveRuntimeConfig } from "@vibeeasy/config";
+import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { getDiagnosticContext, projectPrivateError } from "../errors.js";
 import { deriveGeneratedAppAuthSecret } from "../projects/generated-app-auth-secret.js";
@@ -76,72 +72,6 @@ describe("native workspace reconciliation", () => {
     },
   );
 
-  it("narrows active startup to one generation-bound RPC without ordinary ensure/replay", async () => {
-    const generation = crypto.randomUUID();
-    const start = vi.fn(async () => ({ status: "ready" }));
-    const ensure = vi.fn();
-    const runtime = new CloudflareWorkspaceRuntime(
-      {} as never,
-      (() => ({
-        inspectGeneration: async () => generation,
-        startActiveDevelopmentProcess: start,
-      })) as never,
-      { ensure } as never,
-    );
-    await runtime.startActiveDevelopmentProcess("project", source);
-    expect(start).toHaveBeenCalledExactlyOnceWith(
-      generation,
-      source,
-      expect.any(Number),
-      undefined,
-    );
-    expect(ensure).not.toHaveBeenCalled();
-    start.mockRejectedValueOnce(new Error("launch response lost"));
-    await expect(
-      runtime.startActiveDevelopmentProcess("project", source),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    expect(start).toHaveBeenCalledTimes(2);
-    expect(ensure).not.toHaveBeenCalled();
-  });
-
-  it("rejects cold active-start before auth or any mutation", async () => {
-    const start = vi.fn();
-    const runtime = new CloudflareWorkspaceRuntime(
-      {} as never,
-      (() => ({
-        inspectGeneration: async () => null,
-        startActiveDevelopmentProcess: start,
-      })) as never,
-    );
-    await expect(
-      runtime.startActiveDevelopmentProcess("project", {
-        ...source,
-        accountsEnabled: true,
-      }),
-    ).rejects.toMatchObject({
-      code: "workspace.unavailable",
-      cause: { message: "active_workspace_required" },
-    });
-    expect(start).not.toHaveBeenCalled();
-  });
-
-  it("normalizes unavailable generation observation before native start", async () => {
-    const start = vi.fn();
-    const cause = new Error("native observation unavailable");
-    const runtime = new CloudflareWorkspaceRuntime(
-      {} as never,
-      (() => ({
-        inspectGeneration: async () => {
-          throw cause;
-        },
-        startActiveDevelopmentProcess: start,
-      })) as never,
-    );
-    await expect(
-      runtime.startActiveDevelopmentProcess("project", source),
-    ).rejects.toMatchObject({ code: "workspace.unavailable", cause });
-    expect(start).not.toHaveBeenCalled();
-  });
   it.each(["ready", "cold", "failed"])(
     "uses fresh B after A loses readiness response: %s",
     async (state) => {
@@ -329,10 +259,8 @@ describe("Working App auth composition", () => {
   const root = "0123456789abcdef0123456789abcdef";
   const env = {
     VIBEEASY_APP_AUTH_ROOT_SECRET: root,
-    PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
-    PREVIEW_HOST_PREFIX: "prj-",
   };
-  it("derives exact Project/Working inputs, preserves checkpoint resumption and changes opaque identity with root/origin", async () => {
+  it("derives exact Project/Working inputs, preserves checkpoint resumption and uses fixed local origin without preview coordinates", async () => {
     const ensure = vi.fn(async () => ({ status: "ready" }));
     const resumeAfterCheckpoint = vi.fn();
     const workspace = { ensure, resumeAfterCheckpoint };
@@ -357,8 +285,23 @@ describe("Working App auth composition", () => {
         "working",
       ),
     );
-    expect(auth.origin).toBe(
-      `https://${buildPreviewHost(formatProjectId(id), env.PREVIEW_BASE_HOST, "prj-")}`,
+    expect(auth.origin).toBe(LOCAL_APP_ORIGIN);
+    expect(auth.secret).not.toBe(
+      await deriveGeneratedAppAuthSecret(
+        root,
+        parseProjectId(formatProjectId(id)),
+        "live",
+      ),
+    );
+    expect(auth.identity).toBe(
+      Buffer.from(
+        await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(
+            `working-v4\0${LOCAL_APP_ORIGIN}\0${auth.secret}`,
+          ),
+        ),
+      ).toString("hex"),
     );
     expect(auth.identity).toMatch(/^[a-f0-9]{64}$/);
     expect(auth.identity).not.toContain(auth.secret);
@@ -386,7 +329,9 @@ describe("Working App auth composition", () => {
           { auth: { identity: string } },
         ]
       )[2].auth;
-      expect(latest.identity).not.toBe(auth.identity);
+      if ("VIBEEASY_APP_AUTH_ROOT_SECRET" in change)
+        expect(latest.identity).not.toBe(auth.identity);
+      else expect(latest.identity).toBe(auth.identity);
     }
   });
   it("requires configured root before touching Sandbox and omits auth for disabled Projects", async () => {

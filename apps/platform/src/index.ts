@@ -6,7 +6,6 @@ import { requestTelemetry } from "./observability.js";
 import { classifyRequestHost } from "./routing.js";
 import { ProjectCoordinator } from "./sandbox/coordinator.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
-import { createPreviewApp } from "./sandbox/preview-app.js";
 import { ProjectSandbox } from "./sandbox/project-sandbox.js";
 
 export { DeploymentWorkflow } from "./deployments/workflow.js";
@@ -18,7 +17,6 @@ export { DirectoryBackupGateway } from "./sandbox/source-backups.js";
 export { ProjectCoordinator, ProjectSandbox, WorkspaceOperations };
 
 const api = createApiApp();
-const preview = createPreviewApp();
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -45,20 +43,6 @@ app.all("*", async (c) => {
           executionCtx = undefined;
         }
         return await api.fetch(c.req.raw, c.env, executionCtx);
-      }
-
-      case "preview_project": {
-        const envWithProject = {
-          ...c.env,
-          PROJECT_PREVIEW: classification.project,
-        };
-        let executionCtx: ExecutionContext | undefined;
-        try {
-          executionCtx = c.executionCtx as ExecutionContext;
-        } catch {
-          /* Node request harness. */
-        }
-        return await preview.fetch(c.req.raw, envWithProject, executionCtx);
       }
 
       default:

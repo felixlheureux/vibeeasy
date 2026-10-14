@@ -45,7 +45,10 @@ const server = setupServer(
     HttpResponse.json(persistedProject()),
   ),
   http.get("/api/projects/:id/workspace", () =>
-    HttpResponse.json({ workspace: { status: "cold" } }),
+    HttpResponse.json({
+      workspace: { status: "cold" },
+      development_process: { status: "not_running" },
+    }),
   ),
   http.get("/api/account", () =>
     HttpResponse.json({ email: "human@example.com" }),

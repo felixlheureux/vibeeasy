@@ -10,7 +10,7 @@ Use the clarity, compact navigation and subtle interactive depth illustrated by 
 
 The reference image describes arrangement only. Do not import it as an asset or copy any account information, recovery codes or other private content into fixtures, screenshots or documentation.
 
-Generated App/Basic/Website/Game source, retained artifacts and customer applications are out of scope. They remain independently styled. Do not make them import the private platform UI package, propagate dashboard theme into their iframe, or regenerate their source when changing platform colors. Shared visual presentation does not merge the dashboard's SPA and Auth's native form transports.
+Generated App/Basic/Website/Game source, retained artifacts and customer applications are out of scope. They remain independently styled. Do not make them import the private platform UI package, propagate dashboard theme into their output, or regenerate their source when changing platform colors. Shared visual presentation does not merge the dashboard's SPA and Auth's native form transports.
 
 Dashboard and human Auth headers use the same shared wordmark-only Brand variant,
 96px wide, with the canonical light/dark assets. Auth credentials and consent
@@ -79,7 +79,7 @@ Prefer existing primitive APIs and composition over new parallel Button/Input/Di
 `buttonVariants` recipe; Base UI Button enforces button semantics even when
 rendering another tag. Use explicit variants and `children` or small named slots; no boolean-prop explosion or generic `as` framework built for hypothetical callers. Keep static definitions outside render where natural, but add memoization only for measured need.
 
-Components remain pure renderers of supplied state unless they own an actual local interaction. Never mirror Router location, Query results or Form state into new effects/stores for styling. Theme changes and viewport changes must not reset forms, replace QueryClient, remount the working iframe or mint another preview capability. Portal content must inherit the same theme without a second ThemeProvider.
+Components remain pure renderers of supplied state unless they own an actual local interaction. Never mirror Router location, Query results or Form state into new effects/stores for styling. Theme changes and viewport changes must not reset forms, replace QueryClient, reset workspace setup or start compute. Portal content must inherit the same theme without a second ThemeProvider.
 
 The existing `next-themes` owner remains responsible for the non-sensitive Light/Dark/System preference. Native Auth pages follow system light/dark appearance through compiled CSS media queries, including script-free transitions; the Auth build resolves the canonical dark palette and shared Brand utilities without copying color values. Do not add credential/appearance synchronization cookies or scripts that loosen CSP merely to match the SPA.
 
@@ -102,7 +102,7 @@ Do not enforce desktop 14px on mobile text-entry fields when it causes browser z
 
 Use canvas, bounded panel, floating surface and inset/control surface roles. Prefer separators/spacing to nested Cards. Reserve stronger elevation for overlays; subtle control relief may use a border/inset shadow and a small pressed treatment without layout shift. Transition only intended properties, keep motion short and honor reduced-motion/forced-color preferences. No animated sidebar width, gratuitous skeleton shimmer or `transition-all` added indiscriminately.
 
-A wide workspace should use available space. Long reading content and forms remain bounded. Choose one layout owner for each width/padding; avoid shell max-width plus conflicting nested max-width/padding at every route. Do not stretch prose across a large monitor or constrain the live preview to an arbitrary reading column.
+A wide workspace should use available space. Long reading content and forms remain bounded. Choose one layout owner for each width/padding; avoid shell max-width plus conflicting nested max-width/padding at every route. Do not stretch prose across a large monitor or stretch status prose across an arbitrary canvas.
 
 ## 6. Navigation rail contract
 
@@ -122,7 +122,7 @@ Retain every function delivered by Tasks 299–302. Record a route/state invento
 
 Projects: real table order/search/archive/cursor behavior, true-empty versus no-match versus error, preserved rows during refresh, real links and a single clear creation action. No invented totals, metrics, sorting, row actions or card conversion just for appearance.
 
-Project workspace: shared Project identity and local Overview/Deployments/Settings links; Working/Private versus Live/Public remains Router-owned. Preserve canonical readiness, same-frame HMR, canonical canvas and authorized bookmark alias, link/copy gating and current-versus-pending release distinction. No style change may initiate compute, alter polling or replace a confirmed Live URL with a pending one.
+Project workspace: shared Project identity and local Overview/Deployments/Settings links; Working/Private versus Live/Public remains Router-owned. Preserve scoped workspace observations, optional setup, source navigation, confirmed Live link/copy gating and current-versus-pending release distinction. No style change may initiate compute, alter polling or replace a confirmed Live URL with a pending one.
 
 Creation: reuse the completed Form/schema/state machine, selectable catalog and immutable capability rules. Do not insert another step, role or auto-submission. Pending, field/server errors and unknown outcomes retain their existing behavior.
 
@@ -138,7 +138,7 @@ collection and selected-Project route, and a centered bounded form width for
 creation and Account settings. The Project overview owns the post-creation
 assistant handoff inside its existing wide content gutter. Its reading width supplies Guide’s single
 page gutter and bounded column. The shell retains the single wide canvas limit; workspace
-and canonical Working canvas remain wide. Database settings select a local bounded
+remain wide. Database settings select a local bounded
 panel within the selected-Project canvas rather than adding another page gutter.
 Its existing SectionHeader/StatusBadge introduce the observed capability; a
 separator and labelled facts distinguish permanent enablement, application code
@@ -199,7 +199,7 @@ POST, hidden handle, exact decisions and server validation remain unchanged.
 
 `apps/control-panel/design-reference/` supplies a small local-only reference using actual shared exports, dashboard shell/Table/Menu/Sheet/Skeleton presenters, synthetic text and a local TanStack Form. Its separate Vite config has no Cloudflare/Router plugin, public asset directory or environment-file loading. Theme preview toggles the existing root `.dark` class without persisting a preference. It is not a deployed `/design-system` route, an authentication bypass or another dashboard implementation. The production entry graph/assets must exclude its code, fixture data and debug controls. Do not merely hide its link. No external calls, DB, customer Project, real credentials or cloud startup should be needed to review a button palette.
 
-The normal dashboard build rejects modules from the reference directory. Its own CSS registers only shared UI, dashboard primitives/shell and its entry; the product scanner is unchanged. The explicit `test:design-system` command reviews emitted dashboard/Auth assets and actual product SPA fallback paths after normal builds, then checks the compiled shell with owned HTTP fixtures, retained iframe/Form/account state and responsive keyboard navigation.
+The normal dashboard build rejects modules from the reference directory. Its own CSS registers only shared UI, dashboard primitives/shell and its entry; the product scanner is unchanged. The explicit `test:design-system` command reviews emitted dashboard/Auth assets and actual product SPA fallback paths after normal builds, then checks the compiled shell with owned HTTP fixtures, retained workspace/Form/account state and responsive keyboard navigation.
 
 The reference covers changed variants/states and representative compositions; it grows with real shared additions, not every upstream library prop. Product data/behavior stays in feature code, and reference components are not imported by production. Use existing Vite/React/Playwright tooling, with a separate owned local entry/config only if needed; no new test framework or provider service.
 
@@ -256,21 +256,14 @@ Compact native radio choices are shared with Guide; provider eligibility and cop
 failure text remain visible. These are platform setup controls, not generated-app
 presentation or connection-status indicators.
 
-Stage-aware Working composition uses the shared card/border/spacing roles for
-the bounded setup panel, with Project identity and version links above it. Used
-and unknown Projects retain the wide application canvas and compact optional
-agent help; Overview removes redundant Your app and Working headings. Full-size
-Working keeps its own heading. Setup remains a feature-local sibling of the
-viewer and never changes generated-application styling or runtime state.
-
-Canonical Working uses one wrapping status/inspection/help strip and a full-width,
-viewport-responsive canvas; empty/starting/error explanations remain bounded.
-Full-size navigation and its redundant headers are retired. The old URL is an
-unadvertised, authorized history-replacing alias only. Live groups the confirmed
-Public address and existing open/copy controls using panelVariants; current-versus-next
-and failed-inspection truth remain owned by the feature. No shared token or theme
-change is required for this composition.
-
+Working uses the existing surface/header recipes for a compact development
+workspace summary and optional stage-aware setup. It has no app canvas, iframe,
+preview action or legacy bookmark alias. Checking/Unknown states are distinct
+from an asleep/stopped workspace. Source code and Review Live are normal links;
+refresh is read-only. The same semantic controls wrap on mobile without a new
+palette or token. Live retains confirmed public open/copy controls and separates
+pending/failed updates from the serving release. Task 506 owns this local change;
+513 owns the coherent preview-removal rollout.
 
 Account/Appearance use the shared form width and surface/header recipes with a
 single stable route outlet below wrapping settings links. Account is a compact
