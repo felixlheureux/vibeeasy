@@ -15,10 +15,7 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
-import {
-  APP_VERSION_ID,
-  templateSource,
-} from "../../src/projects/templates/registry.js";
+import { APP_VERSION_ID } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 it("retires Starter only after active and archived ownership is removed, preserves other catalog/source and changes the default", async () => {
@@ -196,8 +193,9 @@ it("retires Starter only after active and archived ownership is removed, preserv
       })
       .returning();
     expect(defaultProject?.templateVersionId).toBe(APP_VERSION_ID);
-    for (const row of await db.select().from(schema.projectTemplateVersions))
-      expect(templateSource(row.id, row.sourceRef)).toBeDefined();
+    expect(
+      (await db.select().from(schema.projectTemplateVersions)).length,
+    ).toBe(4);
     // The separately owned newer v1 cutover must refuse this surviving Project.
     await expect(migrate(db, { migrationsFolder: folder })).rejects.toThrow(
       /App v1 artifact cutover requires zero Project references/,

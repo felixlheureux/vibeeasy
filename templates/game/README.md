@@ -17,9 +17,8 @@ corepack pnpm build
 corepack pnpm check
 ```
 
-Development uses strict port 5173 on 0.0.0.0. Vite owns HMR; the development-only
-Working bridge reports content-free connection state to a configured dashboard
-origin and is absent from production. VibeEasy owns checkpoint/recovery and Live
+Development uses strict port 5173 on 0.0.0.0. Vite owns local HMR.
+VibeEasy owns checkpoint/recovery and Live
 publication; do not run Wrangler deploy from a Project workspace.
 
 ## Play

@@ -28,7 +28,7 @@ The dashboard's developer profile is separate from deployment environment select
 
 `DASHBOARD_URL` is the single human origin (`dash.vibeeasy.dev`) in deployed environments. Dashboard Wrangler generation projects it and the selected Platform URL as server-side Worker variables. The current deployment selects development upstreams; later cutover selects production upstreams without changing `DASHBOARD_URL`.
 
-`DASHBOARD_URL` is projected to the dashboard and Platform Workers (Platform still projects the template bridge target until Task 510); `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
+`DASHBOARD_URL` is projected to the dashboard and Platform Workers (Platform uses it for its retained dashboard authorization boundary); `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
 
 The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. Dashboard routing uses same-origin `/api/` and Worker bindings. Vite projects only the public, copy-only assistant connection URL from `getDerivedCoordinates(getEnvironmentConfig(...))` for the selected local/cloud/deploy profile through `lib/env.ts`. This URL is not a browser fetch target or credential; no secret-bearing `VITE_*` input is added. Cloud and deployed dashboard builds use development coordinates, matching the enforced Worker deployment selection. The browser no longer receives preview navigation coordinates; remaining Worker/infrastructure projections retire in Task 511.
 
@@ -629,24 +629,6 @@ Hosted embedding/response security code and its cookie/header transport are remo
 Dashboard frame policy/deployment coordinate cleanup belongs to Task 511. No
 replacement iframe, origin allowance or local tunnel is introduced.
 
-## Working development bridge configuration
-
-`DASHBOARD_URL` still supplies the existing generated-application development bridge
-target until Task 510 removes that template contract. Workspace provider composition passes its exact origin to both initial
-and checkpoint-resumed dev roles as `VIBEEASY_DASHBOARD_ORIGIN`; this is generated
-non-secret application process configuration, not an operator env override or
-control-plane credential. The starter serve-only plugin fails on non-origin
-values and injects nothing when absent. Production builds receive no bridge
-configuration. Version 1, its four finite states and exact-window/origin checks
-are fixed private protocol/security constants, not configurable policy.
-
-The Platform session decoder has a code-owned 16 KiB byte ceiling before JSON parsing. The dashboard identity/account projection decoder shares the existing 2 KiB ceiling. These are internal transport allocation bounds, not public account quotas or environment settings; malformed upstream data is replaced by fixed safe error causes. Account queries reuse the existing browser freshness/retention policy and private cache lifetime.
-
-Database enablement REST framing has a local 1 KiB request-body ceiling in the
-Project HTTP adapter, enforced before JSON collection. The operation accepts no
-product options; this is a transport allocation bound, with no environment knob
-or database quota. MCP retains its shared selector-only input schema.
-
 ## Retired App account provisioning inputs
 
 New Working roles hash version `working-v4`, exact origin and the Working session
@@ -759,8 +741,11 @@ override. Its presence enables exact local admission; invalid values fail
 configuration. Managed startup supplies this same fixed local canonical origin;
 prior preview-origin roles retire through the versioned auth identity. Auth/session
 factories validate the effective request origin before giving Better Auth a static
-baseURL. The current immutable App artifact still contains the old preview-proxy
-admission branch; Task 510 removes it with matching artifact publication.
+baseURL. Development requires both origin bindings to equal LOCAL_APP_ORIGIN;
+forwarded hints must corroborate the direct URL. There is no preview-proxy admission
+or template dashboard-origin injection. Exact preview-free source identities and
+the guarded catalog cutover live in the registry/migration 0030, with actual backup
+verification and hosted publication owned by Task 513.
 Each request trusts only its selected origin for callbacks and CSRF. Production
 builds/publication do not receive this capability and retain HTTPS-only single-origin
 auth. These are security constants, not RuntimeConfig or EnvironmentConfig knobs.

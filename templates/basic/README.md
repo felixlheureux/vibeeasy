@@ -49,8 +49,7 @@ The UI uses the shared pure calculation without a network dependency. Keep futur
 server operations specific and independently validated. Do not add arbitrary URL
 fetchers or generic proxies. `/api/*` and `/health` are Worker-first; other paths
 use Cloudflare Workers Assets with SPA fallback. Production output comes from
-`vite build`. The development-only Working bridge reports content-free HMR state
-when VibeEasy supplies its dashboard origin; it is absent from Live builds.
+`vite build`. Vite owns local development HMR.
 
 ## State and persistence
 

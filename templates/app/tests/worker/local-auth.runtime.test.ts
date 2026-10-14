@@ -4,8 +4,12 @@ import { beforeAll, beforeEach, expect, it } from "vitest";
 import app from "../../src/server/index";
 import { LOCAL_APP_ORIGIN } from "../../src/shared/development-app";
 
-const preview = "https://app.test";
-const development = { ...env, VIBEEASY_APP_LOCAL_ORIGIN: LOCAL_APP_ORIGIN };
+const live = "https://app.test";
+const development = {
+  ...env,
+  VIBEEASY_APP_ORIGIN: LOCAL_APP_ORIGIN,
+  VIBEEASY_APP_LOCAL_ORIGIN: LOCAL_APP_ORIGIN,
+};
 beforeAll(() => applyD1Migrations(env.DB, env.TEST_MIGRATIONS));
 beforeEach(async () => {
   for (const table of ["notes", "session", "account", "user", "rate_limit"])
@@ -34,7 +38,7 @@ const credentials = {
   email: "local@app.test",
   password: "local-password-123",
 };
-it("uses one Working D1/key for local and preview with separate cookie scopes and sessions", async () => {
+it("uses local signup, session, protected data, logout and fresh login", async () => {
   const signup = await app.fetch(
     request(LOCAL_APP_ORIGIN, "/api/auth/sign-up/email", credentials),
     development,
@@ -66,69 +70,6 @@ it("uses one Working D1/key for local and preview with separate cookie scopes an
     ).status,
   ).toBe(201);
 
-  const proxy = {
-    Origin: preview,
-    Host: "localhost:5173",
-    "x-forwarded-host": "app.test",
-    "x-forwarded-proto": "https",
-  };
-  const login = await app.fetch(
-    request(
-      "http://localhost:5173",
-      "/api/auth/sign-in/email",
-      credentials,
-      "",
-      proxy,
-    ),
-    development,
-  );
-  expect(login.status).toBe(200);
-  const previewHeader = login.headers.get("Set-Cookie") ?? "";
-  expect(previewHeader).toMatch(/^__Secure-vibeeasy-app\.session_token=/);
-  expect(previewHeader).toContain("Secure");
-  expect(previewHeader).toContain("HttpOnly");
-  expect(previewHeader).not.toMatch(/Domain=/i);
-  const previewCookie = previewHeader.split(";")[0];
-  const notes = await app.fetch(
-    request(
-      "https://localhost:5173",
-      "/api/notes",
-      undefined,
-      previewCookie,
-      proxy,
-    ),
-    development,
-  );
-  expect(await notes.json()).toMatchObject({
-    notes: [{ text: "Same Working data" }],
-  });
-  expect(
-    await env.DB.prepare("SELECT count(*) AS count FROM user").first(),
-  ).toEqual({ count: 1 });
-  expect(
-    await env.DB.prepare("SELECT count(*) AS count FROM session").first(),
-  ).toEqual({ count: 2 });
-  expect(
-    await (
-      await app.fetch(
-        request(preview, "/api/auth/get-session", undefined, localCookie),
-        development,
-      )
-    ).json(),
-  ).toBeNull();
-  expect(
-    await (
-      await app.fetch(
-        request(
-          LOCAL_APP_ORIGIN,
-          "/api/auth/get-session",
-          undefined,
-          previewCookie,
-        ),
-        development,
-      )
-    ).json(),
-  ).toBeNull();
   expect(
     (
       await app.fetch(
@@ -140,11 +81,28 @@ it("uses one Working D1/key for local and preview with separate cookie scopes an
   expect(
     (
       await app.fetch(
-        request(preview, "/api/notes", undefined, previewCookie),
+        request(LOCAL_APP_ORIGIN, "/api/notes", undefined, localCookie),
         development,
       )
     ).status,
-  ).toBe(200);
+  ).toBe(401);
+  const login = await app.fetch(
+    request(LOCAL_APP_ORIGIN, "/api/auth/sign-in/email", credentials),
+    development,
+  );
+  expect(login.status).toBe(200);
+  const cookie = (login.headers.get("Set-Cookie") ?? "").split(";")[0];
+  expect(
+    await (
+      await app.fetch(
+        request(LOCAL_APP_ORIGIN, "/api/notes", undefined, cookie),
+        development,
+      )
+    ).json(),
+  ).toMatchObject({ notes: [{ text: "Same Working data" }] });
+  expect(
+    await env.DB.prepare("SELECT count(*) AS count FROM user").first(),
+  ).toEqual({ count: 1 });
 });
 
 it("rejects foreign hosts/origins, ports, forwarded values and callbacks before account writes", async () => {
@@ -156,7 +114,7 @@ it("rejects foreign hosts/origins, ports, forwarded values and callbacks before 
       Host: "foreign.test",
     }),
     request(LOCAL_APP_ORIGIN, "/api/auth/sign-up/email", credentials, "", {
-      Origin: preview,
+      Origin: live,
     }),
     request(LOCAL_APP_ORIGIN, "/api/auth/sign-up/email", credentials, "", {
       Forwarded: "host=app.test;proto=https",
@@ -201,11 +159,11 @@ it("keeps production HTTPS-only and loopback-ineligible; invalid development cap
   for (const input of [
     request(LOCAL_APP_ORIGIN, "/api/auth/get-session"),
     request("https://foreign.test", "/api/auth/get-session"),
-    request(preview, "/api/auth/get-session", undefined, "", {
+    request(live, "/api/auth/get-session", undefined, "", {
       "x-forwarded-host": "127.0.0.1:5173",
       "x-forwarded-proto": "http",
     }),
-    request(preview, "/api/auth/sign-up/email", {
+    request(live, "/api/auth/sign-up/email", {
       ...credentials,
       callbackURL: LOCAL_APP_ORIGIN,
     }),
@@ -218,7 +176,7 @@ it("keeps production HTTPS-only and loopback-ineligible; invalid development cap
     { ...env, VIBEEASY_APP_LOCAL_ORIGIN: "http://localhost:5173" },
   ])
     expect(
-      (await app.fetch(request(preview, "/api/auth/get-session"), bindings))
+      (await app.fetch(request(live, "/api/auth/get-session"), bindings))
         .status,
     ).toBe(500);
 });
@@ -226,7 +184,7 @@ it("keeps production HTTPS-only and loopback-ineligible; invalid development cap
 it.each([
   "https://foreign.test/",
   "http://localhost:5173/",
-  `${preview}/`,
+  `${live}/`,
   "//foreign.test/",
 ])("rejects callback %s without an account write", async (callbackURL) => {
   const response = await app.fetch(
@@ -271,7 +229,7 @@ it("accepts only corroborating production proxy hints without expanding its orig
   expect(
     (
       await app.fetch(
-        request(preview, "/api/auth/sign-up/email", credentials, "", {
+        request(live, "/api/auth/sign-up/email", credentials, "", {
           "x-forwarded-host": "app.test",
           "x-forwarded-proto": "https",
         }),
@@ -282,7 +240,7 @@ it("accepts only corroborating production proxy hints without expanding its orig
   expect(
     (
       await app.fetch(
-        request(preview, "/api/auth/get-session", undefined, "", {
+        request(live, "/api/auth/get-session", undefined, "", {
           "x-forwarded-proto": "http",
         }),
         env,

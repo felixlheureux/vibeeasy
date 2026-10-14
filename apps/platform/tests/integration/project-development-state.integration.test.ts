@@ -19,10 +19,7 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
-import {
-  APP_VERSION_ID,
-  RETAINED_APP_SOURCE_REF,
-} from "../../src/projects/templates/registry.js";
+import { APP_VERSION_ID } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 it("preserves legacy unknown, defaults only future Projects and admits one monotonic transition", async () => {
@@ -101,10 +98,16 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
     const legacy = await service.get(actor, id);
     expect(legacy.development_state).toBe("unknown");
     expect(ProjectResourceSchema.parse(legacy)).toEqual(legacy);
-    const created = await service.create(actor, {
+    // Historical schema fixture cannot invoke current admission against retired bytes.
+    const freshId = newUuidV7();
+    await db.insert(schema.projects).values({
+      id: freshId,
+      workspaceId,
       name: "Fresh History",
-      template: "basic",
+      slug: "fresh-history",
+      databaseEnabled: false,
     });
+    const created = await service.get(actor, formatProjectId(freshId));
     expect(created.development_state).toBe("not_started");
     expect((await service.list(actor)).projects).toContainEqual(legacy);
     await expect(
@@ -168,7 +171,9 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
           where: eq(schema.projectTemplateVersions.id, APP_VERSION_ID),
         })
       )?.sourceRef,
-    ).toBe(RETAINED_APP_SOURCE_REF);
+    ).toBe(
+      "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0",
+    );
     expect(await service.get(actor, id)).toEqual(beforeCutover);
   } finally {
     await concurrentDb?.$client.end();

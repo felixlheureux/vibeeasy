@@ -289,21 +289,22 @@ describe("native prepared Project workspace", () => {
     ).toBe(false);
   });
 
-  it("passes the configured dashboard origin to initial and checkpoint-resumed development roles", async () => {
+  it("starts initial and checkpoint-resumed development roles with only local runtime inputs", async () => {
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
     vi.spyOn(GitManager.prototype, "getHeadSha").mockResolvedValue(
       "a".repeat(40),
     );
     const runtime = sandbox(marker());
-    const origin = "https://dash.vibeeasy.dev";
-    const manager = new WorkspaceManager(undefined, origin);
+    const manager = new WorkspaceManager();
     await manager.ensure(runtime as never, spec, {
       startDevelopmentProcess: true,
     });
     expect(runtime.startRole).toHaveBeenLastCalledWith(
       "dev",
       expect.objectContaining({
-        env: expect.objectContaining({ VIBEEASY_DASHBOARD_ORIGIN: origin }),
+        env: expect.not.objectContaining({
+          VIBEEASY_DASHBOARD_ORIGIN: expect.anything(),
+        }),
       }),
     );
     await runtime.stopRole();
@@ -311,7 +312,9 @@ describe("native prepared Project workspace", () => {
     expect(runtime.startRole).toHaveBeenLastCalledWith(
       "dev",
       expect.objectContaining({
-        env: expect.objectContaining({ VIBEEASY_DASHBOARD_ORIGIN: origin }),
+        env: expect.not.objectContaining({
+          VIBEEASY_DASHBOARD_ORIGIN: expect.anything(),
+        }),
       }),
     );
   });

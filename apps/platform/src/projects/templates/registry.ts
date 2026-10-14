@@ -3,25 +3,19 @@ import sourceOnlyAcceptance from "./acceptance-source-only-v1.json" with {
   type: "json",
 };
 import appV1 from "./app-v1.json" with { type: "json" };
-import retainedAppV1 from "./app-v1-retained.json" with { type: "json" };
 import basicV1 from "./basic-v1.json" with { type: "json" };
 import gameV1 from "./game-v1.json" with { type: "json" };
 import websiteV1 from "./website-v1.json" with { type: "json" };
 
 export const APP_VERSION_ID = "01995b6f-0000-7000-8000-000000000004";
-export const RETAINED_APP_SOURCE_REF =
-  "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0";
-export const RETAINED_APP_INITIAL_SHA =
-  "26409f92603be24c6c8ec13f08a90a7d60d3448e";
-Object.freeze(retainedAppV1);
 export const APP_SOURCE_REF =
-  "app/1/sha256:3b02ebd05a03590e9a078101bea2aee77e1918e779fa6828aa94318c96d3142e";
-export const APP_INITIAL_SHA = "e0fa8137f591867a92d629479e62237ac8f826b0";
+  "app/1/sha256:ccc721fd2252f1efd731198bc99c5c4a0980e7ba6c8b306374c0f39d22b8523d";
+export const APP_INITIAL_SHA = "1a0dc632ca4458f557898da6906e1f3ae8eb632d";
 Object.freeze(appV1);
 export const BASIC_VERSION_ID = "01995b6f-0000-7000-8000-000000000006";
 export const BASIC_SOURCE_REF =
-  "basic/1/sha256:a939eda0eef180d237640f8be218771638a34f4e8e38c895fea1177ed5ad5e7d";
-export const BASIC_INITIAL_SHA = "486fdbc095ad57ecbc32d3a2e590e647ac6f2739";
+  "basic/1/sha256:40523c122a2302f8bf795ec9e40975e087bba79e96c439cda591d0a74f97c867";
+export const BASIC_INITIAL_SHA = "cec223ebbd770e02cd5233e13541550623385484";
 Object.freeze(basicV1);
 export const WEBSITE_VERSION_ID = "01995b6f-0000-7000-8000-000000000007";
 export const WEBSITE_SOURCE_REF =
@@ -31,28 +25,21 @@ Object.freeze(websiteV1.files);
 Object.freeze(websiteV1.binaryFiles);
 export const GAME_VERSION_ID = "01995b6f-0000-7000-8000-000000000008";
 export const GAME_SOURCE_REF =
-  "game/1/sha256:95ecdca17c8a6222a4936c84e7dc442a5396f90f58291bcaf98e83ba7e6e1190";
-export const GAME_INITIAL_SHA = "add450628a6fe78a6e080e29568cf1979cb2d9e8";
+  "game/1/sha256:1f5b806a7c74844cc046a259955a5d20f68d4fc5f95476b6e1289c5bba4c9eb5";
+export const GAME_INITIAL_SHA = "789304e4321fefbfa82b8d21c73d54544d2ab87f";
 Object.freeze(gameV1);
 // Native acceptance-only descriptor: no public catalog or default activation.
 // Cloud fixtures create published Basic through the dashboard session endpoint.
 export const SOURCE_ONLY_ACCEPTANCE_VERSION_ID =
   "01995b6f-0000-7000-8000-000000000005";
 export const SOURCE_ONLY_ACCEPTANCE_REF =
-  "acceptance-source-only/1/sha256:a939eda0eef180d237640f8be218771638a34f4e8e38c895fea1177ed5ad5e7d";
+  "acceptance-source-only/1/sha256:40523c122a2302f8bf795ec9e40975e087bba79e96c439cda591d0a74f97c867";
 export const SOURCE_ONLY_ACCEPTANCE_SHA =
-  "58eb3ecb0119d425d8aecd3fb806010ca4e0f593";
+  "d56ff4b5cae489730689bccc61714bdcc559b845";
 Object.freeze(sourceOnlyAcceptance);
 
 // Exact retained artifacts only; authoring directories are never runtime inputs.
 const versions = [
-  {
-    versionId: APP_VERSION_ID,
-    templateKey: "app",
-    sourceRef: RETAINED_APP_SOURCE_REF,
-    files: retainedAppV1,
-    initialSha: RETAINED_APP_INITIAL_SHA,
-  },
   {
     versionId: GAME_VERSION_ID,
     templateKey: "game",

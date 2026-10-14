@@ -42,13 +42,13 @@ App authoring includes TanStack Router/Query/Form, Zod, Tailwind v4, source-owne
 shadcn/Base UI primitives and Better Auth email/password authentication. Hono RPC,
 `@vibeeasy/sdk`, SSR, React Server Components and a platform DSL are not included.
 Published App v1 includes Better Auth email/password signup, login, sessions and user-owned Notes. Registration policy is application-owned; the baseline enables ordinary signup.
-Working and Live keep separate users, databases, sessions and keys. Application cookies use the `vibeeasy-app` prefix so the preview boundary can preserve them while stripping platform Better Auth credentials. Cookies remain host-only.
+Working and Live keep separate users, databases, sessions and keys. Application cookies use the `vibeeasy-app` prefix independently of platform Better Auth credentials. Cookies remain host-only.
 
 ## App authoring foundation
 
 `templates/app` preserves the same React/Vite/Cloudflare/Hono/D1/Drizzle runtime,
 strict development port, local D1 persistence, migrations, health, asset routing
-and development-only Working bridge. Its browser entry is `src/client/main.tsx`,
+and framework-owned local HMR. Its browser entry is `src/client/main.tsx`,
 with composition in `src/client/app/app.tsx`, reusable components under
 `src/client/components/`, and Hono composition/feature routes under `src/server/`.
 There is no historical test-only `src/App.tsx` indirection in this source.
@@ -148,14 +148,17 @@ HTTP. CSRF remains enabled. No wildcard or broad trustedProxyHeaders inference.
 
 Local Chromium uses the running Working application, D1 and Working key. Managed
 role input identity advances to `working-v4`; a prior preview-origin role retires
-before local readiness. The current immutable artifact retains the old preview-proxy
-branch until Task 510 removes it and republishes matching authoring/bundled bytes.
-Live receives no local capability, requires its exact configured HTTPS origin and
-refuses loopback. Task 513 owns the coherent hosted removal rollout.
+before local readiness. Authoring and immutable artifacts admit only this fixed
+local origin during development and the exact configured HTTPS Live origin without
+local capability. Forwarded headers must corroborate the direct request URL;
+there is no preview proxy admission. Task 513 owns coherent hosted rollout.
 
-App remains v1 by human direction. The additive catalog replacement locks Project
-writes, requires zero active or archived App references and checks the exact prior
-descriptor before replacing it. The previous exact artifact remains resolvable.
+Preview-free App/Basic/Game v1 publication uses migration 0030. It locks Project,
+catalog and checkpoint/backup/snapshot writers and requires every affected active
+or archived Project to have a ready current source checkpoint and any paired
+snapshot ready before changing exact catalog refs. Task 513 verifies actual saved
+artifacts and preserves bootstrap-only consumers through the existing durable-source
+path before applying it. No old bundled fallback or source rewrite remains.
 Existing Project source, migrations, sessions and data are never silently upgraded.
 For an authorized old-Project adaptation, inspect its serving auth/Vite source and
 apply only the request-aware factory/session calls and fixed serve-only projection,
@@ -173,7 +176,6 @@ app/
 ├── migrations/
 ├── public/
 ├── vite.config.ts
-├── working-app-bridge.ts
 ├── wrangler.jsonc
 ├── package.json
 ├── pnpm-workspace.yaml
@@ -195,15 +197,11 @@ argv = pnpm dev --host 0.0.0.0 --port 5173
 port = 5173
 ```
 
-The starter's Vite config uses React plus Cloudflare's Vite plugin, binds to `0.0.0.0:5173`, and requires that exact port. Vite owns HMR. VibeEasy edits files and proxies the development server; it does not implement its own HMR protocol.
+The starter's Vite config uses React plus Cloudflare's Vite plugin, binds to `0.0.0.0:5173`, and requires that exact port. Vite owns HMR. VibeEasy edits files and manages local application processes.
 
-App, Basic and Game's `working-app-bridge.ts` Vite plugin injects one virtual client module
-only when serving development with the platform-supplied
-`VIBEEASY_DASHBOARD_ORIGIN`. This non-secret origin derives from `DASHBOARD_URL`;
-it is never inferred from browser input. The guarded `import.meta.hot` listeners
-report only fixed connection/update/reconnect/error states through exact-origin
-postMessage, with no customer/error content or extra dependency. The plugin does
-not participate in production builds. Existing Project source is not automatically modified.
+App, Basic, Game and Website retain framework-owned local HMR. Templates contain
+no dashboard bridge, virtual message module or dashboard-origin injection. Humans
+review confirmed Live releases; agent verification runs locally.
 
 ## Worker and asset contract
 
@@ -396,7 +394,7 @@ TanStack or Zustand baseline. Browser storage, if added, is one-browser
 convenience rather than authoritative/shared persistence.
 
 Basic retains strict port 5173, Cloudflare Vite, exact `/health`, Worker-first
-`/api/*` and SPA assets, and the development-only Working HMR bridge. The server
+`/api/*` and SPA assets, with framework-owned local HMR. The server
 entry is `src/server/index.ts`, client entry `src/client/main.tsx`, and binding
 owner `src/server/env.ts`. Its standalone lockfile and `pnpm check` cover
 typecheck, real local Worker and Testing Library tests, then `vite build`.
@@ -404,7 +402,7 @@ The [database integration guide](../templates/basic/docs/database.md) follows
 the canonical capability-first recipe without dormant database dependencies.
 Source-only checkpoints and releases reuse the standard Vite production path;
 database and migrate steps are skipped and candidates have no DB binding.
-Hosted Working/HMR, physical recovery and Live proof lives in
+Hosted retained-product proof is reconciled by Task 512/513 in
 [`basic-template.cloud.test.ts`](../tests/cloud/basic-template.cloud.test.ts).
 
 ## Supported Astro production source

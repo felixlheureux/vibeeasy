@@ -134,7 +134,6 @@
       "templates/app/vite.config.ts",
       "templates/app/vitest.config.ts",
       "templates/app/tests/**",
-      "templates/app/working-app-bridge.ts",
       "templates/app/drizzle.config.ts",
       "templates/app/package.json",
       "templates/app/tsconfig.json",

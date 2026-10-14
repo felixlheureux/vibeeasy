@@ -1,8 +1,8 @@
 # Task 505 — Completely remove hosted Project preview
 
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan, not executable.**
-**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–508 are complete locally; 509 is next.**
-**Queue:** 509–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
+**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–510 are complete locally; 511 is next.**
+**Queue:** 511–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
 
 ## Product decision and precise boundary
 
@@ -135,3 +135,19 @@ HMR helpers retire with the feature; mixed fixtures/test-only host formatting re
 unit. No template publication or hosted/provider mutation;513 still owns exact old
 session/resource settlement without source-destructive reset. Queue now510; user
 requested stopping after509, so510 has not begun.
+
+
+510: local acceptance complete; [its record](510-preview-free-template-artifacts.md)
+contains exact source-ref/Git identity transitions, authoring/bundle parity,
+standalone local-auth/build proof and fresh32/32 repository acceptance. App/Basic/
+Game/internal acceptance bridges, dashboard injection and retained App fallback
+are deleted; Website stays byte-identical. Mixed proxy-session assertions retire
+with preview; local signup/login/session/Notes/logout and HTTPS Live cookie/origin
+proof remain in actual App workerd/D1 owners. Historical migration assertions remain
+metadata checks; current catalog resolvability and old-ref refusal have real owners.
+Migration0030 atomically checks exact prior refs and all active/archived source
+consumers under writer locks; saved checkpoints/backups remain identical. No hosted
+publication or customer/source/provider mutation. 513 must verify actual archives
+and preserve bootstrap-only consumers while the prior serving revision remains,
+then publish the matched candidate; a blocker cannot authorize reset, missing-source
+fallback or a retained old platform reader. No task-owned debug/provider residue.

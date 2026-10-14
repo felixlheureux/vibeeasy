@@ -16,7 +16,7 @@
 - `src/server/index.ts` owns Hono `/health`; `src/server/env.ts` owns bindings.
   Keep exact read-only health, Worker-first APIs and SPA asset fallback.
 - No baseline React, auth, DB, multiplayer, WebRTC, Durable Objects or editor.
-- Vite owns HMR. Keep the Working bridge out of production. VibeEasy owns
+- Vite owns local HMR. VibeEasy owns
   workspace recovery/checkpointing and Live publication.
 
 ## Database capability

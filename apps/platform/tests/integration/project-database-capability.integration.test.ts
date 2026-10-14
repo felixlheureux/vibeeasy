@@ -175,9 +175,11 @@ it("upgrades historical Projects and copies immutable template capability once t
     // Fixture-owned catalog: reinsert the unused supported Basic descriptor
     // with true (opposite its normal default) to prove admission copies data, not template names.
     // Existing immutable versions are never UPDATEd and other template records are retained.
-    const version = retained.find(
-      (entry) => entry.templateKey === "basic" && entry.version === "1",
-    );
+    // Admission uses the exact current published artifact, while the historical
+    // snapshot above remains evidence for capability backfill.
+    const version = (
+      await db.select().from(schema.projectTemplateVersions)
+    ).find((entry) => entry.templateKey === "basic" && entry.version === "1");
     if (!version) throw new Error("Missing Basic v1");
     await db
       .update(schema.projectTemplates)

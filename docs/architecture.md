@@ -254,6 +254,17 @@ Provider construction belongs at composition boundaries. Domain services receive
 
 ## Project creation admission
 
+The bundled registry ships only preview-free App/Basic/Game/Website and internal
+source-only acceptance payloads. Retired template refs fail closed. Migration 0030
+changes App/Basic/Game catalog descriptors under writer locks only after each
+active or archived consumer has a ready saved-source checkpoint (and ready paired
+snapshot if present). Project/source/checkpoint bytes and pointers are untouched;
+WorkspaceSourceService still restores the exact current backup before considering
+bootstrap. Task 513 verifies provider artifacts and preserves bootstrap-only
+consumers before coherent hosted publication. It cannot use a development reset
+or silently substitute new source for a retired bootstrap reference.
+
+
 Only App, Basic, Website and Game have executable source artifacts. Legacy Starter source, cache inputs and catalog records are retired. The additive retirement migration holds table writer locks and rejects every active or archived Starter-backed Project; exact owned-resource cleanup precedes catalog deletion. Applied migration history is preserved. The Project template-column default is App, matching the internal admission default.
 
 The internal admission command retains a default `app` template for domain callers; the shared public dashboard/MCP creation contract requires an explicit catalog starter and initial database choice.

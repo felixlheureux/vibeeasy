@@ -225,6 +225,19 @@ Use the actual current `package.json` scripts if names change; do not copy stale
 
 Develop and validate authoring source in `templates/app`, `templates/basic`, `templates/website` and `templates/game`; authoring and immutable catalog artifacts remain separate until explicit publication. Project bootstrap consumes the selected immutable bundled registry version; future versions require a new retained artifact and catalog descriptor. There is no GitHub starter mirror or starter sync/publish command, and no publication credentials are required.
 
+## Preview-free template publication proof
+
+Registry tests verify authoring/artifact parity for all four templates and the
+internal source-only fixture, exact digest/Git identity, no dashboard bridge markers
+and fail-closed retired refs. App workerd/D1 tests retain local signup/login/session,
+protected data/logout, direct-origin/forwarded/callback rejection and HTTPS-only
+Live separation. The removed preview-proxy session branch has no compatibility test.
+The real PostgreSQL Accounts-capability owner additionally proves migration 0030
+rejects active/archived unsaved and staged consumers, preserves exact checkpoint
+and backup metadata, retains immutable triggers and converges on migration replay.
+Actual provider archive verification and exact old bootstrap preservation stay
+with Task 513; test metadata is not evidence of real R2 bytes.
+
 ## Basic authoring proof
 
 `corepack pnpm --filter vibeeasy-basic check` validates the standalone Basic

@@ -19,7 +19,7 @@ import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
-  RETAINED_APP_SOURCE_REF,
+  templateSource,
 } from "../../src/projects/templates/registry.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
@@ -258,7 +258,8 @@ it("backfills old Projects false and copies immutable Accounts capability only o
       JSON.stringify(through28),
     );
     await migrate(db, { migrationsFolder: oldMigrations });
-    oldSourceRef = RETAINED_APP_SOURCE_REF;
+    oldSourceRef =
+      "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0";
     for (const archived of [false, true])
       await db.$client.query(
         "insert into projects (id, workspace_id, name, slug, template_version_id, database_enabled, archived_at) values ($1, $2, $3, $3, $4, true, $5)",
@@ -376,5 +377,243 @@ it("backfills old Projects false and copies immutable Accounts capability only o
     await db?.$client.end();
     await fixture?.dispose();
     await rm(oldMigrations, { recursive: true, force: true });
+  }
+});
+
+it("publishes preview-free descriptors only after active and archived source is preserved", async () => {
+  const folder = fileURLToPath(
+    new URL("../../../../packages/db/migrations", import.meta.url),
+  );
+  const previous = await mkdtemp(join(tmpdir(), "vibeeasy-preview-free-"));
+  let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
+  let db: ReturnType<typeof createDb> | undefined;
+  try {
+    const journal = JSON.parse(
+      await readFile(join(folder, "meta/_journal.json"), "utf8"),
+    );
+    journal.entries = journal.entries.filter(
+      (entry: { idx: number }) => entry.idx < 30,
+    );
+    await mkdir(join(previous, "meta"));
+    await writeFile(
+      join(previous, "meta/_journal.json"),
+      JSON.stringify(journal),
+    );
+    await Promise.all(
+      journal.entries.map(({ tag }: { tag: string }) =>
+        copyFile(join(folder, `${tag}.sql`), join(previous, `${tag}.sql`)),
+      ),
+    );
+    fixture = await createIsolatedDatabase(inject("databaseUrl"), previous);
+    db = createDb(fixture.databaseUrl);
+    const competing = createDb(fixture.databaseUrl);
+    try {
+      await db.$client.query("begin");
+      const publication = await readFile(
+        join(folder, "0030_preview_free_templates.sql"),
+        "utf8",
+      );
+      await db.$client.query(
+        publication.split("--> statement-breakpoint")[0] ?? "",
+      );
+      for (const table of [
+        "projects",
+        "project_templates",
+        "project_template_versions",
+        "development_checkpoints",
+        "development_source_backups",
+        "development_db_snapshots",
+      ]) {
+        await competing.$client.query("begin");
+        try {
+          await expect(
+            competing.$client.query(
+              `lock table ${table} in row exclusive mode nowait`,
+            ),
+          ).rejects.toMatchObject({ code: "55P03" });
+        } finally {
+          await competing.$client.query("rollback");
+        }
+      }
+    } finally {
+      await db.$client.query("rollback");
+      await competing.$client.end();
+    }
+    const workspaceId = newUuidV7();
+    await db
+      .insert(schema.workspaces)
+      .values({ id: workspaceId, name: "Preserved source", slug: workspaceId });
+    const before = (
+      await db.$client.query(
+        "select * from project_template_versions order by id",
+      )
+    ).rows;
+    const ids: string[] = [];
+    for (const templateVersionId of [
+      APP_VERSION_ID,
+      "01995b6f-0000-7000-8000-000000000006",
+      "01995b6f-0000-7000-8000-000000000008",
+    ]) {
+      for (const archived of [false, true]) {
+        const id = newUuidV7();
+        ids.push(id);
+        await db.insert(schema.projects).values({
+          id,
+          workspaceId,
+          name: id,
+          slug: id,
+          templateVersionId,
+          databaseEnabled: false,
+          archivedAt: archived ? new Date() : null,
+        });
+      }
+    }
+    const database = db;
+    const reject = async () => {
+      await expect(
+        migrate(database, { migrationsFolder: folder }),
+      ).rejects.toThrow(/requires preserved source/);
+      expect(
+        (
+          await database.$client.query(
+            "select * from project_template_versions order by id",
+          )
+        ).rows,
+      ).toEqual(before);
+      // Rollback cannot leave the immutable guard disabled.
+      await expect(
+        database.$client.query(
+          "update project_template_versions set source_ref = 'forged' where template_key='basic'",
+        ),
+      ).rejects.toThrow(/immutable/);
+    };
+    await reject();
+    for (const [index, id] of ids.entries()) {
+      const backupId = newUuidV7(),
+        checkpointId = newUuidV7();
+      await db.insert(schema.developmentSourceBackups).values({
+        id: backupId,
+        projectId: id,
+        providerBackupId: newUuidV7(),
+        dir: "/workspace/project",
+        sizeBytes: 42,
+        sha256: "a".repeat(64),
+        format: "tar+zstd/1",
+        gitCommitSha: "b".repeat(40),
+      });
+      await db.insert(schema.developmentCheckpoints).values({
+        id: checkpointId,
+        projectId: id,
+        sourceBackupId: backupId,
+        sequence: 1,
+        status: "staged",
+      });
+      await db
+        .update(schema.projects)
+        .set({
+          currentDevelopmentCheckpointId: checkpointId,
+          developmentCheckpointSequence: 1,
+        })
+        .where(eq(schema.projects.id, id));
+      await reject(); // A pointer, backup row or staged checkpoint alone is insufficient.
+      let snapshotId: string | undefined;
+      if (index === ids.length - 1) {
+        snapshotId = newUuidV7();
+        await db.insert(schema.developmentDbSnapshots).values({
+          id: snapshotId,
+          projectId: id,
+          objectKey: `fixture/${snapshotId}`,
+          sha256: "c".repeat(64),
+          sizeBytes: 32,
+          formatVersion: 1,
+          status: "staging",
+        });
+        await db
+          .update(schema.developmentCheckpoints)
+          .set({ snapshotId })
+          .where(eq(schema.developmentCheckpoints.id, checkpointId));
+      }
+      await db
+        .update(schema.developmentCheckpoints)
+        .set({ status: "ready", readyAt: new Date() })
+        .where(eq(schema.developmentCheckpoints.id, checkpointId));
+      if (snapshotId) {
+        await reject(); // Ready source does not forgive a staging paired DB snapshot.
+        await db
+          .update(schema.developmentDbSnapshots)
+          .set({ status: "ready", readyAt: new Date() })
+          .where(eq(schema.developmentDbSnapshots.id, snapshotId));
+      }
+      if (index < ids.length - 1) await reject(); // Includes the last archived consumer.
+    }
+    const sources = await Promise.all(
+      ids.map((id) =>
+        new WorkspaceSourceService(database).currentCheckpoint(id),
+      ),
+    );
+    const projectRows = (
+      await db.$client.query("select * from projects order by id")
+    ).rows;
+    const backups = (
+      await db.$client.query(
+        "select * from development_source_backups order by id",
+      )
+    ).rows;
+    await db.$client.query(
+      "alter table project_template_versions disable trigger project_template_versions_immutable",
+    );
+    await db.$client.query(
+      "update project_template_versions set source_ref = 'unexpected' where template_key='basic'",
+    );
+    await db.$client.query(
+      "alter table project_template_versions enable trigger project_template_versions_immutable",
+    );
+    await expect(migrate(db, { migrationsFolder: folder })).rejects.toThrow(
+      /exact prior basic descriptor/,
+    );
+    await db.$client.query(
+      "alter table project_template_versions disable trigger project_template_versions_immutable",
+    );
+    await db.$client.query(
+      "update project_template_versions set source_ref = $1 where template_key='basic'",
+      [
+        before.find(
+          (row: { template_key: string }) => row.template_key === "basic",
+        ).source_ref,
+      ],
+    );
+    await db.$client.query(
+      "alter table project_template_versions enable trigger project_template_versions_immutable",
+    );
+    await migrate(db, { migrationsFolder: folder });
+    await migrate(db, { migrationsFolder: folder }); // Lost acknowledgement: applied history converges.
+    expect(
+      await Promise.all(
+        ids.map((id) =>
+          new WorkspaceSourceService(database).currentCheckpoint(id),
+        ),
+      ),
+    ).toEqual(sources);
+    expect(
+      (await db.$client.query("select * from projects order by id")).rows,
+    ).toEqual(projectRows);
+    expect(
+      (
+        await db.$client.query(
+          "select * from development_source_backups order by id",
+        )
+      ).rows,
+    ).toEqual(backups);
+    for (const row of await db.select().from(schema.projectTemplateVersions))
+      expect(templateSource(row.id, row.sourceRef)).toBeDefined();
+    await expect(
+      db.$client.query(
+        "update project_template_versions set source_ref = 'forged' where template_key='app'",
+      ),
+    ).rejects.toThrow(/immutable/);
+  } finally {
+    await db?.$client.end();
+    await fixture?.dispose();
+    await rm(previous, { recursive: true, force: true });
   }
 });

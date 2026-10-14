@@ -11,7 +11,7 @@ corepack pnpm install --frozen-lockfile
 VIBEEASY_APP_ORIGIN=http://127.0.0.1:5173 BETTER_AUTH_SECRET='replace-with-a-local-high-entropy-secret-of-at-least-32-characters' corepack pnpm dev
 ```
 
-Open port **5173** locally, or the Project's Working preview in VibeEasy. VibeEasy prepares dependencies and applies committed local database migrations when starting the workspace. For a standalone checkout, apply migrations before starting development:
+Open **http://127.0.0.1:5173** locally. Humans review the confirmed Live release in VibeEasy. VibeEasy prepares dependencies and applies committed local database migrations when starting the workspace. For a standalone checkout, apply migrations before starting development:
 
 ```sh
 corepack pnpm exec wrangler d1 migrations apply DB --local
@@ -141,7 +141,7 @@ for your product rather than treating an unverified email as elevated authority.
 
 VibeEasy supplies `BETTER_AUTH_SECRET` and the exact `VIBEEASY_APP_ORIGIN` only to
 the managed development runtime and independently to Live publication. Standalone
-serve requires your exact browser origin and a high-entropy secret of at least 32
+serve requires the fixed local browser origin and a high-entropy secret of at least 32
 characters. Wrangler loads the declared required secret; Vite explicitly projects
 only the public origin. Do not enable broad environment imports or commit secret
 files. Build/check require no auth secret or origin; runtime bindings come from
@@ -152,17 +152,16 @@ See the [application authentication responsibilities](https://github.com/vibeeas
 ### Local browser verification
 
 During Vite serve only, the fixed `VIBEEASY_APP_LOCAL_ORIGIN` capability admits
-`http://127.0.0.1:5173` alongside the injected Working preview origin. Use that exact
-URL for container Playwright scripts. Both clients use the same running application,
-Working D1 and secret; each browser signs in independently. Never copy dashboard
-or preview credentials. No restart or global origin replacement is needed.
+exactly `http://127.0.0.1:5173`. Use that URL for container Playwright scripts.
+Local verification uses the running application, Working D1 and Working secret.
+Never copy dashboard credentials.
 
-The server validates exact request/proxy origins before Better Auth and session
-lookup. Each factory trusts only that request's admitted origin for auth and
-callbacks. Local HTTP cookies are host-only HttpOnly SameSite=Lax; HTTPS preview
-and Live retain Secure cookies and the `__Secure-` prefix. Production receives no
-local capability and admits only its configured HTTPS origin. Forwarded headers
-cannot add trusted hosts. Do not enable broad proxy trust or disable CSRF.
+The server validates exact request origins before Better Auth and session lookup.
+Each factory trusts only its configured origin for auth and callbacks. Local HTTP
+cookies are host-only HttpOnly SameSite=Lax; Live retains Secure cookies and the
+`__Secure-` prefix. Production receives no local capability and admits only its
+configured HTTPS origin. Forwarded headers must corroborate the direct URL;
+they cannot add trusted hosts. Do not disable CSRF.
 
 Existing Projects keep their selected source. Image tooling does not upgrade old
 auth source. During authorized development, inspect the actual auth factory and

@@ -50,10 +50,7 @@ export class CloudflareWorkspaceRuntime
       | "prepare"
       | "prepareLocalCheckpoint"
       | "resumeAfterCheckpoint"
-    > = new WorkspaceManager(
-      getRuntimeConfig(env),
-      env.DASHBOARD_URL ? new URL(env.DASHBOARD_URL).origin : undefined,
-    ),
+    > = new WorkspaceManager(getRuntimeConfig(env)),
     private readonly runtimeConfig: Pick<
       RuntimeConfig,
       "workspace" | "operations"

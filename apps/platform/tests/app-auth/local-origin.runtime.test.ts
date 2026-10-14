@@ -10,7 +10,11 @@ const env = bindings as unknown as AppBindings & {
 };
 
 const foreignOrigin = "https://app.test";
-const development = { ...env, VIBEEASY_APP_LOCAL_ORIGIN: LOCAL_APP_ORIGIN };
+const development = {
+  ...env,
+  VIBEEASY_APP_ORIGIN: LOCAL_APP_ORIGIN,
+  VIBEEASY_APP_LOCAL_ORIGIN: LOCAL_APP_ORIGIN,
+};
 beforeAll(() => applyD1Migrations(env.DB, env.TEST_MIGRATIONS));
 beforeEach(async () => {
   for (const table of ["notes", "session", "account", "user", "rate_limit"])

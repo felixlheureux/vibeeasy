@@ -8,7 +8,6 @@ import {
   DEV_SERVER_PORT,
   LOCAL_APP_ORIGIN,
 } from "./src/shared/development-app";
-import { workingAppBridge } from "./working-app-bridge";
 
 export default defineConfig(({ command }) => {
   const appOrigin =
@@ -17,7 +16,6 @@ export default defineConfig(({ command }) => {
     throw new Error("VIBEEASY_APP_ORIGIN is required");
   return {
     plugins: [
-      workingAppBridge(process.env.VIBEEASY_DASHBOARD_ORIGIN),
       tanstackRouter({
         target: "react",
         autoCodeSplitting: true,

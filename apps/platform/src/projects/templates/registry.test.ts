@@ -1,5 +1,14 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { URL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,8 +21,6 @@ import {
   GAME_INITIAL_SHA,
   GAME_SOURCE_REF,
   GAME_VERSION_ID,
-  RETAINED_APP_INITIAL_SHA,
-  RETAINED_APP_SOURCE_REF,
   SOURCE_ONLY_ACCEPTANCE_REF,
   SOURCE_ONLY_ACCEPTANCE_SHA,
   SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
@@ -171,15 +178,7 @@ describe("immutable bundled template source", () => {
       templateSource(APP_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF),
     ).toThrow();
   });
-  it("retains the previous App v1 bytes and packages the canonical development contract", () => {
-    const retained = templateSource(APP_VERSION_ID, RETAINED_APP_SOURCE_REF);
-    expect(
-      `app/1/sha256:${createHash("sha256").update(JSON.stringify(retained.files)).digest("hex")}`,
-    ).toBe(RETAINED_APP_SOURCE_REF);
-    expect(retained.initialSha).toBe(RETAINED_APP_INITIAL_SHA);
-    expect(retained.files["src/server/auth.ts"]).toContain(
-      "createAuth(env: AppBindings)",
-    );
+  it("packages the canonical standalone development contract", () => {
     const source = templateSource(APP_VERSION_ID, APP_SOURCE_REF);
     for (const [path, text] of Object.entries(source.files))
       expect(text, path).toBe(
@@ -197,13 +196,6 @@ describe("immutable bundled template source", () => {
         "utf8",
       ),
     );
-    expect(source.files["pnpm-lock.yaml"]).toBe(
-      retained.files["pnpm-lock.yaml"],
-    );
-    expect(source.files["pnpm-workspace.yaml"]).toBe(
-      retained.files["pnpm-workspace.yaml"],
-    );
-    expect(source.files["package.json"]).toBe(retained.files["package.json"]);
   });
   it("binds immutable App v1 to its complete standalone manifest", () => {
     const { files, initialSha } = templateSource(
@@ -272,6 +264,113 @@ describe("immutable bundled template source", () => {
       expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
         expect.objectContaining({ code: "project.provisioning" }),
       );
+  });
+  it("ships only preview-free payloads and rejects retired bootstrap references", () => {
+    for (const [id, ref, name] of [
+      [APP_VERSION_ID, APP_SOURCE_REF, "app"],
+      [BASIC_VERSION_ID, BASIC_SOURCE_REF, "basic"],
+      [GAME_VERSION_ID, GAME_SOURCE_REF, "game"],
+      [WEBSITE_VERSION_ID, WEBSITE_SOURCE_REF, "website"],
+      [SOURCE_ONLY_ACCEPTANCE_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF, "basic"],
+    ]) {
+      const source = templateSource(id ?? "", ref ?? null);
+      for (const [path, text] of Object.entries(source.files)) {
+        expect(path).not.toMatch(/working-app-bridge/);
+        expect(text).not.toMatch(
+          /VIBEEASY_DASHBOARD_ORIGIN|virtual:vibeeasy-working-app|vibeeasy-working-app|workingAppBridge/,
+        );
+        expect(text, `${name}/${path}`).toBe(
+          readFileSync(
+            new URL(
+              `../../../../../templates/${name}/${path}`,
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        );
+      }
+    }
+    for (const [id, ref] of [
+      [
+        APP_VERSION_ID,
+        "app/1/sha256:505a4a872c162e4e28ab4771f5ce3e8806d6fcf3dbf6d11adc4d16ea5c9e0df0",
+      ],
+      [
+        APP_VERSION_ID,
+        "app/1/sha256:3b02ebd05a03590e9a078101bea2aee77e1918e779fa6828aa94318c96d3142e",
+      ],
+      [
+        BASIC_VERSION_ID,
+        "basic/1/sha256:a939eda0eef180d237640f8be218771638a34f4e8e38c895fea1177ed5ad5e7d",
+      ],
+      [
+        GAME_VERSION_ID,
+        "game/1/sha256:95ecdca17c8a6222a4936c84e7dc442a5396f90f58291bcaf98e83ba7e6e1190",
+      ],
+      [
+        SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+        "acceptance-source-only/1/sha256:a939eda0eef180d237640f8be218771638a34f4e8e38c895fea1177ed5ad5e7d",
+      ],
+    ])
+      expect(() => templateSource(id ?? "", ref ?? null)).toThrow(
+        expect.objectContaining({ code: "project.provisioning" }),
+      );
+  });
+  it("reproduces each initial Git identity from exact text and binary bytes", () => {
+    for (const [id, ref] of [
+      [APP_VERSION_ID, APP_SOURCE_REF],
+      [BASIC_VERSION_ID, BASIC_SOURCE_REF],
+      [GAME_VERSION_ID, GAME_SOURCE_REF],
+      [WEBSITE_VERSION_ID, WEBSITE_SOURCE_REF],
+      [SOURCE_ONLY_ACCEPTANCE_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF],
+    ]) {
+      const source = templateSource(id ?? "", ref ?? null);
+      const cwd = mkdtempSync(join(tmpdir(), "vibeeasy-template-identity-"));
+      try {
+        for (const [path, content] of Object.entries(source.files)) {
+          mkdirSync(dirname(join(cwd, path)), { recursive: true });
+          writeFileSync(join(cwd, path), content);
+        }
+        for (const [path, content] of Object.entries(source.binaryFiles)) {
+          mkdirSync(dirname(join(cwd, path)), { recursive: true });
+          writeFileSync(join(cwd, path), Buffer.from(content, "base64"));
+        }
+        const git = (...args: string[]) =>
+          execFileSync("git", args, {
+            cwd,
+            env: {
+              ...process.env,
+              GIT_AUTHOR_DATE: "2000-01-01T00:00:00Z",
+              GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z",
+            },
+            stdio: ["ignore", "pipe", "pipe"],
+          })
+            .toString()
+            .trim();
+        git(
+          "init",
+          "--template=",
+          "--object-format=sha1",
+          "--initial-branch=vibeeasy/dev",
+        );
+        git("-c", "core.autocrlf=false", "add", "--all");
+        git(
+          "-c",
+          "user.name=VibeEasy",
+          "-c",
+          "user.email=platform@vibeeasy.dev",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "-m",
+          `Template ${ref}`,
+        );
+        expect(git("rev-parse", "HEAD"), ref).toBe(source.initialSha);
+        expect(git("status", "--porcelain")).toBe("");
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    }
   });
   it("fails closed for unknown versions or a descriptor/version mismatch", () => {
     for (const [id, ref] of [

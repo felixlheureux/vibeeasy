@@ -208,7 +208,6 @@ export async function startDevServer(
   sandbox: SandboxIo,
   options?: {
     timeoutMs?: number | undefined;
-    dashboardOrigin?: string | undefined;
     auth?: WorkingAppAuth;
   },
 ): Promise<{ processId: string; port: number }> {
@@ -229,9 +228,6 @@ export async function startDevServer(
               BETTER_AUTH_SECRET: options.auth.secret,
               VIBEEASY_APP_ORIGIN: options.auth.origin,
             }
-          : {}),
-        ...(options?.dashboardOrigin
-          ? { VIBEEASY_DASHBOARD_ORIGIN: options.dashboardOrigin }
           : {}),
       }),
       deadlineMs,

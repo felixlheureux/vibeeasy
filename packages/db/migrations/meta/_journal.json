@@ -211,6 +211,13 @@
       "when": 1791901394287,
       "tag": "0029_app_local_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1792008000000,
+      "tag": "0030_preview_free_templates",
+      "breakpoints": true
     }
   ]
 }

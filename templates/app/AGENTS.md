@@ -53,7 +53,7 @@ Use the existing stack instead of adding competing frameworks without a concrete
 See the [application authentication responsibilities](https://github.com/vibeeasy/platform/blob/main/docs/app-standard.md#authentication-responsibilities) for platform versus application ownership.
 
 - Native browser verification uses exactly `http://127.0.0.1:5173` during Vite serve.
-  The fixed local capability and request-aware auth factory preserve the separate
-  HTTPS human preview origin, cookie scopes and shared Working D1. Sign in separately;
-  never copy platform cookies, replace the global origin or disable CSRF/proxy checks.
+  The fixed local capability and request-aware auth factory use the fixed
+  local origin and Working D1; Live has separate HTTPS sessions. Sign in separately;
+  never copy platform cookies, replace the global origin or disable CSRF/origin checks.
   See README's local verification and existing-Project compatibility limits.

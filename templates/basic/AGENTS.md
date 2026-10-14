@@ -24,7 +24,7 @@
 - Validate untrusted input at the server; keep APIs specific and errors fixed.
 - Never add generic proxy endpoints or arbitrary URL fetchers.
 - Preserve exact read-only `/health`, Worker-first API routing and SPA fallback.
-- Vite owns HMR. Keep the development-only Working bridge out of production.
+- Vite owns local development HMR.
 - Use focused Testing Library tests and actual local Worker tests.
 - React state is transient. localStorage is one-browser convenience, not shared,
   authoritative, account persistence or a VibeEasy database. Never store secrets.
