@@ -27,7 +27,6 @@ module "cloudflare_platform" {
   account_id                = var.cloudflare_account_id
   environment               = "production"
   enable_dispatch_namespace = true
-  enable_preview_routing    = var.enable_preview_routing
   zone_id                   = var.cloudflare_zone_id
   domain                    = var.domain
   database_host             = module.neon.database_host

@@ -1,8 +1,8 @@
 # Task 505 — Completely remove hosted Project preview
 
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan, not executable.**
-**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–510 are complete locally; 511 is next.**
-**Queue:** 511–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
+**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–511 are complete locally; 512 is next.**
+**Queue:** 512–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
 
 ## Product decision and precise boundary
 
@@ -151,3 +151,19 @@ publication or customer/source/provider mutation. 513 must verify actual archive
 and preserve bootstrap-only consumers while the prior serving revision remains,
 then publish the matched candidate; a blocker cannot authorize reset, missing-source
 fallback or a retained old platform reader. No task-owned debug/provider residue.
+
+
+511: local acceptance complete; [its record](511-preview-configuration-and-infrastructure-removal.md)
+contains fresh 32/32 uncached repository proof, five backend-free infrastructure
+cases, exact development state inventory and inspected non-applying staged plans.
+Preview package/deploy/config/Doppler/Worker projections, shared preview flag,
+DNS/routes/outputs and viewer framing allowance are deleted. Stub-exclusive one
+Platform/six root refusal cases retire with the executable; the real Platform
+host/refusal matrix remains. Retained domain/TLS/Live assertions move to the Live
+infrastructure owner. Shared domain/certificate addresses and recorded Live/
+Dispatch/KV identities are preserved; the development root now passes its existing
+Live inputs. Pinned provider host-subset suppression requires an exact-host guard
+and staged old-pack preservation until new Active/TLS proof. No apply/deletion,
+publication or rotation occurred. Historical cloud fixture host constants remain
+only for 512's migration; no runtime compatibility input remains. 513 owns exact
+Worker/direct-access/secret/DNS/route/SAN retirement and retained-product acceptance.

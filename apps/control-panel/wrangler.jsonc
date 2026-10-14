@@ -5,8 +5,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "DASHBOARD_URL": "http://127.0.0.1:5173",
-    "PLATFORM_URL": "http://localhost:8787",
-    "PREVIEW_BASE_HOST": "sandbox.vibeeasy.dev"
+    "PLATFORM_URL": "http://localhost:8787"
   },
   "services": [
     {

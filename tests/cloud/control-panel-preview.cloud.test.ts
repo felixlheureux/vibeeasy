@@ -149,7 +149,7 @@ describe("dashboard canonical Project preview", () => {
         expect(result.exit_code).toBe(0);
         return String(result.stdout);
       };
-      const origin = `https://${fixturePreviewHost(projectId, getEnvironmentConfig("development").previewDomain, "prj-")}`;
+      const origin = `https://${fixturePreviewHost(projectId, "preview.vibeeasy.dev", "prj-")}`;
       const page = await world.browser.newPage();
       const browserErrors: string[] = [];
       const previewResponses: {

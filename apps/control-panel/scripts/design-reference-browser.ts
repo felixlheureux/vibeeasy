@@ -1,7 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath, URL } from "node:url";
 import { chromium, expect } from "@playwright/test";
-import { getEnvironmentConfig } from "@vibeeasy/config";
 import { createServer, preview } from "vite";
 import referenceConfig from "../design-reference/vite.config.js";
 import { dashboardAssetContentSecurityPolicy } from "../src/asset-policy.js";
@@ -155,9 +154,7 @@ try {
 
   // Serve actual normal-build SPA files. A fallback 200 must still be product HTML.
   // Exercise the compiled consumer under the actual Worker's asset CSP.
-  const assetPolicy = dashboardAssetContentSecurityPolicy(
-    getEnvironmentConfig("local").previewDomain,
-  );
+  const assetPolicy = dashboardAssetContentSecurityPolicy();
   product = await preview({
     configFile: false,
     root: panel,

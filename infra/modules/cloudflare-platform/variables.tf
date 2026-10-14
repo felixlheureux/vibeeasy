@@ -28,16 +28,10 @@ variable "database_password" {
   sensitive = true
 }
 
-variable "enable_preview_routing" {
-  type        = bool
-  default     = false
-  description = "Enable long-lived wildcard DNS and Workers Route for per-project preview origins"
-}
-
 variable "zone_id" {
   type        = string
   default     = null
-  description = "Cloudflare Zone ID for the environment domain where preview routing is configured"
+  description = "Cloudflare Zone ID for retained service domains and Live routing"
 }
 
 variable "domain" {
@@ -56,17 +50,10 @@ variable "platform_hostname" {
   default = null
 }
 
-variable "preview_base_hostname" {
-  type    = string
-  default = null
-}
-
-
-
 variable "platform_script_name" {
   type        = string
   default     = null
-  description = "Cloudflare Worker script name to bind the preview route to (e.g., vibeeasy-platform or api-dev)"
+  description = "Platform Worker script name for the retained API Custom Domain"
 }
 
 variable "apps_domain" {

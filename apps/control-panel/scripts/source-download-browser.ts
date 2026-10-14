@@ -85,8 +85,7 @@ try {
             ? "application/octet-stream"
             : "text/html",
         "Content-Length": bytes.length,
-        "Content-Security-Policy":
-          dashboardAssetContentSecurityPolicy("example.invalid"),
+        "Content-Security-Policy": dashboardAssetContentSecurityPolicy(),
         "Cache-Control": "no-store",
       });
       response.end(bytes);

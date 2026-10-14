@@ -86,7 +86,6 @@ Legitimate application terminology remains valid:
 apps/                         # monorepo deployable applications
 apps/auth
 apps/platform
-apps/preview
 apps/dispatch
 GitHub App
 Hono app / React app / Vite app
@@ -172,12 +171,6 @@ REST + MCP resource server
         ├── headless IDE → Cloudflare Sandbox
         └── deployment domain → Workflows / provider adapters
 
-preview request
-        ↓
-apps/preview
-        ↓
-Project development application
-
 production request
         ↓
 apps/dispatch
@@ -191,7 +184,6 @@ Deployable applications currently include:
 
 - `apps/auth` — Better Auth identity/session/OAuth authorization server.
 - `apps/platform` — REST/MCP resource server, Projects, IDE, R2 source durability, Sandbox adapters, deployment application services.
-- `apps/preview` — development preview ingress/routing application.
 - `apps/dispatch` — production hostname → Workers-for-Platforms User Worker routing.
 
 Do not reintroduce a Sandbox Bridge HTTP service. `apps/platform` calls the Sandbox SDK only behind the headless-IDE runtime boundary.

@@ -26,7 +26,7 @@ const server = createServer(async (request, response) => {
   } else {
     response.setHeader(
       "Content-Security-Policy",
-      dashboardAssetContentSecurityPolicy("preview.localhost").replace(
+      dashboardAssetContentSecurityPolicy().replace(
         "connect-src 'self'",
         "connect-src 'self' https://o1.ingest.sentry.io",
       ),
@@ -67,8 +67,6 @@ createRoot(document.getElementById('root')).render(createElement(App));`,
         ingestion: "https://o1.ingest.sentry.io",
       }),
       __VIBEEASY_MCP_RESOURCE_URL__: '"https://platform.invalid/mcp"',
-      __VIBEEASY_PREVIEW_BASE_HOST__: '"preview.localhost"',
-      __VIBEEASY_PREVIEW_HOST_PREFIX__: '"prj-"',
     },
     plugins: [
       {

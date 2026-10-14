@@ -123,11 +123,12 @@ describe("native ProjectSandbox Wrangler projection", () => {
           ),
         ).toBe(false);
         expect(generated.queues).toBeUndefined();
+        expect(generated.vars).not.toHaveProperty("PREVIEW_BASE_HOST");
+        expect(generated.vars).not.toHaveProperty("PREVIEW_HOST_PREFIX");
         expect(
           Object.keys(generated.vars).some((key) => key.startsWith("GITHUB_")),
         ).toBe(false);
-        expect(generated.secrets.required).toEqual([
-          "SANDBOX_ACCESS_SECRET",
+        expect(generated.secrets?.required ?? []).toEqual([
           ...(mode === "deploy" ? ["SENTRY_PLATFORM_DSN"] : []),
         ]);
         expect(generated.upload_source_maps).toBe(

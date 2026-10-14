@@ -278,8 +278,6 @@ async function createTestServices(options?: {
   const coordinator = options?.coordinator ?? coordinatorBinding();
 
   const env = {
-    SANDBOX_ACCESS_SECRET: "test-secret",
-    PREVIEW_BASE_HOST: "sandbox.vibeeasy.dev",
     PROJECT_COORDINATOR: coordinator.binding,
   } as Env;
   const service = new AdmittedIdeOperations(

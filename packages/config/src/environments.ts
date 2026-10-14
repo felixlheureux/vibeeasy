@@ -7,8 +7,6 @@ export interface EnvironmentConfig {
   readonly dashboardUrl: string;
   readonly authServiceName: string;
   readonly platformServiceName: string;
-  readonly previewDomain: string;
-  readonly previewHostPrefix: string;
   readonly sandboxSleepAfter: string;
   readonly appsDomain: string;
   readonly destructiveTestsAllowed: boolean;
@@ -27,8 +25,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "http://127.0.0.1:5173",
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
-    previewDomain: "sandbox.vibeeasy.dev",
-    previewHostPrefix: "project-",
     sandboxSleepAfter: "10m",
     appsDomain: "apps.localhost",
     destructiveTestsAllowed: true,
@@ -40,8 +36,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
-    previewDomain: "preview.vibeeasy.dev",
-    previewHostPrefix: "prj-",
     sandboxSleepAfter: "10m",
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
@@ -53,8 +47,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "vibeeasy-auth",
     platformServiceName: "vibeeasy-platform",
-    previewDomain: "sandbox.vibeeasy.com",
-    previewHostPrefix: "project-",
     sandboxSleepAfter: "10m",
     appsDomain: "apps.vibeeasy.com",
     destructiveTestsAllowed: false,
@@ -66,8 +58,6 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
     dashboardUrl: "https://dash.vibeeasy.dev",
     authServiceName: "auth-dev",
     platformServiceName: "api-dev",
-    previewDomain: "preview.vibeeasy.dev",
-    previewHostPrefix: "prj-",
     sandboxSleepAfter: "10m",
     appsDomain: "apps.vibeeasy.dev",
     destructiveTestsAllowed: true,
@@ -76,8 +66,7 @@ export const ENVIRONMENTS: Record<EnvironmentName, EnvironmentConfig> = {
 
 export function getEnvironmentConfig(name: string): EnvironmentConfig {
   const raw = name?.trim().toLowerCase() || "development";
-  const normalized =
-    raw === "preview" ? "test" : raw === "dev" ? "development" : raw;
+  const normalized = raw === "dev" ? "development" : raw;
   const config = ENVIRONMENTS[normalized as EnvironmentName];
   if (!config) {
     const valid = Object.keys(ENVIRONMENTS).join(", ");

@@ -102,7 +102,7 @@ if (mode === "deploy" && !/^[0-9a-f]{40}$/.test(release))
 
 if (mode === "deploy") {
   base.upload_source_maps = true;
-  base.secrets.required.push("SENTRY_PLATFORM_DSN");
+  base.secrets = { required: ["SENTRY_PLATFORM_DSN"] };
   base.minify = true;
   base.workers_dev = targetEnvironment !== "development";
   if (targetEnvironment === "development") {
@@ -147,8 +147,6 @@ base.vars = {
   AUTH_ISSUER_URL: derived.authIssuerUrl,
   SANDBOX_SLEEP_AFTER: envConfig.sandboxSleepAfter,
   DASHBOARD_URL: envConfig.dashboardUrl,
-  PREVIEW_BASE_HOST: envConfig.previewDomain,
-  PREVIEW_HOST_PREFIX: envConfig.previewHostPrefix,
   CLOUDFLARE_ACCOUNT_ID:
     mode !== "deploy"
       ? mode === "types"

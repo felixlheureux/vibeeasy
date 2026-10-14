@@ -67,13 +67,14 @@ locals {
   )
 }
 
-# Working/Live TLS is independent of provider-managed Custom Domain certificates.
-# Provision this pack first; inspect active status before applying DNS/routes.
+# Live TLS is independent of provider-managed Custom Domain certificates.
+# Task 513 stages replacement and observes Active before deleting the old pack.
+# prevent_destroy rejects unsafe one-apply replacement with the pinned provider.
 resource "cloudflare_certificate_pack" "application_namespaces" {
-  count                 = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  count                 = var.environment == "development" && var.zone_id != null ? 1 : 0
   zone_id               = var.zone_id
   type                  = "advanced"
-  hosts                 = [var.domain, "*.${var.preview_base_hostname}", "*.${var.apps_domain}"]
+  hosts                 = [var.domain, "*.${var.apps_domain}"]
   certificate_authority = "google"
   validation_method     = "txt"
   validity_days         = 90
@@ -81,29 +82,16 @@ resource "cloudflare_certificate_pack" "application_namespaces" {
 
   lifecycle {
     create_before_destroy = true
-  }
-}
-
-resource "cloudflare_dns_record" "preview_wildcard" {
-  count   = var.enable_preview_routing && var.zone_id != null ? 1 : 0
-  zone_id = var.zone_id
-  name    = "*.${var.preview_base_hostname}"
-  type    = "AAAA"
-  content = "100::"
-  ttl     = 1
-  proxied = true
-  comment = "Dedicated Project preview namespace; no origin traffic"
-
-  lifecycle {
-    precondition {
-      condition     = var.environment != "development" || try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
-      error_message = "Provision and verify the advanced wildcard certificate is active before preview DNS cutover."
+    prevent_destroy       = true
+    postcondition {
+      condition     = self.hosts == toset([var.domain, "*.${var.apps_domain}"])
+      error_message = "Certificate coverage must match the retained apex and Live wildcard exactly. Stage rotation and verify Active before deleting the old pack; provider subset-diff suppression is not retirement."
     }
   }
 }
 
 resource "cloudflare_workers_custom_domain" "auth" {
-  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  count      = var.environment == "development" && var.zone_id != null ? 1 : 0
   account_id = var.account_id
   zone_id    = var.zone_id
   hostname   = var.auth_hostname
@@ -111,7 +99,7 @@ resource "cloudflare_workers_custom_domain" "auth" {
 }
 
 resource "cloudflare_workers_custom_domain" "platform" {
-  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  count      = var.environment == "development" && var.zone_id != null ? 1 : 0
   account_id = var.account_id
   zone_id    = var.zone_id
   hostname   = var.platform_hostname
@@ -119,26 +107,11 @@ resource "cloudflare_workers_custom_domain" "platform" {
 }
 
 resource "cloudflare_workers_custom_domain" "dashboard" {
-  count      = var.enable_preview_routing && var.environment == "development" ? 1 : 0
+  count      = var.environment == "development" && var.zone_id != null ? 1 : 0
   account_id = var.account_id
   zone_id    = var.zone_id
   hostname   = "dash.${var.domain}"
   service    = "dash-dev"
-}
-
-# Only the dedicated namespace routes previews. Unknown labels fail closed.
-resource "cloudflare_workers_route" "preview_wildcard" {
-  count   = var.enable_preview_routing && var.zone_id != null && var.domain != null ? 1 : 0
-  zone_id = var.zone_id
-  pattern = "*.${var.preview_base_hostname}/*"
-  script  = var.environment == "development" ? "sandbox-dev" : local.platform_script_name
-
-  lifecycle {
-    precondition {
-      condition     = var.environment != "development" || try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
-      error_message = "The dedicated preview wildcard certificate must be active before routing traffic."
-    }
-  }
 }
 
 # Live application traffic enters Dispatch directly, independently of the control plane.
@@ -155,7 +128,7 @@ resource "cloudflare_dns_record" "apps_wildcard" {
   lifecycle {
     precondition {
       condition     = try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
-      error_message = "Verify the Working/Live wildcard certificate is active before Live DNS cutover."
+      error_message = "Verify the Live wildcard certificate is active before Live DNS cutover."
     }
   }
 }
@@ -169,7 +142,7 @@ resource "cloudflare_workers_route" "apps_wildcard" {
   lifecycle {
     precondition {
       condition     = try(cloudflare_certificate_pack.application_namespaces[0].status == "active", false)
-      error_message = "The Working/Live wildcard certificate must be active before Live routing."
+      error_message = "The Live wildcard certificate must be active before Live routing."
     }
   }
 }

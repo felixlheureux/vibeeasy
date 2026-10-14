@@ -17,7 +17,6 @@ function environment(
   return {
     env: {
       DASHBOARD_URL: dashboard,
-      PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
       PLATFORM_URL: "https://api-dev.vibeeasy.dev",
       PLATFORM: { fetch },
       ASSETS: { fetch: vi.fn(async () => new Response("<html></html>")) },
@@ -482,14 +481,14 @@ describe("dashboard deployment observation adapter", () => {
   });
 });
 
-it("permits only the dedicated preview namespace in the document framing CSP", async () => {
+it("forbids document frames after hosted preview retirement", async () => {
   const { env } = environment(() => new Response(null));
   const response = await handleControlPanel(
     new Request(`${dashboard}/projects/${newId("project")}`),
     env,
   );
   expect(response.headers.get("Content-Security-Policy")).toContain(
-    "frame-src https://*.preview.vibeeasy.dev;",
+    "frame-src 'none';",
   );
   expect(response.headers.get("Content-Security-Policy")).toContain(
     "frame-ancestors 'none'",

@@ -30,7 +30,6 @@ The complete rules live in [`AGENTS.md`](AGENTS.md).
 ```text
 apps/auth           Better Auth identity/session/OAuth authorization server
 apps/platform       REST + MCP control plane and headless IDE
-apps/preview        development preview ingress
 apps/dispatch       production hostname → Workers for Platforms routing
 packages/db         PostgreSQL / Drizzle schema and migrations
 packages/contracts   shared public-ID and production naming primitives

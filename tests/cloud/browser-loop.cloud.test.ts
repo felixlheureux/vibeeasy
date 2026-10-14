@@ -1,6 +1,5 @@
 import { NATIVE_VERIFICATION_EXAMPLE } from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
-import { getEnvironmentConfig } from "../../packages/config/src/index.js";
 import { parseId } from "../../packages/contracts/src/index.js";
 import { fixturePreviewHost } from "../support/preview-host.js";
 import { prepareBasicTestApplication } from "./basic-test-application.js";
@@ -93,18 +92,13 @@ describe("real native browser product loop", () => {
 
       // Navigation identity is checked only through the authorized human BFF.
       // Never read it from machine results or print the signed capability.
-      const environment = getEnvironmentConfig(config.environment);
       const humanPreview = new URL(
         await world.dashboardPreview.url(identity, projectId),
       );
       expect(
         humanPreview.protocol === "https:" &&
           humanPreview.hostname ===
-            fixturePreviewHost(
-              projectId,
-              environment.previewDomain,
-              environment.previewHostPrefix,
-            ),
+            fixturePreviewHost(projectId, "preview.vibeeasy.dev", "prj-"),
       ).toBe(true);
 
       const legacy = await CloudMcpClient.connect(

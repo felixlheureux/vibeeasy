@@ -32,7 +32,6 @@ export type ConfigDestination =
   | "dashboard_public_build"
   | "dashboard_var"
   | "dispatch_var"
-  | "preview_var"
   | "wrangler_binding"
   | "tofu_env"
   | "tooling_env"
@@ -127,16 +126,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     destinations: ["auth_secret"],
     forbiddenDestinations: ["platform", "cloud_test", "infra", "dispatch"],
     description: "Human-session signing secret for Better Auth identity Worker",
-  },
-  {
-    key: "SANDBOX_ACCESS_SECRET",
-    kind: "secret",
-    source: "doppler",
-    owner: "platform",
-    destinations: ["platform_secret"],
-    forbiddenDestinations: ["auth", "cloud_test", "infra", "dispatch"],
-    description:
-      "HMAC signing secret for issuing and validating Sandbox preview tokens",
   },
 
   // 2. Operator Credentials (Doppler)
@@ -270,23 +259,6 @@ export const CONFIG_CONTRACT: readonly ConfigKeyDefinition[] = [
     owner: "dashboard",
     destinations: ["dashboard_var", "platform_var"],
     description: "Canonical single human control-panel origin",
-  },
-  {
-    key: "PREVIEW_BASE_HOST",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var", "preview_var", "dashboard_var"],
-    description:
-      "Canonical Project preview domain, independent of Sandbox provider URLs",
-  },
-  {
-    key: "PREVIEW_HOST_PREFIX",
-    kind: "public_config",
-    source: "git",
-    owner: "platform",
-    destinations: ["platform_var", "preview_var"],
-    description: "Canonical environment-specific Project preview host prefix",
   },
   {
     key: "SANDBOX_SLEEP_AFTER",

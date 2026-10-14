@@ -348,14 +348,6 @@ if (!serversOnly)
     secretsToPush: {},
   });
 
-// Preview ingress receives only the Working hostname contract.
-if (env === "development" && !serversOnly)
-  deployWorker({
-    name: "Project Ingress Worker",
-    appDir: "apps/preview",
-    secretsToPush: {},
-  });
-
 // 6. Deploy the control panel for a full development rollout.
 if (deployDashboard) publishDashboard();
 

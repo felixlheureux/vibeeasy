@@ -26,16 +26,18 @@ describe("committed environments configuration", () => {
     expect(getEnvironmentConfig("dev")).toBe(
       getEnvironmentConfig("development"),
     );
-    expect(getEnvironmentConfig("preview")).toBe(getEnvironmentConfig("test"));
+    expect(() => getEnvironmentConfig("preview")).toThrow(
+      /Unknown environment/,
+    );
   });
 
-  it("uses owned development and test origins with separate Working and Live namespaces", () => {
+  it("uses owned development and test origins with the Live namespace", () => {
     for (const name of ["development", "test"]) {
       const config = getEnvironmentConfig(name);
       expect(config.authUrl).toBe("https://auth-dev.vibeeasy.dev");
       expect(config.platformUrl).toBe("https://api-dev.vibeeasy.dev");
-      expect(config.previewDomain).toBe("preview.vibeeasy.dev");
-      expect(config.previewHostPrefix).toBe("prj-");
+      expect(config).not.toHaveProperty("previewDomain");
+      expect(config).not.toHaveProperty("previewHostPrefix");
       expect(config.appsDomain).toBe("apps.vibeeasy.dev");
       expect(getDerivedCoordinates(config)).toEqual({
         mcpResourceUrl: "https://api-dev.vibeeasy.dev/mcp",

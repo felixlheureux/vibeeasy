@@ -24,9 +24,7 @@ const server = await preview({
     port: profile.port,
     strictPort: true,
     headers: {
-      "Content-Security-Policy": dashboardAssetContentSecurityPolicy(
-        config.previewDomain,
-      ),
+      "Content-Security-Policy": dashboardAssetContentSecurityPolicy(),
       "Referrer-Policy": "no-referrer",
     },
   },

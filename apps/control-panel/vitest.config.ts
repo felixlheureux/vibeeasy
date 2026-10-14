@@ -15,12 +15,6 @@ export default mergeConfig(
         ingestion: "",
       }),
       __VIBEEASY_SENTRY_INGESTION__: JSON.stringify(""),
-      __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
-        getEnvironmentConfig("development").previewDomain,
-      ),
-      __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
-        getEnvironmentConfig("development").previewHostPrefix,
-      ),
       __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
         getDerivedCoordinates(getEnvironmentConfig("development"))
           .mcpResourceUrl,

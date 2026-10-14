@@ -16,12 +16,6 @@ export default defineConfig({
       ingestion: "",
     }),
     __VIBEEASY_SENTRY_INGESTION__: JSON.stringify(""),
-    __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
-      getEnvironmentConfig("local").previewDomain,
-    ),
-    __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
-      getEnvironmentConfig("local").previewHostPrefix,
-    ),
     __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
       getDerivedCoordinates(getEnvironmentConfig("local")).mcpResourceUrl,
     ),

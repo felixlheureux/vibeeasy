@@ -147,18 +147,7 @@ export function buildAuthSecretProjection(
 export function buildPlatformSecretProjection(
   sourceEnv: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
-  const missing = [];
-  const sandboxSecret = sourceEnv.SANDBOX_ACCESS_SECRET?.trim();
-
-  if (!sandboxSecret) missing.push("SANDBOX_ACCESS_SECRET");
-  if (!sandboxSecret) {
-    throw new Error(
-      `CONFIGURATION: Missing required platform secrets: ${missing.join(", ")} (expected from Doppler dev/prd)`,
-    );
-  }
-
   return {
-    SANDBOX_ACCESS_SECRET: sandboxSecret,
     ...(sourceEnv.SENTRY_PLATFORM_DSN?.trim()
       ? { SENTRY_PLATFORM_DSN: sourceEnv.SENTRY_PLATFORM_DSN.trim() }
       : {}),
@@ -225,10 +214,8 @@ export function buildTofuChildEnv(
       "CLOUDFLARE_ZONE_ID",
       /^[0-9a-f]{32}$/i,
     );
-    out.TF_VAR_enable_preview_routing = "true";
     out.TF_VAR_auth_hostname = new URL(envConfig.authUrl).hostname;
     out.TF_VAR_platform_hostname = new URL(envConfig.platformUrl).hostname;
-    out.TF_VAR_preview_base_hostname = envConfig.previewDomain;
     out.TF_VAR_apps_domain = envConfig.appsDomain;
     out.TF_VAR_enable_apps_routing = "true";
   }

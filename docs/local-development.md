@@ -293,7 +293,7 @@ Local Platform Worker secrets live in ignored:
 apps/platform/.dev.vars
 ```
 
-The Platform Worker owns its Sandbox preview signing secret. It does **not** own `BETTER_AUTH_SECRET`.
+Platform projects retained optional App-auth, production-provider and diagnostics secrets. It does **not** own `BETTER_AUTH_SECRET`. Hosted preview signing is removed.
 
 Generated App auth has a separate Platform-only `VIBEEASY_APP_AUTH_ROOT_SECRET`
 in the selected Doppler deployment config or ignored Platform `.dev.vars` for
@@ -375,11 +375,9 @@ The Project and clean deployment images prefetch dependencies into `/pnpm/store`
 
 Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and PostgreSQL own durability. No GitHub credentials are required for Platform config generation or cloud acceptance.
 
-## Preview Worker
+## Deployable applications
 
-`apps/preview` is a deployable **application** because it is executable ingress software. That monorepo/app terminology is legitimate and must not be renamed to “project.”
-
-Preview authorization/routing state itself is Project-scoped.
+The monorepo `apps/` directories contain deployable applications; Project remains the resource owning generated source and runtime. Hosted preview has no deployable unit; task 513 owns exact development resource retirement.
 
 ## Browser Run retirement and development drain
 
@@ -400,13 +398,13 @@ Working/Live authentication and source/D1/release suites keep their separate hos
 Playwright drivers. Old observer/provider/quota unit suites are retired with their
 implementation; source/semantic/coordinator and human preview regressions remain.
 
-The canonical development origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev`, and `prj-<Project payload>.preview.vibeeasy.dev`. Typed `previewDomain`/`previewHostPrefix` project the public preview namespace independently of Sandbox provider URLs. OpenTofu owns exact Auth/API/dashboard Custom Domains, dedicated wildcard DNS/routing and an ACM advanced wildcard certificate. Provision and verify active TLS before routing cutover; broad first-level preview routing and shared-host fallback paths are absent. Provider IDs come from Doppler `platform/dev_ops`.
+The canonical development service origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev` and `dash.vibeeasy.dev`. Live uses `prj-<Project payload>.apps.vibeeasy.dev`; local application verification uses container-local execution. Hosted preview coordinates, secret requirements and deployment targets are removed. OpenTofu preserves exact service Custom Domains and Live DNS/Dispatch/TLS ownership. Task 513 executes the [staged retirement plan](../tasks/511-preview-configuration-and-infrastructure-removal.md#development-retirement-plan-for-513); these local declarations do not claim cloud deletion. Provider IDs come from Doppler `platform/dev_ops`.
 
 ## Dispatch Worker
 
 `apps/dispatch` is the production application router.
 
-Configuration uses the existing dispatch namespace and canonical `appsDomain`. Development/test Live URLs use `prj-<payload>.apps.vibeeasy.dev` and route directly to Dispatch, independently of preview ingress or Platform. Public Project IDs remain `prj_<payload>`; the serving route selects the exact immutable deployment-specific candidate. Local uses `apps.localhost`; production configuration uses `apps.vibeeasy.com`, whose provider rollout is separate. Legacy first-level application URLs are rejected.
+Configuration uses the existing dispatch namespace and canonical `appsDomain`. Development/test Live URLs use `prj-<payload>.apps.vibeeasy.dev` and route directly to Dispatch, independently of Platform. Public Project IDs remain `prj_<payload>`; the serving route selects the exact immutable deployment-specific candidate. Local uses `apps.localhost`; production configuration uses `apps.vibeeasy.com`, whose provider rollout is separate. Legacy first-level application URLs are rejected.
 
 
 Do not duplicate that naming logic in local tooling/tests.
@@ -729,7 +727,7 @@ Activation tests use real PostgreSQL for durable intent, desired/cancel fences, 
 
 `corepack pnpm test:provider:wfp` requires Workers Scripts Write, D1 Write, Workers KV Write and an account workers.dev subdomain. It creates disposable receipt-owned D1/dispatch/KV/bridge resources, healths B while A serves, loses one accepted B response and observes convergence at the tested location without another put. Condition-based provider polling accommodates documented KV propagation; it proves no global convergence SLA. Cleanup verifies exact receipt identities and keys before deleting owned resources. Failed ownership receipts stay private. Ordinary checks remain independent of SaaS. Task 98 owns full hosted checkpoint-to-release acceptance.
 
-Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; active ACM coverage includes both apps and preview wildcards. `deploy:development` publishes Auth → Platform → Dispatch → preview ingress and dashboard; `--platform-only` publishes Platform → Dispatch → preview ingress. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; desired ACM coverage includes the apex and Live wildcard; task 513 must verify replacement coverage before removing the old pack. `deploy:development` publishes Auth → Platform → Dispatch and dashboard; `--platform-only` publishes Platform → Dispatch. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
 
 Migration `0019_slimy_marrow` removes the unused `deployments.worker_name` column.
 Publish the Platform version that no longer selects this column before applying

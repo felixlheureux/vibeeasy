@@ -209,7 +209,6 @@ function extractCustomSecrets(resources: CloudResourceOwnership): string[] {
   }
 
   add(process.env.BETTER_AUTH_SECRET);
-  add(process.env.SANDBOX_ACCESS_SECRET);
 
   return secrets;
 }

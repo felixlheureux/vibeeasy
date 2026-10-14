@@ -22,9 +22,7 @@ export default mergeConfig(
               scriptName: "workflow-proof",
             },
           },
-          bindings: {
-            SANDBOX_ACCESS_SECRET: "preview-secret-at-least-thirty-two-bytes",
-          },
+          bindings: {},
           workers: [
             {
               name: "workflow-proof",

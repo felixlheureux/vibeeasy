@@ -37,8 +37,7 @@ const server = await preview({
     port: 0,
     strictPort: true,
     headers: {
-      "Content-Security-Policy":
-        dashboardAssetContentSecurityPolicy("example.invalid"),
+      "Content-Security-Policy": dashboardAssetContentSecurityPolicy(),
     },
   },
 });

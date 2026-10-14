@@ -85,9 +85,7 @@ describe("projects service with PostgreSQL", () => {
       hydrate: vi.fn(),
     } as unknown as WorkspaceManager;
     const env = {
-      SANDBOX_ACCESS_SECRET: "test-preview-secret",
       VIBEEASY_APP_AUTH_ROOT_SECRET: "0123456789abcdef0123456789abcdef",
-      PREVIEW_BASE_HOST: "sandbox.vibeeasy.dev",
       PROJECT_COORDINATOR: {
         idFromName: (name: string) => name,
         get: () => ({

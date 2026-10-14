@@ -87,10 +87,7 @@ async function privateProfileBody(
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 
-type ControlPanelRuntime = Pick<
-  Env,
-  "DASHBOARD_URL" | "PLATFORM_URL" | "PREVIEW_BASE_HOST"
-> & {
+type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
   PLATFORM: { fetch(request: Request): Promise<Response> };
   ASSETS: { fetch(request: Request): Promise<Response> };
 };
@@ -506,10 +503,7 @@ export async function handleControlPanel(
     return new Response("Not Found", { status: 404, headers: noStore });
   const asset = await env.ASSETS.fetch(request);
   const headers = new Headers(asset.headers);
-  headers.set(
-    "Content-Security-Policy",
-    dashboardAssetContentSecurityPolicy(env.PREVIEW_BASE_HOST),
-  );
+  headers.set("Content-Security-Policy", dashboardAssetContentSecurityPolicy());
   headers.set("Referrer-Policy", "same-origin");
   headers.set("X-Content-Type-Options", "nosniff");
   return new Response(asset.body, { status: asset.status, headers });

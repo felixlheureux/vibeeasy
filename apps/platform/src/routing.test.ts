@@ -1,6 +1,5 @@
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
-import retiredIngress from "../../preview/src/index.js";
 import app from "./index.js";
 import { classifyRequestHost, isControlPlaneHost } from "./routing.js";
 
@@ -116,15 +115,5 @@ describe("control-plane host routing after preview retirement", () => {
         .status,
     ).toBe(404);
     expect(access).not.toHaveBeenCalled();
-  });
-  it("retires the ingress deployment's forwarding before its deletion in 511", async () => {
-    for (const host of oldHosts) {
-      const response = retiredIngress.fetch(
-        new Request(`https://${host}/s/old-token`, {
-          headers: { Upgrade: "websocket" },
-        }),
-      );
-      expect(response.status).toBe(404);
-    }
   });
 });

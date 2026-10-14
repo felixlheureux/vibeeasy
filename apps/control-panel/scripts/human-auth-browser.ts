@@ -179,9 +179,7 @@ try {
       port: 0,
       strictPort: true,
       headers: {
-        "Content-Security-Policy": dashboardAssetContentSecurityPolicy(
-          getEnvironmentConfig("local").previewDomain,
-        ),
+        "Content-Security-Policy": dashboardAssetContentSecurityPolicy(),
       },
     },
   });

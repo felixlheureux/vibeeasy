@@ -41,20 +41,6 @@ export default defineConfig(({ command }) => {
     define: {
       __VIBEEASY_SENTRY_CONFIG__: JSON.stringify(sentry),
       __VIBEEASY_SENTRY_INGESTION__: JSON.stringify(sentry.ingestion),
-      __VIBEEASY_PREVIEW_BASE_HOST__: JSON.stringify(
-        getEnvironmentConfig(
-          configSelection === "deploy" || configSelection === "cloud"
-            ? "development"
-            : "local",
-        ).previewDomain,
-      ),
-      __VIBEEASY_PREVIEW_HOST_PREFIX__: JSON.stringify(
-        getEnvironmentConfig(
-          configSelection === "deploy" || configSelection === "cloud"
-            ? "development"
-            : "local",
-        ).previewHostPrefix,
-      ),
       __VIBEEASY_MCP_RESOURCE_URL__: JSON.stringify(
         getDerivedCoordinates(
           getEnvironmentConfig(

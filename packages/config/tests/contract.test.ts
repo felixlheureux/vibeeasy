@@ -58,10 +58,13 @@ describe("configuration contract", () => {
       false,
     );
 
-    const sandboxSecret = CONFIG_BY_KEY.get("SANDBOX_ACCESS_SECRET");
-    expect(sandboxSecret).toBeDefined();
-    expect(sandboxSecret?.destinations).toEqual(["platform_secret"]);
-    expect(sandboxSecret?.forbiddenDestinations).toContain("auth");
+    for (const key of [
+      "SANDBOX_ACCESS_SECRET",
+      "PREVIEW_BASE_HOST",
+      "PREVIEW_HOST_PREFIX",
+    ]) {
+      expect(CONFIG_BY_KEY.has(key)).toBe(false);
+    }
 
     const cfToken = CONFIG_BY_KEY.get("CLOUDFLARE_API_TOKEN");
     const d1Token = CONFIG_BY_KEY.get("PRODUCTION_D1_API_TOKEN");

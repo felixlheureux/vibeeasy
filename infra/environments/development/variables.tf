@@ -9,7 +9,7 @@ variable "neon_region_id" {
 variable "cloudflare_zone_id" {
   type        = string
   default     = null
-  description = "Cloudflare Zone ID for preview routing"
+  description = "Cloudflare Zone ID for retained service domains"
 }
 
 variable "domain" {
@@ -24,18 +24,6 @@ variable "auth_hostname" {
 
 variable "platform_hostname" {
   type = string
-}
-
-variable "preview_base_hostname" {
-  type = string
-}
-
-
-
-variable "enable_preview_routing" {
-  type        = bool
-  default     = false
-  description = "Enable wildcard DNS and Workers route for per-project preview origins"
 }
 
 variable "apps_domain" {

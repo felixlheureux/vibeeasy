@@ -419,8 +419,6 @@ it("starts Better Auth through the managed Vite/workerd role with exact Working 
   const config = {
     ...env,
     VIBEEASY_APP_AUTH_ROOT_SECRET: "0123456789abcdef0123456789abcdef",
-    PREVIEW_BASE_HOST: "preview.vibeeasy.dev",
-    PREVIEW_HOST_PREFIX: "prj-" as const,
   };
   const runtime = new CloudflareWorkspaceRuntime(
     config,

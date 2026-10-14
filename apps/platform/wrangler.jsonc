@@ -83,15 +83,11 @@
       }
     }
   ],
-  "secrets": {
-    "required": ["SANDBOX_ACCESS_SECRET"]
-  },
   "vars": {
     "BETTER_AUTH_URL": "http://localhost:8788",
     "MCP_RESOURCE_URL": "http://localhost:8787/mcp",
     "AUTH_ISSUER_URL": "http://localhost:8788",
-    "SANDBOX_SLEEP_AFTER": "10m",
-    "PREVIEW_BASE_HOST": "sandbox.vibeeasy.dev"
+    "SANDBOX_SLEEP_AFTER": "10m"
   },
   "services": [
     {

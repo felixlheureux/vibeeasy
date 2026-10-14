@@ -118,7 +118,7 @@ Good:
 
 ```text
 api-dev.vibeeasy.dev
-prj-<project-payload>.preview.vibeeasy.dev
+prj-<project-payload>.apps.vibeeasy.dev
 control-db-dev
 apps-prd
 ```
@@ -127,7 +127,7 @@ Avoid:
 
 ```text
 vibeeasy-api-dev.vibeeasy.dev
-vibeeasy-prj-<project-payload>.preview.vibeeasy.dev
+vibeeasy-prj-<project-payload>.apps.vibeeasy.dev
 vibeeasy-control-db-dev
 vibeeasy-apps-prd
 ```
@@ -164,10 +164,8 @@ Examples:
 
 - API Worker is environment-scoped → `api-dev`, `api-prd`.
 - The dashboard Worker currently targets development upstreams → `dash-dev`; its human URL remains `dash.vibeeasy.dev` at production cutover.
-- The development preview ingress Worker is environment-scoped → `sandbox-dev`; canonical `prj-<payload>.preview.vibeeasy.dev` hosts route to `api-dev`. Project identity is the reversible DNS-safe form of `prj_<payload>`.
 - Control-plane Neon project is environment-scoped → `control-db-dev`, `control-db-prd`.
 - A generated application/User Worker nested inside `apps-prd` does not repeat `prd`.
-- A preview hostname nested under an environment-specific preview domain does not repeat environment in its left-hand label.
 
 Environment suffixes are scope discriminators, not decoration.
 
@@ -189,7 +187,6 @@ The role should describe the externally meaningful service/resource responsibili
 | --- | --- | --- |
 | Public platform/API Worker | `api` | `api-dev`, `api-prd` |
 | Human control-panel Worker | `dash` | `dash-dev` while bound to development upstreams |
-| Project preview ingress Worker/service | `sandbox` | `sandbox-dev`; public traffic uses the dedicated preview namespace |
 | Workers for Platforms dispatch Worker | `dispatch` | `dispatch-prd` when enabled; `dispatch-dev` only if later explicitly needed |
 | Workers for Platforms **application/User-Worker** dispatch namespace | `apps` | `apps-prd`; dev/stg only if later explicitly justified |
 | Control-plane Neon project | `control-db` | `control-db-dev`, `control-db-prd` |
@@ -198,7 +195,7 @@ The role should describe the externally meaningful service/resource responsibili
 
 `apps-prd` is intentionally legitimate application terminology: the namespace contains deployed user applications/User Workers. It is **not** the old VibeEasy Project-domain `apps` table/API vocabulary.
 
-Cloudflare Worker script names remain distinct from public owned-domain hostnames. Provider `workers.dev` URLs are internal coordinates and never Project preview fallbacks.
+Cloudflare Worker script names remain distinct from public owned-domain hostnames. Provider `workers.dev` URLs are internal coordinates and never public Project URL fallbacks.
 
 The Cloudflare account subdomain already carries product ownership; the Worker name carries service + environment.
 
@@ -294,13 +291,12 @@ Task 36 uses local D1 simulation and creates no real development D1.
 
 The deployment adapter implements `providerProjectToken` once from the canonical public Project ID. PostgreSQL claims this name with the designated account before creation, then records Cloudflare's returned UUID. Exact-name reconciliation applies only while that durable creation claim lacks a UUID; later operations use the UUID exclusively. No mutable Project label, raw UUID, fallback suffix or retry timestamp enters the name.
 
-## Working and Live hostname labels
+## Live hostname labels
 
-Development/test uses one reversible DNS-safe Project label for separate namespaces:
+Development/test uses one reversible DNS-safe Project label for Live:
 
 ```text
 public ID: prj_<26-character canonical payload>
-Working:   prj-<same payload>.preview.vibeeasy.dev
 Live:      prj-<same payload>.apps.vibeeasy.dev
 ```
 
@@ -384,7 +380,7 @@ User-facing Project rename changes human metadata only. It does not rename:
 ```text
 Workers for Platforms User Worker candidate
 D1 database
-preview host identity
+Live host identity
 checkpoint/object prefixes
 ```
 
@@ -437,7 +433,7 @@ Centralize runtime-generated provider names behind small semantic functions, con
 workerServiceName(service, env)
 userWorkerCandidateName(projectId, deploymentId)
 productionD1Name(projectId, env)
-previewHostLabel(projectId)
+productionApplicationUrl(projectId, appsDomain)
 providerProjectToken(projectId)
 newE2ERunId()
 ```
@@ -451,10 +447,6 @@ Do not expose provider names as public API inputs and do not create a generic `r
 Old Project-as-App examples are not valid current targets:
 
 ```text
-Project preview identity
-  project-<token>...
-  → project-<full_project_token>...
-
 Project-owned identifiers/helpers
   full_app_token / provider_app_token
   → full_project_token / provider_project_token
@@ -466,9 +458,6 @@ Other infrastructure drift may include:
 Worker service
   vibeeasy-platform
   → api-dev / api-prd
-
-sandbox/preview service
-  preserve/converge to sandbox-dev / sandbox-prd
 
 dispatch Worker
   vibeeasy-dispatch

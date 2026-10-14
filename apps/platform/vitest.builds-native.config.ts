@@ -42,7 +42,6 @@ export default defineConfig({
           ),
           CLOUDFLARE_ACCOUNT_ID: "1".repeat(32),
           PRODUCTION_D1_API_TOKEN: "owned-fixture-token",
-          SANDBOX_ACCESS_SECRET: "owned-fixture-secret",
         },
         r2Buckets: ["DEVELOPMENT_SOURCE_BACKUPS", "DEPLOYMENT_ARTIFACTS"],
         durableObjects: {

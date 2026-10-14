@@ -120,9 +120,7 @@ describe("configuration projections and allowlisting", () => {
 
   it("builds platform secret projection with only canonical platform-owned secrets", () => {
     const projected = buildPlatformSecretProjection(dummySecrets);
-    expect(projected).toEqual({
-      SANDBOX_ACCESS_SECRET: "test-sandbox-access-secret-12345",
-    });
+    expect(projected).toEqual({});
     expect(
       (projected as Record<string, string>).BETTER_AUTH_SECRET,
     ).toBeUndefined();
@@ -134,18 +132,17 @@ describe("configuration projections and allowlisting", () => {
     ).toBeUndefined();
   });
 
-  it("boots with only the Sandbox preview signing secret", () => {
+  it("does not require or project the retired preview signing secret", () => {
     expect(
       buildPlatformSecretProjection({
         SANDBOX_ACCESS_SECRET: "preview-signing",
       }),
-    ).toEqual({ SANDBOX_ACCESS_SECRET: "preview-signing" });
+    ).toEqual({});
   });
 
   it("projects an optional dedicated production D1 credential only to Platform", () => {
     const input = { ...dummySecrets, PRODUCTION_D1_API_TOKEN: "d1-only-token" };
     expect(buildPlatformSecretProjection(input)).toEqual({
-      SANDBOX_ACCESS_SECRET: dummySecrets.SANDBOX_ACCESS_SECRET,
       PRODUCTION_D1_API_TOKEN: "d1-only-token",
     });
     expect(buildAuthSecretProjection(input)).not.toHaveProperty(
@@ -224,10 +221,8 @@ describe("configuration projections and allowlisting", () => {
     }
   });
 
-  it("throws when platform secrets are missing", () => {
-    expect(() => buildPlatformSecretProjection({})).toThrow(
-      /Missing required platform secrets/,
-    );
+  it("allows a Platform without optional secrets", () => {
+    expect(buildPlatformSecretProjection({})).toEqual({});
   });
 
   it("builds sanitized OpenTofu environment containing only essentials and tofu vars", () => {
@@ -247,8 +242,8 @@ describe("configuration projections and allowlisting", () => {
     );
     expect(tofuEnv.TF_VAR_auth_hostname).toBe("auth-dev.vibeeasy.dev");
     expect(tofuEnv.TF_VAR_platform_hostname).toBe("api-dev.vibeeasy.dev");
-    expect(tofuEnv.TF_VAR_preview_base_hostname).toBe("preview.vibeeasy.dev");
-    expect(tofuEnv.TF_VAR_enable_preview_routing).toBe("true");
+    expect(tofuEnv.TF_VAR_preview_base_hostname).toBeUndefined();
+    expect(tofuEnv.TF_VAR_enable_preview_routing).toBeUndefined();
     expect(tofuEnv.TF_VAR_apps_domain).toBe("apps.vibeeasy.dev");
     expect(tofuEnv.TF_VAR_enable_apps_routing).toBe("true");
     expect(tofuEnv.TF_VAR_backup_bucket_name).toBeUndefined();

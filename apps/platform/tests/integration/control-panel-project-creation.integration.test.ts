@@ -322,7 +322,6 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
     const runtime = {
       DASHBOARD_URL: dashboard,
       PLATFORM_URL: platform,
-      PREVIEW_BASE_HOST: "preview.example",
       ASSETS: { fetch: async () => new Response(null) },
       PLATFORM: {
         fetch: async (request: Request) => {

@@ -60,7 +60,6 @@ UPPER_SNAKE_CASE
 | Key | Secret? | Destination | Description |
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | Auth Worker | High-entropy auth session/token signing secret. |
-| `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | High-entropy secret for signing Sandbox preview tokens. |
 | `PRODUCTION_WFP_API_TOKEN` | yes | Platform Worker | Optional account-scoped Workers Scripts Write token for immutable candidate publication; requires an existing OpenTofu dispatch namespace. |
 | `PRODUCTION_D1_API_TOKEN` | yes | Platform Worker | Optional dedicated account-scoped D1 Write token; required by deployment database provisioning, unused by development workspace operations. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Least-privilege token for Cloudflare deployment & infrastructure. |
@@ -93,7 +92,6 @@ Workers Scripts Write credentials before narrowing the general deployment token.
 Doppler personal config inheriting from `dev`. Use for local developer overrides:
 - `DATABASE_URL`: local PostgreSQL URL (e.g. `postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres`).
 - `BETTER_AUTH_SECRET`: optional separate local secret.
-- `SANDBOX_ACCESS_SECRET`: optional separate local secret.
 
 ---
 
@@ -114,7 +112,6 @@ The Test environment is **only for real-cloud acceptance**. Public URLs use cano
 | Key | Secret? | Destination | Description |
 | --- | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | yes | Auth Worker | Production Better Auth signing secret. |
-| `SANDBOX_ACCESS_SECRET` | yes | Platform Worker | Production Sandbox preview token signing secret. |
 | `PRODUCTION_WFP_API_TOKEN` | yes | Platform Worker | Dedicated account-scoped Workers Scripts Write token for inactive candidate publication; configure before enabling releases. |
 | `PRODUCTION_D1_API_TOKEN` | yes | Platform Worker | Dedicated account-scoped D1 Write token for production database provisioning; configure before enabling releases. |
 | `CLOUDFLARE_API_TOKEN` | yes | Deploy / Infra | Production Cloudflare deployment/infra token. |

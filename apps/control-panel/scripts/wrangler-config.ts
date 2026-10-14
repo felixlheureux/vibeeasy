@@ -27,7 +27,6 @@ config.vars = {
       ? upstream.dashboardUrl
       : dashboardDevelopmentProfile("cloud").dashboardUrl,
   PLATFORM_URL: upstream.platformUrl,
-  PREVIEW_BASE_HOST: upstream.previewDomain,
 };
 config.services = [
   {
