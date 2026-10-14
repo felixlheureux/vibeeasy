@@ -13,7 +13,7 @@ Make build and migration provenance depend exclusively on a pinned remote source
 
 ## Why now / dependency
 
-Execute after 481 within 472–489, after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve completed/in-flight work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
+Execute after 481 within parent 471's queue, after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
 
 ## Required context
 
@@ -76,7 +76,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, completed task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -142,9 +142,9 @@ Run focused proof during implementation, then affected typechecks/architecture/d
 
 A pinned release can build and validate migrations after interactive compute is gone. Checkpoint selection changes belong to 483.
 
-Do not start a broad experimental benchmark, migrate old data, reset unrelated development resources, deploy production or expand to another child. A required missing prerequisite becomes a concrete follow-up in the queue, not a silent waiver.
+Do not start a broad experimental benchmark, migrate old data, reset non-VibeEasy or production resources, deploy production or expand to another child. A required missing prerequisite becomes a concrete follow-up in the queue, not a silent waiver.
 
 ## Completion report
 
-Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without rewriting historical evidence.
+Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
 

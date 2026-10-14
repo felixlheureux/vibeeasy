@@ -58,9 +58,10 @@ The [task queue](tasks/README.md) owns execution order and current status.
 Complete [remaining error-visibility fixes 450–469](tasks/449-remaining-error-visibility-plan.md)
 and [fresh integrated acceptance 470](tasks/470-remaining-error-visibility-acceptance.md).
 [448](tasks/448-error-diagnostics-hosted-acceptance.md) retains its completed evidence and explicit host deferral.
-Immediately after 470, implement [background source autosave 472–489](tasks/471-background-source-autosave-plan.md)
+Immediately after 470, implement [background source autosave](tasks/471-background-source-autosave-plan.md)
 and [fresh durability acceptance 490](tasks/490-source-autosave-hosted-acceptance.md): R2 saved file revisions,
-checkpoint flush/pin, exact-source builds, and disposable development DB without mandatory snapshots.
+checkpoint flush/pin, exact-source builds, and disposable development DB with snapshots removed entirely.
+The queue includes 491–492 for complete snapshot code/docs/resource removal and an authorized clean development reset; no legacy migration or compatibility layer.
 This is planned work; the architecture above describes the current implementation.
 Then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
 against the accepted post 490 baseline. Resume [native browser/human preview acceptance 434](tasks/434-container-browser-hosted-acceptance.md),

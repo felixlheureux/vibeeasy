@@ -4,7 +4,7 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 **Next: [450](450-diagnostic-correlation-through-sink-failure.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
 
-**Order:** **450–469 → 470** → **472–489 → 490** → **324–337** → resume 434 → **339–345** → 418–421. Source autosave follows 470 by human direction. Completed 448 is retained; 470 validates diagnostics and 490 validates the source redesign. Older next-task pointers do not override this index.
+**Order:** **450–469 → 470** → **472–488 → 491–492 → 489 → 490** → **324–337** → resume 434 → **339–345** → 418–421. Source autosave follows 470 by human direction. Completed 448 is retained; 470 validates diagnostics and 490 validates the source redesign. Older next-task pointers do not override this index.
 
 ## 1. Remaining error visibility — next
 
@@ -36,7 +36,7 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 ## 2. Durable background source saves — immediately after 470
 
-Parent [471](471-background-source-autosave-plan.md) owns the researched source-only redesign: Cloudflare containers remain disposable, R2 holds saved file revisions, checkpoint flushes/pins source for deployment, and development DB snapshots are not required. Execute 472–489 in order, then 490. No legacy migration or production rollout is required.
+Parent [471](471-background-source-autosave-plan.md) owns the researched source-only redesign: Cloudflare containers remain disposable, R2 holds saved file revisions, checkpoint flushes/pins source for deployment, and development DB snapshots are not required. Execute **472–488 → 491–492 → 489 → 490**. Remove DB snapshots completely, including legacy code/docs/resources; all VibeEasy development data may be wiped/recreated. No compatibility or data migration is required.
 
 | Task | Outcome |
 | --- | --- |
@@ -57,6 +57,8 @@ Parent [471](471-background-source-autosave-plan.md) owns the researched source-
 | [486](486-dashboard-source-save-visibility.md) | Dashboard saved/pending/failure visibility |
 | [487](487-source-flush-before-idle-retirement.md) | Source flush before retirement/archive |
 | [488](488-source-revision-retention-and-cleanup.md) | Bounded safe retention and cleanup |
+| [491](491-remove-development-db-snapshot-capability.md) | Remove DB snapshot code/schema/config and obsolete docs |
+| [492](492-development-db-snapshot-resource-retirement.md) | Clean development reset and snapshot resource removal |
 | [489](489-source-autosave-clean-development-cutover.md) | Clean development cutover and old-code removal |
 | [490](490-source-autosave-hosted-acceptance.md) | Fresh durability and exact-source release acceptance |
 
@@ -127,7 +129,7 @@ These are retained, **not automatically admitted by reaching the end of the sequ
 
 Keep this index short: one entry per unfinished executable, parent links for scope, and only material blockers. On completion, retain evidence in the task file and remove its active queue row; update the next pointer. Do not append another competing priority/history block or copy test totals into this index.
 
-Completed, cancelled and superseded tasks are unchanged. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
+Unrelated completed, cancelled and superseded tasks are unchanged. For the source/snapshot redesign, 491/489 explicitly delete obsolete feature docs and task/history files and repair links; no legacy archive is required. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
 
 [Queue snapshot before this cleanup](queue-record-before-2026-10-14-cleanup.md) preserves the removed summaries, exact evidence and prior-history links. Individual task files remain the detailed records; historical “next” pointers are not executable instructions.
 

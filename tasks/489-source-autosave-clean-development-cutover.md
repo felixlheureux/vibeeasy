@@ -1,7 +1,7 @@
 # Task 489 — Remove obsolete checkpoint durability and cut over development cleanly
 
 **Priority:** P0 source durability. **Status:** Planned; executable only at its queue position.
-**Parent:** [471](471-background-source-autosave-plan.md). **Predecessor:** [488](488-source-revision-retention-and-cleanup.md). **Final hosted acceptance:** [490](490-source-autosave-hosted-acceptance.md).
+**Parent:** [471](471-background-source-autosave-plan.md). **Predecessor:** [492](492-development-db-snapshot-resource-retirement.md). **Final hosted acceptance:** [490](490-source-autosave-hosted-acceptance.md).
 
 ## Task-size gate — before implementation
 
@@ -13,7 +13,7 @@ Leave one implemented source-autosave architecture with no legacy fallback or mi
 
 ## Why now / dependency
 
-Execute after 488 within 472–489, after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve completed/in-flight work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
+Execute after 492 (following 491 removal), after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
 
 ## Required context
 
@@ -32,7 +32,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 ## Current implementation / starting map
 
 - AGENTS.md §§6–7,20; README.md; docs/architecture.md — current ephemeral/checkpoint/Git/source+D1 guarantees
-- apps/platform/src/development-source-backups and development-db-snapshots — obsolete ordinary-path owners
+- apps/platform/src/development-source-backups — remaining superseded source owner; 491 has removed development-db-snapshots
 - apps/platform/src/sandbox/{source-backups,source-backup-store,development-source-backup-service,development-db-snapshot-service}.ts — old adapters
 - packages/db/src/schema/{development-source-backups,development-db-snapshots,development-checkpoints,projects}.ts — old fields
 - scripts/check-architecture.ts and check-docs.ts — old architecture assertions
@@ -47,16 +47,16 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - **Trust:** authorized Project identity and platform configuration are control data. Container file inventories, file bytes, config and returned streams are untrusted. Validate at the consuming boundary; keep provider keys/credentials internal, safe correlation public and actual causes in the existing diagnostics.
 - **External guarantees:** Recheck pinned Cloudflare deployment/image/binding behavior using docs/local-development.md and existing rollout tooling. No new migration framework or discovery of secret values in logs.
 - **Configuration:** Remove obsolete config only after consumer search. Keep one binding/environment owner; code defaults and schema state must match deployed development configuration.
-- **Applicable rules → owner → observable proof:** Use explicit development target and exact scoped cleanup; preserve concurrency/in-flight work and human preview rules. Update task queue on completion, not historical acceptance.
+- **Applicable rules → owner → observable proof:** Use the explicit VibeEasy development target and authorized clean reset. Old dev operations may be stopped/discarded; preserve unrelated repository edits and the new runtime's human preview rules. Remove obsolete task/docs files and keep reported test results truthful.
 - **Timeout rule:** a failing clock requires the unchanged focused reproduction, phase/elapsed time, actual awaited invariant, normal-scheduling comparison, pinned version and cause classification from docs/testing.md. Unknown cause is not permission to increase a timeout. No sleeps or blind replay to get a green test.
 
 ## Locked decisions / invariants
 
 - One source format/store/ledger/save path is authoritative. Remove DirectoryBackup/Git-commit and source+D1-pair requirements, old continuity dead ends, obsolete aliases and unused dependencies/bindings; preserve unrelated native receipts and real unknown-effect protection.
-- The human explicitly permits owned development Project data reset when necessary. Inventory exact environment/Project/DB/object prefixes first and preserve unresolved evidence. Reset only the designated development Project state; keep auth/accounts, unrelated resources and production data intact.
-- No production deployment, provider move, compatibility bridge or old checkpoint importer is authorized. If a shared resource cannot be safely scoped, stop that reset and report the concrete unresolved ownership; do not drop the whole database/bucket.
+- The human permits wiping all VibeEasy development data and affected resources if simpler. Use 492's clean target and recreate the development schema/Projects/accounts/fixtures as needed. No old dev source, SQL rows, artifact or checkpoint migration is required. Production and unrelated accounts remain outside this reset.
+- No production deployment, provider move, compatibility bridge or old checkpoint importer is authorized. Resolve the actual development target first; a shared development bucket/database may be deleted and recreated. Do not add selective preservation work or compatibility machinery to avoid the authorized reset.
 - Every removed test has a retained/superseded/replacement ledger. New source semantics replace obsolete Git-history/SQL-survival/server-ZIP claims; diagnostics, isolation, native failure and production migration proofs are preserved.
-- Update docs with implemented behavior, unsaved-window limits, schema/config owners, operator recovery and exact deployment/setup commands in the same change. Historical task evidence remains historical.
+- Update docs with implemented behavior, unsaved-window limits, schema/config owners, operator recovery and exact deployment/setup commands in the same change. Delete obsolete feature-only docs and task/history files; rewrite mixed docs to current requirements and repair links. No archive copy is required.
 
 ## Implementation decisions still open
 
@@ -66,7 +66,7 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 ### Expected to change
 
-- Only now-unreferenced old source/DB snapshot adapters and their exports
+- Remaining obsolete source-backup adapters and exports; verify 491 removed the entire DB snapshot feature
 - PostgreSQL schema baseline/generated migration and current composition/binding projection
 - Existing architecture checker clauses and replaced test owners
 - Active architecture/agent/config/runtime docs plus AGENTS.md and README implemented summary
@@ -78,19 +78,19 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, completed task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
 ### Milestone 1 — Audit and retire the old graph
 
-**Deliverable and implementation:** Use rg on DirectoryBackup, sourceBackupId, backupSha256, gitCommitSha, snapshotId, currentDevelopmentCheckpointId, sourceContinuityBootstrap, prepareLocalCheckpoint and server-ZIP/checkpoint-only language. Classify each remaining occurrence; delete only obsolete behavior and replace checker assertions with new invariants. Do not purge historical task records.
+**Deliverable and implementation:** Use rg on DirectoryBackup, sourceBackupId, backupSha256, gitCommitSha, snapshotId, currentDevelopmentCheckpointId, sourceContinuityBootstrap, prepareLocalCheckpoint and server-ZIP/checkpoint-only language. Classify each remaining occurrence; delete only obsolete behavior and replace checker assertions with new invariants. Delete obsolete feature-specific task/history records and their dead links; retain only relevant current requirements. No legacy archive or tombstone files.
 
 **Touch points:** use the corresponding owners in Expected to change; record actual functions/exports in the completion evidence. **Validate before continuing:** run the smallest meaningful owner-level regression for this changed boundary and its rejection case; confirm canonical ownership before wiring effects.
 
 ### Milestone 2 — Prepare a concrete clean development cutover
 
-**Deliverable and implementation:** Record the candidate SHA, clean schema/image/binding requirements, exact owned Project resources and operation settlement. Run the existing documented development initialization/rollout with scoped reset only if needed; prove deployed Worker/native image/config/schema match. No half-wired feature flag or silent legacy read fallback.
+**Deliverable and implementation:** Record the candidate SHA, clean schema/image/binding requirements, exact owned Project resources and operation settlement. Use 492's reset/recreated infrastructure and run the documented fresh development initialization/rollout; prove deployed Worker/native image/config/schema match. No half-wired feature flag or silent legacy read fallback.
 
 **Touch points:** use the corresponding owners in Expected to change; record actual functions/exports in the completion evidence. **Validate before continuing:** exercise the actual changed effect/read path plus one race or unknown outcome from the failure table; do not use mock-only results as provider proof.
 
@@ -105,7 +105,7 @@ Unrelated product features, completed task acceptance, another agent's in-flight
 | Condition | Required behavior |
 | --- | --- |
 | Unexpected remaining old consumer | Trace and adapt it or create a narrow prerequisite before cutover; do not keep an undocumented compatibility path. |
-| Reset ownership or active operation is unresolved | Preserve resources/evidence; identify the exact blocker and safe next action, not a destructive global cleanup. |
+| Reset ownership or active operation is unresolved | Identify the exact development target, stop old writers and perform the authorized reset; inspect unknown effects, without preserving obsolete data by default. |
 | Schema/image/Worker revisions differ | Stop acceptance and reconcile the serving candidate; source sync alone is not deployment proof. |
 | Cutover fails after partial effect | Inspect durable receipts and actual deployed state; no blind reset/retry or claim of completed rollout. |
 
@@ -149,9 +149,9 @@ Run focused proof during implementation, then affected typechecks/architecture/d
 
 One coherent implementation is deployed to the owned development target with fresh deterministic proof; begin 490 without claiming hosted behavior already passed.
 
-Do not start a broad experimental benchmark, migrate old data, reset unrelated development resources, deploy production or expand to another child. A required missing prerequisite becomes a concrete follow-up in the queue, not a silent waiver.
+Do not start a broad experimental benchmark, migrate old data, reset non-VibeEasy or production resources, deploy production or expand to another child. A required missing prerequisite becomes a concrete follow-up in the queue, not a silent waiver.
 
 ## Completion report
 
-Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without rewriting historical evidence.
+Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
 

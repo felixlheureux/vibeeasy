@@ -1,7 +1,7 @@
 # Task 490 — Accept durable source autosave and exact-source releases
 
 **Priority:** P0 acceptance. **Status:** Planned. **Parent:** [471](471-background-source-autosave-plan.md).
-**After:** 472–489. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 → 434 → 339–345 → 418–421.
+**After:** 472–488 → 491–492 → 489. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 → 434 → 339–345 → 418–421.
 **Type:** Integrated audit/acceptance; no broad implementation or production rollout.
 
 ## Task-size and engineering-quality gate
@@ -22,11 +22,11 @@ G: real bytes recovered from R2 after actual physical compute loss prove durabil
 
 Accept that completed autosaves survive ephemeral compute loss, checkpoints deploy their exact saved source, and pending/failure states are visible without the old source+D1/container-state coupling.
 
-All child completion ledgers and 489's coherent development cutover are prerequisites. Preserve 448/470 diagnostic evidence and explicit supported-host deferrals. This task does not satisfy or erase 434's remaining native browser/human-preview acceptance.
+All child completion ledgers, 491's complete feature/docs removal, 492's clean resource reset and 489's coherent development cutover are prerequisites. Preserve 448/470 diagnostic evidence and explicit supported-host deferrals. This task does not satisfy or erase 434's remaining native browser/human-preview acceptance.
 
 ## Required context
 
-Read AGENTS.md, TEMPLATE.md, parent 471, all 472–489 completion ledgers, docs/{README,architecture,agent-interface,testing,debugging,configuration,local-development,resource-naming}.md. For compiled dashboard proof also read apps/control-panel/AGENTS.md and docs/control-panel-frontend.md. Re-read actual implementation and serving candidate; do not test against task prose alone.
+Read AGENTS.md, TEMPLATE.md, parent 471, all 472–489 and 491–492 completion ledgers, docs/{README,architecture,agent-interface,testing,debugging,configuration,local-development,resource-naming}.md. For compiled dashboard proof also read apps/control-panel/AGENTS.md and docs/control-panel-frontend.md. Re-read actual implementation and serving candidate; do not test against task prose alone.
 
 ## Current implementation / starting map
 
@@ -50,13 +50,13 @@ Existing proof owners include apps/platform/tests/{integration,runtime/native}, 
 - Save failure never makes the last complete revision disappear. Corrupt/missing durable data is an error, not permission to use an old checkpoint/template.
 - No source save requires a successful test/build, development SQL export, manual checkpoint, preview stop or Git commit.
 - Production D1/migrations are driven by pinned source applicability, not dev snapshot presence.
-- No runtime legacy fallback/dual-write path or old-data migration is required. Scoped development resets follow 489 receipts.
+- No runtime legacy fallback/dual-write path or old-data migration is required. Development data/resources may be wiped without migration; 491 removes the feature and obsolete docs, 492 resets resources, and 489 initializes the replacement.
 - Dashboard observation never wakes compute; preview starts only by human click on an already-active workspace. MCP browser tools remain retired.
 - Preserve first cause/phase/correlation and unknown-effect inspection from 450–470. Neither generic wrappers nor lower logging counts prove reliability.
 
 ## Scope
 
-Expected changes: final acceptance ledger, small existing test fixtures/selectors and task/queue status. May change focused acceptance helper code needed to observe the real boundary. Do not implement broad fixes, resize completed tasks, weaken existing gates, introduce hidden diagnostic endpoints or delete historical failed evidence.
+Expected changes: final acceptance ledger, small existing test fixtures/selectors and task/queue status. May change focused acceptance helper code needed to observe the real boundary. Do not implement broad fixes, resize completed tasks, weaken existing gates, introduce hidden diagnostic endpoints or retain obsolete snapshot/source-pair code or documentation.
 
 Open choices: compatible cases may share an owned fixture; choose concise evidence layout and supported current selectors. Product invariants and required failure families are fixed.
 
@@ -91,6 +91,7 @@ Before paid execution record question, why narrower proof is insufficient, devel
 | 490-K lifecycle | Race edit with idle flush/destroy; archive pending save; restart/resume owned maintenance | Source settles before voluntary discard/archive; later activity prevents retirement; no automatic deployment or dev DB capture; unknown cleanup remains inspect-first |
 | 490-L retention | Prune older autosaves while retained checkpoint/build/download references exist; race upload/reader admission and cleanup | Referenced files survive, only unreachable owned bytes removed, bounded paginated work and convergent delete receipts. Real SQL and Worker boundary proof required; one actual owned R2 cleanup validates provider path |
 | 490-M diagnostics | Induce one source upload/retrieval failure and one publication/scheduler failure through actual owning boundaries | Public safe cause/phase and request/operation references correlate to retrieved protected records; original cause preserved, no customer contents/secrets. Maintenance terminal failure stays visible without repeating thousands of attempts |
+| 490-O removal | Inspect active code/schema/config/generated images, current docs/task files and deployed development resources after 491/492/489 | No dev DB snapshot capability, table, binding, feature resource, archived guide or dormant stub remains. Old development data need not survive; new source save/recovery/build/DB flows work from fresh fixtures. Remaining unrelated uses of the word snapshot (test tooling/Drizzle/production) are classified, not falsely removed |
 | 490-N cost | Record one new file/change, unchanged save and bounded idle interval on the same candidate | Changed file bytes + manifest only; no repeated full archive, no per-file HEAD for all known unchanged files without rationale, no-op produces no blob/revision writes, cold workspace no recurring compute scan. Record retained bytes/R2 call counts/scan duration, not invented monthly savings |
 
 Deterministic failure proofs may cover dangerous/unavailable fault mechanics where the table permits, but normal hosted capture/upload/publication/recovery/build/download and physical compute loss must actually run. Record test boundary honestly. Do not add destructive public fault controls just to claim a hosted case.
@@ -150,7 +151,7 @@ Update active docs only for newly verified limits/commands/operations; implement
 - [ ] Dashboard/MCP status and saved downloads are truthful, useful failures remain traceable, and human-only active-workspace preview behavior is preserved.
 - [ ] Cost/operation evidence shows changed-file uploads, no-op suppression and no cold/idle hot loop; no unmeasured guarantee is made.
 - [ ] Fresh deterministic and required hosted gates certify the same deployed candidate; unrun/blocked/deferred evidence is labeled accurately.
-- [ ] Docs/queue and assertion-preservation ledger are current; debug/owned cleanup is settled or explicitly unresolved with safe next action.
+- [ ] Obsolete snapshot code/schema/config/resources and legacy docs/task copies are removed; docs/queue/links and current proof are coherent, with any incomplete cleanup explicitly blocking acceptance.
 
 ## Stop condition / completion report
 
