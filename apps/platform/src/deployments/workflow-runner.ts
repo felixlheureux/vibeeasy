@@ -11,14 +11,25 @@ export async function runDeploymentWorkflow(
   step: WorkflowStep,
   runPhase: (key: DeploymentStepKey) => Promise<DeploymentStepResult>,
   config: WorkflowStepConfig,
+  capture?: (cause: unknown, key: DeploymentStepKey) => void,
 ): Promise<{ status: "succeeded" | "stopped" }> {
   for (const key of deploymentStepKeys) {
     const result = await step.do(key, config, async () => {
       let result: DeploymentStepResult;
       try {
         result = await runPhase(key);
-      } catch {
-        throw new NonRetryableError("deployment_step_inspection_required");
+      } catch (cause) {
+        // The owning invocation captures before Workflow reconstruction loses source evidence.
+        try {
+          capture?.(cause, key);
+        } catch {
+          /* Diagnostics cannot authorize retry. */
+        }
+        const terminal = new NonRetryableError(
+          "deployment_step_inspection_required",
+        );
+        terminal.cause = cause;
+        throw terminal;
       }
       if (result === "reconciling")
         throw new NonRetryableError("deployment_step_reconciling");

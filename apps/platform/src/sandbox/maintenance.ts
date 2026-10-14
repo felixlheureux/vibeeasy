@@ -1,8 +1,9 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { formatProjectId } from "@vibeeasy/contracts";
 import { createDatabaseScope, type DatabaseScope } from "../database-scope.js";
 import { SourceBackupOperationIdSchema } from "../development-source-backups/record.js";
 import { type Env, getRuntimeConfig } from "../env.js";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 import {
   type AutomaticCheckpointResult,
   AutomaticDevelopmentCheckpointService,
@@ -16,6 +17,7 @@ import { WorkspaceSourceService } from "../ide/workspace-source.js";
 import { createDevelopmentDbSnapshotService } from "./development-db-snapshot-service.js";
 import { createCheckpointSourceCapability } from "./development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
+import { captureNativeOrigin } from "./native-error.js";
 import type { IdleRetirementOutcome } from "./native-io.js";
 import { assertInternalProjectId, getProjectSandbox } from "./runtime.js";
 
@@ -28,11 +30,22 @@ export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
   ): Promise<AutomaticCheckpointResult> {
     assertInternalProjectId(projectId);
     SourceBackupOperationIdSchema.parse(intentId);
-    return createAutomaticCheckpointService(this.env).checkpoint(
-      projectId,
-      intentId,
-      retire,
-    );
+    try {
+      return await createAutomaticCheckpointService(this.env).checkpoint(
+        projectId,
+        intentId,
+        retire,
+      );
+    } catch (cause) {
+      throw captureNativeOrigin(
+        enrichError(cause, { phase: "maintenance.checkpoint" }),
+        this.env,
+        formatProjectId(projectId),
+        "maintenance.checkpoint",
+        undefined,
+        intentId,
+      );
+    }
   }
   async retire(
     projectId: string,
@@ -40,14 +53,25 @@ export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
   ): Promise<IdleRetirementOutcome> {
     assertInternalProjectId(projectId);
     SourceBackupOperationIdSchema.parse(intentId);
-    return new IdleRetirementService(
-      createDatabaseScope(this.env),
-      createWorkspaceCoordinator(
-        this.env.PROJECT_COORDINATOR,
-        getRuntimeConfig(this.env).coordinator,
-      ),
-      (project, intent) => retireProjectCompute(this.env, project, intent),
-    ).retire(projectId, intentId);
+    try {
+      return await new IdleRetirementService(
+        createDatabaseScope(this.env),
+        createWorkspaceCoordinator(
+          this.env.PROJECT_COORDINATOR,
+          getRuntimeConfig(this.env).coordinator,
+        ),
+        (project, intent) => retireProjectCompute(this.env, project, intent),
+      ).retire(projectId, intentId);
+    } catch (cause) {
+      throw captureNativeOrigin(
+        enrichError(cause, { phase: "maintenance.retire" }),
+        this.env,
+        formatProjectId(projectId),
+        "maintenance.retire",
+        undefined,
+        intentId,
+      );
+    }
   }
 }
 

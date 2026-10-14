@@ -6,7 +6,7 @@ import {
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
-import { newUuidV7 } from "@vibeeasy/contracts";
+import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AutomaticCheckpointResult } from "../../src/ide/automatic-checkpoint.js";
 import { WorkspaceMaintenance } from "../../src/sandbox/maintenance.js";
@@ -483,4 +483,216 @@ it("a persisted retirement veto survives response loss and eviction before ready
   expect(saved.state?.pendingCheckpoint).toBeNull();
   expect(saved.state?.firstUncheckpointedAt).not.toBeNull();
   expect(saved.alarm).toBeGreaterThan(Date.now());
+});
+
+it("retains checkpoint observation evidence and intent across later attempts with isolated Project correlation", async () => {
+  const records: Record<string, unknown>[] = [];
+  vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  const first = fixture(),
+    second = fixture();
+  for (const stub of [first, second]) {
+    await stub.markMutableActivity();
+    await makeRetirementDue(stub);
+    await bind(stub, async () => {
+      throw new TypeError(
+        "distinct_checkpoint_observation token=maintenance-secret-canary",
+        { cause: new Error("distinct_observation_root") },
+      );
+    });
+  }
+  await Promise.all([
+    runDurableObjectAlarm(first),
+    runDurableObjectAlarm(second),
+  ]);
+  expect(records).toHaveLength(2);
+  for (const stub of [first, second]) {
+    const saved = requiredState((await read(stub)).state);
+    const record = records.find(
+      (r) => r.project_id === formatProjectId(stub.id.name ?? ""),
+    );
+    expect(record).toMatchObject({
+      operation_id: saved.pendingCheckpoint?.intentId,
+      phase: "maintenance.checkpoint",
+    });
+    expect(JSON.stringify(record)).toContain("distinct_observation_root");
+    expect(JSON.stringify(record)).toContain(
+      "project-maintenance.runtime.test",
+    );
+    expect(JSON.stringify(record)).not.toContain("maintenance-secret-canary");
+    expect(saved.checkpointedEpoch).toBe(0);
+    expect(saved.firstUncheckpointedAt).not.toBeNull();
+  }
+  const original = (await read(first)).state?.pendingCheckpoint?.intentId;
+  await makeRetirementDue(first);
+  await runDurableObjectAlarm(first);
+  expect(records).toHaveLength(3);
+  expect(records[2]?.operation_id).toBe(original);
+  expect(records[2]?.error_id).not.toBe(records[0]?.error_id);
+  expect(records[2]?.trace_id).not.toBe(records[0]?.trace_id);
+});
+
+it("keeps maintenance primary and failed reschedule evidence without falsely acknowledging dirty state", async () => {
+  const records: Record<string, unknown>[] = [];
+  vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  const stub = fixture();
+  await stub.markMutableActivity();
+  await makeRetirementDue(stub);
+  await bind(stub, async (_project, _intent, _instance, state) => {
+    vi.spyOn(state.storage, "transaction").mockRejectedValueOnce(
+      new Error("distinct_reschedule_storage_failure"),
+    );
+    throw new Error("distinct_primary_maintenance_failure");
+  });
+  // Catch in the actual DO invocation so the runtime test pool does not turn
+  // the intentionally rejected alarm into an unhandled RPC error.
+  await runInDurableObject(stub, async (instance) => {
+    await expect(instance.alarm()).rejects.toMatchObject({
+      message: "maintenance_reschedule_failed",
+      cause: { message: "distinct_primary_maintenance_failure" },
+      errors: [
+        { message: "distinct_primary_maintenance_failure" },
+        { message: "distinct_reschedule_storage_failure" },
+      ],
+    });
+  });
+  expect(records).toHaveLength(2);
+  expect(records[0]).toMatchObject({
+    phase: "maintenance.checkpoint",
+    "exception.message": "distinct_primary_maintenance_failure",
+  });
+  expect(records[1]).toMatchObject({
+    phase: "maintenance.reschedule",
+    "exception.message": "distinct_reschedule_storage_failure",
+    operation_id: records[0]?.operation_id,
+  });
+  expect((await read(stub)).state).toMatchObject({
+    checkpointedEpoch: 0,
+    pendingCheckpoint: { intentId: records[0]?.operation_id },
+  });
+  expect((await read(stub)).alarm).toBeGreaterThan(Date.now());
+});
+
+it("settles the real Sentry SDK rejection using DurableObjectState lifetime while retaining the alarm intent", async () => {
+  const outbound = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(new Response("unavailable", { status: 503 }));
+  const records: Record<string, unknown>[] = [];
+  vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  vi.spyOn(console, "warn").mockImplementation((record) => {
+    records.push(record);
+  });
+  const stub = fixture();
+  try {
+    await stub.markMutableActivity();
+    await makeRetirementDue(stub);
+    await bind(stub, async () => {
+      throw new Error("distinct_alarm_sdk_failure");
+    });
+    await runInDurableObject(stub, (instance) => {
+      Reflect.set(instance, "env", {
+        ...Reflect.get(instance, "env"),
+        SENTRY_PLATFORM_DSN: "https://public@diagnostic.invalid/1",
+        VIBEEASY_RELEASE: "447-local-do",
+      });
+    });
+    await runDurableObjectAlarm(stub);
+    await expect
+      .poll(() => records.some((r) => r.event === "telemetry.delivery_failed"))
+      .toBe(true);
+    expect(outbound).toHaveBeenCalledOnce();
+    expect(JSON.stringify(outbound.mock.calls)).toContain(
+      "distinct_alarm_sdk_failure",
+    );
+    expect(records.find((r) => r.event === "platform.error")).toMatchObject({
+      phase: "maintenance.checkpoint",
+      release: "447-local-do",
+      "exception.message": "distinct_alarm_sdk_failure",
+    });
+    expect((await read(stub)).state?.checkpointedEpoch).toBe(0);
+    expect((await read(stub)).state?.pendingCheckpoint).not.toBeNull();
+    expect((await read(stub)).alarm).toBeGreaterThan(Date.now());
+  } finally {
+    outbound.mockRestore();
+  }
+});
+
+it("captures retirement observation rejection without clearing its retained intent or claiming retirement", async () => {
+  const records: Record<string, unknown>[] = [];
+  vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  const stub = fixture();
+  await stub.markMutableActivity();
+  await makeRetirementDue(stub, true);
+  await bind(
+    stub,
+    async () => {
+      throw new Error("unexpected checkpoint");
+    },
+    async () => {
+      throw new Error("distinct_retirement_observation");
+    },
+  );
+  await runDurableObjectAlarm(stub);
+  const saved = requiredState((await read(stub)).state);
+  expect(records).toHaveLength(1);
+  expect(records[0]).toMatchObject({
+    phase: "maintenance.retire",
+    operation_id: saved.pendingRetirement?.intentId,
+    "exception.message": "distinct_retirement_observation",
+  });
+  expect(saved.pendingRetirement).toBeDefined();
+  expect(saved.lastRetirement).toBeUndefined();
+  expect((await read(stub)).alarm).toBeGreaterThan(Date.now());
+});
+
+it("the actual binding entrypoint preserves checkpoint failure frames and intent before its RPC rejection", async () => {
+  const records: Record<string, unknown>[] = [];
+  vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  const projectId = newUuidV7(),
+    intentId = newUuidV7();
+  const entrypoint = new WorkspaceMaintenance(createExecutionContext(), env);
+  Reflect.set(entrypoint, "env", {
+    ...env,
+    PROJECT_COORDINATOR: {
+      idFromName: () => projectId,
+      get: () => ({
+        queueEpoch: async () => {
+          throw new TypeError("distinct_maintenance_admission", {
+            cause: new Error("distinct_maintenance_provider_root"),
+          });
+        },
+      }),
+    },
+  });
+  let rejection: unknown;
+  try {
+    await entrypoint.checkpoint(projectId, intentId);
+  } catch (cause) {
+    rejection = cause;
+  }
+  expect(records).toHaveLength(1);
+  expect(records[0]).toMatchObject({
+    operation_id: intentId,
+    project_id: formatProjectId(projectId),
+    phase: "maintenance.checkpoint",
+  });
+  expect(JSON.stringify(records[0])).toContain(
+    "distinct_maintenance_provider_root",
+  );
+  expect(rejection).toMatchObject({
+    nativeOrigin: { status: "emitted", error_id: records[0]?.error_id },
+    cause: {
+      message: "distinct_maintenance_admission",
+      cause: { message: "distinct_maintenance_provider_root" },
+    },
+  });
 });

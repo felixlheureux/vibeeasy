@@ -23,6 +23,15 @@ async function setup(
     automatic?: boolean;
     blocked?: boolean;
     hold?: boolean;
+    fault?:
+      | "admission"
+      | "phase"
+      | "admission_cleanup"
+      | "phase_cleanup"
+      | "cleanup"
+      | "inspect"
+      | "provider_cleanup";
+    sinkFailure?: boolean;
   } = {},
 ) {
   const f = await fixture(inject("databaseUrl"));
@@ -77,6 +86,8 @@ async function setup(
         startedAt: new Date(),
       });
     }
+    const diagnostics: Record<string, unknown>[] = [];
+    const envelopes: string[] = [];
     const calls: string[] = [];
     const effects = new Set<string>();
     let fail = options.failure;
@@ -120,6 +131,12 @@ async function setup(
             },
             env: {
               VIBEEASY_ENVIRONMENT: { type: "text", value: "local" },
+              VIBEEASY_RELEASE: { type: "text", value: "447-local-candidate" },
+              SENTRY_PLATFORM_DSN: {
+                type: "text",
+                value: "https://public@diagnostic.invalid/1",
+              },
+              FAULT: { type: "text", value: options.fault ?? "" },
               AUTOMATIC_RETRY: {
                 type: "text",
                 value: options.automatic ? "yes" : "no",
@@ -138,6 +155,12 @@ async function setup(
               PHASES: {
                 type: "fetcher",
                 handler: async (request) => {
+                  if (new URL(request.url).pathname === "/diagnostic") {
+                    diagnostics.push(
+                      (await request.json()) as Record<string, unknown>,
+                    );
+                    return new MiniflareResponse(null, { status: 204 });
+                  }
                   const [, id, key, operation] = new URL(
                     request.url,
                   ).pathname.split("/");
@@ -146,7 +169,12 @@ async function setup(
                   if (!key) throw new Error("Invalid phase");
                   if (operation === "inspect")
                     return new MiniflareResponse(null, {
-                      status: effects.has(key) ? 200 : 503,
+                      status:
+                        options.fault === "inspect"
+                          ? 502
+                          : effects.has(key)
+                            ? 200
+                            : 503,
                     });
                   calls.push(key);
                   if (options.hold && key === "build") {
@@ -164,6 +192,17 @@ async function setup(
                   effects.add(key);
                   return new MiniflareResponse(null, { status: 200 });
                 },
+              },
+            },
+          },
+          dev: {
+            outboundService: {
+              type: "fetcher",
+              handler: async (request) => {
+                envelopes.push(await request.text());
+                return new MiniflareResponse(null, {
+                  status: options.sinkFailure ? 503 : 200,
+                });
               },
             },
           },
@@ -213,6 +252,8 @@ async function setup(
       blockerId,
       instance,
       calls,
+      diagnostics,
+      envelopes,
       product,
       cleanup: async () => {
         release.resolve();
@@ -447,6 +488,151 @@ it("actual live Workflow callback settles cancellation cooperatively before the 
     expect(f.calls).toEqual(["build"]);
   } finally {
     f.release();
+    await f.cleanup();
+  }
+});
+
+it.each([
+  "admission",
+  "phase",
+  "admission_cleanup",
+  "phase_cleanup",
+  "cleanup",
+] as const)(
+  "captures %s before actual nonretryable Workflow mapping without replay",
+  async (fault) => {
+    const f = await setup({ fault, automatic: true, sinkFailure: true });
+    try {
+      await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+      await expect
+        .poll(
+          () =>
+            f.diagnostics.filter((r) => r.event === "platform.error").length,
+        )
+        .toBe(1);
+      const record = f.diagnostics.find((r) => r.event === "platform.error");
+      expect(record).toMatchObject({
+        operation_id: f.deploymentId,
+        deployment_id: formatDeploymentId(f.deploymentId),
+        release: "447-local-candidate",
+        phase: fault.startsWith("phase") ? "build" : "admission",
+      });
+      const evidence = JSON.stringify(record);
+      expect(evidence).toContain(
+        fault === "cleanup"
+          ? "distinct_cleanup_close_rejection"
+          : "distinct_nested_database_reason",
+      );
+      expect(evidence).toContain(
+        fault === "cleanup" ? "db.$client.end" : "DeploymentProof.withDatabase",
+      );
+      expect(evidence).toContain("index.js:");
+      expect(evidence).not.toContain("workflow-secret-canary");
+      if (fault.endsWith("_cleanup"))
+        expect(evidence).toContain("distinct_cleanup_close_rejection");
+      expect(f.calls).toEqual([]);
+      expect((await f.product())?.status).toBe(
+        fault === "admission" || fault === "admission_cleanup"
+          ? "queued"
+          : "building",
+      );
+      const status = await f.instance.status();
+      // Pinned workerd replaces the step's terminal label at instance status;
+      // the original exception must already have reached the owning sink.
+      expect(status.error?.message).toContain("NonRetryableError");
+      await expect.poll(() => f.envelopes.length).toBe(1);
+      expect(f.envelopes[0]).toContain(
+        fault === "cleanup"
+          ? "distinct_cleanup_close_rejection"
+          : "distinct_nested_database_reason",
+      );
+      await expect
+        .poll(() =>
+          f.diagnostics.some((r) => r.event === "telemetry.delivery_failed"),
+        )
+        .toBe(true);
+    } finally {
+      await f.cleanup();
+    }
+  },
+);
+
+it("captures phase execution and failed exact observation once each while preserving PostgreSQL reconciliation fences", async () => {
+  const f = await setup({ failure: "unknown", fault: "inspect" });
+  try {
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    await expect
+      .poll(
+        () => f.diagnostics.filter((r) => r.event === "platform.error").length,
+      )
+      .toBe(1);
+    const first = f.diagnostics.find((r) => r.event === "platform.error");
+    expect(first).toMatchObject({
+      project_id: formatProjectId(f.projectId),
+      deployment_id: formatDeploymentId(f.deploymentId),
+      phase: "database",
+      "exception.message": "controlled_unknown_outcome",
+    });
+    await f.control.restartFrom(f.deploymentId, { name: "database" });
+    await expect
+      .poll(
+        () => f.diagnostics.filter((r) => r.event === "platform.error").length,
+      )
+      .toBe(2);
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    const second = f.diagnostics.filter((r) => r.event === "platform.error")[1];
+    expect(second).toMatchObject({
+      phase: "database.inspect",
+      "exception.message": "distinct_phase_inspection_failure",
+      project_id: formatProjectId(f.projectId),
+      operation_id: f.deploymentId,
+    });
+    expect(second?.error_id).not.toBe(first?.error_id);
+    expect((await f.product())?.status).toBe("reconciling");
+    expect(f.calls).toEqual(["build", "database"]);
+    const rows = await f.db
+      .select()
+      .from(schema.deploymentSteps)
+      .where(eq(schema.deploymentSteps.deploymentId, f.deploymentId));
+    expect(rows.find((r) => r.key === "database")).toMatchObject({
+      status: "reconciling",
+      attempt: 1,
+      retrySafe: false,
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("captures a settled unknown provider failure plus close rejection together without dedupe hiding cleanup", async () => {
+  const f = await setup({
+    failure: "unknown",
+    fault: "provider_cleanup",
+    automatic: true,
+  });
+  try {
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    await expect
+      .poll(
+        () => f.diagnostics.filter((r) => r.event === "platform.error").length,
+      )
+      .toBe(1);
+    const record = f.diagnostics.find((r) => r.event === "platform.error");
+    expect(record).toMatchObject({
+      phase: "database",
+      project_id: formatProjectId(f.projectId),
+      operation_id: f.deploymentId,
+    });
+    const evidence = JSON.stringify(record);
+    expect(evidence).toContain("controlled_unknown_outcome");
+    expect(evidence).toContain("distinct_cleanup_close_rejection");
+    expect(evidence).toContain("database_cleanup");
+    await expect.poll(() => f.envelopes.length).toBe(1);
+    expect(f.envelopes[0]).toContain("controlled_unknown_outcome");
+    expect(f.envelopes[0]).toContain("distinct_cleanup_close_rejection");
+    expect((await f.product())?.status).toBe("reconciling");
+    expect(f.calls).toEqual(["build", "database"]);
+  } finally {
     await f.cleanup();
   }
 });

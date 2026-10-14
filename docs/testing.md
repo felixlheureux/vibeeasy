@@ -42,6 +42,20 @@ checks need no Sentry credentials. Task448 owns hosted ingestion/grouping and
 symbolication of the new server diagnostic content; completed Task111 evidence is
 historical proof for its release.
 
+Background diagnostics regressions use the existing PostgreSQL/Miniflare deployment
+Workflow fixture for admission, phase and database-close failure combinations,
+actual nonretryable no-replay behavior, phase observation failure and unchanged
+settled/unknown durable state. They intercept the real Sentry SDK outbound envelope
+inside the Workflow's own execution lifetime, including rejected transport.
+The maintenance workerd fixture checks original nested reasons, checkpoint and
+retirement intent retention, failed reschedule persistence, independent Projects,
+later failed attempts and SDK rejection using the actual DO lifetime. The focused
+callback fixture separately asserts the native terminal label/cause before runtime
+reconstruction; it is not retry proof. Source-binding origin projection retains
+frames before RPC. Existing private-projection tests own traversal/redaction bounds.
+These local fixtures do not establish hosted ingestion or symbolication; Task448
+owns that evidence.
+
 Read [debugging.md](debugging.md) for failed tests and cloud/runtime investigation. **Task verification commands specify completion obligations, not commands to repeat after each edit.** Observe the first failure and serving revision, reproduce the smallest meaningful case, make a falsifiable correction, run the selected regression and related security/race checks, then affected checks and required fresh full/hosted acceptance on the final candidate. A failed broad gate returns to focused diagnosis. Never drop cases, cold repetitions, negative variants, trust boundaries or required acceptance.
 
 Before expensive runs, record new evidence, scope, why a cheaper check is insufficient, target and cleanup. Uninformative repeats require reassessment, not longer timeouts/retries. Focused results are partial.

@@ -999,6 +999,25 @@ authorization, retry or cancellation. The supported SDK waitUntil/flush owner is
 retained; transport rejection produces bounded nonrecursive console metadata
 when that sink functions. SDK delivery never proves hosted ingestion.
 
+Deployment Workflow admission and phase callbacks capture original failures before
+mapping them to nonretryable inspection outcomes. The pinned runtime reconstructs
+terminal errors, so Workflow status alone cannot retain the original explanation.
+The invocation uses its own `ExecutionContext.waitUntil` for the existing Sentry
+flush. Phase services pass exceptions that become failed/unknown durable results
+to that owner; a returned state alone does not manufacture an exception. Database
+close failure remains visible, and primary plus close failures retain separate
+aggregate branches. Capture waits for local cleanup so deduplication cannot hide
+a secondary failure. PostgreSQL claims, phase retries and reconciliation remain
+business truth.
+
+The private maintenance binding records bounded origin evidence before RPC using
+the existing native-error projection, with Project and retained intent identity.
+`ProjectMaintenance.alarm` owns caller Sentry capture with `DurableObjectState.waitUntil`,
+known execution/persistence phase and the same intent as operation identity.
+A reschedule failure retains both primary and secondary causes and rejects the
+alarm; it never acknowledges checkpoint coverage or successful retirement.
+Later alarm attempts have fresh occurrence correlation while retaining intent.
+
 Private Platform capture now emits one versioned `exception.evidence` graph alongside
 its redacted native Error and derived legacy flat fields. Ordered cause edges,
 aggregate branches, safe primitive provider fields and source stacks survive;

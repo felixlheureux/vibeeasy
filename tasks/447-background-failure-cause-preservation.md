@@ -1,6 +1,6 @@
 # Task 447 — Keep Background Failure Causes Through Terminal Mapping
 
-**Status:** Queued — 2026-10-13. **Priority:** P0 diagnostics. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** [446](446-actionable-dashboard-exceptions.md). **Next:** [448](448-error-diagnostics-hosted-acceptance.md).
+**Status:** Complete locally — 2026-10-13; hosted acceptance remains448. **Priority:** P0 diagnostics. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** [446](446-actionable-dashboard-exceptions.md). **Next:** [448](448-error-diagnostics-hosted-acceptance.md).
 
 ## Task-size gate / goal
 
@@ -91,14 +91,124 @@ Handoff includes 447-A–H mapping, exact catch dispositions, one admission and 
 
 ## Acceptance criteria
 
-- [ ] Both known Workflow admission and phase-runner loss points retain the original errors before terminal mapping. **Proof: 447-A/B.**
-- [ ] Selected background observation failures keep their cause and truthful unknown result. **Proof: 447-E.**
-- [ ] Primary plus cleanup failures remain distinguishable without masking either. **Proof: 447-C/F.**
-- [ ] One correlated owner captures each logical failure with meaningful phase/release identity. **Proof: 447-A/B/G/H.**
-- [ ] Retry, terminal deployment, maintenance, lease and source recovery semantics remain unchanged. **Proof: 447-C/D/E/F.**
-- [ ] Focused/runtime/durable-state and fresh deterministic proof plus implemented docs pass. **Proof: 447-A–H.**
+- [x] Both known Workflow admission and phase-runner loss points retain the original errors before terminal mapping. **[Proof: 447-A/B](#required-case-ledger).**
+- [x] Selected background observation failures keep their cause and truthful unknown result. **[Proof: 447-E](#required-case-ledger).**
+- [x] Primary plus cleanup failures remain distinguishable without masking either. **[Proof: 447-C/F](#required-case-ledger).**
+- [x] One correlated owner captures each logical failure with meaningful phase/release identity. **[Proof: 447-A/B/G/H](#required-case-ledger).**
+- [x] Retry, terminal deployment, maintenance, lease and source recovery semantics remain unchanged. **[Proof: 447-C/D/E/F](#required-case-ledger).**
+- [x] Focused/runtime/durable-state and fresh deterministic proof plus implemented docs pass. **[Proof: 447-A–H](#required-case-ledger).**
 
 ## Stop / report
 
 Stop at these existing terminal boundaries. No generic catch framework, workflow redesign, historical release retry or provider reset. Report TEMPLATE fields, exact catch inventory/capture owners, durable-state proof, unresolved follow-ups, hosted limits and debug residues.
 
+
+
+## Implementation and evidence record — 2026-10-13
+
+Starting commit: `8b2ac3ceeda727d2dbaac12c86c89be2d71fffd5`; clean tracked/untracked starting checkout. Tasks442–446 were complete locally, with hosted acceptance still owned by448. Authoritative owners remain `DeploymentWorkflow.run` → `runDeploymentWorkflow` → `DeploymentService.runPhase` and the private `WorkspaceMaintenance` → `ProjectMaintenance.alarm` boundary. Existing `requestTelemetry`, private error projection, native-origin handoff and isolated Sentry owner are reused. The existing `createDatabaseScope` owns cleanup precedence for both background paths; Workflow now reuses it rather than retaining another scope implementation.
+
+### Research and implementation decisions
+
+- Resolved Platform dependencies: `@sentry/cloudflare 11.6.0`, `@cloudflare/vitest-plugin 1.3.6`, `miniflare 5.20261001.0-alpha`, `workerd 1.20261001.1`, `wrangler 4.147.0`, generated types `@cloudflare/workers-types 5.20260921.1`, PostgreSQL fixture `postgres:18-alpine`. No dependency upgrades.
+- [Workflow Workers API](https://developers.cloudflare.com/workflows/build/workers-api/#nonretryableerror) and generated `cloudflare:workflows` types expose `(message, name?)`, not ErrorOptions. Assign the standard local `cause` after construction; independently capture before runtime reconstruction. Local observation: instance status replaces the original label with `The execution of the Workflow instance was terminated, as a step threw an NonRetryableError and it was not handled`. Integration proof checks real termination/no replay; workerd callback proof separately checks the original label/cause.
+- Generated `WorkflowEntrypoint` types expose its own `ExecutionContext`; the real Workflow fixture exercises `this.ctx.waitUntil` with the existing Sentry SDK flush and rejected outbound fetch. [DO state documentation](https://developers.cloudflare.com/durable-objects/api/state/#waituntil) establishes its lifetime owner; alarm SDK proof uses the actual `DurableObjectState`, with a narrow intercepted outbound fetch. The [Workers best-practices guide](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) was inspected. No HTTP-context stand-in is claimed as Workflow/DO lifetime proof.
+- Selected native-origin projection retains bounded redacted errors, causal/aggregate relationships and source frames before maintenance RPC. Source capture is console-only; the alarm is the one caller Sentry owner. Both use the retained intent as operation identity. Existing projection bounds/redaction and Sentry release/environment owners remain unchanged; no new timeout, retention storage, setting or public DTO.
+
+### Exact catch dispositions
+
+| Catch/scope | Before → implemented disposition | Owner and unchanged outcome |
+| --- | --- | --- |
+| Workflow admission | Exception discarded → original captured before existing NonRetryable mapping; standard cause retained locally | Workflow telemetry, deployment/operation/release/admission; infrastructure uncertainty is never contention. Missing database retains its existing unavailable label. |
+| Workflow phase runner | Exception discarded → original captured before existing step inspection mapping | Same invocation telemetry; no uncertain phase/suffix replay. |
+| Workflow DB scopes / canonical database scope | Close could mask primary → primary plus close aggregate, cleanup phase/provider operation retained; close-only still rejects | Canonical `createDatabaseScope`; actual PostgreSQL admission/phase truth is not reverted by diagnostics. |
+| `DeploymentService.runPhase` execute/inspect/settlement catches | Underlying reason lost when returning state or retaining a running claim → narrowly pass the real exception and known Project/deployment/phase/attempt to invocation owner | Workflow defers capture until local DB cleanup completes, so capture-once cannot suppress secondary evidence. Returned state alone remains quiet. Service settlement decisions are unchanged. |
+| Phase composition | No terminal catch needing replacement | Existing phase capabilities and provider/business semantics retained. |
+| Private maintenance binding | Error crossed RPC without originating capture → existing native projection captures original frames with Project/intent/phase before rejection | Console origin only, caller owns Sentry. Validation stays before provider work and capture. |
+| Maintenance alarm | Existing original capture preserved/enriched with phase/intent; persistence phase distinguished | Same alarm owner; pending intent and dirty coverage unchanged, explicit durable reschedule retained. |
+| Alarm reschedule | Secondary rejection masked original → secondary separately captured with `maintenance.reschedule`, aggregate retains primary; alarm rejects | No false checkpoint/retirement/alarm success. Existing watchdog and Cloudflare retry semantics retained. |
+| Deployment public control restart-observation catches | Inspected; outside the selected background invocation capture scope | No public control/retry redesign or historical operation replay. |
+
+### Commands and prerequisites
+
+From repository root, with local Docker/Testcontainers and loopback workerd access:
+
+```sh
+corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.integration.config.ts tests/integration/deployment-workflow.integration.test.ts
+corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.runtime.config.ts tests/runtime/project-maintenance.runtime.test.ts tests/runtime/deployment-workflow-errors.runtime.test.ts
+corepack pnpm --filter @vibeeasy/platform typecheck
+corepack pnpm check:architecture
+corepack pnpm docs:check
+corepack pnpm test:conventions
+corepack pnpm check
+```
+
+`WRANGLER_LOG_PATH` was directed into a task-owned temporary log to avoid sandbox-external log writes. The initial sandbox-only integration/runtime preflights selected no tests: Docker socket permission denied and loopback listen EPERM. Approved local execution reached real Docker/PostgreSQL/workerd; these failed preflights are not passes. Early fixture corrections addressed the pinned Miniflare `dev.outboundService` shape, compiled `index.js` frame coordinates, the removed test-pool fetchMock export and native terminal reconstruction; no timeout, retry or coverage weakening. Local test containers/Workflow instances/DO storage are fixture-owned and settled by existing cleanup.
+
+### Required case ledger
+
+| Case / criteria | Changed/existing owner and exact test selector under commands above | Observed evidence and product outcome | Status |
+| --- | --- | --- | --- |
+| 447-A / 1,4,5 | Workflow integration `captures admission …`; `DeploymentWorkflow.run` | One platform error and real SDK envelope contain TypeError `distinct_admission_failure`, nested Error `distinct_nested_database_reason`, compiled `DeploymentProof.withDatabase` frames, operation/deployment/release/admission. Token canary removed. PostgreSQL stays queued; actual Workflow is errored despite configured retries. | Passed focused |
+| 447-B / 1,4,5 | Integration `captures phase …`; runtime `retains the native NonRetryableError label …` | Distinct build exception/cause captured once before native mapping; exact native `deployment_step_inspection_required` retains original cause. DB building claim retained; suffix never executes. | Passed focused |
+| 447-C / 3,5 | Integration `captures admission_cleanup …`, `captures phase_cleanup …`, `captures cleanup …`, `captures a settled unknown provider failure plus close rejection …`; canonical DB scope | Primary and close rejection appear in separate causal/aggregate nodes with cleanup stage. Close-only remains real failure after admission committed building; returned unknown provider failure plus close rejection emits one aggregate event/envelope containing both reasons while PostgreSQL remains reconciling. No success-shaped result or cleanup claim. | Passed focused |
+| 447-D / 5 | Existing full Workflow fixture tests: safe suffix restart, superseded intent, automatic safe retry, queued contention, public retry/reconciliation and cancellation | All existing PostgreSQL transitions/effect assertions retained. Known contention only retries; stopped/superseded and returned state without exception do not fabricate root causes. | Passed final fresh gate |
+| 447-E / 2,4,5 | Maintenance `retains checkpoint observation evidence …`, `captures retirement observation rejection …`; integration `captures phase execution and failed exact observation …` | Original nested observation/retirement reasons and Project/intent/phase retained. Failed exact deployment observation stays reconciling with attempt1/retrySafe=false, no provider replay/suffix. Dirty checkpoint epoch never advances; retirement intent remains. | Passed focused |
+| 447-F / 3,5 | Maintenance `keeps maintenance primary and failed reschedule evidence …` | `distinct_primary_maintenance_failure` first capture survives, `distinct_reschedule_storage_failure` has its own reschedule phase and same operation. Actual alarm rejects with both causes; prior watchdog/pending identity remains, dirty epoch0 retained. | Passed workerd |
+| 447-G / 4,5 | Workflow capture matrix uses rejected real SDK outbound envelopes; maintenance `settles the real Sentry SDK rejection …`; runtime `a rejecting diagnostic owner …` | Actual Workflow/DO lifetime reaches SDK transport and bounded delivery_failed fallback without changing terminal/durable behavior; native callback capture rejection does not run suffix. | Passed focused/workerd |
+| 447-A–H / 6 | Commands above: Platform types, architecture/docs/conventions and fresh `corepack pnpm check` | Final candidate: 32/32 tasks, 0 cached, 3m43.097s; Platform 536 integration / 674 unit / 92 worker / 8 CLI cases. | Passed |
+| 447-H / 4,5 | Maintenance concurrent-Project/later-attempt case; Workflow phase execution then inspection case; existing private projection capture-once suites retained in fresh gate | One owning event per real failed occurrence; later attempt has a new error/trace identity with same intent. Separate Projects retain separate correlation; no permanent operation dedupe. | Passed workerd/focused and fresh full projection gate |
+
+### Actual output examples and handoff
+
+Admission previously exposed only the terminal inspection label. The actual intercepted diagnostic now contains `exception.type=TypeError`, `exception.message=distinct_admission_failure token=[REDACTED]`, `exception.cause_message=distinct_nested_database_reason`, `phase=admission`, `operation_id=<fixture deployment UUID>`, canonical deployment selector, release `447-local-candidate`, and the compiled throwing/caller frames. It emits one exception envelope; a 503 delivery remains errored/queued with no phases. Build callback output similarly retains `distinct_build_failure token=[REDACTED]` and nested reason under `phase=build` before `deployment_step_inspection_required`. Both asserted outputs remove the synthetic token canary. Shared/cyclic aggregate edges use the existing explicit partial-evidence markers; serializer/depth/byte bounds remain owned by442/444 tests.
+
+Maintenance actual capture retains `distinct_observation_root` with the same retained intent used by the alarm. Reschedule failure emits a separate `maintenance.reschedule` occurrence while preserving the first exception in the thrown aggregate. Source-entrypoint fixture proves `distinct_maintenance_provider_root` and original frames captured before rejection, with existing `nativeOrigin` receipt. The real native RPC projection regression remains the443/442 owner; this task does not claim hosted source-frame symbolication from a direct binding fixture.
+
+448 must collect a matching disposable hosted background occurrence, source/caller correlation, Cloudflare retrieval and Sentry ingestion/symbolication using the deployed candidate. No deployment, historical release retry, provider reset, public maintenance endpoint, AX contract change or hosted acceptance is claimed here.
+
+### Completion report
+
+Implemented: original background causes, cleanup precedence, selected observation evidence and lifetime-owned capture at existing boundaries.
+Engineering evidence: authoritative services and canonical DB scope reused; PostgreSQL/DO state and existing retry/fence/source rules retained; private error projection/redaction and config owners unchanged. No payload logger, per-layer Sentry wrapper, global dedupe, new settings or generic catch framework.
+Research: official Workflow/DO/best-practice references and pinned generated types/runtime/SDK inspected; standard local cause assignment plus origin capture chosen because terminal reconstruction is lossy.
+Tests: focused 6 Workflow cases, affected pre-final-scope Workflow 15 cases, maintenance/terminal workerd 23 cases, Platform types and architecture/docs/conventions passed; fresh canonical-scope complete gate passed (32/32 tasks, 0 cached, 3m46.313s; Platform 535 integration, 674 unit, 92 worker, 8 CLI cases). Final review added one provider-result-plus-close regression; it passed focused. The resumed final gate passed 32/32 tasks, 0 cached, in 3m43.097s, including Platform 536 integration, 674 unit, 92 worker and 8 CLI cases. The interrupted intervening run is not counted.
+Failure/recovery evidence: real PostgreSQL/workerd proves retained queued/building/reconciling truth, no uncertain replay, contention/supersession/cancellation, and dirty/retirement intent plus watchdog preservation under primary/secondary and diagnostic failures.
+Provider/cloud/AX evidence: local workerd and real PostgreSQL plus intercepted actual SDK transport; hosted ingestion/source maps belong to448. No public agent contract changed.
+Docs impact: updated architecture.md and testing.md to describe implemented capture/cleanup/lifetime ownership and proof boundaries.
+Deviations from task: use canonical database scope for both background paths to prevent duplicate cleanup patterns; native standard cause assignment rather than unsupported NonRetryableError ErrorOptions. Pinned runtime status is generic, verified separately from exact pre-serialization mapping.
+Follow-ups intentionally not done:448 hosted proof; unrelated public-control observation behavior and historical operations.
+
+
+Final acceptance run question: the added provider-result-plus-close test must join
+all existing assertions in the complete fresh candidate. New evidence is one
+intercepted aggregate event and SDK envelope containing both
+`controlled_unknown_outcome` and `distinct_cleanup_close_rejection`, with unchanged
+PostgreSQL reconciling truth and no suffix/replay. The focused test proves that
+branch; it cannot satisfy the task's complete final-candidate acceptance. Target:
+local repository/Docker/workerd, same 32-task gate, no hosted mutation. Cleanup:
+existing fixture receipts plus the exact task-owned temporary logs. No source
+implementation changes occurred after the first full pass.
+
+The final test-candidate gate was interrupted by the user before completion. Its
+log is partial, not a pass. On resume, local process inspection found no remaining
+repository-task/Turbo/Vitest process; Docker listed only the pre-existing
+`vibeeasy-postgres` development container, which was left untouched. A fresh gate
+replaces the interrupted attempt; no provider effect or historical operation is
+replayed.
+
+Debug-residue audit: no temporary instrumentation, test bypass, source probe,
+trace, configuration or scratch file was added to the repository. Final tracked
+and untracked changes contain only the implementation, regressions and
+documentation. Failure summaries and final gate counts are retained above; exact
+task-owned temporary test/Wrangler logs are removed before the final focused
+clean-candidate verification. Standard ignored build/type outputs and the
+pre-existing development PostgreSQL container are retained. No owned cloud
+resources, historical operations or pre-415 private state were touched.
+
+Final clean-candidate verification passed: **16/16 Workflow integration cases**
+and **23/23 maintenance/native-terminal workerd cases**, using the exact two
+focused commands above after residue cleanup. Post-verification temporary logs
+were removed as well. No task-owned debug residue or unresolved cleanup remains.
+The pre-existing development PostgreSQL container and normal ignored build/type
+outputs remain untouched. Queue advances to448; hosted evidence is not waived.

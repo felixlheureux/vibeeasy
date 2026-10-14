@@ -2,15 +2,14 @@
 
 This is the authoritative execution order. Take **one executable task at a time**; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup.
 
-**Next: [447](447-background-failure-cause-preservation.md).** [442](442-preserve-private-error-evidence.md), [443](443-native-error-propagation.md), [444](444-actionable-server-sentry-events.md), [445](445-actionable-rest-mcp-errors.md) and [446](446-actionable-dashboard-exceptions.md) are complete locally; hosted diagnostic proof belongs to 448.
+**Next: [448](448-error-diagnostics-hosted-acceptance.md).** [442](442-preserve-private-error-evidence.md), [443](443-native-error-propagation.md), [444](444-actionable-server-sentry-events.md), [445](445-actionable-rest-mcp-errors.md) [446](446-actionable-dashboard-exceptions.md) and [447](447-background-failure-cause-preservation.md) are complete locally; hosted diagnostic proof belongs to 448.
 
-**Order:** 447–448 → **324–337** → resume 434 → **339–345** → 418–421. The 2026-10-13 human directions place local/deterministic performance immediately after 448 and cloud E2E performance immediately after 434. Older task-history pointers do not override this index.
+**Order:** 448 → **324–337** → resume 434 → **339–345** → 418–421. The 2026-10-13 human directions place local/deterministic performance immediately after 448 and cloud E2E performance immediately after 434. Older task-history pointers do not override this index.
 
 ## 1. Actionable errors and diagnostics — in progress
 
 Parent [441](441-actionable-error-diagnostics-plan.md) owns the detailed implementation/case/evidence contract. Keep original causes, targeted redaction, independent sinks and truthful unknown outcomes. Actual hosted evidence remains required by 448.
 
-- [ ] [447](447-background-failure-cause-preservation.md) — Keep Workflow/maintenance primary and cleanup causes through terminal mapping.
 - [ ] [448](448-error-diagnostics-hosted-acceptance.md) — Retrieve matching tool, Cloudflare and Sentry evidence; then start 324.
 
 ## 2. Local/deterministic test performance — immediately after 448

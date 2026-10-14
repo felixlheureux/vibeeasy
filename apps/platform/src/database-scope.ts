@@ -4,6 +4,8 @@ import {
   type DatabaseBindingInput,
 } from "@vibeeasy/db";
 
+import { enrichError } from "./errors.js";
+
 export type DatabaseScope = <T>(
   action: (db: Database) => Promise<T>,
 ) => Promise<T>;
@@ -12,12 +14,33 @@ export type DatabaseScope = <T>(
 export function createDatabaseScope(
   input: DatabaseBindingInput,
 ): DatabaseScope {
-  return async (action) => {
+  return async <T>(action: (db: Database) => Promise<T>): Promise<T> => {
     const db = createDb(input);
+    let result!: T;
+    let primary: unknown;
+    let failed = false;
     try {
-      return await action(db);
-    } finally {
-      await db.$client.end();
+      result = await action(db);
+    } catch (cause) {
+      failed = true;
+      primary = cause;
     }
+    try {
+      await db.$client.end();
+    } catch (cleanup) {
+      enrichError(cleanup, {
+        phase: "database_cleanup",
+        provider_operation: "database_cleanup",
+      });
+      if (failed)
+        throw new AggregateError(
+          [primary, cleanup],
+          "database_cleanup_failed",
+          { cause: primary },
+        );
+      throw cleanup;
+    }
+    if (failed) throw primary;
+    return result;
   };
 }

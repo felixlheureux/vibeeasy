@@ -1,7 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { type Env, getRuntimeConfig } from "../env.js";
+import { enrichError } from "../errors.js";
 import { requestTelemetry } from "../observability.js";
+import { receiveNativeFailure } from "./native-error.js";
 import { assertInternalProjectId } from "./runtime.js";
 
 type PendingCheckpoint = {
@@ -221,12 +223,21 @@ export class ProjectMaintenance extends DurableObject<Env> {
       return { kind: "checkpoint" as const, ...state.pendingCheckpoint };
     });
     if (!pending) return;
+    const telemetry = requestTelemetry(
+      this.env,
+      undefined,
+      pending.intentId,
+      undefined,
+      this.ctx,
+    ).child({ project_id: formatProjectId(projectId) });
+    let stage = `maintenance.${pending.kind}`;
     try {
       if (pending.kind === "retire") {
         const outcome = await this.env.WORKSPACE_MAINTENANCE.retire(
           projectId,
           pending.intentId,
         );
+        stage = "maintenance.retirement_persist";
         await this.ctx.storage.transaction(async (tx) => {
           const state = await tx.get<MaintenanceState>(STATE_KEY);
           if (!state || state.pendingRetirement?.intentId !== pending.intentId)
@@ -253,6 +264,7 @@ export class ProjectMaintenance extends DurableObject<Env> {
         pending.intentId,
         pending.retire ?? false,
       );
+      stage = "maintenance.checkpoint_persist";
       await this.ctx.storage.transaction(async (tx) => {
         const state = await tx.get<MaintenanceState>(STATE_KEY);
         if (!state || state.pendingCheckpoint?.intentId !== pending.intentId)
@@ -297,23 +309,39 @@ export class ProjectMaintenance extends DurableObject<Env> {
           );
       });
     } catch (cause) {
-      requestTelemetry(this.env, undefined, undefined, undefined, this.ctx)
-        .child({ project_id: formatProjectId(projectId) })
-        .capture(cause);
+      let primary = cause;
+      // Recover the existing trusted RPC origin projection before terminal capture.
+      try {
+        receiveNativeFailure(cause);
+      } catch (received) {
+        primary = received;
+      }
+      telemetry.capture(enrichError(primary, { phase: stage }));
       // Retain even terminal/unknown intents; only verified completion advances
       // durability. Explicit rescheduling outlives Cloudflare's six retries.
-      await this.ctx.storage.transaction(async (tx) => {
-        const state = await tx.get<MaintenanceState>(STATE_KEY);
-        if (!state) return;
-        const retained =
-          pending.kind === "checkpoint"
-            ? state.pendingCheckpoint
-            : state.pendingRetirement;
-        if (retained?.intentId !== pending.intentId) return;
-        retained.retryAt = Date.now() + policy.maintenance.alarmRetryDelayMs;
-        await tx.put(STATE_KEY, state);
-        await tx.setAlarm(retained.retryAt);
-      });
+      try {
+        await this.ctx.storage.transaction(async (tx) => {
+          const state = await tx.get<MaintenanceState>(STATE_KEY);
+          if (!state) return;
+          const retained =
+            pending.kind === "checkpoint"
+              ? state.pendingCheckpoint
+              : state.pendingRetirement;
+          if (retained?.intentId !== pending.intentId) return;
+          retained.retryAt = Date.now() + policy.maintenance.alarmRetryDelayMs;
+          await tx.put(STATE_KEY, state);
+          await tx.setAlarm(retained.retryAt);
+        });
+      } catch (reschedule) {
+        telemetry.capture(
+          enrichError(reschedule, { phase: "maintenance.reschedule" }),
+        );
+        throw new AggregateError(
+          [primary, reschedule],
+          "maintenance_reschedule_failed",
+          { cause: primary },
+        );
+      }
     }
   }
 }

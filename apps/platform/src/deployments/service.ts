@@ -1,11 +1,13 @@
 import {
+  formatDeploymentId,
+  formatProjectId,
   InspectDeploymentInputSchema,
   type ListDeploymentsInput,
   parseDeploymentId,
 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, inArray, ne } from "drizzle-orm";
-import { VibeEasyError } from "../errors.js";
+import { type DiagnosticContext, VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
 import { ProjectsService } from "../projects/service.js";
 import { readDeploymentObservation } from "./observation.js";
@@ -59,6 +61,10 @@ export class DeploymentService {
     private readonly phases: DeploymentPhases = {},
     private readonly appsDomain?: string,
     private readonly control?: DeploymentExecutionControl,
+    private readonly captureFailure?: (
+      cause: unknown,
+      context: DiagnosticContext,
+    ) => void,
   ) {}
 
   production(actor: Principal, projectId: string) {
@@ -801,12 +807,26 @@ export class DeploymentService {
       projectId: admitted.deployment.projectId,
       checkpointId: admitted.deployment.sourceCheckpointId,
     };
+    const report = (cause: unknown, stage: string) => {
+      // Diagnostic delivery is independent of PostgreSQL settlement and retries.
+      try {
+        this.captureFailure?.(cause, {
+          project_id: formatProjectId(context.projectId),
+          deployment_id: formatDeploymentId(id),
+          phase: stage,
+          attempt: admitted.attempt,
+        });
+      } catch {
+        /* Capture cannot change the durable outcome. */
+      }
+    };
     const phase = this.phases[key];
     if (admitted.mode === "inspect") {
       let observation: "succeeded" | "retry_safe" | "unknown" = "unknown";
       try {
         observation = (await phase?.reconcile(context)) ?? "unknown";
-      } catch {
+      } catch (cause) {
+        report(cause, `${key}.inspect`);
         /* inspection failure proves nothing */
       }
       if (observation === "unknown") return "reconciling";
@@ -826,6 +846,7 @@ export class DeploymentService {
         );
       await phase.execute(context);
     } catch (error) {
+      report(error, key);
       const outcome =
         error instanceof DeploymentPhaseFailure ? error.outcome : "unknown";
       return this.settle(
@@ -842,7 +863,8 @@ export class DeploymentService {
     } catch (error) {
       try {
         await this.settle(id, key, admitted.attempt, "reconciling", false);
-      } catch {
+      } catch (settlement) {
+        report(settlement, `${key}.settlement`);
         /* durable running claim remains inspect-first */
       }
       throw new VibeEasyError("deployment.failed", { cause: error });

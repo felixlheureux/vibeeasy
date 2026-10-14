@@ -17,6 +17,7 @@ export function captureNativeOrigin(
   projectId: string,
   operation: string,
   sink?: TelemetrySink,
+  operationId?: string,
 ): Error {
   const telemetry = new Telemetry(
     {
@@ -25,7 +26,11 @@ export function captureNativeOrigin(
       release: env.VIBEEASY_RELEASE ?? "local",
       trace_id: crypto.randomUUID(),
     },
-    { project_id: projectId, provider_operation: operation },
+    {
+      project_id: projectId,
+      provider_operation: operation,
+      operation_id: operationId,
+    },
     sink,
   );
   const originId = telemetry.capture(error);
