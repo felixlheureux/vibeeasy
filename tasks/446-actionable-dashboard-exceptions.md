@@ -1,6 +1,6 @@
 # Task 446 — Preserve Dashboard Exception Messages and Causes in Sentry
 
-**Status:** Queued — 2026-10-13. **Priority:** P0 diagnostics. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** [445](445-actionable-rest-mcp-errors.md). **Next:** [447](447-background-failure-cause-preservation.md).
+**Status:** Complete locally — 2026-10-13; hosted ingestion/symbolication belongs to448. **Priority:** P0 diagnostics. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** [445](445-actionable-rest-mcp-errors.md). **Next:** [447](447-background-failure-cause-preservation.md).
 
 ## Task-size gate / goal
 
@@ -77,14 +77,194 @@ Handoff includes 446-A–H mapping, before/after synthetic envelope, exact resol
 
 ## Acceptance criteria
 
-- [ ] Unexpected dashboard errors retain useful redacted message/type and bounded causal structure. **Proof: 446-A/B.**
-- [ ] Distinct defects remain distinguishable and same-type causes are not silently discarded. **Proof: 446-A/B.**
-- [ ] Existing release/asset/debug-ID identity still supports real symbolication. **Proof: 446-D.**
-- [ ] Credentials, preview capability, form/request/DOM/customer-frame content remain absent. **Proof: 446-E.**
-- [ ] Capture-once, account isolation and fallback behavior survive delivery failure. **Proof: 446-C/F/G/H.**
-- [ ] Actual SDK/compiled/fresh deterministic proof and implemented docs pass. **Proof: 446-A–H.**
+- [x] Unexpected dashboard errors retain useful redacted message/type and bounded causal structure. **Proof: 446-A/B.**
+- [x] Distinct defects remain distinguishable and same-type causes are not silently discarded. **Proof: 446-A/B.**
+- [x] Existing release/asset/debug-ID identity still supports real symbolication. **Proof: 446-D.**
+- [x] Credentials, preview capability, form/request/DOM/customer-frame content remain absent. **Proof: 446-E.**
+- [x] Capture-once, account isolation and fallback behavior survive delivery failure. **Proof: 446-C/F/G/H.**
+- [x] Actual SDK/compiled/fresh deterministic proof and implemented docs pass. **Proof: 446-A–H.**
 
 ## Stop / report
 
 Stop at reporter fidelity. No dashboard redesign, global browser instrumentation, customer app monitoring or alert changes. Report TEMPLATE fields, actual envelopes/source-map evidence, preserved exclusions, tests/unrun hosted evidence and debug residues.
 
+
+## Implementation evidence — 2026-10-13
+
+Starting revision: `daf53e8d49b650f1df7abbf75fecabe070d0cc2b`; predecessor445
+is complete locally. Capture owner remains `reportUnexpectedError` and its
+WeakSet; app/route/session callers and expected-error exclusions are unchanged.
+`createBrowserDefectReporter` and `privateEvent` own the changed projection.
+No account/Project identity is selected; only existing boundary/release/environment
+context accompanies useful exception evidence. No durable/provider mutation is
+introduced. Delivery is best effort and never blocks fallback/reset/navigation.
+
+Research: resolved `@sentry/react`, browser/core11.6.0 and CLI3.8.0. Inspected
+installed authoritative `integrations/linkederrors.js`, `utils/aggregate-errors.js`
+and `utils/eventbuilder.js` plus their original TypeScript source maps; checked
+[official11.6.0 release notes](https://github.com/getsentry/sentry-javascript/releases/tag/11.6.0).
+Official linked-errors web/source retrieval failed; the exact installed published
+source supplies the implementation evidence. LinkedErrors is an event preprocessor,
+not a global browser handler. Its aggregate loop can visit siblings beyond its
+recursive limit, so a data-descriptor-only copy bounds input before SDK traversal.
+Only this integration is enabled; no SDK upgrade or new telemetry queue/config.
+
+Retained: redacted message/custom type, ordered cause/aggregate parent/index
+mechanisms, allowed same-origin compiled asset URL/function/line/column and matching
+debug ID. Local serializer owns32 nodes/eight levels/eight aggregate children,
+16KiB input inspection,512-byte escaped UTF-8 messages/128-byte types and60
+outbound frames shared across the graph. Cycles/limits have explicit markers.
+Only selected exception fields are read; arbitrary fields/DOM/forms/requests are
+excluded. Credential assignments, auth/cookie headers, JWT/provider tokens and
+private keys are redacted; message URLs retain public origin only, removing
+credentials/path/query/hash. Stack URLs retain the existing strict asset policy.
+
+First focused failure: Node24 represents `Error.stack` with a native lazy accessor,
+even after assignment; descriptor-only reads dropped legitimate test frames.
+Correction reads only the exact native getter with data-only name/message. The
+original error and SDK marker remain untouched. Focused reporter/App36/36,
+affected typecheck and build pass. Build emitted a sandbox-denied Wrangler log-file
+warning but completed successfully. Compiled fixture initially hit loopback EPERM;
+error handling now preserves teardown and the approved loopback/Chromium run passed.
+Compiled debug ID `c9d73a14-3167-5808-8a0d-bdf43c10522d`, coordinate12:59470
+resolved via CLI against the matching map to the owned synthetic theme fault;
+real App boundary recovered to Welcome back after one linked SDK envelope.
+
+Final acceptance experiment: run fresh `corepack pnpm check` after focused SDK,
+App recovery, compiled map identity and affected build/type proof. Question: does
+the final reporter preserve the complete deterministic repository contract?
+Cheaper focused checks cannot establish compatibility across all existing lanes.
+Target: local repository/PostgreSQL/workerd/native suites, no hosted deployment.
+Use existing owned fixture teardown; inspect changes and remove owned temporary
+logs/artifacts afterward. Hosted ingestion/symbolication remains448.
+
+Actual SDK before/after comparison compiled `HEAD`'s reporter and the candidate
+separately into owned temporary modules (removed afterward), with fixture
+`TypeError('Project list rendering failed password=fixture-password',
+{cause: Error('Row identity missing token=fixture-token')})` at route boundary.
+Both emitted exactly one envelope, release `a`×40/environment test, no user identity.
+Before: one TypeError value `Unexpected control-panel defect`, no cause.
+After: Error value `Row identity missing token=[REDACTED]`, mechanism
+`chained`/source cause/id1/parent0; TypeError value
+`Project list rendering failed password=[REDACTED]`, generic/id0.
+Password/token canaries were absent. This comparison had no browser asset frames;
+the separate compiled Chromium fixture proves those coordinates/debug IDs. The
+initial comparison build lacked stdin's TS loader; corrected the experiment only,
+with no product patch, and all temporary modules were removed.
+
+Commands used in the ledger:
+
+- **R:** `corepack pnpm --filter @vibeeasy/control-panel exec vitest run --config vitest.config.ts --project ui src/lib/errors/report.test.tsx src/app/app.test.tsx` —36/36.
+- **A:** `corepack pnpm --filter @vibeeasy/control-panel exec node --import tsx scripts/sentry-artifact-browser.ts` — compiled App boundary/artifact proof passed.
+- **T/B:** `corepack pnpm --filter @vibeeasy/control-panel typecheck` and `corepack pnpm --filter @vibeeasy/control-panel build` — passed.
+
+| Case / criterion | Owner / proof | Observed evidence and unchanged outcome | Status |
+| --- | --- | --- | --- |
+| 446-A /1–2 | exceptionCopy/privateEvent; R “uses the actual SDK once…” | TypeError render failure vs RangeError cursor failure; original message/cause and object unchanged; no generic substitute; actual before/after above | Passed |
+| 446-B /1–2 | exceptionCopy + manually enabled LinkedErrors; R “retains same-type causes…” and “bounds deep…” | Five exceptions, two same-type children + same-type nested cause; cause and errors[0]/errors[1] sources, ids/parents retained; cycle/depth/aggregate/text markers; bounded envelopes, no hostile getter execution | Passed |
+| 446-C /5 | unchanged reportUnexpectedError WeakSet; R first fixture | One event for same error at route then app; distinct new RangeError captured at app with fixed release/environment, no identity | Passed |
+| 446-D /3 | assetUrl/privateEvent; R “keeps useful text…” + A | Allowed renderRow line12/column9, foreign/preview/query/invalid frames absent; exact compiled debug ID/map resolved via CLI; recovery after one envelope | Passed |
+| 446-E /4 | text + outbound allowlist; R first/privacy fixtures and A | Useful Renderer refused/custom DashboardStateError alongside redacted credentials, message URL capabilities removed; cookie/search/form/request/source/user extras absent, customer frame absent | Passed |
+| 446-F /5 | unchanged reportUnexpectedError exclusions; R first fixture + App tests | API/HTTP/network/contract/unknown-mutation/cancel/Zod/Abort errors send zero events; existing reset/navigation remains | Passed |
+| 446-G /5 | unchanged owner catches + SDK async containment; R “reporting failure” and “contains initialization…” + existing App tests | Rejecting transport still renders fallback/reset; init/capture failures contained, once-only initialization; existing outer/root/child fallback and navigation prove no interference | Passed |
+| 446-H /5 | isolated Scope + reconstructed event; R “isolates a new account event…” | Pending old delivery and new app capture retain separate boundary messages; no old user/Project context; no global identity scope is attached | Passed |
+| Final deterministic /6 | T/B + fresh repository gate | Final fresh gate32/32, zero cached,3m47.697s; hosted events/symbolication are explicitly448 | Passed |
+
+Final bounds review found that selected long asset filenames and debug images
+needed a whole-event budget as well as per-field/node caps. Asset coordinates now
+have a512-character ceiling; a64KiB serialized event overflow preserves cause
+text and originating frame/matching map ID with diagnostic_incomplete. The new
+actual SDK fixture combines32 bounded nodes and injected map IDs;470-character
+asset names exercise the overflow and retain the originating map identity within
+the budget. Its first400-character fixture remained below the threshold, so an
+exact one-image assertion correctly failed; increased the fixture's input size,
+not product limits/timeouts. Reporter8/8 then passed. This is additional446-B/D
+bounds evidence. No temporary SDK global debug map survives fixture teardown.
+
+The first full gate passed32/32 with zero cached tasks, but the final bounds
+correction landed during that run; it is intermediate evidence, not acceptance
+of the changed candidate. Repeat compiled artifact proof and fresh full gate on
+the cleaned final code. New evidence is the passing total-budget/native SDK
+regression; the required gate cannot be replaced by the earlier candidate's pass.
+Normal local fixture teardown applies, and no hosted work is admitted.
+
+The next fresh gate stopped at control-panel typecheck after19 successful tasks:
+the new overflow fallback assigned optional frames/images through optional chains,
+which violates exactOptionalPropertyTypes. Correction supplies empty arrays for
+missing fields; no behavior/limit/coverage/timeout change. Preserve this compiler
+failure as the first failing boundary and rerun affected typecheck + reporter
+before complete acceptance. This is new causal evidence, not an unexplained
+expensive repeat. SDK metadata has a reserved1KiB within the64KiB event budget.
+
+
+Final compiled artifact proof after the optional-array correction passed with debug
+ID `e51a1a54-fb8d-57a2-a992-8e428f14b12a`; compiled12:59470 resolves to
+`fixture:theme-fault` in the matching CLI-injected map. Actual emitted messages
+are Error `Theme state unavailable` then TypeError
+`Compiled dashboard theme failed password=[REDACTED]`; boundary app, release
+`a`×40/environment test, one envelope, no artifact canary or unhandled page error.
+Try again restored Welcome back. Owned browser/server/temp directory closed.
+
+
+## Completion report — 2026-10-13
+
+Implemented: useful targeted-redacted dashboard exception messages/custom types,
+bounded complete retained cause/aggregate relationships, original-object preservation
+and compiled first-party function/line/column/debug-ID identity at the existing
+isolated reporter. The completed446-A–H ledger above owns acceptance criteria1–6.
+
+Engineering evidence:
+- authoritative path reused: existing reportUnexpectedError → isolated BrowserClient
+  → privateEvent; existing App/route/session capture callers remain unchanged.
+- invariants/atomicity/concurrency model: existing WeakSet owns once-per-object
+  capture; every event gets a fresh identity-free Scope; no durable state/provider
+  mutation. Pending old/new events cannot attach account/Project extras.
+- config/constant ownership: local bounded serializer only; existing release/DSN,
+  CLI map injection and deployment pipeline remain authoritative. No new environment
+  knobs, queue, SDK upgrade or runtime instrumentation.
+- applicable contract/frontend/developer rules and proof: actual SDK envelopes,
+  expected-error silence, initialization/capture/transport containment, retained
+  App reset/navigation, strict asset/metadata privacy, full event byte bounds and
+  exact local compiled map lookup. No layout/Form/auth/query change.
+- shortcuts explicitly avoided: no generic message substitution, cause merging,
+  arbitrary object serialization, global handlers/breadcrumbs/session/user scope,
+  customer iframe frames, swallowed product failures or duplicate backend reporting.
+
+Research: exact installed11.6.0 LinkedErrors/aggregate/eventbuilder source + original
+TypeScript maps and official11.6.0 release notes, as recorded above. Explicit
+LinkedErrors on a bounded copy is required; server integration settings do not
+configure BrowserClient. Official linked-errors web retrieval remained unavailable;
+published pinned source and actual SDK behavior supplied the decisive evidence.
+
+Tests: final reporter8/8; retained App29/29 in the fresh gate; affected control-panel
+typecheck/build passed. Explicit compiled App/SDK/CLI artifact proof passed with
+final debug ID `e51a1a54-fb8d-57a2-a992-8e428f14b12a`. Final fresh
+`corepack pnpm check`:32/32 tasks, zero cached,3m47.697s. Earlier compiler and
+fixture failures remain recorded, without weakened coverage/timeouts.
+
+Failure/recovery evidence: one capture for a repeated object, a new capture for
+another occurrence, expected-error zero envelopes, safe pending event isolation,
+cycle/depth/aggregate/node/text/whole-event bounds, useful text beside canaries,
+invalid/foreign/private frame exclusion; synchronous init/capture and asynchronous
+delivery failure leave existing fallback/reset/navigation usable.
+
+Provider/cloud/AX evidence: no hosted mutation or new AX semantics in this task.
+Actual hosted ingestion/grouping/symbolication and matching rollout remain448;
+local SDK/Chromium/CLI proof is not a hosted acceptance claim.
+
+Docs impact: updated control-panel-frontend.md, configuration.md, testing.md and
+beta-defect-runbook.md for implemented message/graph/privacy/bounds/proof behavior.
+Queue and parent diagnostic finding now advance to447; completed112 unchanged.
+
+Deviations from task: none. report.ts was already the correct capture-once/expected-
+error/failure-containment owner and required no implementation change. Added the
+requested narrow explicit compiled proof through existing esbuild/Chromium/CLI
+support rather than a screenshot campaign or production fault route.
+
+Follow-ups intentionally not done:447 background cause preservation and448 hosted
+acceptance; no dashboard redesign, global instrumentation or alert changes.
+
+Debug residues: removed owned temporary comparison/compiled artifacts and validation
+logs; browser/loopback fixtures closed and SDK debug-map global restored. First
+loopback-denied artifact directory was inspected and removed by exact ownership.
+No unresolved owned resources, debug routes, probes or configuration overrides.

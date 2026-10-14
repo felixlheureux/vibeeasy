@@ -1,3 +1,22 @@
+Dashboard exception regressions use the actual isolated BrowserClient 11.6.0 and
+SDK transport envelopes: distinguishable messages/types, repeated-type causes,
+aggregate edges, credential/URL redaction, descriptor/cycle/depth/size bounds,
+capture-once and expected-error exclusions, pending account isolation and
+initialization/capture/delivery failure containment. Existing App tests retain
+reset/navigation recovery proof. The explicit offline compiled artifact fixture:
+
+```bash
+corepack pnpm --filter @vibeeasy/control-panel exec node --import tsx scripts/sentry-artifact-browser.ts
+```
+
+bundles the real App boundary and reporting owner with a synthetic theme fault,
+injects the pinned CLI's debug ID, intercepts ingestion under the asset CSP with
+its synthetic DSN allowance, and resolves captured compiled coordinates against
+the exact map. It checks linked message fidelity, one envelope and reset recovery.
+Its loopback server, Chromium and temporary artifacts are owned and closed; no
+credentials or hosted effects are needed. Task448 owns matching hosted ingestion
+and symbolication; completed Task112 evidence remains historical.
+
 # Debugging cadence is distinct from completion
 
 Public error regressions use shared schema byte-bound tests, the central mapper,

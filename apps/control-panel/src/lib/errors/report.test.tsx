@@ -74,11 +74,16 @@ it("uses the actual SDK once, keeps expected failures quiet, and excludes privat
     "https://preview.invalid/?token=preview-fixture",
     "customer-source-fixture",
   ];
-  const error = Object.assign(new TypeError(secrets.join(" ")), {
-    source: secrets,
-    form: secrets,
-    cause: new Error(secrets.join(" ")),
-  });
+  const error = Object.assign(
+    new TypeError(
+      "Project list rendering failed password=password-fixture cookie=cookie-fixture https://preview.invalid/?token=preview-fixture",
+    ),
+    {
+      source: secrets,
+      form: secrets,
+      cause: new Error("Row identity missing token=cause-token-fixture"),
+    },
+  );
   error.stack = `TypeError: ${error.message}\n    at privateFunction (${location.origin}/assets/index-test.js:12:9)\n    at ${secrets[3]}:1:2`;
   document.cookie = "test=cookie-fixture";
   history.replaceState({}, "", "/?search=search-fixture");
@@ -91,7 +96,9 @@ it("uses the actual SDK once, keeps expected failures quiet, and excludes privat
   expect(envelopes).toHaveLength(1);
   const body = JSON.stringify(envelopes);
   for (const secret of secrets) expect(body).not.toContain(secret);
-  expect(body).not.toContain("privateFunction");
+  expect(body).toContain("privateFunction");
+  expect(body).toContain("Row identity missing");
+  expect(body).not.toContain("cause-token-fixture");
   const event = envelopes[0]?.[1][0]?.[1];
   expect(event).toMatchObject({
     release: "a".repeat(40),
@@ -99,9 +106,14 @@ it("uses the actual SDK once, keeps expected failures quiet, and excludes privat
     tags: { service: "control-panel", boundary: "route" },
     exception: {
       values: [
+        expect.objectContaining({
+          type: "Error",
+          value: "Row identity missing token=[REDACTED]",
+        }),
         {
           type: "TypeError",
-          value: "Unexpected control-panel defect",
+          value:
+            "Project list rendering failed password=[REDACTED] cookie=[REDACTED] https://preview.invalid",
           stacktrace: {
             frames: [
               {
@@ -125,6 +137,19 @@ it("uses the actual SDK once, keeps expected failures quiet, and excludes privat
     "transaction",
   ])
     expect(event).not.toHaveProperty(key);
+  const other = new RangeError("Project pagination cursor index exceeded");
+  reportUnexpectedError(other, { boundary: "app" });
+  await native.flush(2000);
+  expect(envelopes).toHaveLength(2);
+  expect(JSON.stringify(envelopes[1])).toContain(
+    "Project pagination cursor index exceeded",
+  );
+  expect(JSON.stringify(envelopes)).not.toContain(
+    "Unexpected control-panel defect",
+  );
+  expect(error.message).toContain("password-fixture");
+  expect(error.cause.message).toContain("cause-token-fixture");
+  expect(error).not.toHaveProperty("__sentry_captured__");
   history.replaceState({}, "", "/");
   document.cookie = "test=; Max-Age=0";
   setup.mockRestore();
@@ -180,4 +205,252 @@ describe("reporting failure", () => {
     expect(screen.getByText("Recovered")).toBeTruthy();
     consoleError.mockRestore();
   });
+});
+
+function fixtureReporter(
+  send?: (envelope: Envelope) => Promise<{ statusCode: number }>,
+) {
+  const envelopes: Envelope[] = [];
+  const native = adapter.createBrowserDefectReporter(
+    {
+      dsn: "https://public@o1.ingest.sentry.io/3",
+      release: "a".repeat(40),
+      environment: "development",
+    },
+    location.origin,
+    () => ({
+      send:
+        send ??
+        (async (envelope) => {
+          envelopes.push(envelope);
+          return { statusCode: 200 };
+        }),
+      flush: async () => true,
+    }),
+  );
+  return { native, envelopes };
+}
+
+it("retains same-type causes and ordered aggregate edges through the real SDK", async () => {
+  const { native, envelopes } = fixtureReporter();
+  const root = new AggregateError(
+    [
+      new TypeError("Menu state detached", {
+        cause: new TypeError("Menu owner missing"),
+      }),
+      new TypeError("Route state detached"),
+    ],
+    "Dashboard recovery failed",
+    { cause: new Error("Reset rejected") },
+  );
+  native.report(root, { boundary: "route" });
+  await native.flush(2000);
+  const event = envelopes[0]?.[1][0]?.[1];
+  expect(event).toMatchObject({
+    exception: {
+      values: [
+        {
+          value: "Route state detached",
+          mechanism: { source: "errors[1]", exception_id: 4, parent_id: 0 },
+        },
+        {
+          value: "Menu owner missing",
+          mechanism: { source: "cause", exception_id: 3, parent_id: 2 },
+        },
+        {
+          value: "Menu state detached",
+          mechanism: { source: "errors[0]", exception_id: 2, parent_id: 0 },
+        },
+        {
+          value: "Reset rejected",
+          mechanism: { source: "cause", exception_id: 1, parent_id: 0 },
+        },
+        {
+          type: "AggregateError",
+          value: "Dashboard recovery failed",
+          mechanism: { exception_id: 0, is_exception_group: true },
+        },
+      ],
+    },
+  });
+  expect(root.errors).toHaveLength(2);
+  expect(root).not.toHaveProperty("__sentry_captured__");
+});
+
+it("bounds deep, wide, cyclic and Unicode evidence before SDK traversal and excludes hostile getters", async () => {
+  const { native, envelopes } = fixtureReporter();
+  const cycle = new Error("Cycle owner");
+  cycle.cause = cycle;
+  let deep = new Error("Deepest");
+  for (let i = 0; i < 20; i++) deep = new Error(`Cause ${i}`, { cause: deep });
+  const getter = vi.fn(() => {
+    throw new Error("getter executed");
+  });
+  const hostile = new Error("Descriptor retained");
+  Object.defineProperty(hostile, "cause", { get: getter });
+  for (const error of [
+    cycle,
+    deep,
+    new AggregateError(
+      Array.from({ length: 1000 }, () => deep),
+      "Wide",
+    ),
+    hostile,
+    new Error(`Unicode ${"🔒".repeat(20000)} token=tail-canary`),
+  ])
+    native.report(error, { boundary: "app" });
+  await native.flush(2000);
+  expect(envelopes).toHaveLength(5);
+  expect(getter).not.toHaveBeenCalled();
+  const body = JSON.stringify(envelopes);
+  expect(body).toContain("shared_or_cycle");
+  expect(body).toContain("depth_limit");
+  expect(body).toContain("aggregate_limit");
+  expect(body).toContain("text_truncated");
+  expect(body).not.toContain("tail-canary");
+  for (const envelope of envelopes)
+    expect(
+      new TextEncoder().encode(JSON.stringify(envelope)).length,
+    ).toBeLessThan(65536);
+});
+
+it("keeps useful text beside credentials and strips foreign, invalid and capability stack frames", async () => {
+  const { native, envelopes } = fixtureReporter();
+  const error = Object.assign(
+    new Error(
+      "Renderer refused password=quoted-canary token=token-canary https://user:uri-canary@preview.invalid/bootstrap/path-canary?signature=signed-canary#hash-canary\nAuthorization: Bearer auth-canary\nCookie: session=cookie-canary; second=second-canary",
+    ),
+    {
+      form: "form-canary",
+      request: { body: "body-canary" },
+      source: "source-canary",
+      user: "user-canary",
+    },
+  );
+  error.name = "DashboardStateError";
+  error.stack = `${error.name}: ${error.message}\n    at renderRow (${location.origin}/assets/index-test.js:12:9)\n    at customer (https://preview.invalid/assets/customer.js:1:2)\n    at query (${location.origin}/assets/index-test.js?token=frame-canary:1:2)\n    at foreign (https://foreign.invalid/assets/index-test.js:1:2)\n    at invalid (not-a-url:1:2)`;
+  native.report(error, { boundary: "app" });
+  await native.flush(2000);
+  const body = JSON.stringify(envelopes);
+  expect(body).toContain("Renderer refused");
+  expect(body).toContain("DashboardStateError");
+  expect(body).toContain("renderRow");
+  expect(body).not.toMatch(
+    /(?:quoted|token|uri|path|signed|hash|auth|cookie|second|form|body|source|user|frame)-canary/,
+  );
+  expect(body).not.toMatch(/customer.js|foreign.invalid|not-a-url/);
+});
+
+it("isolates a new account event while the previous capture is still pending", async () => {
+  const envelopes: Envelope[] = [];
+  let releaseOld!: () => void;
+  const oldDelivery = new Promise<void>((resolve) => {
+    releaseOld = resolve;
+  });
+  const { native } = fixtureReporter(async (envelope) => {
+    envelopes.push(envelope);
+    if (envelopes.length === 1) await oldDelivery;
+    return { statusCode: 200 };
+  });
+  native.report(
+    Object.assign(new Error("Old route failed"), {
+      user: "old-account-canary",
+      project: "old-project-canary",
+    }),
+    { boundary: "route" },
+  );
+  native.report(new Error("New app failed"), { boundary: "app" });
+  releaseOld();
+  await native.flush(2000);
+  expect(envelopes).toHaveLength(2);
+  expect(JSON.stringify(envelopes)).not.toMatch(
+    /old-account-canary|old-project-canary/,
+  );
+  expect(envelopes[1]?.[1][0]?.[1]).toMatchObject({
+    tags: { boundary: "app" },
+    user: { geo: {} },
+  });
+});
+
+it("contains initialization and synchronous capture failures at the sole reporting owner", async () => {
+  for (const phase of ["initialize", "capture"] as const) {
+    vi.resetModules();
+    const capture = vi.fn(() => {
+      throw new Error("capture unavailable");
+    });
+    const initialize = vi.fn(() => {
+      if (phase === "initialize") throw new Error("initialize unavailable");
+      return { report: capture, flush: async () => false };
+    });
+    vi.doMock("./sentry", () => ({ createBrowserDefectReporter: initialize }));
+    try {
+      const owner = await import("./report");
+      expect(() => owner.initializeBrowserReporting()).not.toThrow();
+      owner.initializeBrowserReporting();
+      expect(initialize).toHaveBeenCalledTimes(1);
+      expect(() =>
+        owner.reportUnexpectedError(new Error("Original defect"), {
+          boundary: "app",
+        }),
+      ).not.toThrow();
+      expect(capture).toHaveBeenCalledTimes(phase === "capture" ? 1 : 0);
+    } finally {
+      vi.doUnmock("./sentry");
+      vi.resetModules();
+    }
+  }
+});
+
+it("bounds the total emitted event while preserving causal text and originating artifact identity", async () => {
+  const { native, envelopes } = fixtureReporter();
+  const debugIds: Record<string, string> = {};
+  let index = 0;
+  function defect(cause?: Error): Error {
+    const filename = `${location.origin}/assets/${"a".repeat(470)}-${index++}.js`;
+    const stack = `Error: fixture\n    at ${"f".repeat(250)} (${filename}:12:9)`;
+    debugIds[stack] = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const error = new Error(`Useful ${"m".repeat(480)}`, { cause });
+    error.name = `Dashboard${"T".repeat(115)}`;
+    error.stack = stack;
+    return error;
+  }
+  const children = Array.from({ length: 8 }, () => {
+    let child = defect();
+    for (let depth = 0; depth < 3; depth++) child = defect(child);
+    return child;
+  });
+  const root = Object.assign(defect(), { errors: children });
+  const previous = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "_sentryDebugIds",
+  );
+  Object.defineProperty(globalThis, "_sentryDebugIds", {
+    configurable: true,
+    value: debugIds,
+  });
+  try {
+    native.report(root, { boundary: "app" });
+    await native.flush(2000);
+    const event = envelopes[0]?.[1][0]?.[1];
+    expect(
+      new TextEncoder().encode(JSON.stringify(event)).length,
+    ).toBeLessThanOrEqual(65536);
+    expect(event).toMatchObject({ tags: { diagnostic_incomplete: "true" } });
+    expect(JSON.stringify(event)).toContain("Useful");
+    expect(JSON.stringify(event)).toContain("node_limit");
+    expect(event).toMatchObject({
+      debug_meta: {
+        images: [
+          expect.objectContaining({
+            debug_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          }),
+        ],
+      },
+    });
+    expect(root.errors).toHaveLength(8);
+  } finally {
+    if (previous)
+      Object.defineProperty(globalThis, "_sentryDebugIds", previous);
+    else Reflect.deleteProperty(globalThis, "_sentryDebugIds");
+  }
 });

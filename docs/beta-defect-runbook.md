@@ -72,8 +72,9 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    Auth/Platform server adapters now retain meaningful bounded redacted messages,
    repeated-type causes and aggregate parent relationships. Selected provider
    fields and phase/origin correlation supplement the exception; payloads, locals
-   and source context remain excluded. Browser message fidelity is separate Task446
-   work. Local SDK proof does not establish a deployed fix: Task448 must retrieve
+   and source context remain excluded. The dashboard reporter likewise retains useful redacted messages/types and
+   bounded cause/aggregate relationships with first-party asset frames; a
+   `diagnostic_incomplete` tag or truncation marker means evidence is partial. Local SDK proof does not establish a deployed fix: Task448 must retrieve
    matching hosted events and symbolication. Inspect correlated private logs when
    evidence is missing; do not interpret a truncated graph as a complete root.
    If only compiled coordinates appear, inspect event processing errors, debug IDs and the exact
