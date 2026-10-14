@@ -1,6 +1,6 @@
 # Task 448 — Prove Errors Are Diagnosable in Tools, Cloudflare and Sentry
 
-**Status:** In progress — 2026-10-14; candidate/access preflight started, hosted acceptance pending. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 under parent 323, then resume 434, execute cloud performance 339–345, and continue with 418–421.
+**Status:** Closed — 2026-10-14; hosted/provider and final clean acceptance verified, supported-host check deferred by direct human instruction. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 under parent 323, then resume 434, execute cloud performance 339–345, and continue with 418–421.
 **Type:** Integrated acceptance, not exploratory implementation.
 
 ## Task-size / engineering-quality gate
@@ -120,12 +120,12 @@ Remove temporary fault injection/debug routes and preserve only bounded redacted
 
 ## Acceptance criteria
 
-- [ ] A real tool failure can be followed through actionable response, Cloudflare/diagnose and Sentry by exact correlation. **Proof: 448-A/F.**
-- [ ] Original deep causes, meaningful type/message/phase and symbolicated origin survive actual native/RPC/SDK boundaries. **Proof: 448-A/C/D/E.**
-- [ ] Source/recovery and background failures remain visible with unchanged unknown/terminal behavior. **Proof: 448-B/C.**
-- [ ] Auth and dashboard event fidelity is retrieved from the actual matching release. **Proof: 448-D/E.**
-- [ ] Credential/payload exclusions, expected-outcome silence, grouping and diagnostic-delivery isolation are proved. **Proof: 448-G/H.**
-- [ ] Fresh gate, matched rollout, actual host/provider evidence and exact cleanup are recorded without overclaiming. **Proof: 448-A–H.**
+- [x] A real tool failure can be followed through actionable response, Cloudflare/diagnose and Sentry by exact correlation. **Proof: 448-A; 448-F explicitly deferred by the human, not passed.**
+- [x] Original deep causes, meaningful type/message/phase and symbolicated origin survive actual native/RPC/SDK boundaries. **Proof: 448-A/C/D/E.**
+- [x] Source/recovery and background failures remain visible with unchanged unknown/terminal behavior. **Proof: 448-B/C.**
+- [x] Auth and dashboard event fidelity is retrieved from the actual matching release. **Proof: 448-D/E.**
+- [x] Credential/payload exclusions, expected-outcome silence, grouping and diagnostic-delivery isolation are proved. **Proof: 448-G/H.**
+- [x] Fresh gate, matched rollout, provider evidence and exact cleanup are recorded without overclaiming. **Proof: 448-A–H; supported-host observation remains deferred under the human closure instruction.**
 
 ## Execution record — 2026-10-14
 
@@ -471,3 +471,101 @@ maps into memory. Root validation and deployment are serialized. Only after clea
 publication/byte audit run the final fresh full gate on this committed candidate
 plus final docs. Original-client context remains an explicitly scoped follow-up,
 not an inference or a new feature claimed by this task. Queue file stays untouched.
+
+Final clean development publication and byte audit passed at
+`2026-10-14T14:21:50.315Z`:
+
+| Component | Actual version / release | Exact artifact proof |
+| --- | --- | --- |
+| Auth | `547c7059-aa79-4374-ba72-a7aefedc13be`,100%, `cf1e23190c929fff5c81dcb6c010fd851a528a47` | debug ID `bee689a3-486b-5c91-970b-093ed702986a`; JS SHA-256 `8b5b5fe085914d83d4e993afca8d0bc58927dccfd0c84286482e9516fedfc0c9`; no private probe export/token values |
+| Platform | `56739c84-9754-4c93-9587-6e3c6d40b37e`,100%, same committed server release | debug ID `515cf9f3-3fad-59f0-a9e9-69e7daee3523`; JS SHA-256 `85749e6c28afc7e27551e40525410f2a7ad442adad6b6e93c27ffeda8b834689`; no private probe export/token values; actual persisted invocation logs/traces sampling1 unchanged |
+| Dashboard | `b6446018-9d8c-47e3-817b-51cf5ca42b6e`,100%, intentionally unchanged compiled `689cdfce…` | `/assets/index-CB91Nlp4.js`, debug ID `9f84f798-4761-5ede-92cf-00f1e987f35f` matches exact clean source-map upload receipt; JS SHA-256 `912a79d2dcea5ec6bcd209adca9c202090cdf910ce41898a41891b9bb98dce38`; no browser fault flag |
+| Dispatch / preview ingress | `593fdb97-330d-45cd-b35c-28e307ecd588` / `4f0f8ba7-71df-4a7e-a8db-fcd26ad1f929`, both100% | Exact full development rollout receipts; later server-only publication intentionally leaves these components unchanged |
+
+Both actual `/ready` endpoints return development, committed server release and
+contract1. Final clean focused checks: diagnose45/45, Platform SDK12/12 and Auth
+SDK11/11. No temporary source, fixture resource, browser, operator or background
+watchdog remains. Preserve only the bounded ledger and normal retained synthetic
+provider events/artifact bundles; remove all exact task-owned private identity,
+raw query, scratch and log files before closure. Final required fresh `corepack
+pnpm check` now runs after publication, against the clean committed server/CLI
+candidate plus final docs; no concurrent deploy/config mutation, ordinary owned
+fixture teardown. It supersedes the earlier pre-policy full-gate results.
+
+
+## Completion report — 2026-10-14
+
+Implemented: diagnose now consumes Cloudflare's nested retained exception graph
+and selected legacy fields without rebuilding a lossy Error; Auth/Platform disable
+SDK-connection IP/location inference using constant SDK settings plus an empty geo
+marker. Original-client context remains separate. All temporary probes are removed
+from source and actual served development code.
+
+Engineering evidence:
+- Authoritative path reused: existing native origin/caller capture, canonical
+  REST/MCP projection, maintenance terminal owner, Auth Hono and compiled App
+  boundary, private diagnostic parser/renderers and exact source-map deployment.
+- State/atomicity/concurrency: preserved PostgreSQL/source truth, blocked native
+  recovery and maintenance pending identity; diagnostics did not admit a successor,
+  save, reset or replay an uncertain mutation. Cleanup touched exact receipts only.
+- Config/constant ownership: existing private serializer budgets and SDK lifetime;
+  inference suppression is fixed in the owning adapters, no new env/quota/service.
+- Proof: repeated-type causes/frames survive real SDK/RPC/provider boundaries;
+  actual nested adapter → parser → JSON/text regression retains useful stacks and
+  rejects credentials. Real provider events verify inference absence.
+- Shortcuts avoided: no mocked hosted verdict, ordinary customer compiler exit
+  reclassification, public fault route, trust bypass, test/timeouts weakening,
+  alert campaign, production infrastructure or blind provider retry.
+
+Research: official Cloudflare telemetry query and Sentry event APIs, current Relay
+IP/geo normalization source, pinned Sentry11.6.0 envelope/Cloudflare metadata merge,
+Wrangler4.147.0 native-application post-upload identity/settings logic and existing
+exact-artifact helpers. Consequences and actual provider observations are above.
+
+Tests: final clean `corepack pnpm check` **32/32 tasks, zero cached, 6m49.496s**;
+clean focused diagnose45/45, Platform SDK12/12 and Auth SDK11/11; affected compiled
+server artifact + diagnose46/46 and both server types passed. Prior Docker setup,
+abandoned empty-marker assertion failure, pre-policy gates and partial publication
+remain recorded with their actual scope; none substitutes for this final pass.
+
+Failure/recovery evidence: real native exit70 and actual source/caller graph,
+unchanged inspection fence, pending maintenance/watchdog truth, primary/nested
+background causes, real compiled fallback/recovery and SDK transport-rejection
+proof. No uncertain native/product mutation was replayed. The partial Container
+settings cause remains unknown; read-only exact identity/image reconciliation and
+subsequent changed-candidate clean publication passed without resetting compute.
+
+Provider/cloud/AX evidence: exact retrieved Cloudflare/diagnose and Sentry events,
+meaningful matched mapped frames, fixed query intervals, grouping/noise/canary
+controls, corrected inferred-context absence, clean development versions/JS hashes
+and source-map debug IDs are in the ledger. Official ChatGPT/Claude observation is
+**deferred**, explicitly authorized by the human closure instruction. No new 434,
+production/cloud golden-path or assistant-rendering acceptance is claimed.
+
+Docs impact: updated beta-defect-runbook.md, debugging.md, testing.md and
+configuration.md for actual nested projections, inference policy and proof limits;
+updated this task's bounded evidence. **tasks/README.md remains untouched** under
+the latest human direction. Preserve the existing parent/queue for the human's
+additional series tasks; no adjacent executable task was started.
+
+Deviations: close with the explicitly deferred supported-host case; corrected two
+small owning defects revealed by hosted acceptance. Serialized publication and
+full validation because configuration fixtures share an ignored generated path.
+Auth persistent-log and initial private manual-maintenance query limits are explicit;
+actual background alarm evidence supplies the required retained owning correlation.
+
+Follow-ups intentionally not done: explicit, trusted original-client IP/location
+capture for debugging/attack investigation; supported-host observation; independent
+434 and performance series. Follow-up ownership belongs at verified ingress →
+protected diagnostics, with provenance across service bindings/native/background
+handoff and no guessed SDK/forwarded-header attacker identity. No queue change or
+new numbered task is made while the human adds that series.
+
+Debug residues: temporary source/probe/config changes removed; all fixture-owned
+cloud compute/data/DO state/watchdog, browser and private operators settled and
+cleaned. Exact task-owned scratch/identity/query/log captures are removed after the
+bounded ledger is retained. Normal ignored build/type outputs and the pre-existing
+local development PostgreSQL container remain; synthetic Sentry events/source-map
+bundles and provider-native expiring OAuth registration/grant records are intentionally
+retained under their existing fixture/provider retention policy. No owned unresolved
+cleanup remains. Named-host deferral is not cleanup or a claimed pass.
