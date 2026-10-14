@@ -1,7 +1,11 @@
 # Task 448 — Prove Errors Are Diagnosable in Tools, Cloudflare and Sentry
 
-**Status:** Closed — 2026-10-14; hosted/provider and final clean acceptance verified, supported-host check deferred by direct human instruction. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 under parent 323, then resume 434, execute cloud performance 339–345, and continue with 418–421.
+**Status:** Closed — 2026-10-14; hosted/provider and final clean acceptance verified, supported-host check deferred by direct human instruction. **Priority:** P0 acceptance. **Parent:** [441](441-actionable-error-diagnostics-plan.md). **After:** 442–447. **Current follow-up queue:** [449](449-remaining-error-visibility-plan.md), executable 450–469, then [470](470-remaining-error-visibility-acceptance.md), before 324–337 → resume 434 → 339–345 → 418–421.
 **Type:** Integrated acceptance, not exploratory implementation.
+
+## Follow-up scheduling — 2026-10-14
+
+The remaining-flow audit was requested while this acceptance was active. This task subsequently closed with the evidence below. Preserve that closed verdict and explicit supported-host deferral. [449](449-remaining-error-visibility-plan.md) owns the newly confirmed upstream gaps; [470](470-remaining-error-visibility-acceptance.md) is their fresh integrated acceptance after 450–469. The follow-up does not reopen or rewrite this task's checked criteria, test results, deployment evidence or cleanup. No source/runtime fix is claimed by this scheduling note.
 
 ## Task-size / engineering-quality gate
 

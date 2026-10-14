@@ -26,6 +26,8 @@ Do **not** start by reading migration logs or design discussions. They are conte
 
 When investigating a failure, read [debugging.md](debugging.md) before editing or repeating expensive gates. It owns hypothesis-driven diagnosis, Cloudflare/Playwright observations, resource checkpoints and focused-to-full validation. [testing.md](testing.md) still owns mandatory test tiers and completion proof.
 
+The researched [remaining error-visibility plan](../tasks/449-remaining-error-visibility-plan.md) owns follow-up Tasks 450–469 and [fresh acceptance 470](../tasks/470-remaining-error-visibility-acceptance.md). These are planned fixes, not claims of deployed behavior; completed [448](../tasks/448-error-diagnostics-hosted-acceptance.md) retains its actual evidence and explicit host deferral. The task queue owns execution order.
+
 ## Design-system entry point
 
 For platform UI, theme, primitive or navigation changes, read [design-system.md](design-system.md) with [control-panel-frontend.md](control-panel-frontend.md) and [the dashboard agent contract](../apps/control-panel/AGENTS.md). The design-system document owns visual roles, Tailwind/React reuse rules and the human-approved compact rail; frontend architecture retains Form/Query/Router, transport, authentication and preview ownership.
@@ -184,3 +186,4 @@ Temporal information belongs in the task queue or CI results, not in architectur
 `corepack pnpm check:architecture` additionally enforces high-risk Project/application vocabulary invariants in active code, including the canonical `/workspace/project` source root.
 
 Automation can catch broken references and selected architecture/vocabulary drift. It cannot decide whether every numeric literal is a runtime knob, public bound, security invariant, or harmless local implementation detail; agents must apply `configuration.md` before introducing or duplicating meaningful operational values.
+

@@ -1,8 +1,12 @@
 # Task 441 — Preserve Actionable Errors from Runtime to Operator and Agent
 
-**Status:** In progress — 2026-10-13;442–447 complete locally,448 next. **Priority:** P0 developer usability. **Parent plan, not executable.**
+**Status:** Follow-up required — 2026-10-14; initial 442–448 completed with 448's explicit supported-host deferral. Remaining gaps are owned by 449. **Priority:** P0 developer usability. **Parent plan, not executable.**
 **Children:** [442 private evidence](442-preserve-private-error-evidence.md) → [443 native propagation](443-native-error-propagation.md) → [444 server Sentry](444-actionable-server-sentry-events.md) → [445 tool errors](445-actionable-rest-mcp-errors.md) → [446 dashboard diagnostics](446-actionable-dashboard-exceptions.md) → [447 background failures](447-background-failure-cause-preservation.md) → [448 hosted acceptance](448-error-diagnostics-hosted-acceptance.md).
-**Planning baseline:** main 029961eabe0d1b06245d105ce4f521c6077ef356. 429–433 and 436–440 are complete locally; 434 is queued for integrated development acceptance. Preserve their evidence and any already-admitted work. This human-requested correction is next before starting another queued workstream; after 448 execute local/deterministic performance 324–337, then resume 434, execute cloud performance 339–345 immediately afterward, and continue with 418–421. The 2026-10-13 queue change preserves this diagnostic scope and all admitted work.
+**Historical planning baseline:** main 029961eabe0d1b06245d105ce4f521c6077ef356. 429–433 and 436–440 are complete locally; 434 is queued for integrated development acceptance. Preserve their evidence and any already-admitted work. This human-requested correction is next before starting another queued workstream; after 448 execute local/deterministic performance 324–337, then resume 434, execute cloud performance 339–345 immediately afterward, and continue with 418–421. The 2026-10-13 queue change preserves this diagnostic scope and all admitted work.
+
+## Current follow-up handoff — 2026-10-14
+
+The human requested a full remaining-flow review and required fixes ahead of final acceptance/performance work. [449](449-remaining-error-visibility-plan.md) records the current source audit and official/pinned research; executable 450–469 repair the remaining loss points, and [470](470-remaining-error-visibility-acceptance.md) supplies fresh expanded acceptance. 448 closed concurrently with actual hosted evidence and cleanup; preserve its completed record. Its initial case coverage does not prove the newly discovered upstream loss points. Use the [queue](README.md) for current order. Only maintenance scheduling has an identified behavior redesign; other children extend existing authoritative error paths.
 
 ## Human direction / goal
 

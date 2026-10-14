@@ -55,9 +55,11 @@ Historical migration/design material is not an implementation contract. The [doc
 ## Current work
 
 The [task queue](tasks/README.md) owns execution order and current status.
-Finish [actionable diagnostics 441–448](tasks/441-actionable-error-diagnostics-plan.md),
-then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
-immediately after 448. Resume [native browser/human preview acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
+Complete [remaining error-visibility fixes 450–469](tasks/449-remaining-error-visibility-plan.md)
+and [fresh integrated acceptance 470](tasks/470-remaining-error-visibility-acceptance.md).
+[448](tasks/448-error-diagnostics-hosted-acceptance.md) retains its completed evidence and explicit host deferral.
+Then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
+immediately after 470. Resume [native browser/human preview acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
 then run [cloud test performance 339–345](tasks/338-cloud-e2e-performance-plan.md)
 immediately after 434, before [mandatory agent guidance 418–421](tasks/417-required-agent-guidance-plan.md).
 Cloud evidence remains separate from local acceptance.
@@ -97,3 +99,4 @@ Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEA
 
 
 [Local development](docs/local-development.md) has the `pnpm dev`, local PostgreSQL, and log-viewing setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status.
+

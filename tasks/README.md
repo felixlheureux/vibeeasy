@@ -2,21 +2,43 @@
 
 This is the authoritative execution order. Take **one executable task at a time**; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup.
 
-**Next: [448](448-error-diagnostics-hosted-acceptance.md).** [442](442-preserve-private-error-evidence.md), [443](443-native-error-propagation.md), [444](444-actionable-server-sentry-events.md), [445](445-actionable-rest-mcp-errors.md) [446](446-actionable-dashboard-exceptions.md) and [447](447-background-failure-cause-preservation.md) are complete locally; hosted diagnostic proof belongs to 448.
+**Next: [450](450-diagnostic-correlation-through-sink-failure.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
 
-**Order:** 448 → **324–337** → resume 434 → **339–345** → 418–421. The 2026-10-13 human directions place local/deterministic performance immediately after 448 and cloud E2E performance immediately after 434. Older task-history pointers do not override this index.
+**Order:** **450–469 → 470** → **324–337** → resume 434 → **339–345** → 418–421. The human requested these diagnostic fixes ahead of the next acceptance/performance work. Completed 448 is retained; 470 validates the new scope. Older historical next-task pointers do not override this index.
 
-## 1. Actionable errors and diagnostics — in progress
+## 1. Remaining error visibility — next
 
-Parent [441](441-actionable-error-diagnostics-plan.md) owns the detailed implementation/case/evidence contract. Keep original causes, targeted redaction, independent sinks and truthful unknown outcomes. Actual hosted evidence remains required by 448.
+[441](441-actionable-error-diagnostics-plan.md) retains the initial implementation record. [449](449-remaining-error-visibility-plan.md) contains the full source audit, official/pinned research and flow coverage. Use existing diagnostics; only 454 redesigns maintenance scheduling. Execute one child at a time in numbered order.
 
-- [ ] [448](448-error-diagnostics-hosted-acceptance.md) — Retrieve matching tool, Cloudflare and Sentry evidence; then start 324.
+| Task | Outcome |
+| --- | --- |
+| [450](450-diagnostic-correlation-through-sink-failure.md) | Correlation survives sink failure |
+| [451](451-lease-settlement-cause-preservation.md) | Lease and settlement causes |
+| [452](452-checkpoint-recovery-cause-preservation.md) | Checkpoint and recovery causes |
+| [453](453-workspace-preview-observation-diagnostics.md) | Workspace/preview observation |
+| [454](454-maintenance-failure-scheduling.md) | Maintenance scheduling |
+| [455](455-native-build-failure-diagnostics.md) | Native build evidence |
+| [456](456-migration-runner-cause-preservation.md) | Migration process/RPC causes |
+| [457](457-cloudflare-api-failure-evidence.md) | Cloudflare HTTP evidence |
+| [458](458-candidate-health-failure-diagnostics.md) | Candidate-health reasons |
+| [459](459-deployment-reconciliation-capture-ownership.md) | Deployment reconciliation capture |
+| [460](460-auth-infrastructure-failure-diagnostics.md) | Auth infrastructure failures |
+| [461](461-request-database-cleanup-cause-preservation.md) | Request DB cleanup precedence |
+| [462](462-source-archive-stream-failure-diagnostics.md) | Source archive stream failures |
+| [463](463-owned-public-error-explanations.md) | Owned REST/MCP explanations |
+| [464](464-dashboard-bff-failure-diagnostics.md) | Dashboard BFF failures |
+| [465](465-dashboard-api-error-reporting.md) | Dashboard API/Query reporting |
+| [466](466-source-conversion-worker-diagnostics.md) | Browser conversion Worker |
+| [467](467-production-dispatch-failure-diagnostics.md) | Production Dispatch failures |
+| [468](468-semantic-tool-failure-diagnostics.md) | Semantic tool failures |
+| [469](469-oauth-provider-failure-diagnostics.md) | OAuth provider failures |
+| [470](470-remaining-error-visibility-acceptance.md) | Fresh integrated acceptance |
 
-## 2. Local/deterministic test performance — immediately after 448
+## 2. Local/deterministic test performance — after 470
 
 Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review, preservation ledger and sequencing. Start with 324; execute 325–336 in numbered order subject to their technical dependencies; 337 owns final local acceptance. Preserve all current assertions, real boundaries, failure detection and complete fresh validation. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence.
 
-- [ ] [324](324-test-performance-baseline-and-proof-inventory.md) — Measure the post 448 baseline and inventory current proof owners.
+- [ ] [324](324-test-performance-baseline-and-proof-inventory.md) — Measure the accepted post 470 baseline and inventory current proof owners.
 - [ ] [325](325-reuse-immutable-workflow-test-bundles.md) — Reuse immutable Workflow fixture bundles; keep mutable state fresh.
 - [ ] [326](326-single-execution-ax-baseline-results.md) — Reuse real AX baseline results while preserving detailed and fault/state assertions.
 - [ ] [327](327-static-checker-positive-fixture-isolation.md) — Use controlled positive checker fixtures; retain one real-checkout scan per gate.
@@ -37,7 +59,7 @@ Parents [428](428-container-browser-verification-plan.md) and [435](435-human-co
 
 - [ ] [434](434-container-browser-hosted-acceptance.md) — Finish remaining native/browser/Basic and active-only human-preview acceptance. Preserve failed evidence and the recorded human deferral of its assistant-host check.
 
-The preview can start only on an already-active Project workspace after a human click; it cannot create, wake or hydrate a workspace. Agents verify through container Playwright/Chromium. A rollout shared with 448 is allowed only for a matching candidate; neither task's acceptance substitutes for the other. Do not restart admitted operations or repeat settled cleanup because the queue moved.
+The preview can start only on an already-active Project workspace after a human click; it cannot create, wake or hydrate a workspace. Agents verify through container Playwright/Chromium. A rollout shared with 470 is allowed only for a matching candidate; neither task's acceptance substitutes for the other. Do not restart admitted operations or repeat settled cleanup because the queue moved.
 
 ## 4. Cloud E2E performance — immediately after 434
 
@@ -82,3 +104,4 @@ Keep this index short: one entry per unfinished executable, parent links for sco
 Completed, cancelled and superseded tasks are unchanged. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
 
 [Queue snapshot before this cleanup](queue-record-before-2026-10-14-cleanup.md) preserves the removed summaries, exact evidence and prior-history links. Individual task files remain the detailed records; historical “next” pointers are not executable instructions.
+
