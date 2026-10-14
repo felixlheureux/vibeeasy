@@ -56,6 +56,13 @@ frames before RPC. Existing private-projection tests own traversal/redaction bou
 These local fixtures do not establish hosted ingestion or symbolication; Task448
 owns that evidence.
 
+The diagnose Cloudflare adapter regression also exercises the observed provider
+shape with the versioned graph nested at `source.exception.evidence` and a lossy
+native Error copy alongside it. Adapter → parser → JSON/text must retain the
+graph's repeated-type causes, original stacks and targeted redaction. The native
+copy cannot replace a complete retained projection. Task448 records matching
+hosted retrieval; this deterministic response fixture remains offline proof.
+
 Read [debugging.md](debugging.md) for failed tests and cloud/runtime investigation. **Task verification commands specify completion obligations, not commands to repeat after each edit.** Observe the first failure and serving revision, reproduce the smallest meaningful case, make a falsifiable correction, run the selected regression and related security/race checks, then affected checks and required fresh full/hosted acceptance on the final candidate. A failed broad gate returns to focused diagnosis. Never drop cases, cold repetitions, negative variants, trust boundaries or required acceptance.
 
 Before expensive runs, record new evidence, scope, why a cheaper check is insufficient, target and cleanup. Uninformative repeats require reassessment, not longer timeouts/retries. Focused results are partial.

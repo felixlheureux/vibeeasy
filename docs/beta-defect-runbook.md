@@ -110,8 +110,14 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    not prove searchable retention; SDK queuing does not prove Sentry ingestion.
    Independent sink failures emit `telemetry.delivery_failed` where possible,
    without replacing the operation error. Hosted retrieval of this new shape
-   remains Task448; server Sentry fidelity is implemented locally, while browser
-   fidelity remains Task446.
+   is recorded in Task448. Workers Logs can nest dotted console keys into
+   `source.exception.evidence`; diagnose reads that versioned graph before the
+   provider's lossy native Error copy. Both JSON and text retain its original
+   causal messages and stacks. Named-agent rendering remains separate evidence.
+   Server Sentry IP/location inferred from the SDK delivery connection is retained
+   for operator diagnosis. It can describe Cloudflare infrastructure; do not treat
+   it as proof of the original client's or attacker's address. Credential, cookie,
+   request-body and customer-source exclusions still apply.
 4. Identify expected versus actual behavior and the last good/first failing
    boundary. If an expected product outcome reached Sentry, fix its existing
    capture/classification owner instead of hiding it with an alert ignore list.

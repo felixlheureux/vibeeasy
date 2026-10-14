@@ -307,7 +307,9 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
       : undefined;
 
   let exception_evidence = parseEvidence(
-    r["exception.evidence"] ?? r.exception_evidence,
+    r["exception.evidence"] ??
+      r.exception_evidence ??
+      diagnosticData(r.exception, "evidence"),
   );
   if (
     !exception_evidence &&
@@ -323,39 +325,49 @@ export function normalizeEvent(raw: unknown): DiagnosticEvent | null {
     r["exception.type"] ??
       r.exception_type ??
       r.exceptionType ??
+      diagnosticData(r.exception, "type") ??
       exception_evidence?.nodes[0]?.type,
   );
   const exception_message = safeRedacted(
     r["exception.message"] ??
       r.exception_message ??
       r.exceptionMessage ??
+      diagnosticData(r.exception, "message") ??
       exception_evidence?.nodes[0]?.message,
     MAX_MESSAGE_LENGTH,
   );
   const exception_stacktrace = safeRedacted(
     r["exception.stacktrace"] ??
       r.exception_stacktrace ??
-      r.exceptionStacktrace,
+      r.exceptionStacktrace ??
+      diagnosticData(r.exception, "stacktrace") ??
+      exception_evidence?.nodes[0]?.stack,
     MAX_STACK_LENGTH,
   );
   const exception_cause_type = safeStr(
-    r["exception.cause_type"] ?? r.exception_cause_type ?? r.exceptionCauseType,
+    r["exception.cause_type"] ??
+      r.exception_cause_type ??
+      r.exceptionCauseType ??
+      diagnosticData(r.exception, "cause_type"),
   );
   const exception_cause_message = safeRedacted(
     r["exception.cause_message"] ??
       r.exception_cause_message ??
-      r.exceptionCauseMessage,
+      r.exceptionCauseMessage ??
+      diagnosticData(r.exception, "cause_message"),
     MAX_MESSAGE_LENGTH,
   );
   const exception_root_cause_type = safeStr(
     r["exception.root_cause_type"] ??
       r.exception_root_cause_type ??
-      r.exceptionRootCauseType,
+      r.exceptionRootCauseType ??
+      diagnosticData(r.exception, "root_cause_type"),
   );
   const exception_root_cause_message = safeRedacted(
     r["exception.root_cause_message"] ??
       r.exception_root_cause_message ??
-      r.exceptionRootCauseMessage,
+      r.exceptionRootCauseMessage ??
+      diagnosticData(r.exception, "root_cause_message"),
     MAX_MESSAGE_LENGTH,
   );
 
