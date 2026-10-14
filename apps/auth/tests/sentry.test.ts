@@ -235,6 +235,8 @@ describe("444 actual SDK exception graph — auth", () => {
       origin_error_id: "origin-1",
     });
     for (const event of events) {
+      expect(event?.sdk?.settings?.infer_ip).toBe("never");
+      expect(event?.user).toEqual({ geo: {} });
       expect(event?.fingerprint).toBeUndefined();
       expect(
         event?.exception?.values?.every(

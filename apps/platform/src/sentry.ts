@@ -108,6 +108,9 @@ export function platformDefectEvent(event: ErrorEvent): ErrorEvent {
     level: event.level === "warning" ? "warning" : "error",
     release: event.release,
     environment: event.environment,
+    // Relay's connection IP identifies SDK delivery, not the original client.
+    sdk: { settings: { infer_ip: "never" } },
+    user: { geo: {} },
     tags,
     exception: {
       // The bounded input copy caps SDK traversal; retain the entire linked graph.

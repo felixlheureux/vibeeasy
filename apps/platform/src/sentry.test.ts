@@ -106,7 +106,7 @@ describe("Platform Sentry defect owner", () => {
       "user:secret@",
       "/workspace/project",
       '"request":',
-      '"user":',
+      '"ip_address":',
     ])
       expect(serialized).not.toContain(value);
     expect(serialized).toContain("Connection refused password=[REDACTED]");
@@ -144,7 +144,12 @@ describe("Platform Sentry defect owner", () => {
       type: undefined,
       release: "release",
       request: { headers: { Cookie: "secret-cookie" }, data: "secret-body" },
-      user: { email: "private-email" },
+      user: {
+        email: "private-email",
+        ip_address: "198.51.100.1",
+        geo: { city: "private-city" },
+      },
+      sdk: { settings: { infer_ip: "auto" } },
       extra: { password: "secret-password" },
       tags: { source: "private-source", error_id: "error-1" },
       exception: {
@@ -166,12 +171,14 @@ describe("Platform Sentry defect owner", () => {
       },
     } as ErrorEvent);
     expect(JSON.stringify(event)).not.toMatch(
-      /secret-cookie|secret-body|private-email|secret-password|private-source|private-token|private-password|customer-source/,
+      /secret-cookie|secret-body|private-email|198\.51\.100\.1|private-city|secret-password|private-source|private-token|private-password|customer-source/,
     );
     expect(event?.exception?.values?.[0]?.value).toContain(
       "Database connection refused",
     );
     expect(event.tags).toEqual({ error_id: "error-1" });
+    expect(event.user).toEqual({ geo: {} });
+    expect(event.sdk?.settings?.infer_ip).toBe("never");
   });
 });
 
@@ -266,6 +273,8 @@ describe("444 actual SDK exception graph — platform", () => {
       origin_error_id: "origin-1",
     });
     for (const event of events) {
+      expect(event?.sdk?.settings?.infer_ip).toBe("never");
+      expect(event?.user).toEqual({ geo: {} });
       expect(event?.fingerprint).toBeUndefined();
       expect(
         event?.exception?.values?.every(

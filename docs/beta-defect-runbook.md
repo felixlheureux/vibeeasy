@@ -114,9 +114,10 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    `source.exception.evidence`; diagnose reads that versioned graph before the
    provider's lossy native Error copy. Both JSON and text retain its original
    causal messages and stacks. Named-agent rendering remains separate evidence.
-   Server Sentry IP/location inferred from the SDK delivery connection is retained
-   for operator diagnosis. It can describe Cloudflare infrastructure; do not treat
-   it as proof of the original client's or attacker's address. Credential, cookie,
+   Server Sentry disables IP/location inference from the SDK delivery connection,
+   which can describe Cloudflare infrastructure rather than the original client.
+   Explicit original-client context for attack investigation is separate work;
+   these events do not establish the attacker's address. Credential, cookie,
    request-body and customer-source exclusions still apply.
 4. Identify expected versus actual behavior and the last good/first failing
    boundary. If an expected product outcome reached Sentry, fix its existing
