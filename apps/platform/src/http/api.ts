@@ -50,8 +50,14 @@ export function createApiApp() {
   });
 
   api.onError((error, c) => {
-    const errorId = c.get("telemetry").capture(error);
-    return restError(error, errorId);
+    const telemetry = c.get("telemetry");
+    const errorId = telemetry.capture(error);
+    return restError(
+      error,
+      errorId,
+      telemetry.correlation.operation_id,
+      telemetry.correlation.request_id,
+    );
   });
 
   api.notFound((c) => {

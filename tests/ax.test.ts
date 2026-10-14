@@ -233,6 +233,7 @@ describe("Deterministic AX Evaluation Harness", () => {
       "projects.inspect",
       "workspace.read",
       "workspace.read",
+      "workspace.read",
     ]);
     expect(
       result.toolCalls.every(
@@ -391,9 +392,14 @@ describe("Deterministic AX Evaluation Harness", () => {
     const result = await runScenario(invalidArgRecoveryScenario, harness);
 
     expect(result.success).toBe(true);
-    expect(result.metrics.totalToolCalls).toBe(2);
+    expect(result.metrics.totalToolCalls).toBe(4);
     expect(result.metrics.invalidArgumentCalls).toBe(1);
-    expect(result.metrics.argumentValidityRate).toBe(0.5);
+    expect(result.metrics.argumentValidityRate).toBe(0.75);
+    expect(result.metrics.details).toMatchObject({
+      usefulCauseRetained: true,
+      unknownInspectedWithoutReplay: true,
+    });
+    expect(result.metrics.toolSelections.at(-1)).toBe("workspace.status");
   });
 
   it("validates old_text === new_text no-op write avoidance", async () => {

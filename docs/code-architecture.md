@@ -341,7 +341,18 @@ quota.exceeded         → safe limit metadata
 project conflict       → safe Project selector/recovery metadata
 ```
 
-Public error envelopes stay redacted. Provider bodies/causes stay internal.
+Public error envelopes stay redacted. Original Error objects, provider bodies and
+the private diagnostic graph remain internal. The central `publicError` mapper
+selects an optional contracts-owned `explanation`: phase and ordered bounded
+cause messages with supported code/status/exit evidence. It reads own data
+descriptors without executing getters, omits catalog-only wrapper prose, and
+redacts credentials, internal identities/paths, URLs and data-bearing dumps.
+The startup owner supplies only its recognized, known-secret-redacted failure
+line; raw application streams remain private. Denials and not-found responses
+carry no explanation. Unclassified failures without owned runtime context remain
+opaque. Missing evidence stays absent; `incomplete` marks omitted/truncated
+evidence, not a definitive root cause. Request-owned Telemetry supplies real
+request/operation correlation, independently of successful diagnostic delivery.
 
 Telemetry is likewise typed/allowlisted and must not serialize customer source/output/prompts/secrets.
 

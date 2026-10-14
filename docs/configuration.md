@@ -11,6 +11,15 @@ decisions, not an operator-tunable runtime budget.
 
 This document owns the repository rule for **where configurable values, product safety limits, runtime tuning, public contract bounds, and hard security/correctness invariants belong**.
 
+`PUBLIC_ERROR_EXPLANATION_LIMITS` in contracts owns public error explanation
+bounds: escaped JSON UTF-8 messages 512 bytes, labels 96 bytes, four causes and
+4096 bytes total. Traversal is bounded to eight levels, sixteen nodes and four
+aggregate children. These are wire/privacy safeguards shared by REST/MCP,
+independent of private diagnostic graph limits and runtime quotas. They have no
+environment override. Optional explanation and request correlation fields retain
+parsing compatibility with older responses; strict older clients must refresh
+their error contracts to consume new fields.
+
 The objective is not to make every number configurable. The objective is to prevent operational/product behavior from being scattered across unrelated hard-coded literals while also preventing security and protocol invariants from becoming casually operator-tunable.
 
 `@vibeeasy/config` is the typed owner of environment coordinates, the projection inventory, resource quotas, and runtime tuning. Public hostnames are committed; provider IDs (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `NEON_REGION_ID`) come from the selected Doppler config and are validated before projection. The package contains no public wire schemas or provider implementations.

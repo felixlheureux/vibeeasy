@@ -6,6 +6,8 @@ import {
   errors,
   NextActionSchema,
   ProblemDetailsSchema,
+  PUBLIC_ERROR_EXPLANATION_LIMITS,
+  PublicErrorExplanationSchema,
   PublicErrorSchema,
   RetrySchema,
   SafeErrorDetailsSchema,
@@ -13,6 +15,69 @@ import {
 } from "../src/index.js";
 
 describe("public error registry and schemas", () => {
+  it("validates bounded optional explanation and old/new JSON wire envelopes independently", () => {
+    const old = {
+      code: "workspace.outcome_unknown",
+      title: "Unknown",
+      detail: "Inspect first",
+      retry: "inspect_first",
+    };
+    expect(PublicErrorSchema.parse(JSON.parse(JSON.stringify(old)))).toEqual(
+      old,
+    );
+    const explanation = {
+      phase: "native.supervisor.launch",
+      causes: [
+        {
+          message: "Connection refused",
+          code: "ECONNREFUSED",
+          status: 503,
+          exit_code: 1,
+        },
+      ],
+      incomplete: false,
+    };
+    expect(
+      PublicErrorSchema.parse(
+        JSON.parse(JSON.stringify({ ...old, explanation })),
+      ),
+    ).toHaveProperty("explanation", explanation);
+    expect(
+      ProblemDetailsSchema.safeParse({
+        ...old,
+        type: "https://vibeeasy.dev/problems/workspace.outcome_unknown",
+        status: 504,
+        explanation,
+      }).success,
+    ).toBe(true);
+    for (const invalid of [
+      { ...explanation, stack: "private" },
+      {
+        ...explanation,
+        causes: [
+          {
+            message: "😀".repeat(
+              PUBLIC_ERROR_EXPLANATION_LIMITS.messageBytes / 2,
+            ),
+          },
+        ],
+      },
+      {
+        ...explanation,
+        causes: Array.from(
+          { length: PUBLIC_ERROR_EXPLANATION_LIMITS.causes + 1 },
+          () => ({ message: "failed" }),
+        ),
+      },
+      {
+        ...explanation,
+        causes: [{ message: "failed", request_id: "private-provider-id" }],
+      },
+    ])
+      expect(PublicErrorExplanationSchema.safeParse(invalid).success).toBe(
+        false,
+      );
+  });
   it("distinguishes uncertain Working continuity from an already durable save", () => {
     expect(errors["workspace.source_continuity_unknown"]).toMatchObject({
       status: 409,

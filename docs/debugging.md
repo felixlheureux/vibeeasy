@@ -63,6 +63,14 @@ Follow [the error/observability contract](../AGENTS.md#17-errors-and-observabili
 
 For missing diagnostics, trace the evidence path: original throw → native/RPC handoff → capture owner → redaction/serialization → sink/lifetime → ingestion → query target/window → renderer. Check current deployed settings and release, not only source config. Confirm useful nonsecret messages survive each step; never treat blanket message replacement as a privacy success. Preserve primary and secondary cleanup/observation failures separately. Do not bypass source/lease fences to obtain a cleaner repro.
 
+Inspect the actual REST problem body or MCP `isError` text before attributing a
+host wrapper. The optional canonical explanation contains selected sanitized
+causes/phase; `incomplete` means the chain is partial. Keep code/retry/next_action
+authoritative for recovery. Save returned error/request/operation correlation
+and REST Request-Id/Operation-Id headers; no operation ID alone establishes a
+pending job. SDK-decoded text proves emitted content, while a named host's
+rendering and matching hosted diagnostics require their own observation.
+
 For native failures, follow the caller's `origin_error_id` with `pnpm diagnose <id> --kind error_id` to inspect the source `platform.error` record and originating frames. For startup output, an authorized operator queries the owning Platform Worker's restricted Workers Logs for `event = workspace.startup_failed` and the exact `startup_diagnostic_id`; tails are not copied into the generic diagnose/Sentry summary. `startup_diagnostic_delivery = emitted` proves console acceptance only; `sink_failed` requires the surviving exception evidence. Hosted retention/retrieval remains Task448's proof, not a claim from local records.
 
 Existing source still has diagnostic-fidelity gaps until [441's scoped implementation](../tasks/441-actionable-error-diagnostics-plan.md) lands. Historical completed privacy checks are evidence of the old behavior, not a requirement to keep generic defect messages.

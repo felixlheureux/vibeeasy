@@ -309,6 +309,14 @@ export class Telemetry {
   private readonly captured: WeakMap<object, string>;
   private emittingViolation = false;
 
+  /** Real capture-owner correlation; an operation ID does not imply a job handle. */
+  get correlation(): { request_id?: string; operation_id?: string } {
+    return {
+      request_id: this.base.request_id,
+      operation_id: this.context.operation_id,
+    };
+  }
+
   constructor(
     private readonly base: TelemetryBase,
     private readonly context: TelemetryContext = {},

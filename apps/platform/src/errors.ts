@@ -2,10 +2,13 @@ import {
   type ErrorCode,
   type ErrorDefinition,
   type ErrorSafeDetailsMap,
+  ErrorSafeDetailsSchemas,
   errors,
   type ProblemDetails,
   ProblemDetailsSchema,
+  PUBLIC_ERROR_EXPLANATION_LIMITS,
   type PublicError,
+  type PublicErrorExplanation,
   PublicErrorSchema,
 } from "@vibeeasy/contracts";
 
@@ -613,12 +616,43 @@ export function normalizeError(error: unknown): VibeEasyError {
   const foreignCode = diagnosticData(error, "code");
   if (typeof foreignCode === "string" && Object.hasOwn(errors, foreignCode)) {
     const code = foreignCode as ErrorCode;
+    const detailsSchema = Object.hasOwn(ErrorSafeDetailsSchemas, code)
+      ? ErrorSafeDetailsSchemas[code as keyof typeof ErrorSafeDetailsSchemas]
+      : undefined;
+    const rawDetails =
+      diagnosticData(error, "safeDetails") ?? diagnosticData(error, "details");
+    const selectedDetails: Record<string, unknown> = {};
+    if (detailsSchema) {
+      // Project only declared data fields before validation: Zod must never
+      // execute an SDK getter or traverse arbitrary provider detail objects.
+      for (const key of Object.keys(detailsSchema.shape)) {
+        const value = diagnosticData(rawDetails, key);
+        if (typeof value === "string" || typeof value === "number")
+          selectedDetails[key] = value;
+        else if (key === "fields" && Array.isArray(value)) {
+          const length = diagnosticData(value, "length");
+          if (
+            typeof length === "number" &&
+            length <= PUBLIC_ERROR_EXPLANATION_LIMITS.nodes
+          ) {
+            const fields = Array.from({ length }, (_, index) =>
+              diagnosticData(value, String(index)),
+            );
+            if (fields.every((field) => typeof field === "string"))
+              selectedDetails[key] = fields;
+          }
+        }
+      }
+    }
+    const details = Object.keys(selectedDetails).length
+      ? detailsSchema?.safeParse(selectedDetails)
+      : undefined;
     // Foreign coded errors retain their public semantics, while the catalog
     // decides whether their original identity belongs in the cause chain.
-    return new VibeEasyError(
-      code,
-      errors[code].cause === "forbidden" ? undefined : { cause: error },
-    );
+    return new VibeEasyError(code, {
+      ...(errors[code].cause === "forbidden" ? {} : { cause: error }),
+      ...(details?.success ? { details: details.data } : {}),
+    });
   }
   // Provider details remain internal; only a known transient condition is normalized.
   if (diagnosticData(error, "status") === 429)
@@ -626,13 +660,176 @@ export function normalizeError(error: unknown): VibeEasyError {
   return new VibeEasyError("internal.unexpected", { cause: error });
 }
 
+/** Public text is a selected explanation, never the private graph or stack. */
+function publicExplanation(
+  error: VibeEasyError,
+  original: unknown,
+): PublicErrorExplanation | undefined {
+  if ([401, 403, 404].includes(error.status)) return undefined;
+  const context = getDiagnosticContext(original);
+  // These failures occur before resource authorization or carry private identity.
+  // A supplied cause/context cannot turn a denial into an evidence oracle.
+  if (
+    !/^(?:workspace|execution|source|checkpoint|deployment|preview|provider)\./.test(
+      error.code,
+    ) &&
+    !(
+      error.code === "internal.unexpected" &&
+      /^(?:native\.|startup\.|workspace_)/.test(context?.phase ?? "")
+    )
+  )
+    return undefined;
+  const limits = PUBLIC_ERROR_EXPLANATION_LIMITS;
+  let incomplete = false;
+  const text = (
+    raw: unknown,
+    bytes: number,
+    messageOnly = false,
+  ): string | undefined => {
+    if (typeof raw !== "string" || raw.length === 0) return undefined;
+    // Examine bounded input, dropping a possibly partial credential at cutoff.
+    let input = raw;
+    if (input.length > limits.totalBytes) {
+      input = input.slice(0, limits.totalBytes).replace(/\S+$/, "");
+      incomplete = true;
+    }
+    // Exception summaries may include a stack, SQL, body or source dump. Only
+    // the first explanation line is eligible; data-bearing lines stay private.
+    const firstLine = input.split(/[\r\n]/, 1)[0] ?? "";
+    if (firstLine !== input) incomplete = true;
+    // A standalone opaque identity is not an actionable exception explanation.
+    if (messageOnly && !/\s/.test(firstLine) && /[-_]/.test(firstLine)) {
+      incomplete = true;
+      return undefined;
+    }
+    if (
+      /\b(?:select\s+.+\s+from|insert\s+into|update\s+.+\s+set|delete\s+from|SQL|parameters?|response body|request body)\b|[{}<>]/i.test(
+        firstLine,
+      )
+    ) {
+      incomplete = true;
+      return undefined;
+    }
+    let selected = firstLine
+      .replace(
+        /(\b(?:(?:provider_)?request_?id|request id|ray_?id|cf-ray|account_?id|database_?id|sandbox_?id)\s*[:=]\s*)['"]?[^\s,;'"\]]+['"]?/gi,
+        "$1[internal identifier]",
+      )
+      .replace(/\b[\w-]*[-_](?:token|credential|secret)\b/gi, "[REDACTED]")
+      .replace(/\b(?:Cookie|Set-Cookie)\s*:[^\r\n]*/gi, "Cookie: [REDACTED]")
+      .replace(/\/workspace\/project\//g, "")
+      .replace(/[a-z][a-z0-9+.-]*:\/\/[^\s'"\])]+/gi, "[URL]")
+      .replace(
+        /\b(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32}|(?:prj|wsp|usr|dep)_[a-z0-9]+)\b/gi,
+        "[internal identifier]",
+      )
+      .replace(
+        /(?:^|(?<=[\s'"(]))\/(?:[^\s'"),:]+\/)*[^\s'"),:]+/g,
+        "[internal path]",
+      );
+    if (context?.provider_request_id && context.provider_request_id.length >= 4)
+      selected = selected
+        .split(context.provider_request_id)
+        .join("[internal identifier]");
+    const safe = privateDiagnosticText(selected, bytes);
+    if (safe.truncation) incomplete = true;
+    return safe.text.trim() || undefined;
+  };
+  const phase =
+    typeof context?.phase === "string" &&
+    /^[a-z][a-z0-9_.-]*$/.test(context.phase)
+      ? text(context.phase, limits.labelBytes)
+      : undefined;
+  const causes: PublicErrorExplanation["causes"] = [];
+  const seen = new Set<object>();
+  const add = (value: unknown, message: unknown): void => {
+    const safe = text(message, limits.messageBytes, true);
+    if (!safe || causes.some((cause) => cause.message === safe)) return;
+    if (causes.length >= limits.causes) {
+      incomplete = true;
+      return;
+    }
+    const code = diagnosticData(value, "code");
+    const status =
+      diagnosticData(value, "status") ?? diagnosticData(value, "statusCode");
+    const exitCode = diagnosticData(value, "exit_code");
+    causes.push({
+      message: safe,
+      ...(typeof code === "string" &&
+      code.length <= limits.labelBytes &&
+      /^(?:[A-Z][A-Z0-9_]+|[a-z]+\.[a-z_]+)$/.test(code)
+        ? { code: text(code, limits.labelBytes) }
+        : {}),
+      ...(typeof status === "number" &&
+      Number.isInteger(status) &&
+      status >= 100 &&
+      status <= 599
+        ? { status }
+        : {}),
+      ...(typeof exitCode === "number" && Number.isSafeInteger(exitCode)
+        ? { exit_code: exitCode }
+        : {}),
+    });
+  };
+  // The startup owner selects a recognized failure line after known-secret
+  // redaction. Raw startup output never enters this projection.
+  if (context?.startup_failure_reason)
+    add(undefined, context.startup_failure_reason);
+  const visit = (value: unknown, depth: number): void => {
+    if (typeof value !== "object" || value === null) {
+      if (value !== undefined) incomplete = true;
+      return;
+    }
+    if (seen.has(value) || seen.size >= limits.nodes || depth >= limits.depth) {
+      incomplete = true;
+      return;
+    }
+    seen.add(value);
+    const code = diagnosticData(value, "code");
+    const message = diagnosticData(value, "message");
+    // Canonical wrapper prose adds no cause. Database exceptions/data are not
+    // developer source evidence, even if nested under a runtime failure.
+    const database =
+      typeof code === "string" &&
+      code.length === 5 &&
+      /^[0-9A-Z]{5}$/.test(code) &&
+      /[0-9]/.test(code);
+    const catalog =
+      typeof code === "string" && Object.hasOwn(errors, code)
+        ? errors[code as ErrorCode].detail
+        : undefined;
+    if (!database && message !== catalog) add(value, message);
+    if (database) {
+      incomplete = true;
+      return;
+    }
+    const cause = diagnosticData(value, "cause");
+    if (cause !== undefined) visit(cause, depth + 1);
+    const children = diagnosticData(value, "errors");
+    if (Array.isArray(children)) {
+      const length = diagnosticData(children, "length");
+      if (typeof length === "number") {
+        for (let index = 0; index < Math.min(length, limits.aggregate); index++)
+          visit(diagnosticData(children, String(index)), depth + 1);
+        if (length > limits.aggregate) incomplete = true;
+      }
+    }
+  };
+  visit(original, 0);
+  return phase || causes.length || incomplete
+    ? { ...(phase ? { phase } : {}), causes, incomplete }
+    : undefined;
+}
+
 export function publicError(
   error: unknown,
   errorId?: string,
   operationId?: string,
+  requestId?: string,
 ): PublicError {
   const normalized = normalizeError(error);
   const { title, detail, retry, next_action } = normalized.definition;
+  const explanation = publicExplanation(normalized, error);
   const candidate = {
     code: normalized.code,
     title,
@@ -642,6 +839,8 @@ export function publicError(
     ...(normalized.safeDetails ? { details: normalized.safeDetails } : {}),
     ...(errorId ? { error_id: errorId } : {}),
     ...(operationId ? { operation_id: operationId } : {}),
+    ...(requestId ? { request_id: requestId } : {}),
+    ...(explanation ? { explanation } : {}),
   };
   return PublicErrorSchema.parse(candidate);
 }
@@ -650,12 +849,13 @@ export function restError(
   error: unknown,
   errorId?: string,
   operationId?: string,
+  requestId?: string,
 ): Response {
   const normalized = normalizeError(error);
   const candidate = {
     type: `https://vibeeasy.dev/problems/${normalized.code}`,
     status: normalized.definition.status,
-    ...publicError(normalized, errorId, operationId),
+    ...publicError(error, errorId, operationId, requestId),
   };
   const body: ProblemDetails = ProblemDetailsSchema.parse(candidate);
   return new Response(JSON.stringify(body), {
@@ -668,8 +868,9 @@ export function mcpToolError(
   error: unknown,
   errorId?: string,
   operationId?: string,
+  requestId?: string,
 ) {
-  const body = publicError(error, errorId, operationId);
+  const body = publicError(error, errorId, operationId, requestId);
   return {
     content: [
       {

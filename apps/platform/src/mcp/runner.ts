@@ -114,7 +114,12 @@ export function createMcpToolRunner(
       return toolResult(await action(), options);
     } catch (error) {
       const errorId = telemetry.capture(error);
-      return mcpToolError(error, errorId);
+      return mcpToolError(
+        error,
+        errorId,
+        telemetry.correlation?.operation_id,
+        telemetry.correlation?.request_id,
+      );
     }
   };
 }

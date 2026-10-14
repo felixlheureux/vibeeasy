@@ -616,7 +616,7 @@ describe("platform observability", () => {
     expect(output.error).not.toHaveBeenCalled();
   });
 
-  it("keeps private provider evidence out of REST and MCP responses", async () => {
+  it("keeps private provider evidence out of REST and MCP while retaining the useful failure reason", async () => {
     const output = sink();
     const telemetry = requestTelemetry(
       undefined,
@@ -638,7 +638,7 @@ describe("platform observability", () => {
     const mcp = JSON.stringify(mcpToolError(error, id));
     for (const publicBody of [rest, mcp]) {
       expect(publicBody).toContain("workspace.unavailable");
-      expect(publicBody).not.toContain("Sandbox failed");
+      expect(publicBody).toContain("Sandbox failed");
       expect(publicBody).not.toContain("/workspace/project");
       expect(publicBody).not.toContain("private-value");
     }

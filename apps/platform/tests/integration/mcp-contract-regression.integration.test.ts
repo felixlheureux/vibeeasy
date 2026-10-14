@@ -7,6 +7,7 @@ import {
   formatProjectId,
   getPublicContractManifest,
   newUuidV7,
+  ProblemDetailsSchema,
   ProjectResourceSchema,
   ProjectsListResultSchema,
   PublicErrorSchema,
@@ -24,6 +25,7 @@ import {
   DRIFT_FIXTURES,
   verifyOperatingContract,
 } from "../../../../evals/ax/contract-guard.js";
+import { enrichError, VibeEasyError } from "../../src/errors.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../src/mcp/instructions.js";
 import * as projectEntitlements from "../../src/projects/entitlements.js";
 import { ProjectsService } from "../../src/projects/service.js";
@@ -239,10 +241,15 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     await db.$client.end();
   });
 
-  function createConnectedClient(mode: "modern" | "legacy" = "modern") {
+  function createConnectedClient(
+    mode: "modern" | "legacy" = "modern",
+    observe?: (response: Response) => Promise<void>,
+  ) {
     const transport = new StreamableHTTPClientTransport(new URL(resource), {
       fetch: async (input, init) => {
-        return app.request(input as RequestInfo, init, env);
+        const response = await app.request(input as RequestInfo, init, env);
+        if (observe) await observe(response.clone());
+        return response;
       },
       requestInit: {
         headers: {
@@ -262,6 +269,283 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
 
     return { client, transport };
   }
+
+  it.each(["modern", "legacy"] as const)(
+    "carries actionable REST/%s MCP errors, capture correlation and opaque authorization (445)",
+    async (mode) => {
+      const records: {
+        status: number;
+        requestId: string | null;
+        operationId: string | null;
+        body: Record<string, unknown>;
+      }[] = [];
+      const { client, transport } = createConnectedClient(
+        mode,
+        async (response) => {
+          const contentType = response.headers.get("content-type") ?? "";
+          if (
+            contentType.includes("application/json") ||
+            contentType.includes("text/event-stream")
+          ) {
+            const text = await response.text();
+            const serialized = contentType.includes("text/event-stream")
+              ? text
+                  .split("\n")
+                  .find((line) => line.startsWith("data: "))
+                  ?.slice(6)
+              : text;
+            if (!serialized)
+              throw new Error("Expected an actual JSON-RPC response");
+            records.push({
+              status: response.status,
+              requestId: response.headers.get("Request-Id"),
+              operationId: response.headers.get("Operation-Id"),
+              body: JSON.parse(serialized),
+            });
+          }
+        },
+      );
+      const captured: Record<string, unknown>[] = [];
+      const capture = (...args: unknown[]) => {
+        if (args[0] && typeof args[0] === "object")
+          captured.push(args[0] as Record<string, unknown>);
+      };
+      const errorLog = vi.spyOn(console, "error").mockImplementation(capture);
+      const warnLog = vi.spyOn(console, "warn").mockImplementation(capture);
+      const foreignId = newUuidV7();
+      const foreignPublicId = formatProjectId(foreignId);
+      const read = vi.spyOn(CloudflareWorkspaceRuntime.prototype, "readFile");
+      try {
+        await db.insert(schema.projects).values({
+          id: foreignId,
+          workspaceId: foreignWorkspaceId,
+          name: "Private Project",
+          slug: foreignId,
+          databaseEnabled: false,
+        });
+        await client.connect(transport);
+        await client.listTools(); // Activate actual SDK success output-schema validation.
+        expect(client.getNegotiatedProtocolVersion()).toBe(
+          mode === "modern" ? "2026-07-28" : "2025-11-25",
+        );
+        const failures = [
+          new VibeEasyError("workspace.unavailable", {
+            cause: Object.assign(
+              new Error(
+                "Native execution refused token=CANARY request_id=PRIVATE_PROVIDER_REQUEST",
+              ),
+              { code: "ECONNREFUSED", status: 503, exit_code: 7 },
+            ),
+            diagnostic: {
+              phase: "native.supervisor.launch",
+              provider_request_id: "PRIVATE_PROVIDER_REQUEST",
+            },
+          }),
+          new VibeEasyError("workspace.unavailable", {
+            cause: new Error("Development process exited"),
+            diagnostic: {
+              phase: "startup.readiness",
+              startup_failure_reason:
+                "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/workspace/project/src/missing.ts'",
+            },
+          }),
+          new VibeEasyError("execution.outcome_unknown", {
+            cause: new VibeEasyError("workspace.outcome_unknown", {
+              cause: new Error(
+                "Provider connection closed after possible execution",
+              ),
+            }),
+            diagnostic: { phase: "workspace_exec" },
+          }),
+          new VibeEasyError("workspace.source_continuity_unknown", {
+            cause: new Error("Working source generation cannot be verified"),
+            diagnostic: { phase: "source.continuity" },
+          }),
+        ];
+        for (const failure of failures) {
+          read.mockRejectedValue(failure);
+          const response = await app.request(
+            `/v1/projects/${projectPublicId}/workspace/files?path=src/index.ts`,
+            {
+              headers: {
+                cookie: "better-auth.session_token=task177-fixture",
+                Accept: "application/json",
+              },
+            },
+            env,
+          );
+          expect(response.status).toBe(failure.status);
+          expect(response.headers.get("content-type")).toBe(
+            "application/problem+json",
+          );
+          const rest = ProblemDetailsSchema.parse(await response.json());
+          expect(rest.request_id).toBe(response.headers.get("Request-Id"));
+          expect(rest.operation_id).toBe(response.headers.get("Operation-Id"));
+          const raw = await client.callTool({
+            name: "workspace.read",
+            arguments: { project_id: projectPublicId, path: "src/index.ts" },
+          });
+          expect(raw.isError).toBe(true);
+          expect(raw.structuredContent).toBeUndefined();
+          const text = raw.content
+            .filter((item) => item.type === "text")
+            .map((item) => item.text)
+            .join("\n");
+          const mcp = PublicErrorSchema.parse(JSON.parse(text)); // Content-only consumer.
+          expect(mcp.explanation).toEqual(rest.explanation);
+          expect(mcp).toMatchObject({
+            code: failure.code,
+            retry: failure.definition.retry,
+            next_action: failure.definition.next_action,
+          });
+          expect(text).not.toMatch(
+            /CANARY|PRIVATE_PROVIDER_REQUEST|\/workspace\/project|"stack"|job_id|completion_time|INVALID_ARGUMENT/,
+          );
+          expect(mcp.error_id).toBeTruthy();
+          expect(rest.error_id).toBeTruthy();
+          const wire = records.at(-1);
+          expect(wire?.status).toBe(200);
+          expect(wire?.body).toHaveProperty("result.isError", true);
+          expect(wire?.body).not.toHaveProperty("error");
+          expect(mcp.request_id).toBe(wire?.requestId);
+          expect(mcp.operation_id).toBe(wire?.operationId);
+          for (const body of [rest, mcp])
+            expect(captured).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  event: "platform.error",
+                  error_id: body.error_id,
+                  request_id: body.request_id,
+                  operation_id: body.operation_id,
+                }),
+              ]),
+            );
+        }
+        // Verify distinctive text independently of the mapper-to-mapper comparison.
+        expect(JSON.stringify(records)).toContain("Native execution refused");
+        expect(JSON.stringify(records)).toContain(
+          "Cannot find module 'src/missing.ts'",
+        );
+        expect(JSON.stringify(records)).toContain(
+          "Provider connection closed after possible execution",
+        );
+        expect(JSON.stringify(records)).toContain(
+          "Working source generation cannot be verified",
+        );
+        read.mockClear();
+        const denial = await client.callTool({
+          name: "workspace.read",
+          arguments: { project_id: foreignPublicId, path: "src/index.ts" },
+        });
+        expect(denial.isError).toBe(true);
+        const denied = PublicErrorSchema.parse(
+          JSON.parse(
+            String(
+              denial.content[0]?.type === "text"
+                ? denial.content[0].text
+                : "null",
+            ),
+          ),
+        );
+        expect(denied.code).toBe("workspace.not_found");
+        expect(denied).not.toHaveProperty("explanation");
+        expect(read).not.toHaveBeenCalled();
+        const restDenial = await app.request(
+          `/v1/projects/${foreignPublicId}/workspace/files?path=src/index.ts`,
+          {
+            headers: {
+              cookie: "better-auth.session_token=task177-fixture",
+              Accept: "application/json",
+            },
+          },
+          env,
+        );
+        expect(restDenial.status).toBe(404);
+        expect(await restDenial.json()).not.toHaveProperty("explanation");
+        expect(read).not.toHaveBeenCalled();
+        const malformed = await client.callTool({
+          name: "workspace.read",
+          arguments: { project_id: projectPublicId },
+        });
+        expect(malformed.isError).toBe(true);
+        expect(JSON.stringify(malformed)).toContain("path");
+        expect(JSON.stringify(malformed)).not.toContain(
+          "Native execution refused",
+        );
+        expect(read).not.toHaveBeenCalled();
+        await expect(
+          client.callTool({ name: "no.such.tool", arguments: {} }),
+        ).rejects.toMatchObject({ code: -32602 });
+      } finally {
+        read.mockRestore();
+        errorLog.mockRestore();
+        warnLog.mockRestore();
+        await client.close();
+        await db
+          .delete(schema.projects)
+          .where(eq(schema.projects.id, foreignId));
+      }
+    },
+  );
+
+  it.each(["modern", "legacy"] as const)(
+    "retains completed nonzero commands separately from %s MCP infrastructure errors (445)",
+    async (mode) => {
+      const { client, transport } = createConnectedClient(mode);
+      const exec = vi.spyOn(CloudflareWorkspaceRuntime.prototype, "exec");
+      const args = { project_id: projectPublicId, argv: ["pnpm", "test"] };
+      const completed = {
+        exit_code: 1,
+        stdout: "one failed assertion",
+        stderr: "test failed",
+        timed_out: false,
+        truncated: false,
+        execution_outcome: "completed" as const,
+      };
+      try {
+        exec.mockResolvedValue(completed);
+        await client.connect(transport);
+        await client.listTools();
+        const success = await client.callTool({
+          name: "workspace.exec",
+          arguments: args,
+        });
+        expect(success.isError).toBeFalsy();
+        expect(success.structuredContent).toMatchObject(completed);
+        expect(JSON.stringify(success.content)).toContain("test failed");
+        const response = await app.request(
+          `/v1/projects/${projectPublicId}/workspace/exec`,
+          {
+            method: "POST",
+            headers: {
+              cookie: "better-auth.session_token=task177-fixture",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ argv: args.argv }),
+          },
+          env,
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject(completed);
+        exec.mockRejectedValue(
+          enrichError(new Error("Native launch pipe closed"), {
+            phase: "native.supervisor.launch",
+          }),
+        );
+        const failure = await client.callTool({
+          name: "workspace.exec",
+          arguments: args,
+        });
+        expect(failure.isError).toBe(true);
+        expect(JSON.stringify(failure.content)).toContain(
+          "Native launch pipe closed",
+        );
+      } finally {
+        exec.mockRestore();
+        await client.close();
+      }
+    },
+  );
 
   it("preserves unknown historical enablement timestamps and rejects archive/revocation between authorization and write", async () => {
     const service = new ProjectsService(db);
@@ -917,7 +1201,18 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           expect(JSON.stringify(error)).not.toContain("https://");
           const response = await rest();
           expect(response.status).toBe(403);
-          expect(await response.json()).toMatchObject(error);
+          const {
+            error_id: _errorId,
+            request_id: _requestId,
+            operation_id: _operationId,
+            ...semantics
+          } = error;
+          const restError = ProblemDetailsSchema.parse(await response.json());
+          expect(restError).toMatchObject(semantics);
+          expect(restError.request_id).toBe(response.headers.get("Request-Id"));
+          expect(restError.operation_id).toBe(
+            response.headers.get("Operation-Id"),
+          );
           expect(await row()).toEqual(before);
         }
         const policyCalls = policy.mock.calls.length;

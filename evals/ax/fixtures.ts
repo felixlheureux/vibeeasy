@@ -127,6 +127,7 @@ export class FixtureWorkspaceRuntime
   public commandsRun: string[][] = [];
   public nextExecTimedOut = false;
   public nextEnsureDatabaseNotEnabled = false;
+  public nextReadError: Error | null = null;
 
   constructor(initialFiles: Record<string, string> = DEFAULT_FIXTURE_FILES) {
     this.reset(initialFiles);
@@ -141,6 +142,7 @@ export class FixtureWorkspaceRuntime
     this.commandsRun = [];
     this.nextExecTimedOut = false;
     this.nextEnsureDatabaseNotEnabled = false;
+    this.nextReadError = null;
     const encoder = new TextEncoder();
     for (const [path, content] of Object.entries(initialFiles)) {
       this.files.set(normalizePath(path), encoder.encode(content));
@@ -357,6 +359,11 @@ export class FixtureWorkspaceRuntime
     _source: WorkspaceSource,
     path: string,
   ): Promise<Uint8Array | null> {
+    if (this.nextReadError) {
+      const error = this.nextReadError;
+      this.nextReadError = null;
+      throw error;
+    }
     const key = normalizePath(path);
     const bytes = this.files.get(key);
     if (!bytes) return null;

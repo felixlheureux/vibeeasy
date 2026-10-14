@@ -1,4 +1,8 @@
-import { ProblemDetailsSchema, PublicErrorSchema } from "@vibeeasy/contracts";
+import {
+  ProblemDetailsSchema,
+  PUBLIC_ERROR_EXPLANATION_LIMITS,
+  PublicErrorSchema,
+} from "@vibeeasy/contracts";
 import { describe, expect, it } from "vitest";
 import {
   enrichError,
@@ -19,7 +23,7 @@ describe("error adapters", () => {
         code === "workspace.unavailable"
           ? new VibeEasyError(code, {
               cause: new Error(
-                "private-provider-id https://preview.internal/s/private-cookie",
+                "Connection closed at https://preview.internal/s/private-cookie (01933f7b-687e-7c59-a29d-54188078f111)",
               ),
               diagnostic: { phase: "connect" },
             })
@@ -39,11 +43,13 @@ describe("error adapters", () => {
       expect(status).toBe(error.status);
       expect(type).toBe(`https://vibeeasy.dev/problems/${code}`);
       expect(
-        publicError(normalizeError({ code, body: "private-provider-id" })),
-      ).toEqual(publicError(error));
+        publicError(normalizeError({ code, body: "private-provider-id" })).code,
+      ).toBe(code);
       expect(JSON.stringify(rest)).not.toMatch(
-        /private-provider-id|preview.internal|private-cookie|connect|stack|cause/,
+        /private-provider-id|preview.internal|private-cookie|01933f7b|"stack"|"cause"/,
       );
+      if (code === "workspace.unavailable")
+        expect(rest.explanation?.phase).toBe("connect");
     },
   );
   it.each([
@@ -53,7 +59,9 @@ describe("error adapters", () => {
     "shares safe inspect-first completion semantics across transports: %s",
     async (code) => {
       const error = new VibeEasyError(code, {
-        cause: new Error("private-lease-token provider-id"),
+        cause: new Error(
+          "Connection closed token=private-lease-token at https://provider.internal/provider-id",
+        ),
         diagnostic: { reconciliation_status: "lease_completion_unknown" },
       });
       const rest = ProblemDetailsSchema.parse(await restError(error).json());
@@ -69,7 +77,7 @@ describe("error adapters", () => {
         next_action: "inspect_workspace_before_retry",
       });
       expect(JSON.stringify(mcp)).not.toMatch(
-        /private-lease-token|provider-id|lease_completion_unknown|cause|stack/,
+        /private-lease-token|provider-id|lease_completion_unknown|"cause"|"stack"/,
       );
       if (code === "workspace.checkpoint_completion_unknown")
         expect(mcp.detail).toContain("checkpoint is durable");
@@ -303,7 +311,7 @@ describe("error adapters", () => {
     expect(redactDiagnosticString(`commit ${sha}`)).toContain(sha);
   });
 
-  it("publicError, restError, and mcpToolError never leak diagnostic context or stack trace", async () => {
+  it("publicError, restError, and mcpToolError expose selected explanations while keeping provider context and stacks private", async () => {
     const internalErr = new Error("internal provider failure details");
     const error = new VibeEasyError("workspace.unavailable", {
       cause: internalErr,
@@ -324,10 +332,228 @@ describe("error adapters", () => {
       const text = JSON.stringify(serialized);
       expect(text).not.toContain("cloudflare");
       expect(text).not.toContain("sandbox.ensure");
-      expect(text).not.toContain("workspace_ensure");
-      expect(text).not.toContain("internal provider failure details");
+      expect(serialized.explanation).toMatchObject({
+        phase: "workspace_ensure",
+        causes: [{ message: "internal provider failure details" }],
+      });
       expect(text).not.toContain("stack");
       expect(text).not.toContain("exception");
     }
+  });
+
+  it("retains native reason, supported status/code/exit and correlation across both transports", async () => {
+    const cause = Object.assign(
+      new Error(
+        "Native execution refused: connection closed token=CANARY request_id=PRIVATE_REQUEST",
+      ),
+      { code: "EPIPE", status: 503, exit_code: 7 },
+    );
+    const error = new VibeEasyError("execution.outcome_unknown", {
+      cause,
+      diagnostic: {
+        phase: "native.supervisor.launch",
+        provider_request_id: "PRIVATE_REQUEST",
+      },
+    });
+    const body = publicError(error, "err_real", "operation-real", "req_real");
+    expect(body).toMatchObject({
+      code: "execution.outcome_unknown",
+      retry: "inspect_first",
+      next_action: "inspect_workspace_before_retry",
+      error_id: "err_real",
+      operation_id: "operation-real",
+      request_id: "req_real",
+      explanation: {
+        phase: "native.supervisor.launch",
+        causes: [
+          {
+            message:
+              "Native execution refused: connection closed token=[REDACTED] request_id=[internal identifier]",
+            code: "EPIPE",
+            status: 503,
+            exit_code: 7,
+          },
+        ],
+        incomplete: false,
+      },
+    });
+    expect(body).not.toHaveProperty("job_id");
+    expect(JSON.stringify(body)).not.toMatch(/CANARY|PRIVATE_REQUEST|"stack"/);
+    const {
+      type: _type,
+      status: _status,
+      ...rest
+    } = ProblemDetailsSchema.parse(
+      await restError(error, "err_real", "operation-real", "req_real").json(),
+    );
+    expect(rest).toEqual(body);
+    expect(
+      JSON.parse(
+        mcpToolError(error, "err_real", "operation-real", "req_real").content[0]
+          ?.text ?? "null",
+      ),
+    ).toEqual(body);
+    expect(error.cause).toBe(cause);
+    expect(cause.message).toContain("CANARY");
+  });
+
+  it("selects recognized startup source failure without exposing output, source snippets or provider identity", () => {
+    const error = new VibeEasyError("workspace.unavailable", {
+      cause: new Error("Development process exited"),
+      diagnostic: {
+        phase: "startup.readiness",
+        startup_failure_reason:
+          "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/workspace/project/src/missing.ts'",
+        provider_request_id: "private",
+      },
+    });
+    expect(publicError(error).explanation).toMatchObject({
+      phase: "startup.readiness",
+      causes: [
+        {
+          message:
+            "Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'src/missing.ts'",
+        },
+        { message: "Development process exited" },
+      ],
+    });
+  });
+
+  it("retains source fence and semantic unknown recovery through nested wrappers", () => {
+    const disconnect = new Error("Provider connection closed after admission");
+    const inner = new VibeEasyError("workspace.outcome_unknown", {
+      cause: disconnect,
+    });
+    const fence = new VibeEasyError("workspace.source_continuity_unknown", {
+      cause: inner,
+      diagnostic: { phase: "source.continuity" },
+    });
+    const body = publicError(fence);
+    expect(body).toMatchObject({
+      code: fence.code,
+      retry: "inspect_first",
+      next_action: fence.definition.next_action,
+      explanation: { causes: [{ message: disconnect.message }] },
+    });
+    expect(JSON.stringify(body)).not.toMatch(
+      /force.save|reset|job_id|completion_time/,
+    );
+  });
+
+  it("keeps denials opaque and drops SQL, dumps, getters and internal absolute locations", () => {
+    const cause = Object.assign(
+      new Error("Failed query: SELECT secret FROM users"),
+      { code: "23505", body: "RAW_BODY", requestId: "PRIVATE_ID" },
+    );
+    const denial = new VibeEasyError("auth.insufficient_scope");
+    enrichError(denial, { phase: "another_project" });
+    Object.defineProperty(denial, "cause", { value: cause });
+    expect(publicError(denial)).not.toHaveProperty("explanation");
+    const runtime = new VibeEasyError("workspace.unavailable", {
+      cause: new AggregateError(
+        [
+          cause,
+          new Error('Response body: {"secret":"CANARY"}'),
+          new Error("Cannot read /etc/private/config"),
+          Object.defineProperty({}, "message", {
+            get() {
+              throw new Error("getter executed");
+            },
+          }),
+        ],
+        "Native observation failed",
+      ),
+    });
+    const result = publicError(runtime);
+    expect(JSON.stringify(result)).not.toMatch(
+      /SELECT|RAW_BODY|PRIVATE_ID|CANARY|\/etc|getter executed/,
+    );
+    expect(result.explanation).toMatchObject({
+      incomplete: true,
+      causes: [
+        { message: "Native observation failed" },
+        { message: "Cannot read [internal path]" },
+      ],
+    });
+  });
+
+  it("bounds escaped UTF-8, graph traversal and truncation without inventing evidence", () => {
+    const cause = new Error(`Failure ${"😀 ".repeat(2000)}`);
+    cause.cause = cause;
+    const error = new VibeEasyError("workspace.unavailable", { cause });
+    const explanation = publicError(error).explanation;
+    expect(explanation?.incomplete).toBe(true);
+    expect(
+      new TextEncoder().encode(JSON.stringify(explanation)).byteLength,
+    ).toBeLessThanOrEqual(PUBLIC_ERROR_EXPLANATION_LIMITS.totalBytes);
+    for (const node of explanation?.causes ?? [])
+      expect(
+        new TextEncoder().encode(JSON.stringify(node.message)).byteLength,
+      ).toBeLessThanOrEqual(PUBLIC_ERROR_EXPLANATION_LIMITS.messageBytes);
+    let nested: Error = new Error("Deepest not retained");
+    for (let depth = 0; depth < 20; depth++)
+      nested = new Error(`Failure at level ${depth}`, { cause: nested });
+    expect(
+      publicError(new VibeEasyError("workspace.unavailable", { cause: nested }))
+        .explanation,
+    ).toMatchObject({ incomplete: true });
+    expect(
+      publicError(new VibeEasyError("workspace.unavailable", { cause: {} }))
+        .explanation,
+    ).toBeUndefined();
+    const aggregate = publicError(
+      new VibeEasyError("workspace.unavailable", {
+        cause: new AggregateError(
+          Array.from(
+            { length: 20 },
+            (_, index) => new Error(`Native failure ${index}`),
+          ),
+          "Multiple native failures",
+        ),
+      }),
+    );
+    expect(aggregate.explanation?.incomplete).toBe(true);
+    expect(aggregate.explanation?.causes).toHaveLength(
+      PUBLIC_ERROR_EXPLANATION_LIMITS.causes,
+    );
+  });
+
+  it("retains compatible foreign coded records and approved details without traversing unsupported payloads or getters", () => {
+    const foreign = {
+      code: "execution.failed",
+      message: "Native command launch failed",
+      details: { exit_code: 9 },
+      status: 502,
+      cause: { message: "Cannot execute binary", code: "ENOENT" },
+    };
+    expect(publicError(foreign)).toMatchObject({
+      code: "execution.failed",
+      details: { exit_code: 9 },
+      explanation: {
+        causes: [
+          { message: foreign.message, code: foreign.code, status: 502 },
+          { message: "Cannot execute binary", code: "ENOENT" },
+        ],
+      },
+    });
+    const projected = publicError({
+      ...foreign,
+      details: { exit_code: 9, raw: "secret" },
+    });
+    expect(projected.details).toEqual({ exit_code: 9 });
+    expect(JSON.stringify(projected)).not.toContain("secret");
+    let getterCalls = 0;
+    expect(
+      publicError({
+        ...foreign,
+        details: Object.defineProperty({}, "exit_code", {
+          get() {
+            getterCalls++;
+            throw new Error("Untrusted getter");
+          },
+        }),
+      }),
+    ).not.toHaveProperty("details");
+    expect(getterCalls).toBe(0);
   });
 });

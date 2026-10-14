@@ -568,12 +568,78 @@ export interface ErrorSafeDetailsMap {
   "edit.context_ambiguous": z.infer<typeof EditContextAmbiguousDetailsSchema>;
 }
 
+export const ErrorSafeDetailsSchemas = {
+  "provider.rate_limited": ProviderRateLimitedDetailsSchema,
+  "project.quota_exceeded": ProjectQuotaExceededDetailsSchema,
+  "project.slug_conflict": ProjectSlugConflictDetailsSchema,
+  "request.invalid_id": RequestInvalidIdDetailsSchema,
+  "request.validation_failed": RequestValidationFailedDetailsSchema,
+  "execution.failed": ExecutionFailedDetailsSchema,
+  "edit.context_not_found": EditContextNotFoundDetailsSchema,
+  "edit.context_ambiguous": EditContextAmbiguousDetailsSchema,
+} as const;
+
 export type SafeErrorDetails<C extends ErrorCode> =
   C extends keyof ErrorSafeDetailsMap ? ErrorSafeDetailsMap[C] : never;
 
 /**
  * Public error envelope schema. Shared by REST and MCP transports.
  */
+export const PUBLIC_ERROR_EXPLANATION_LIMITS = {
+  messageBytes: 512,
+  labelBytes: 96,
+  causes: 4,
+  depth: 8,
+  nodes: 16,
+  aggregate: 4,
+  totalBytes: 4096,
+} as const;
+
+const boundedErrorText = (bytes: number) =>
+  z
+    .string()
+    .min(1)
+    .max(bytes)
+    .refine(
+      (value) =>
+        new TextEncoder().encode(JSON.stringify(value)).byteLength <= bytes,
+      "Error explanation exceeds its UTF-8 byte bound",
+    );
+
+export const PublicErrorExplanationSchema = z
+  .object({
+    phase: boundedErrorText(
+      PUBLIC_ERROR_EXPLANATION_LIMITS.labelBytes,
+    ).optional(),
+    causes: z
+      .array(
+        z
+          .object({
+            message: boundedErrorText(
+              PUBLIC_ERROR_EXPLANATION_LIMITS.messageBytes,
+            ),
+            code: boundedErrorText(
+              PUBLIC_ERROR_EXPLANATION_LIMITS.labelBytes,
+            ).optional(),
+            status: z.number().int().min(100).max(599).optional(),
+            exit_code: z.number().int().optional(),
+          })
+          .strict(),
+      )
+      .max(PUBLIC_ERROR_EXPLANATION_LIMITS.causes),
+    incomplete: z.boolean(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      new TextEncoder().encode(JSON.stringify(value)).byteLength <=
+      PUBLIC_ERROR_EXPLANATION_LIMITS.totalBytes,
+    "Error explanation exceeds its total byte bound",
+  );
+export type PublicErrorExplanation = z.infer<
+  typeof PublicErrorExplanationSchema
+>;
+
 export const PublicErrorSchema = z
   .object({
     code: ErrorCodeSchema,
@@ -584,6 +650,8 @@ export const PublicErrorSchema = z
     details: SafeErrorDetailsSchema.optional(),
     error_id: z.string().min(1).optional(),
     operation_id: z.string().min(1).optional(),
+    request_id: z.string().min(1).optional(),
+    explanation: PublicErrorExplanationSchema.optional(),
   })
   .strict();
 export type PublicError = z.infer<typeof PublicErrorSchema>;
@@ -603,6 +671,8 @@ export const ProblemDetailsSchema = z
     details: SafeErrorDetailsSchema.optional(),
     error_id: z.string().min(1).optional(),
     operation_id: z.string().min(1).optional(),
+    request_id: z.string().min(1).optional(),
+    explanation: PublicErrorExplanationSchema.optional(),
   })
   .strict();
 export type ProblemDetails = z.infer<typeof ProblemDetailsSchema>;

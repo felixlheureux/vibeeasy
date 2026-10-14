@@ -1,5 +1,15 @@
 # Debugging cadence is distinct from completion
 
+Public error regressions use shared schema byte-bound tests, the central mapper,
+and existing PostgreSQL/REST/official MCP SDK integration fixtures. Modern and
+legacy calls discover success schemas before failing, validate canonical text
+without structuredContent, and correlate with the actual protected capture owner.
+Cross-Workspace denial reaches no runtime port; completed nonzero command results
+remain separate from infrastructure tool errors. AX recovery/continuation injects
+failure at the owned runtime port and consumes real public MCP text without unsafe
+replay. These deterministic fixtures do not prove a named host's rendering or
+hosted ingestion; task448 owns those observations.
+
 Server Sentry regressions exercise the real pinned SDK with intercepted transport
 at existing capture owners: meaningful redacted repeated-type causes and aggregate
 relationships, capture once, expected silence, operational source/recovery reporting,

@@ -1,3 +1,5 @@
+import { PublicErrorSchema } from "@vibeeasy/contracts";
+import { VibeEasyError } from "../../../apps/platform/src/errors.js";
 import type { AxHarness } from "../harness.js";
 import type { AxScenario, AxScenarioResult } from "../types.js";
 
@@ -44,8 +46,55 @@ export const invalidArgRecoveryScenario: AxScenario = {
 
       const success = structured?.path === "src/index.ts";
 
+      // Inject at the owned runtime port; the real public MCP runner/SDK builds
+      // the returned text. A clear cause does not authorize replay after unknown work.
+      harness.runtime.nextReadError = new VibeEasyError(
+        "workspace.outcome_unknown",
+        {
+          cause: new Error(
+            "Provider connection closed after possible execution token=AX_CANARY",
+          ),
+          diagnostic: { phase: "workspace_prepare" },
+        },
+      );
+      const unknown = await agent.callTool("workspace.read", {
+        project_id: projectId,
+        path: "src/index.ts",
+      });
+      const text = unknown.content
+        .filter((item) => item.type === "text")
+        .map((item) => item.text)
+        .join("\n");
+      const body = PublicErrorSchema.parse(JSON.parse(text));
+      if (
+        !unknown.isError ||
+        body.retry !== "inspect_first" ||
+        body.next_action !== "inspect_workspace_before_retry" ||
+        !text.includes("Provider connection closed after possible execution") ||
+        text.includes("AX_CANARY") ||
+        body.explanation?.phase !== "workspace_prepare"
+      )
+        throw new Error(
+          "Unknown outcome lost its useful cause or safe recovery guidance",
+        );
+      const observed = await agent.callTool("workspace.status", {
+        project_id: projectId,
+      });
+      if (
+        observed.isError ||
+        harness.runtime.commandsRun.length ||
+        harness.runtime.checkpoints.length
+      )
+        throw new Error(
+          "Unknown outcome recovery must inspect without replaying work",
+        );
+
       return metrics.finalizeScenario("invalid-arg-recovery", success, {
-        details: { recovered: true },
+        details: {
+          recovered: true,
+          usefulCauseRetained: true,
+          unknownInspectedWithoutReplay: true,
+        },
       });
     } catch (error) {
       return metrics.finalizeScenario("invalid-arg-recovery", false, {
