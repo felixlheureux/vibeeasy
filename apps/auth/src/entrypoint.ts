@@ -11,10 +11,9 @@ export default class AuthWorker extends WorkerEntrypoint<Env> {
       return await app.fetch(request, this.env, this.ctx);
     } catch (error) {
       try {
-        authDefectCapture(this.env, this.ctx)(
-          error instanceof Error ? error : new Error("Non-Error Auth failure"),
-          { error_code: "internal.unexpected" },
-        );
+        authDefectCapture(this.env, this.ctx)(error, {
+          error_code: "internal.unexpected",
+        });
       } catch {
         /* Preserve the original escaping failure. */
       }
@@ -29,10 +28,9 @@ export default class AuthWorker extends WorkerEntrypoint<Env> {
       }>(resource, token, this.env);
     } catch (error) {
       try {
-        if (error instanceof Error)
-          authDefectCapture(this.env, this.ctx)(error, {
-            error_code: "internal.unexpected",
-          });
+        authDefectCapture(this.env, this.ctx)(error, {
+          error_code: "internal.unexpected",
+        });
       } catch {
         /* Preserve RPC failure. */
       }

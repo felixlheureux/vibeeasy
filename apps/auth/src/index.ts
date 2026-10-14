@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { createAuth } from "./auth.js";
+import { authDiagnosticException } from "./diagnostics.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
   type AuthBindings,
@@ -31,7 +32,11 @@ export function createAuthApp() {
       const response = error.getResponse();
       return c.newResponse(response.body, response);
     }
-    console.error(error);
+    try {
+      console.error(authDiagnosticException(error));
+    } catch {
+      /* Preserve the HTTP failure if its independent console sink fails. */
+    }
     return c.text("Internal Server Error", 500);
   });
 

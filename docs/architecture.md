@@ -984,14 +984,20 @@ Server Sentry capture is a best-effort side effect at Platform's existing
 capture-once owner and Auth's unexpected Hono/RPC failure boundaries. Expected
 outcomes stay quiet. It does not wrap product requests or instrument bindings,
 providers, customer applications or consoles.
-The current Sentry implementation uses generic defect messages and an outbound
-allowlist for correlation and compiled stack coordinates. This loses useful
-causes and is a known limitation; the approved diagnostic-fidelity policy in
-[AGENTS.md](../AGENTS.md#17-errors-and-observability) requires meaningful redacted
-messages and cause chains. Do not copy the generic-message behavior into new code. Separate Auth/Platform
-projects receive release/environment identity and debug-ID-linked maps for
-the exact prepared Worker artifact. Diagnostic failure does not change product
-responses, authorization, retry or cancellation.
+Server events retain bounded, credential-redacted exception names/messages and
+linked cause/aggregate relationships, selected primitive operational evidence,
+first-party compiled frames/function/module and matching debug IDs. Request,
+user, payload, source-context and frame-variable collection stays disabled.
+The contracts-owned operator reporting policy is separate from public retry/HTTP
+classification: source/recovery blockers are errors; handled provider availability
+or uncertain effects are warnings; routine validation/access/not-found and customer
+command/compiler failures stay out of defect capture. Recognized customer startup
+syntax/module failures use existing restricted diagnostics. Separate Auth/Platform
+projects receive release/environment identity and maps for the exact prepared
+Worker artifact. Diagnostic failure does not change product responses,
+authorization, retry or cancellation. The supported SDK waitUntil/flush owner is
+retained; transport rejection produces bounded nonrecursive console metadata
+when that sink functions. SDK delivery never proves hosted ingestion.
 
 Private Platform capture now emits one versioned `exception.evidence` graph alongside
 its redacted native Error and derived legacy flat fields. Ordered cause edges,
@@ -1014,7 +1020,7 @@ failure returns no public ID even if the independent SDK attempt queues.
 same-type causes and aggregate relationships. Older flat/nested records remain
 readable with unknown/incomplete provenance; a truncated chain has only deepest
 retained causes, and aggregates do not have one arbitrary root. Hosted retention
-and Sentry's message policy remain separate acceptance under Tasks444/448.
+and Sentry symbolication remain separate acceptance under Task448.
 
 ## Infrastructure ownership
 

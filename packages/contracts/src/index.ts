@@ -48,6 +48,7 @@ export {
   errors,
   type NextAction,
   NextActionSchema,
+  operatorReporting,
   type ProblemDetails,
   ProblemDetailsSchema,
   ProjectQuotaExceededDetailsSchema,

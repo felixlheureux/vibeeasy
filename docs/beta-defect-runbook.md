@@ -3,8 +3,9 @@
 Sentry owns first-party defect grouping and notifications. Auth, Platform and the
 control-panel browser have separate projects; Cloudflare private diagnostics
 support server investigation. PostgreSQL and provider records remain business
-truth. Expected auth, validation and domain outcomes stay quiet at the existing
-capture owners. This runbook adds no collection or runtime configuration.
+truth. Routine auth denial, validation and not-found outcomes stay quiet at the
+existing capture owners. Source/recovery blockers and operational provider failures
+are reported independently of their public retry/HTTP classification. This runbook adds no collection or runtime configuration.
 
 ## Alert settings
 
@@ -68,10 +69,13 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    notification; an issue may contain events from several releases. Confirm the
    actual serving Worker/browser revision before reproducing.
 2. Inspect the symbolicated first-party stack and source location for that release.
-   The current legacy generic-message filtering is a known diagnostic limitation,
-   not sufficient error evidence; [441](../tasks/441-actionable-error-diagnostics-plan.md)
-   replaces it with meaningful redacted messages/causes. Until that change is
-   accepted, inspect the correlated private logs and report missing evidence honestly.
+   Auth/Platform server adapters now retain meaningful bounded redacted messages,
+   repeated-type causes and aggregate parent relationships. Selected provider
+   fields and phase/origin correlation supplement the exception; payloads, locals
+   and source context remain excluded. Browser message fidelity is separate Task446
+   work. Local SDK proof does not establish a deployed fix: Task448 must retrieve
+   matching hosted events and symbolication. Inspect correlated private logs when
+   evidence is missing; do not interpret a truncated graph as a complete root.
    If only compiled coordinates appear, inspect event processing errors, debug IDs and the exact
    project's uploaded artifact before assuming a code cause. Upload success alone
    does not prove symbolication. Keep upload/read credentials out of runtime and
@@ -105,7 +109,8 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    not prove searchable retention; SDK queuing does not prove Sentry ingestion.
    Independent sink failures emit `telemetry.delivery_failed` where possible,
    without replacing the operation error. Hosted retrieval of this new shape
-   remains Task448; server/browser Sentry message improvements remain queued.
+   remains Task448; server Sentry fidelity is implemented locally, while browser
+   fidelity remains Task446.
 4. Identify expected versus actual behavior and the last good/first failing
    boundary. If an expected product outcome reached Sentry, fix its existing
    capture/classification owner instead of hiding it with an alert ignore list.

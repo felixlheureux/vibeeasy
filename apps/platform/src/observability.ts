@@ -1,4 +1,4 @@
-import { newId } from "@vibeeasy/contracts";
+import { newId, operatorReporting } from "@vibeeasy/contracts";
 import { z } from "zod";
 import {
   diagnosticData,
@@ -518,8 +518,16 @@ export class Telemetry {
         deepest?.id !== 0
           ? deepest
           : undefined;
+      const reporting = operatorReporting(normalized.code);
+      // Recognized customer compiler/module failures have restricted startup
+      // diagnostics, not a platform-defect issue. Unknown native failures remain reportable.
+      const applicationFailure =
+        normalized.code === "workspace.unavailable" &&
+        /^(?:SyntaxError:|Error(?: \[ERR_MODULE_NOT_FOUND\])?: Cannot find (?:module|package))/i.test(
+          getDiagnosticContext(error)?.startup_failure_reason ?? "",
+        );
       const level =
-        normalized.definition.reporting === "reportable" ? "error" : "warn";
+        reporting === "defect" && !applicationFailure ? "error" : "warn";
       const payload = {
         level,
         event: "platform.error",
@@ -558,10 +566,13 @@ export class Telemetry {
         consoleFailed = true;
       }
       let defectFailed = false;
-      if (level === "error" && this.captureDefect) {
+      if (reporting !== "quiet" && !applicationFailure && this.captureDefect) {
         try {
           const result = this.captureDefect(exception, {
             ...payload,
+            diagnostic_incomplete: evidence.incomplete ? "true" : "false",
+            category:
+              reporting === "operational" ? "operational" : "infrastructure",
             ...(consoleFailed ? { diagnostic_console: "sink_failed" } : {}),
           });
           // Async rejection is contained as well; queuing is not delivery evidence.
@@ -624,6 +635,8 @@ export function requestTelemetry(
     { operation_id: operationId, attempt: 1 },
     sink,
     undefined,
-    platformDefectCapture(env, lifetime),
+    platformDefectCapture(env, lifetime, undefined, (fields) =>
+      sink.warn(fields),
+    ),
   );
 }

@@ -24,7 +24,7 @@ it("retains the injected debug ID and compiled stack coordinates through both re
 export async function observe() {
  const pending = [], envelopes = [];
  const capture = ${producer}({ SENTRY_${service.toUpperCase()}_DSN: 'https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/1', VIBEEASY_RELEASE: '${"a".repeat(40)}', VIBEEASY_ENVIRONMENT: 'test' }, { waitUntil(work) { pending.push(work); } }, () => ({ send: async envelope => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }));
- capture(new Error('private customer source/password'), { error_code: 'internal.unexpected' });
+ capture(new Error('Artifact storage refused password=artifact-password'), { error_code: 'internal.unexpected' });
  await Promise.all(pending);
  return envelopes;
 }
@@ -75,9 +75,13 @@ export async function observe() {
           source.endsWith(`apps/${service}/src/sentry.ts`),
         ),
       ).toBe(true);
-      expect(JSON.stringify(envelopes)).not.toContain(
-        "private customer source/password",
-      );
+      expect(JSON.stringify(envelopes)).toContain("Artifact storage refused");
+      expect(
+        event.exception.values[0].stacktrace.frames.some(
+          (frame: { function?: string }) => typeof frame.function === "string",
+        ),
+      ).toBe(true);
+      expect(JSON.stringify(envelopes)).not.toContain("artifact-password");
     }
   } finally {
     await rm(directory, { recursive: true, force: true });

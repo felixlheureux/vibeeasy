@@ -390,17 +390,21 @@ Do not force one generic long-running operation state machine across unrelated d
 ## 15. Project coordination and filesystem ownership
 
 Server Sentry adapters belong to Auth/Platform composition. Platform Telemetry
-retains shared duplicate identity through children/retries and forwards only
-reportable defects. Auth captures unexpected failures at its HTTP/RPC boundaries.
-The current SDK adapter receives a copied generic exception and a credential-free
-diagnostic invocation, never a product Request. Generic exception substitution is
-a known information-loss gap to remove under the [error-fidelity contract](../AGENTS.md#17-errors-and-observability),
-not a pattern for new code; meaningful redacted messages/causes must survive. AsyncLocalStorage isolates concurrent
-captures; client reuse and default/automatic instrumentation are disabled.
-Outbound events are reconstructed rather than relying on an SDK field denylist.
-Deploy tooling alone builds/injects/uploads maps and hands the exact artifact to
-Wrangler without rebundling. No general observability package or alternate
-product error owner is introduced.
+retains shared duplicate identity through children/retries. Contracts own operator
+reporting independently of public error classification; Telemetry applies it and
+keeps recognized customer compiler failures in their restricted startup sink.
+Auth captures original unexpected failures at its HTTP/RPC boundaries and redacts
+its native console copy. Each SDK adapter receives a bounded selected exception
+copy and a credential-free diagnostic invocation, never a product Request.
+LinkedErrors retains cause/aggregate IDs, parents and source relations; outbound
+allowlists preserve meaningful redacted types/messages and first-party frame and
+debug-ID coordinates while excluding arbitrary payloads/context/locals.
+AsyncLocalStorage isolates concurrent captures; client reuse and default/automatic
+instrumentation are disabled. Invocation waitUntil retains SDK flush work; the
+supported fetch/transport seam reports failures before SDK swallowing, through one
+independent nonrecursive console attempt. Deploy tooling alone builds/injects/uploads
+maps and hands the exact artifact to Wrangler without rebundling. No general
+observability package or alternate product error owner is introduced.
 
 Project mutation serialization uses `ProjectCoordinator` and Project identity. The private invocation context captures its exact token and cancellation signal. Native receivers admit effects durably at that coordinator before accessing compute; tracked continuations and durable checkpoint effects block replacement until settled. Revocation forbids new admission, while settlement can report already-committed work under the original token. Empty queues retain the monotonic epoch. Recovery destruction uses a separately persisted identity and cannot target a newer owner. Unresolved durable outcomes remain fenced for inspection, rather than being cleared by expiry or physical destruction.
 

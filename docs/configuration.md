@@ -99,8 +99,11 @@ Sentry collection is a code-owned privacy invariant, not operator tuning.
 Request/header/cookie/body/query/user/SQL/source/locals collection is disabled;
 default integrations, tracing, logs, metrics and client reports are disabled or
 dropped. Outbound events contain only safe operational correlation and compiled
-stack coordinates with generic defect messages. Native private logs retain their
-existing redacted exception detail. The adapter uses the SDK's bounded two-second
+stack coordinates, useful redacted messages/types, linked causes/aggregates and
+selected operational evidence. Exception traversal/text/UTF-8 and event frame
+bounds are private code-owned serializer safeguards, aligned with the private
+Platform projection; they add no deploy-time option. Native private logs retain
+their redacted exception detail. The adapter uses the SDK's bounded two-second
 flush in `waitUntil`; it introduces no product timeout or retry.
 
 `deploymentWorkflowConfig` in `@vibeeasy/config` owns the Platform Workflow

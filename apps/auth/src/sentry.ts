@@ -7,6 +7,8 @@ import {
 } from "@sentry/cloudflare";
 import { wrapRequestHandler } from "@sentry/cloudflare/request";
 
+import { authDiagnosticException, authDiagnosticText } from "./diagnostics.js";
+
 // AsyncLocalStorage isolates concurrent captures; no global request data/client cache.
 setAsyncLocalStorageAsyncContextStrategy();
 
@@ -27,34 +29,26 @@ const TAGS = new Set([
   "deployment_id",
   "provider",
   "provider_operation",
+  "provider_request_id",
+  "origin_error_id",
+  "phase",
+  "category",
 ]);
-const TYPES = new Set([
-  "Error",
-  "TypeError",
-  "RangeError",
-  "SyntaxError",
-  "ReferenceError",
-  "VibeEasyError",
-]);
-
-/** Messages can contain customer data without recognizable secret syntax. Keep them in native private diagnostics. */
-function defectException(error: Error, depth = 0): Error {
-  const cause =
-    depth < 7 && error.cause instanceof Error
-      ? defectException(error.cause, depth + 1)
-      : undefined;
-  const safe = new Error(
-    "Unexpected auth defect",
-    cause ? { cause } : undefined,
-  );
-  safe.name = TYPES.has(error.name) ? error.name : "Error";
-  if (error.stack)
-    safe.stack = `${safe.name}: ${safe.message}\n${error.stack.slice(0, 16_384).split("\n").slice(1, 61).join("\n")}`;
-  return safe;
-}
-
+// Local outbound serializer bounds, not product/runtime tuning.
+const MAX_EXCEPTIONS = 32;
 /** Reconstruct the outbound event, rather than trying to enumerate every SDK/request field to remove. */
 export function authDefectEvent(event: ErrorEvent): ErrorEvent {
+  let remaining = 40_960;
+  const text = (value: string | undefined, limit = 512) => {
+    if (value === undefined) return undefined;
+    const safe = authDiagnosticText(value, Math.min(limit, remaining));
+    remaining = Math.max(0, remaining - safe.bytes);
+    return safe.text;
+  };
+  const frameLimit = Math.max(
+    1,
+    Math.floor(60 / (event.exception?.values?.length || 1)),
+  );
   const tags: Record<string, string> = {};
   for (const [key, value] of Object.entries(event.tags ?? {}))
     if (
@@ -69,28 +63,44 @@ export function authDefectEvent(event: ErrorEvent): ErrorEvent {
     event_id: event.event_id,
     timestamp: event.timestamp,
     platform: "javascript",
-    level: "error",
+    level: event.level === "warning" ? "warning" : "error",
     release: event.release,
     environment: event.environment,
     tags,
     exception: {
-      values: event.exception?.values?.slice(0, 8).map((exception) => ({
-        type: TYPES.has(exception.type ?? "") ? exception.type : "Error",
-        value: "Unexpected auth defect",
-        stacktrace: {
-          frames: exception.stacktrace?.frames
-            ?.filter(
-              (frame) => frame.filename?.split("/").at(-1) === "entrypoint.js",
-            )
-            .slice(-60)
-            .map((frame) => ({
-              filename: "entrypoint.js",
-              lineno: frame.lineno,
-              colno: frame.colno,
-              in_app: true,
-            })),
-        },
-      })),
+      // The bounded input copy caps SDK traversal; retain the entire linked graph.
+      values: event.exception?.values
+        ?.slice(-MAX_EXCEPTIONS)
+        .map((exception) => ({
+          type: text(exception.type, 128),
+          value: text(exception.value),
+          mechanism: exception.mechanism
+            ? {
+                type: text(exception.mechanism.type, 128) ?? "generic",
+                handled: exception.mechanism.handled,
+                exception_id: exception.mechanism.exception_id,
+                parent_id: exception.mechanism.parent_id,
+                source: text(exception.mechanism.source, 128),
+                is_exception_group: exception.mechanism.is_exception_group,
+              }
+            : undefined,
+          stacktrace: {
+            frames: exception.stacktrace?.frames
+              ?.filter(
+                (frame) =>
+                  frame.filename?.split("/").at(-1) === "entrypoint.js",
+              )
+              .slice(-frameLimit)
+              .map((frame) => ({
+                filename: "entrypoint.js",
+                lineno: frame.lineno,
+                colno: frame.colno,
+                function: text(frame.function, 256),
+                module: text(frame.module, 256),
+                in_app: true,
+              })),
+          },
+        })),
     },
     debug_meta: {
       images: event.debug_meta?.images
@@ -100,6 +110,7 @@ export function authDefectEvent(event: ErrorEvent): ErrorEvent {
             image.code_file?.split("/").at(-1) === "entrypoint.js" &&
             /^[0-9a-f-]{36}$/.test(image.debug_id ?? ""),
         )
+        .slice(0, 1)
         .map((image) => ({
           type: "sourcemap",
           code_file: "entrypoint.js",
@@ -114,9 +125,32 @@ export function authDefectCapture(
   env: DefectEnvironment | undefined,
   lifetime?: Lifetime,
   transport?: CloudflareOptions["transport"],
+  deliveryFailure: (fields: Record<string, unknown>) => void = (fields) =>
+    console.warn(fields),
 ) {
-  return (exception: Error, fields: Record<string, unknown>) => {
+  return (exception: unknown, fields: Record<string, unknown>) => {
     if (!env?.SENTRY_AUTH_DSN || !lifetime) return;
+    const errorId =
+      typeof fields.error_id === "string" &&
+      /^[a-zA-Z0-9_.:-]{1,128}$/.test(fields.error_id)
+        ? fields.error_id
+        : crypto.randomUUID();
+    let reported = false;
+    const failed = () => {
+      if (reported) return;
+      reported = true;
+      try {
+        deliveryFailure({
+          event: "telemetry.delivery_failed",
+          service: "auth",
+          sink: "sentry",
+          status: "sink_failed",
+          error_id: errorId,
+        });
+      } catch {
+        /* Independent fallback cannot replace the product failure. */
+      }
+    };
     const pending: Promise<unknown>[] = [];
     const work = wrapRequestHandler(
       {
@@ -134,7 +168,10 @@ export function authDefectCapture(
           environment: env.VIBEEASY_ENVIRONMENT ?? "local",
           cacheClient: false,
           defaultIntegrations: false,
-          integrations: [linkedErrorsIntegration({ limit: 7 })],
+          integrations: [
+            linkedErrorsIntegration({ limit: MAX_EXCEPTIONS - 1 }),
+          ],
+          maxValueLength: 512,
           tracesSampleRate: undefined,
           beforeSendLog: () => null,
           beforeSendMetric: () => null,
@@ -154,21 +191,77 @@ export function authDefectCapture(
             graphQL: { document: false, variables: false },
           },
           beforeSend: authDefectEvent,
-          ...(transport ? { transport } : {}),
+          // Default Cloudflare transport defers fetch until flush and swallows
+          // rejection internally. Observe that seam without replacing its buffer.
+          transportOptions: {
+            fetch: async (...args) => {
+              try {
+                const response = await fetch(...args);
+                if (!response.ok) failed();
+                return response;
+              } catch (error) {
+                failed();
+                throw error;
+              }
+            },
+          },
+          ...(transport
+            ? {
+                transport: (options) => {
+                  const actual = transport(options);
+                  return {
+                    send: async (envelope) => {
+                      try {
+                        const result = await actual.send(envelope);
+                        if (
+                          result.statusCode !== undefined &&
+                          (result.statusCode < 200 || result.statusCode >= 300)
+                        )
+                          failed();
+                        return result;
+                      } catch (error) {
+                        failed();
+                        throw error;
+                      }
+                    },
+                    flush: async (timeout) => {
+                      try {
+                        const result = await actual.flush(timeout);
+                        if (!result) failed();
+                        return result;
+                      } catch (error) {
+                        failed();
+                        throw error;
+                      }
+                    },
+                  };
+                },
+              }
+            : {}),
         },
       },
       async () => {
-        const tags: Record<string, string> = { service: "auth" };
+        const tags: Record<string, string> = {
+          service: "auth",
+          error_id: errorId,
+        };
         for (const [key, value] of Object.entries(fields))
           if (TAGS.has(key) && typeof value === "string") tags[key] = value;
-        captureException(defectException(exception), { tags });
+        captureException(authDiagnosticException(exception), {
+          tags,
+          level: fields.category === "operational" ? "warning" : "error",
+        });
         return new Response(null, { status: 204 });
       },
     )
       .then(async () => {
         await Promise.all(pending);
       })
-      .catch(() => {});
-    lifetime.waitUntil(work);
+      .catch(failed);
+    try {
+      lifetime.waitUntil(work);
+    } catch {
+      failed();
+    }
   };
 }

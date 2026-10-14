@@ -456,6 +456,25 @@ export const errors = {
 
 export type ErrorCode = keyof typeof errors;
 
+/** Operator policy is independent of public HTTP/retry/expected classification. */
+export function operatorReporting(
+  code: ErrorCode,
+): "quiet" | "operational" | "defect" {
+  switch (code) {
+    case "workspace.source_continuity_unknown":
+    case "workspace.recovery_required":
+      return "defect";
+    case "execution.outcome_unknown":
+    case "preview.unavailable":
+    case "deployment.execution_unavailable":
+    case "deployment.outcome_unknown":
+    case "provider.rate_limited":
+      return "operational";
+    default:
+      return errors[code].reporting === "reportable" ? "defect" : "quiet";
+  }
+}
+
 export const ErrorCodeSchema = z.enum(
   Object.keys(errors) as [ErrorCode, ...ErrorCode[]],
 );

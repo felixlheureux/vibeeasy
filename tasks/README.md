@@ -2,15 +2,14 @@
 
 This is the authoritative execution order. Take **one executable task at a time**; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup.
 
-**Next: [444](444-actionable-server-sentry-events.md).** [442](442-preserve-private-error-evidence.md) and [443](443-native-error-propagation.md) are complete locally; hosted diagnostic proof belongs to 448.
+**Next: [445](445-actionable-rest-mcp-errors.md).** [442](442-preserve-private-error-evidence.md), [443](443-native-error-propagation.md) and [444](444-actionable-server-sentry-events.md) are complete locally; hosted diagnostic proof belongs to 448.
 
-**Order:** 444–448 → **324–337** → resume 434 → **339–345** → 418–421. The 2026-10-13 human directions place local/deterministic performance immediately after 448 and cloud E2E performance immediately after 434. Older task-history pointers do not override this index.
+**Order:** 445–448 → **324–337** → resume 434 → **339–345** → 418–421. The 2026-10-13 human directions place local/deterministic performance immediately after 448 and cloud E2E performance immediately after 434. Older task-history pointers do not override this index.
 
 ## 1. Actionable errors and diagnostics — in progress
 
 Parent [441](441-actionable-error-diagnostics-plan.md) owns the detailed implementation/case/evidence contract. Keep original causes, targeted redaction, independent sinks and truthful unknown outcomes. Actual hosted evidence remains required by 448.
 
-- [ ] [444](444-actionable-server-sentry-events.md) — Keep useful Auth/Platform Sentry messages, causes and source frames.
 - [ ] [445](445-actionable-rest-mcp-errors.md) — Return actionable canonical REST/MCP errors with correct recovery semantics.
 - [ ] [446](446-actionable-dashboard-exceptions.md) — Preserve dashboard exception messages, causes and artifact identity.
 - [ ] [447](447-background-failure-cause-preservation.md) — Keep Workflow/maintenance primary and cleanup causes through terminal mapping.

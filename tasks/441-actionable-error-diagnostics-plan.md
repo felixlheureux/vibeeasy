@@ -1,6 +1,6 @@
 # Task 441 — Preserve Actionable Errors from Runtime to Operator and Agent
 
-**Status:** In progress — 2026-10-13;442–443 complete locally,444 next. **Priority:** P0 developer usability. **Parent plan, not executable.**
+**Status:** In progress — 2026-10-13;442–444 complete locally,445 next. **Priority:** P0 developer usability. **Parent plan, not executable.**
 **Children:** [442 private evidence](442-preserve-private-error-evidence.md) → [443 native propagation](443-native-error-propagation.md) → [444 server Sentry](444-actionable-server-sentry-events.md) → [445 tool errors](445-actionable-rest-mcp-errors.md) → [446 dashboard diagnostics](446-actionable-dashboard-exceptions.md) → [447 background failures](447-background-failure-cause-preservation.md) → [448 hosted acceptance](448-error-diagnostics-hosted-acceptance.md).
 **Planning baseline:** main 029961eabe0d1b06245d105ce4f521c6077ef356. 429–433 and 436–440 are complete locally; 434 is queued for integrated development acceptance. Preserve their evidence and any already-admitted work. This human-requested correction is next before starting another queued workstream; after 448 execute local/deterministic performance 324–337, then resume 434, execute cloud performance 339–345 immediately afterward, and continue with 418–421. The 2026-10-13 queue change preserves this diagnostic scope and all admitted work.
 
@@ -14,13 +14,13 @@ Keep original errors through internal layers. Add semantic wrapping only where a
 
 | Owner | Confirmed information loss / limitation |
 | --- | --- |
-| apps/platform/src/sentry.ts and apps/auth/src/sentry.ts | Both the exception copy and beforeSend replace every message with a generic defect label. Type allowlists and frame reconstruction also remove useful identities/context. |
+| apps/platform/src/sentry.ts and apps/auth/src/sentry.ts | Fixed locally in444: meaningful bounded redacted names/messages, linked cause/aggregate mechanisms, operational correlation and exact debug-ID frames; real SDK40/40 + Auth11/11 + artifacts3/3 and fresh gate32/32 passed. Hosted ingestion/grouping/symbolication remains448. |
 | control-panel/src/lib/errors/sentry.ts | Replaces the message, retains only one exception and loses the cause chain. |
 | platform/src/observability.ts | Fixed locally in442: bounded versioned graph preserves deep/aggregate/provider evidence and native copies; independent console/defect attempts and nonrecursive fallback preserve product errors. Focused42/42 and fresh gate32/32 passed. Hosted retention remains448. |
 | scripts/diagnose/{model,render}.ts | Fixed locally in442: actual emitted graph survives JSON/text with same-type cause and aggregate relationships; old flat/nested records stay useful with incomplete provenance. Diagnose/adapter44/44 passed; hosted query proof remains448. |
 | sandbox/native-process.ts | Fixed locally in443: bounded concrete native reason/exit/phase retained; image supervisor no longer discards unknown infrastructure messages; actual workerd RPC source stack/caller reference and settlement causes proven. Hosted retention remains448. |
 | sandbox/processes.ts | Fixed locally in443: bounded redacted restricted startup tails, recognized failure summary and truthful delivery reference; log-read/cleanup causes survive and failed observation propagates. Focused131/131, PostgreSQL22/22, native proof and fresh gate32/32 passed. Hosted retention remains448. |
-| error catalog/capture policy | Source-continuity and recovery-required errors are expected, so their causes go to WARN logs but not Sentry. A safety fence requiring operator repair should not disappear because its HTTP/domain classification is expected. |
+| error catalog/capture policy | Fixed locally in444: contracts-owned operator reporting captures source/recovery blockers as errors independently of public expected/inspect_first semantics; handled provider failures are operational warnings, ordinary validation/access/not-found and customer command/compiler outcomes stay quiet. Hosted proof remains448. |
 | publicError/mcpToolError | Current responses give generic catalog prose and omit underlying explanation. The observed host INVALID_ARGUMENT wrapper is not emitted by mcpToolError in this source; verify host transformation separately. |
 | deployments/{workflow,workflow-runner}.ts | Both admission and phase callbacks catch the original failure and throw fixed NonRetryableError labels without retaining it; awaited database cleanup can also mask the primary failure. |
 | development deployment generator | Already enables Platform invocation logs, logs/traces and sampling 1. Source configuration is not proof of currently deployed settings or retention/query success. |
