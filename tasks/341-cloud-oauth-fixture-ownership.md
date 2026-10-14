@@ -1,5 +1,7 @@
 # Task 341 — Cloud OAuth Fixture and Early Identity Ownership
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Status:** Queued
 **Priority:** P0
 **Parent:** [338](338-cloud-e2e-performance-plan.md)
@@ -53,7 +55,7 @@ const oauth = await CloudOAuthFlow.create(
 );
 ```
 
-Retain all subsequent real OAuth and MCP calls. Do not replace them with `CloudMcpClient.connect` and a cached token. Later `identity()` can provide the same email but cannot be the first ownership registration. Do not share a human account/Project across the three fresh worlds in cold-ensure. Multiple fresh identities inside private-preview/browser/download tests keep their own owner and PostgreSQL cleanup; never overwrite one world's sole userEmail field with another identity to force reuse.
+Retain all subsequent real OAuth and MCP calls. Do not replace them with `CloudMcpClient.connect` and a cached token. Later `identity()` can provide the same email but cannot be the first ownership registration. Do not share a human account/Project across the three fresh worlds in cold-ensure. Multiple fresh identities inside retained native-browser/Live/download tests after 512's assertion mapping keep their own owner and PostgreSQL cleanup; never overwrite one world's sole userEmail field with another identity to force reuse.
 
 Distinguish a separate PostgresFixture instance from a database server/container: avoid claiming a container-start reduction without measuring it. This task reduces redundant fixture/client lifecycle and the verified early-identity gap; no promise of a particular runtime saving.
 
@@ -122,3 +124,4 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+

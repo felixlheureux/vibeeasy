@@ -1,9 +1,11 @@
 # Task 344 — Truthful Focused Cloud Selection and Complete-Suite Preservation
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Status:** Queued
 **Priority:** P0
 **Parent:** [338](338-cloud-e2e-performance-plan.md)
-**Depends on:** [339](339-cloud-e2e-baseline-and-proof-inventory.md); refresh current helper changes from 340–343.
+**Depends on:** [339](339-cloud-e2e-baseline-and-proof-inventory.md); refresh current helper changes from 341–343.
 **Successor:** [345](345-cloud-e2e-performance-and-coverage-acceptance.md).
 
 ## Task-size gate / goal
@@ -47,13 +49,13 @@ corepack pnpm test:cloud
 
 # Focused iteration: full body of each selected file, not complete cloud acceptance.
 corepack pnpm test:cloud tests/cloud/golden.cloud.test.ts
-corepack pnpm test:cloud tests/cloud/preview-hmr.cloud.test.ts
+corepack pnpm test:cloud tests/cloud/container-verification.cloud.test.ts
 corepack pnpm test:cloud tests/cloud/workspace-readiness.cloud.test.ts
 corepack pnpm test:cloud tests/cloud/workspace-cold-ensure.cloud.test.ts
 corepack pnpm test:cloud:production-release
 ```
 
-Verify the actual existing release alias before recommending it. Title selection examples must quote exact supported regex/argument syntax and state that other tests are omitted. Selecting cold-ensure still creates three fresh Projects and executes nine physical resets; a filter must not control its inner loops. The golden journey is not a replacement for D1 recovery, layered readiness, explicit human-start/active-only iframe preview, native container verification or Live release continuity. Full-size preview and Browser Run are retired; keep their supported replacements and absence proofs.
+Verify the actual existing release alias before recommending it. Title selection examples must quote exact supported regex/argument syntax and state that other tests are omitted. Selecting cold-ensure still creates three fresh Projects and executes nine physical resets; a filter must not control its inner loops. The golden journey is not a replacement for D1 recovery, truthful workspace/local-process readiness, native container verification or Live release continuity. Hosted preview and Browser Run are retired; keep native/Live owners and absence proofs, never a compatibility helper.
 
 The review at `6a4284c` finds 26 cloud files. Do not hardcode either 15 or 26 as the coverage test. The full command must include future matching files as well; verify required baseline paths and that a synthetic newly matching file is selected in a small fixture, without contacting cloud. A no-filter discovery operation is inventory evidence, not a hosted pass.
 
@@ -132,3 +134,4 @@ Docs impact:
 Deviations from task:
 Follow-ups intentionally not done:
 ```
+

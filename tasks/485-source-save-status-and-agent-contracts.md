@@ -77,7 +77,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, complete hosted-preview removal under 505, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -89,7 +89,7 @@ Unrelated product features, unrelated task acceptance, another agent's in-flight
 
 ### Milestone 2 — Wire producers and transports
 
-**Deliverable and implementation:** Produce the same parsed result through REST/MCP and dashboard reads. Ensure passive status does not start compute or a preview. Preserve the actual semantic failure code and original cause in internal diagnostics; update tools/list and output schema tests without duplicate full JSON text.
+**Deliverable and implementation:** Produce the same parsed result through REST/MCP and dashboard reads. Ensure passive status does not start compute or an application. Preserve the actual semantic failure code and original cause in internal diagnostics; update tools/list and output schema tests without duplicate full JSON text.
 
 **Touch points:** use the corresponding owners in Expected to change; record actual functions/exports in the completion evidence. **Validate before continuing:** exercise the actual changed effect/read path plus one race or unknown outcome from the failure table; do not use mock-only results as provider proof.
 
@@ -148,3 +148,4 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
+

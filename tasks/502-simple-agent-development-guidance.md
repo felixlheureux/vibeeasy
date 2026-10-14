@@ -45,6 +45,7 @@ Paths are starting owners, not permission to overwrite newer correct code. New f
 - Replace the unimplemented guidance receipt/context gate with concise guidance only. The 493 planning cutover removes obsolete dedicated 417–421 task proposals and repairs links. Verify no receipt/enforcement implementation or dormant verifier appeared concurrently; remove it if present. Their useful requirements-first/resume/support instructions move here.
 - Teach existing-project selection, source inspection, exact edits, normal cold source preparation, optional ensure/dev startup, execution ID inspection/cancellation, autosave coverage and checkpoint-to-release status.
 - Teach use of the image-owned Playwright installation and matched browser path. Do not install another Playwright/browser copy for ordinary checks; explain opt-in checks without requiring browser success for saving.
+- Keep 512's preview-free handoff: humans review only a confirmed current Live release; no dashboard iframe, Start preview instruction or external dev URL. Optional local verification does not publish. Update it for 485/499 without reviving removed fields.
 - Broken tests/browser/dev server do not imply source rollback or save failure. Agents report what was implemented, which checks ran, source durability and confirmed release separately.
 - Do not require a valid guide token, transcript, user-confirmed Boolean, guide-fetch retry or extra user confirmation before already authorized operations. Preserve auth, Project ownership, scopes, entitlements and destructive-action policy.
 - Refresh tool discovery/versioned client examples so stale browser.open is not taught. Keep ChatGPT/Claude official support; no hosted compatibility claim without actual evidence.
@@ -57,7 +58,7 @@ Choose narrow helper names, exact local file extraction and test placement after
 
 **Expected to change:** the starting owners above and their directly coupled tests. Public API tasks must enumerate the actual canonical registry/REST renderer consumers rather than add transport-local logic.
 **May change:** adjacent exports, generated types/catalog bytes and docs required for this outcome only.
-**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand Chromium and the current human active-only preview contract.
+**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand local app/Chromium execution and 505's completed hosted-preview removal; never recreate preview routes, metadata, flags or aliases.
 
 ## External research questions
 
@@ -138,3 +139,4 @@ Change active documentation in the same implementation diff as the owning behavi
 
 Stop at correct concise guidance and retirement of the unimplemented gate. Do not introduce a prompt-policy service, new skills framework or mandatory browser verification.
 All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
+

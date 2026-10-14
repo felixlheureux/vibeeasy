@@ -7,7 +7,7 @@
 
 The user accepted the code review and requested detailed implementation tasks. Make file creation/editing, execution, saving and recovery reliable on Cloudflare. Ordinary command failure, timeout, invalid input or development-server failure must not require an operator to edit Durable Object storage or delete the Project.
 
-This is a targeted replacement of workspace control and recovery, coupled to [471](471-background-source-autosave-plan.md). It is not authorization to remove dashboard preview, Chromium, code intelligence, production health checks, authentication or Project isolation. Keep preview active-workspace-only and explicitly human-started. Keep Chromium and semantic tooling on demand; their failures cannot disable ordinary file operations or saving. Humans can use the deployed application for review; optional browser checks are never fabricated as passed.
+This is a targeted replacement of workspace control and recovery, coupled to [471](471-background-source-autosave-plan.md). [505](505-hosted-preview-removal-plan.md) now removes hosted dashboard preview completely through 506–513 after in-flight 452. This runtime redesign consumes that preview-free baseline; do not recreate preview APIs, ingress, schemas or compatibility paths. Keep Chromium, code intelligence, production health checks, authentication and Project isolation. Keep Chromium and semantic tooling on demand; their failures cannot disable ordinary file operations or saving. Humans can use the deployed application for review; optional browser checks are never fabricated as passed.
 
 No legacy readers, duplicated coordinators, compatibility aliases, dormant feature flags, state importers or archived obsolete feature instructions. Existing VibeEasy development data/resources may be wiped and recreated under 492/489, including development-environment Live apps. Separate production and unrelated accounts remain excluded. A reset performed during rollout is not the product's recovery mechanism.
 
@@ -54,7 +54,7 @@ Keep workspace.exec as the start/short-wait entry point. 499 owns canonical exec
 
 One active foreground mutation per Project is sufficient initially. A start response lost after native launch does not permit another launch. Read-only status/wait does not restart commands, wake cold compute or extend user activity forever. Cancellation targets one known command and observes its result; transport cancellation is not rollback.
 
-Basic file work does not require a preview, browser, semantic server or a receipt claiming that an agent read instructions. 502 replaces the queued 417–421 receipt-enforcement design with concise maintained guidance and focused contract evidence. It retains requirements clarification, exact Project selection, resumed-conversation inspection, no blind replay and truthful reporting.
+Hosted preview is absent. Basic file work does not require a local browser or semantic server or a receipt claiming that an agent read instructions. 502 replaces the queued 417–421 receipt-enforcement design with concise maintained guidance and focused contract evidence. It retains requirements clarification, exact Project selection, resumed-conversation inspection, no blind replay and truthful reporting.
 
 ## Source durability and recovery integration
 
@@ -108,3 +108,4 @@ Pinned audit baseline: @cloudflare/sandbox 1.0.0, Node 24.21.0 image, Wrangler 4
 Implementation is complete only when the final candidate permits continued source work and saves after ordinary execution failures, removes obsolete authority/resources/docs and passes 490/504. No task may close by adding a repair runbook that still requires manual DO ledger edits.
 
 This planning commit changes tasks/indexes only. Active architecture docs remain current implementation truth until each implementation owner changes code and its contract together. 496 must update AGENTS.md §7 and relevant recovery rules explicitly; do not silently bypass the old invariant.
+

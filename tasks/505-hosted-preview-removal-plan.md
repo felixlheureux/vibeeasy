@@ -1,0 +1,86 @@
+# Task 505 — Completely remove hosted Project preview
+
+**Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan, not executable.**
+**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Task 452 is currently in progress and remains untouched.**
+**Queue:** Finish 452 → 506–513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
+
+## Product decision and precise boundary
+
+Remove the human dashboard development preview, external development URLs, human preview startup/navigation APIs, signed navigation capabilities/cookies, public HTTP/WebSocket/HMR proxy, embedding/message protocol, dedicated preview Worker, preview-only configuration and provider resources. Remove implementation, tests exclusive to that feature and obsolete instructions; hiding the UI, disabling a flag or leaving dormant infrastructure is not completion.
+
+Keep the Project workspace, file/exec/process/log/source-download functions, optional local app startup, image-owned Playwright/Chromium and image reading, local App authentication, source/checkpoint/deployment semantics, production health checks and Live serving. Framework-owned local HMR remains useful; platform-hosted preview HMR does not. Semantic tooling remains optional. Do not remove all things containing the words Working, browser, preview or fetch by lexical replacement.
+
+Humans review the confirmed deployed Live application. Until 483/485 implement the future source-save model, keep the actual current checkpoint/save/release meanings. Later autosave persists source without publishing. A dashboard visit, status refresh, local check or save-status read never implicitly deploys. Human feedback now requires release and concerns already-published behavior; no staging/review service is added in this work.
+
+This decision supersedes preview-preservation requirements in 493/471 and the remaining 428/434/435 scope. It does not rewrite completed proof as never having happened or waive retained native image/auth/source obligations. The planning commit changes task contracts and indexes only. Active architecture and AGENTS.md still describe deployed/current code until the responsible implementation child changes code and docs together.
+
+## Current-source audit
+
+Baseline main 345cd1388c225e0b14052db4aa60553f2282ebbc, after 451. Read current main before implementation and preserve 452/concurrent work. No runtime test, rollout or provider deletion was performed during authoring.
+
+| Existing owner | Removal consequence | Child |
+| --- | --- | --- |
+| Dashboard PreviewOpen/WorkingApp, private transient capability and frame messages | Keep workspace/setup/source summary and confirmed Live; delete viewer state and controls | 506 |
+| CloudflareWorkspaceRuntime.workingAuth builds HTTPS origin through buildPreviewHost; App auth-origin admits preview proxy shape | Fixed local origin must work before preview coordinates disappear | 507 |
+| IDE previewStart/previewUrl; workspace preview/preview_start fields; BFF worker matching preview routes | Delete operations/fields and external status probes, not optional compatibility output | 508 |
+| Platform host dispatch, preview-app/proxy, native preview websockets/lifetime | Remove public ingress and native preview transport, preserve private/local callers | 509 |
+| App/Basic/Game working-app-bridge plus immutable JSON; registry contains app-v1-retained | Remove authoring and bundled integration; exact source identity/caller disposition required | 510 |
+| apps/preview and deploy-platform; CONFIG_CONTRACT preview variables/secret | Remove deployment unit and actual projections, not only package source | 511 |
+| enable_preview_routing gates Auth/API/dashboard Custom Domains and application_namespaces TLS | Separate retained ownership before deleting flag; preserve stable domain identities | 511/513 |
+| application_namespaces certificate covers apex, preview wildcard and Live wildcard | Verify new retained-domain pack Active before deleting old shared pack; no Live TLS outage | 511/513 |
+| Cloud PreviewBrowser/DashboardPreview helpers mix preview with source/auth/recovery evidence | Delete exclusive tests, migrate retained assertions to native/Live owners | 512 |
+| Worker/DNS/routes/secret and old template consumers exist outside Git | Exact development inventory/retirement and matched retained behavior proof | 513 |
+
+## Ordered executable children
+
+| Task | One outcome | Predecessor |
+| --- | --- | --- |
+| [506](506-dashboard-preview-removal.md) | Remove the dashboard preview and use Live for human review | 452 |
+| [507](507-local-app-auth-without-preview.md) | Run authenticated local apps without a hosted preview origin | 506 |
+| [508](508-preview-api-and-status-removal.md) | Remove preview APIs and public readiness contracts | 507 |
+| [509](509-preview-ingress-and-native-transport-removal.md) | Remove hosted preview ingress and native proxy transport | 508 |
+| [510](510-preview-free-template-artifacts.md) | Publish template artifacts without dashboard preview integration | 509 |
+| [511](511-preview-configuration-and-infrastructure-removal.md) | Remove preview deployment and infrastructure declarations | 510 |
+| [512](512-preview-test-and-guidance-retirement.md) | Retire preview fixtures and reconcile the supported workflow | 511 |
+| [513](513-preview-removal-development-acceptance.md) | Retire deployed preview resources and accept the retained product | 512 |
+
+The sequence follows the template's sizing rules: UI, local auth, public contract, native ingress, template publication, config/infrastructure, retained verification/guidance and integrated rollout are separate outcomes. Each child has at most three milestones. If its actual caller set becomes another independently reviewable outcome, split before coding; do not add a generic migration framework. No independent deployment of these intermediate commits.
+
+## Source and template identity
+
+No backward compatibility is required for removed preview APIs, metadata, hostnames or platform template readers. Old clients reload against the new supported surface; missing endpoints remain normal absent routes.
+
+This is not permission to delete user files, Projects, saved revisions or production data. Existing customer source/saved snapshots may contain generated bridge text; those exact user-owned bytes are not an active platform compatibility implementation and must not be rewritten or purged. Retire platform-owned bundled preview artifacts only after exact consumer inventory. Preserve selected template bytes through the existing durable-source path for Projects that still require them; missing/corrupt source remains a real error, not a new-template fallback. Do not mutate a content hash, silently reassign a bootstrap reference, create a compatibility registry or rely on a future automatic reset. 492/489's earlier development reset authority stays with those tasks.
+
+One-time owned resource/catalog cutover actions are allowed only within the defined preservation and development scope. No persistent importer, dual reader, alias or feature flag remains. An inability to preserve source or prove resource ownership blocks the affected destructive action; it is not solved by an empty success or a legacy implementation.
+
+## Assertion preservation and final residue ledger
+
+Before deletion, record old owner/assertion → retained owner or removed feature → evidence. Keep ordinary source/DB recovery, real App auth/CSRF, Project isolation, native command/image lifecycle, deployment activation and previous Live release continuity. Preview-only host/cookie/iframe/HMR behavior is removed; endpoint/ingress absence replaces the relevant reachability proof. Do not retain whole feature suites solely to keep counts constant, and do not delete a mixed suite's unrelated assertions.
+
+Each child records owned source/config/docs/test deletions. 513 audits final repository plus deployed resources: no preview app/package; route/service/schema/field/issuer/verifier; public native proxy/socket/quota; frame/message bridge; bundled artifact fallback; environment/secret/deploy/test runner hook; obsolete active feature instructions; Worker/direct workers.dev ingress/DNS/route/binding; or obsolete preview certificate SAN. No disabled object, state-only removal, alias, deprecated parser or compatibility test counts as cleanup.
+
+Do not remove generic credential redaction, account session handling, generated-App auth root, framework HMR, local verification image capabilities, semantic transport, source backups, production Dispatch/KV or shared TLS merely because previews used them. A remaining match is classified by actual ownership, not ignored en masse.
+
+## Existing task reconciliation
+
+- 452 remains in flight, unedited. 453 follows 513 and now owns workspace/local process observation diagnostics only; 449/470 drop removed preview failures while retaining no-wake/source/auth evidence.
+- 493 and 494–504 consume a preview-free baseline. 497/498 retain local source/process truth, no preview eligibility; 502 maintains the new guide after execution/autosave changes.
+- 471 and 472–492 retain local writers/dev processes; 486 extends the retained Working/source summary, never recreates the iframe.
+- 428/434 retain native tooling, real local App auth, image delivery/host evidence and exact old cleanup. Human-preview acceptance is superseded, never marked passed. 435's implementation history is not reopened; its obsolete feature instructions are removed with 512 after implementation.
+- 323/324/337 and 338/339–345 baseline the actual retained product. 340's PreviewBrowser-only optimization is canceled; its file contains only a cancellation record, with no executable preservation instructions. No optimization of a deleted helper. 342 may only reuse browsers among real surviving test-runner consumers; container Chromium is separate and no sharing code is added if no useful surviving candidate remains.
+- 35/CLOSED_BETA and future installer/onboarding instructions must be reconciled to the implemented model by 512; do not reopen completed historical checks.
+
+## Official research checked 2026-10-14
+
+| Source | Planning consequence |
+| --- | --- |
+| [Cloudflare ACM certificate rotation](https://developers.cloudflare.com/ssl/reference/certificate-rotation/) | Hostname changes use a new pack; wait for Active before deleting the old one. Shared Live coverage must survive preview removal. |
+| [OpenTofu lifecycle](https://opentofu.org/docs/language/meta-arguments/lifecycle/) | Creation/deletion ordering is not certificate readiness. Inspect pinned provider plan and real coverage; do not drop state instead of retiring resources. |
+| [Better Auth options](https://www.better-auth.com/docs/reference/options) and [security](https://www.better-auth.com/docs/reference/security) | Use explicit local development origin and preserve CSRF/trusted-origin enforcement; never add localhost trust to production. |
+
+These are documented constraints, not proof of deployed versions or successful retirement. Implementers verify installed pins/types and record consequences under each task; no dependency upgrades are prescribed.
+
+## Acceptance and stop
+
+513 closes this parent only after a coherent development rollout, exact provider retirement receipts, preserved source and actual retained source/local-auth/native-image/Live behavior. Required unavailable/failed checks stay explicit; 434's named-host deferral remains separate. No new preview/staging system, runtime coordination rewrite, autosave implementation, performance campaign or production environment mutation belongs here. Then resume 453 and the existing queue.

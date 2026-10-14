@@ -53,7 +53,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 - Persist pending intent before possible mutation, then notify observed completion/change. Failure to schedule after a completed mutation must not falsely report 'write never happened' or invite replay.
 - Cover whole-file write, exact edit, shell writes/deletes/renames/generation, package lock changes, uploads and source-producing background/semantic processes. Periodic reconciliation covers writes not visible to the tool hook. Include initial template hydration, imports, restores followed by user changes, failed package installs and source-generating install hooks. A newly bootstrapped Project must acquire its first complete saved revision without requiring a manual checkpoint; restoring an already saved revision is not a new edit by itself.
-- A successful edit means local edit applied; saved status separately reports remote coverage. Upload never blocks edit/exec response and autosave never stops preview or creates a release.
+- A successful edit means local edit applied; saved status separately reports remote coverage. Upload never blocks edit/exec response and autosave never stops local application processes or creates a release.
 - A long foreground exec cannot prevent saving previously completed edits. Use 473's narrow read/capture lane while source mutation admission stays with exec; no admission stealing or broad process freeze.
 - An exec timeout, nonzero exit or unknown outcome may have changed files. Schedule/retain observation and save useful bytes when possible without rerunning the command or interpreting process absence as non-execution.
 
@@ -77,7 +77,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, complete hosted-preview removal under 505, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -105,7 +105,7 @@ Unrelated product features, unrelated task acceptance, another agent's in-flight
 | --- | --- |
 | Tool write succeeds but post-hook fails | Report local mutation outcome accurately, preserve earlier pending intent and a separate autosave error; never retry the write blindly. |
 | Command fails after modifying source | Changes remain candidates for autosave; failure is not a rollback. |
-| Status/read/preview request with no source change | No needless blob upload/new revision; internal activity does not extend user-idle forever. |
+| Status/read/local application activity with no source change | No needless blob upload/new revision; internal activity does not extend user-idle forever. |
 | Constant source writer races capture | Save only valid captures, keep pending/busy status; no false atomic multi-file claim or starvation hidden as saved. |
 
 Preserve original cause, phase and request/operation correlation; cleanup or telemetry failure must not replace the primary failure. Latest completed source stays usable unless its own integrity verification fails. An observation error is not absence, rollback or proof of non-execution.
@@ -140,10 +140,11 @@ Run focused proof during implementation, then affected typechecks/architecture/d
 
 ## Stop condition / non-goals
 
-All current source-writing paths are accounted for with long-command/nonblocking proof; do not redesign preview or arbitrary command execution.
+All current source-writing paths are accounted for with long-command/nonblocking proof; do not restore hosted preview or redesign arbitrary command execution.
 
 Do not start a broad experimental benchmark, migrate old data, reset non-VibeEasy or production resources, deploy production or expand to another child. A required missing prerequisite becomes a concrete follow-up in the queue, not a silent waiver.
 
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
+

@@ -28,7 +28,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - apps/platform/sandbox-native/process-identity.mjs
 - packages/contracts/src/workspace.ts
 
-**Known-good pattern:** Reuse non-waking inspectCompute and current preview_start distinction; preserve 453's diagnostic fixes and shared contract consumers.
+**Known-good pattern:** Reuse non-waking inspectCompute and retained source/local-process observations after 505; preserve 453's diagnostics and shared contract consumers. preview_start no longer exists.
 Paths are starting owners, not permission to overwrite newer correct code. New files/test selectors mentioned below are proposed owners to create only if needed. Locate actual exports/callers first.
 
 ## Engineering-quality preflight
@@ -45,7 +45,7 @@ Paths are starting owners, not permission to overwrite newer correct code. New f
 - Fetch bounded existing log tails and last execution evidence even when a role identity check fails. Do not launch a role or signal an unverified PID just to read logs.
 - Preserve the exact process-identity failure category and originating read/parse cause without exposing full argv/environment secrets. Distinguish an exited process, changed birth identity and unreadable evidence.
 - An optional dev/semantic error cannot set the source-write recovery fence. A genuine source-integrity error remains separately actionable.
-- Update actual dashboard consumers of the changed shared status shape with existing query keys and unknown states; retain the current visual design and preview eligibility rules.
+- Update actual dashboard consumers of the changed shared status shape with existing query keys and unknown states; retain the current visual design and 506's preview-free workspace summary.
 
 ## Implementation decisions still open
 
@@ -55,7 +55,7 @@ Choose narrow helper names, exact local file extraction and test placement after
 
 **Expected to change:** the starting owners above and their directly coupled tests. Public API tasks must enumerate the actual canonical registry/REST renderer consumers rather than add transport-local logic.
 **May change:** adjacent exports, generated types/catalog bytes and docs required for this outcome only.
-**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand Chromium and the current human active-only preview contract.
+**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand local app/Chromium execution and 505's completed hosted-preview removal; never recreate preview routes, metadata, flags or aliases.
 
 ## External research questions
 
@@ -83,7 +83,7 @@ Use lease-settlement.runtime.test.ts for its semantic-restart fixture; the fixtu
 
 ### Milestone 3 — Prove optional failure isolation
 
-**Deliverable / implementation:** Exercise dead/malformed dev and semantic roles, native observation failure and cold compute. Prove file repair remains usable and no false preview-start eligibility is emitted.
+**Deliverable / implementation:** Exercise dead/malformed dev and semantic roles, native observation failure and cold compute. Prove file repair remains usable and no removed preview field or capability is emitted.
 
 **Touch points:** the corresponding starting owners above; record the actual exports in completion evidence. **Validate before continuing:** run the focused owner test and relevant rejection/race case from the table below. Fix a red boundary before adding the next milestone; do not accumulate speculative changes.
 
@@ -93,7 +93,7 @@ Use lease-settlement.runtime.test.ts for its semantic-restart fixture; the fixtu
 | --- | --- |
 | Role identity parse or /proc read fails | Unknown role state plus useful cause/log evidence; source work remains available. |
 | Native status transport fails | Unknown observation; never trigger hydration/reset. |
-| No role exists in active source workspace | Stopped optional role, active source; human may start preview only through existing eligibility. |
+| No role exists in active source workspace | Stopped optional role, active source; explicit agent-local startup remains optional. |
 | Logs truncated or unavailable | Explicit bound/failure; do not return an unexplained empty string as success. |
 
 ## Tests and verification ladder
@@ -135,5 +135,6 @@ Change active documentation in the same implementation diff as the owning behavi
 
 ## Stop condition / non-goals
 
-Stop at truthful observations and optional-role isolation. Do not rebuild preview transport, add a monitoring service or remove Chromium.
+Stop at truthful observations and optional-role isolation. Do not recreate preview transport, add a monitoring service or remove Chromium.
 All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
+

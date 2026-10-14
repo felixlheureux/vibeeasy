@@ -58,7 +58,7 @@ Choose narrow helper names, exact local file extraction and test placement after
 
 **Expected to change:** the starting owners above and their directly coupled tests. Public API tasks must enumerate the actual canonical registry/REST renderer consumers rather than add transport-local logic.
 **May change:** adjacent exports, generated types/catalog bytes and docs required for this outcome only.
-**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand Chromium and the current human active-only preview contract.
+**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand local app/Chromium execution and 505's completed hosted-preview removal; never recreate preview routes, metadata, flags or aliases.
 
 ## External research questions
 
@@ -140,3 +140,4 @@ Change active documentation in the same implementation diff as the owning behavi
 
 Stop at resumable commands. No generic job queue, persistent shell sessions, public control tokens or guidance-token admission.
 All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
+

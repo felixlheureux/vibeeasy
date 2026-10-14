@@ -28,6 +28,8 @@ When investigating a failure, read [debugging.md](debugging.md) before editing o
 
 The researched [remaining error-visibility plan](../tasks/449-remaining-error-visibility-plan.md) owns follow-up Tasks 450–469 and [fresh acceptance 470](../tasks/470-remaining-error-visibility-acceptance.md). These are planned fixes, not claims of deployed behavior; completed [448](../tasks/448-error-diagnostics-hosted-acceptance.md) retains its actual evidence and explicit host deferral. The task queue owns execution order.
 
+The approved [hosted-preview removal plan 505](../tasks/505-hosted-preview-removal-plan.md) adds 506–513 immediately after in-flight 452, which remains unchanged. It removes the hosted dashboard preview completely, including APIs/native ingress/templates/configuration/deployed resources and obsolete instructions, with no compatibility layer. Preserve optional local app/Chromium/auth/source workflows and confirmed Live review. Shared Auth/API/dashboard domains and Live TLS must be separated from preview ownership before deletion. This is planned work, not a claim that removal has shipped; the queue and implementation children own cutover and current-doc reconciliation.
+
 The researched [workspace reliability plan 493](../tasks/493-agent-workspace-reliability-plan.md) and [source autosave plan 471](../tasks/471-background-source-autosave-plan.md) form one interleaved sequence after 470; [the task queue](../tasks/README.md) owns exact order. Runtime foundation precedes autosave, recovery/guidance/resource retirement follow their prerequisites, and 489 deploys one coherent candidate after the authorized development reset. 490 accepts source durability/releases; 504 accepts continued development after runtime failures, before local performance 324. Remove obsolete coordination and development DB snapshot code/docs/resources without legacy migration; future snapshots require a new design. Current architecture descriptions remain implemented truth until each owning child changes code and docs together. This is not a rollout claim.
 
 ## Design-system entry point
@@ -188,3 +190,4 @@ Temporal information belongs in the task queue or CI results, not in architectur
 `corepack pnpm check:architecture` additionally enforces high-risk Project/application vocabulary invariants in active code, including the canonical `/workspace/project` source root.
 
 Automation can catch broken references and selected architecture/vocabulary drift. It cannot decide whether every numeric literal is a runtime knob, public bound, security invariant, or harmless local implementation detail; agents must apply `configuration.md` before introducing or duplicating meaningful operational values.
+

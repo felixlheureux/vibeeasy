@@ -33,7 +33,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - apps/platform/src/ide/development-checkpoint-service.ts — current quiesce/backup/snapshot orchestration
 - apps/platform/src/ide/development-checkpoints.ts — stage/finalize and deployment declaration
 - apps/platform/src/deployments/intent.ts — unique checkpoint intent and post-commit handoff
-- apps/platform/src/sandbox/workspace.ts — prepareLocalCheckpoint and preview shutdown
+- apps/platform/src/sandbox/workspace.ts — prepareLocalCheckpoint and local application shutdown
 - apps/platform/src/ide/automatic-checkpoint.ts — old maintenance caller (retired by 487)
 
 **Known-good pattern:** Reuse existing authorized Project admission, checkpoint/deployment identity and post-commit Workflow delivery reconciliation. No new caller-generated retry token or separate publishing queue.
@@ -77,7 +77,7 @@ Adjacent exports, typed composition, focused tests and the documentation listed 
 
 ### Do not change
 
-Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, human-only active-workspace preview rules, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
+Unrelated product features, unrelated task acceptance, another agent's in-flight work, production data, auth/account ownership, complete hosted-preview removal under 505, or MCP browser retirement. Do not add legacy readers/dual writes. Delete obsolete code only after its last caller changes.
 
 ## Implementation playbook
 
@@ -95,7 +95,7 @@ Unrelated product features, unrelated task acceptance, another agent's in-flight
 
 ### Milestone 3 — Prove races and stale-source rejection
 
-**Deliverable and implementation:** Exercise checkpoint concurrent with later edits, duplicate/lost responses, upload/publish failure, no-op checkpoint, cold known-safe pin and cold unknown-pending rejection. Verify a running preview remains running across capture/upload.
+**Deliverable and implementation:** Exercise checkpoint concurrent with later edits, duplicate/lost responses, upload/publish failure, no-op checkpoint, cold known-safe pin and cold unknown-pending rejection. Verify a running local application remains running across capture/upload.
 
 **Touch points:** use the corresponding owners in Expected to change; record actual functions/exports in the completion evidence. **Validate before continuing:** run the complete focused case set below and reconcile each retained/superseded assertion against the parent ledger.
 
@@ -120,7 +120,7 @@ corepack pnpm --filter @vibeeasy/platform test:unit src/sandbox/checkpoint-quies
 corepack pnpm --filter @vibeeasy/platform test:integration tests/integration/source-checkpoint.integration.test.ts
 ```
 
-Rename obsolete Git/quiescence test owners only with an assertion mapping; preserve unique intent and unknown-result cases. Provider independence of R1 build and preview continuity is accepted in 490.
+Rename obsolete Git/quiescence test owners only with an assertion mapping; preserve unique intent and unknown-result cases. Provider independence of R1 build and local application continuity is accepted in 490.
 
 Run focused proof during implementation, then affected typechecks/architecture/docs checks. Follow the required complete deterministic gate for the final candidate, not after every edit. Real native/PG/Worker tiers require their documented Docker/database/runtime prerequisites. CI triggers must be inspected; a local result or manual workflow_dispatch is not automatic CI proof. Task 490 owns the fresh integrated hosted run.
 
@@ -147,3 +147,4 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
+

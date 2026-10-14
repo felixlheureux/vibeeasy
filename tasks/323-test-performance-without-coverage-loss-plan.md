@@ -1,5 +1,7 @@
 # Task 323 — Test Performance Without Coverage Loss
 
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+
 **Type:** Parent Plan / Engineering Productivity + Acceptance — execute children, not this file.
 **Status:** Queued immediately after [504](504-workspace-reliability-hosted-acceptance.md), following the combined 493/471 redesign. Execute 324–337 before resuming 434, then 339–345; preserve already-admitted work and cleanup.
 **Priority:** P0 local/deterministic performance; after source/runtime acceptances 490/504.
@@ -43,7 +45,7 @@ All fourteen children remain scoped to valid local/deterministic outcomes. Keep 
 
 | Children / finding | Current evidence and execution consequence |
 | --- | --- |
-| 324 — baseline | Rebaseline after 504. Include the newer diagnostic, source-continuity, active-only preview and native verification proof owners; old audit totals are not the new inventory. |
+| 324 — baseline | Rebaseline after 504. Include the newer diagnostic, source-continuity, completed preview retirement and native verification proof owners; old audit totals are not the new inventory. |
 | 325 / 329 — F02/F03 | Both Workflow fixtures still bundle inside setup; the deployment file still has nine scenario setup calls and the safe/unknown direct/public pairs. Compilation reuse is valid scope; recovery-path equivalence still requires proof. Preserve 447's later failure/cleanup assertions. |
 | 326 — F01 | Current baseline contains 19 scenarios. Seven original detailed metric consumers remain candidates; two newer normal scenario reruns additionally inspect live harness state. Do not replace their state assertions with the final state after the whole corpus. Native exec/image verification replaces retired browser tools. |
 | 327 — F04 | All three positive checker tests still scan the actual checkout. Keep new image/tooling and architecture negative cases while isolating the positive fixtures. |
@@ -137,3 +139,4 @@ Remaining independently scoped follow-ups:
 ## Authentication scope reconciliation — 2026-10-08
 
 Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, invalid-signup and same-email-uniqueness checks, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.
+

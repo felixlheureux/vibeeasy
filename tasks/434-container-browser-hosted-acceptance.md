@@ -1,68 +1,60 @@
-# Task 434 — Accept Native Agent Verification and the Retained Dashboard Preview
+# Task 434 — Accept Native Agent Verification and Image Consumption
 
-**Status:** Development deployed; remaining hosted acceptance queued after diagnostics, the 493/471 runtime/source redesign and local/deterministic performance 324–337 — 2026-10-13. **Priority:** P0 acceptance. **Parent:** [428](428-container-browser-verification-plan.md). **After:** [429](429-container-playwright-tooling.md) → [430](430-workspace-verification-images.md) → [431](431-local-browser-app-origin.md) → [432](432-agent-browser-tool-retirement.md) → [433](433-browser-run-retirement.md) → [436](436-active-workspace-preview-eligibility.md) → [437](437-explicit-development-process-start.md) → [438](438-active-only-preview-runtime.md) → [439](439-human-preview-start-operation.md) → [440](440-dashboard-preview-start-flow.md). **Also accepts:** [435](435-human-controlled-preview-plan.md). **Next:** [339](339-cloud-e2e-baseline-and-proof-inventory.md) through 345.
-**Type:** Integrated acceptance/audit, not exploratory implementation.
+**Status:** Development native replacement deployed; retained hosted/host acceptance queued after 504 and 324–337. **Priority:** P0. **Parent:** [428](428-container-browser-verification-plan.md). **Next:** 339 then 341–345 under 338.
+**Scope amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) removes hosted human preview through 506–513 after in-flight 452. Its iframe/start/HMR/no-wake-preview obligations are superseded, not passed. Historical execution, failed evidence, cleanup receipts and the named-host human deferral below are preserved verbatim; older next-task pointers do not override [README.md](README.md).
 
-**Queue update — 2026-10-14:** Resume after 504 and local performance 324–337, then run cloud performance 339–345. Preserve every recorded acceptance failure, deployment, cleanup receipt and human deferral below. 502 replaces the old guidance gate. Scheduling changes do not resize or waive this acceptance.
+## Task-size and engineering-quality gate
 
-## Task-size / engineering-quality gate
+One integrated retained-native verdict, two acceptance milestones. No broad feature implementation. Failed proof goes to the smallest scoped task, then focused rerun. Retain existing preflight, synthetic Project ownership, actual provider/native tests and host evidence; do not use mocks as provider/host proof.
 
-One integrated verdict on the implemented replacement, with two acceptance milestones. Reuse existing development deployment/preflight, native/cloud Project fixtures, supported-host protocol evidence and exact cleanup. Newly discovered independent defects route to the smallest owning follow-up; this task does not authorize a new browser engine, provider benchmark or broad rewrite.
+**Authority:** authenticated MCP exec → IDE/native command → image-owned Playwright/Chromium → local app → read_image → actual supported host.
+**Lifecycle:** command/process settlement, source saving and ephemeral images have distinct owners; preserve 493/471's actually implemented post-504 semantics, not historical permanent-fence assertions.
+**Trust/config:** synthetic fixtures only, no reported customer incident Project mutation. Keep bounded image/output, secret exclusion, current pins/image/deployment identity and exact cleanup. No timeout tuning or reinstalling another browser.
+**Proof:** meaningful interaction and intentional failure sensitivity, real local auth, protocol image plus actual host consumption. No dashboard preview or external development URL is involved.
 
-**A/B — real path:** authenticated MCP workspace.exec → existing IDE/native admission → installed upstream Playwright/Chromium → current Working app → workspace.read_image → actual supported host image consumption. Independently exercise human dashboard/BFF/preview ingress/iframe/HMR. Reuse tests/cloud fixtures and existing compiled dashboard browser journeys; old Browser Run fixtures are no longer the replacement oracle.
+## Required context and current starting map
 
-**C — lifecycle:** finite commands retain source/lease/retirement coordination and unknown-outcome semantics. Verify native browser settlement and old-provider drain with exact resources, not empty process lists as proof of non-execution. Physical replacement is performed only where an existing owned fixture requires it; saved state and ephemeral verification files have different lifetimes.
+Read AGENTS.md, TEMPLATE.md, docs/{testing,debugging,agent-interface,configuration,local-development}.md; 428's retained implementation evidence, 505/513 retirement ledger and 490/504 final runtime/source semantics. Inspect current native cloud journeys, image reader and supported-host evidence. Record exact nonempty selectors and serving Worker/image/template identities before execution.
 
-**D — trust:** use disposable synthetic Projects and fixture users only. Never wake, reset, edit, checkpoint, release or delete the reported Spyro/Sonic Feet Maker incident Projects for this proof. Screenshot/script/page data stays out of telemetry, URLs and generic text archives. Cross-Project artifact access and preview access remain denied.
+## Locked retained acceptance cases
 
-**E/F — environment:** record exact Platform/image/preview/guide/artifact revisions and current Cloudflare runtime. Use development, existing credentials/host access and current standard-2/budgets. No production infrastructure, new paid inference, arbitrary wait campaign or timeout tuning. Missing native/provider/host proof remains pending, not waived by historical399 or completed422/423 records.
-
-**G — evidence:** actual SDK discovery → no browser tools; real native interaction/image → agent application proof; named ChatGPT/Claude session → actual image usability; human dashboard path → preview/HMR/auth retention; config/provider receipts → no remaining remote Browser Run dependency. Mock/image-shape checks are not host consumption.
-
-## Goal / required context
-
-Read AGENTS.md, docs/README.md, testing.md, debugging.md, resource-naming.md, agent-interface.md, local-development.md, parents428/435,429–433 and436–440 completion reports and TEMPLATE.md. Inspect current package scripts, deployed image/config provenance, cloud preflight/World/cleanup fixtures, MCP host acceptance and human Working-view browser journey. Capture exact commands and nonempty selectors before running.
-
-## Locked acceptance cases
-
-1. On the candidate development image, native Chromium through actual workspace.exec opens a current local Working page, performs a meaningful requested interaction and detects an intentional application failure in a synthetic fixture. It also produces a bounded image subsequently returned by430. A screenshot-only or build-only run is insufficient.
-2. App authentication works locally with real Working D1, while its canonical human preview still signs in with scoped cookies. Use one other representative existing non-auth starter/application journey to cover the plain local path; retain existing starter-specific assertions without creating a new all-combinations matrix.
-3. A named officially supported host consumes the actual MCP image, uses it in a visual observation and completes an ordinary native verification step without browser.open/inspect or manual installation. Record host/client/version where available. Distinguish protocol compatibility from observed behavior; record the other supported host as unverified unless actually exercised, and do not claim universal acceptance.
-4. Human dashboard inspects an already-active synthetic workspace with no dev server and shows Available + Start preview. Entry, status refresh and availability transitions cause no app-start/navigation POST or iframe. One explicit click starts the managed app and opens the authenticated frame; repeat/concurrent clicks converge on one role, and later refresh/HMR preserves the same healthy frame. Also cover an app already running from explicit agent-local verification: the human still clicks and reuses that role. Missing/wrong-Project/human authorization remains rejected. Local script success does not substitute for external preview proof.
-5. After a browser command ends or is canceled, no owned browser activity may overlap a subsequent completed source/checkpoint operation; uncertain settlement stays fenced under existing rules. Reuse focused deterministic/native fault evidence, not a deliberate cloud outage. Ephemeral screenshots/profiles are absent from durable source archives and production artifacts.
-6. Current modern/legacy MCP discovery contains the replacement image primitive and no browser family; stale calls cannot execute it. Candidate runtime/deploy config has no required Browser Run binding. Carry433's precise known-session drain/DO migration evidence through rollout; preserve unresolved ownership instead of blindly deleting it.
-7. Inactive compute disables human start and a direct/stale human API request cannot create, wake or hydrate it. Carry438's deterministic/native stop-between-observation/admission/launch and replacement-race evidence, plus one owned hosted inactive-before-click refusal: inspect generation/activity/source evidence rather than accepting a disabled button as proof. Stale preview HTTP/HMR requests remain non-waking. No blanket sleeps or repeated destructive cloud races. Default agent ensure activates/prepares without app startup; explicit local start still supports native verification. Unknown outcomes and source-continuity fences remain inspect-first.
+1. Native Chromium through actual workspace.exec opens the local app, performs a meaningful interaction and detects an intentional application failure in a synthetic fixture. Screenshot-only/build-only proof is insufficient.
+2. Accounts-enabled local app signup/login/protected data works with real development D1 at the fixed local origin. Include the representative existing non-auth/Basic journey. No external preview-origin prerequisite.
+3. A named officially supported host consumes the actual MCP image and uses it in a visual observation/ordinary verification step. Preserve the existing explicit human deferral below exactly; any unexercised host remains unverified. SDK/image-shape proof is separate.
+4. Browser process/cancellation/unknown outcome follows the implemented command model. No orphan owned browser may conflict with later completed mutation/save. Ephemeral screenshots/profiles stay out of source revisions and production artifacts.
+5. Modern/legacy discovery contains image reading and no browser tool family; stale browser tools cannot execute. No Browser Run binding/dependency or hosted preview path returns. Reuse 513's exact unchanged resource-removal receipts where valid.
+6. Default ensure/source access does not launch an app; explicit local startup and real source repair remain available without dashboard preview. No replay of unknown commands and no restore over uncertain live files.
 
 ## Acceptance playbook
 
-### Milestone 1 — final candidate and matched development rollout
+### Milestone 1 — Reconcile final candidate and retained cases
 
-Run the required fresh deterministic gate once the candidate is credible; verify native/image/auth and436–440 lifecycle prerequisite evidence and migrate all affected retained cloud test drivers. Follow the existing release procedure for matching development Worker/image/config and new immutable starter artifact. Execute433's supported old-session drain/migration in the documented order with resource receipts. Do not overwrite existing customer sources or restart them just to upgrade an image.
+Refresh current source after 504/337, actual deployed versions and 513/490/504 ledger. Map historical assertions to retained native owners or explicitly removed preview behavior. Inspect old Browser Run/private-DO cleanup receipts; do not repeat settled operations or erase unresolved ones. Run focused corrections and the required fresh final deterministic gate. Any required matching rollout uses the existing owner and exact development scope.
 
-### Milestone 2 — integrated agent/human proof and cleanup
+### Milestone 2 — Execute native/host proof and finish cleanup
 
-Run the selected existing cloud/native journey and named supported-host image/action check, plus the explicit-start human iframe/HMR/auth and inactive-refusal path. Record actual checks, assertions, screenshot consumption and source/save/Live distinctions. Remove only fixture-owned runtime/browser/profile/artifact/provider resources, preserve safe first-failure evidence and inspect the final candidate/residues. Close parents 428/435 only for the evidence actually obtained; then start 339 under parent 338. Guidance is reconciled earlier by 502.
+Run the real local native interaction/auth/failure/image cases and the named-host check only under its current authorization/deferral. Use exact existing selectors and synthetic fixture identities; no full cloud campaign per edit. Reconcile execution/save/Live evidence and remove only owned runtime/browser/profile/artifacts. Hosted credentials/host access absence remains pending or explicitly deferred, never passed.
 
-## Failure/recovery / verification policy
+## Failure/recovery and verification
 
-Use debugging.md: first failing boundary, falsifiable hypothesis and smallest focused correction before rerunning a final gate. Do not repeatedly run all cloud tests to discover whether Chromium works;429 already owns the concrete native implementation proof. Missing real host access blocks that criterion, not something solved with a fabricated image acknowledgment. Unknown exec/checkpoint/close results are inspect-first; source-continuity fences are never reset for acceptance.
+Read docs/debugging.md before expensive runs; preserve first failure, owning clock, actual candidate, smallest falsifiable check and cleanup. Do not induce shared outages or mutate customer incident Projects. Unknown exec/checkpoint/provider outcomes are inspect-first.
 
-Verification: affected focused tests/native prerequisite evidence → fresh corepack pnpm check → exact matching development rollout → selected retained cloud and human preview journeys → named host proof. Current scripts/selectors, owned targets, counts, failures and cleanup must be recorded. No-tests-selected and skipped prerequisites are not passes.
+Verification: focused actual native/protocol/auth tests → affected checks/docs → fresh corepack pnpm check → matching retained hosted journey → actual named-host consumption or its explicit recorded deferral. A same-candidate exact assertion may reuse evidence from 513/490/504; blanket equivalence is forbidden.
 
-## Documentation impact / acceptance criteria
+## Documentation impact and acceptance criteria
 
-Update task/parent/queue and active implemented docs with installed version/path, supported image/host evidence, ephemeral artifact lifetime, retained preview architecture and limits. No raw customer transcript/screenshots in telemetry or public completion evidence.
+Update current native verification/agent guide and this ledger only for implemented behavior. Human-preview documentation belongs to deletion under 512, not restoration here.
 
-- [ ] Actual candidate native execution verifies meaningful app behavior and returns a real bounded image through MCP.
-- [ ] App local authentication/current D1 and representative non-auth verification work without remote Browser Run.
-- [ ] A named supported host demonstrably consumes the image and uses the replacement; other host claims match actual evidence.
-- [ ] Human Available → click → app/frame works without a pre-running server; automatic starts, inactive wake/hydration and cross-Project/human-authority bypass are excluded with native and hosted evidence.
-- [ ] Native lifecycle, source/checkpoint fences and ephemeral-artifact exclusions retain their actual proof.
-- [ ] Old tools/provider dependency are retired with safe rollout/accounting; matching revisions, fresh gate and exact cleanup are recorded.
+- [ ] Meaningful native app interaction/failure sensitivity and bounded image delivery are proven.
+- [ ] Local App auth/D1 and representative non-auth verification work without a preview origin.
+- [ ] Actual named-host consumption is evidenced or retains the specific existing human deferral; other host limits remain explicit.
+- [ ] Command lifecycle, source safety, image exclusion and Project isolation retain their real proofs.
+- [ ] No retired browser/hosted-preview interface or provider dependency reappears.
+- [ ] Matched candidate, required fresh checks, exact cleanup and all failed/unrun cases are accurately recorded.
 
-## Stop / completion report
+## Stop and completion report
 
-Stop at an honest integrated verdict. Use TEMPLATE completion fields plus a compact evidence table: native/runtime, protocol, named host, human preview, provider retirement and unrun limitations. Follow-ups are scoped tasks; no opportunistic redesign or source incident recovery.
+Use TEMPLATE.md completion fields and case ledger. Stop at the retained native verdict; no new preview/staging service, framework, product rewrite or erased historical failure. Follow the queue afterward.
 
 ## Execution record — 2026-10-13
 
@@ -504,3 +496,4 @@ owners. No unresolved owned cleanup; runtime failure causality remains unresolve
 Human handoff: next task will start in a new conversation.442 remains queued;
 only its required context was inspected here, with no442 implementation changes.
 434 changes remain uncommitted for review/resumption.
+

@@ -22,7 +22,7 @@ G: real bytes recovered from R2 after actual physical compute loss prove durabil
 
 Accept that completed autosaves survive ephemeral compute loss, checkpoints deploy their exact saved source, and pending/failure states are visible without the old source+D1/container-state coupling.
 
-All source and 494–503 implementation completion ledgers, 491's complete feature/docs removal, 492's clean resource reset and 489's coherent development cutover are prerequisites. Preserve 448/470 diagnostic evidence and explicit supported-host deferrals. This task does not satisfy or erase 434's remaining native browser/human-preview acceptance.
+All source and 494–503 implementation completion ledgers, 491's complete feature/docs removal, 492's clean resource reset and 489's coherent development cutover are prerequisites. Preserve 448/470 diagnostic evidence and explicit supported-host deferrals. This task does not satisfy or erase 434's remaining native browser/local-auth/image-host acceptance.
 
 ## Required context
 
@@ -52,10 +52,10 @@ Existing proof owners include apps/platform/tests/{integration,runtime/native}, 
 - Stay on Cloudflare and use R2 immutable files plus complete manifests; no mounted object filesystem or container/process snapshot.
 - Saved means publication completed, not merely that local writes or a PUT returned. Files newer than the completed save may still be lost; communicate this explicitly.
 - Save failure never makes the last complete revision disappear. Corrupt/missing durable data is an error, not permission to use an old checkpoint/template.
-- No source save requires a successful test/build, development SQL export, manual checkpoint, preview stop or Git commit.
+- No source save requires a successful test/build, development SQL export, manual checkpoint, local application stop or Git commit.
 - Production D1/migrations are driven by pinned source applicability, not dev snapshot presence.
 - No runtime legacy fallback/dual-write path or old-data migration is required. Development data/resources may be wiped without migration; 491 removes the feature and obsolete docs, 492 resets resources, and 489 initializes the replacement.
-- Dashboard observation never wakes compute; preview starts only by human click on an already-active workspace. MCP browser tools remain retired.
+- Dashboard observation never wakes compute or publishes; hosted preview is removed by 505 and human review uses confirmed Live. MCP browser tools remain retired.
 - Preserve first cause/phase/correlation and unknown-effect inspection from 450–470. Neither generic wrappers nor lower logging counts prove reliability.
 
 ## Scope
@@ -90,8 +90,8 @@ Before paid execution record question, why narrower proof is insufficient, devel
 | 490-F recovery integrity | Restore current save in fresh generation; test missing/corrupt object and interrupted restore at the actual materializer | Complete bytes/modes/path set, no stale/template fallback, no live-source overwrite on uncertain observation. Dependency/install or local DB failure remains distinct from durable-source availability |
 | 490-G source pin and release | Checkpoint R1, then edit/save R2; remove interactive compute; build/retry pinned release | Published artifact/migration provenance references R1 only; no latest read, interactive workspace or .git dependency; current production stays unchanged on build/migration failure |
 | 490-H databases | Default App/Accounts source uses D1, with no dev snapshot; retain production test row across another release; test database-free source | Production provisioning/binding/migrations/health run when required and skip correctly when absent. Warm dev row survives normal ensure; fresh dev generation initializes migrations and truthfully reports disposable data reset. No local SQL copied into production |
-| 490-I downloads | Download latest autosave without any checkpoint from a cold Project; race newer save and cancel a failed stream | Exact selected ZIP bytes, bounded stream, no ensure/compute/preview start, no mixed revision/partial success; Project/account isolation and cause correlation retained |
-| 490-J dashboard/agent | Observe pending→saved, retained-save+failure, unknown, cold+saved, dev-data-reset and account switch through actual contracts/UI | Useful inline state and cause/reference, no stale account output, no false ensure prerequisite, no misleading INVALID_ARGUMENT. Human preview remains explicit and active-only; native Chromium remains the agent verification path |
+| 490-I downloads | Download latest autosave without any checkpoint from a cold Project; race newer save and cancel a failed stream | Exact selected ZIP bytes, bounded stream, no ensure/compute/app start, no mixed revision/partial success; Project/account isolation and cause correlation retained |
+| 490-J dashboard/agent | Observe pending→saved, retained-save+failure, unknown, cold+saved, dev-data-reset and account switch through actual contracts/UI | Useful inline state and cause/reference, no stale account output, no false ensure prerequisite, no misleading INVALID_ARGUMENT. Hosted preview remains absent; human review uses confirmed Live and optional native Chromium remains the agent verification path |
 | 490-K lifecycle | Race edit with idle flush/destroy; archive pending save; restart/resume owned maintenance | Source settles before voluntary discard/archive; later activity prevents retirement; no automatic deployment or dev DB capture; unknown cleanup remains inspect-first |
 | 490-L retention | Prune older autosaves while retained checkpoint/build/download references exist; race upload/reader admission and cleanup | Referenced files survive, only unreachable owned bytes removed, bounded paginated work and convergent delete receipts. Real SQL and Worker boundary proof required; one actual owned R2 cleanup validates provider path |
 | 490-M diagnostics | Induce one source upload/retrieval failure and one publication/scheduler failure through actual owning boundaries | Public safe cause/phase and request/operation references correlate to retrieved protected records; original cause preserved, no customer contents/secrets. Maintenance terminal failure stays visible without repeating thousands of attempts |
@@ -152,7 +152,7 @@ Update active docs only for newly verified limits/commands/operations; implement
 - [ ] Completed autosave survives actual physical compute loss during a later running command without checkpoint; pending unsaved loss is accurately reported.
 - [ ] Exact pinned source builds after interactive compute removal; production DB/migration behavior is independent of disposable development snapshots.
 - [ ] Manifest/R2/SQL integrity, duplicate/stale writer/unknown-response handling, bounded scheduling and safe retention pass at their required real boundaries.
-- [ ] Dashboard/MCP status and saved downloads are truthful, useful failures remain traceable, and human-only active-workspace preview behavior is preserved.
+- [ ] Dashboard/MCP status and saved downloads are truthful, useful failures remain traceable, and hosted-preview removal and confirmed Live review are preserved.
 - [ ] Cost/operation evidence shows changed-file uploads, no-op suppression and no cold/idle hot loop; no unmeasured guarantee is made.
 - [ ] Fresh deterministic and required hosted gates certify the same deployed candidate; unrun/blocked/deferred evidence is labeled accurately.
 - [ ] Obsolete snapshot code/schema/config/resources and legacy docs/task copies are removed; docs/queue/links and current proof are coherent, with any incomplete cleanup explicitly blocking acceptance.
@@ -162,3 +162,4 @@ Update active docs only for newly verified limits/commands/operations; implement
 Stop after the integrated verdict and exact cleanup, then continue at 324. Do not start performance optimization or mandatory agent-guidance work here.
 
 Report **Implemented/accepted; Engineering evidence; Research; Tests; Failure/recovery evidence; Provider/cloud/AX; Docs impact; Deviations; Follow-ups; Debug residues**. Lead with whether the user incident is prevented for completed saves, the actual remaining unsaved window/limits, and any blocking case. No percentage-complete score substitutes for the matrix.
+
