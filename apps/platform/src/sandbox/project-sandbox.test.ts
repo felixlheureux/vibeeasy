@@ -11,6 +11,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
+import { projectPrivateError } from "../errors.js";
 import { projectOperations } from "../ide/project-operation.js";
 import { nativeAdmissions } from "./native-admission.js";
 import { NATIVE_OPERATIONS } from "./native-io.js";
@@ -861,3 +862,114 @@ it.each([false, true])(
     expect(f.container.getTcpPort).toHaveBeenCalledTimes(running ? 1 : 0);
   },
 );
+
+it.each(["transport", "stale"])(
+  "451-G retains %s keepalive cleanup failure and preserves a replacement hold",
+  async (kind) => {
+    const f = fixture(true);
+    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+    await f.reconstruction();
+    const original = {
+      token: crypto.randomUUID(),
+      deadlineMs: Date.now() + 90_000,
+    };
+    const replacement = { ...original, token: crypto.randomUUID() };
+    f.data.set("active-work", original);
+    const records: Record<string, unknown>[] = [];
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation((record) => {
+        records.push(record);
+      });
+    try {
+      if (kind === "transport")
+        f.authority.admitEffect.mockImplementationOnce(async () => {
+          f.data.set("active-work", replacement);
+          throw new Error("keepalive admission socket EIO token=hold-canary");
+        });
+      else
+        f.authority.admitEffect.mockImplementationOnce(async () => {
+          f.data.set("active-work", replacement);
+          return false;
+        });
+      const transaction = f.ctx.storage.transaction;
+      f.ctx.storage.transaction = async () => {
+        throw new Error("stale hold cleanup storage EIO");
+      };
+      let error: unknown;
+      try {
+        await sandbox.alarm();
+      } catch (caught) {
+        error = caught;
+      }
+      f.ctx.storage.transaction = transaction;
+      const evidence = JSON.stringify(projectPrivateError(error).evidence);
+      expect(evidence).toContain(
+        kind === "transport"
+          ? "keepalive admission socket EIO"
+          : "project_keepalive_ownership_rejected",
+      );
+      expect(evidence).toContain("stale hold cleanup storage EIO");
+      expect(evidence).toContain("lease_keepalive_cleanup");
+      expect(evidence).not.toContain("hold-canary");
+      expect(records).toHaveLength(kind === "transport" ? 2 : 1);
+      if (kind === "transport")
+        expect(records[1]?.origin_error_id).toBe(records[0]?.error_id);
+      expect(f.data.get("active-work")).toEqual(replacement);
+      expect(f.container.destroy).not.toHaveBeenCalled();
+      expect(f.container.start).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  },
+);
+
+it("clears only an expected stale keepalive hold without a defect occurrence", async () => {
+  const f = fixture(true);
+  const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+  await f.reconstruction();
+  f.data.set("active-work", {
+    token: crypto.randomUUID(),
+    deadlineMs: Date.now() + 90_000,
+  });
+  f.authority.admitEffect.mockResolvedValue(false);
+  const log = vi.spyOn(console, "error");
+  try {
+    await sandbox.alarm();
+    expect(f.data.has("active-work")).toBe(false);
+    expect(log).not.toHaveBeenCalled();
+    expect(f.container.destroy).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
+
+it("retains recovery receiver source evidence before the coordinator RPC boundary", async () => {
+  const f = fixture(true);
+  const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
+  await f.reconstruction();
+  f.authority.inspectSourceRecovery.mockRejectedValue(
+    new Error("native recovery storage pipe EIO token=native-recovery-canary"),
+  );
+  const records: Record<string, unknown>[] = [];
+  const log = vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  try {
+    await expect(
+      sandbox.recycleCompute(crypto.randomUUID()),
+    ).rejects.toMatchObject({
+      nativeOrigin: { status: "emitted", error_id: expect.any(String) },
+    });
+    expect(records).toHaveLength(1);
+    expect(JSON.stringify(records[0])).toContain(
+      "native recovery storage pipe EIO",
+    );
+    expect(JSON.stringify(records[0])).toContain("project-sandbox.test.ts");
+    expect(JSON.stringify(records[0])).not.toContain("native-recovery-canary");
+    expect(f.container.destroy).not.toHaveBeenCalled();
+    expect(f.container.start).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});

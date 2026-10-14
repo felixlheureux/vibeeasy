@@ -59,6 +59,9 @@ export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
         createWorkspaceCoordinator(
           this.env.PROJECT_COORDINATOR,
           getRuntimeConfig(this.env).coordinator,
+          undefined,
+          undefined,
+          this.env,
         ),
         (project, intent) => retireProjectCompute(this.env, project, intent),
       ).retire(projectId, intentId);
@@ -86,6 +89,9 @@ export function createAutomaticCheckpointService(
     createWorkspaceCoordinator(
       env.PROJECT_COORDINATOR,
       getRuntimeConfig(env).coordinator,
+      undefined,
+      undefined,
+      env,
     ),
     (db, coordinator) =>
       new DevelopmentCheckpointService(

@@ -1,6 +1,7 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
-import { VibeEasyError } from "../errors.js";
+import { normalizeError, VibeEasyError } from "../errors.js";
+import { Telemetry } from "../observability.js";
 import {
   acquireLease,
   emptyState,
@@ -87,7 +88,11 @@ describe("Project lease completion fencing", () => {
         withProjectLease(namespace as never, "project", async () => {
           throw error;
         }),
-      ).rejects.toBe(error);
+      ).rejects.toSatisfy((actual: unknown) =>
+        failure === "refused"
+          ? actual === error
+          : actual instanceof AggregateError && actual.cause === error,
+      );
       expect(error.diagnostic).toMatchObject({
         reconciliation_status: "lease_completion_unknown",
       });
@@ -247,13 +252,13 @@ describe("Project lease completion fencing", () => {
           throw error;
         },
       );
-      const assertion = expect(pending).rejects.toBe(error);
+      const assertion = expect(pending).rejects.toMatchObject({ cause: error });
       await vi.advanceTimersByTimeAsync(
         DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs,
       );
       finish();
-      await assertion;
       rejectHeartbeat(new Error("heartbeat lost"));
+      await assertion;
       await vi.advanceTimersByTimeAsync(
         DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs * 2,
       );
@@ -296,9 +301,10 @@ describe("Project lease completion fencing", () => {
           DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs,
         );
         finish();
-        await expect(pending).resolves.toBe("edited");
+        await vi.advanceTimersByTimeAsync(0);
         if (reply === "resolved") resolveHeartbeat(false);
         else rejectHeartbeat(new Error("late heartbeat loss"));
+        await expect(pending).resolves.toBe("edited");
         await vi.advanceTimersByTimeAsync(0);
         expect(stub.revoke).not.toHaveBeenCalled();
         expect(vi.getTimerCount()).toBe(0);
@@ -468,4 +474,182 @@ describe("revoked Project continuations", () => {
       })),
     ).resolves.toEqual({ execution_outcome: "unknown" });
   });
+});
+
+function emittedLeaseFailure(error: unknown) {
+  const records: Record<string, unknown>[] = [];
+  const sink = (record: Record<string, unknown>) => {
+    records.push(record);
+  };
+  const telemetry = new Telemetry(
+    {
+      service: "platform",
+      environment: "local",
+      release: "local",
+      trace_id: "lease-test",
+    },
+    {},
+    { log: sink, warn: sink, error: sink },
+  );
+  const id = telemetry.capture(error);
+  expect(telemetry.capture(error)).toBe(id);
+  expect(records).toHaveLength(1);
+  return JSON.stringify(records[0]);
+}
+
+it.each(["rejected", "transport"])(
+  "451-A retains heartbeat %s and failed revoke without another admission",
+  async (kind) => {
+    vi.useFakeTimers();
+    try {
+      const { stub, namespace } = fixture();
+      if (kind === "rejected") stub.heartbeat.mockResolvedValue(false);
+      else
+        stub.heartbeat.mockRejectedValue(
+          new Error("heartbeat socket EPIPE token=secret-canary"),
+        );
+      stub.revoke.mockRejectedValue(new Error("revocation storage EIO"));
+      stub.release.mockResolvedValue(false);
+      let resume!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      const action = vi.fn(async () => "should not run");
+      let observed: unknown;
+      const pending = withProjectLease(
+        namespace as never,
+        "project",
+        async (lease) => {
+          await gate;
+          return lease.effect("durable", action);
+        },
+      ).catch((error) => {
+        observed = error;
+      });
+      await vi.advanceTimersByTimeAsync(
+        DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs,
+      );
+      resume();
+      await pending;
+      expect(normalizeError(observed).definition.retry).toBe("inspect_first");
+      const record = emittedLeaseFailure(observed);
+      expect(record).toContain(
+        kind === "rejected"
+          ? "project_heartbeat_ownership_rejected"
+          : "heartbeat socket EPIPE",
+      );
+      expect(record).toContain("revocation storage EIO");
+      expect(record).toContain("lease_revoke");
+      expect(record).not.toContain("secret-canary");
+      expect(action).not.toHaveBeenCalled();
+      expect(stub.acquire).toHaveBeenCalledOnce();
+      expect(stub.admitEffect).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("451-B retains action and read-only inspection failures without settling or replaying", async () => {
+  const { stub, namespace } = fixture();
+  const action = vi.fn(async () => {
+    throw new Error("backup write response lost");
+  });
+  const inspect = vi.fn(async () => {
+    throw new Error("backup receipt read EIO token=receipt-canary");
+  });
+  const error = await withProjectLease(namespace as never, "project", (lease) =>
+    lease.effect("durable", action, inspect),
+  ).catch((error) => error);
+  const record = emittedLeaseFailure(error);
+  expect(record).toContain("backup write response lost");
+  expect(record).toContain("backup receipt read EIO");
+  expect(record).toContain("lease_effect_inspection");
+  expect(record).not.toContain("receipt-canary");
+  expect(action).toHaveBeenCalledOnce();
+  expect(inspect).toHaveBeenCalledOnce();
+  expect(stub.settleEffect).not.toHaveBeenCalled();
+});
+
+it("451-C preserves ownership rejection when required effect settlement also rejects", async () => {
+  vi.useFakeTimers();
+  try {
+    const { stub, namespace } = fixture();
+    stub.heartbeat.mockRejectedValue(
+      new Error("ownership heartbeat disconnected"),
+    );
+    stub.admitEffect.mockImplementation(async () => {
+      await vi.advanceTimersByTimeAsync(
+        DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs,
+      );
+      return true;
+    });
+    stub.settleEffect.mockRejectedValue(
+      new Error("settlement storage unavailable"),
+    );
+    const action = vi.fn(async () => "not admitted");
+    const error = await withProjectLease(
+      namespace as never,
+      "project",
+      (lease) => lease.effect("durable", action),
+    ).catch((error) => error);
+    const record = emittedLeaseFailure(error);
+    expect(record).toContain("ownership heartbeat disconnected");
+    expect(record).toContain("settlement storage unavailable");
+    expect(record).toContain("lease_effect_settlement");
+    expect(normalizeError(error).code).toBe("workspace.outcome_unknown");
+    expect(action).not.toHaveBeenCalled();
+    expect(stub.settleEffect).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("451-E preserves finalized checkpoint truth and both completion failures", async () => {
+  const { stub, namespace } = fixture();
+  stub.release.mockRejectedValue(new Error("release socket reset"));
+  stub.completion.mockRejectedValue(new Error("completion storage offline"));
+  const error = await withProjectLease(
+    namespace as never,
+    "project",
+    async (lease) => {
+      lease.recordFinalizedCheckpoint?.();
+      return "saved";
+    },
+  ).catch((error) => error);
+  expect(normalizeError(error).code).toBe(
+    "workspace.checkpoint_completion_unknown",
+  );
+  const record = emittedLeaseFailure(error);
+  expect(record).toContain("release socket reset");
+  expect(record).toContain("completion storage offline");
+  expect(record).toContain("lease_release");
+  expect(record).toContain("lease_completion_inspection");
+  expect(stub.release).toHaveBeenCalledOnce();
+  expect(stub.completion).toHaveBeenCalledOnce();
+});
+
+it("451-D retains observation evidence while exact completion stays successful", async () => {
+  const { stub, namespace } = fixture();
+  stub.release.mockRejectedValue(
+    new Error("exact release reply lost token=completion-canary"),
+  );
+  stub.completion.mockResolvedValue(true);
+  const records: Record<string, unknown>[] = [];
+  const log = vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  try {
+    await expect(
+      withProjectLease(namespace as never, "project", async () => "saved"),
+    ).resolves.toBe("saved");
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ phase: "lease_completion_reconciled" });
+    expect(JSON.stringify(records[0])).toContain("exact release reply lost");
+    expect(JSON.stringify(records[0])).not.toContain("completion-canary");
+    expect(stub.release).toHaveBeenCalledExactlyOnceWith("token", 1);
+    expect(stub.completion).toHaveBeenCalledExactlyOnceWith("token", 1);
+  } finally {
+    log.mockRestore();
+  }
 });

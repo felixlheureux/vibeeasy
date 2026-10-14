@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { type Env, getRuntimeConfig } from "../env.js";
+import { enrichError } from "../errors.js";
 import type { ProjectEffectKind } from "../ide/project-operation.js";
 import {
   type AcquireResult,
@@ -10,6 +11,7 @@ import {
   type LeaseState,
   releaseLease,
 } from "./coordinator-lease.js";
+import { captureNativeOrigin, receiveNativeFailure } from "./native-error.js";
 
 const STATE_KEY = "lease-queue";
 const SOURCE_GENERATION_KEY = "source-generation";
@@ -41,6 +43,7 @@ type AdmittedEffects = Record<string, AdmittedEffect>;
 /** One instance per internal project UUID. Call only after project authorization. */
 export class ProjectCoordinator extends DurableObject<Env> {
   private recycling?: Promise<boolean>;
+  private recoveryFailure?: Error;
 
   /** Private, non-waking evidence for operator inspection and checkpoint continuity. */
   async inspectSourceRecovery(): Promise<SourceRecovery | null> {
@@ -257,7 +260,9 @@ export class ProjectCoordinator extends DurableObject<Env> {
   }
 
   private async recycleSandboxIfPending(): Promise<boolean> {
+    this.recoveryFailure = undefined;
     let identity: string | undefined;
+    let blocking = false;
     const block = async () =>
       this.ctx.storage.transaction(async (tx) => {
         const recovery = await tx.get<SourceRecovery>(RECOVERY_KEY);
@@ -290,10 +295,74 @@ export class ProjectCoordinator extends DurableObject<Env> {
       identity = await this.ctx.storage.get<string>(RECYCLE_KEY);
       if (!identity) return false;
       const recovered = await sandbox.recycleCompute(identity);
-      if (!recovered) await block();
+      if (!recovered) {
+        blocking = true;
+        await block();
+      }
       return recovered;
-    } catch {
-      if (identity) await block().catch(() => {});
+    } catch (error) {
+      let originating: unknown;
+      try {
+        receiveNativeFailure(error);
+      } catch (received) {
+        originating = received;
+      }
+      let failure: unknown = enrichError(originating, {
+        phase: blocking ? "lease_recovery_block" : "lease_source_recovery",
+      });
+      if (identity && !blocking) {
+        try {
+          // A lost barrier reply cannot undo exact authoritative completion.
+          // Observe only; never replay the native barrier to discover its result.
+          const completed = await this.ctx.storage.transaction(async (tx) => {
+            const state = await tx.get<LeaseState>(STATE_KEY);
+            const recovery = await tx.get<SourceRecovery>(RECOVERY_KEY);
+            return (
+              state?.needsRecycle === false &&
+              recovery !== undefined &&
+              recovery.id === identity &&
+              (recovery.status === "preserved" || recovery.status === "cold")
+            );
+          });
+          if (completed) {
+            captureNativeOrigin(
+              enrichError(failure, {
+                reconciliation_status: "source_recovery_confirmed",
+              }),
+              this.env,
+              this.getProjectId(),
+              "lease_source_recovery",
+            );
+            return true;
+          }
+        } catch (inspection) {
+          failure = new AggregateError(
+            [
+              failure,
+              enrichError(inspection, { phase: "lease_recovery_inspection" }),
+            ],
+            "project_recovery_inspection_failed",
+            { cause: failure },
+          );
+        }
+      }
+      if (identity && !blocking) {
+        try {
+          await block();
+        } catch (blocking) {
+          failure = new AggregateError(
+            [failure, enrichError(blocking, { phase: "lease_recovery_block" })],
+            "project_recovery_block_failed",
+            { cause: failure },
+          );
+        }
+      }
+      this.recoveryFailure = captureNativeOrigin(
+        failure,
+        this.env,
+        this.getProjectId(),
+        "lease_source_recovery",
+      );
       return false;
     }
   }
@@ -401,7 +470,10 @@ export class ProjectCoordinator extends DurableObject<Env> {
           await tx.put(STATE_KEY, state);
         }
       });
-      return { status: "recovery_required" };
+      return {
+        status: "recovery_required",
+        ...(this.recoveryFailure ? { failure: this.recoveryFailure } : {}),
+      };
     }
     return this.ctx.storage.transaction(async (transaction) => {
       if (

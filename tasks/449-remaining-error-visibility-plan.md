@@ -46,7 +46,7 @@ Paths below are repository-relative starting points; inspect newer contents befo
 | Task | Confirmed current gap | Dominant outcome |
 | --- | --- | --- |
 | [450](450-diagnostic-correlation-through-sink-failure.md) | `apps/platform/src/observability.ts` returns no ID and misses capture dedupe when console fails even if the other sink runs | Occurrence identity survives a sink failure without pretending delivery succeeded |
-| [451](451-lease-settlement-cause-preservation.md) | `apps/platform/src/ide/coordinator-client.ts`, `apps/platform/src/sandbox/coordinator.ts` discard heartbeat/revoke/release/completion/recovery errors | Lease uncertainty retains original and reconciliation evidence |
+| [451](451-lease-settlement-cause-preservation.md) | Implemented locally; [451](451-lease-settlement-cause-preservation.md) records cause/phase, exact completion, real RPC and native proof | Lease uncertainty retains original and reconciliation evidence; 470 owns hosted retrieval |
 | [452](452-checkpoint-recovery-cause-preservation.md) | Checkpoint resume, receipt inspection and continuity reconciliation can drop or replace a primary cause | Preserve checkpoint/recovery cause chains without changing source fences |
 | [453](453-workspace-preview-observation-diagnostics.md) | Workspace/readiness catches return cold/unknown; proxy catches return an error response without capture | Diagnose observation/proxy failure without waking a workspace |
 | [454](454-maintenance-failure-scheduling.md) | Alarm setup precedes capture; fixed catch/reschedule has no durable permanent-blocker policy | Stop non-progressing maintenance loops while retaining pending work |

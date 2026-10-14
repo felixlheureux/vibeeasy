@@ -597,6 +597,17 @@ Supervisor identity inspection reobserves process birth/state after reading its 
 
 `CloudflareWorkspaceRuntime` resolves `ProjectSandbox` through `getProjectSandbox` per operation and freshly for safe readiness observation after transport loss. `WorkspaceManager` owns ordered policy/admission/source/dependency/D1/runtime preparation. `SandboxIo` also owns bounded streamed snapshot artifact transfer; SDK Files responses, process handles and native ports remain inside the Durable Object. Initialization and prepared markers distinguish a newly hydrated checkout from arbitrary existing source. Prepared state is bound to physical generation; dependency invalidation retains D1 provenance.
 
+Lease closure preserves primary and secondary exceptions in the existing bounded
+cause/aggregate graph, retaining canonical public classification at the aggregate
+boundary. Pending heartbeat and revoke work is owned by the lease lifetime rather
+than detached catches. Only results that bypass terminal failure capture emit a
+console-only observation record. Coordinator recovery returns a bounded copied
+Error and emitted origin receipt on its private blocked admission result; the
+admission consumer reconstructs diagnostics without custom-prototype assumptions.
+Keepalive refresh owns its existing native origin record; failed stale-hold cleanup
+retains both causes and links that origin. Expected stale ownership clears only the
+same hold and emits no defect. None of these diagnostic records grants admission.
+
 `withProjectLease` asks the coordinator to release after completion or failure; outstanding effects and lost release responses preserve the existing expiry/recycle/reconciliation fence. Physical destruction cannot establish durable effect settlement. ProjectCoordinator persists an exact source-preserving recovery classification before its non-destructive native barrier and confirms it afterward, without provider calls inside storage transactions. Older destructive admission/completion RPCs refuse all callers during rolling upgrades. Typed destruction events retain owned reset, cleanup, operator retirement and checkpoint-covered idle retirement with validated correlation; lease recovery cannot destroy compute. Destruction receipts retain sticky continuity risk, including unknown legacy evidence, and a later idle retirement cannot erase it.
 
 ## Checkpoint source boundary

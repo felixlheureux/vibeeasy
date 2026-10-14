@@ -16,19 +16,15 @@ export interface ProjectOperation {
 // Invocation-local control data, never inferred from guest files or results.
 export const projectOperations = new AsyncLocalStorage<ProjectOperation>();
 
-export function ownershipLost(): VibeEasyError {
+export function ownershipLost(cause?: unknown): VibeEasyError {
   return new VibeEasyError("workspace.outcome_unknown", {
-    cause: new Error("project_operation_ownership_lost"),
+    cause: cause ?? new Error("project_operation_ownership_lost"),
   });
 }
 
 export function requireProjectOperation(projectId: string): ProjectOperation {
   const operation = projectOperations.getStore();
-  if (
-    !operation ||
-    operation.projectId !== projectId ||
-    operation.signal.aborted
-  )
-    throw ownershipLost();
+  if (!operation || operation.projectId !== projectId) throw ownershipLost();
+  if (operation.signal.aborted) throw operation.signal.reason;
   return operation;
 }

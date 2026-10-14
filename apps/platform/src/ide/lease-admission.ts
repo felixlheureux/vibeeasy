@@ -2,6 +2,7 @@ import type { RuntimeConfig } from "@vibeeasy/config";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { AcquireResult } from "../sandbox/coordinator-lease.js";
+import { receiveNativeFailure } from "../sandbox/native-error.js";
 import { ownershipLost } from "./project-operation.js";
 
 type Granted = Extract<AcquireResult, { status: "acquired" }>;
@@ -100,10 +101,19 @@ export async function acquireProjectLease(
       ]);
       if (result === null) return await cancel();
       if (result.status === "acquired") return result;
-      if (result.status === "recovery_required")
+      if (result.status === "recovery_required") {
+        let cause: unknown = new Error("source_preserving_recovery_blocked");
+        if (result.failure) {
+          try {
+            receiveNativeFailure(result.failure);
+          } catch (error) {
+            cause = error;
+          }
+        }
         throw new VibeEasyError("workspace.recovery_required", {
-          cause: new Error("source_preserving_recovery_blocked"),
+          cause,
         });
+      }
       if (result.status === "cancelled" && Date.now() >= localDeadline)
         throw unavailable();
       if (result.status === "effects_pending" || result.status === "cancelled")

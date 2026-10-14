@@ -138,6 +138,23 @@ credentials cannot manage alerts. See the official [alert creation guide](https:
    that deployed fix is observed; record the fixed release and proof. Remove owned
    fault injection and debug resources according to the cleanup contract.
 
+Lease failures retain boundary phases such as `lease_heartbeat`,
+`lease_heartbeat_rejected`, `lease_revoke`, `lease_effect_inspection`,
+`lease_effect_settlement`, `lease_release` and `lease_completion_inspection`.
+Read the full cause/aggregate graph: a failed cleanup or inspection is secondary,
+not proof that the initiating effect failed or rolled back. A
+`lease_completion_reconciled` console record describes a failed observation followed
+by exact successful completion. `workspace.checkpoint_completion_unknown` retains
+the finalized checkpoint; inspect PostgreSQL truth without repeating the save.
+Coordinator recovery emits `lease_source_recovery` origin evidence before returning
+blocked admission, with `lease_recovery_block` on a failed blocking-storage branch.
+The caller's `origin_error_id` links an emitted source record. If the storage failure
+prevents a durable diagnostic reference, correlate the originating record by Project
+and the bounded operation window; the durable effect/recovery ledger still owns the
+fence after restart. Keepalive cleanup evidence links the preceding native origin;
+expected stale-token cleanup alone is quiet. No diagnostic justifies replay,
+lease reacquisition, destruction or clearing an unresolved effect.
+
 For new isolated release-build failures, operators can open development `api-dev`
 Workers Observability (or its `DeploymentBuildRunner` Durable Object logs) and
 filter `event = deployment.build_failed` and the canonical `deployment_id = dep_…`

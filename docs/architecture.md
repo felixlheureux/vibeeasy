@@ -980,6 +980,17 @@ Checkpoint dev-process quiescence attaches fixed inspection, shutdown or confirm
 
 Public error mapping is a strict product contract. Private capture receives the original exception and keeps its native type, stack, and cause chain after targeted credential redaction. Handled provider exceptions may be WARN even when their public code has expected reporting; pure domain outcomes without an underlying exception need no exception event. Logs/traces/Sentry/OTel are diagnostics, never business truth.
 
+Project lease closure retains the first ownership-loss cause and phased secondary
+inspection, revoke, settlement, release and completion failures. Explicit heartbeat
+rejection is distinct from an RPC exception. Owned heartbeat/revoke promises settle
+before closure; exact token/epoch completion can still confirm a lost release reply.
+Reconciled success and historical unknown command results retain observation evidence
+in protected console diagnostics without changing their product result. Recovery
+exceptions are projected at the coordinator before an internal blocked result crosses
+RPC; the admitted caller links the emitted origin and owns terminal capture. An
+exact stored recovery completion can confirm a lost barrier reply through read-only
+inspection, without repeating native work. Origin evidence does not settle effects, release a fence or authorize another barrier.
+
 Server Sentry capture is a best-effort side effect at Platform's existing
 capture-once owner and Auth's unexpected Hono/RPC failure boundaries. Expected
 outcomes stay quiet. It does not wrap product requests or instrument bindings,

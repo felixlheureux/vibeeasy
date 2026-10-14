@@ -78,6 +78,7 @@ export function createHeadlessIdeService(
       getRuntimeConfig(env).coordinator,
       admissionSignal,
       retainAdmissionCleanup,
+      env,
     ),
     (projectId) => markProjectMutableActivity(env, projectId),
   );

@@ -131,6 +131,9 @@ describe("HeadlessIdeService editFile", () => {
         leaseState = transition.state;
         return transition.released;
       }),
+      completion: async (token: string, epoch: number) =>
+        leaseState.completion?.token === token &&
+        leaseState.completion.epoch === epoch,
       heartbeat: async (token: string) => {
         const transition = heartbeatLease(leaseState, token, leaseClock);
         leaseState = transition.state;

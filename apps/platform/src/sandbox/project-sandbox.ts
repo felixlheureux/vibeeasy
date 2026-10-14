@@ -21,7 +21,7 @@ import {
   SourceBackupRecordSchema,
 } from "../development-source-backups/record.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, getDiagnosticContext, VibeEasyError } from "../errors.js";
 import type { WorkspaceSource } from "../ide/runtime.js";
 import { requestTelemetry } from "../observability.js";
 import { OperationDeadline } from "./deadlines.js";
@@ -32,7 +32,7 @@ import {
   settleNativeWork,
   trackNativeWork,
 } from "./native-admission.js";
-import { captureNativeOrigin } from "./native-error.js";
+import { captureNativeOrigin, receiveNativeFailure } from "./native-error.js";
 import { execNative, waitForNative } from "./native-exec.js";
 import {
   atomicNativeWrite,
@@ -1435,15 +1435,54 @@ export class ProjectSandbox extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const hold = await this.ctx.storage.get<WorkHold>(WORK_KEY);
     if (hold && hold.deadlineMs > Date.now() && this.container.running) {
+      let failure: unknown;
+      let clearHold = false;
       try {
-        await this.perform(hold.token, "refreshWork", []);
-      } catch {
-        // A stale alarm cannot renew a replacement's compute. Clear only its
-        // own record; never remove a new hold published while this RPC awaited.
-        await this.ctx.storage.transaction(async (storage) => {
-          if ((await storage.get<WorkHold>(WORK_KEY))?.token === hold.token)
-            await storage.delete(WORK_KEY);
-        });
+        const result = await this.perform(hold.token, "refreshWork", []);
+        clearHold =
+          !!result &&
+          typeof result === "object" &&
+          "kind" in result &&
+          result.kind === "ownership_revoked";
+        if (clearHold)
+          failure = enrichError(
+            new Error("project_keepalive_ownership_rejected"),
+            { phase: "lease_keepalive_rejected" },
+          );
+      } catch (error) {
+        clearHold = true;
+        // perform() owns source capture. Link secondary cleanup to that origin.
+        try {
+          receiveNativeFailure(error);
+        } catch (received) {
+          failure = received;
+        }
+      }
+      if (clearHold) {
+        try {
+          // Never clear a replacement hold published while refresh awaited.
+          await this.ctx.storage.transaction(async (storage) => {
+            if ((await storage.get<WorkHold>(WORK_KEY))?.token === hold.token)
+              await storage.delete(WORK_KEY);
+          });
+        } catch (cleanup) {
+          throw captureNativeOrigin(
+            enrichError(
+              new AggregateError(
+                [
+                  failure,
+                  enrichError(cleanup, { phase: "lease_keepalive_cleanup" }),
+                ],
+                "project_keepalive_cleanup_failed",
+                { cause: failure },
+              ),
+              getDiagnosticContext(failure) ?? {},
+            ),
+            this.env,
+            this.ctx.id.name ?? "unknown",
+            "lease_keepalive",
+          );
+        }
       }
     }
     // Expiry merely stops keepalive. It doesn't prove compute stopped, start
@@ -1628,6 +1667,21 @@ export class ProjectSandbox extends DurableObject<Env> {
 
   /** Exact bookkeeping barrier; never starts, restores, or destroys compute. */
   async recycleCompute(identity: string): Promise<boolean> {
+    try {
+      return await this.preserveSourceForRecovery(identity);
+    } catch (error) {
+      throw captureNativeOrigin(
+        enrichError(error, { phase: "native.source_recovery" }),
+        this.env,
+        this.ctx.id.name ?? "unknown",
+        "lease_source_recovery",
+        undefined,
+        identity,
+      );
+    }
+  }
+
+  private async preserveSourceForRecovery(identity: string): Promise<boolean> {
     const projectId = this.ctx.id.name;
     if (!projectId) throw new Error("Project identity is missing");
     const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);

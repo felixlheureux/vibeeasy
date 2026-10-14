@@ -2,6 +2,7 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { describe, expect, it, vi } from "vitest";
+import { getDiagnosticContext, projectPrivateError } from "../../src/errors.js";
 import { withProjectLease } from "../../src/ide/coordinator-client.js";
 import {
   SOURCE_CONTINUITY_KEY,
@@ -108,7 +109,15 @@ describe("ProjectCoordinator binding", () => {
             },
           ),
         ),
-      ).rejects.toBe(error);
+      ).rejects.toSatisfy((actual: unknown) =>
+        inspection === "absent"
+          ? actual === error
+          : actual instanceof AggregateError &&
+            actual.cause === error &&
+            JSON.stringify(projectPrivateError(actual).evidence).includes(
+              "inspection lost",
+            ),
+      );
       let token!: string;
       await runInDurableObject(stub, async (_instance, state) => {
         const lease = await state.storage.get<{ active: { token: string } }>(
@@ -1030,4 +1039,148 @@ it("retains old browser evidence across source leases and eviction without execu
     expect(await state.storage.get("browser-session")).toEqual(record);
     expect(await state.storage.get("source-generation")).toBe(1);
   });
+});
+
+it("451-F carries recovery and blocking-storage origins through real coordinator RPC while preserving the restart fence", async () => {
+  const id = ticket();
+  const stub = coordinator(id);
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const holder = await stub.acquire(ticket(), 0, deadline);
+  if (holder.status !== "acquired") throw Error("Missing holder");
+  await stub.revoke(holder.token);
+  const records: Record<string, unknown>[] = [];
+  const log = vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  let restore = () => {};
+  let barrierCalls = 0;
+  try {
+    await runInDurableObject(stub, async (instance, state) => {
+      const native = Reflect.get(instance, "env");
+      const original = native.PROJECT_SANDBOX;
+      native.PROJECT_SANDBOX = {
+        getByName: () => ({
+          recycleCompute: async (identity: string) => {
+            barrierCalls++;
+            // Exact barrier admission persists before the simulated response loss.
+            expect(await instance.admitSourceRecovery(identity)).toBe(true);
+            const block = vi
+              .spyOn(state.storage, "transaction")
+              .mockRejectedValueOnce(
+                new Error("recovery inspection storage EIO"),
+              )
+              .mockRejectedValueOnce(new Error("recovery block storage EIO"));
+            restore = () => {
+              block.mockRestore();
+              native.PROJECT_SANDBOX = original;
+            };
+            throw new Error(
+              "native recovery barrier read EPIPE token=recovery-canary",
+            );
+          },
+        }),
+      };
+    });
+    const action = vi.fn(async () => "must stay fenced");
+    const received = await withProjectLease(
+      env.PROJECT_COORDINATOR,
+      id,
+      action,
+    ).catch((error) => error);
+    expect(received).toMatchObject({
+      code: "workspace.recovery_required",
+      definition: { retry: "inspect_first" },
+    });
+    expect(action).not.toHaveBeenCalled();
+    expect(records).toHaveLength(1);
+    expect(JSON.stringify(records[0])).toContain(
+      "native recovery barrier read EPIPE",
+    );
+    expect(JSON.stringify(records[0])).toContain("recovery block storage EIO");
+    expect(JSON.stringify(records[0])).not.toContain("recovery-canary");
+    expect(JSON.stringify(projectPrivateError(received).evidence)).toContain(
+      "recovery block storage EIO",
+    );
+    expect(getDiagnosticContext(received)?.origin_error_id).toBe(
+      records[0]?.error_id,
+    );
+    restore();
+    await evictDurableObject(stub);
+    const fresh = coordinator(id);
+    expect((await fresh.acquire(ticket(), 0, deadline)).status).toBe(
+      "effects_pending",
+    );
+    expect(barrierCalls).toBe(1);
+    await runInDurableObject(fresh, async (_instance, state) => {
+      expect(await state.storage.get("lease-queue")).toMatchObject({
+        needsRecycle: true,
+        active: null,
+      });
+      expect(
+        Object.keys((await state.storage.get("admitted-effects")) ?? {}),
+      ).toHaveLength(1);
+    });
+    // Owned fixture retains its fence; isolated workerd storage teardown owns it.
+  } finally {
+    restore();
+    log.mockRestore();
+  }
+});
+
+it("confirms exact source recovery after a lost barrier reply without replay", async () => {
+  const id = ticket();
+  const stub = coordinator(id);
+  const deadline =
+    Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs;
+  const holder = await stub.acquire(ticket(), 0, deadline);
+  if (holder.status !== "acquired") throw Error("Missing holder");
+  await stub.revoke(holder.token);
+  let restore = () => {};
+  let calls = 0;
+  const records: Record<string, unknown>[] = [];
+  const log = vi.spyOn(console, "error").mockImplementation((record) => {
+    records.push(record);
+  });
+  try {
+    await runInDurableObject(stub, async (instance) => {
+      const native = Reflect.get(instance, "env");
+      const original = native.PROJECT_SANDBOX;
+      restore = () => {
+        native.PROJECT_SANDBOX = original;
+      };
+      native.PROJECT_SANDBOX = {
+        getByName: () => ({
+          recycleCompute: async (identity: string) => {
+            calls++;
+            expect(await instance.admitSourceRecovery(identity)).toBe(true);
+            expect(await instance.completeSourceRecovery(identity, null)).toBe(
+              true,
+            );
+            throw new Error("exact barrier reply lost after completion");
+          },
+        }),
+      };
+    });
+    const next = await stub.acquire(ticket(), 0, deadline);
+    expect(next.status).toBe("acquired");
+    expect(calls).toBe(1);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      reconciliation_status: "source_recovery_confirmed",
+    });
+    expect(JSON.stringify(records[0])).toContain(
+      "exact barrier reply lost after completion",
+    );
+    if (next.status !== "acquired") throw Error("Missing successor");
+    await stub.release(next.token, next.epoch);
+    await evictDurableObject(stub);
+    expect(await coordinator(id).inspectSourceRecovery()).toMatchObject({
+      status: "cold",
+      continuityRisk: true,
+    });
+  } finally {
+    restore();
+    log.mockRestore();
+  }
 });

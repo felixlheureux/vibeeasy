@@ -25,7 +25,7 @@ export type LeaseState = {
 export type AcquireResult =
   | { status: "acquired"; token: string; epoch: number; expiresAt: number }
   | { status: "effects_pending" }
-  | { status: "recovery_required" }
+  | { status: "recovery_required"; failure?: Error }
   | { status: "cancelled" }
   | { status: "recycle_pending"; retryAfterMs: number }
   | { status: "waiting"; position: number; retryAfterMs: number };
