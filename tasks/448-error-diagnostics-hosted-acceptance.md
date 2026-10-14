@@ -385,7 +385,7 @@ values were absent from served Worker JavaScript. Native Project image manifest
 | 448-D | Two safe independent unexpected Auth Hono calls returned500; expected call400. Auth events `243591c88cbd4fc8901f741b1de95607` and `2a4d9fcbe00749bb8da7918d9e729a7d` share issue `7792134751`, retain `448 Auth identity construction refused password=[REDACTED]` → same-type nested configuration reason, mapped `entrypoint.ts:48/51`, matching release, zero processing errors. Auth persistent logs remain disabled; use Auth event/actual private invocation evidence, not Platform diagnose. | Hosted verified |
 | 448-E | Real compiled App fallback emitted one event `8f5e85b127424a5fb75c81da594cc8b2` / issue `7792134667`, original TypeError and same-type nested theme reason, matching debug-ID asset and mapped `../../../src/app/app.tsx:97/100`, zero processing errors. Removing only the owned browser flag and clicking Try again restored Welcome back. Owned Chromium closed. | Hosted verified |
 | 448-F | Human cannot run ChatGPT/Claude check now and explicitly instructed other checks followed by closure. Real SDK text above proves emitted VibeEasy content; it does not prove a named host representation or any host-added INVALID_ARGUMENT behavior. | Deferred by direct human instruction; not passed |
-| 448-G | Complete retrieved event bodies and tool/diagnose output contain none of the inert credential/body/source/preview/cookie canaries or known operator-token values, while useful causal messages/frames survive. Auth list contains exactly two controlled defects and no normal400 event; authorized invalid argv returned400 `request.validation_failed`/`never`, operation `f687783c-d836-4eae-952a-b36486fc937b`, absent from matching Sentry occurrence set. Native occurrence has one Sentry event with separate correlated native/caller logs; repeated Auth defects group into one issue, and separate REST/MCP fence observations group together. Server inferred IP/location is intentionally retained per human direction; no value copied into artifacts, original-client attribution unproved. | Hosted verified within directed policy |
+| 448-G | Complete retrieved event bodies and tool/diagnose output contain none of the inert credential/body/source/preview/cookie canaries or known operator-token values, while useful causal messages/frames survive. Auth list contains exactly two controlled defects and no normal400 event; authorized invalid argv returned400 `request.validation_failed`/`never`, operation `f687783c-d836-4eae-952a-b36486fc937b`, absent from matching Sentry occurrence set. Native occurrence has one Sentry event with separate correlated native/caller logs; repeated Auth defects group into one issue, and separate REST/MCP fence observations group together. Initial server events exposed SDK-connection IP/location; no value copied into artifacts. The final human choice disables that inference, proved by the fresh exact Auth/Platform events under Final directed inference proof; original-client capture is a separate follow-up. | Hosted verified under final directed policy |
 | 448-H | Matched predecessor real SDK/workerd/Workflow rejection cases remain in the fresh deterministic gate; no cloud outage was induced. Fixture compute/PG/user/Workspace/source cleanup and cold-only DO state cleanup settled, watchdog stopped, six original plus two later temporary source files restored exactly. Private operator stopped; browser closed. Final serving-byte audit/gate and scratch deletion complete the final row below. Native/source fences and pending truth were never released to obtain diagnostic samples. | Local/runtime verified; final cleanup verification below |
 
 Latest explicit human choice supersedes the preceding retention direction:
@@ -405,3 +405,69 @@ container application image/settings identity. Preserve the first failure. Only 
 confirmed owning setting gap or subsequent changed candidate warrants another
 publication; this task does not reset customer compute or existing coordinator
 state to make deployment green.
+
+Partial-rollout inspection: actual Platform version
+`2c56c726-8e03-47cf-9344-ad57b4de0a8f` is serving at100%; all three native Container
+application names, namespace IDs and `durable_object` policy match exactly, with
+the expected immutable image digests and zero active/starting instances. The
+application `configuration` is empty as expected for Worker-version-owned images,
+not proof of a missing image. Pinned Wrangler applies only selected app settings
+at this post-upload boundary; the redacted CLI log retains its generic failure but
+not the original underlying cause. Do not claim that cause was diagnosed. No
+customer/native state was reset. The next rollout is a changed, human-directed
+inference candidate, after that read-only reconciliation, not blind replay.
+
+The previous full gate actually settled **32/32, zero cached, 7m29.031s** despite
+the attempted forwarded interrupt; its successful result is for the pre-inference
+candidate only. Focused current candidate: Platform SDK **12/12**, Auth **11/11**,
+diagnose + compiled server artifact **46/46** and both server TypeScript checks
+passed. The adjusted test asserts only an empty geo marker/no IP or identity,
+instead of forbidding the marker's key; inbound email/IP/city and auto-inference
+settings are explicitly rejected. Nothing meaningful was weakened.
+
+Do not run the full root gate concurrently with deployment: root configuration
+fixtures write the shared ignored `wrangler.generated.jsonc`. This run exposed that
+shared local artifact risk; no causal claim is made for the provider error, but
+subsequent publication and full validation are serialized so exact config/artifact
+inputs cannot race. Next one server-only synthetic privacy experiment is supported
+by the newly passing owning regressions and direct human policy choice. No native,
+checkpoint, source or background fault is repeated. Remove the two private exports
+and deploy clean matching server bytes after exact event verification, then run
+fresh full validation. Human subsequently directed **do not edit tasks/README.md**;
+leave the queue untouched, including its next pointer.
+
+## Final directed inference proof
+
+While work proceeded, the user committed the diagnose fix as `2d468f1c` and final
+server inference policy as `cf1e23190c929fff5c81dcb6c010fd851a528a47`. Preserve those
+commits and the queue work. Actual directed server probe versions are Auth
+`ad64b637-38ee-4150-80e8-26af604db9f1` and Platform
+`7b3f7a2e-fe47-4d35-b193-45eac55eeebe`, release `cf1e2319…`, development.
+
+New occurrence interval `2026-10-14T14:16:59.717Z`–`14:17:00.982Z`, fixed query end
+`14:18:00.982Z`: exactly one Auth and one Platform safe synthetic Hono occurrence.
+Auth event `cdab9b0bb56d4060a60afac1c6b0272a` / issue `7792203205`, mapped temporary
+`entrypoint.ts:47/50`; Platform event `5c0540c346c04a41b9ed52650974103a` / issue
+`7792203260`, error `e8b0aeb0-41a9-419e-a272-ed24cbb24c10`, operation
+`5f41ded1-03c0-45d0-9b0a-5305550c04d2`, mapped temporary `index.ts:98/101`.
+Both full retrieved events contain **no meaningful user/IP/geo context**, no canary,
+original and nested TypeError messages with linked mechanisms and correct mapped
+source frames, zero processing errors, and the matching actual release. Previous
+native/source/background causal evidence remains; these new cases isolate the
+changed shared output inference policy without replaying their effects.
+
+The original native/source/maintenance/App probe artifacts used release `689cdfce…`.
+The dashboard is intentionally unchanged after its clean rollout (version
+`b6446018-9d8c-47e3-817b-51cf5ca42b6e`, compiled release `689cdfce…`). Final server
+rollout uses committed `cf1e2319…`; verify component releases independently instead
+of inventing one release for unchanged components.
+
+Both private inference entrypoints have now been restored byte-for-byte. Stop the
+exact owned operator, publish the cleaned directed servers, then audit all served
+modules. Provider multipart code order is not fixed: Auth can return its map before
+JavaScript. The audit now streams/discards non-owning parts and retains only the
+bounded owning JS module; it does not read an arbitrary first part as code or collect
+maps into memory. Root validation and deployment are serialized. Only after clean
+publication/byte audit run the final fresh full gate on this committed candidate
+plus final docs. Original-client context remains an explicitly scoped follow-up,
+not an inference or a new feature claimed by this task. Queue file stays untouched.

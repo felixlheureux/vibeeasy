@@ -124,6 +124,13 @@ Platform projection; they add no deploy-time option. Native private logs retain
 their redacted exception detail. The adapter uses the SDK's bounded two-second
 flush in `waitUntil`; it introduces no product timeout or retry.
 
+Auth/Platform reconstruct events with constant `sdk.settings.infer_ip = never`
+and an empty `user.geo` marker, matching browser inference suppression. These
+markers prevent Relay from adding the SDK delivery connection's IP/location;
+they copy no incoming user identity or geo fields. They are code-owned safeguards,
+not environment tuning. Explicit trusted original-client context for attack
+investigation remains separate work; these events cannot attribute an attacker IP.
+
 `deploymentWorkflowConfig` in `@vibeeasy/config` owns the Platform Workflow
 projection shared by base/local/type/deploy configuration. Wrangler deploys the
 domain class and Workflow resource together; no OpenTofu Workflow or Queue is

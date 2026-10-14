@@ -42,6 +42,11 @@ checks need no Sentry credentials. Task448 owns hosted ingestion/grouping and
 symbolication of the new server diagnostic content; completed Task111 evidence is
 historical proof for its release.
 
+Server SDK-envelope checks also assert explicit IP-inference suppression and only
+an empty geo marker, rejecting incoming identity/IP/location content while retaining
+causal messages and frames. Matching hosted event inspection is needed to prove
+Relay does not add transport-connection IP/location after SDK emission.
+
 Background diagnostics regressions use the existing PostgreSQL/Miniflare deployment
 Workflow fixture for admission, phase and database-close failure combinations,
 actual nonretryable no-replay behavior, phase observation failure and unchanged
