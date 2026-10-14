@@ -1,6 +1,6 @@
 # Task 470 — Accept Complete Error Visibility Across the Remaining Flows
 
-**Status:** Planned. **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 → resume 434 → 339–345 → 418–421.
+**Status:** Planned. **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469. **Next:** [494](494-native-command-receipts.md), beginning parent 493's combined workspace/source sequence with 471; follow [README.md](README.md).
 **Type:** Integrated audit/acceptance; no broad implementation authorized here.
 
 ## Why this is separate from 448
@@ -129,4 +129,3 @@ Update the beta-defect runbook and debugging/testing/configuration docs only for
 ## Stop condition and completion report
 
 Stop at one truthful verdict. Do not start performance work with unresolved required rows or implement a runtime rewrite here. Use TEMPLATE.md's complete report including Research, Tests, Failure/recovery evidence, Provider/cloud/AX evidence, Docs impact, Deviations, Follow-ups and Debug residues. Attach the closed inventory/retrieval ledger. Named-host deferral is not evidence of actual ChatGPT/Claude rendering.
-

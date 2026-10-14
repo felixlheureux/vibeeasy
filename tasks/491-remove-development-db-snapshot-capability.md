@@ -1,7 +1,7 @@
 # Task 491 — Remove the development DB snapshot capability completely
 
 **Priority:** P0 simplification. **Status:** Planned; executable.
-**Parent:** [471](471-background-source-autosave-plan.md). **After:** [488](488-source-revision-retention-and-cleanup.md). **Before:** [492](492-development-db-snapshot-resource-retirement.md), then [489](489-source-autosave-clean-development-cutover.md).
+**Parent:** [471](471-background-source-autosave-plan.md). **After:** [488](488-source-revision-retention-and-cleanup.md). **Before:** [503](503-retired-workspace-coordination-removal.md), then [492](492-development-db-snapshot-resource-retirement.md), then [489](489-source-autosave-clean-development-cutover.md).
 Task [480](480-disposable-development-database-recovery.md) decouples normal behavior; this task removes its obsolete implementation and documentation. [492](492-development-db-snapshot-resource-retirement.md) performs the authorized clean development reset, then 489 deploys and verifies the replacement. [490](490-source-autosave-hosted-acceptance.md) verifies the complete result.
 
 ## Task-size gate
@@ -128,4 +128,3 @@ Update active architecture, configuration, infrastructure, agent-interface and l
 Stop when application removal is proven and 489/492 have the concrete handoff. Do not delete cloud resources here or begin the next product feature.
 
 Report **Implemented; Engineering evidence; Research; Tests; Failure/recovery evidence; Provider/cloud/AX; Docs impact; Deviations; Follow-ups; Debug residues**. Include exact removed owners, classified remaining references, catalog/config proof, clean-reset target map and required deployment/cleanup still pending.
-

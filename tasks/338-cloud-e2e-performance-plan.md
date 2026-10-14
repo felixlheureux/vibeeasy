@@ -1,9 +1,9 @@
 # Task 338 — Cloud E2E Performance Without Coverage Loss
 
 **Type:** Parent Plan / Cloud Harness + Acceptance — execute children, never this file as one implementation.
-**Status:** Queued immediately after [434](434-container-browser-hosted-acceptance.md), by human direction on 2026-10-13. Execute 339–345 before agent guidance 418–421. The local/deterministic track 324–337 still follows 448 and precedes 434; its acceptance is separate.
+**Status:** Queued immediately after [434](434-container-browser-hosted-acceptance.md), by human direction on 2026-10-13. Execute 339–345 after 434. The local/deterministic track 324–337 follows 504 and precedes 434; its acceptance is separate.
 **Priority:** P0 within the separate cloud-performance workstream; preserve current queue admission.
-**Queue prerequisite:** 434 completed under its actual acceptance contract and recorded human deferrals; follow [the current execution order](README.md), preserving admitted operations and cleanup. Do not wait for 418–421. The earlier diagnostic 448 and local 337 evidence stays intact; neither replaces this track's real-cloud baseline or acceptance.
+**Queue prerequisite:** 434 completed under its actual acceptance contract and recorded human deferrals; follow [the current execution order](README.md), preserving admitted operations and cleanup. Guidance is handled earlier by 502; the obsolete receipt-gate proposal is removed. The earlier diagnostic 448 and local 337 evidence stays intact; neither replaces this track's real-cloud baseline or acceptance.
 **Related parent:** [323 — Test Performance Without Coverage Loss](323-test-performance-without-coverage-loss-plan.md).
 **Original authoring baseline:** `5d64fb4682af1df18db0802ff949a814a8e20964` (historical). **Current-source review:** `6a4284c8aa132d65a64b0e19be8fd97eedf73ba1`, 2026-10-13 Toronto. Task 339 must inventory the actual candidate after 434; this review ran no tests or benchmarks.
 
@@ -87,7 +87,7 @@ Task 345 owns complete hosted validation; each implementation child owns cheap d
 
 Discover additional leaks/duplicates → preserve evidence and create the smallest separate task, not extra milestones in these children. No unrelated correction to active product docs that conflict with old prose; record the discrepancy at its owner. Current code wins over stale example paths without dropping the invariant.
 
-Parent closes only after the preservation ledger, full no-filter cloud run, exact cleanup evidence and comparable performance results are reviewed. Then start [418](418-versioned-agent-guidance-context.md). The local track and earlier product acceptances retain their own status.
+Parent closes only after the preservation ledger, full no-filter cloud run, exact cleanup evidence and comparable performance results are reviewed. Then return to the current queue; no new deferred work is automatically admitted. The local track and earlier product acceptances retain their own status.
 
 ## Parent completion report
 

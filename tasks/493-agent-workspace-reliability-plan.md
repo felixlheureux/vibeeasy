@@ -1,0 +1,110 @@
+# Task 493 — Reliable agent workspace execution and recovery
+
+**Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan; not executable.**
+**Queue:** Preserve the current 451–470 diagnostic work. Run 494–500 immediately after 470, before 472. Interleave 501 after 481, 502 after 485, and 503 after 491/before 492. Run 504 after 490 and before 324. [README.md](README.md) owns the complete order.
+
+## Human decision, scope and exclusions
+
+The user accepted the code review and requested detailed implementation tasks. Make file creation/editing, execution, saving and recovery reliable on Cloudflare. Ordinary command failure, timeout, invalid input or development-server failure must not require an operator to edit Durable Object storage or delete the Project.
+
+This is a targeted replacement of workspace control and recovery, coupled to [471](471-background-source-autosave-plan.md). It is not authorization to remove dashboard preview, Chromium, code intelligence, production health checks, authentication or Project isolation. Keep preview active-workspace-only and explicitly human-started. Keep Chromium and semantic tooling on demand; their failures cannot disable ordinary file operations or saving. Humans can use the deployed application for review; optional browser checks are never fabricated as passed.
+
+No legacy readers, duplicated coordinators, compatibility aliases, dormant feature flags, state importers or archived obsolete feature instructions. Existing VibeEasy development data/resources may be wiped and recreated under 492/489, including development-environment Live apps. Separate production and unrelated accounts remain excluded. A reset performed during rollout is not the product's recovery mechanism.
+
+## Audit and evidence limits
+
+Reviewed main bf05700d048fddb593def076177616411cb2bca6; refreshed at ae45c45ef0e1a9e1a47677ead5b0a22fa0332029, which completed 450. Preserve that completion and all later concurrent work. This is code/document research, not a hosted reproduction.
+
+| Confirmed current boundary | Consequence | Owner |
+| --- | --- | --- |
+| sandbox/process-supervisor.mjs requires !timedOut for completed; ProjectSandbox.performAdmitted retains uncertain durable runCommand effects | A terminal timeout can retain a Project-wide fence | 494–496 |
+| sandbox/coordinator.ts and ProjectSandbox.recycleCompute only automatically recover owners with nativeEffects === false | Native failures have a blocking path without general resumption | 496,501 |
+| tests/runtime/native/lease-settlement.runtime.test.ts explicitly expects an invalid native source path to require recovery | Existing assertions preserve the wrong availability behavior | 496 |
+| ide/service.ts admits reads, execution and checkpoint under one lease; sandbox/ide-service.ts supplies DB recovery to all normal source preparation | Cold source access can install dependencies or restore DB state | 497 |
+| workspace.inspect catches observation failure into a cold-shaped result; inspectRole/roleLogs depend on process identity parsing | Actual compute state, application health and evidence are conflated | 498 |
+| processes() lists dev/semantic roles; effect records lack command identity and phase | Unknown execution cannot be inspected as an exact command | 494,495,499 |
+| project-maintenance.ts retries terminal/unknown intents; automatic checkpoint shares the failed admission | More logging/retries cannot repair the missing recovery path | 477,487,501 |
+| Website check performs two build/Miniflare test passes plus another build, asserting starter identity and no script/form | Repeated template certification burdens normal development | 500 |
+
+The first reported Pointsys command was interrupted after approximately 66.9 seconds; the current configured command maximum is 120 seconds. Do not assert which clock fired, that Chromium caused a crash, or that the original command is proven to own the retained effect. The second incident exposed role_supervisor_command_unknown: VibeEasy could not validate its supervisor's /proc identity, not an unsupported Cloudflare opcode. Preserve distinct parsing/read/identity evidence. Previously saved checkpoint integrity does not establish survival of later unsaved edits.
+
+## Required implementation architecture
+
+1. One ProjectSandbox-owned runtime control record decides admission and physical-generation transitions. Remove the separate ProjectCoordinator lease/effect/recovery authority in 496. PostgreSQL remains business truth for Projects, durable source revisions, checkpoints and deployment intents; R2 remains immutable source bytes. ProjectSandbox control state is execution coordination, not another latest-source pointer.
+2. A small native command runner produces bounded logs and terminal receipts. A command has a stable platform-issued execution identity and a physical-generation identity. It can be inspected after the initiating request ends. Generic effect kinds do not replace command identity.
+3. Distinguish transport wait, command outcome, local writer activity and durable-source coverage. A timed-out command may be stopped with partial file changes. A disconnected caller may have a still-running command. An external side effect can remain uncertain after local execution stops. Never automatically replay arbitrary commands.
+4. Admission orders tool-initiated foreground mutations. It does not claim a filesystem-wide transaction or exclusion of arbitrary detached/background writers. Exact edits still validate current bytes; autosave captures observed bytes under 473/478's fidelity rules. Keep generation checks and process identity before signalling.
+5. Pure authorized source inspection and bounded source capture do not queue behind an entire command. A cold read may hydrate verified source but does not install dependencies, restore/migrate D1 or launch dev/semantic roles. Runtime preparation is separate, repeatable where convergent, and reports its actual failing phase.
+6. Mutating operations may return a concrete busy result naming the owning public execution. Expiry, a missing PID, a rejected RPC or receiverSettled alone is not proof of quiescence. Confirmed local settlement or confirmed physical replacement resolves local ownership; uncertainty about remote command effects remains attached to that command.
+7. No PostgreSQL transaction spans provider I/O. Validate and authorize before native admission. Capture original error/cause once at its accountable boundary; preserve 450–470 diagnostics without restoring wrappers, generic labels or swallowed observations.
+8. Public execution evidence is bounded and Project-authorized. Native receipts/logs/source remain untrusted bytes; a forged file cannot authorize cross-Project access, a save promotion or runtime replacement. Do not ship provider credentials to generated code.
+
+Illustrative internal separation, not four competing sources of truth:
+
+    execution: starting | running | exited | timed_out | cancelled | interrupted | unknown
+    local_activity: active | settled | unknown
+    source_save: pending | saving | saved | failed
+    development_process: running | stopped | failed | unknown
+
+Keep these meanings in their owning contracts; do not collapse them into workspace.outcome_unknown. A terminal exit is not application correctness, and a confirmed save is not a successful build.
+
+## Public development experience
+
+Keep workspace.exec as the start/short-wait entry point. 499 owns canonical execution IDs plus workspace.execution.inspect (bounded wait/output cursor) and workspace.execution.cancel. Extend existing process inspection so a lost start response can be reconciled without inventing a caller idempotency key or matching commands by argv. Normal reads, writes and exact edits retain their current public names.
+
+One active foreground mutation per Project is sufficient initially. A start response lost after native launch does not permit another launch. Read-only status/wait does not restart commands, wake cold compute or extend user activity forever. Cancellation targets one known command and observes its result; transport cancellation is not rollback.
+
+Basic file work does not require a preview, browser, semantic server or a receipt claiming that an agent read instructions. 502 replaces the queued 417–421 receipt-enforcement design with concise maintained guidance and focused contract evidence. It retains requirements clarification, exact Project selection, resumed-conversation inspection, no blind replay and truthful reporting.
+
+## Source durability and recovery integration
+
+471 remains source persistence/deployment owner. The following amendments supersede its older coordinator/maintenance implementation assumptions:
+- 473/478 capture through the new runtime owner's bounded read lane; no secondary mutable executor and no network-length mutation lock.
+- 477 moves autosave scheduling into the ProjectSandbox runtime owner. Reuse 454's classification/backoff, not its old DO topology. One alarm schedules source saves and idle work without waking cold compute or extending activity through its own scans.
+- 481 selects/restores the latest confirmed source revision into genuinely fresh compute. 501 resolves execution/lifecycle state and never overwrites an uncertain live tree just because status says cold.
+- 483 pins a captured remote revision and releases capture admission before upload/build waiting. No dev/semantic stop, dependency installation, Git-index mutation or D1 export merely to save.
+- 487 flushes before intentional retirement and transfers the last old maintenance caller. 503 removes obsolete coordination/maintenance resources and docs; 492 may reset the development stack.
+- 489 is the single coherent development rollout after all implementation children. Do not deploy partial control/receipt/API/schema changes to existing user Projects.
+- 490 certifies source fidelity and exact-source release; 504 certifies continued development through failures. A matching shared run may satisfy overlapping assertions only with exact evidence references, not blanket equivalence.
+
+Asynchronous saving has a visible unsaved window. No zero-loss guarantee is claimed. Before an intentional destructive runtime replacement, preserve accessible newer source or refuse that destruction with a precise reason. Ordinary uncertainty must not prevent inspecting/exporting saved revisions. If compute is already lost, resume from verified saved source and report possible unsaved loss; do not permanently fence the replacement.
+
+## Ordered executable children
+
+| Child | Dominant outcome | Prerequisite / execution slot |
+| --- | --- | --- |
+| [494](494-native-command-receipts.md) | Record native command lifecycle independently of application success | 470 |
+| [495](495-native-command-inspection-and-cancellation.md) | Inspect, wait for and cancel an exact native command | 494 |
+| [496](496-single-owner-workspace-admission.md) | Replace Project-wide effect fences with runtime-owned mutation admission | 495 |
+| [497](497-source-only-workspace-preparation.md) | Open and edit source without preparing the application runtime | 496 |
+| [498](498-independent-workspace-observations.md) | Keep workspace diagnostics usable when optional roles fail | 497 |
+| [499](499-resumable-workspace-exec.md) | Expose resumable command execution through REST and MCP | 498 |
+| [500](500-website-development-validation.md) | Make Website validation appropriate for generated Projects | 499 |
+| [501](501-source-preserving-workspace-recovery.md) | Recover development without manual coordinator surgery | 481 and 494–499 |
+| [502](502-simple-agent-development-guidance.md) | Teach the simplified development workflow without admission receipts | 485 and 499–500 |
+| [503](503-retired-workspace-coordination-removal.md) | Remove retired workspace coordination resources and instructions | 487–488 and 491 |
+| [504](504-workspace-reliability-hosted-acceptance.md) | Accept continued development after execution and runtime failures | 490,501–503; before 324 |
+
+Each child follows TEMPLATE.md and owns at most three coupled milestones. Re-run sizing before assignment; split an unexpectedly broad caller migration rather than creating a generic execution framework or weakening invariants.
+
+## Official research checked 2026-10-14
+
+| Source | Verified constraint / design consequence |
+| --- | --- |
+| [Cloudflare Container API](https://developers.cloudflare.com/containers/api/durable-object-container/) | exec starts an argv process in running compute; request cancellation does not stop it; signal/kill addresses the directly launched process; observe exit and avoid signalling an exited handle. Keep guarded native cancellation and process-group ownership. |
+| [Cloudflare background processes](https://developers.cloudflare.com/sandbox/commands/run-background-processes/) | Later requests cannot reuse a prior request's process handle; bounded on-disk lifecycle/output records are a supported pattern. Do not promise SDK 0.x session/process-manager methods in 1.0. |
+| [Cloudflare command migration](https://developers.cloudflare.com/sandbox/sdk/migrate/commands/) | 1.0 has argv execution, explicit environment and no old core sessions; separate request waiting from process lifetime. A process-group timeout is not proof that arbitrary remote side effects never happened. |
+| [Sandbox lifetime](https://developers.cloudflare.com/sandbox/concepts/lifetime/) | DO restart can leave the same container alive; disk is ephemeral on replacement; inactivity configuration must be re-established. DO eviction alone does not authorize restoring over files. |
+| [R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/) | Object visibility is strong, but a negative read does not settle an earlier in-flight PUT. Keep immutable convergent uploads and fenced publication. |
+| [Astro Cloudflare adapter](https://docs.astro.build/en/guides/integrations-guide/cloudflare/) | Development uses workerd; build success does not prove dev runtime health. Diagnose the pinned adapter, not repeated speculative config variants. |
+| [Container pricing](https://developers.cloudflare.com/containers/platform/pricing/) | Provisioned memory/disk accrue while running; CPU is active usage. Reduce needless server runtime and repeated builds; no unmeasured browser-removal savings claim. |
+
+Pinned audit baseline: @cloudflare/sandbox 1.0.0, Node 24.21.0 image, Wrangler 4.147.0, Website Astro 6.4.8 / adapter 13.7.0, image-owned Playwright 1.63.0. Revalidate installed pins, image digest and official APIs before coding; dated documentation is not proof of the exact deployed revision.
+
+## Proof ledger and final stop
+
+504 maintains one case ledger with assertion owner, candidate/image/config revision, local/native/hosted result, evidence reference and exact owned cleanup. Required journeys: ordinary nonzero exit; fully settled timeout; lost start/finish response; cancellation; invalid path; broken package/config; role identity mismatch; dev/semantic death; DO eviction with live compute; physical replacement; autosave while a long command runs; independent saved-source access; deployment from a pin; stale writer rejection; no duplicate command/provider side effect; isolation and bounded output. Preserve already-valid assertions and explicitly replace tests whose only purpose was permanent fencing.
+
+Implementation is complete only when the final candidate permits continued source work and saves after ordinary execution failures, removes obsolete authority/resources/docs and passes 490/504. No task may close by adding a repair runbook that still requires manual DO ledger edits.
+
+This planning commit changes tasks/indexes only. Active architecture docs remain current implementation truth until each implementation owner changes code and its contract together. 496 must update AGENTS.md §7 and relevant recovery rules explicitly; do not silently bypass the old invariant.

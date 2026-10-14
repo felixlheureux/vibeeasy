@@ -1,7 +1,7 @@
 # Task 472 — Define the bounded saved-source manifest and file policy
 
 **Priority:** P0 source durability. **Status:** Planned; executable only at its queue position.
-**Parent:** [471](471-background-source-autosave-plan.md). **Predecessor:** [470](470-remaining-error-visibility-acceptance.md). **Final hosted acceptance:** [490](490-source-autosave-hosted-acceptance.md).
+**Parent:** [471](471-background-source-autosave-plan.md). **Predecessor:** [500](500-website-development-validation.md). **Final hosted acceptance:** [490](490-source-autosave-hosted-acceptance.md).
 
 ## Task-size gate — before implementation
 
@@ -13,7 +13,7 @@ Give every saved source tree one deterministic, bounded identity independent of 
 
 ## Why now / dependency
 
-Execute after 470 within parent 471's queue, after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
+Execute after 500 within parent 471's queue, after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
 
 ## Required context
 
@@ -143,4 +143,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

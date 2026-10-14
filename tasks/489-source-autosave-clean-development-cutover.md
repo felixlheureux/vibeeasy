@@ -13,9 +13,11 @@ Leave one implemented source-autosave architecture with no legacy fallback or mi
 
 ## Why now / dependency
 
-Execute after 492 (following 491 removal), after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
+Execute after 492 (following 491 snapshot removal and 503 runtime-resource retirement preparation), after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
 
 ## Required context
+
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
 
 Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), the locked decisions/research in [471](471-background-source-autosave-plan.md), the current owners below, and:
 
@@ -51,6 +53,8 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - **Timeout rule:** a failing clock requires the unchanged focused reproduction, phase/elapsed time, actual awaited invariant, normal-scheduling comparison, pinned version and cause classification from docs/testing.md. Unknown cause is not permission to increase a timeout. No sleeps or blind replay to get a green test.
 
 ## Locked decisions / invariants
+
+- Deploy one coherent candidate containing 494–503, all source-save children and 491's snapshot removal, after 492's reset. Worker, native image, schema, generated bindings and tools must match. No partial rollout using old ProjectCoordinator/ProjectMaintenance state; verify retired resources are absent and the single current runtime owner is provisioned.
 
 - One source format/store/ledger/save path is authoritative. Remove DirectoryBackup/Git-commit and source+D1-pair requirements, old continuity dead ends, obsolete aliases and unused dependencies/bindings; preserve unrelated native receipts and real unknown-effect protection.
 - The human permits wiping all VibeEasy development data and affected resources if simpler. Use 492's clean target and recreate the development schema/Projects/accounts/fixtures as needed. No old dev source, SQL rows, artifact or checkpoint migration is required. Production and unrelated accounts remain outside this reset.
@@ -154,4 +158,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

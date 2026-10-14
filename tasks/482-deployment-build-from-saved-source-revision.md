@@ -1,7 +1,7 @@
 # Task 482 — Build releases from verified immutable saved source
 
 **Priority:** P0 source durability. **Status:** Planned; executable only at its queue position.
-**Parent:** [471](471-background-source-autosave-plan.md). **Predecessor:** [481](481-workspace-recovery-from-latest-source-save.md). **Final hosted acceptance:** [490](490-source-autosave-hosted-acceptance.md).
+**Parent:** [471](471-background-source-autosave-plan.md). **Predecessor:** [501](501-source-preserving-workspace-recovery.md). **Final hosted acceptance:** [490](490-source-autosave-hosted-acceptance.md).
 
 ## Task-size gate — before implementation
 
@@ -13,7 +13,7 @@ Make build and migration provenance depend exclusively on a pinned remote source
 
 ## Why now / dependency
 
-Execute after 481 within parent 471's queue, after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
+Execute after 501 within parent 471's queue, after 470 and before local-performance Task 324. The research baseline is main `81c8699067ec080c54dd80a96a5bf990e3aff4f0`. Re-read predecessor implementation and fresh main; preserve unrelated completed/in-flight repository work and the diagnostic improvements from 450–470. Tasks describe planned changes, not proof of deployed behavior. No legacy migration, compatibility mode or production rollout is required.
 
 ## Required context
 
@@ -147,4 +147,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

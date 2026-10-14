@@ -17,6 +17,8 @@ Execute after 472 within parent 471's queue, after 470 and before local-performa
 
 ## Required context
 
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
+
 Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), the locked decisions/research in [471](471-background-source-autosave-plan.md), the current owners below, and:
 
 - [docs/code-architecture.md](../docs/code-architecture.md)
@@ -45,6 +47,8 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - **Timeout rule:** a failing clock requires the unchanged focused reproduction, phase/elapsed time, actual awaited invariant, normal-scheduling comparison, pinned version and cause classification from docs/testing.md. Unknown cause is not permission to increase a timeout. No sleeps or blind replay to get a green test.
 
 ## Locked decisions / invariants
+
+- Capture uses 496's read-only generation-bound lane. It cannot acquire a Project-wide command lock or restore retired effect-ledger callbacks; bounded staging admission ends before network transfer.
 
 - An inventory scan is bounded and complete; no truncated stdout treated as complete, no symlink-following or whole-tree buffering in the Worker.
 - Stage captured regular-file bytes outside `/workspace/project` under a platform-generated attempt/generation identity. Manifest hashes describe those staged bytes; a later edit never changes an already captured target.
@@ -141,4 +145,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

@@ -63,7 +63,7 @@ Record actual revisions, focused/deterministic/hosted results, safe failure matr
 - [ ] Real first-navigation events survive observer handoff; current-document/history/gap interpretation agrees with 424's contract.
 - [ ] Existing origin/auth, interaction, bounded output, screenshot and exact quota/session cleanup assertions remain green.
 - [ ] Failure phases/redaction/retry matrix is proved at the stated boundary; provider facts and historical unknowns are not exaggerated.
-- [ ] Required fresh deterministic and selected hosted results pass, owned resources/debug residue are reconciled, and the queue advances to 418 only on the accepted verdict.
+- [ ] Required fresh deterministic and selected hosted results pass, owned resources/debug residue are reconciled, and the current queue advances only on the accepted verdict.
 
 ## Stop condition / completion report
 

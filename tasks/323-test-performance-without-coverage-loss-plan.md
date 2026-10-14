@@ -1,10 +1,10 @@
 # Task 323 — Test Performance Without Coverage Loss
 
 **Type:** Parent Plan / Engineering Productivity + Acceptance — execute children, not this file.
-**Status:** Queued immediately after [448](448-error-diagnostics-hosted-acceptance.md), by human direction on 2026-10-13. Execute 324–337 before resuming 434, then 339–345 and 418–421; preserve already-admitted work and cleanup.
-**Priority:** P0 local/deterministic performance; first workstream after diagnostic acceptance 448.
-**Queue prerequisite:** [448](448-error-diagnostics-hosted-acceptance.md) completed under its actual acceptance contract. Earlier Sentry 111–113 and guidance 399 prerequisites are already closed. This queue placement applies to every child; technical dependencies below remain unchanged. [tasks/README.md](README.md) is the authoritative execution index.
-**Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. Task 324 must measure the actual post 448 candidate; this review did not run benchmarks or certify test redundancy.
+**Status:** Queued immediately after [504](504-workspace-reliability-hosted-acceptance.md), following the combined 493/471 redesign. Execute 324–337 before resuming 434, then 339–345; preserve already-admitted work and cleanup.
+**Priority:** P0 local/deterministic performance; after source/runtime acceptances 490/504.
+**Queue prerequisite:** [504](504-workspace-reliability-hosted-acceptance.md) completed after 490 under their actual acceptance contracts. Earlier Sentry 111–113 and guidance 399 prerequisites are already closed. This queue placement applies to every child; technical dependencies below remain unchanged. [tasks/README.md](README.md) is the authoritative execution index.
+**Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. Task 324 must measure the actual post 504 candidate; this review did not run benchmarks or certify test redundancy.
 
 ## Human outcome and authority
 
@@ -43,7 +43,7 @@ All fourteen children remain scoped to valid local/deterministic outcomes. Keep 
 
 | Children / finding | Current evidence and execution consequence |
 | --- | --- |
-| 324 — baseline | Rebaseline after 448. Include the newer diagnostic, source-continuity, active-only preview and native verification proof owners; old audit totals are not the new inventory. |
+| 324 — baseline | Rebaseline after 504. Include the newer diagnostic, source-continuity, active-only preview and native verification proof owners; old audit totals are not the new inventory. |
 | 325 / 329 — F02/F03 | Both Workflow fixtures still bundle inside setup; the deployment file still has nine scenario setup calls and the safe/unknown direct/public pairs. Compilation reuse is valid scope; recovery-path equivalence still requires proof. Preserve 447's later failure/cleanup assertions. |
 | 326 — F01 | Current baseline contains 19 scenarios. Seven original detailed metric consumers remain candidates; two newer normal scenario reruns additionally inspect live harness state. Do not replace their state assertions with the final state after the whole corpus. Native exec/image verification replaces retired browser tools. |
 | 327 — F04 | All three positive checker tests still scan the actual checkout. Keep new image/tooling and architecture negative cases while isolating the positive fixtures. |
@@ -54,7 +54,7 @@ All fourteen children remain scoped to valid local/deterministic outcomes. Keep 
 | 334 — F07 | The same real CLI export/import/persistence-root fixture and first-result-only query parser remain. Batching remains conditional on complete pinned CLI result validation. |
 | 335 — F13 | Migration test now hardcodes 30 and checks App/Basic/Website/Game plus absence of Starter rows. Derive expectations from committed history; never restore retired catalog entries to satisfy the old ledger. |
 | 336 — F11 | Outer Turbo cap 1, ordinary Vitest workers 2 and manual CI overrides 2 remain. Measure only the bounded candidate; retaining current policy is a valid result. |
-| 337 — acceptance | Reconcile the actual post 448 baseline and final source. Preserve newly added diagnostics and native verification evidence; retired feature proofs map to supported replacements/absence. Then resume 434. |
+| 337 — acceptance | Reconcile the actual post 504 baseline and final source. Preserve newly added diagnostics and native verification evidence; retired feature proofs map to supported replacements/absence. Then resume 434. |
 
 Before editing any test, re-read its current assertions and amend the child preservation ledger for changes since this review. No task is completed by this review. Existing cache, equivalence and concurrency decision gates remain: reject an unsafe candidate or keep it unchanged with evidence; do not perform open-ended experiments or weaken correctness to force a speedup.
 

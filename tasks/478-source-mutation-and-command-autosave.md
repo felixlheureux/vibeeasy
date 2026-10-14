@@ -17,6 +17,8 @@ Execute after 477 within parent 471's queue, after 470 and before local-performa
 
 ## Required context
 
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
+
 Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), the locked decisions/research in [471](471-background-source-autosave-plan.md), the current owners below, and:
 
 - [docs/code-architecture.md](../docs/code-architecture.md)
@@ -47,10 +49,12 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 ## Locked decisions / invariants
 
+- Hook 494–499's durable execution identities at launch, observed completion, timeout and cancellation. A lost client response does not lose the save trigger. Pure source reads remain source-only under 497; never reinstall dependencies to mark source dirty.
+
 - Persist pending intent before possible mutation, then notify observed completion/change. Failure to schedule after a completed mutation must not falsely report 'write never happened' or invite replay.
 - Cover whole-file write, exact edit, shell writes/deletes/renames/generation, package lock changes, uploads and source-producing background/semantic processes. Periodic reconciliation covers writes not visible to the tool hook. Include initial template hydration, imports, restores followed by user changes, failed package installs and source-generating install hooks. A newly bootstrapped Project must acquire its first complete saved revision without requiring a manual checkpoint; restoring an already saved revision is not a new edit by itself.
 - A successful edit means local edit applied; saved status separately reports remote coverage. Upload never blocks edit/exec response and autosave never stops preview or creates a release.
-- A long foreground exec cannot prevent saving previously completed edits. Use 473's narrow read/capture lane while source mutation admission stays with exec; no lease stealing or broad process freeze.
+- A long foreground exec cannot prevent saving previously completed edits. Use 473's narrow read/capture lane while source mutation admission stays with exec; no admission stealing or broad process freeze.
 - An exec timeout, nonzero exit or unknown outcome may have changed files. Schedule/retain observation and save useful bytes when possible without rerunning the command or interpreting process absence as non-execution.
 
 **Sequential handoff:** this child proves published remote bytes during the held-open command. Full automatic recovery after physical destruction is implemented in 481 and accepted in 490; do not make 478 depend on an unimplemented hydrator or claim an old checkpoint restore proves the new path.
@@ -65,7 +69,7 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 - apps/platform/src/ide/service.ts and admitted-operations.ts
 - apps/platform/src/sandbox/project-sandbox.ts / operations.ts
-- apps/platform/src/sandbox/source-capture.ts and project-maintenance.ts wiring
+- apps/platform/src/sandbox/source-capture.ts and ProjectSandbox-owned autosave wiring
 
 ### May change if required
 
@@ -85,7 +89,7 @@ Unrelated product features, unrelated task acceptance, another agent's in-flight
 
 ### Milestone 2 — Wire nonblocking dirtiness and capture
 
-**Deliverable and implementation:** Publish cheap durable scheduling metadata around uncertain effects. Coalesce completions and background activity. Make read-only capture admission generation-bound and independent of mutation lease duration while retaining confinement, bounds and exact-edit semantics.
+**Deliverable and implementation:** Publish cheap durable scheduling metadata around uncertain effects. Coalesce completions and background activity. Make read-only capture admission generation-bound and independent of foreground command duration while retaining confinement, bounds and exact-edit semantics.
 
 **Touch points:** use the corresponding owners in Expected to change; record actual functions/exports in the completion evidence. **Validate before continuing:** exercise the actual changed effect/read path plus one race or unknown outcome from the failure table; do not use mock-only results as provider proof.
 
@@ -143,4 +147,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

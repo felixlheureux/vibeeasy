@@ -17,6 +17,8 @@ Execute after 484 within parent 471's queue, after 470 and before local-performa
 
 ## Required context
 
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
+
 Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), the locked decisions/research in [471](471-background-source-autosave-plan.md), the current owners below, and:
 
 - [docs/code-architecture.md](../docs/code-architecture.md)
@@ -47,6 +49,8 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - **Timeout rule:** a failing clock requires the unchanged focused reproduction, phase/elapsed time, actual awaited invariant, normal-scheduling comparison, pinned version and cause classification from docs/testing.md. Unknown cause is not permission to increase a timeout. No sleeps or blind replay to get a green test.
 
 ## Locked decisions / invariants
+
+- Integrate source coverage with 499's canonical execution identity/status: command exit, local writer settlement and save publication remain separate facts. [502](502-simple-agent-development-guidance.md) next owns full guidance reconciliation; this task owns schema/producers/consumers and directly changed wording, not an instruction receipt gate.
 
 - One shared source-save projection distinguishes never saved, pending/saving, last completed revision, blocked/failed and observation unknown. Keep last_saved_at/revision and pending/coverage facts separate so a newer failure cannot erase the known good save.
 - Do not promise current live bytes are all durable while an unobserved background writer may change them. Distinguish observed saved generation from active writer/observation uncertainty; an edit success acknowledges local application, not remote durability.
@@ -144,4 +148,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

@@ -17,6 +17,8 @@ Execute after 474 within parent 471's queue, after 470 and before local-performa
 
 ## Required context
 
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
+
 Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), the locked decisions/research in [471](471-background-source-autosave-plan.md), the current owners below, and:
 
 - [docs/code-architecture.md](../docs/code-architecture.md)
@@ -30,7 +32,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - packages/db/src/schema/projects.ts, development-source-backups.ts, development-checkpoints.ts — current pointer/ownership constraints
 - apps/platform/src/ide/development-checkpoints.ts — Project row lock and inspect-after-unknown patterns
 - apps/platform/src/development-source-backups/service.ts — artifact ownership
-- apps/platform/src/sandbox/coordinator.ts — existing mutation/physical-generation fences
+- apps/platform/src/sandbox/project-sandbox.ts — 496's runtime-owned admission and physical-generation fence
 
 **Known-good pattern:** Reuse real Project row locks, composite ownership FKs, unique operation identity and scoped DB lifetime. No DB transaction remains open over native or R2 work.
 
@@ -141,4 +143,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

@@ -1,9 +1,9 @@
 # Task 324 — Test Performance Baseline and Proof Inventory
 
 **Type:** Bounded measurement/audit task; no optimization implementation.
-**Status:** First executable immediately after [448](448-error-diagnostics-hosted-acceptance.md), by human direction on 2026-10-13; parent 323 owns the ordered 324–337 workstream.
+**Status:** First executable after [504](504-workspace-reliability-hosted-acceptance.md); parent 323 owns ordered 324–337.
 **Priority:** P0
-**Depends on:** completed diagnostic acceptance 448 for queue admission. Baseline the actual post 448 checkout; preserve already-admitted work, completed 442 evidence and all later diagnostic proofs.
+**Depends on:** completed source acceptance 490 and runtime acceptance 504 for queue admission. Baseline the actual post 504 checkout, including new native execution/recovery and autosave proof owners; preserve earlier completed evidence and all still-applicable assertions.
 **Successor:** [325](325-reuse-immutable-workflow-test-bundles.md); this evidence also gates all later children.
 
 ## Task-size gate

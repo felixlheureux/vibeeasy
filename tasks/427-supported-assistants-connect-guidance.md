@@ -1,7 +1,7 @@
 # Task 427 — Clarify Officially Supported Assistants in Connect Agent
 
 **Status:** Complete — 2026-10-12. **Priority:** P1, small UI copy/list change.
-**Queue:** after [421](421-required-guidance-hosted-acceptance.md), before independent Tasks324/339. This is queue placement, not a new technical dependency on guidance enforcement. Preserve already-admitted work and completed task evidence.
+**Queue:** Completed; retain recorded evidence. The current queue is [README.md](README.md); the former guidance-gate prerequisite has been removed.
 
 ## Goal
 

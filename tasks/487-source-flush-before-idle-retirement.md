@@ -17,6 +17,8 @@ Execute after 486 within parent 471's queue, after 470 and before local-performa
 
 ## Required context
 
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
+
 Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), the locked decisions/research in [471](471-background-source-autosave-plan.md), the current owners below, and:
 
 - [docs/code-architecture.md](../docs/code-architecture.md)
@@ -28,7 +30,8 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 ## Current implementation / starting map
 
-- apps/platform/src/sandbox/project-maintenance.ts — activity/checkpoint/retirement alarm state
+- apps/platform/src/sandbox/project-sandbox.ts — 477's current autosave/runtime/idle dispatcher
+- apps/platform/src/sandbox/project-maintenance.ts — last old retirement caller to remove
 - apps/platform/src/sandbox/maintenance.ts — private maintenance entrypoint
 - apps/platform/src/ide/idle-retirement.ts and automatic-checkpoint.ts — lease and heavy save-before-retire
 - apps/platform/src/projects/service.ts — archive/reopen durable admission
@@ -48,6 +51,8 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 ## Locked decisions / invariants
 
+- Complete retirement transfer into 477's ProjectSandbox dispatcher. Remove the old ProjectMaintenance implementation, callers, exports, active binding/config and generated types now; 503/492 own the remaining provider retirement inventory and execution. No forwarding class or invalid export/binding combination between tasks.
+
 - Idle retirement flushes source-only work, then rechecks activity/writer generation before destroying compute. New work racing the flush prevents retirement; no dev DB export or automatic release is performed.
 - A pending/unknown save prevents voluntary destructive retirement; retain the last good save and original failure. Terminal blocked state stops hot retries and remains visible; transient retries use bounded backoff. Provider-caused termination remains possible and is reported honestly.
 - Autosave itself does not reset the human-idle clock or keep a cold container alive. Retired/cold Projects have no periodic source scan loop; save/retry/retirement share earliest-due alarm ownership.
@@ -63,7 +68,7 @@ Choose small helper names/file splits and repository-consistent test placement. 
 ### Expected to change
 
 - apps/platform/src/ide/idle-retirement.ts and automatic-checkpoint.ts retirement
-- apps/platform/src/sandbox/project-maintenance.ts and maintenance.ts
+- apps/platform/src/sandbox/project-sandbox.ts and its scheduler; retired project-maintenance.ts/maintenance.ts
 - apps/platform/src/projects/service.ts or narrow archive composition
 - apps/platform/src/sandbox/project-sandbox.ts lifecycle boundary
 
@@ -111,7 +116,7 @@ Preserve original cause, phase and request/operation correlation; cleanup or tel
 From repository root, use the package's actual runner. New test paths below are intended owners to create under that runner; inspect discovery/config before adding them. If a test is renamed, move its assertions and record the exact final selector rather than claiming the old command passed.
 
 ```bash
-corepack pnpm --filter @vibeeasy/platform test:worker tests/runtime/project-maintenance.runtime.test.ts
+corepack pnpm --filter @vibeeasy/platform test:worker tests/runtime/workspace-autosave-scheduling.runtime.test.ts
 corepack pnpm --filter @vibeeasy/platform test:integration tests/integration/project-development-state.integration.test.ts
 corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:foundation tests/runtime/native/project-sandbox.runtime.test.ts
 ```
@@ -144,4 +149,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

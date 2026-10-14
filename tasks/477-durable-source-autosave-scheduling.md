@@ -9,7 +9,7 @@ This child owns one outcome below, with at most three milestones and one failure
 
 ## Goal
 
-Use the existing Project maintenance alarm to drive durable, bounded source autosave.
+Use the ProjectSandbox-owned alarm to drive durable, bounded source autosave alongside runtime and idle deadlines.
 
 ## Why now / dependency
 
@@ -27,12 +27,13 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 ## Current implementation / starting map
 
-- apps/platform/src/sandbox/project-maintenance.ts — due, markMutableActivity, alarm, retirement state
+- apps/platform/src/sandbox/project-sandbox.ts — sole runtime owner after 496; existing alarm/work deadlines
+- apps/platform/src/sandbox/project-maintenance.ts — old due/activity/alarm semantics to transfer, not the new autosave owner
 - apps/platform/src/sandbox/maintenance.ts — binding-only WorkspaceMaintenance
 - packages/config/src/environments.ts — RuntimeConfig maintenance timing
 - Task 454's current implementation — required failure-dependent scheduling predecessor
 
-**Known-good pattern:** Extend the existing Project-keyed maintenance DO rather than creating a queue, new namespace or long-lived daemon. Preserve 454's classified retry/capture behavior.
+**Known-good pattern:** Extend the container-owning ProjectSandbox and its existing atomic storage/alarm seam. Preserve 454's classified retry/capture behavior. Do not create another DO, queue or long-lived daemon.
 
 ## Engineering-quality gate and proof obligations
 
@@ -45,6 +46,8 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 - **Timeout rule:** a failing clock requires the unchanged focused reproduction, phase/elapsed time, actual awaited invariant, normal-scheduling comparison, pinned version and cause classification from docs/testing.md. Unknown cause is not permission to increase a timeout. No sleeps or blind replay to get a green test.
 
 ## Locked decisions / invariants
+
+- Inventory existing ProjectSandbox alarms/work holds before editing. Use one earliest-deadline function for current native work, autosave reconciliation and idle work; no independent setAlarm caller may overwrite an earlier deadline. Transfer retirement in 487 and delete old maintenance code/config when its last caller leaves. No dual autosave scheduling during intermediate implementation.
 
 - Persist dirty coverage/attempt and due time. A single alarm chooses earliest save/reconciliation/retirement deadline; no competing setAlarm calls that overwrite earlier work.
 - Initial defaults: 2-second debounce, 15-second maximum postponement while dirty, bounded 15-second reconciliation when active writers exist. These are targets, not guaranteed provider execution times.
@@ -60,7 +63,8 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 ### Expected to change
 
-- apps/platform/src/sandbox/project-maintenance.ts
+- apps/platform/src/sandbox/project-sandbox.ts and directly extracted scheduler helpers
+- apps/platform/src/sandbox/project-maintenance.ts (remove transferred scheduling only)
 - apps/platform/src/sandbox/maintenance.ts
 - packages/config/src/environments.ts and projections/tests
 
@@ -82,7 +86,7 @@ Unrelated product features, unrelated task acceptance, another agent's in-flight
 
 ### Milestone 2 — Drive the one save service
 
-**Deliverable and implementation:** Call 476 from private maintenance entrypoint, arm reconciliation before ambiguous remote work, settle by exact attempt, and coalesce later activity. Do not treat runtime status observation failure as cold/success. Cold observation does not authorize destruction.
+**Deliverable and implementation:** Call 476 from the ProjectSandbox-owned private alarm dispatcher, arm reconciliation before ambiguous remote work, settle by exact attempt, and coalesce later activity. Do not treat runtime status observation failure as cold/success. Cold observation does not authorize destruction.
 
 **Touch points:** use the corresponding owners in Expected to change; record actual functions/exports in the completion evidence. **Validate before continuing:** exercise the actual changed effect/read path plus one race or unknown outcome from the failure table; do not use mock-only results as provider proof.
 
@@ -108,7 +112,7 @@ Preserve original cause, phase and request/operation correlation; cleanup or tel
 From repository root, use the package's actual runner. New test paths below are intended owners to create under that runner; inspect discovery/config before adding them. If a test is renamed, move its assertions and record the exact final selector rather than claiming the old command passed.
 
 ```bash
-corepack pnpm --filter @vibeeasy/platform test:worker tests/runtime/project-maintenance.runtime.test.ts
+corepack pnpm --filter @vibeeasy/platform test:worker tests/runtime/workspace-autosave-scheduling.runtime.test.ts
 corepack pnpm --filter @vibeeasy/config test
 ```
 
@@ -140,4 +144,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-

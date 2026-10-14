@@ -6,7 +6,7 @@
 **Parent:** [338](338-cloud-e2e-performance-plan.md)
 **Depends on:** Tasks 339–344 resolved with local and focused-hosted evidence or explicit remaining blockers.
 **Related acceptance:** 337 remains local/deterministic; 434 owns preceding native/browser/human-preview acceptance and 448 owns preceding diagnostics acceptance. Preserve their actual evidence and recorded deferrals; they do not certify this optimized cloud harness.
-**Successor:** [418](418-versioned-agent-guidance-context.md) under parent 417.
+**Successor:** Return to [README.md](README.md); no deferred work is automatically admitted.
 
 ## Task-size gate / goal
 
@@ -105,7 +105,7 @@ Use the smallest controlled failure probe needed for early identity ownership, p
 
 ## Milestone 3 — Publish comparable results and close independently
 
-Reconcile discovered/executed case and reset counts, cleanup evidence and actual phase timings. Explain which changes reduce setup versus improve failure-path lifetime or focused developer scope. Report safe candidates retained unchanged with reasons. Close cloud parent 338 only when full hosted correctness is proven; Task 337/local track status remains independent. Then start 418–421 under parent 417 without claiming this replaces its outstanding acceptance.
+Reconcile discovered/executed case and reset counts, cleanup evidence and actual phase timings. Explain which changes reduce setup versus improve failure-path lifetime or focused developer scope. Report safe candidates retained unchanged with reasons. Close cloud parent 338 only when full hosted correctness is proven; Task 337/local track status remains independent. 502 owns current agent guidance; do not restore the removed guidance receipt-gate proposal.
 
 ## Verification ladder
 

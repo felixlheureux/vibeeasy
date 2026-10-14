@@ -1,7 +1,7 @@
 # Task 492 — Reset development resources and retire DB snapshot storage
 
 **Priority:** P0 clean removal. **Status:** Planned; executable.
-**Parent:** [471](471-background-source-autosave-plan.md). **After:** [491](491-remove-development-db-snapshot-capability.md). **Before:** [489](489-source-autosave-clean-development-cutover.md), then [490](490-source-autosave-hosted-acceptance.md).
+**Parent:** [471](471-background-source-autosave-plan.md). **After:** [503](503-retired-workspace-coordination-removal.md), following 491. **Before:** [489](489-source-autosave-clean-development-cutover.md), then [490](490-source-autosave-hosted-acceptance.md).
 
 ## Task-size / engineering-quality gate
 
@@ -19,7 +19,7 @@ This is not an instruction to preserve old shared artifacts. It is also not a pr
 
 ## Required context
 
-Read AGENTS.md; TEMPLATE.md; docs/{task-authoring,configuration,platform-infrastructure,local-development,resource-naming,testing,debugging}.md; infra/README.md; tasks 491/489; and the current source/config rather than stale resource labels.
+Read AGENTS.md; TEMPLATE.md; docs/{task-authoring,configuration,platform-infrastructure,local-development,resource-naming,testing,debugging}.md; infra/README.md; tasks 491/503/489; and the current source/config rather than stale resource labels.
 
 ## Current implementation / confirmed audit
 
@@ -36,6 +36,8 @@ At d8a8ce9346010c7e74fa9b911a58cac2a538dca1:
 These are starting owners. Recheck actual deployed bindings, IaC state and prefixes before effect; no runtime inspection or deletion was performed while authoring this task.
 
 ## Locked decisions / scope
+
+493 expands this same clean reset to retired ProjectCoordinator/ProjectMaintenance development namespaces and state. Consume 503's exact provider-supported retirement inventory, stop old writers and verify actual resource absence. Preserve/recreate the current ProjectSandbox owner and current source/artifact storage. Binding removal or a deleted IaC declaration is not deletion evidence; record actual effects here. Do not build a state migrator or deploy a forwarding class.
 
 1. Prefer a clean replacement of the affected development bucket/Project state over selective object migration. Shared old source/build data may be discarded. Stop old writers, empty/remove the obsolete bucket, provision correctly named current source/artifact storage and regenerate bindings.
 2. Use a current semantic infrastructure owner, e.g. project_artifacts and project_artifacts_bucket_name, with environment coordinates from the established config seam. Source revisions and deployment artifacts may share this private storage with separate current bindings/prefixes. Do not recreate a DEVELOPMENT_DB_SNAPSHOTS binding, dev-snapshot table or snapshot-only bucket.
@@ -122,4 +124,3 @@ Update infra/README.md and active infrastructure/config/setup docs to the new re
 ## Stop / completion report
 
 Stop after the clean infrastructure handoff; continue at 489. Report **Implemented; Engineering evidence; Research; Tests; Failure/recovery evidence; Provider/cloud; Docs impact; Deviations; Follow-ups; Debug residues** with actual removed/new resource IDs, selected dev scope, reset commands, provider-state verification and any unresolved block. Do not claim application rollout before 489.
-

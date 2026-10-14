@@ -1,7 +1,7 @@
 # Task 490 — Accept durable source autosave and exact-source releases
 
 **Priority:** P0 acceptance. **Status:** Planned. **Parent:** [471](471-background-source-autosave-plan.md).
-**After:** 472–488 → 491–492 → 489. **Next:** [324](324-test-performance-baseline-and-proof-inventory.md) through 337 → 434 → 339–345 → 418–421.
+**After:** complete interleaved 493/471 implementation, resource reset 492 and rollout 489. **Next:** [504](504-workspace-reliability-hosted-acceptance.md), then 324–337 → 434 → 339–345.
 **Type:** Integrated audit/acceptance; no broad implementation or production rollout.
 
 ## Task-size and engineering-quality gate
@@ -22,9 +22,13 @@ G: real bytes recovered from R2 after actual physical compute loss prove durabil
 
 Accept that completed autosaves survive ephemeral compute loss, checkpoints deploy their exact saved source, and pending/failure states are visible without the old source+D1/container-state coupling.
 
-All child completion ledgers, 491's complete feature/docs removal, 492's clean resource reset and 489's coherent development cutover are prerequisites. Preserve 448/470 diagnostic evidence and explicit supported-host deferrals. This task does not satisfy or erase 434's remaining native browser/human-preview acceptance.
+All source and 494–503 implementation completion ledgers, 491's complete feature/docs removal, 492's clean resource reset and 489's coherent development cutover are prerequisites. Preserve 448/470 diagnostic evidence and explicit supported-host deferrals. This task does not satisfy or erase 434's remaining native browser/human-preview acceptance.
 
 ## Required context
+
+490 certifies source durability and exact-source release; 504 certifies recovery and continued development after command/runtime failures. Reuse exact matching candidate observations with per-case evidence links; neither acceptance is a blanket substitute for the other. Do not start 324 before both close.
+
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
 
 Read AGENTS.md, TEMPLATE.md, parent 471, all 472–489 and 491–492 completion ledgers, docs/{README,architecture,agent-interface,testing,debugging,configuration,local-development,resource-naming}.md. For compiled dashboard proof also read apps/control-panel/AGENTS.md and docs/control-panel-frontend.md. Re-read actual implementation and serving candidate; do not test against task prose alone.
 
@@ -34,7 +38,7 @@ The parent inventory names the baseline owners. The final candidate must have:
 
 - One internal manifest/inclusion policy, native capture/materialization capability and R2 adapter.
 - One PostgreSQL source revision/attempt/reference ledger and fenced latest pointer.
-- Existing ProjectMaintenance alarm driving save/idle work without cold wakes.
+- ProjectSandbox-owned alarm driving runtime/save/idle work without cold wakes; obsolete coordination/maintenance resources absent.
 - All real source mutation/background writer hooks feeding durable pending state.
 - Source-only checkpoint pin and deployment-scoped source/migration provenance.
 - Disposable local development DB initialization, separate production D1 applicability.
@@ -158,4 +162,3 @@ Update active docs only for newly verified limits/commands/operations; implement
 Stop after the integrated verdict and exact cleanup, then continue at 324. Do not start performance optimization or mandatory agent-guidance work here.
 
 Report **Implemented/accepted; Engineering evidence; Research; Tests; Failure/recovery evidence; Provider/cloud/AX; Docs impact; Deviations; Follow-ups; Debug residues**. Lead with whether the user incident is prevented for completed saves, the actual remaining unsaved window/limits, and any blocking case. No percentage-complete score substitutes for the matrix.
-

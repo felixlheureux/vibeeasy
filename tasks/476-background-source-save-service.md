@@ -17,6 +17,8 @@ Execute after 475 within parent 471's queue, after 470 and before local-performa
 
 ## Required context
 
+Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
+
 Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), the locked decisions/research in [471](471-background-source-autosave-plan.md), the current owners below, and:
 
 - [docs/code-architecture.md](../docs/code-architecture.md)
@@ -30,7 +32,7 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 
 - apps/platform/src/ide/development-checkpoint-service.ts — old orchestrator to replace, not call from autosave
 - apps/platform/src/sandbox/maintenance.ts — admitted DB scope/private background entrypoint pattern
-- apps/platform/src/ide/project-operation.ts and coordinator-client.ts — existing operation and fence semantics
+- apps/platform/src/ide/project-operation.ts and sandbox/project-sandbox.ts — 496's runtime operation/admission boundary
 - Tasks 473–475 capture/store/ledger ports
 
 **Known-good pattern:** Reuse scoped DB capabilities, native-origin/terminal correlation and authoritative Project ownership. One save service serves alarms and checkpoint flush; no separate fast/slow save implementation.
@@ -140,4 +142,3 @@ Do not start a broad experimental benchmark, migrate old data, reset non-VibeEas
 ## Completion report
 
 Record: **Implemented; Engineering evidence** (actual path, atomic/race/trust invariants, config/rule ownership and rejected shortcuts); **Research** (official/pinned source and concrete consequence); **Tests** (exact command/candidate/result); **Failure/recovery evidence** (duplicate, race, lost response and cleanup cases actually exercised); **Provider/cloud/AX** (real result or explicitly unrun); **Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with safe next action). Update the parent case ledger and queue without falsifying test results; remove obsolete feature documentation and repair links as required by 471.
-
