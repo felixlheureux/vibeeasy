@@ -5,6 +5,7 @@ import {
   parseProjectId,
   productionCandidateScriptName,
 } from "@vibeeasy/contracts";
+import { enrichError } from "../errors.js";
 import type { BuildArtifact, BuildPayload } from "./build-artifact.js";
 import { digest } from "./build-artifact.js";
 import { DeploymentPhaseFailure } from "./phase-failure.js";
@@ -13,7 +14,12 @@ import type { ProductionDatabaseBinding } from "./production-database-binding.js
 export const publicationFailure = (
   reason: string,
   outcome: "never" | "unknown" | "safe" = "unknown",
-) => new DeploymentPhaseFailure(outcome, new Error(reason));
+  cause?: unknown,
+) =>
+  enrichError(new DeploymentPhaseFailure(outcome, cause ?? new Error(reason)), {
+    phase: "production_publication",
+    provider_failure_kind: reason,
+  });
 
 /** No mutable names, truncated IDs, retry suffixes or environment ambiguity. */
 export function userWorkerCandidateName(

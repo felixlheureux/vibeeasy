@@ -272,3 +272,16 @@ Apply and observer/cleanup failures retain separate causal roles. Inspect the
 exact PostgreSQL provenance and synced apply-started receipt before recovery;
 clearer diagnostics never permit replay of admitted or uncertain SQL. Matching
 hosted retrieval for this protocol remains Task 470's acceptance obligation.
+
+## Cloudflare D1/publication HTTP failures
+
+The existing deployment diagnostic graph retains the selected provider reason
+and numeric code alongside HTTP status and `provider_request_id` from a validated
+Cf-Ray response header when present. Missing identity is explicit; an opaque
+local occurrence ID does not replace it. Read/decode/cancel failures and bounded
+text/graph truncation are recorded separately. Source, result objects, raw bodies,
+headers and known tokens/managed-app secrets do not enter this projection.
+A verified settings/content mismatch remains distinct from failed inspection.
+Read-only 404 absence, durable D1/publication intent and inspect-first recovery
+retain their existing meaning; an improved reason never authorizes a repeated
+create/upload. Task 470 owns fresh matching hosted retrieval.

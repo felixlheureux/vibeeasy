@@ -483,6 +483,17 @@ admission or PostgreSQL provenance, and no uncertain SQL is replayed.
 
 Production serving projection is the dedicated eventually-consistent Workers KV Project route. PostgreSQL retains durable activation intent and `projects.active_deployment_id` as confirmed active business state. Dispatch reads only the canonical route metadata contract and WfP namespace, independently of the control plane. No provider “active version” or latest-candidate heuristic participates.
 
+The D1/publication Cloudflare adapters share one private bounded HTTP response
+seam. Error responses retain selected errors[].code/message, HTTP status and a
+validated Cf-Ray response identity when supplied; absence, invalid framing and
+truncated explanations remain explicit. Raw envelopes/headers/result/source fields
+are excluded. Known account, asset and managed-app secrets are redacted before graph byte
+budgets and before exceptions leave the provider adapter, using the canonical selected graph rather
+than provider object dumps. Read/decode/cleanup errors remain secondary to the
+known HTTP result. Publication inspection returns mismatch only for verified
+content/settings differences; inability to parse/inspect remains unknown with its
+cause. No diagnostic enrichment introduces another mutation or inspection call.
+
 Production database provisioning lives under `deployments/`, behind a narrow control-plane provider port. Development domains cannot import or construct that capability; the architecture checker enforces this direction. The service returns a provider-neutral internal Project reference, while PostgreSQL retains exact account/resource ownership. Its dedicated credential is constructed only at the lazy deployment composition boundary.
 
 The Deployment Workflow composes database/migration phases through small adapters

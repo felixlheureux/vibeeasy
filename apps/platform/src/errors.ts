@@ -358,6 +358,7 @@ export interface PrivateErrorEvidence {
 export function privateDiagnosticText(
   raw: string,
   remaining: number,
+  secrets: readonly string[] = [],
 ): {
   text: string;
   bytes: number;
@@ -372,6 +373,8 @@ export function privateDiagnosticText(
     input = input.slice(0, inputLimit).replace(/\S+$/, "");
     truncation = "text_truncated";
   }
+  for (const secret of secrets)
+    if (secret) input = input.split(secret).join("[REDACTED]");
   const safe = redactDiagnosticString(input);
   const budget = Math.min(PRIVATE_ERROR_LIMITS.textBytes, remaining);
   let low = 0,
@@ -397,7 +400,10 @@ export function privateDiagnosticText(
 }
 
 /** One bounded data-only projection feeds native logging, flat compatibility and CLI. */
-export function projectPrivateError(error: unknown): {
+export function projectPrivateError(
+  error: unknown,
+  secrets: readonly string[] = [],
+): {
   exception: Error;
   evidence: PrivateErrorEvidence;
   objects: object[];
@@ -410,7 +416,7 @@ export function projectPrivateError(error: unknown): {
     PRIVATE_ERROR_LIMITS.totalBytes - PRIVATE_ERROR_LIMITS.structureBytes;
   let incomplete = false;
   const text = (raw: string, node: PrivateErrorNode): string => {
-    const safe = privateDiagnosticText(raw, remaining);
+    const safe = privateDiagnosticText(raw, remaining, secrets);
     remaining -= safe.bytes;
     if (safe.truncation) {
       node.marker = safe.truncation;

@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { VibeEasyError } from "../errors.js";
 import {
+  cloudflareCause,
+  cloudflareHttpFailure,
+  cloudflareJson,
+} from "./cloudflare-response.js";
+import {
   type ProductionDatabaseObservation,
   type ProductionDatabaseProvider,
   productionDatabaseFailure,
@@ -17,33 +22,6 @@ const envelope = z.object({ success: z.literal(true), result: z.unknown() });
 const maxResponseBytes = 64 * 1024;
 const pageSize = 10;
 const maxPages = 10;
-
-async function boundedJson(response: Response): Promise<unknown> {
-  if (!response.body) throw productionDatabaseFailure("invalid_response");
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > maxResponseBytes)
-        throw productionDatabaseFailure("response_limit");
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-  const joined = new Uint8Array(bytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return JSON.parse(new TextDecoder().decode(joined));
-}
 
 /** Credentials are isolated here; no SDK automatic POST retries. */
 export class CloudflareD1 implements ProductionDatabaseProvider {
@@ -63,8 +41,9 @@ export class CloudflareD1 implements ProductionDatabaseProvider {
     signal: AbortSignal,
     body?: unknown,
   ): Promise<unknown | null> {
+    let response: Response | undefined;
     try {
-      const response = await this.fetcher(
+      response = await this.fetcher(
         `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/d1/database${path}`,
         {
           method: body === undefined ? "GET" : "POST",
@@ -78,27 +57,61 @@ export class CloudflareD1 implements ProductionDatabaseProvider {
         },
       );
       if (!response.ok) {
-        await response.body?.cancel();
         if (
           response.status === 404 &&
           body === undefined &&
           path.startsWith("/")
-        )
+        ) {
+          try {
+            await response.body?.cancel();
+          } catch (error) {
+            throw productionDatabaseFailure(
+              "response_cleanup_unknown",
+              cloudflareCause(
+                error,
+                [this.config.apiToken],
+                "d1.response_cleanup",
+                response,
+              ),
+            );
+          }
           return null;
+        }
+        const cause = await cloudflareHttpFailure(
+          response,
+          maxResponseBytes,
+          signal,
+          [this.config.apiToken],
+        );
         if (response.status === 429)
           throw new VibeEasyError("provider.rate_limited", {
-            cause: new Error("d1_rate_limited"),
+            cause,
           });
-        throw productionDatabaseFailure(`http_${response.status}`);
+        throw productionDatabaseFailure(`http_${response.status}`, cause);
       }
-      const parsed = envelope.safeParse(await boundedJson(response));
-      if (!parsed.success) throw productionDatabaseFailure("invalid_response");
+      const parsed = envelope.safeParse(
+        await cloudflareJson(response, maxResponseBytes, signal),
+      );
+      if (!parsed.success)
+        throw productionDatabaseFailure(
+          "invalid_response",
+          cloudflareCause(
+            new Error(
+              "Cloudflare D1 response envelope does not confirm success",
+              { cause: parsed.error },
+            ),
+            [this.config.apiToken],
+            "d1.response_validation",
+            response,
+          ),
+        );
       return parsed.data.result;
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;
       // Fetch/parse messages can contain URLs, bodies or credentials.
       throw productionDatabaseFailure(
         signal.aborted ? "outcome_unknown" : "invalid_or_lost_response",
+        cloudflareCause(error, [this.config.apiToken], "d1.request", response),
       );
     }
   }

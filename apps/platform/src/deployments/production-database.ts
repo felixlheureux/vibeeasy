@@ -64,9 +64,12 @@ export async function productionD1Name(
   return `projdb-${await providerProjectToken(projectId)}-${environment}`;
 }
 
-export function productionDatabaseFailure(reason: string): VibeEasyError {
+export function productionDatabaseFailure(
+  reason: string,
+  cause?: unknown,
+): VibeEasyError {
   return new VibeEasyError("deployment.failed", {
-    cause: new Error(`production_database_${reason}`),
+    cause: cause ?? new Error(`production_database_${reason}`),
     diagnostic: { phase: "production_database", provider_failure_kind: reason },
   });
 }

@@ -12,7 +12,265 @@ import {
   candidateTags,
   userWorkerCandidateName,
 } from "../../src/deployments/publication.js";
+import { projectPrivateError, publicError } from "../../src/errors.js";
 import { publicationFixture } from "./support/publication-fixture.js";
+
+it("preserves publisher transport/HTTP/partial/cleanup evidence without another upload", async () => {
+  const f = await publicationFixture(inject("databaseUrl"));
+  try {
+    const auth = await liveAppAuthResolver(
+      "0123456789abcdef0123456789abcdef",
+      "apps.vibeeasy.dev",
+    )(f.projectId);
+    const input = {
+      projectId: f.projectId,
+      artifact: f.artifact,
+      payload: f.payload,
+      auth,
+    };
+    const token = "owned-account-token";
+    for (const kind of [
+      "transport",
+      "401",
+      "403",
+      "429",
+      "503",
+      "malformed",
+      "oversized",
+      "cleanup",
+    ]) {
+      const status = /^\d+$/.test(kind) ? Number(kind) : 503;
+      const cancel = vi.fn(() => {
+        if (kind === "cleanup")
+          throw new Error("owned publisher cancellation failed");
+      });
+      const fetcher = vi.fn<typeof fetch>(async () => {
+        if (kind === "transport")
+          throw new Error(`owned publication reply lost ${auth?.secret}`, {
+            cause: Object.assign(new Error(`owned socket reset ${token}`), {
+              code: "ECONNRESET",
+            }),
+          });
+        if (kind === "oversized" || kind === "cleanup")
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new Uint8Array(257 * 1024));
+              },
+              cancel,
+            }),
+            { status },
+          );
+        if (kind === "malformed")
+          return new Response("BODY_CANARY malformed", { status });
+        return Response.json(
+          {
+            errors: [
+              {
+                code: 10021,
+                message: `owned publication authorization denied ${token} ${auth?.secret}`,
+                source: "SOURCE_CANARY",
+              },
+            ],
+            result: { source: "BODY_CANARY" },
+          },
+          { status, headers: { "cf-ray": "abcdef0123456789-AMS" } },
+        );
+      });
+      const provider = new CloudflareProductionPublisher(
+        {
+          accountId: f.provider.accountId,
+          namespace: f.provider.namespace,
+          apiToken: token,
+        },
+        fetcher,
+      );
+      const error = await provider
+        .upload(input, "owned-completion-token", AbortSignal.timeout(30000))
+        .catch((error) => error);
+      expect(error).toMatchObject({
+        code: "deployment.failed",
+        outcome: "unknown",
+      });
+      const evidence = projectPrivateError(error).evidence;
+      const text = JSON.stringify(evidence);
+      expect(text).not.toMatch(/owned-account-token|BODY_CANARY|SOURCE_CANARY/);
+      if (auth) expect(text).not.toContain(auth.secret);
+      if (kind === "transport") {
+        expect(text).toContain("owned publication reply lost");
+        expect(text).toContain("owned socket reset");
+      } else {
+        expect(evidence.nodes).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              fields: expect.objectContaining({ status }),
+            }),
+          ]),
+        );
+        expect(text).toContain(
+          kind === "malformed"
+            ? "Cloudflare response JSON is malformed"
+            : kind === "oversized" || kind === "cleanup"
+              ? "Cloudflare response byte limit exceeded"
+              : "owned publication authorization denied",
+        );
+      }
+      if (kind === "cleanup")
+        expect(text).toContain("owned publisher cancellation failed");
+      expect(JSON.stringify(publicError(error))).not.toContain(token);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(fetcher.mock.calls[0]?.[1]?.method).toBe("PUT");
+    }
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("distinguishes failed multipart/settings observation from a verified mismatch with read-only requests", async () => {
+  const f = await publicationFixture(inject("databaseUrl"));
+  try {
+    const input = {
+      projectId: f.projectId,
+      artifact: f.artifact,
+      payload: f.payload,
+    };
+    let invalidSettings = false;
+    let invalidReceipt = false;
+    let receiptMismatch = false;
+    let contentFailure: "read" | "cleanup" | undefined;
+    const fetcher = vi.fn<typeof fetch>(async (url) => {
+      if (String(url).endsWith("/settings"))
+        return Response.json({
+          success: true,
+          result: invalidSettings
+            ? { bindings: "invalid" }
+            : {
+                compatibility_date: f.payload.compatibilityDate,
+                bindings: [{ name: "ASSETS", type: "assets" }],
+              },
+        });
+      if (String(url).endsWith("/content") && contentFailure) {
+        const limit =
+          f.payload.modules.reduce(
+            (size, entry) => size + Buffer.from(entry.bytes, "base64").length,
+            0,
+          ) +
+          f.payload.modules.length * 4096 +
+          4096;
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              if (contentFailure === "read")
+                controller.error(
+                  new Error("owned candidate content reset owned-token"),
+                );
+              else controller.enqueue(new Uint8Array(limit + 1));
+            },
+            cancel() {
+              throw new Error("owned candidate content cancellation failed");
+            },
+          }),
+          { headers: { "cf-entrypoint": "index.js" } },
+        );
+      }
+      if (String(url).endsWith("/content"))
+        return new Response("MODULE_BODY_CANARY", {
+          headers: {
+            "cf-entrypoint": "index.js",
+            "Content-Type": "multipart/form-data; boundary=fixture",
+          },
+        });
+      return Response.json({
+        success: true,
+        result: {
+          dispatch_namespace: f.provider.namespace,
+          script: {
+            id: invalidReceipt
+              ? 123
+              : userWorkerCandidateName(f.projectId, f.deploymentId),
+            tag: "fixture-tag",
+            etag: "fixture-etag",
+            has_assets: !receiptMismatch,
+            has_modules: true,
+            tags: candidateTags(input),
+          },
+        },
+      });
+    });
+    const provider = new CloudflareProductionPublisher(
+      {
+        accountId: f.provider.accountId,
+        namespace: f.provider.namespace,
+        apiToken: "owned-token",
+      },
+      fetcher,
+    );
+    const error = await provider
+      .inspect(input, AbortSignal.timeout(30000))
+      .catch((error) => error);
+    expect(error).toMatchObject({
+      code: "deployment.failed",
+      outcome: "unknown",
+    });
+    const evidence = projectPrivateError(error).evidence;
+    expect(JSON.stringify(evidence)).toMatch(/multipart|formData|FormData/);
+    expect(JSON.stringify(evidence)).not.toContain("MODULE_BODY_CANARY");
+    invalidSettings = true;
+    const settingsError = await provider
+      .inspect(input, AbortSignal.timeout(30000))
+      .catch((error) => error);
+    expect(settingsError).toMatchObject({
+      code: "deployment.failed",
+      outcome: "unknown",
+    });
+    expect(
+      JSON.stringify(projectPrivateError(settingsError).evidence),
+    ).toContain("Cloudflare returned invalid script settings");
+    invalidSettings = false;
+    invalidReceipt = true;
+    const metadataError = await provider
+      .inspect(input, AbortSignal.timeout(30000))
+      .catch((error) => error);
+    expect(
+      JSON.stringify(projectPrivateError(metadataError).evidence),
+    ).toContain("Cloudflare returned invalid script metadata");
+    invalidReceipt = false;
+    receiptMismatch = true;
+    expect(await provider.inspect(input, AbortSignal.timeout(30000))).toEqual({
+      status: "mismatch",
+    });
+    receiptMismatch = false;
+    for (const kind of ["read", "cleanup"] as const) {
+      contentFailure = kind;
+      const error = await provider
+        .inspect(input, AbortSignal.timeout(30000))
+        .catch((error) => error);
+      const evidence = projectPrivateError(error).evidence;
+      expect(evidence.nodes).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            fields: expect.objectContaining({ status: 200 }),
+          }),
+        ]),
+      );
+      expect(JSON.stringify(evidence)).toContain(
+        kind === "read"
+          ? "owned candidate content reset [REDACTED]"
+          : "Cloudflare response byte limit exceeded",
+      );
+      if (kind === "cleanup")
+        expect(JSON.stringify(evidence)).toContain(
+          "owned candidate content cancellation failed",
+        );
+      expect(JSON.stringify(evidence)).not.toContain("owned-token");
+    }
+    expect(
+      fetcher.mock.calls.every((call) => (call[1]?.method ?? "GET") === "GET"),
+    ).toBe(true);
+  } finally {
+    await f.cleanup();
+  }
+});
 
 it.each([
   { accountsEnabled: false, existingCandidate: false },

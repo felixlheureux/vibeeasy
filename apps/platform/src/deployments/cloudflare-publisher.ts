@@ -1,17 +1,23 @@
 import { z } from "zod";
+import { getDiagnosticContext, VibeEasyError } from "../errors.js";
 import { digest } from "./build-artifact.js";
 import {
   cloudflareProductionUploadMetadata,
   verifyCloudflareProductionAuthBindings,
   verifyCloudflareProductionDatabaseBinding,
 } from "./cloudflare-production-bindings.js";
+import {
+  cloudflareBytes,
+  cloudflareCause,
+  cloudflareHttpFailure,
+  cloudflareJson,
+} from "./cloudflare-response.js";
 import { assertProductionDatabaseBinding } from "./production-database-binding.js";
 import {
   candidateAssetManifest,
   candidateTags,
   type ProductionPublisher,
   type PublicationInput,
-  publicationBytes,
   publicationFailure,
   userWorkerCandidateName,
 } from "./publication.js";
@@ -32,8 +38,8 @@ const receiptSchema = z.object({
     id: z.string(),
     tag: z.string().min(1),
     etag: z.string().min(1),
-    has_assets: z.literal(true),
-    has_modules: z.literal(true),
+    has_assets: z.boolean(),
+    has_modules: z.boolean(),
     tags: z.array(z.string()),
   }),
 });
@@ -125,35 +131,66 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
         signal,
         redirect: "manual",
       });
-    } catch {
-      throw publicationFailure("publication_transport_unknown");
+    } catch (error) {
+      throw publicationFailure(
+        "publication_transport_unknown",
+        "unknown",
+        cloudflareCause(
+          error,
+          [this.config.apiToken, token],
+          "publication.transport",
+        ),
+      );
     }
   }
   private async json(
     response: Response,
     signal: AbortSignal,
+    secrets: readonly string[] = [],
   ): Promise<unknown> {
-    if (!response.ok) {
-      void response.body?.cancel().catch(() => {});
-      throw publicationFailure(`publication_http_${response.status}`);
-    }
+    const known = [this.config.apiToken, ...secrets];
+    if (!response.ok)
+      throw publicationFailure(
+        `publication_http_${response.status}`,
+        "unknown",
+        await cloudflareHttpFailure(response, controlBytes, signal, known),
+      );
     try {
-      return envelope.parse(
-        JSON.parse(
-          new TextDecoder().decode(
-            await publicationBytes(response.body, controlBytes, signal),
-          ),
-        ),
-      ).result;
-    } catch {
-      throw publicationFailure("publication_response_unknown");
+      const parsed = envelope.safeParse(
+        await cloudflareJson(response, controlBytes, signal),
+      );
+      if (!parsed.success)
+        throw new Error(
+          "Cloudflare publication response envelope does not confirm success",
+          { cause: parsed.error },
+        );
+      return parsed.data.result;
+    } catch (error) {
+      throw publicationFailure(
+        "publication_response_unknown",
+        "unknown",
+        cloudflareCause(error, known, "publication.response", response),
+      );
     }
   }
-  async inspect(input: PublicationInput, signal: AbortSignal) {
+  private async inspectCandidate(input: PublicationInput, signal: AbortSignal) {
     const path = this.path(input);
     const response = await this.request(path, signal);
     if (response.status === 404) {
-      await response.body?.cancel();
+      try {
+        await response.body?.cancel();
+      } catch (error) {
+        throw publicationFailure(
+          "publication_response_cleanup_unknown",
+          "unknown",
+          cloudflareCause(
+            error,
+            [this.config.apiToken, input.auth?.secret ?? ""],
+            "publication.response_cleanup",
+            response,
+          ),
+        );
+      }
       return { status: "missing" as const };
     }
     const result = await this.json(response, signal);
@@ -166,8 +203,17 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       .safeParse(result);
     if (absent.success) return { status: "missing" as const };
     const detail = receiptSchema.safeParse(result);
+    if (!detail.success)
+      throw publicationFailure(
+        "publication_receipt_inspection_unknown",
+        "unknown",
+        new Error("Cloudflare returned invalid script metadata", {
+          cause: detail.error,
+        }),
+      );
     if (
-      !detail.success ||
+      !detail.data.script.has_assets ||
+      !detail.data.script.has_modules ||
       detail.data.dispatch_namespace !== this.namespace ||
       detail.data.script.id !==
         userWorkerCandidateName(input.projectId, input.artifact.deploymentId) ||
@@ -213,7 +259,14 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       .safeParse(
         await this.json(await this.request(`${path}/settings`, signal), signal),
       );
-    if (!settings.success) return { status: "mismatch" as const };
+    if (!settings.success)
+      throw publicationFailure(
+        "publication_settings_inspection_unknown",
+        "unknown",
+        new Error("Cloudflare returned invalid script settings", {
+          cause: settings.error,
+        }),
+      );
     let authBindingCount: number;
     try {
       authBindingCount = await verifyCloudflareProductionAuthBindings(
@@ -225,8 +278,20 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
         this.accountId,
         settings.data,
       );
-    } catch {
-      return { status: "mismatch" as const };
+    } catch (error) {
+      if (
+        error instanceof VibeEasyError &&
+        [
+          "publication_auth_settings_mismatch",
+          "binding_settings_mismatch",
+        ].includes(getDiagnosticContext(error)?.provider_failure_kind ?? "")
+      )
+        return { status: "mismatch" as const };
+      throw publicationFailure(
+        "publication_settings_inspection_unknown",
+        "unknown",
+        error,
+      );
     }
     if (
       settings.data.compatibility_date !== input.payload.compatibilityDate ||
@@ -241,8 +306,14 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       return { status: "mismatch" as const };
     const content = await this.request(`${path}/content`, signal);
     if (!content.ok) {
-      await content.body?.cancel();
-      throw publicationFailure("publication_content_unavailable");
+      throw publicationFailure(
+        "publication_content_unavailable",
+        "unknown",
+        await cloudflareHttpFailure(content, controlBytes, signal, [
+          this.config.apiToken,
+          input.auth?.secret ?? "",
+        ]),
+      );
     }
     if (content.headers.get("cf-entrypoint") !== "index.js") {
       await content.body?.cancel();
@@ -253,8 +324,8 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
       (size, entry) => size + Buffer.from(entry.bytes, "base64").length,
       0,
     );
-    const bytes = await publicationBytes(
-      content.body,
+    const bytes = await cloudflareBytes(
+      content,
       moduleBytes + input.payload.modules.length * 4096 + 4096,
       signal,
     );
@@ -280,15 +351,22 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
         )
           return { status: "mismatch" as const };
       }
-    } catch {
-      return { status: "mismatch" as const };
+    } catch (error) {
+      throw publicationFailure(
+        "publication_content_inspection_unknown",
+        "unknown",
+        error,
+      );
     }
     return {
       status: "ready" as const,
       receipt: { tag: detail.data.script.tag, etag: detail.data.script.etag },
     };
   }
-  async prepare(input: PublicationInput, signal: AbortSignal): Promise<string> {
+  private async prepareAssets(
+    input: PublicationInput,
+    signal: AbortSignal,
+  ): Promise<string> {
     // Reject unsupported module forms before any provider side effect.
     for (const module of input.payload.modules) moduleContentType(module.path);
     const manifest = candidateAssetManifest(input);
@@ -338,6 +416,7 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
               session.jwt,
             ),
             signal,
+            [session.jwt],
           ),
         );
       if (result.jwt) completion = result.jwt;
@@ -345,7 +424,7 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
     if (!completion) throw publicationFailure("publication_assets_incomplete");
     return completion;
   }
-  async upload(
+  private async uploadCandidate(
     input: PublicationInput,
     completionToken: string,
     signal: AbortSignal,
@@ -395,6 +474,52 @@ export class CloudflareProductionPublisher implements ProductionPublisher {
     await this.json(
       await this.request(this.path(input), signal, "PUT", form),
       signal,
+      [completionToken, input.auth?.secret ?? ""],
     );
+  }
+  private failure(
+    error: unknown,
+    input: PublicationInput,
+    phase: string,
+    extra: readonly string[] = [],
+  ): never {
+    const secrets = [this.config.apiToken, input.auth?.secret ?? "", ...extra];
+    if (error instanceof VibeEasyError) {
+      error.cause = cloudflareCause(error.cause, secrets, phase);
+      throw error;
+    }
+    throw publicationFailure(
+      "publication_inspection_or_outcome_unknown",
+      "unknown",
+      cloudflareCause(error, secrets, phase),
+    );
+  }
+  async inspect(
+    input: PublicationInput,
+    signal: AbortSignal,
+  ): ReturnType<ProductionPublisher["inspect"]> {
+    try {
+      return await this.inspectCandidate(input, signal);
+    } catch (error) {
+      this.failure(error, input, "publication.inspect");
+    }
+  }
+  async prepare(input: PublicationInput, signal: AbortSignal): Promise<string> {
+    try {
+      return await this.prepareAssets(input, signal);
+    } catch (error) {
+      this.failure(error, input, "publication.prepare");
+    }
+  }
+  async upload(
+    input: PublicationInput,
+    completionToken: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    try {
+      return await this.uploadCandidate(input, completionToken, signal);
+    } catch (error) {
+      this.failure(error, input, "publication.upload", [completionToken]);
+    }
   }
 }

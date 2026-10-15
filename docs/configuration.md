@@ -557,6 +557,14 @@ has a fixed 4 KiB/four-failure cap owned by the native parser; it contains only
 selected codes/status and fixed phase/reason fields, never SQL or raw CLI text.
 PostgreSQL checksum observations use a bounded distinct query independent of the number of historical releases.
 
+Cloudflare HTTP diagnostic extraction reuses the owning 64 KiB D1 and 256 KiB
+publication control-response limits. It selects at most four provider reasons,
+with each explanation bounded to 2 KiB through the canonical text redactor and
+an explicit truncation marker. These are private diagnostic safeguards, not
+runtime quota/environment knobs; the existing request deadline also bounds
+response read and cancellation.
+
+
 The migration image locks `cf@1.0.0-beta.12` and its dependency graph with npm ci,
 and pins the same Node/shim generation as Project compute. This is control-plane
 tooling, not a customer dependency. `PRODUCTION_D1_API_TOKEN` stays Platform-only
