@@ -69,57 +69,77 @@ describe("Database client request lifecycle (auth)", () => {
     expect(closed).toBe(true);
   });
 
-  it("readiness captures the actual dependency reason in the SDK envelope while returning safe 503", async () => {
-    vi.spyOn(dbModule, "createDb").mockImplementation(
-      () =>
-        ({
-          $client: { end: vi.fn(async () => {}) },
-          execute: async () => {
-            throw new Error(
-              "distinct readiness database disconnected password=private-db-password",
-            );
-          },
-        }) as never,
-    );
-    const pending: Promise<unknown>[] = [],
-      events: string[] = [];
-    const fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (_url, init) => {
-        events.push(String(init?.body ?? ""));
-        return new Response("", { status: 200 });
+  it.each(["action", "cleanup", "both"] as const)(
+    "readiness %s captures the actual dependency/close reasons with truthful status",
+    async (mode) => {
+      const close = vi.fn(async () => {
+        if (mode !== "action")
+          throw new Error(
+            "distinct readiness close rejected password=private-close-password",
+          );
       });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const response = await createAuthApp().request(
-        "/ready",
-        {},
-        {
-          ...(dummyEnv as object),
-          SENTRY_AUTH_DSN:
-            "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
-        },
-        {
-          props: {},
-          waitUntil: (work) => {
-            pending.push(work);
-          },
-          passThroughOnException: () => {},
-        },
+      vi.spyOn(dbModule, "createDb").mockImplementation(
+        () =>
+          ({
+            $client: { end: close },
+            execute: async () => {
+              if (mode !== "cleanup")
+                throw new Error(
+                  "distinct readiness database disconnected password=private-db-password",
+                );
+            },
+          }) as never,
       );
-      expect(response.status).toBe(503);
-      expect(await response.text()).not.toMatch(/disconnected|password/);
-      await Promise.all(pending);
-      expect(events).toHaveLength(1);
-      expect(events[0]).toContain("distinct readiness database disconnected");
-      expect(events[0]).toContain("auth.readiness");
-      expect(events[0]).not.toContain("private-db-password");
-    } finally {
-      await Promise.all(pending);
-      fetch.mockRestore();
-      log.mockRestore();
-    }
-  });
+      const pending: Promise<unknown>[] = [],
+        events: string[] = [];
+      const fetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_url, init) => {
+          events.push(String(init?.body ?? ""));
+          return new Response("", { status: 200 });
+        });
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const response = await createAuthApp().request(
+          "/ready",
+          {},
+          {
+            ...(dummyEnv as object),
+            SENTRY_AUTH_DSN:
+              "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
+          },
+          {
+            props: {},
+            waitUntil: (work) => {
+              pending.push(work);
+            },
+            passThroughOnException: () => {},
+          },
+        );
+        expect(response.status).toBe(mode === "cleanup" ? 200 : 503);
+        expect(close).toHaveBeenCalledOnce();
+        expect(await response.text()).not.toMatch(/disconnected|password/);
+        await Promise.all(pending);
+        expect(events).toHaveLength(1);
+        if (mode !== "cleanup")
+          expect(events[0]).toContain(
+            "distinct readiness database disconnected",
+          );
+        if (mode !== "action")
+          expect(events[0]).toContain("distinct readiness close rejected");
+        expect(events[0]).toContain(
+          mode === "cleanup" ? "database_cleanup" : "auth.readiness",
+        );
+        expect(events[0]).not.toMatch(
+          /private-db-password|private-close-password/,
+        );
+      } finally {
+        await Promise.all(pending);
+        fetch.mockRestore();
+        log.mockRestore();
+      }
+    },
+  );
 
   it("auth ready endpoint redacts database errors without leaking internal message", async () => {
     let closed = false;

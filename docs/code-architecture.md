@@ -734,3 +734,19 @@ viewer-only cloud suites, navigation fixture and test-only host formatter cannot
 return. Retained cloud verification uses finite image-owned Playwright scripts;
 runner browsers belong to dashboard/Live consumers, with no shared profiles or
 credentials. These checks prohibit removed owners rather than exempting old paths.
+
+
+## Request database cleanup
+
+Platform withPrincipal and readiness reuse createDatabaseScope's primary-plus-close
+precedence. Request owners supply completed-action cleanup reporting: a close-only
+failure is captured and returns the completed action value. Other domain scopes
+retain their existing throw behavior. Auth owns a small local request scope for
+its handler, readiness, credential dispatch and pages; it does not import Platform.
+It collects originating framework-consumed failures before response conversion,
+then captures after close so a secondary close joins the same occurrence. Nested
+credential dispatch forwards evidence to its outer scope. An escaping action-plus-
+close aggregate retains the original primary and shares identity with Hono capture.
+Each independently created client closes once; completed response headers, session
+cookies and OAuth redirects are returned exactly. Cleanup is not rollback proof,
+and no cleanup diagnostic authorizes another mutation.

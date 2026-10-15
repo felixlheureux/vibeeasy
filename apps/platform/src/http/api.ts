@@ -1,5 +1,4 @@
 import { CONTROL_PLANE_CONTRACT_VERSION, newId } from "@vibeeasy/contracts";
-import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDatabaseScope } from "../database-scope.js";
@@ -68,9 +67,12 @@ export function createApiApp() {
   api.get("/health", (c) => c.json({ status: "ok" }));
 
   api.get("/ready", async (c) => {
-    const db = createDb(c.env);
     try {
-      await db.execute(sql`SELECT 1`);
+      await createDatabaseScope(c.env, (cleanup) => {
+        c.get("telemetry").capture(cleanup);
+      })(async (db) => {
+        await db.execute(sql`SELECT 1`);
+      });
       return c.json({
         status: "ready",
         service: "platform",
@@ -90,8 +92,6 @@ export function createApiApp() {
         },
         503,
       );
-    } finally {
-      await db.$client.end();
     }
   });
 

@@ -333,3 +333,15 @@ transport/cleanup phase under `auth.outcome_unknown`; session read/decode errors
 remain `auth.unavailable`. These diagnostics never authorize resubmission or
 anonymous fallback. Local SDK envelopes are evidence of enqueue/output only;
 Task 470 owns matching hosted retrieval and quiet-denial proof.
+
+
+## Request connection cleanup
+
+A completed request can retain its successful response while reporting
+`database_cleanup`; inspect the completed action rather than assuming rollback.
+An action and close failure share one aggregate occurrence with the original
+primary and a labeled cleanup cause. Auth's private SDK graph flushes originating
+framework evidence after the owned DB close, including nested credential dispatch;
+request cookies and redirects retain their original meaning. Readiness action
+failure remains a safe unavailable response; close-only failure does not fabricate
+a database-query failure. Task 470 owns matching hosted retrieval where feasible.

@@ -57,6 +57,7 @@
       "apps/auth/src/sentry.ts",
       "apps/auth/src/diagnostics.ts",
       "apps/auth/src/failure-capture.ts",
+      "apps/auth/src/database-scope.ts",
       "apps/auth/tests/sentry.test.ts",
       "scripts/dashboard-dev.ts",
       "scripts/local-db.ts",

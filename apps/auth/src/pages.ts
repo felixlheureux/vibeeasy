@@ -9,7 +9,6 @@ import {
   ControlPanelSignInSchema,
   ControlPanelSignUpSchema,
 } from "@vibeeasy/contracts";
-import { createDb } from "@vibeeasy/db";
 import { isAPIError } from "better-auth/api";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -18,6 +17,7 @@ import {
   consentAccountBinding,
   verifyConsentAccount,
 } from "./consent-account.js";
+import { withAuthDatabase } from "./database-scope.js";
 import type { Env } from "./env.js";
 import type { AuthFailureCapture } from "./failure-capture.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
@@ -116,10 +116,9 @@ export async function dispatchAuth(
   env: AuthBindings["Bindings"],
   captureFailure?: AuthFailureCapture,
 ): Promise<Response> {
-  const db = createDb(env);
-  try {
+  return withAuthDatabase(env, captureFailure, async (db, report) => {
     const url = new URL(path, env.BETTER_AUTH_URL);
-    return await createAuth(env, db, { captureFailure }).handler(
+    return await createAuth(env, db, { captureFailure: report }).handler(
       new Request(url, {
         method: "POST",
         headers: {
@@ -131,9 +130,7 @@ export async function dispatchAuth(
         body: JSON.stringify(body),
       }),
     );
-  } finally {
-    await db.$client.end();
-  }
+  });
 }
 
 const scopeDescriptions = {
@@ -232,74 +229,76 @@ export function createAuthPages() {
     routes.get(path, async (c) => {
       const query = oauthQuery(c.req.raw);
       if (!query && !c.req.header("Cookie")) return credentialPage({ signup });
-      const db = createDb(c.env);
-      try {
-        const auth = createAuth(c.env, db, {
-          captureFailure: c.get("captureAuthFailure"),
-        });
-        if (query) await requireValidAuthorization(c.env, query);
-        const session = await auth.api.getSession({
-          headers: c.req.raw.headers,
-        });
-        return credentialPage({
-          signup,
-          query,
-          authenticated: !!session,
-          ...(session?.user ? { accountEmail: session.user.email } : {}),
-        });
-      } finally {
-        await db.$client.end();
-      }
+      return withAuthDatabase(
+        c.env,
+        c.get("captureAuthFailure"),
+        async (db, captureFailure) => {
+          const auth = createAuth(c.env, db, {
+            captureFailure,
+          });
+          if (query) await requireValidAuthorization(c.env, query);
+          const session = await auth.api.getSession({
+            headers: c.req.raw.headers,
+          });
+          return credentialPage({
+            signup,
+            query,
+            authenticated: !!session,
+            ...(session?.user ? { accountEmail: session.user.email } : {}),
+          });
+        },
+      );
     });
     routes.post(path, boundedForm, async (c) => {
       if (!sameOrigin(c.req.raw)) return c.text("Forbidden", 403, pageHeaders);
       const form = await c.req.formData();
       const query = String(form.get("oauth_query") ?? "");
-      const db = createDb(c.env);
-      try {
-        const auth = createAuth(c.env, db, {
-          captureFailure: c.get("captureAuthFailure"),
-        });
-        if (query) await requireValidAuthorization(c.env, query);
-        const provider = form.get("provider");
-        if (!signup && (provider === "Apple" || provider === "Google"))
-          return credentialPage({ query, provider });
-        const session = await auth.api.getSession({
-          headers: c.req.raw.headers,
-        });
-        let response: Response;
-        if (session && !form.has("email") && !form.has("password")) {
-          if (!query)
-            return page(
-              "Signed in",
-              "<h1>You’re signed in</h1><p>Return to your dashboard to continue.</p>",
+      return withAuthDatabase(
+        c.env,
+        c.get("captureAuthFailure"),
+        async (db, captureFailure) => {
+          const auth = createAuth(c.env, db, {
+            captureFailure,
+          });
+          if (query) await requireValidAuthorization(c.env, query);
+          const provider = form.get("provider");
+          if (!signup && (provider === "Apple" || provider === "Google"))
+            return credentialPage({ query, provider });
+          const session = await auth.api.getSession({
+            headers: c.req.raw.headers,
+          });
+          let response: Response;
+          if (session && !form.has("email") && !form.has("password")) {
+            if (!query)
+              return page(
+                "Signed in",
+                "<h1>You’re signed in</h1><p>Return to your dashboard to continue.</p>",
+              );
+            return returnToAuthorization(query);
+          } else {
+            const credentials = credentialInput(form, signup);
+            if (!credentials)
+              return credentialPage({ signup, query, error: true });
+            response = await dispatchAuth(
+              c.req.raw,
+              signup ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email",
+              credentials,
+              c.env,
+              captureFailure,
             );
-          return returnToAuthorization(query);
-        } else {
-          const credentials = credentialInput(form, signup);
-          if (!credentials)
+          }
+          if (!response.ok && response.status !== 302)
             return credentialPage({ signup, query, error: true });
-          response = await dispatchAuth(
-            c.req.raw,
-            signup ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email",
-            credentials,
-            c.env,
-            c.get("captureAuthFailure"),
+          if (query) return returnToAuthorization(query, response.headers);
+          const document = page(
+            "Signed in",
+            "<h1>You’re signed in</h1><p>Return to your dashboard to continue.</p>",
           );
-        }
-        if (!response.ok && response.status !== 302)
-          return credentialPage({ signup, query, error: true });
-        if (query) return returnToAuthorization(query, response.headers);
-        const document = page(
-          "Signed in",
-          "<h1>You’re signed in</h1><p>Return to your dashboard to continue.</p>",
-        );
-        for (const cookie of response.headers.getSetCookie())
-          document.headers.append("Set-Cookie", cookie);
-        return document;
-      } finally {
-        await db.$client.end();
-      }
+          for (const cookie of response.headers.getSetCookie())
+            document.headers.append("Set-Cookie", cookie);
+          return document;
+        },
+      );
     });
   }
 
@@ -308,16 +307,17 @@ export function createAuthPages() {
     const form = await c.req.formData();
     const query = String(form.get("oauth_query") ?? "");
     if (query) await requireValidAuthorization(c.env, query);
-    const db = createDb(c.env);
-    try {
-      return await signOutForAccountSwitch(
-        c.req.raw,
-        createAuth(c.env, db, { captureFailure: c.get("captureAuthFailure") }),
-        query,
-      );
-    } finally {
-      await db.$client.end();
-    }
+    return withAuthDatabase(
+      c.env,
+      c.get("captureAuthFailure"),
+      async (db, captureFailure) => {
+        return await signOutForAccountSwitch(
+          c.req.raw,
+          createAuth(c.env, db, { captureFailure }),
+          query,
+        );
+      },
+    );
   });
 
   routes.get("/authorize", async (c) => {
@@ -336,47 +336,48 @@ export function createAuthPages() {
         authorizationErrorRedirect(request, "invalid_scope"),
         302,
       );
-    const db = createDb(c.env);
-    try {
-      const auth = createAuth(c.env, db, {
-        captureFailure: c.get("captureAuthFailure"),
-      });
-      const session = await auth.api.getSession({
-        headers: c.req.raw.headers,
-        query: { disableCookieCache: true },
-      });
-      if (!session?.user)
-        return c.redirect(`/sign-in?${oauthQuery(c.req.raw)}`, 303);
-      const details = await oauth.describeConsent(request);
-      const consent = await oauth.beginConsent(request);
-      const document = page(
-        "Authorize access",
-        consentMarkup(
-          details,
-          details.scope.map(
-            (scope) =>
-              scopeDescriptions[scope as keyof typeof scopeDescriptions],
-          ),
-          consent.handle,
-          {
-            email: session.user.email,
-            binding: await consentAccountBinding(
-              c.env.BETTER_AUTH_SECRET,
-              consent.handle,
-              session.user.id,
-              session.session.id,
+    return withAuthDatabase(
+      c.env,
+      c.get("captureAuthFailure"),
+      async (db, captureFailure) => {
+        const auth = createAuth(c.env, db, {
+          captureFailure,
+        });
+        const session = await auth.api.getSession({
+          headers: c.req.raw.headers,
+          query: { disableCookieCache: true },
+        });
+        if (!session?.user)
+          return c.redirect(`/sign-in?${oauthQuery(c.req.raw)}`, 303);
+        const details = await oauth.describeConsent(request);
+        const consent = await oauth.beginConsent(request);
+        const document = page(
+          "Authorize access",
+          consentMarkup(
+            details,
+            details.scope.map(
+              (scope) =>
+                scopeDescriptions[scope as keyof typeof scopeDescriptions],
             ),
-          },
-        ),
-      );
-      // Preserve the stronger VibeEasy CSP and the provider's binding cookie/anti-frame headers.
-      for (const cookie of consent.headers.getSetCookie())
-        document.headers.append("Set-Cookie", cookie);
-      document.headers.set("X-Frame-Options", "DENY");
-      return document;
-    } finally {
-      await db.$client.end();
-    }
+            consent.handle,
+            {
+              email: session.user.email,
+              binding: await consentAccountBinding(
+                c.env.BETTER_AUTH_SECRET,
+                consent.handle,
+                session.user.id,
+                session.session.id,
+              ),
+            },
+          ),
+        );
+        // Preserve the stronger VibeEasy CSP and the provider's binding cookie/anti-frame headers.
+        for (const cookie of consent.headers.getSetCookie())
+          document.headers.append("Set-Cookie", cookie);
+        document.headers.set("X-Frame-Options", "DENY");
+        return document;
+      },
+    );
   });
 
   routes.post("/consent", boundedForm, async (c) => {
@@ -385,67 +386,68 @@ export function createAuthPages() {
     const decision = form.get("decision");
     if (decision !== "approve" && decision !== "deny" && decision !== "switch")
       return c.text("Invalid decision", 400, pageHeaders);
-    const db = createDb(c.env);
-    try {
-      const auth = createAuth(c.env, db, {
-        captureFailure: c.get("captureAuthFailure"),
-      });
-      const session = await auth.api.getSession({
-        headers: c.req.raw.headers,
-        query: { disableCookieCache: true },
-      });
-      if (!session?.user)
-        return c.text("Sign in and restart authorization", 401, pageHeaders);
-      const oauth = createOAuthAuthorizationServer(c.env).getOAuthApi(c.env);
-      const handle = String(form.get("handle") ?? "");
-      if (
-        !(await verifyConsentAccount(
-          c.env.BETTER_AUTH_SECRET,
-          String(form.get("account_binding") ?? ""),
-          handle,
-          session.user.id,
-          session.session.id,
-        ))
-      )
-        return c.text(
-          "Your account changed. Restart authorization from your assistant.",
-          400,
-          pageHeaders,
-        );
-      if (decision === "switch") {
-        const cancelled = await oauth.denyConsent(c.req.raw, handle);
-        return await signOutForAccountSwitch(
-          c.req.raw,
-          auth,
-          authorizationQuery(cancelled.request),
-          cancelled.headers,
-        );
-      }
-      if (decision === "deny") {
-        const denied = await oauth.denyConsent(c.req.raw, handle);
-        return navigation(denied.redirectTo, denied.headers);
-      }
-      // No scope or request reconstruction from form values. The page approved the stored request.
-      const approved = await oauth.approveConsent(c.req.raw, handle);
-      if (
-        approved.request.scope.some(
-          (scope) => !Object.hasOwn(scopeDescriptions, scope),
-        )
-      )
-        throw new AuthorizationError("invalid_scope", {
-          description: "Unsupported authorization scope",
+    return withAuthDatabase(
+      c.env,
+      c.get("captureAuthFailure"),
+      async (db, captureFailure) => {
+        const auth = createAuth(c.env, db, {
+          captureFailure,
         });
-      const { redirectTo } = await oauth.completeAuthorization({
-        request: approved.request,
-        userId: session.user.id,
-        scope: approved.request.scope,
-        metadata: {},
-        props: { userId: session.user.id },
-      });
-      return navigation(redirectTo, approved.headers);
-    } finally {
-      await db.$client.end();
-    }
+        const session = await auth.api.getSession({
+          headers: c.req.raw.headers,
+          query: { disableCookieCache: true },
+        });
+        if (!session?.user)
+          return c.text("Sign in and restart authorization", 401, pageHeaders);
+        const oauth = createOAuthAuthorizationServer(c.env).getOAuthApi(c.env);
+        const handle = String(form.get("handle") ?? "");
+        if (
+          !(await verifyConsentAccount(
+            c.env.BETTER_AUTH_SECRET,
+            String(form.get("account_binding") ?? ""),
+            handle,
+            session.user.id,
+            session.session.id,
+          ))
+        )
+          return c.text(
+            "Your account changed. Restart authorization from your assistant.",
+            400,
+            pageHeaders,
+          );
+        if (decision === "switch") {
+          const cancelled = await oauth.denyConsent(c.req.raw, handle);
+          return await signOutForAccountSwitch(
+            c.req.raw,
+            auth,
+            authorizationQuery(cancelled.request),
+            cancelled.headers,
+          );
+        }
+        if (decision === "deny") {
+          const denied = await oauth.denyConsent(c.req.raw, handle);
+          return navigation(denied.redirectTo, denied.headers);
+        }
+        // No scope or request reconstruction from form values. The page approved the stored request.
+        const approved = await oauth.approveConsent(c.req.raw, handle);
+        if (
+          approved.request.scope.some(
+            (scope) => !Object.hasOwn(scopeDescriptions, scope),
+          )
+        )
+          throw new AuthorizationError("invalid_scope", {
+            description: "Unsupported authorization scope",
+          });
+        const { redirectTo } = await oauth.completeAuthorization({
+          request: approved.request,
+          userId: session.user.id,
+          scope: approved.request.scope,
+          metadata: {},
+          props: { userId: session.user.id },
+        });
+        return navigation(redirectTo, approved.headers);
+      },
+    );
   });
 
   return routes;

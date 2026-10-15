@@ -1,9 +1,9 @@
 import { CONTROL_PLANE_CONTRACT_VERSION } from "@vibeeasy/contracts";
-import { createDb } from "@vibeeasy/db";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { createAuth } from "./auth.js";
+import { withAuthDatabase } from "./database-scope.js";
 import { createAuthFailureCapture } from "./failure-capture.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
@@ -57,9 +57,10 @@ export function createAuthApp() {
   app.get("/health", (c) => c.json({ status: "ok" }));
 
   app.get("/ready", async (c) => {
-    const db = createDb(c.env);
     try {
-      await db.execute(sql`SELECT 1`);
+      await withAuthDatabase(c.env, c.get("captureAuthFailure"), async (db) => {
+        await db.execute(sql`SELECT 1`);
+      });
       return c.json({
         status: "ready",
         service: "auth",
@@ -78,8 +79,6 @@ export function createAuthApp() {
         },
         503,
       );
-    } finally {
-      await db.$client.end();
     }
   });
 
@@ -108,14 +107,12 @@ async function oauthHandler(c: AuthContext) {
 }
 
 async function authHandler(c: AuthContext) {
-  const db = createDb(c.env);
-  try {
-    return await createAuth(c.env, db, {
-      captureFailure: c.get("captureAuthFailure"),
-    }).handler(c.req.raw);
-  } finally {
-    await db.$client.end();
-  }
+  return withAuthDatabase(
+    c.env,
+    c.get("captureAuthFailure"),
+    async (db, captureFailure) =>
+      createAuth(c.env, db, { captureFailure }).handler(c.req.raw),
+  );
 }
 
 const app = createAuthApp();

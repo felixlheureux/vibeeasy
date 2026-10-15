@@ -1,8 +1,9 @@
-import { createDb, type Database } from "@vibeeasy/db";
+import type { Database } from "@vibeeasy/db";
 import type { Context } from "hono";
+import { createDatabaseScope } from "../database-scope.js";
 import { type Env, getQuotaPolicy } from "../env.js";
 import { VibeEasyError } from "../errors.js";
-import type { Telemetry } from "../observability.js";
+import { requestTelemetry, type Telemetry } from "../observability.js";
 import type { Principal } from "../principal.js";
 import { ProjectsService } from "../projects/service.js";
 import {
@@ -45,8 +46,9 @@ export async function withPrincipal<T>(
   const principal = await resolvePrincipal(c);
   if (!principal?.userId) throw new VibeEasyError("auth.required");
 
-  const db = createDb(c.env);
-  try {
+  return createDatabaseScope(c.env, (cleanup) => {
+    (c.get("telemetry") ?? requestTelemetry(c.env)).capture(cleanup);
+  })(async (db) => {
     const currentTelemetry = c.get("telemetry");
     if (currentTelemetry) {
       c.set(
@@ -60,9 +62,7 @@ export async function withPrincipal<T>(
       new ProjectsService(db, getQuotaPolicy(c.env).projects),
       principal,
     );
-  } finally {
-    await db.$client.end();
-  }
+  });
 }
 
 export const withActor = withPrincipal;

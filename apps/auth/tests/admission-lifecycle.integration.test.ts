@@ -1,3 +1,4 @@
+import * as dbModule from "@vibeeasy/db";
 import {
   checkUserAdmission,
   createBetaAdmission,
@@ -14,7 +15,7 @@ import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import { createAuthFailureCapture } from "../src/failure-capture.js";
 import { createAdmissionLifecycleHooks } from "../src/lifecycle.js";
 import { createAuth } from "../src/auth.js";
-import app from "../src/index.js";
+import app, { createAuthApp } from "../src/index.js";
 
 const base = "http://localhost:8788";
 const resource = "http://localhost:8787/mcp";
@@ -673,4 +674,139 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       expect(events).toHaveLength(0);
     });
   });
+
+  it.each(["api", "page", "redirect", "both"] as const)(
+    "request-owned %s close failure preserves committed state, cookies/redirect and one terminal SDK occurrence",
+    async (mode) => {
+      const email = `close-${mode}-${newUuidV7()}@example.invalid`;
+      cleanupEmails.push(email);
+      const { admission } = await createBetaAdmission(db, { email });
+      cleanupAdmissionIds.push(admission.id);
+      let cookie = "";
+      if (mode === "redirect") {
+        const signup = await createAuth(env, db).api.signUpEmail({
+          body: { name: "Close", email, password: "PrivatePassword123!" },
+          asResponse: true,
+        });
+        cookie = sessionCookie(signup);
+      }
+      const pending: Promise<unknown>[] = [],
+        events: string[] = [],
+        closes: ReturnType<typeof vi.fn>[] = [];
+      const fetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (_url, init) => {
+          events.push(String(init?.body ?? ""));
+          return new Response("", { status: 200 });
+        });
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const originalCreate = dbModule.createDb;
+      const database = vi
+        .spyOn(dbModule, "createDb")
+        .mockImplementation((input) => {
+          const owned = originalCreate(input);
+          const end = owned.$client.end.bind(owned.$client);
+          const close = vi
+            .spyOn(owned.$client, "end")
+            .mockImplementation(async () => {
+              await end();
+              throw new Error(
+                "distinct owned Auth database close rejected password=private-close-password",
+              );
+            });
+          closes.push(close);
+          return owned;
+        });
+      const workspace =
+        mode === "both"
+          ? vi
+              .spyOn(dbModule, "ensureUserWorkspace")
+              .mockRejectedValueOnce(
+                new Error(
+                  "distinct committed Auth action failure password=private-action-password",
+                ),
+              )
+          : undefined;
+      try {
+        const signup = mode !== "redirect";
+        const body = { name: "Close", email, password: "PrivatePassword123!" };
+        const response = await createAuthApp().request(
+          `${base}${mode === "page" ? "/sign-up" : mode === "redirect" ? "/sign-out" : "/api/auth/sign-up/email"}`,
+          {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type":
+                mode === "page" || mode === "redirect"
+                  ? "application/x-www-form-urlencoded"
+                  : "application/json",
+              ...(cookie ? { Cookie: cookie } : {}),
+            },
+            body:
+              mode === "page"
+                ? new URLSearchParams(body).toString()
+                : mode === "redirect"
+                  ? ""
+                  : JSON.stringify(body),
+          },
+          {
+            ...(env as object),
+            SENTRY_AUTH_DSN:
+              "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
+          } as never,
+          {
+            props: {},
+            waitUntil: (work) => {
+              pending.push(work);
+            },
+            passThroughOnException: () => {},
+          },
+        );
+        expect(response.status).toBe(
+          mode === "redirect" ? 303 : mode === "both" ? 500 : 200,
+        );
+        for (const close of closes) expect(close).toHaveBeenCalledOnce();
+        expect(closes).toHaveLength(mode === "page" ? 2 : 1);
+        await Promise.all(pending);
+        expect(events).toHaveLength(1);
+        expect(log).toHaveBeenCalledOnce();
+        expect(events[0]).toContain(
+          "distinct owned Auth database close rejected",
+        );
+        expect(events[0]).not.toMatch(
+          /private-close-password|private-action-password|PrivatePassword123|session_token=/,
+        );
+        const [user] = await db
+          .select()
+          .from(schema.user)
+          .where(eq(schema.user.email, email));
+        expect(user).toBeDefined();
+        if (mode === "both") {
+          expect(events[0]).toContain("distinct committed Auth action failure");
+          expect(await resolveUserWorkspace(db, user!.id)).toBeNull();
+        } else if (signup) {
+          expect(response.headers.get("set-cookie")).toContain("session_token");
+          const session = await createAuth(env, db).api.getSession({
+            headers: new Headers({ Cookie: sessionCookie(response) }),
+          });
+          expect(session?.user.id).toBe(user!.id);
+          expect(await resolveUserWorkspace(db, user!.id)).toBeTruthy();
+        } else {
+          expect(response.headers.get("Location")).toBe("/sign-in");
+          expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+          expect(
+            await createAuth(env, db).api.getSession({
+              headers: new Headers({ Cookie: cookie }),
+            }),
+          ).toBeNull();
+        }
+      } finally {
+        await Promise.all(pending);
+        database.mockRestore();
+        workspace?.mockRestore();
+        fetch.mockRestore();
+        log.mockRestore();
+      }
+    },
+  );
 });

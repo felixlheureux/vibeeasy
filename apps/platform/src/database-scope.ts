@@ -13,6 +13,7 @@ export type DatabaseScope = <T>(
 /** One independent client per scope; no transaction spans application/provider work. */
 export function createDatabaseScope(
   input: DatabaseBindingInput,
+  reportCompletedCleanup?: (cause: unknown) => void,
 ): DatabaseScope {
   return async <T>(action: (db: Database) => Promise<T>): Promise<T> => {
     const db = createDb(input);
@@ -38,6 +39,14 @@ export function createDatabaseScope(
           "database_cleanup_failed",
           { cause: primary },
         );
+      if (reportCompletedCleanup) {
+        try {
+          reportCompletedCleanup(cleanup);
+        } catch {
+          /* Delivery cannot replace a completed request action. */
+        }
+        return result;
+      }
       throw cleanup;
     }
     if (failed) throw primary;

@@ -1,3 +1,4 @@
+import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -32,10 +33,12 @@ vi.mock("../deployments/mcp.js", () => ({
 }));
 
 import * as dbModule from "@vibeeasy/db";
+import { restError, VibeEasyError } from "../errors.js";
 import { handleMcp } from "../mcp/resource-server.js";
 import { Telemetry } from "../observability.js";
 import { ProjectsService } from "../projects/service.js";
 import { createApiApp } from "./api.js";
+import type { AppBindings } from "./context.js";
 import { withActor } from "./context.js";
 import * as sessionVerifierModule from "./session-verifier.js";
 
@@ -62,6 +65,126 @@ describe("Database client request lifecycle and ownership invariants (platform)"
     VIBEEASY_ENVIRONMENT: "test",
     VIBEEASY_RELEASE: "test",
   } as never;
+
+  it.each(["success", "action", "cleanup", "both", "denied"] as const)(
+    "withPrincipal %s preserves result, original causes and one owned close",
+    async (mode) => {
+      const close = vi.fn(async () => {
+        if (mode === "cleanup" || mode === "both")
+          throw new Error(
+            "distinct principal connection close rejected password=private-db",
+          );
+      });
+      const db = vi
+        .spyOn(dbModule, "createDb")
+        .mockReturnValue({ $client: { end: close } } as never);
+      const records: Record<string, unknown>[] = [];
+      const emit = (record: Record<string, unknown>) => {
+        records.push(record);
+      };
+      const telemetry = new Telemetry(
+        {
+          service: "platform",
+          environment: "test",
+          release: "461-fixture",
+          trace_id: crypto.randomUUID(),
+        },
+        {},
+        { log: emit, warn: emit, error: emit },
+      );
+      const app = new Hono<AppBindings>();
+      app.use("*", async (c, next) => {
+        c.set("actor", { userId: "owner" });
+        c.set("telemetry", telemetry);
+        await next();
+      });
+      app.onError((error) => restError(error, telemetry.capture(error)));
+      app.get("/owned", (c) =>
+        withActor(c, async () => {
+          if (mode === "action" || mode === "both")
+            throw new Error("distinct principal action failed");
+          if (mode === "denied") throw new VibeEasyError("project.not_found");
+          return new Response("completed", {
+            status: 202,
+            headers: {
+              "Set-Cookie": "session=private-cookie; HttpOnly",
+              Location: "/next",
+            },
+          });
+        }),
+      );
+      try {
+        const response = await app.request("/owned", {}, dummyEnv);
+        expect(response.status).toBe(
+          mode === "action" || mode === "both"
+            ? 500
+            : mode === "denied"
+              ? 404
+              : 202,
+        );
+        expect(close).toHaveBeenCalledOnce();
+        const failures = records.filter(
+          (record) => record.event === "platform.error",
+        );
+        expect(failures).toHaveLength(
+          mode === "success" || mode === "denied" ? 0 : 1,
+        );
+        const graph = JSON.stringify(failures[0]?.["exception.evidence"]);
+        if (mode === "action" || mode === "both")
+          expect(graph).toContain("distinct principal action failed");
+        if (mode === "cleanup" || mode === "both") {
+          expect(graph).toContain(
+            "distinct principal connection close rejected",
+          );
+          expect(graph).not.toContain("private-db");
+        }
+        if (mode === "success" || mode === "cleanup") {
+          expect(await response.text()).toBe("completed");
+          expect(response.headers.get("Set-Cookie")).toBe(
+            "session=private-cookie; HttpOnly",
+          );
+          expect(response.headers.get("Location")).toBe("/next");
+        }
+      } finally {
+        db.mockRestore();
+      }
+    },
+  );
+
+  it.each(["cleanup", "both"] as const)(
+    "readiness %s preserves status and both diagnostic roles",
+    async (mode) => {
+      const close = vi.fn(async () => {
+        throw new Error("distinct readiness close failure");
+      });
+      const db = vi.spyOn(dbModule, "createDb").mockReturnValue({
+        $client: { end: close },
+        execute: async () => {
+          if (mode === "both")
+            throw new Error("distinct readiness action failure");
+        },
+      } as never);
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const response = await createApiApp().request("/ready", {}, dummyEnv);
+        expect(response.status).toBe(mode === "both" ? 503 : 200);
+        expect(close).toHaveBeenCalledOnce();
+        expect(log).toHaveBeenCalledOnce();
+        const graph = JSON.stringify(
+          (log.mock.calls[0]?.[0] as Record<string, unknown> | undefined)?.[
+            "exception.evidence"
+          ],
+        );
+        expect(graph).toContain("distinct readiness close failure");
+        if (mode === "both")
+          expect(graph).toContain("distinct readiness action failure");
+        expect(await response.text()).not.toContain("distinct");
+      } finally {
+        db.mockRestore();
+        log.mockRestore();
+      }
+    },
+  );
 
   it("1. successful request closes/releases handle", async () => {
     let closed = false;
