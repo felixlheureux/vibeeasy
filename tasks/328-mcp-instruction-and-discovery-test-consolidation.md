@@ -1,20 +1,37 @@
 # Task 328 — Consolidate MCP Instruction and Discovery Test Execution
 
-**Status:** Queued
+**Task contract:** 2
+**Kind:** implementation
+**Status:** planned
 **Priority:** P0
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** [324](324-test-performance-baseline-and-proof-inventory.md), [326](326-single-execution-ax-baseline-results.md) to avoid concurrent edits to `tests/ax.test.ts`.
-**Successor:** [329](329-workflow-recovery-proof-consolidation.md); Task 331 consumes the resulting lane inventory.
+**Depends on:** [327](327-static-checker-positive-fixture-isolation.md), [324](324-test-performance-baseline-and-proof-inventory.md), [326](326-single-execution-ax-baseline-results.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome: remove duplicated instruction-content validation and duplicate modern discovery setup while keeping all semantic and wire-level evidence. Two tightly coupled proof owners, no more than three milestones. No MCP product redesign, tool inventory reduction, provider upgrade or general test framework.
-
-## Goal and evidence
+## Goal
 
 At `e636888`, the AX and MCP-instructions integration tests both validate the same static instruction constant, with overlapping but unequal term lists. The integration file establishes two modern SDK connections for discovery and footprint measurement. One content proof and one modern journey can carry that evidence; legacy initialization is a distinct protocol boundary and remains separately tested.
 
-## Required context and exact starting map
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Stop condition / non-goals
+
+Stop at duplicated proof execution removed. No instruction rewrite, protocol upgrade, weaker budget, cached fake discovery, broad integration-to-unit migration or user-credential flow changes.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued
+**Priority context:** P0
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md), [326](326-single-execution-ax-baseline-results.md) to avoid concurrent edits to `tests/ax.test.ts`.
+**Successor:** [329](329-workflow-recovery-proof-consolidation.md); Task 331 consumes the resulting lane inventory.
+
+### Required context and exact starting map
 
 Read parent 323, the current MCP/testing rules, and:
 
@@ -38,7 +55,17 @@ vitest.root.config.ts
 
 Expected changes: the two test files and, only when useful, a pure root `tests/mcp-instructions.test.ts` owner or a small existing guard adjustment. Do not move the whole integration suite into a lower-fidelity lane just because a static case is pure.
 
-## Engineering-quality gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome: remove duplicated instruction-content validation and duplicate modern discovery setup while keeping all semantic and wire-level evidence. Two tightly coupled proof owners, no more than three milestones. No MCP product redesign, tool inventory reduction, provider upgrade or general test framework.
+
+### Engineering-quality gate
 
 **A/B — Authority:** current instruction export owns product text; current contract guard owns established semantic checks; official SDK and actual Platform request composition own wire delivery. Reuse these rather than snapshotting a second expected discovery response.
 
@@ -52,7 +79,7 @@ Expected changes: the two test files and, only when useful, a pure root `tests/m
 
 **G — Rule → owner → proof:** semantic instruction content → one pure test/guard with independent expectations; modern delivery → real SDK through Platform request path; legacy delivery → actual initialize/SSE parsing; context size → serialized wire result, not a fabricated object. No application-user auth or UI changes.
 
-## Mandatory union of retained semantic assertions
+### Mandatory union of retained semantic assertions
 
 Inventory the current lists before editing; this is the original audited minimum, not permission to drop newer entries. The 2026-10-13 source review also finds first 512-character guidance assertions and product/recovery text checks in tests/ax.test.ts; these are mandatory parts of the union.
 
@@ -87,7 +114,7 @@ Preserve exact-case/substr semantics unless the current guard intentionally defi
 
 Retain the current first 512-character assertions for explicit new-app intent, included catalog/create, exact existing/manual Project ID, no creation during brainstorming, no local terminal requirement, source inspection, behavior verification and checkpoint queue-versus-Live authority. Retain the full-string assertions for missing product questions, routine technical choices, useful increments, failed-browser truth, reporting limitations, confirmed Live review, absence of hosted-preview links/workflows after 505/512, and inspection after unknown outcomes. Include new error-text/recovery guards from 445 where they actually belong; deduplication must not change product instructions. Preserve native Playwright/exec/read_image guidance and retired-tool absence in their current owners.
 
-## Mandatory modern and legacy wire assertions
+### Mandatory modern and legacy wire assertions
 
 The retained modern journey must assert all former discovery and footprint checks:
 
@@ -101,7 +128,22 @@ The retained modern journey must assert all former discovery and footprint check
 
 Keep `2025-06-18` stateless legacy initialize separate: POST framing, Accept header, status 200, actual SSE `data:` extraction, returned instructions and serverInfo name/title. It must not be replaced by a call to the modern client's cached result.
 
-## Implementation playbook
+## Behavior and acceptance
+
+- [ ] AC1: complete union of former instruction terms/bounds and negative drift proofs retained in one pure owner;
+- [ ] AC2: one modern SDK journey retains discovery, repeat discovery, tool listing and actual serialized footprint checks;
+- [ ] AC3: distinct legacy initialize/SSE proof retained unchanged in fidelity;
+- [ ] AC4: no cross-test client/result dependence and reliable close-on-failure;
+- [ ] AC5: static-only selection works without an integration fixture;
+- [ ] AC6: targeted/AX/type/fresh full gate passes and actual connection-count evidence is recorded.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure/recovery cases
+
+Missing discover instructions, malformed SSE, wrong negotiated version, absent tool inventory, or oversized serialized delta → fail the relevant wire case. Incorrect static text → pure test fails even if transport correctly echoes it. Connection/assertion failure → client closed; no success from stale cached state. Selected static test → no implicit integration preflight. Avoid adding catches that turn SDK failures into empty lists.
+
+## Implementation plan
 
 ### Milestone 1 — One semantic content owner
 
@@ -119,11 +161,19 @@ Move footprint assertions into the existing modern discovery test, using its act
 
 Run the changed root/AX owner and integration suite together. Count actual modern client creations before/after in a temporary diagnostic run. Confirm the term union and every wire assertion map to a retained test. Record same-scope timing and unchanged protocol/tool inventory; do not mistake fewer connections for fewer supported protocols.
 
-## Failure/recovery cases
+## Removal and documentation
 
-Missing discover instructions, malformed SSE, wrong negotiated version, absent tool inventory, or oversized serialized delta → fail the relevant wire case. Incorrect static text → pure test fails even if transport correctly echoes it. Connection/assertion failure → client closed; no success from stale cached state. Selected static test → no implicit integration preflight. Avoid adding catches that turn SDK failures into empty lists.
+### Documentation impact
 
-## Verification ladder
+Update this task's old/new assertion/title map and current testing guidance if the pure owner changes. Product MCP instructions, protocol support, tool schemas and completed task records remain unchanged.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder
 
 Use current selected pure filename if one is introduced:
 
@@ -137,39 +187,14 @@ corepack pnpm check --summarize
 
 Run modern and legacy titles separately with `-t`; run the new pure owner separately without Docker. Fresh final execution after Task 332 is mandatory. No hosted ChatGPT/Claude/OAuth acceptance or deployment required for this test-only consolidation.
 
-## Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Update this task's old/new assertion/title map and current testing guidance if the pure owner changes. Product MCP instructions, protocol support, tool schemas and completed task records remain unchanged.
+## Completion and delivery
 
-## Acceptance criteria
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`328-mcp-instruction-and-discovery-test-consolidation`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-- [ ] complete union of former instruction terms/bounds and negative drift proofs retained in one pure owner;
-- [ ] one modern SDK journey retains discovery, repeat discovery, tool listing and actual serialized footprint checks;
-- [ ] distinct legacy initialize/SSE proof retained unchanged in fidelity;
-- [ ] no cross-test client/result dependence and reliable close-on-failure;
-- [ ] static-only selection works without an integration fixture;
-- [ ] targeted/AX/type/fresh full gate passes and actual connection-count evidence is recorded.
+## Completion record
 
-## Stop condition / non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Stop at duplicated proof execution removed. No instruction rewrite, protocol upgrade, weaker budget, cached fake discovery, broad integration-to-unit migration or user-credential flow changes.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
-
+### Task-specific evidence and stopping boundary

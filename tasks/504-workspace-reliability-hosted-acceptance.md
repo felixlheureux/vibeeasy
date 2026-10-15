@@ -1,26 +1,49 @@
 # Task 504 — Accept continued development after execution and runtime failures
 
-**Status:** Queued, 2026-10-14. **Priority:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisite:** 490,501–503; execute after 490, before 324.
-
-## Task-size gate
-
-Acceptance/audit task; no broad implementation is authorized.
-Preserve completed 450 and subsequent concurrent work. Read the current branch before editing. The parent authorizes replacement of the old workspace ownership invariant; it does not authorize weakening Project isolation, stale-writer protection or exact release publication.
+**Task contract:** 2
+**Kind:** acceptance
+**Status:** planned
+**Priority:** P0
+**Depends on:** [490](490-source-autosave-hosted-acceptance.md)
+**Open questions:** none
 
 ## Goal
 
 Prove agents can continue developing after command and optional-runtime failures on the final deployed candidate.
 
-## Why now / dependency
+### Why now / dependency
 
 Previous coverage proved fences remained closed without proving normal development could resume. Logging, source durability and command resumption need a coherent final candidate.
 This task occupies the exact prerequisite slot above; [README.md](README.md) owns execution order. Future capabilities named in this task must not be treated as already deployed. No partial development rollout before 489/492's coherent cutover.
 
-## Required context
+## Scope
 
-Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md), [493](493-agent-workspace-reliability-plan.md), [configuration.md](../docs/configuration.md), [debugging.md](../docs/debugging.md), and the specific documents in Documentation impact. Follow [external-dependency-research.md](../docs/external-dependency-research.md) for native/provider behavior; do not load unrelated frontend rules for a native-only task.
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
 
-## Current implementation / starting map
+### Scope
+
+**Expected to change:** the starting owners above and their directly coupled tests. Public API tasks must enumerate the actual canonical registry/REST renderer consumers rather than add transport-local logic.
+**May change:** adjacent exports, generated types/catalog bytes and docs required for this outcome only.
+**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand local app/Chromium execution and 505's completed hosted-preview removal; never recreate preview routes, metadata, flags or aliases.
+
+### Stop condition / non-goals
+
+Stop when evidence, clean resources and all applicable gates certify this candidate. Resume 324; do not silently complete 434 or model-host proof that was not run.
+All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued, 2026-10-14. **Priority context:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisite:** 490,501–503; execute after 490, before 324.
+
+### Required context
+
+Read parent [493](493-agent-workspace-reliability-plan.md), [configuration.md](../docs/configuration.md), task-relevant docs below and [external research rules](../docs/external-dependency-research.md).
+
+### Current implementation / starting map
 
 - tests/cloud/
 - apps/platform/tests/runtime/native/command-lifecycle.runtime.test.ts — new owner introduced by 495
@@ -30,15 +53,13 @@ Read [AGENTS.md](../AGENTS.md), [task-authoring.md](../docs/task-authoring.md), 
 **Known-good pattern:** Reuse existing cloud preflight, world-scoped ownership, auth fixture and diagnostics-before-cleanup. 490's source acceptance is complementary; 434 retains its separate native browser/image-host proof.
 Paths are starting owners, not permission to overwrite newer correct code. New files/test selectors mentioned below are proposed owners to create only if needed. Locate actual exports/callers first.
 
-## Engineering-quality preflight
+## Decisions and invariants
 
-- **Authority/state:** trace public input → service → runtime owner → native/provider effect → evidence. Identify trusted Project/execution/generation and the atomic admission/publication point; no source file or log grants authority.
-- **Race/retry:** record duplicate arrival, request loss, process exit versus cancellation, DO restart and physical replacement outcomes relevant to this Goal. Identify what can be safely inspected/repeated and what must not be relaunched.
-- **Trust:** separate platform control metadata, customer-controlled argv/files/logs, bounded authorized output and secrets. Retain original useful causes through 450–470's diagnostic owners; cleanup/sink errors cannot replace the primary failure.
-- **Configuration:** public IDs/status/cursors/bounds belong to contracts; resource byte/count/retention allocations to QuotaPolicy; wait/lifetime/backoff timing to RuntimeConfig; provider environment/bindings to existing configuration projection. Use no competing literals or new env knobs without a concrete need.
-- **Applicable rules → owner → proof:** shared public shapes use packages/contracts/src/workspace.ts and actual service/transport consumers; native execution uses sandbox/native-* with real native proof where lifecycle is material; error fidelity uses existing errors/observability owners with retained-cause and secret-exclusion assertions. If a dashboard consumer changes, use its existing Query keys and shared status schema, with truthful unknown/error UI; do not add a Form or UI framework for fieldless actions.
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
 
-## Locked decisions / invariants
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Locked decisions / invariants
 
 - This is acceptance, not broad implementation. Route a failure to its smallest owner, correct it, then rerun the affected journey and the final required gates.
 - Record actual Worker/image/schema/config revision, operation/execution correlation, test identity, saved revision and exact cleanup. Unknown, failed, unrun or host-deferred evidence never becomes pass.
@@ -47,47 +68,21 @@ Paths are starting owners, not permission to overwrite newer correct code. New f
 - No ad hoc benchmark, timeout increase, retry loop, skipped assertion or unconditional reset to make the journey pass. Capture first failing boundary and preserve bounded diagnostic evidence.
 - The source-only/design replacement is complete only after obsolete runtime code/resources/docs are absent. Keep private secrets/raw source out of generic telemetry; prove useful cause survives.
 
-## Implementation decisions still open
+### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
 
-## Scope
-
-**Expected to change:** the starting owners above and their directly coupled tests. Public API tasks must enumerate the actual canonical registry/REST renderer consumers rather than add transport-local logic.
-**May change:** adjacent exports, generated types/catalog bytes and docs required for this outcome only.
-**Do not change:** unrelated UI/features, another agent's active scope, production environment resources, billing/auth trust, or other tasks' accepted evidence. Keep on-demand local app/Chromium execution and 505's completed hosted-preview removal; never recreate preview routes, metadata, flags or aliases.
-
-## External research questions
+### External research questions
 
 Revalidate 493's official source links against the exact installed SDK/runtime/image before coding. Record: dependency/capability; pinned version; official document/source; supported mechanism; documented guarantee versus observation; whether this task's assumption remains valid; implementation consequence.
 For this task, answer specifically which observed result proves its effect or local settlement, which failure remains ambiguous, and whether the proposed operation can outlive a request or DO instance. Use the current Container API rather than SDK 0.x session APIs; never assume a request-local handle can be reused by a later request.
 Do not run exploratory cloud benchmarks to decide architecture. Implement the agreed invariant and use the smallest meaningful proof.
 
-## Engineering proof obligations
+### Engineering proof obligations
 
 Select the real cloud command from docs/testing.md and current scripts (do not invent a new runner). Required assertions include a previous command remaining uncertain while a later safe local operation succeeds, no duplicate launch after response loss, saved source accessible with broken roles, and successful exact-source deployment without browser success.
 
-## Implementation playbook
-
-### Milestone 1 — Prepare one explicit case/evidence ledger
-
-**Deliverable / implementation:** Map 493's required cases to existing/extended tests. Confirm all implementation dependencies, native/cloud prerequisites and exact candidate before paid runs; list any independent host limitation.
-
-**Touch points:** the corresponding starting owners above; record the actual exports in completion evidence. **Validate before continuing:** run the focused owner test and relevant rejection/race case from the table below. Fix a red boundary before adding the next milestone; do not accumulate speculative changes.
-
-### Milestone 2 — Execute the connected failure journeys
-
-**Deliverable / implementation:** Cover nonzero exit, timeout, cancelled/unknown command, lost start/finish response, invalid path, broken dependency/config, dev/semantic identity failure, DO restart and physical replacement. After each applicable failure read/edit/save and execute a new command.
-
-**Touch points:** the corresponding starting owners above; record the actual exports in completion evidence. **Validate before continuing:** run the focused owner test and relevant rejection/race case from the table below. Fix a red boundary before adding the next milestone; do not accumulate speculative changes.
-
-### Milestone 3 — Reconcile integrated acceptance and cleanup
-
-**Deliverable / implementation:** Confirm autosave during held commands, recovery of exact saved bytes, deployment from pin without a healthy local app, stale writer denial, unauthorized access rejection and bounded resources. Run final deterministic gate once on clean candidate and finish exact owned cleanup.
-
-**Touch points:** the corresponding starting owners above; record the actual exports in completion evidence. **Validate before continuing:** run the focused owner test and relevant rejection/race case from the table below. Fix a red boundary before adding the next milestone; do not accumulate speculative changes.
-
-## Mandatory case ledger
+### Mandatory case ledger
 
 Every row requires an exact test/observation, candidate, original failure, resulting command/local-activity/save state and cleanup reference. Native/Worker fault injection proves controlled ambiguity; hosted normal behavior proves actual provider integration. Do not label injected SDK errors as real provider outages. Reuse one connected fixture when independent assertions remain observable.
 
@@ -110,7 +105,19 @@ Every row requires an exact test/observation, candidate, original failure, resul
 
 Run destructive/provider-loss cases only on the exact owned development fixture. An unreachable provider can temporarily prevent progress; acceptance must show recovery after the injected cause is removed, not claim availability during every outage.
 
-## Failure / recovery cases
+## Behavior and acceptance
+
+- [ ] AC1: Every row 504-A–N has named candidate-matched evidence at its specified boundary; no required runtime/provider proof remains merely assigned to this same task.
+- [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
+- [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
+- [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
+- [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
+- [ ] AC6: Fresh deterministic and required hosted runtime/source checks pass. Any independent assistant-host deferral is explicit, authorized and limited to that claim; it does not waive runtime/provider proof or 434.
+- [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure / recovery cases
 
 | Condition | Required behavior |
 | --- | --- |
@@ -119,7 +126,38 @@ Run destructive/provider-loss cases only on the exact owned development fixture.
 | Diagnostic sink or cleanup fails | Preserve primary failure and exact cleanup state; no clean completion claim. |
 | Saved revision differs from intended source | Stop publication claim, investigate source lineage; do not accept a merely healthy page. |
 
-## Tests and verification ladder
+## Implementation plan
+
+After each milestone, run its relevant focused cases, record AC evidence and review scope drift before proceeding.
+
+### Milestone 1 — Prepare one explicit case/evidence ledger
+
+**Deliverable / implementation:** Map 493's required cases to existing/extended tests. Confirm all implementation dependencies, native/cloud prerequisites and exact candidate before paid runs; list any independent host limitation.
+
+### Milestone 2 — Execute the connected failure journeys
+
+**Deliverable / implementation:** Cover nonzero exit, timeout, cancelled/unknown command, lost start/finish response, invalid path, broken dependency/config, dev/semantic identity failure, DO restart and physical replacement. After each applicable failure read/edit/save and execute a new command.
+
+### Milestone 3 — Reconcile integrated acceptance and cleanup
+
+**Deliverable / implementation:** Confirm autosave during held commands, recovery of exact saved bytes, deployment from pin without a healthy local app, stale writer denial, unauthorized access rejection and bounded resources. Run final deterministic gate once on clean candidate and finish exact owned cleanup.
+
+## Removal and documentation
+
+### Documentation impact
+
+- docs/beta-defect-runbook.md
+- tasks/README.md
+
+Change active documentation in the same implementation diff as the owning behavior; do not advertise pending children as deployed. Repair links instead of archiving obsolete feature instructions.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Tests and verification ladder
 
 From the repository root, with the documented native/DB/runtime prerequisites:
 
@@ -129,35 +167,22 @@ corepack pnpm check
 # record the exact selector and nonzero discovery before execution.
 ```
 
-## Verification discipline
+### Verification discipline
 
-The commands above are focused starting selectors under the current package scripts, not permission to claim an absent/new test exists or passed. Paths explicitly introduced by this task are new owners; verify runner discovery, record actual nonzero cases, and update the selector if extraction changes it. Run focused/affected checks during development, then affected package typechecks, architecture checks when boundaries change, and docs:check. Run the required fresh corepack pnpm check on the final clean candidate; 504 owns hosted execution/recovery acceptance and 490 owns source/release acceptance. No full cloud run after every edit.
+Verify actual nonzero runner discovery; proposed paths are not proof. Task 504 owns hosted execution/recovery and 490 owns source/release acceptance. A renamed selector retains the same assertions.
 
 Follow docs/debugging.md: capture actual serving revision, first failure, owning clock, elapsed phase, awaited invariant and cheapest falsifiable check. No timeout increase when the cause is unknown; the 66.9-second incident is not evidence for changing the current 120-second command policy. Before costly runs record why narrower proof is insufficient, resource owner and cleanup. Remove debug residues and rerun affected proof after cleanup.
 
-## Acceptance criteria
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-- [ ] Every row 504-A–N has named candidate-matched evidence at its specified boundary; no required runtime/provider proof remains merely assigned to this same task.
-- [ ] Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
-- [ ] Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
-- [ ] Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
-- [ ] Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
-- [ ] Fresh deterministic and required hosted runtime/source checks pass. Any independent assistant-host deferral is explicit, authorized and limited to that claim; it does not waive runtime/provider proof or 434.
-- [ ] Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+## Completion and delivery
 
-## Completion report
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`504-workspace-reliability-hosted-acceptance`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-Record **Implemented; Engineering evidence** (authoritative path, atomic/race/retry model, configuration ownership, applicable rules and proofs, shortcuts rejected); **Research** (exact pinned version, official source and implementation consequence); **Tests** (commands, selectors, discovered cases, candidate and actual result); **Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups; Debug residues** (removed, intentionally retained with reason, or unresolved with exact safe next action). Update 493's case ledger and the queue only after evidence supports completion.
+## Completion record
 
-## Documentation impact
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-- docs/beta-defect-runbook.md
-- tasks/README.md
+### Task-specific evidence and stopping boundary
 
-Change active documentation in the same implementation diff as the owning behavior; do not advertise pending children as deployed. Repair links instead of archiving obsolete feature instructions.
-
-## Stop condition / non-goals
-
-Stop when evidence, clean resources and all applicable gates certify this candidate. Resume 324; do not silently complete 434 or model-host proof that was not run.
-All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
-
+Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.

@@ -125,7 +125,6 @@ These are retained, **not automatically admitted by reaching the end of the sequ
 | [295 — multiplayer rooms](295-game-multiplayer-rooms.md) | Optional and non-blocking. |
 | [35 — closed-beta product acceptance](35-closed-beta-product-golden-e2e.md) | Separate release specification and original prerequisites; [closed-beta contract](CLOSED_BETA.md) still applies with recorded supersessions. |
 | [164 — assistant installation plan](164-launch-assistant-integrations-and-installation.md); [165 — ChatGPT](165-chatgpt-installable-plugin-package.md); [166 — Claude](166-claude-launch-installation.md); [168 — onboarding](168-launch-assistant-onboarding.md) | Independent host prerequisites; revalidate plans against [427's current support scope](427-supported-assistants-connect-guidance.md) before execution/publication. |
-| [167 — Gemini installation](167-gemini-launch-installation.md) | Held outside the current ChatGPT/Claude official-support scope; not an active launch prerequisite. Retain its historical proposal without restoring Gemini to the dashboard. |
 | [184 — reference OAuth host acceptance](184-reference-mcp-oauth-host-acceptance.md) | Retains its tagged-release prerequisite; inspect current upstream status when resumed. |
 | [Pre-415 Project-state cleanup](428-pre415-project-state-resolution.md) | Retained private DO-state cleanup remains unresolved; preserve exact operator ownership/receipts. No unrelated Project cleanup or automatic retry. |
 
@@ -136,4 +135,5 @@ Keep this index short: one entry per unfinished executable, parent links for sco
 Task 340's preview-only optimization is canceled by 505; no executable preservation work remains there. Guidance receipt-gate proposals 417–421 are removed; their useful workflow requirements now belong to 502. Unrelated completed, cancelled and superseded tasks are unchanged. For the source/snapshot redesign, 491/489 explicitly delete obsolete feature docs and task/history files and repair links; no legacy archive is required. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
 
 [Queue snapshot before this cleanup](queue-record-before-2026-10-14-cleanup.md) preserves the removed summaries, exact evidence and prior-history links. Individual task files remain the detailed records; historical “next” pointers are not executable instructions.
+
 

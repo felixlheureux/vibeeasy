@@ -2,6 +2,19 @@
 
 **Status:** Six obsolete Projects and their serving/source resources removed; retained private DO-state cleanup remains unresolved. **Priority:** P0 incident follow-up. **Direction:** 2026-10-12 Toronto, human explicitly rejects legacy support in product code and permits state repair or removal of pre415 Projects and their resources. This does not reorder unrelated queued implementation.
 
+
+## Assignment and completion contract
+
+Retained operator incident/handoff, not a newly assignable numbered implementation task. The exact filename distinguishes this historical 428 record from the separate browser parent.
+
+Blocked: serving/source deletion is complete, but the exact private DO-state cleanup remains unresolved. Preserve the receipt and selected/protected IDs below; no automatic retry or shared-namespace deletion.
+
+Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
+
+Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
+
 ## Scope and authoritative path
 
 One outcome: resolve the obsolete Project state through an exact attributed operator action, with no legacy bootstrap/fence bypass in runtime code. PostgreSQL owns Project/artifact/provider ownership; native DOs own coordination/continuity; existing private operator tooling handles compute and recorded R2 objects. Provider absence must be verified before removing ownership records. Never delete shared namespaces/buckets or match resources by name prefix alone. Do not use test-run ownership assertions as authorization for customer Projects; the operator receipt must identify the human-selected IDs.

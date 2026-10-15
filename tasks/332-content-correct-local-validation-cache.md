@@ -1,22 +1,39 @@
 # Task 332 — Content-Correct Local Caching for Audited Pure Validation
 
-**Status:** Queued — eligibility and invalidation must be proved before any task is cached.
+**Task contract:** 2
+**Kind:** implementation
+**Status:** planned
 **Priority:** P0
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** [324](324-test-performance-baseline-and-proof-inventory.md), [331](331-focused-test-graph-and-complete-gate.md)
-**Successor:** [333](333-notes-authenticated-fixture-cost-reduction.md); Task 336 measures concurrency independently of cache gains.
+**Depends on:** [331](331-focused-test-graph-and-complete-gate.md), [324](324-test-performance-baseline-and-proof-inventory.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome: a small explicit allowlist of pure validation tasks may reuse content-correct local results, with forced fresh validation always available. Three milestones, existing Turbo only. Do not enable every `test`, `typecheck` or `build` task at once. Start with at least one useful eligible package/task; expand only to a tightly related audited set. If generated-build outputs or root scanners require a separate substantial audit, leave those uncached and record a narrow follow-up rather than building a generic cache framework.
-
-## Goal and current evidence
+## Goal
 
 At `e636888`, every Turbo task has `cache:false`, and `tests/test-lanes.test.ts` asserts that blanket policy under the title `keeps acceptance execution uncached and exposes an independent package lane`. The legitimate requirement is that effectful acceptance executes freshly—not that unchanged pure TypeScript/tests can never reuse results.
 
 This task deliberately supersedes only the blanket all-tasks-uncached policy for the explicit audited allowlist. It does not weaken the full coverage inventory, fresh acceptance requirement, strict environment or local/provider separation.
 
-## Required context and starting map
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Stop condition / non-goals
+
+Stop at the audited pilot and its correctness evidence. No blanket caching, remote/shared cache, credential artifacts, hash weakening, test exclusion, new cache service, speculative build redesign or dependency upgrade. Unsafe candidates remain uncached with concrete reasons.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued — eligibility and invalidation must be proved before any task is cached.
+**Priority context:** P0
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md), [331](331-focused-test-graph-and-complete-gate.md)
+**Successor:** [333](333-notes-authenticated-fixture-cost-reduction.md); Task 336 measures concurrency independently of cache gains.
+
+### Required context and starting map
 
 Read parent 323, current testing/configuration/developer docs and historical Task 206's cache decision and failure evidence.
 
@@ -44,7 +61,17 @@ Wrangler/Vite/worker config and generated artifacts where consumed
 
 Do not copy all these into global dependencies blindly; record the actual dependency set of each eligible task and prefer correct conservative invalidation over an unsound fast hit.
 
-## Engineering-quality gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome: a small explicit allowlist of pure validation tasks may reuse content-correct local results, with forced fresh validation always available. Three milestones, existing Turbo only. Do not enable every `test`, `typecheck` or `build` task at once. Start with at least one useful eligible package/task; expand only to a tightly related audited set. If generated-build outputs or root scanners require a separate substantial audit, leave those uncached and record a narrow follow-up rather than building a generic cache framework.
+
+### Engineering-quality gate
 
 **A/B — Authority:** Turbo owns cache keys, artifact restoration and hit/miss reporting. Use declared `inputs`, `outputs`, environment and task dependencies; no custom disk cache, timestamp heuristic or second result database. Reuse the existing strict launcher.
 
@@ -58,7 +85,7 @@ Do not copy all these into global dependencies blindly; record the actual depend
 
 **G — Proof mapping:** eligibility → task-specific input/output table; key correctness → positive hit plus deliberate invalidation matrix; privacy → exact cached artifact/log inspection; full coverage → unchanged Task 331 graph; fresh acceptance → actual execution despite prepopulated cache, including nested shell commands.
 
-## Locked cache allowlist and exclusions
+### Locked cache allowlist and exclusions
 
 Keep these uncached in this task:
 
@@ -79,7 +106,7 @@ Tracked generated-file checks require special care. For example, an Auth `ui:che
 
 Build output caching is optional here. Only include it when exact output directories/configuration and all generated prerequisites are known. Never cache `node_modules`, an entire working tree, local database state, `.wrangler` runtime directories or credentials. Document precisely why each declared output is public-safe and reproducible.
 
-## Required per-task eligibility table
+### Required per-task eligibility table
 
 Before changing `cache:false`, record:
 
@@ -99,7 +126,23 @@ Reasons excluded tasks remain uncached:
 
 An unclassified row means ineligible. Do not replace the audit with a claim that a test is deterministic because it runs locally.
 
-## Implementation playbook
+## Behavior and acceptance
+
+- [ ] AC1: a useful explicit pure-task allowlist has complete input/output/environment/toolchain evidence;
+- [ ] AC2: effectful/acceptance/default tasks remain uncached with a positive regression guard;
+- [ ] AC3: local-only cache behavior is enforced, including ambient remote settings and log privacy;
+- [ ] AC4: actual relevant perturbations miss and output restoration is byte-correct;
+- [ ] AC5: failures/cancellation/stale generated inputs cannot yield false reusable success;
+- [ ] AC6: forced full validation genuinely executes all required owners, including nested tasks;
+- [ ] AC7: original coverage/thresholds/inventory remain and measured fresh-versus-hit results are reported separately.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure/recovery
+
+Uncertain eligibility → leave uncached. Invalid/missing output → miss or fail, not silent success. Cache/network failure → supported local behavior or explicit error, never substitute a hosted cache. Cancellation → preserve exit/cleanup and no success receipt. Relevant env only passes through unhashed → fix ownership or reject eligibility. Numeric coverage run with a reused result → not fresh coverage evidence; force actual execution.
+
+## Implementation plan
 
 ### Milestone 1 — Audit one useful eligible set
 
@@ -134,11 +177,19 @@ Run this matrix against the eligible repository task(s) in an owned disposable c
 
 For output tasks, compare restored bytes to a fresh run. Test a deliberately wrong assertion/source behavior to prove a stale successful cache cannot mask it. Use a small maintained fixture for regression; the exhaustive actual-repo perturbation matrix is explicit closeout evidence, not a heavy matrix added to every ordinary test run.
 
-## Failure/recovery
+## Removal and documentation
 
-Uncertain eligibility → leave uncached. Invalid/missing output → miss or fail, not silent success. Cache/network failure → supported local behavior or explicit error, never substitute a hosted cache. Cancellation → preserve exit/cleanup and no success receipt. Relevant env only passes through unhashed → fix ownership or reject eligibility. Numeric coverage run with a reused result → not fresh coverage evidence; force actual execution.
+### Documentation impact
 
-## Verification ladder
+Update current testing/developer docs to distinguish cached local feedback from fresh complete acceptance, list the allowlist and invalidation ownership, and explain exact force/local-only behavior. Preserve historical Task 206 evidence as history. Do not claim every pure task has been optimized when only a pilot qualifies.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder
 
 Record the exact installed supported flags. Starting points:
 
@@ -154,41 +205,16 @@ corepack pnpm check --force --summarize
 
 The example package is conditional on eligibility; replace with the actual audited task and document the reason. Verify nested invocations explicitly. Run the unchanged full discovery inventory fresh and compare coverage where supported. No provider/remote-cache/CI activation or deployment.
 
-## Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Update current testing/developer docs to distinguish cached local feedback from fresh complete acceptance, list the allowlist and invalidation ownership, and explain exact force/local-only behavior. Preserve historical Task 206 evidence as history. Do not claim every pure task has been optimized when only a pilot qualifies.
+## Completion and delivery
 
-## Acceptance criteria
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`332-content-correct-local-validation-cache`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-- [ ] a useful explicit pure-task allowlist has complete input/output/environment/toolchain evidence;
-- [ ] effectful/acceptance/default tasks remain uncached with a positive regression guard;
-- [ ] local-only cache behavior is enforced, including ambient remote settings and log privacy;
-- [ ] actual relevant perturbations miss and output restoration is byte-correct;
-- [ ] failures/cancellation/stale generated inputs cannot yield false reusable success;
-- [ ] forced full validation genuinely executes all required owners, including nested tasks;
-- [ ] original coverage/thresholds/inventory remain and measured fresh-versus-hit results are reported separately.
+## Completion record
 
-## Stop condition / non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Stop at the audited pilot and its correctness evidence. No blanket caching, remote/shared cache, credential artifacts, hash weakening, test exclusion, new cache service, speculative build redesign or dependency upgrade. Unsafe candidates remain uncached with concrete reasons.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary
 
 Include the eligibility table, invalidation matrix, remote-contact proof, fresh nested-execution evidence and separate fresh/hit timing samples.

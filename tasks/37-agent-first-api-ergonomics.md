@@ -4,7 +4,20 @@
 
 > **Parent audit — do not assign this file as one implementation task.**
 >
-> The final beta surface spans Projects, Workspace, Browser, Code, Production, errors, retries, trust boundaries, cancellation, and context cost. This audit deliberately spans them to find contract drift, but every independently actionable finding becomes a small executable task using `tasks/TEMPLATE.md`. Do not fix the whole API in one audit PR.
+> The final beta surface spans Projects, Workspace, native image verification, Code, Production, errors, retries, trust boundaries, cancellation, and context cost. This audit deliberately spans them to find contract drift, but every independently actionable finding becomes a small executable task using `tasks/TEMPLATE.md`. Do not fix the whole API in one audit PR.
+
+
+## Assignment and completion contract
+
+Parent plan / audit index; not an executable implementation task.
+
+Human-deferred. No automatic resumption; preserve prerequisites and the bounded finding-to-child workflow.
+
+Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
+
+Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
 
 ## Goal
 
@@ -12,7 +25,7 @@ Audit the complete implemented closed-beta MCP/REST machine surface against the 
 
 ## Required prerequisites
 
-Run only after the implementation children of parent plans 24–34 and 36 are complete, including Browser, Code, Production, maintenance, and the final error/diagnostic foundation.
+Run only after the implementation children of parent plans 24–34 and 36 are complete, under their recorded supersessions: native verification 428/434, source/runtime 471/493 accepted through 490/504, retained production behavior and final diagnostics. Retired Browser Run, hosted preview, snapshot and generic maintenance plans are not prerequisites to restore.
 
 The post-dogfood application surface must also be complete before this late audit:
 
@@ -210,7 +223,7 @@ Verify returned data cannot alter:
 server instructions/tool descriptions
 scopes/authorization
 resource selector
-navigation/Browser Run guardrails
+native execution/image bounds and local browser trust boundaries
 provider credentials/ownership
 consequence/retry metadata
 control-panel recovery action beyond closed NextAction enum mapping
@@ -222,7 +235,7 @@ Also inspect telemetry to ensure untrusted/customer payloads are not promoted in
 
 ### Projects
 
-Verify natural discovery/create/lifecycle requires no workspace/provider/idempotency plumbing and lost-response create cannot duplicate repo/app.
+Verify dashboard-only creation plus agent discovery/selection/lifecycle require no workspace/provider/idempotency plumbing; lost-response creation cannot duplicate a Project. Do not restore MCP projects.create.
 
 ### Workspace/source
 
@@ -236,7 +249,7 @@ provider not-found vs real read failure
 unknown write outcome behavior
 byte/transfer bounds
 metadata/text policy
-checkpoint remote durability
+autosave remote durability, exact checkpoint pinning and separate release state
 unknown command outcome behavior
 ```
 
@@ -244,7 +257,7 @@ Do not treat the exact-edit pure algorithm as proof that the underlying filesyst
 
 ### Browser
 
-Verify persistent session/provider ID isolation, bounded incremental event capture is real (not listeners attached only during inspect), origin/network guardrails, and screenshots use bounded image content.
+Verify optional image-owned Playwright/Chromium through workspace.exec, resumable execution identity, bounded read_image output, Project isolation and untrusted page/output handling. No persistent public browser tool family, Browser Run provider or hosted preview is restored.
 
 ### Code
 
@@ -255,13 +268,13 @@ Verify project-load readiness/freshness barriers and diagnostics do not falsely 
 Verify actual implemented chain:
 
 ```text
-exact durable checkpoint SHA
+exact pinned saved-source revision/manifest identity
 → durable deployment intent
 → deterministic Workflow
 → exact-source build/migrations
 → immutable deployment-specific WfP candidate
 → direct candidate health
-→ atomic apps.active_deployment_id cutover
+→ canonical desired/active deployment publication and exact routing projection
 ```
 
 Flag any public/provider code still assuming one mutable WfP script or provider-side active version.

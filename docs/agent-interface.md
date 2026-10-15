@@ -555,8 +555,6 @@ and external entities. Local application HTTP/rendering is verified explicitly t
 Ordinary checks and inspection before replaying unknown mutations remain required.
 Manual checkpoint declares production release and agents may initiate it without
 extra confirmation; retirement checkpoints provide recovery durability.
-Optional [Gemini CLI policy guidance](local-development.md#gemini-cli-reduce-repeated-build-confirmations)
-changes host prompts, not server permissions or annotations.
 
 Never encode human approval as an agent-controlled `confirm: true`/`approved: true` field.
 
@@ -806,3 +804,4 @@ image bytes/base64 never enter structured JSON, model text or telemetry. REST
 binary bytes, MIME/dimension headers, `private, no-store` and `nosniff`.
 Real host rendering and matching deployed container verification require the
 integrated acceptance; protocol tests alone do not establish host image use.
+

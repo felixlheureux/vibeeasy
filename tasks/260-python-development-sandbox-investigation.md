@@ -1,12 +1,74 @@
 # Task 260 — Investigate Python in the Development Sandbox
 
-**Status:** Queued — execute after Sentry Tasks 111–113.
+**Task contract:** 2
+**Kind:** investigation
+**Status:** planned
+**Priority:** P1
+**Depends on:** [111](111-sentry-defect-capture-and-source-maps.md), [112](112-control-panel-observability-and-privacy.md), [113](113-beta-observability-alerts-and-runbook.md)
+**Open questions:** none
 
-**Priority:** P1 investigation
+## Goal
 
-**Depends on:** Tasks 111–113 complete.
+Determine with measured evidence whether Python should be included in VibeEasy's canonical development Sandbox image, and define the smallest safe package set if the answer is yes.
 
-## Task-size gate — investigation task
+### Why after Sentry
+
+Python is a developer-convenience/runtime-image decision, not a beta correctness blocker. The P0 MCP usability fixes and Sentry defect coverage should land first.
+
+## Scope
+
+Independent/deferred prerequisite: this file is not automatically admitted at the end of the active queue. Preserve its stated prerequisites and obtain the already-required assignment/promotion before execution; this formatting update does not admit it.
+
+### Stop condition
+
+Stop at the evidence-backed decision. Do not install Python as part of this investigation.
+
+### Non-goals
+
+~~~text
+No Dockerfile production change
+No pip ecosystem support
+No Python MCP tool
+No generic "developer utilities" expansion
+No unrelated image optimization
+~~~
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued — execute after Sentry Tasks 111–113.
+**Priority context:** P1 investigation
+**Dependency context:** Tasks 111–113 complete.
+
+### Required context
+
+Read:
+
+~~~text
+AGENTS.md
+docs/task-authoring.md
+docs/local-development.md
+docs/testing.md
+docs/configuration.md
+docs/external-dependency-research.md
+apps/platform/Dockerfile
+apps/platform/Builds.Dockerfile
+apps/platform/Migrations.Dockerfile
+apps/platform/src/ide/admitted-operations.ts
+packages/config workspace/runtime policy
+recent MCP dogfood / AX evidence
+~~~
+
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
 
 This task does not authorize adding Python.
 
@@ -22,9 +84,11 @@ Its single outcome is a go/no-go recommendation, backed by measured evidence, fo
 
 ---
 
-# Engineering-quality gate
+### Engineering-quality gate
 
-## A. Current authoritative runtime
+#### A. Audited runtime and current verification
+
+The image inventory below is the original investigation baseline. At assignment inspect the current Dockerfiles and actual published image; preserve newer correct changes and record Python availability rather than assuming the historical absence remains true.
 
 Development Sandbox image:
 
@@ -57,7 +121,7 @@ agent used workspace.exec for a small Python rewrite
 
 This is not itself proof that Python belongs in the runtime.
 
-## B. Product question
+#### B. Product question
 
 Determine whether adding Python materially improves agent development efficiency enough to justify:
 
@@ -75,7 +139,7 @@ The preferred product rule remains:
 
 Python should be added only if it unlocks common legitimate workflows not well served by Node/shell/structured MCP operations.
 
-## C. Investigation scope
+#### C. Investigation scope
 
 Research and measure:
 
@@ -109,7 +173,7 @@ Research and measure:
 
 Use official Debian package metadata and current Cloudflare Sandbox/container documentation where relevant.
 
-## D. Candidate designs to compare
+#### D. Candidate designs to compare
 
 At minimum compare:
 
@@ -127,7 +191,7 @@ Do not assume the command should be python rather than python3.
 
 Do not include pip unless evidence specifically justifies it.
 
-## E. Production-build image question
+#### E. Production-build image question
 
 Also inspect apps/platform/Builds.Dockerfile separately.
 
@@ -143,7 +207,7 @@ Would adding Python only to development create dev/build skew that matters?
 
 If build-image Python is independently justified, create a separate implementation task or explicitly justify why the two image changes are inseparable.
 
-## F. Trust and tool-surface model
+#### F. Trust and tool-surface model
 
 Do not add a Python-specific MCP tool.
 
@@ -160,7 +224,7 @@ network/egress policy
 command timeout/output bounds
 ~~~
 
-## G. Evidence required for a yes
+#### G. Evidence required for a yes
 
 A recommendation to add Python must include:
 
@@ -179,7 +243,7 @@ Convenience alone is insufficient.
 
 ---
 
-# Prohibited shortcuts
+### Prohibited shortcuts
 
 Do not:
 
@@ -195,34 +259,7 @@ bundle unrelated Unix/dev tools into the proposal
 
 ---
 
-## Goal
-
-Determine with measured evidence whether Python should be included in VibeEasy's canonical development Sandbox image, and define the smallest safe package set if the answer is yes.
-
-## Why after Sentry
-
-Python is a developer-convenience/runtime-image decision, not a beta correctness blocker. The P0 MCP usability fixes and Sentry defect coverage should land first.
-
-## Required context
-
-Read:
-
-~~~text
-AGENTS.md
-docs/task-authoring.md
-docs/local-development.md
-docs/testing.md
-docs/configuration.md
-docs/external-dependency-research.md
-apps/platform/Dockerfile
-apps/platform/Builds.Dockerfile
-apps/platform/Migrations.Dockerfile
-apps/platform/src/ide/admitted-operations.ts
-packages/config workspace/runtime policy
-recent MCP dogfood / AX evidence
-~~~
-
-## Research questions
+### Research questions
 
 Before recommending implementation, answer:
 
@@ -236,7 +273,17 @@ Before recommending implementation, answer:
 7. Would Python create dev/build parity problems?
 ~~~
 
-## Implementation playbook
+## Behavior and acceptance
+
+- [ ] AC1: current Python availability and existing runtime/tool alternatives are verified and documented; official Debian/provider facts are recorded;
+- [ ] AC2: candidate package/image designs are compared; image-size and startup effects are measured, not guessed;
+- [ ] AC3: real agent workflows are distinguished from one-off convenience; pip/python command expectations are explicitly decided;
+- [ ] AC4: dev/build parity is considered; final recommendation is yes/no with a narrow follow-up only if justified;
+- [ ] AC5: no runtime/image change is made in this task.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+## Implementation plan
 
 ### Milestone 1 — package/runtime research
 
@@ -263,39 +310,31 @@ YES — development + build
 → split into separate tasks unless one measured invariant makes them inseparable
 ~~~
 
-# Verification
+## Removal and documentation
+
+Update the authoritative docs and task evidence for this outcome in the same change. Remove only owned obsolete helpers/instructions/debug residues; preserve all unrelated behavior, historical failure evidence and explicit holds. A no-code investigation updates its evidence and resulting recommendation only.
+
+## Verification
+
+Investigation-only evidence retains its existing gate below: reproducible measurements and link/format checks. If committed executable tooling is needed, its focused checks and the fresh root `corepack pnpm check` apply; no production image or deployment change is admitted.
+
+### Verification
 
 The investigation report must include reproducible commands and measured values.
 
 No normal full repository gate is required unless investigation tooling changes committed code. If a helper is committed, run its owning focused checks plus git diff --check.
 
-# Acceptance criteria
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-- [ ] current Python absence and existing runtime/tool alternatives are documented;
-- [ ] official Debian/provider facts are recorded;
-- [ ] candidate package/image designs are compared;
-- [ ] image-size and startup effects are measured, not guessed;
-- [ ] real agent workflows are distinguished from one-off convenience;
-- [ ] pip/python command expectations are explicitly decided;
-- [ ] dev/build parity is considered;
-- [ ] final recommendation is yes/no with a narrow follow-up only if justified;
-- [ ] no runtime/image change is made in this task.
+## Completion and delivery
 
-# Stop condition
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`260-python-development-sandbox-investigation`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-Stop at the evidence-backed decision. Do not install Python as part of this investigation.
+## Completion record
 
-# Non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-~~~text
-No Dockerfile production change
-No pip ecosystem support
-No Python MCP tool
-No generic "developer utilities" expansion
-No unrelated image optimization
-~~~
-
-# Completion report
+### Task-specific evidence and stopping boundary
 
 Append:
 

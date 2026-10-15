@@ -3,6 +3,19 @@
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan; not executable.**
 **Queue:** Preserve the current 451–470 diagnostic work. Run 494–500 immediately after 470, before 472. Interleave 501 after 481, 502 after 485, and 503 after 491/before 492. Run 504 after 490 and before 324. [README.md](README.md) owns the complete order.
 
+
+## Assignment and completion contract
+
+Parent plan / audit index; not an executable implementation task.
+
+Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
+
+Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
+
+Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
+
 ## Human decision, scope and exclusions
 
 The user accepted the code review and requested detailed implementation tasks. Make file creation/editing, execution, saving and recovery reliable on Cloudflare. Ordinary command failure, timeout, invalid input or development-server failure must not require an operator to edit Durable Object storage or delete the Project.
@@ -108,4 +121,3 @@ Pinned audit baseline: @cloudflare/sandbox 1.0.0, Node 24.21.0 image, Wrangler 4
 Implementation is complete only when the final candidate permits continued source work and saves after ordinary execution failures, removes obsolete authority/resources/docs and passes 490/504. No task may close by adding a repair runbook that still requires manual DO ledger edits.
 
 This planning commit changes tasks/indexes only. Active architecture docs remain current implementation truth until each implementation owner changes code and its contract together. 496 must update AGENTS.md §7 and relevant recovery rules explicitly; do not silently bypass the old invariant.
-

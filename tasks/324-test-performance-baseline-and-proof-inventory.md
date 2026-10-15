@@ -1,22 +1,42 @@
 # Task 324 — Test Performance Baseline and Proof Inventory
 
-**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
-
-**Type:** Bounded measurement/audit task; no optimization implementation.
-**Status:** First executable after [504](504-workspace-reliability-hosted-acceptance.md); parent 323 owns ordered 324–337.
+**Task contract:** 2
+**Kind:** investigation
+**Status:** planned
 **Priority:** P0
-**Depends on:** completed source acceptance 490 and runtime acceptance 504 for queue admission. Baseline the actual post 504 checkout, including new native execution/recovery and autosave proof owners; preserve earlier completed evidence and all still-applicable assertions.
-**Successor:** [325](325-reuse-immutable-workflow-test-bundles.md); this evidence also gates all later children.
+**Depends on:** [504](504-workspace-reliability-hosted-acceptance.md), [490](490-source-autosave-hosted-acceptance.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome: an independently reproducible baseline and preservation ledger for the approved optimization work. Two milestones, current tools only. Do not create a benchmark service, custom reporter framework, coverage platform or broad source audit disguised as measurement. If full profiling is unavailable, capture exact blockers; do not replace missing evidence with task-history test totals.
-
-## Goal and why now
+## Goal
 
 The audit identifies redundant execution but contains no measured runtimes. Establish the starting task/test inventory, phase costs and supported coverage evidence before any candidate is consolidated or cached. This is a new audit, not reopening Tasks 175/201–206 or their prior failed/waived records.
 
-## Required context and starting map
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Scope
+
+Expected output: baseline and ledger sections appended to this task's completion evidence, with safe artifact references. May add one small human-readable evidence file under `tasks/` if the table becomes unwieldy. No production files, test assertions, runner configuration, package pins or CI triggers change.
+
+### Stop condition and non-goals
+
+Stop at a reproducible baseline. No optimization, dependency upgrade, provider/network acceptance launch, shared DB reset, CI activation, arbitrary performance quota or new generic measurement framework.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+**Type:** Bounded measurement/audit task; no optimization implementation.
+**Recorded admission:** First executable after [504](504-workspace-reliability-hosted-acceptance.md); parent 323 owns ordered 324–337.
+**Priority context:** P0
+**Dependency context:** completed source acceptance 490 and runtime acceptance 504 for queue admission. Baseline the actual post 504 checkout, including new native execution/recovery and autosave proof owners; preserve earlier completed evidence and all still-applicable assertions.
+**Successor:** [325](325-reuse-immutable-workflow-test-bundles.md); this evidence also gates all later children.
+
+### Required context and starting map
 
 Read parent 323; `AGENTS.md` testing/change discipline; `docs/testing.md`; `docs/local-development.md`; `docs/configuration.md`; and `docs/external-dependency-research.md` for tooling claims.
 
@@ -36,7 +56,17 @@ apps/platform/tests/integration/support/integration-setup.ts
 
 These are read-only inputs, not an expected implementation diff. Use Turbo summaries and the current Vitest reporter rather than wrapping every test runner. Inspect the actual pnpm shim name if it moved.
 
-## Engineering-quality gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome: an independently reproducible baseline and preservation ledger for the approved optimization work. Two milestones, current tools only. Do not create a benchmark service, custom reporter framework, coverage platform or broad source audit disguised as measurement. If full profiling is unavailable, capture exact blockers; do not replace missing evidence with task-history test totals.
+
+### Engineering-quality gate
 
 **A/B — Authority and reuse:** pnpm scripts own execution commands; Turbo owns the task graph; Vitest config owns discovery; globalSetup owns PostgreSQL setup. Follow those actual owners and the existing `.turbo/runs` evidence format.
 
@@ -50,11 +80,25 @@ These are read-only inputs, not an expected implementation diff. Use Turbo summa
 
 **G — Proof mapping:** discovery → actual selected file/case inventory; scheduling → expanded Turbo graph including shell-invoked children; coverage → existing supported reports with unchanged denominator; privacy → redacted output review. No UI/public API/schema work applies.
 
-## Scope
+### Proof obligations and failure recovery
 
-Expected output: baseline and ledger sections appended to this task's completion evidence, with safe artifact references. May add one small human-readable evidence file under `tasks/` if the table becomes unwieldy. No production files, test assertions, runner configuration, package pins or CI triggers change.
+Missing Docker/image/browser prerequisites → record blocker, do not mark skipped green. Failed sample → retain and diagnose; no retries concealed as one success. Resource ownership leak → stop later measurements until exact owned cleanup. Unchanged later `-t` Project failure → preserve as F08 evidence, do not repair it here. Instrumentation changes timing → distinguish diagnostic count run from timing run.
 
-## Milestone 1 — Inventory and safety preflight
+## Behavior and acceptance
+
+- [ ] AC1: exact source/toolchain/machine/Docker baseline and safe prerequisites recorded;
+- [ ] AC2: full expanded graph plus nested execution and discovered test-owner inventory captured;
+- [ ] AC3: assertion/path ledger started for all candidate files, not merely test totals;
+- [ ] AC4: comparable targeted timing samples and source/observed operation counts distinguished;
+- [ ] AC5: existing numerical coverage support/thresholds recorded, with explicit unsupported boundaries;
+- [ ] AC6: failures, selected/omitted lanes and owned cleanup reported without hidden skips;
+- [ ] AC7: production/test policy unchanged and Task 325 has usable starting evidence.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+## Implementation plan
+
+### Milestone 1 — Inventory and safety preflight
 
 1. Record `git status --short`, exact `git rev-parse HEAD`, machine CPU/RAM/architecture/OS, power/load conditions, Node/Corepack/pnpm and installed Turbo/Vitest versions, Docker runtime/allocation and image presence. Do not stop unrelated user processes to create a benchmark.
 2. Record `corepack pnpm check --dry=json` and dry runs for the package/worker/native lane commands. Inspect the shell commands too: an inner `pnpm` invocation is not visible merely because the outer graph has one node.
@@ -64,7 +108,7 @@ Expected output: baseline and ledger sections appended to this task's completion
 
 **Validate before continuing:** no unresolved port collision or owned cleanup; expanded graph and file inventory recorded; every proposed consolidation has an old-case inventory. A pre-existing test failure is retained, not silently filtered out.
 
-## Milestone 2 — Comparable measurements
+### Milestone 2 — Comparable measurements
 
 Start with one unmodified full baseline, then targeted repeated measurements of the candidate suites. Use at least three comparable successful samples for each command used to claim a performance result; retain failures and report first-run separately from warm-dependency samples. Do not rerun the whole expensive suite three times for each child: establish the parent baseline once, then measure only changed owners and do final paired full runs in Task 337. If three full baseline samples are feasible, record them; otherwise label the full baseline sample count accurately and do not infer variance.
 
@@ -83,46 +127,28 @@ Run these sequentially where resources overlap. Use OS-supported elapsed/resourc
 
 For each sample record command, commit, selected cases, result, elapsed time, setup/test/teardown timings when exposed, cache status, peak resource measure when available and cleanup. Keep raw samples, median and range; do not claim percentiles from three samples. Installation/image download time is a separate prerequisite, not test execution.
 
-## Proof obligations and failure recovery
+## Removal and documentation
 
-Missing Docker/image/browser prerequisites → record blocker, do not mark skipped green. Failed sample → retain and diagnose; no retries concealed as one success. Resource ownership leak → stop later measurements until exact owned cleanup. Unchanged later `-t` Project failure → preserve as F08 evidence, do not repair it here. Instrumentation changes timing → distinguish diagnostic count run from timing run.
+Update the authoritative docs and task evidence for this outcome in the same change. Remove only owned obsolete helpers/instructions/debug residues; preserve all unrelated behavior, historical failure evidence and explicit holds. A no-code investigation updates its evidence and resulting recommendation only.
 
-## Verification ladder and documentation impact
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder and documentation impact
 
 No code optimization is authorized. Verify evidence consistency, current docs commands and `git diff --check`; the original full `check` run is baseline evidence, not proof of a changed implementation. Current CI is manual-only; no hosted run or deployment required. Completion evidence goes here and is linked by parent 323.
 
-## Acceptance criteria
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-- [ ] exact source/toolchain/machine/Docker baseline and safe prerequisites recorded;
-- [ ] full expanded graph plus nested execution and discovered test-owner inventory captured;
-- [ ] assertion/path ledger started for all candidate files, not merely test totals;
-- [ ] comparable targeted timing samples and source/observed operation counts distinguished;
-- [ ] existing numerical coverage support/thresholds recorded, with explicit unsupported boundaries;
-- [ ] failures, selected/omitted lanes and owned cleanup reported without hidden skips;
-- [ ] production/test policy unchanged and Task 325 has usable starting evidence.
+## Completion and delivery
 
-## Stop condition and non-goals
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`324-test-performance-baseline-and-proof-inventory`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-Stop at a reproducible baseline. No optimization, dependency upgrade, provider/network acceptance launch, shared DB reset, CI activation, arbitrary performance quota or new generic measurement framework.
+## Completion record
 
-## Completion report
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary
 
 Attach the inventory/ledger, raw sample references, actual sample count and coverage-instrumentation limitation under the relevant fields.
-

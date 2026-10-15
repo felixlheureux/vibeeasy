@@ -1,16 +1,13 @@
 # Task 335 — Consolidate PostgreSQL Migration-Proof Queries
 
-**Status:** Queued
-**Priority:** P1 within the P0 performance workstream — secondary measured query/maintenance improvement, not assumed dominant runtime cost.
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** [324](324-test-performance-baseline-and-proof-inventory.md)
-**Successor:** [336](336-measured-validation-concurrency-policy.md)
+**Task contract:** 2
+**Kind:** implementation
+**Status:** planned
+**Priority:** P1
+**Depends on:** [334](334-bounded-wrangler-d1-fixture-invocations.md), [324](324-test-performance-baseline-and-proof-inventory.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome in one migration integration test: reduce redundant catalog queries and brittle count maintenance without weakening real migration/schema evidence. Two milestones, no migration rewrite, database reset, ORM change or generic schema-comparison framework.
-
-## Goal and exact starting map
+## Goal
 
 Read parent 323 and current migration/testing guidance.
 
@@ -33,7 +30,37 @@ apps/platform/src/projects/templates/registry.ts
 
 The current test receives an already-migrated invocation-owned real PostgreSQL database. It compares complete column metadata against Drizzle, reads global indexes, then queries constraints per table and some overlapping table/column projections. The old audit counted 18; current source at `d0cdfa6` hardcodes 30. Both are source observations, not a target to freeze after later migrations. Do not rewrite committed migrations to simplify this test.
 
-## Engineering-quality gate
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Stop condition / non-goals
+
+Stop at bounded test-query consolidation. No migration regeneration/reordering/reset, production schema alteration, removed constraint tests, ORM upgrade, global fixture service or giant schema-audit framework.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued
+**Priority context:** P1 within the P0 performance workstream — secondary measured query/maintenance improvement, not assumed dominant runtime cost.
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md)
+**Successor:** [336](336-measured-validation-concurrency-policy.md)
+
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome in one migration integration test: reduce redundant catalog queries and brittle count maintenance without weakening real migration/schema evidence. Two milestones, no migration rewrite, database reset, ORM change or generic schema-comparison framework.
+
+### Engineering-quality gate
 
 **A/B — Authority:** committed migration SQL/journal and the actual PostgreSQL catalogs are independent sources to compare. The Drizzle schema supplies expected schema shape, not proof of what PostgreSQL installed. Retain real catalog reads and behavioral constraint tests.
 
@@ -47,7 +74,7 @@ The current test receives an already-migrated invocation-owned real PostgreSQL d
 
 **G — Rule → proof:** schema shape → full actual catalog projection; constraint names/definitions → bounded actual catalog query mapped by relation; migration completeness → committed journal versus applied records; enforcement → existing negative insert/update tests. No product/public/UI contract changes.
 
-## Mandatory preservation ledger
+### Mandatory preservation ledger
 
 Retain at least all audited obligations, plus any newer assertions:
 
@@ -71,7 +98,7 @@ same-template activation succeeds; cross-template activation is rejected
 
 The separate `deployments.integration.test.ts` attempts invalid cross-Project pointers/checkpoints and invalid rows. It must remain: catalog name inspection is not constraint enforcement. Do not delete it because the consolidated query can see the FK names.
 
-## Proposed narrow query changes
+### Proposed narrow query changes
 
 1. Use the already-collected complete column projection for repeated existence/nullability/forbidden-column checks when it proves the same fact. Keep negative absence assertions explicit; do not infer absence merely because a model omits a field.
 2. Read required constraint metadata for the bounded expected table set/public schema in one query, keyed by actual relation name. Preserve per-table checks and canonical PostgreSQL-truncated names. Do not collect unrelated unbounded schemas and truncate later.
@@ -81,7 +108,22 @@ The separate `deployments.integration.test.ts` attempts invalid cross-Project po
 
 No requirement to minimize every SQL statement. Prefer clear bounded comparison to a giant opaque catalog query. Treat this as measured round-trip/maintenance cleanup, not a justification for a schema-testing framework.
 
-## Implementation playbook
+## Behavior and acceptance
+
+- [ ] AC1: all schema/catalog/legacy-absence/registry/activation assertions retain independent real PostgreSQL evidence;
+- [ ] AC2: constraint observations are bounded and keyed by relation with correct identifier semantics;
+- [ ] AC3: migration count is derived from validated committed history rather than a brittle literal or database self-comparison;
+- [ ] AC4: special composite FK and real forbidden-row enforcement remain covered;
+- [ ] AC5: missing/incorrect schema or migration evidence still fails via targeted probes;
+- [ ] AC6: actual query reduction and timings are recorded, with focused/integration/fresh full gates green.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure/recovery cases
+
+Malformed/duplicate/out-of-order committed journal → explicit diagnostic; no skip or guessed count. Missing applied migration or schema object → fail. Names collide under identifier truncation → preserve per-relation identity and exact expected naming, not set membership across all tables alone. Wrong same-Project/composite FK → exact definition/enforcement still catches it. Fixture cleanup/query failure → close connection, retain original cause; no migration reset/fallback.
+
+## Implementation plan
 
 ### Milestone 1 — Inventory independent expectations and query costs
 
@@ -95,11 +137,19 @@ Implement the narrow query changes and independently derived count. Preserve sor
 
 Run the file alone, alongside constraint-enforcement tests, and within the full integration lane. Count query reduction and compare timings against Task 324. A faster catalog read must not accidentally hide changes caused by later fixture writes or reuse stale cross-database results.
 
-## Failure/recovery cases
+## Removal and documentation
 
-Malformed/duplicate/out-of-order committed journal → explicit diagnostic; no skip or guessed count. Missing applied migration or schema object → fail. Names collide under identifier truncation → preserve per-relation identity and exact expected naming, not set membership across all tables alone. Wrong same-Project/composite FK → exact definition/enforcement still catches it. Fixture cleanup/query failure → close connection, retain original cause; no migration reset/fallback.
+### Documentation impact
 
-## Verification ladder
+Record old query → retained observation mapping, independent journal semantics, query counts and measured effect here. Product migration rules, schema history and completed migration tasks remain unchanged.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder
 
 ```bash
 corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.integration.config.ts tests/integration/migrations.integration.test.ts
@@ -111,38 +161,14 @@ corepack pnpm check --force --summarize
 
 Use the verified fresh command after Task 332; no provider/cloud proof is needed for unchanged product migrations. Do not rerun database generation/migration mutation against persistent local/development targets.
 
-## Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Record old query → retained observation mapping, independent journal semantics, query counts and measured effect here. Product migration rules, schema history and completed migration tasks remain unchanged.
+## Completion and delivery
 
-## Acceptance criteria
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`335-postgres-migration-proof-query-consolidation`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-- [ ] all schema/catalog/legacy-absence/registry/activation assertions retain independent real PostgreSQL evidence;
-- [ ] constraint observations are bounded and keyed by relation with correct identifier semantics;
-- [ ] migration count is derived from validated committed history rather than a brittle literal or database self-comparison;
-- [ ] special composite FK and real forbidden-row enforcement remain covered;
-- [ ] missing/incorrect schema or migration evidence still fails via targeted probes;
-- [ ] actual query reduction and timings are recorded, with focused/integration/fresh full gates green.
+## Completion record
 
-## Stop condition / non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Stop at bounded test-query consolidation. No migration regeneration/reordering/reset, production schema alteration, removed constraint tests, ORM upgrade, global fixture service or giant schema-audit framework.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary

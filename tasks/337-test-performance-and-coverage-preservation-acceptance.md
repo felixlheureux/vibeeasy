@@ -1,23 +1,39 @@
 # Task 337 — Test Performance and Coverage-Preservation Acceptance
 
-**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
-
-**Type:** Integrated acceptance/audit — do not implement unrelated fixes in this file.
-**Status:** Queued
+**Task contract:** 2
+**Kind:** acceptance
+**Status:** planned
 **Priority:** P0
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** Tasks 324–336 resolved, with explicit evidence for any candidate deliberately retained unchanged.
-**Successor:** Resume [434](434-container-browser-hosted-acceptance.md), then cloud performance 339–345 and agent guidance 418–421. This acceptance does not deploy product changes or satisfy 434/448 hosted criteria.
-
-## Task-size gate
-
-One broad validation outcome is appropriate here because this is acceptance, not a multi-domain implementation. At most three validation milestones. A discovered defect routes to the smallest owning child/follow-up; do not turn this task into another runner, auth, fixture or product rewrite.
+**Depends on:** [336](336-measured-validation-concurrency-policy.md), [324](324-test-performance-baseline-and-proof-inventory.md), [325](325-reuse-immutable-workflow-test-bundles.md), [326](326-single-execution-ax-baseline-results.md), [327](327-static-checker-positive-fixture-isolation.md), [328](328-mcp-instruction-and-discovery-test-consolidation.md), [329](329-workflow-recovery-proof-consolidation.md), [330](330-independently-selectable-project-integration-tests.md), [331](331-focused-test-graph-and-complete-gate.md), [332](332-content-correct-local-validation-cache.md), [333](333-notes-authenticated-fixture-cost-reduction.md), [334](334-bounded-wrangler-d1-fixture-invocations.md), [335](335-postgres-migration-proof-query-consolidation.md)
+**Open questions:** none
 
 ## Goal
 
 Prove that the approved performance changes preserve all meaningful original behaviors, failure cases and test owners, while producing measured improvement where claimed. Certify fresh complete execution separately from local cache reuse and focused partial runs. The original audit was selective and unmeasured; do not upgrade that history into a claim that every repository test was previously certified redundant/nonredundant.
 
-## Required context and evidence inputs
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Stop condition / non-goals
+
+Stop at honest acceptance and the final result table. No broad implementation, new benchmark/coverage platform, deleted test tier, speculative provider run, product deployment, optional Accounts approval or unrelated backlog rewrite.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+**Type:** Integrated acceptance/audit — do not implement unrelated fixes in this file.
+**Recorded admission:** Queued
+**Priority context:** P0
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** Tasks 324–336 resolved, with explicit evidence for any candidate deliberately retained unchanged.
+**Successor:** Resume [434](434-container-browser-hosted-acceptance.md), then cloud performance 339–345 and agent guidance 418–421. This acceptance does not deploy product changes or satisfy 434/448 hosted criteria.
+
+### Required context and evidence inputs
 
 Read parent 323 and every child completion record, especially:
 
@@ -39,7 +55,17 @@ Read parent 323 and every child completion record, especially:
 
 Inspect actual final files/configs, not only completion prose. The definitive source/test inventory is the actual post 448 Task 324 baseline, final Git tree and installed runner discovery; the original October 8 counts/retired features are not requirements to restore. Commands reported in older tasks may need current names, but missing owners cannot be dismissed as renamed without mapping them.
 
-## Engineering-quality gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One broad validation outcome is appropriate here because this is acceptance, not a multi-domain implementation. At most three validation milestones. A discovered defect routes to the smallest owning child/follow-up; do not turn this task into another runner, auth, fixture or product rewrite.
+
+### Engineering-quality gate
 
 **A/B — Authority:** Git diff, real runner discovery, actual Turbo/nested execution and the retained tests provide evidence. Test counts or green logs alone do not prove unchanged behavior. Reuse existing reporters/coverage/fault seams; no generic coverage certification service.
 
@@ -53,9 +79,9 @@ Inspect actual final files/configs, not only completion prose. The definitive so
 
 **G — Proof mapping:** original obligation → retained test and actual negative sensitivity; original owner → final complete/explicit gate; fresh validation → observed task execution; performance → comparable raw samples; privacy/isolation → inspected artifacts and cleanup results.
 
-## Mandatory audit matrix
+### Mandatory audit matrix
 
-### 1. Behavioral and numerical coverage
+#### 1. Behavioral and numerical coverage
 
 For each changed test, verify the child ledger is complete down to parameter/failure variants, intermediate states, real dependency and cleanup. Check the combined diff for assertions removed without an equivalent retained owner. Similar final status is not equivalence between direct and public controls or between schema-name checks and actual forbidden inserts.
 
@@ -82,25 +108,25 @@ post 448 cause/aggregate retention, targeted redaction, independent sinks and tr
 
 Compare numerical statement/branch/function/line coverage only where Task 324 established support. Keep the same included product files, thresholds and exclusions; explain changes caused by legitimate source line movement using covered-branch/function mapping rather than averaging away a lost branch. No unsupported Workerd/native coverage claim. If numerical evidence is unavailable, state it and supply the explicit behavior/path ledger and bounded failure probes; do not call an absent report 100% preservation.
 
-### 2. Execution and discovery
+#### 2. Execution and discovery
 
 Reconcile every baseline test owner to final discovery. A consolidated title may replace multiple duplicate executions only with the assertion map. No uncovered TSX file, lost parameterized case, missing runtime/native selector, ignored test suffix or no-tests-success flag. Verify nested shell/Turbo commands as well as the outer graph.
 
 The complete deterministic gate still includes the App client/worker suites, Basic/Website/Game, package tests/types, applicable direct Worker/CLI proof, static checks, builds and Vite/D1 restart. Explicit native/provider/cloud/OAuth/LLM lanes remain discoverable and retain their original safety/preflight policy; unchanged hosted lanes need not be rerun solely for docs/fixture optimizations, but must not be reported as freshly passed when not run.
 
-### 3. Cache and focused-run honesty
+#### 3. Cache and focused-run honesty
 
 With populated local caches, run the verified fresh full command and prove cache-enabled task bodies actually execute. Check no nested command ignores the fresh flag. Verify one representative real invalidation matrix from Task 332 remains true after all later changes; a changed assertion/source/fixture/dependency cannot reuse a stale success. Confirm required outputs are restored safely and remote cache stays disabled.
 
 Run representative focused unit, integration, static, App and modern/legacy cases individually. Verify selected later Project tests no longer depend on earlier `it` blocks. A focused result explicitly omits broader acceptance; documentation cannot call it a full pass.
 
-### 4. Isolation and failure sensitivity
+#### 4. Isolation and failure sensitivity
 
 Review actual fixture ownership after setup failure, assertion failure and cancellation. Immutable bundle reuse must not share Miniflare/Workflow/SQL state; Notes fixture reuse must not leak users/sessions/rows; CLI fixtures remain separate source/target directories; global Testcontainers behavior remains invocation-scoped.
 
 Run bounded temporary fault probes against changed proof owners: missing AX result/wrong tool sequence, repeated Workflow effect or wrong restart step, invalid instruction/serialized response, missing catalog object, malformed CLI result, invalid Notes session and stale-cache perturbation. Use existing narrow seams and restore probes. Do not add a permanent duplicate integration matrix just for this audit. Record which probes were actually exercised versus retained from child evidence.
 
-### 5. Performance claims
+#### 5. Performance claims
 
 Compare Task 324 baseline to the final implementation using the same machine/toolchain/installed dependencies/images and selected proof inventory. If product changes occurred in parallel, use isolated comparable revisions or explain confounding changes; do not attribute unrelated test removals/additions to this work.
 
@@ -118,7 +144,24 @@ concurrency-only difference under equal fresh work
 
 Use actual sample counts, medians/ranges where enough comparable samples exist, and retain failures. At least three comparable targeted samples support a targeted claim; take paired full-gate samples where practical and explicitly label limited full sample counts. No percentiles from tiny samples, extrapolated percentage from process counts or invented minutes saved.
 
-## Validation milestones
+## Behavior and acceptance
+
+- [ ] AC1: every original changed-scope behavior/parameter/assertion/path has a retained real proof or an explicitly demonstrated equivalent;
+- [ ] AC2: numerical coverage, where supported, uses unchanged thresholds/denominators and shows no unexplained loss; unsupported boundaries are explicitly documented;
+- [ ] AC3: complete/explicit test-owner discovery is reconciled with no hidden skips or filtered full gate;
+- [ ] AC4: forced fresh validation executes all required owners despite warm caches and preserves local-only cache correctness;
+- [ ] AC5: independent selection, failure detection and owned cleanup remain correct at all changed boundaries;
+- [ ] AC6: final full deterministic gate passes freshly, with external/native evidence correctly scoped;
+- [ ] AC7: measured performance results distinguish fixture, selection, caching and scheduling effects without fabricated savings;
+- [ ] AC8: no production security, artifact/migration, CI-trigger or unrelated feature-policy change is hidden in the workstream.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure routing and cleanup
+
+Coverage/inventory gap → reopen only the owning new child or create a narrow follow-up, not a waived pass. Cache false hit → disable that candidate pending correction, then prove fresh validation. Baseline regression → preserve first failure and diagnose; no timeout/retry/exclusion adjustment. Resource leak → stop subsequent runs until exact owned cleanup. Hosted/unconfigured lane → state unverified, never passing. Unknown performance impact → report unknown; correctness and coverage cannot be traded for a favorable number.
+
+## Implementation plan
 
 ### Milestone 1 — Reconcile preservation and scope
 
@@ -132,7 +175,19 @@ Run changed suites individually, the applicable package/runtime owners and one c
 
 Collect comparable final samples; reconcile structural count reductions with actual timings. Distinguish cache, scheduling and fixture effects. Publish a redacted result table and remaining safe limitations. Close only when every coverage obligation is preserved and the final complete gate is fresh/green. Then resume 434; local optimization acceptance does not certify its hosted product behavior. A candidate retained unchanged is reported as such, not claimed as a speed gain.
 
-## Verification command contract
+## Removal and documentation
+
+### Documentation impact
+
+Update parent 323 and this acceptance record with final committed SHAs, implemented/retained children, complete assertion/path ledger, actual sample results and cache/fresh command semantics. Current testing/developer docs must match final defaults. Preserve older audit and completed historical task evidence; do not rewrite them to claim new timing results.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification command contract
 
 Use the exact final verified commands from Task 331/332, not assumed current latest syntax. Minimum closeout includes:
 
@@ -149,47 +204,16 @@ corepack pnpm check --force --summarize
 
 Do not mechanically run redundant aggregates after every command: use focused checks first, reuse same-revision owner evidence, and run the final fresh full gate once after all corrective diffs are settled. Explicit additional repetitions are measurements with recorded purpose. If the final fresh command differs, record and verify it including nested execution.
 
-## Failure routing and cleanup
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Coverage/inventory gap → reopen only the owning new child or create a narrow follow-up, not a waived pass. Cache false hit → disable that candidate pending correction, then prove fresh validation. Baseline regression → preserve first failure and diagnose; no timeout/retry/exclusion adjustment. Resource leak → stop subsequent runs until exact owned cleanup. Hosted/unconfigured lane → state unverified, never passing. Unknown performance impact → report unknown; correctness and coverage cannot be traded for a favorable number.
+## Completion and delivery
 
-## Documentation impact
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`337-test-performance-and-coverage-preservation-acceptance`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-Update parent 323 and this acceptance record with final committed SHAs, implemented/retained children, complete assertion/path ledger, actual sample results and cache/fresh command semantics. Current testing/developer docs must match final defaults. Preserve older audit and completed historical task evidence; do not rewrite them to claim new timing results.
+## Completion record
 
-## Acceptance criteria
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-- [ ] every original changed-scope behavior/parameter/assertion/path has a retained real proof or an explicitly demonstrated equivalent;
-- [ ] numerical coverage, where supported, uses unchanged thresholds/denominators and shows no unexplained loss; unsupported boundaries are explicitly documented;
-- [ ] complete/explicit test-owner discovery is reconciled with no hidden skips or filtered full gate;
-- [ ] forced fresh validation executes all required owners despite warm caches and preserves local-only cache correctness;
-- [ ] independent selection, failure detection and owned cleanup remain correct at all changed boundaries;
-- [ ] final full deterministic gate passes freshly, with external/native evidence correctly scoped;
-- [ ] measured performance results distinguish fixture, selection, caching and scheduling effects without fabricated savings;
-- [ ] no production security, artifact/migration, CI-trigger or unrelated feature-policy change is hidden in the workstream.
-
-## Stop condition / non-goals
-
-Stop at honest acceptance and the final result table. No broad implementation, new benchmark/coverage platform, deleted test tier, speculative provider run, product deployment, optional Accounts approval or unrelated backlog rewrite.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary
 
 Attach the baseline/final inventory and preservation ledger, comparable timing table, actual structural counts, fresh-cache-bypass evidence, cleanups and explicitly unverified external boundaries.
-

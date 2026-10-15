@@ -1,9 +1,22 @@
 # Task 428 — Container Browser Verification
 
 **Status:** Native replacement implemented; remaining acceptance stays in [434](434-container-browser-hosted-acceptance.md). **Parent plan, not executable.**
-**Current scope amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) supersedes the previously retained human preview. 506–513 remove it after in-flight 452. No preview-preservation requirement below is executable authority to restore the feature.
+**Current scope amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) supersedes the previously retained human preview. 506–512 are implemented; 513 published/retired development preview resources but its retained-product acceptance remains suspended. No preview-preservation requirement below is executable authority to restore the feature.
 **Retained children/evidence:** 429 tooling, 430 images, 431 local application origin, 432 agent tool cutover and 433 Browser Run retirement. Completed 436–440 evidence is historical; their feature is retired, not retroactively marked failed.
 **Queue:** 434 remains after 337, followed by 339 then 341–345; [README.md](README.md) is authoritative.
+
+
+## Assignment and completion contract
+
+Parent plan / audit index; not an executable implementation task.
+
+Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
+
+Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
+
+Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
 
 ## Human outcome and current boundaries
 
@@ -29,4 +42,3 @@ actual router/DO/PG/native preview+PNG proof and fresh32/32 gate passed. Its
 ownership-safe drain recipe gates the isolated quota namespace deletion;434 owns
 actual development drain/rollout.436–438 are complete locally with native/fresh
 deterministic proof;439 is next.439–440 and434 remain required before parent completion.
-

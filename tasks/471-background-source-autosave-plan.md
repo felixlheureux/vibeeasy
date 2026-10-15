@@ -1,9 +1,22 @@
 # Task 471 — Durable background source saves and releases from saved revisions
 
-**Preview scope update — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) executes 506–513 after in-flight 452 and before remaining diagnostics. All children here consume its preview-free baseline. Retain optional local app/browser writers; no hosted preview or compatibility layer is preserved. Historical audit observations below identify the inspected code, not instructions to recreate deleted paths.
+**Preview scope update — 2026-10-14:** [505](505-hosted-preview-removal-plan.md)'s 506–512 implementation is published; 513 retired development preview resources but its retained-product acceptance remains suspended. All children here consume the preview-free baseline without claiming that suspended acceptance passed. Retain optional local app/browser writers; no hosted preview or compatibility layer is preserved. Historical audit observations below identify inspected code, not instructions to recreate deleted paths.
 
 **Status:** Planned, 2026-10-14. **Priority:** P0 source durability. **Parent plan; not executable.**
 **Queue:** After [470](470-remaining-error-visibility-acceptance.md), [493](493-agent-workspace-reliability-plan.md) first supplies runtime foundation 494–500. Then execute 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → [490](490-source-autosave-hosted-acceptance.md) → [504](504-workspace-reliability-hosted-acceptance.md), before 324–337. The queue in [README.md](README.md) is authoritative. Do not reopen 448 or resize 450–470; retain their diagnostic evidence and integrate their eventual implementations.
+
+
+## Assignment and completion contract
+
+Parent plan / audit index; not an executable implementation task.
+
+Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
+
+Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
+
+Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
 
 ## Human decision and limits
 
@@ -158,4 +171,3 @@ Use [TEMPLATE.md](TEMPLATE.md) and [task authoring](../docs/task-authoring.md). 
 Each child records `case → entry/function → test command → actual state/cause/correlation → candidate → passed/failed/blocked`, with exact retained/deleted old assertions. 490 closes capture, blob integrity, SQL ambiguity, stale writer, background scheduling, normal edit, command partial/unknown, long command, recovery, optional DB, checkpoint, build, download, UI, lifecycle, GC and authorization rows. Errors preserve 450–470's original cause/phase/sink/correlation behavior, including secondary cleanup errors. No new generic error wrapper, telemetry platform or per-file source logging.
 
 After source acceptance 490, complete runtime-continuation acceptance 504, then start 324 with the new measured baseline. Further independent features remain separately queued. Delete obsolete feature docs/task-history copies at implementation; do not falsify test results or claim the new architecture shipped before it did.
-

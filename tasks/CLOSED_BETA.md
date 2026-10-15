@@ -40,7 +40,7 @@ VibeEasy
 Cloudflare-hosted application
 ```
 
-VibeEasy does not provide or pay for model inference. The beta/MVP explicitly targets the web experiences of **Claude, Gemini, and ChatGPT/OpenAI**, while the underlying interface remains vendor-neutral and standards-based. Cursor, VS Code, custom company agents, future MCP hosts, and other compatible clients may use the same endpoint.
+VibeEasy does not provide or pay for model inference. The beta/MVP explicitly targets the web experiences of **Claude and ChatGPT/OpenAI**, while the underlying interface remains vendor-neutral and standards-based. Cursor, VS Code, custom company agents, future MCP hosts, and other compatible clients may use the same endpoint.
 
 Vendor-specific onboarding or marketplace/distribution surfaces may exist later, but they must converge on the same public MCP/OAuth contract and must not create separate VibeEasy business logic.
 
@@ -160,7 +160,7 @@ internal source branch/SHA when deployment/source ownership can derive it
 
 Conversely, explicit resource selection remains explicit when genuine ambiguity exists. After an agent selects a project, `project_id` is the stable public handle for project-specific operations.
 
-Do **not** store a mutable `current_project_id` in Better Auth/OAuth/MCP session state. The same user may work on different projects concurrently from Claude, Gemini, ChatGPT, the control panel, or other clients.
+Do **not** store a mutable `current_project_id` in Better Auth/OAuth/MCP session state. The same user may work on different projects concurrently from Claude, ChatGPT, the control panel, or other clients.
 
 The intended rule is:
 
@@ -750,11 +750,10 @@ The final acceptance must also exercise at least one lost-response/retry case fo
 
 Automated acceptance must use a provider-neutral MCP client rather than importing VibeEasy application services directly.
 
-Before inviting the first beta cohort, manually verify the **same public production-like MCP endpoint** with all three named web-client targets using eligible accounts/regions:
+Before inviting the first beta cohort, manually verify the **same public production-like MCP endpoint** with both officially supported web-client targets using eligible accounts/regions:
 
 ```text
 Claude web
-Gemini web
 ChatGPT / OpenAI web
 ```
 
@@ -817,7 +816,8 @@ Custom/developer connector paths are sufficient for the closed beta when they ex
 
 ## Release decision
 
-The beta is ready when every task in the required sequence above—including Tasks 38/40/39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, architecture import/normalized-contract checks are green, the named Claude/Gemini/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry/cancellation plumbing, trust boundaries, or editing protocol to the model or manually repair the ordinary path.
+The beta is ready when every task in the required sequence above—including Tasks 38/40/39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, architecture import/normalized-contract checks are green, the named Claude/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry/cancellation plumbing, trust boundaries, or editing protocol to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
+
 

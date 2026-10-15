@@ -8,6 +8,19 @@
 **Queue prerequisite:** [504](504-workspace-reliability-hosted-acceptance.md) completed after 490 under their actual acceptance contracts. Earlier Sentry 111–113 and guidance 399 prerequisites are already closed. This queue placement applies to every child; technical dependencies below remain unchanged. [tasks/README.md](README.md) is the authoritative execution index.
 **Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. Task 324 must measure the actual post 504 candidate; this review did not run benchmarks or certify test redundancy.
 
+
+## Assignment and completion contract
+
+Parent plan / audit index; not an executable implementation task.
+
+Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
+
+Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
+
+Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
+
 ## Human outcome and authority
 
 Make validation faster **without reducing test coverage**. The approved work is eliminating redundant execution, avoiding unnecessary fixture setup, repairing focused-run isolation, and making scheduling/cache decisions demonstrably safe. It is not permission to remove security cases, weaken assertions, skip failing tests, or rename a smaller selection to the full gate.
@@ -139,4 +152,3 @@ Remaining independently scoped follow-ups:
 ## Authentication scope reconciliation — 2026-10-08
 
 Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, invalid-signup and same-email-uniqueness checks, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.
-

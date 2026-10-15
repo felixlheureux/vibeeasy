@@ -1,16 +1,13 @@
 # Task 329 — Consolidate Equivalent Workflow Recovery Proofs
 
-**Status:** Queued — consolidation is conditional on path and assertion equivalence, not a mandatory test-count target.
+**Task contract:** 2
+**Kind:** implementation
+**Status:** planned
 **Priority:** P0
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** [324](324-test-performance-baseline-and-proof-inventory.md), [325](325-reuse-immutable-workflow-test-bundles.md)
-**Successor:** [330](330-independently-selectable-project-integration-tests.md)
+**Depends on:** [328](328-mcp-instruction-and-discovery-test-consolidation.md), [324](324-test-performance-baseline-and-proof-inventory.md), [325](325-reuse-immutable-workflow-test-bundles.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome in the existing deployment-Workflow integration suite: avoid repeating equivalent expensive recovery journeys while preserving every direct/public path and intermediate assertion. At most three milestones; no production Workflow change or replacement with a fake. If the candidate pairs exercise distinct reachable branches that cannot be retained cheaply, keep them and record the reason.
-
-## Goal and exact starting map
+## Goal
 
 Read parent 323 and current testing rules. Expected change:
 
@@ -33,7 +30,37 @@ These production files establish the actual call paths and are read-only in this
 
 At `e636888`, the file has nine fixture-heavy tests and two direct-control/public-control pairs with overlapping behavior. Nine-to-seven is a possible structural result, **not an acceptance requirement**. Preserve a separate focused direct-path proof if the public journey does not actually cover it.
 
-## Engineering-quality gate
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Stop condition / non-goals
+
+Stop after the two candidates are safely consolidated or explicitly retained. No forced nine-to-seven target, additional broad deduplication, mocked Workflow, timeout/retry change, product refactor or hosted deployment.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued — consolidation is conditional on path and assertion equivalence, not a mandatory test-count target.
+**Priority context:** P0
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md), [325](325-reuse-immutable-workflow-test-bundles.md)
+**Successor:** [330](330-independently-selectable-project-integration-tests.md)
+
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome in the existing deployment-Workflow integration suite: avoid repeating equivalent expensive recovery journeys while preserving every direct/public path and intermediate assertion. At most three milestones; no production Workflow change or replacement with a fake. If the candidate pairs exercise distinct reachable branches that cannot be retained cheaply, keep them and record the reason.
+
+### Engineering-quality gate
 
 **A/B — Authority:** the actual retained Workflow in Miniflare plus PostgreSQL step/deployment state is the proof. `WorkflowControl.restartFrom` and `DeploymentService.retry` are different entry points; trace the latter to determine which direct-control branches it reaches. Existing narrow runtime control tests may cover distinct direct behavior, but names alone are not evidence.
 
@@ -47,7 +74,7 @@ At `e636888`, the file has nine fixture-heavy tests and two direct-control/publi
 
 **G — Rule → proof:** direct/public control reachability → traced production path and retained failing probe; durable reuse → real PostgreSQL attempts and actual Workflow callbacks; no replay → exact effect/call sequence; cleanup → every instance/runtime/SQL fixture released in existing finally blocks.
 
-## Required safe-recovery transfer ledger
+### Required safe-recovery transfer ledger
 
 Candidate titles:
 
@@ -70,7 +97,7 @@ subsequent public retry and cancel on completed deployment cause no new effects
 
 Determine the correct order for whole-instance restart and terminal public no-op assertions so both are observed on a meaningful settled state. Do not merely assert final `calls.length===7`: retain intermediate ordering and durable attempts. If direct `restartFrom` has branches not traversed by the public call, retain or add the smallest real-runtime direct assertion, with its own mapped proof.
 
-## Required unknown-recovery transfer ledger
+### Required unknown-recovery transfer ledger
 
 Candidate titles:
 
@@ -91,7 +118,7 @@ Workflow complete and durable product succeeded
 
 Do not replace the no-replay proof with an eventual success assertion. Confirm that a wrong effect identity or an unknown inspection still blocks progress in the retained owning tests; do not manufacture equivalence by allowing any successful inspection.
 
-## Cases explicitly excluded from consolidation
+### Cases explicitly excluded from consolidation
 
 Keep separate:
 
@@ -103,7 +130,22 @@ Keep separate:
 
 Also keep other newly added scenarios not in the two mapped pairs. No production Workflow, phase order, cancellation classification, database constraints or provider-execution behavior changes.
 
-## Implementation playbook
+## Behavior and acceptance
+
+- [ ] AC1: both candidate pairs have explicit production-path and assertion-equivalence analysis;
+- [ ] AC2: every safe/unknown intermediate, final, attempt, whole-restart and terminal no-op assertion remains;
+- [ ] AC3: any distinct direct/public branch retains a real proof at the appropriate boundary;
+- [ ] AC4: automatic retry, supersession, contention and both cancellation cases remain distinct;
+- [ ] AC5: failure probes demonstrate retained sensitivity to replay/restart/reconciliation defects;
+- [ ] AC6: independent/full/control/fresh-gate runs pass, with fixture counts and timings honestly recorded.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure/recovery cases
+
+Assertion transfer misses intermediate state → task incomplete. Public path does not cover direct control behavior → keep a direct proof. New combined test exceeds its old legitimate budget → diagnose setup; do not raise clocks as a shortcut. Failure/cancellation → existing release barriers, Workflow deletion, Miniflare disposal and SQL cleanup still run. A cleanup failure must be reported, not swallowed.
+
+## Implementation plan
 
 ### Milestone 1 — Prove equivalence before editing
 
@@ -119,11 +161,19 @@ If a direct branch remains distinct, preserve its focused runtime case, or keep 
 
 Run each retained merged/direct case alone, the whole file, and relevant control tests. Use bounded temporary fault probes to show that repeating build/database effects, selecting the wrong restart step, losing PostgreSQL success reuse or skipping reconciliation fails the mapped test. Restore probes before commit. Compare actual fixture starts and elapsed times to Task 324/325; distinguish the earlier compilation gain from this consolidation's effect.
 
-## Failure/recovery cases
+## Removal and documentation
 
-Assertion transfer misses intermediate state → task incomplete. Public path does not cover direct control behavior → keep a direct proof. New combined test exceeds its old legitimate budget → diagnose setup; do not raise clocks as a shortcut. Failure/cancellation → existing release barriers, Workflow deletion, Miniflare disposal and SQL cleanup still run. A cleanup failure must be reported, not swallowed.
+### Documentation impact
 
-## Verification ladder
+Append exact old/new title and branch/assertion mapping, deliberately retained pairs, fixture counts, timing samples and cleanup evidence here. No active production docs or completed task records should change.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder
 
 ```bash
 corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.integration.config.ts tests/integration/deployment-workflow.integration.test.ts
@@ -135,38 +185,14 @@ corepack pnpm check --summarize
 
 Use installed selection support to run each retained title alone. Fresh execution required after caching. These are local PostgreSQL/Workerd proofs, not hosted Workflow/provider acceptance.
 
-## Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Append exact old/new title and branch/assertion mapping, deliberately retained pairs, fixture counts, timing samples and cleanup evidence here. No active production docs or completed task records should change.
+## Completion and delivery
 
-## Acceptance criteria
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`329-workflow-recovery-proof-consolidation`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-- [ ] both candidate pairs have explicit production-path and assertion-equivalence analysis;
-- [ ] every safe/unknown intermediate, final, attempt, whole-restart and terminal no-op assertion remains;
-- [ ] any distinct direct/public branch retains a real proof at the appropriate boundary;
-- [ ] automatic retry, supersession, contention and both cancellation cases remain distinct;
-- [ ] failure probes demonstrate retained sensitivity to replay/restart/reconciliation defects;
-- [ ] independent/full/control/fresh-gate runs pass, with fixture counts and timings honestly recorded.
+## Completion record
 
-## Stop condition / non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Stop after the two candidates are safely consolidated or explicitly retained. No forced nine-to-seven target, additional broad deduplication, mocked Workflow, timeout/retry change, product refactor or hosted deployment.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary

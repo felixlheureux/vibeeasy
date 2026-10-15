@@ -1,20 +1,49 @@
 # Task 333 — Reduce Notes Authentication Fixture Cost Without an Auth Bypass
 
-**Status:** Queued — choose a fixture mechanism only after pinned runtime isolation is established.
+**Task contract:** 2
+**Kind:** implementation
+**Status:** planned
 **Priority:** P0
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** [324](324-test-performance-baseline-and-proof-inventory.md)
-**Successor:** [334](334-bounded-wrangler-d1-fixture-invocations.md)
+**Depends on:** [332](332-content-correct-local-validation-cache.md), [324](324-test-performance-baseline-and-proof-inventory.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome: the four non-auth Notes tests use the cheapest legitimate authenticated setup while preserving actual server session enforcement and all auth-specific coverage. Two or three milestones, primarily one test file and at most a small test-only helper. No Better Auth production changes, new session system or generated-template publication.
-
-## Goal and current source evidence
+## Goal
 
 The original `e636888` audit predates App-owned authentication. At the 2026-10-13 review (`d0cdfa6`), `templates/app/tests/worker/notes.runtime.test.ts` deletes five tables in separate D1 calls and performs ordinary HTTP /api/auth/sign-up/email before each of four tests; signup returns the actual user ID and session cookie. Those tests mainly concern Notes validation, ordering, bounds and query errors. The auth suite separately verifies real login/cookies/user isolation/logout. Reduce preparation, not those proof obligations.
 
-## Required context / exact owners
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Scope and allowed mechanism choices
+
+Expected: Notes test fixture lifecycle and safe ordered cleanup. May add a small helper under `templates/app/tests/worker/` using a supported Better Auth server/context API, or adjust an existing auth test only to retain an explicitly mapped journey—not to remove its cases.
+
+Preferred decision order:
+
+1. Prove safe isolated restoration of one legitimate authenticated seed using the installed test runtime; reuse only where per-test state is guaranteed.
+2. Otherwise, use a supported minimal server-side test session fixture that still exercises production session lookup for each request, with an independent expired/wrong-user negative check.
+3. If neither is supportable without relying on unstable internals/bypasses, retain real per-test login and optimize only ordered D1 cleanup calls. Record the limitation and measured benefit honestly.
+
+Do not manually implement cookie signing, password hashing or a custom auth adapter for tests. Do not turn this into an App migration/runtime refactor.
+
+### Stop condition / non-goals
+
+Stop at safe test-only fixture cost reduction. No auth redesign, manual password SQL, weakened cookies, source secret, template re-publication, migration rewrite, provider credentials or forced unsafe reuse.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued — choose a fixture mechanism only after pinned runtime isolation is established.
+**Priority context:** P0
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md)
+**Successor:** [334](334-bounded-wrangler-d1-fixture-invocations.md)
+
+### Required context / exact owners
 
 Read parent 323, `docs/app-standard.md`, current test isolation rules and:
 
@@ -30,7 +59,17 @@ templates/app/src/server/db/schema.ts
 
 Inspect Better Auth's pinned session API/context and Cloudflare test storage behavior. The retained immutable App artifact/catalog is a separate source owner; do not regenerate its JSON, digest, initial SHA or migration because authoring tests change.
 
-## Engineering-quality gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome: the four non-auth Notes tests use the cheapest legitimate authenticated setup while preserving actual server session enforcement and all auth-specific coverage. Two or three milestones, primarily one test file and at most a small test-only helper. No Better Auth production changes, new session system or generated-template publication.
+
+### Engineering-quality gate
 
 **A/B — Authority:** production Notes requests must still pass through actual Hono routing, `requireUser`/`getSession`, Better Auth and real local D1. Reuse a supported test-only fixture path, not a mock of the authorization function or a special production header.
 
@@ -44,7 +83,7 @@ Inspect Better Auth's pinned session API/context and Cloudflare test storage beh
 
 **G — Proof mapping:** cheap fixture → actual authenticated Notes response; valid/expired/foreign identity → unchanged production session/ownership checks; full login journey → retained auth suite; SQL isolation → exact fixture state per selected test. UI redesign and public contract changes do not apply.
 
-## Locked preservation inventory
+### Locked preservation inventory
 
 All four Notes cases retain their complete assertion sets:
 
@@ -57,19 +96,23 @@ Keep all existing auth.runtime.test.ts cases: ordinary signup and invalid/malfor
 
 At least one existing real HTTP signup → HTTP login → Notes read/write journey must still execute in full validation. A cheaper setup for a Notes-only test is not proof that password hashing or signup works; the retained auth owner supplies that evidence.
 
-## Scope and allowed mechanism choices
+## Behavior and acceptance
 
-Expected: Notes test fixture lifecycle and safe ordered cleanup. May add a small helper under `templates/app/tests/worker/` using a supported Better Auth server/context API, or adjust an existing auth test only to retain an explicitly mapped journey—not to remove its cases.
+- [ ] AC1: chosen fixture mechanism is supported by pinned Better Auth/Cloudflare isolation evidence;
+- [ ] AC2: all four Notes assertion sets still execute through real Hono/session/D1;
+- [ ] AC3: full actual password/login/cookie/ownership/logout and ordinary signup/input/uniqueness and retired-route security coverage remains;
+- [ ] AC4: selected/reordered tests are isolated and invalid/foreign sessions still fail;
+- [ ] AC5: no product auth bypass, weaker hashing, private logging or retained artifact mutation;
+- [ ] AC6: measured setup-call reduction or justified conservative retention is recorded;
+- [ ] AC7: App worker/standalone and fresh full gates pass with cleanup intact.
 
-Preferred decision order:
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
-1. Prove safe isolated restoration of one legitimate authenticated seed using the installed test runtime; reuse only where per-test state is guaranteed.
-2. Otherwise, use a supported minimal server-side test session fixture that still exercises production session lookup for each request, with an independent expired/wrong-user negative check.
-3. If neither is supportable without relying on unstable internals/bypasses, retain real per-test login and optimize only ordered D1 cleanup calls. Record the limitation and measured benefit honestly.
+### Failure/recovery cases
 
-Do not manually implement cookie signing, password hashing or a custom auth adapter for tests. Do not turn this into an App migration/runtime refactor.
+Missing/restored seed mismatch → fail closed, not anonymous fallback. Shared state pollution → fix fixture or retain original setup. Session expired/foreign user → production rejection remains. Table rename failure → exact table restored in finally. Fixture API unsupported after pin change → clear failure, never custom cryptography. Auth-specific regression → task fails even if Notes becomes faster.
 
-## Implementation playbook
+## Implementation plan
 
 ### Milestone 1 — Measure and prove fixture lifecycle
 
@@ -89,11 +132,19 @@ Run each Notes title alone, the full Notes/auth files, the App worker project an
 
 Count actual signup/log-in/cleanup invocations and compare same-scope samples. Report when only batching improved; do not claim all four signup/hash operations disappeared unless observed. Confirm no production code or retained artifact changed.
 
-## Failure/recovery cases
+## Removal and documentation
 
-Missing/restored seed mismatch → fail closed, not anonymous fallback. Shared state pollution → fix fixture or retain original setup. Session expired/foreign user → production rejection remains. Table rename failure → exact table restored in finally. Fixture API unsupported after pin change → clear failure, never custom cryptography. Auth-specific regression → task fails even if Notes becomes faster.
+### Documentation impact
 
-## Verification ladder
+Record lifecycle research, chosen fallback/optimization, old/new setup counts, the auth-coverage owner map and numerical coverage limitations here. Update App test guidance only if legitimate setup requirements changed. Generated-source distribution stays a separate explicit publication task.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder
 
 ```bash
 corepack pnpm --filter vibeeasy-app exec vitest run --project worker tests/worker/notes.runtime.test.ts
@@ -106,39 +157,14 @@ corepack pnpm check --force --summarize
 
 Use the verified fresh path from Task 332; before it exists, ordinary `check` is uncached. Run standalone App check once at closeout to preserve portability, not after every fixture edit. No hosted/provider acceptance or retained catalog publication is authorized.
 
-## Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Record lifecycle research, chosen fallback/optimization, old/new setup counts, the auth-coverage owner map and numerical coverage limitations here. Update App test guidance only if legitimate setup requirements changed. Generated-source distribution stays a separate explicit publication task.
+## Completion and delivery
 
-## Acceptance criteria
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`333-notes-authenticated-fixture-cost-reduction`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-- [ ] chosen fixture mechanism is supported by pinned Better Auth/Cloudflare isolation evidence;
-- [ ] all four Notes assertion sets still execute through real Hono/session/D1;
-- [ ] full actual password/login/cookie/ownership/logout and ordinary signup/input/uniqueness and retired-route security coverage remains;
-- [ ] selected/reordered tests are isolated and invalid/foreign sessions still fail;
-- [ ] no product auth bypass, weaker hashing, private logging or retained artifact mutation;
-- [ ] measured setup-call reduction or justified conservative retention is recorded;
-- [ ] App worker/standalone and fresh full gates pass with cleanup intact.
+## Completion record
 
-## Stop condition / non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Stop at safe test-only fixture cost reduction. No auth redesign, manual password SQL, weakened cookies, source secret, template re-publication, migration rewrite, provider credentials or forced unsafe reuse.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary

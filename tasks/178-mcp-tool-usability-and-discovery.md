@@ -86,7 +86,7 @@ continue named Project → search/inspect → read → handle an edit conflict
 
 Test that no ownership lookup, caller-made ID, compulsory idempotency key or extra ensure before source/browser-open work is required. Do not impose an exact call-count assertion where a legitimate user decision needs another read.
 
-Host interoperability: some clients may omit server instructions or expose structured results differently. Verify schema/tool descriptions remain sufficient without a special skill/prompt. Record what the real tested host presents; if it drops content necessary for `workspace.read`, capture a separate bounded compatibility follow-up, not an untested JSON-duplication fallback here. Deterministic scripted calls do not prove LLM choices. Reuse Task 35/167 for an authorized fresh Gemini or other hosted-client walkthrough; record unsupported/unverified surfaces honestly.
+Host interoperability: some clients may omit server instructions or expose structured results differently. Verify schema/tool descriptions remain sufficient without a special skill/prompt. Record what the real tested host presents; if it drops content necessary for `workspace.read`, capture a separate bounded compatibility follow-up, not an untested JSON-duplication fallback here. Deterministic scripted calls do not prove LLM choices. Reuse Task 35 for an authorized fresh ChatGPT/Claude hosted-client walkthrough; record unsupported/unverified surfaces honestly.
 
 ## Research / validation / docs
 
@@ -144,7 +144,7 @@ Failure/recovery evidence:
 
 Provider/cloud/AX evidence:
 - No deployment or fresh Gemini/other hosted-client acceptance performed. Task-183 Qwen3 4B evidence was consumed as the Project-only baseline described above; it predates these metadata changes and is not a fresh run of workspace/browser/full-catalog model behavior.
-- Deterministic SDK tests observe typed content/structured results and image metadata; they do not prove what a hosted client presents to its model, especially source content. Task 35/167 own fresh hosted presentation; Task 184 owns LM Studio's native OAuth/MCP host acceptance.
+- Deterministic SDK tests observe typed content/structured results and image metadata; they do not prove what a hosted client presents to its model, especially source content. Task 35 owns current supported-host presentation; Task 184 owns reference MCP Inspector OAuth acceptance under its existing hold.
 
 Docs impact:
 - Updated `docs/agent-interface.md` for schema-local semantics, destructive interaction hints and truthful summaries/recovery; updated this completion record and the queue. No architecture, auth, state, provider, configuration or test-tier change.
@@ -155,3 +155,4 @@ Deviations from task:
 Follow-ups intentionally not done:
 - The checkpoint domain still needs independently inspectable public durability evidence for a genuinely unknown save. Current status/log/process/source observations cannot certify a durable source/local-D1 checkpoint pair; no new receipt tool was invented here. Task 156/domain ownership remains the relevant follow-up boundary.
 - Hosted clients that omit structured source content require observed bounded compatibility evidence before any fallback. No such host behavior was assumed or patched.
+

@@ -1,34 +1,19 @@
 # Task 184 — Reference MCP OAuth Host Acceptance
 
-**Status:** Runner implemented; upstream Inspector #2517 is fixed by merged PR #2572, but full hosted acceptance remains suspended until the first tagged supported Inspector release containing that fix.
+**Task contract:** 2
+**Kind:** acceptance
+**Status:** suspended
+**Priority:** P1
+**Depends on:** [178](178-mcp-tool-usability-and-discovery.md)
+**Open questions:** Tagged supported Inspector release containing the required OAuth-store fix must be verified before resumption; preserve the dated evidence below.
 
-**Priority:** P1 acceptance task — after Task 178. This task replaces the former LM Studio-specific host acceptance.
-
-## Task-size gate — must pass before implementation
-
-One outcome: prove VibeEasy's deployed development MCP endpoint interoperates with the **official MCP Inspector CLI as a real OAuth-capable remote MCP host**, from a fresh isolated authorization state through an authenticated tool call.
-
-```text
-- one reference MCP host: @modelcontextprotocol/inspector CLI;
-- deployed development VibeEasy Auth + MCP;
-- one browser sign-in/consent step when required by OAuth;
-- isolated temporary Inspector OAuth storage;
-- post-auth tools/list + tools/call verification;
-- no local LLM dependency;
-- no product auth redesign inside this acceptance task.
-```
-
-This is an explicit host/protocol acceptance task, not deterministic CI and not a second LLM evaluation task.
-
----
-
-# Goal
+## Goal
 
 Prove that a current standards-oriented MCP reference client can discover VibeEasy's protected resource and authorization server, complete a fresh OAuth flow, persist/reuse authorization in an isolated store, and invoke a real authenticated VibeEasy MCP tool without manually copying a bearer token.
 
 ---
 
-# Why this task changed
+### Why this task changed
 
 Task 183 already proves the separate model-usability question:
 
@@ -60,7 +45,7 @@ Task 185 = remove LM Studio from Task-183's long-term local inference runtime.
 
 Do not try to combine those concerns again.
 
-## Superseded implementation cleanup — completed 2026-10-02
+#### Superseded implementation cleanup — completed 2026-10-02
 
 Removed the changes owned exclusively by commit `48af248a6caf51d2c840286af43077040c9c6aaa`:
 the old host runner/helpers/tests and their configuration, fixture, lifecycle and
@@ -71,7 +56,91 @@ references are absent from scripts/tests/docs/configuration.
 
 ---
 
-# Required context
+## Scope
+
+Held task: preserve the recorded human/upstream gate. This format migration does not resume work, authorize publication or turn historical/unrun evidence into a pass.
+
+### Scope
+
+#### Expected to add
+
+Choose the smallest current-repo ownership, for example:
+
+```text
+scripts/mcp-oauth-host-acceptance.ts
+```
+
+with an explicit root command:
+
+```bash
+corepack pnpm test:mcp:oauth-host
+```
+
+A shell wrapper is acceptable only if the repository's TypeScript tooling would add no value; prefer existing Node/tsx conventions for portable process lifecycle/error parsing.
+
+#### Expected to change
+
+```text
+package.json
+docs/testing.md
+docs/local-development.md
+tasks/README.md
+```
+
+#### May change if required
+
+```text
+small test-local JSON schemas/parsers for Inspector CLI output
+small typed helper for canonical development MCP URL
+```
+
+#### Do not change
+
+```text
+Auth/OAuth product implementation
+MCP tool schemas/handlers
+Task-183 local LLM harness
+database schema/migrations
+production configuration
+control-panel UI
+Inspector private/global configuration
+normal pnpm check behavior
+```
+
+If acceptance exposes a real VibeEasy OAuth/MCP compatibility bug, stop, capture safe evidence, and create a separate implementation task. Do not patch Auth inside the acceptance runner.
+
+---
+
+### Stop condition
+
+Stop when the official MCP Inspector proves fresh OAuth-backed VibeEasy MCP interoperability and a real authenticated `projects.list` call from isolated host-managed authorization state.
+
+Do not continue into:
+
+```text
+local LLM inference
+LM Studio compatibility
+Gemini/Claude/ChatGPT acceptance
+Auth implementation refactors
+production deployment
+GUI automation
+general MCP client benchmarking
+```
+
+---
+
+## Starting map and required context
+
+The runner is already implemented. Inspect the dated implementation and upstream-release evidence below; execute only the remaining acceptance after its tagged-release prerequisite is verified. Do not rebuild completed runner work or convert an upstream merge into evidence of a supported release.
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Runner implemented; upstream Inspector #2517 is fixed by merged PR #2572, but full hosted acceptance remains suspended until the first tagged supported Inspector release containing that fix.
+**Priority context:** P1 acceptance task — after Task 178. This task replaces the former LM Studio-specific host acceptance.
+
+### Required context
 
 Read current:
 
@@ -101,7 +170,31 @@ Do not use Task-183's injected-token fixture to satisfy this task; this task mus
 
 ---
 
-# External research gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome: prove VibeEasy's deployed development MCP endpoint interoperates with the **official MCP Inspector CLI as a real OAuth-capable remote MCP host**, from a fresh isolated authorization state through an authenticated tool call.
+
+```text
+- one reference MCP host: @modelcontextprotocol/inspector CLI;
+- deployed development VibeEasy Auth + MCP;
+- one browser sign-in/consent step when required by OAuth;
+- isolated temporary Inspector OAuth storage;
+- post-auth tools/list + tools/call verification;
+- no local LLM dependency;
+- no product auth redesign inside this acceptance task.
+```
+
+This is an explicit host/protocol acceptance task, not deterministic CI and not a second LLM evaluation task.
+
+---
+
+### External research gate
 
 Before coding, re-check the current official MCP Inspector CLI documentation and exact package version.
 
@@ -158,9 +251,9 @@ Pin the exact Inspector package version used by the acceptance command or runner
 
 ---
 
-# Locked decisions / invariants
+### Locked decisions / invariants
 
-## Use MCP Inspector, not LM Studio
+#### Use MCP Inspector, not LM Studio
 
 Task 184 must not install, start or depend on:
 
@@ -174,7 +267,7 @@ llama.cpp
 
 Those are unrelated to OAuth host acceptance.
 
-## No manually injected VibeEasy bearer token
+#### No manually injected VibeEasy bearer token
 
 Do not satisfy this task with:
 
@@ -187,7 +280,7 @@ manually edited Inspector OAuth state
 
 Success must come from Inspector-managed OAuth.
 
-## Isolated credential storage is mandatory
+#### Isolated credential storage is mandatory
 
 Every acceptance run must use a fresh temporary storage root.
 
@@ -209,7 +302,7 @@ Never read, rotate, revoke or delete the developer's normal `~/.mcp-inspector` s
 
 Clean the temporary directory after the run.
 
-## Development only
+#### Development only
 
 Target canonical deployed **development** MCP/Auth endpoints.
 
@@ -219,7 +312,7 @@ Resolve the MCP URL from the current typed environment/configuration seam where 
 
 No deployment occurs automatically in this task.
 
-## Fresh authorization evidence
+#### Fresh authorization evidence
 
 The first authenticated connection must start from the proven-empty isolated store.
 
@@ -241,7 +334,7 @@ Expected proof:
 
 This negative preflight proves the later green result actually used authorization.
 
-## Browser boundary
+#### Browser boundary
 
 Use Inspector's supported interactive OAuth flow.
 
@@ -265,279 +358,20 @@ If the current CLI can cleanly expose a supported authorization handoff that the
 
 ---
 
-# Scope
-
-## Expected to add
-
-Choose the smallest current-repo ownership, for example:
-
-```text
-scripts/mcp-oauth-host-acceptance.ts
-```
-
-with an explicit root command:
-
-```bash
-corepack pnpm test:mcp:oauth-host
-```
-
-A shell wrapper is acceptable only if the repository's TypeScript tooling would add no value; prefer existing Node/tsx conventions for portable process lifecycle/error parsing.
-
-## Expected to change
-
-```text
-package.json
-docs/testing.md
-docs/local-development.md
-tasks/README.md
-```
-
-## May change if required
-
-```text
-small test-local JSON schemas/parsers for Inspector CLI output
-small typed helper for canonical development MCP URL
-```
-
-## Do not change
-
-```text
-Auth/OAuth product implementation
-MCP tool schemas/handlers
-Task-183 local LLM harness
-database schema/migrations
-production configuration
-control-panel UI
-Inspector private/global configuration
-normal pnpm check behavior
-```
-
-If acceptance exposes a real VibeEasy OAuth/MCP compatibility bug, stop, capture safe evidence, and create a separate implementation task. Do not patch Auth inside the acceptance runner.
-
----
-
-# Implementation playbook
-
-## Milestone 1 — pinned Inspector runner + isolated auth preflight
-
-### 1. Resolve/pin Inspector
-
-Use a pinned current package invocation, conceptually:
-
-```bash
-pnpm dlx @modelcontextprotocol/inspector@<tested-version> --cli ...
-```
-
-or an equivalent exact-version invocation.
-
-Do not add the package to production dependencies.
-
-Do not silently install/update unrelated packages.
-
-### 2. Create owned temporary auth state
-
-Create a secure temporary directory owned by the runner.
-
-Set:
-
-```text
-MCP_STORAGE_DIR
-MCP_INSPECTOR_OAUTH_STATE_PATH
-```
-
-to that directory for **every** Inspector child process.
-
-Run:
-
-```text
---server-url <development MCP>
---list-stored-auth
-```
-
-Parse the safe JSON and assert:
-
-```text
-resolved OAuth path == owned temp oauth.json
-stored server set == empty
-```
-
-### 3. Prove auth is required before login
-
-Run a non-interactive command equivalent to:
-
-```bash
-... --cli   --transport http   --server-url "$MCP_URL"   --stored-auth-only   --method tools/list   --format json
-```
-
-Assert the documented auth-required/no-stored-token exit category.
-
-Do not treat a green unauthenticated result as success.
-
-**Gate:** the acceptance begins from a demonstrably empty isolated authorization state and VibeEasy challenges it.
-
----
-
-## Milestone 2 — real browser OAuth + authenticated MCP operations
-
-### 1. Interactive authorization
-
-Run Inspector in its supported interactive OAuth mode against the same server URL and same isolated store.
-
-The runner should print only:
-
-```text
-Opening VibeEasy authorization in your browser.
-Complete sign-in and consent, then return here.
-```
-
-Inspector owns:
-
-```text
-protected-resource discovery
-authorization-server discovery
-client registration/metadata behavior
-PKCE/state
-loopback callback
-code exchange
-token persistence
-```
-
-The VibeEasy account credential stays in the browser. The runner must never request or log the password.
-
-Use a dedicated admitted development acceptance account.
-
-### 2. Verify stored authorization exists without printing it
-
-After the interactive command succeeds:
-
-```text
---list-stored-auth
-```
-
-must show the exact development server URL as stored.
-
-Do not read the OAuth JSON file directly to inspect tokens.
-
-### 3. Non-interactive reuse
-
-Now run:
-
-```text
---stored-auth-only
---method tools/list
---format json
-```
-
-and prove it succeeds without browser interaction.
-
-Validate:
-
-```text
-- tool list is non-empty;
-- expected VibeEasy Project tools exist;
-- current protocol/session completes;
-- output parses through a small bounded schema.
-```
-
-### 4. Real tool call
-
-Run a stored-auth-only call equivalent to:
-
-```text
-tools/call
-tool = projects.list
-args = {}
-format = json
-```
-
-Validate the structured tool result against the current public result schema when the Inspector envelope exposes it cleanly.
-
-At minimum prove:
-
-```text
-- tool invocation succeeded;
-- result is a VibeEasy projects.list result, not model prose;
-- no manually supplied Authorization header was used.
-```
-
-If a dedicated acceptance Project exists for the account, assert its public Project identity/name appears. Do not require destructive fixture creation solely for this read acceptance.
-
-**Gate:** fresh OAuth followed by non-interactive stored-auth `tools/list` and `projects.list` succeeds.
-
----
-
-## Milestone 3 — refresh/reuse evidence + cleanup
-
-If Inspector stored state includes a refresh token and the current CLI's `--use-stored-auth` path documents refresh behavior, exercise it once through the CLI rather than reading secrets.
-
-Acceptable proof:
-
-```text
-interactive OAuth
-→ successful call
-→ later --use-stored-auth / --stored-auth-only call succeeds
-```
-
-Do not manipulate token expiry manually.
-
-Do not require a long wait merely to force refresh.
-
-Record what was actually observed:
-
-```text
-stored access reuse only
-or
-refresh grant observed/supported by Inspector output
-```
-
-Cleanup:
-
-```text
-- terminate only runner-owned child processes;
-- delete only runner-owned temporary storage;
-- never revoke/delete the developer's normal Inspector state;
-- do not revoke the acceptance grant unless current supported CLI semantics make that explicit and safe.
-```
-
----
-
-# Safe evidence / privacy
-
-Safe to report:
-
-```text
-Inspector version
-development MCP host
-method names
-exit codes/error categories
-protocol version
-registered client mechanism category (DCR/CIMD/static if observable)
-tool names
-projects.list public-safe fixture/result summary
-OAuth store path under owned temp directory
-browser step completed
-```
-
-Never report:
-
-```text
-access token
-refresh token
-authorization code
-PKCE verifier
-session cookie
-password
-signed authorization URL/query
-raw oauth.json
-client secret
-DATABASE_URL
-```
-
-Do not include the Inspector temp auth directory as a build artifact.
-
----
-
-# Failure / recovery cases
+## Behavior and acceptance
+
+- [ ] AC1: Task 184 contains no LM Studio/local-model dependency; exact tested MCP Inspector version is pinned for the acceptance command;
+- [ ] AC2: every run uses an isolated temporary Inspector OAuth store; `--list-stored-auth` proves the isolated store is empty before login;
+- [ ] AC3: empty-store `--stored-auth-only tools/list` fails with the documented auth-required/no-token class; Inspector performs fresh VibeEasy OAuth through the browser/loopback flow without manually injected bearer tokens;
+- [ ] AC4: Auth sign-in and consent use the real development Auth pages; actual DCR/CIMD/static-client behavior is recorded accurately;
+- [ ] AC5: post-login stored auth is observed through Inspector's supported listing command without reading raw tokens; non-interactive stored-auth `tools/list` succeeds;
+- [ ] AC6: non-interactive stored-auth `projects.list` succeeds; tool output is validated as structured MCP data rather than prose;
+- [ ] AC7: no VibeEasy access/refresh token, cookie, code, password or signed URL is logged or persisted as a repo artifact; only runner-owned temp state/processes are cleaned;
+- [ ] AC8: a real VibeEasy compatibility defect becomes a separate implementation task rather than an acceptance-script workaround; docs and deterministic repository checks remain green.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure / recovery cases
 
 ```text
 Inspector package unavailable
@@ -575,7 +409,268 @@ Use bounded process timeouts. The interactive OAuth timeout may be materially lo
 
 ---
 
-# Verification
+---
+
+## Implementation plan
+
+### Milestone 1 — pinned Inspector runner + isolated auth preflight
+
+#### 1. Resolve/pin Inspector
+
+Use a pinned current package invocation, conceptually:
+
+```bash
+pnpm dlx @modelcontextprotocol/inspector@<tested-version> --cli ...
+```
+
+or an equivalent exact-version invocation.
+
+Do not add the package to production dependencies.
+
+Do not silently install/update unrelated packages.
+
+#### 2. Create owned temporary auth state
+
+Create a secure temporary directory owned by the runner.
+
+Set:
+
+```text
+MCP_STORAGE_DIR
+MCP_INSPECTOR_OAUTH_STATE_PATH
+```
+
+to that directory for **every** Inspector child process.
+
+Run:
+
+```text
+--server-url <development MCP>
+--list-stored-auth
+```
+
+Parse the safe JSON and assert:
+
+```text
+resolved OAuth path == owned temp oauth.json
+stored server set == empty
+```
+
+#### 3. Prove auth is required before login
+
+Run a non-interactive command equivalent to:
+
+```bash
+... --cli   --transport http   --server-url "$MCP_URL"   --stored-auth-only   --method tools/list   --format json
+```
+
+Assert the documented auth-required/no-stored-token exit category.
+
+Do not treat a green unauthenticated result as success.
+
+**Gate:** the acceptance begins from a demonstrably empty isolated authorization state and VibeEasy challenges it.
+
+---
+
+### Milestone 2 — real browser OAuth + authenticated MCP operations
+
+#### 1. Interactive authorization
+
+Run Inspector in its supported interactive OAuth mode against the same server URL and same isolated store.
+
+The runner should print only:
+
+```text
+Opening VibeEasy authorization in your browser.
+Complete sign-in and consent, then return here.
+```
+
+Inspector owns:
+
+```text
+protected-resource discovery
+authorization-server discovery
+client registration/metadata behavior
+PKCE/state
+loopback callback
+code exchange
+token persistence
+```
+
+The VibeEasy account credential stays in the browser. The runner must never request or log the password.
+
+Use a dedicated admitted development acceptance account.
+
+#### 2. Verify stored authorization exists without printing it
+
+After the interactive command succeeds:
+
+```text
+--list-stored-auth
+```
+
+must show the exact development server URL as stored.
+
+Do not read the OAuth JSON file directly to inspect tokens.
+
+#### 3. Non-interactive reuse
+
+Now run:
+
+```text
+--stored-auth-only
+--method tools/list
+--format json
+```
+
+and prove it succeeds without browser interaction.
+
+Validate:
+
+```text
+- tool list is non-empty;
+- expected VibeEasy Project tools exist;
+- current protocol/session completes;
+- output parses through a small bounded schema.
+```
+
+#### 4. Real tool call
+
+Run a stored-auth-only call equivalent to:
+
+```text
+tools/call
+tool = projects.list
+args = {}
+format = json
+```
+
+Validate the structured tool result against the current public result schema when the Inspector envelope exposes it cleanly.
+
+At minimum prove:
+
+```text
+- tool invocation succeeded;
+- result is a VibeEasy projects.list result, not model prose;
+- no manually supplied Authorization header was used.
+```
+
+If a dedicated acceptance Project exists for the account, assert its public Project identity/name appears. Do not require destructive fixture creation solely for this read acceptance.
+
+**Gate:** fresh OAuth followed by non-interactive stored-auth `tools/list` and `projects.list` succeeds.
+
+---
+
+### Milestone 3 — refresh/reuse evidence + cleanup
+
+If Inspector stored state includes a refresh token and the current CLI's `--use-stored-auth` path documents refresh behavior, exercise it once through the CLI rather than reading secrets.
+
+Acceptable proof:
+
+```text
+interactive OAuth
+→ successful call
+→ later --use-stored-auth / --stored-auth-only call succeeds
+```
+
+Do not manipulate token expiry manually.
+
+Do not require a long wait merely to force refresh.
+
+Record what was actually observed:
+
+```text
+stored access reuse only
+or
+refresh grant observed/supported by Inspector output
+```
+
+Cleanup:
+
+```text
+- terminate only runner-owned child processes;
+- delete only runner-owned temporary storage;
+- never revoke/delete the developer's normal Inspector state;
+- do not revoke the acceptance grant unless current supported CLI semantics make that explicit and safe.
+```
+
+---
+
+## Removal and documentation
+
+### Safe evidence / privacy
+
+Safe to report:
+
+```text
+Inspector version
+development MCP host
+method names
+exit codes/error categories
+protocol version
+registered client mechanism category (DCR/CIMD/static if observable)
+tool names
+projects.list public-safe fixture/result summary
+OAuth store path under owned temp directory
+browser step completed
+```
+
+Never report:
+
+```text
+access token
+refresh token
+authorization code
+PKCE verifier
+session cookie
+password
+signed authorization URL/query
+raw oauth.json
+client secret
+DATABASE_URL
+```
+
+Do not include the Inspector temp auth directory as a build artifact.
+
+---
+
+### Documentation impact
+
+Update `docs/testing.md`:
+
+```text
+Reference MCP OAuth host acceptance
+- official MCP Inspector CLI
+- deployed development endpoint
+- isolated OAuth store
+- browser-assisted first authorization
+- stored-auth-only replay
+- explicit opt-in, not CI
+```
+
+Update `docs/local-development.md`:
+
+```text
+no LM Studio requirement for OAuth testing
+pinned Inspector command
+test:mcp:oauth-host
+dedicated dev account prerequisite
+isolated-store behavior
+browser consent boundary
+common auth-required/DCR/callback failures
+```
+
+Do not make Inspector a prerequisite for ordinary development.
+
+---
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification
 
 Repository checks:
 
@@ -611,76 +706,17 @@ cleanup result
 
 ---
 
-# Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Update `docs/testing.md`:
+## Completion and delivery
 
-```text
-Reference MCP OAuth host acceptance
-- official MCP Inspector CLI
-- deployed development endpoint
-- isolated OAuth store
-- browser-assisted first authorization
-- stored-auth-only replay
-- explicit opt-in, not CI
-```
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`184-reference-mcp-oauth-host-acceptance`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-Update `docs/local-development.md`:
+## Completion record
 
-```text
-no LM Studio requirement for OAuth testing
-pinned Inspector command
-test:mcp:oauth-host
-dedicated dev account prerequisite
-isolated-store behavior
-browser consent boundary
-common auth-required/DCR/callback failures
-```
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Do not make Inspector a prerequisite for ordinary development.
-
----
-
-# Acceptance criteria
-
-- [ ] Task 184 contains no LM Studio/local-model dependency;
-- [ ] exact tested MCP Inspector version is pinned for the acceptance command;
-- [ ] every run uses an isolated temporary Inspector OAuth store;
-- [ ] `--list-stored-auth` proves the isolated store is empty before login;
-- [ ] empty-store `--stored-auth-only tools/list` fails with the documented auth-required/no-token class;
-- [ ] Inspector performs fresh VibeEasy OAuth through the browser/loopback flow without manually injected bearer tokens;
-- [ ] Auth sign-in and consent use the real development Auth pages;
-- [ ] actual DCR/CIMD/static-client behavior is recorded accurately;
-- [ ] post-login stored auth is observed through Inspector's supported listing command without reading raw tokens;
-- [ ] non-interactive stored-auth `tools/list` succeeds;
-- [ ] non-interactive stored-auth `projects.list` succeeds;
-- [ ] tool output is validated as structured MCP data rather than prose;
-- [ ] no VibeEasy access/refresh token, cookie, code, password or signed URL is logged or persisted as a repo artifact;
-- [ ] only runner-owned temp state/processes are cleaned;
-- [ ] a real VibeEasy compatibility defect becomes a separate implementation task rather than an acceptance-script workaround;
-- [ ] docs and deterministic repository checks remain green.
-
----
-
-# Stop condition
-
-Stop when the official MCP Inspector proves fresh OAuth-backed VibeEasy MCP interoperability and a real authenticated `projects.list` call from isolated host-managed authorization state.
-
-Do not continue into:
-
-```text
-local LLM inference
-LM Studio compatibility
-Gemini/Claude/ChatGPT acceptance
-Auth implementation refactors
-production deployment
-GUI automation
-general MCP client benchmarking
-```
-
----
-
-# Completion report
+### Task-specific evidence and stopping boundary
 
 Report exactly:
 

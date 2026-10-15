@@ -66,7 +66,7 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm check
 ```
 
-`pnpm check` runs the deterministic local validation stack. It must not require real GitHub/Cloudflare/SaaS credentials. pnpm owns installation, the lockfile and individual package scripts; Turbo owns repository-wide scheduling for `check`, `test`, `typecheck` and `build`. `turbo.json` caps outer concurrency at two tasks, independent of host CPU count. Package-local Auth/Platform `test` commands launch the same Turbo `test:lanes` aggregate; unit, PostgreSQL, direct Worker and CLI runtime tasks remain visible to the scheduler. Ordinary Node/jsdom package configs compose `vitest.shared.ts` with a two-worker ceiling per invocation, including both dashboard projects; resource-specific runtime/fixture policies stay in their owning configs. See [shared test policy](testing.md#shared-ordinary-vitest-policy) for defaults and allowed overrides. `scripts/repository-tasks.ts` launches Turbo with a local `pnpm` shim that resolves through Corepack, so an unrelated global pnpm cannot override the repository pin. Use `pnpm tasks` for direct filtered Turbo operations; root commands use this same launcher.
+`pnpm check` runs the deterministic local validation stack. It must not require real GitHub/Cloudflare/SaaS credentials. pnpm owns installation, the lockfile and individual package scripts; Turbo owns repository-wide scheduling for `check`, `test`, `typecheck` and `build`. `turbo.json` caps outer concurrency at two tasks, independent of host CPU count. Package-local Auth/Platform `test` commands launch the same Turbo `test:lanes` aggregate; unit, PostgreSQL, direct Worker and CLI runtime tasks remain visible to the scheduler. Ordinary Node/jsdom package configs compose `vitest.shared.ts` with a two-worker ceiling per invocation, including both dashboard projects; resource-specific runtime/fixture policies stay in their owning configs. See [shared test policy](testing.md#prerequisites) for defaults and allowed overrides. `scripts/repository-tasks.ts` launches Turbo with a local `pnpm` shim that resolves through Corepack, so an unrelated global pnpm cannot override the repository pin. Use `pnpm tasks` for direct filtered Turbo operations; root commands use this same launcher.
 
 The two-task default keeps useful overlap on modest developer/CI hosts without admitting every heavyweight workspace at once; it is the developer outer budget; repeated acceptance and resource samples are recorded in Task 206. Override it explicitly when measuring another CI resource class, for example `corepack pnpm check --concurrency=3`. Do not use `--parallel`, which bypasses the cap. Task caching is disabled as the final conservative policy; future enablement requires a separate declared-input/output/environment audit. Strict environment mode forwards only the listed local Docker/Testcontainers and CI/metrics controls, plus Turbo’s built-in system variables; provider credentials are not part of the ordinary graph.
 
@@ -240,7 +240,7 @@ The Auth Worker owns `BETTER_AUTH_SECRET` and human identity/session behavior. L
 
 Run `corepack pnpm --filter @vibeeasy/auth test:worker` for isolated workerd OAuth discovery, CIMD negotiation, DCR, PKCE and KV/token proof. This uses local KV and substituted external metadata bytes, needs no PostgreSQL or public network, and does not prove a hosted ChatGPT connection.
 
-For native OAuth form regressions, run `corepack pnpm test:auth:browser` with Docker and Playwright Chromium installed. It uses an isolated migrated PostgreSQL container and ephemeral localhost Auth listener; no development provider credentials are used. See [testing.md](testing.md#12-browser-tests) for the fixture boundary and cleanup.
+For native OAuth form regressions, run `corepack pnpm test:auth:browser` with Docker and Playwright Chromium installed. It uses an isolated migrated PostgreSQL container and ephemeral localhost Auth listener; no development provider credentials are used. See [testing.md](testing.md#auth-worker) for the fixture boundary and cleanup.
 
 Run `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/vibeeasy-postgres corepack pnpm test:dashboard:local` against `pnpm dev:local` for the built React dashboard → BFF → Platform → Auth → PostgreSQL journey. Dashboard credentials stay on the dashboard origin and sign-out renders login in place. The browser receives only host-only HttpOnly cookies and safe identity; lost mutation responses recover by inspecting identity. Auth browser OAuth regressions remain separate in `test:auth:browser`.
 
@@ -512,49 +512,9 @@ VibeEasy's normal AX harness is deterministic and does **not** require local/pro
 
 Use the current `eval:ax` scripts to exercise the public MCP path with scripted/reference clients and stable fixtures.
 
-Real hosted ChatGPT/Claude/Gemini interoperability is a later deployed acceptance concern, not a dependency of normal local development or `pnpm check`.
+Real hosted ChatGPT/Claude interoperability is a later deployed acceptance concern, not a dependency of normal local development or `pnpm check`.
 
 Auth’s shared React/shadcn presentation uses the original Vega components/theme in `packages/ui`. After editing these components, theme, fonts or brand assets, run `corepack pnpm --filter @vibeeasy/auth ui:build`; `ui:check` is part of Auth typecheck and rejects stale generated assets. No browser React hydration or credential JavaScript is emitted by Auth.
-
-## Gemini CLI: reduce repeated build confirmations
-
-Optional [Gemini CLI user policy](https://geminicli.com/docs/reference/policy-engine/) can allow routine VibeEasy development while keeping Project lifecycle confirmation. VibeEasy never edits client policy automatically. After approving the intended Project work, manually create `~/.gemini/policies/vibeeasy.toml` with the following rules. Replace **every** `your-vibeeasy-server` with the exact configured MCP server name. Use simple discovered tool names (including their dots), not Gemini's qualified model function names. Prefer a server alias without underscores; the current policy documentation records alias parsing limitations.
-
-```toml
-# Unlisted/future tools still require confirmation.
-[[rule]]
-mcpName = "your-vibeeasy-server"
-toolName = "*"
-decision = "ask_user"
-priority = 100
-modes = ["default", "autoEdit"]
-
-# Explicit allowlist; no lifecycle, production, paid-resource or secret tools.
-[[rule]]
-mcpName = "your-vibeeasy-server"
-toolName = [
-  "projects.list", "projects.search", "projects.inspect",
-  "workspace.status", "workspace.read", "workspace.list",
-  "workspace.logs", "workspace.processes",
-  "code.outline", "code.definition", "code.references", "code.diagnostics",
-  "workspace.ensure", "workspace.write", "workspace.edit",
-  "workspace.exec", "workspace.read_image"
-]
-decision = "allow"
-priority = 200
-modes = ["default", "autoEdit"]
-
-[[rule]]
-mcpName = "your-vibeeasy-server"
-toolName = ["projects.rename", "projects.archive", "projects.reopen"]
-decision = "ask_user"
-priority = 300
-modes = ["default", "autoEdit"]
-```
-
-These are static tool rules across authorized Projects, not a persisted per-Project approval state. Higher-priority user rules and administrator policy may override them. Plan mode retains its own policy; noninteractive `ask_user` denies the call. Use the user policy directory: current Gemini documentation reports workspace policy loading disabled. Keep whole-server trust and yolo disabled, and review existing “always allow” rules if lifecycle calls no longer prompt. Restart the CLI and inspect `/mcp` discovery after changes.
-
-Verify with explicit new-build intent: discover/select or use included catalog creation, then proceed through source/edit/exec/local Playwright/image reading. Use `workspace.ensure` with `start_development_process: true` when managed application readiness is needed; source reads prepare cold source and agents receive no preview navigation URL. This guidance is based on current official policy documentation and loader source; actual Gemini prompting must be observed on your client/version. CLI policy does not establish behavior on Gemini web/mobile or another hosted surface.
 
 ## Local LLM MCP acceptance
 
@@ -842,3 +802,4 @@ source reads need no ensure preflight. Working is a workspace summary; humans re
 confirmed releases in Live. Local verification is optional and does not block saving.
 Remote REST/provider acquisition is retired; 434 owns matching native/host evidence
 and 513 records preview removal publication and acceptance.
+

@@ -1,6 +1,6 @@
 # Task 172 — Gemini MCP Browser OAuth Recovery
 
-**Priority:** P0 — ASAP, before unrelated feature work and Gemini launch acceptance.
+**Priority:** P0 — original OAuth recovery priority; retained historical record.
 **Working branch:** `fix-gemini-mcp-auth`.
 **Status:** Development Auth and Platform recovery changes deployed with operator authorization. Browser/Auth/DB/Platform proof passed; the full deterministic gate predates the final SDK compatibility correction, whose focused checks passed. Operator confirms Gemini connects after the compatibility fix. Hosted Project read and approved-scope evidence remain pending. This task is not complete.
 **Next:** [173 — Canonical Auth UI and unified authentication entry](173-shared-dashboard-and-oauth-auth-ui.md). Do not delay the OAuth repair for that migration.
@@ -13,7 +13,9 @@ One recovery outcome; two milestones across the existing Auth pages, registratio
 
 ## Required context
 
-Read root [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [architecture](../docs/architecture.md), [code architecture](../docs/code-architecture.md), [configuration](../docs/configuration.md), [testing](../docs/testing.md), and Task 167's hosted-Gemini acceptance. Preserve completed task records, concurrent pushes and Task 173's scope. Inspect current code before editing; implement only remaining gaps.
+Gemini onboarding and its installation task have been removed by human direction. The pending Gemini-specific evidence below remains historical and is not a current launch prerequisite or a claimed pass. Current supported-host product acceptance belongs to [Task 35](35-closed-beta-product-golden-e2e.md); retain the OAuth security and protocol evidence recorded here.
+
+Read root [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [architecture](../docs/architecture.md), [code architecture](../docs/code-architecture.md), [configuration](../docs/configuration.md), [testing](../docs/testing.md), and Task 35's current supported-host acceptance. Preserve completed task records, concurrent pushes and Task 173's scope. Inspect current code before editing; implement only remaining gaps.
 
 ## Review evidence and why now
 
@@ -113,7 +115,7 @@ Record effective rate-limit behavior: the reviewed development configuration dis
 
 After deterministic proof, use existing deployment procedures only with explicit operator authorization and verify Auth/Platform release/config alignment. Start a fresh Gemini connection rather than replay the old URL.
 
-Reuse Task 167/35's fixture discipline to verify actual consent/callback, authenticated MCP initialization, tool listing and a harmless authorized read. A reversible write/checkpoint requires an owned fixture and appropriate authorization through the existing product acceptance path. Record approved scope, safe failure stage and cleanup, never credentials. A synthetic callback does not establish hosted Gemini interoperability.
+Reuse Task 35's fixture discipline to verify actual consent/callback, authenticated MCP initialization, tool listing and a harmless authorized read. A reversible write/checkpoint requires an owned fixture and appropriate authorization through the existing product acceptance path. Record approved scope, safe failure stage and cleanup, never credentials. A synthetic callback does not establish hosted Gemini interoperability. This original Gemini-specific proof requirement is retained as historical context, subject to the current support decision above.
 
 Missing host access or unavailable deployment credentials must be reported as blocked. Do not mark this task complete while its required external acceptance remains unresolved.
 
@@ -136,7 +138,7 @@ Exercise Chromium and the browser used for the failure where available, includin
 
 ## Documentation impact
 
-Update active Auth architecture, troubleshooting and relevant testing guidance only for verified behavior. Record supported hosted registration profile, browser header policy, failure classification and exact evidence. Leave completed Task 58 history intact. Link Task 173 for canonical authentication entry and Task 167 for hosted installation; do not claim those migrations are already implemented.
+Update active Auth architecture, troubleshooting and relevant testing guidance only for verified behavior. Record supported hosted registration profile, browser header policy, failure classification and exact evidence. Leave completed Task 58 history intact. Link Task 173 for canonical authentication entry and Task 35 for current supported-host acceptance; do not claim those migrations are already implemented.
 
 ## Acceptance
 
@@ -230,3 +232,4 @@ After deployment both `/ready` endpoints returned 200, development, contract ver
 The operator subsequently confirmed Gemini connected successfully ("it worked"), while reporting incorrect application display capitalization. Platform server metadata now supplies the canonical human display title `VibeEasy` alongside the stable machine name `vibeeasy`; the real initialization regression asserts both. This confirmation establishes hosted connection success, but does not yet establish a harmless Project read or approved-scope evidence, so the task remains unchecked.
 
 Display metadata verification: browser/Auth/DB/Platform regression and Platform TypeScript passed. Deployed Platform version `fda3507c-3e1f-4083-9133-3edad26f41d9` supersedes `77e1b67f-6160-449b-98aa-3f28162a7ee3`; Auth and container versions are unchanged. Gemini's existing display may require refreshing or reconnecting to read the new server title; client rendering/caching behavior is not established by local metadata proof.
+

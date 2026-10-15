@@ -417,7 +417,7 @@ Parent [164 — Launch integrations and installation](164-launch-assistant-integ
 
 1. [ ] [165 — ChatGPT installable plugin package](165-chatgpt-installable-plugin-package.md).
 2. [ ] [166 — Claude launch installation](166-claude-launch-installation.md).
-3. [ ] [167 — Gemini launch installation](167-gemini-launch-installation.md).
+3. Former Task 167 — Gemini launch installation: removed by human direction on 2026-10-15; no executable proposal remains.
 4. [ ] [168 — Launch assistant onboarding](168-launch-assistant-onboarding.md), after verified host installation paths exist.
 
 Completed 157–158 remain closed. Publication and observed interoperability are distinct from preparation. [184 — Reference MCP OAuth host acceptance](184-reference-mcp-oauth-host-acceptance.md) retains its existing tagged-release prerequisite; verify current upstream status when resuming, rather than assuming historical Inspector observations are current.
@@ -427,3 +427,4 @@ Completed 157–158 remain closed. Publication and observed interoperability are
 The [unchanged previous queue record](queue-record-before-app-auth-simplification.md) contains the complete original phase summaries, exact tests, waivers, superseded investigations and still-scoped prerequisites. The individual task files remain their authoritative evidence. This index records the App-auth continuation, the human-directed post-302 design work and post-359 first-Project experience, the post-368 remaining-view programme, and the post-Sentry placement of test improvements; unrelated records are neither reset to queued nor newly marked complete.
 
 Do not implement old architecture from a historical record because a paragraph still says “next” or “hard gate.” Current human direction, AGENTS, active docs and the selected task determine the supported design. New independent work belongs in a scoped task and this index; completed evidence stays intact.
+

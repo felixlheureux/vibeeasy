@@ -1,23 +1,40 @@
 # Task 336 — Measured, Bounded Validation Concurrency Policy
 
-**Type:** Bounded measurement and policy decision, with only a small justified configuration change.
-**Status:** Queued — do not raise concurrency before prior fixture/graph/cache changes are resolved.
+**Task contract:** 2
+**Kind:** investigation
+**Status:** planned
 **Priority:** P0
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** Tasks 325–335 resolved with their evidence; reuse [324](324-test-performance-baseline-and-proof-inventory.md).
-**Successor:** [337 — Final acceptance](337-test-performance-and-coverage-preservation-acceptance.md)
+**Depends on:** [335](335-postgres-migration-proof-query-consolidation.md), [324](324-test-performance-baseline-and-proof-inventory.md), [325](325-reuse-immutable-workflow-test-bundles.md), [326](326-single-execution-ax-baseline-results.md), [327](327-static-checker-positive-fixture-isolation.md), [328](328-mcp-instruction-and-discovery-test-consolidation.md), [329](329-workflow-recovery-proof-consolidation.md), [330](330-independently-selectable-project-integration-tests.md), [331](331-focused-test-graph-and-complete-gate.md), [332](332-content-correct-local-validation-cache.md), [333](333-notes-authenticated-fixture-cost-reduction.md), [334](334-bounded-wrangler-d1-fixture-invocations.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome: choose a safe developer scheduling policy from comparable resource/performance evidence. At most three milestones, existing Turbo/Vitest policy owners and documentation only. Do not build a resource scheduler, alter native lifecycle or change several pools simultaneously. A documented decision to retain concurrency one is valid when a higher setting is unsafe or not measurably useful.
-
-## Goal and current evidence
+## Goal
 
 At `e636888`, `turbo.json` sets outer concurrency to one; ordinary Node/jsdom Vitest allows two workers. Some comments/documentation still describe two outer tasks. CI manually selected lanes explicitly override to two, while native is serial. These observations reveal a policy/documentation mismatch, not proof that more parallelism is safe.
 
 Measure after repeated fixture work has been reduced and the graph made explicit. Compare fresh execution to fresh execution; cache hits, smaller selected scopes and removed duplicate scenarios must not be attributed to concurrency.
 
-## Required context / exact owners
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Stop condition / non-goals
+
+Stop at a justified bounded policy or explicit retention. No host-sized parallelism, `--parallel`, isolation disable, generic resource scheduler, time-budget inflation, automatic retries, hosted CI activation or product runtime change.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Type:** Bounded measurement and policy decision, with only a small justified configuration change.
+**Recorded admission:** Queued — do not raise concurrency before prior fixture/graph/cache changes are resolved.
+**Priority context:** P0
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** Tasks 325–335 resolved with their evidence; reuse [324](324-test-performance-baseline-and-proof-inventory.md).
+**Successor:** [337 — Final acceptance](337-test-performance-and-coverage-preservation-acceptance.md)
+
+### Required context / exact owners
 
 Read parent 323, Task 324 measurements, Task 332 fresh/local-cache interface, current timeout/flake rules, and historical Tasks 175/200/202–206 for prior contention and accepted limitations.
 
@@ -46,7 +63,17 @@ tests/app-live-d1.ts
 
 Do not change native/provider/Workerd caps as part of a pure Node scheduling experiment. A global outer cap also admits heavyweight tasks unless the graph explicitly prevents it; measure the actual expanded schedule before changing the default.
 
-## Engineering-quality gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome: choose a safe developer scheduling policy from comparable resource/performance evidence. At most three milestones, existing Turbo/Vitest policy owners and documentation only. Do not build a resource scheduler, alter native lifecycle or change several pools simultaneously. A documented decision to retain concurrency one is valid when a higher setting is unsafe or not measurably useful.
+
+### Engineering-quality gate
 
 **A/B — Authority:** Turbo controls outer admission, Vitest controls per-invocation workers, and runtime/native configs control their own resource policies. Reuse these; do not add ad hoc semaphores or multiple competing env limits.
 
@@ -60,7 +87,7 @@ Do not change native/provider/Workerd caps as part of a pure Node scheduling exp
 
 **G — Proof:** equal task/test inventory + force-fresh execution → fair comparison; resource peak/cleanup/failure evidence → safety; actual schedule trace → no unintended native/port overlap; repeated samples → measured benefit or deliberate retention. No product behavior or public contracts change.
 
-## Locked comparison protocol
+### Locked comparison protocol
 
 Use the same commit/diff, installed dependencies, prepared images, hardware/Docker allocation, power/load conditions, and selected case inventory for each comparison. Record deviations. At least three comparable successful targeted samples per candidate, retaining failures and reporting sample count, median and range. Interleave baseline/candidate runs where practical to reduce warmup bias.
 
@@ -76,7 +103,22 @@ This is a test candidate, not a locked new default. Do not jump to host CPU coun
 
 Record elapsed time, CPU/load, peak RSS or available memory pressure signal, Docker CPU/RAM when relevant, concurrent process/container count, SQL connection pressure, failures/timeouts, task start order and cleanup. Do not claim exact peak memory when the chosen tool only samples periodically; label the measurement method.
 
-## Implementation playbook
+## Behavior and acceptance
+
+- [ ] AC1: baseline/candidate compare the same force-fresh inventory with one scheduling variable changed;
+- [ ] AC2: actual nested resource use, failures and owned cleanup are measured/reported;
+- [ ] AC3: any adopted cap has repeatable benefit without isolation, memory/port or failure-propagation regression;
+- [ ] AC4: native/effectful caps, retries, timeouts and CI triggers remain unchanged;
+- [ ] AC5: unsupported or unsafe candidates are rejected with evidence, not tuned until green;
+- [ ] AC6: policy/docs agree and the complete fresh gate passes under the final supported policy.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure/recovery cases
+
+Timeout under candidate → classify exact clock/phase, compare isolated schedule and inspect leaks/contention before any policy change. OOM/port collision/DDL lock interference → reject candidate or route narrow fixture defect; do not serialize all tests or hide it with retries. Unavailable resource telemetry → report limitation and avoid unsupported safety claims. Unmeasured hosted runner → keep manual policy unverified, no trigger activation. Failed child/cancel → aggregate nonzero and owned cleanup preserved.
+
+## Implementation plan
 
 ### Milestone 1 — Establish comparable post-optimization baseline
 
@@ -96,11 +138,19 @@ Adopt only a configuration whose benefit and safety are supported. Keep the diff
 
 Run final supported command(s) and the complete fresh gate with retry zero. Provide an explicit rollback to the previous cap/command, not a timeout increase. Record cache timing gains separately from scheduling gains.
 
-## Failure/recovery cases
+## Removal and documentation
 
-Timeout under candidate → classify exact clock/phase, compare isolated schedule and inspect leaks/contention before any policy change. OOM/port collision/DDL lock interference → reject candidate or route narrow fixture defect; do not serialize all tests or hide it with retries. Unavailable resource telemetry → report limitation and avoid unsupported safety claims. Unmeasured hosted runner → keep manual policy unverified, no trigger activation. Failed child/cancel → aggregate nonzero and owned cleanup preserved.
+### Documentation impact
 
-## Verification ladder
+Make `turbo.json`, shared-policy comments, testing/developer instructions and manual CI lane explanations agree with implemented truth. Do not rewrite completed historical samples or duplicate policy values in multiple owners. Explicitly label optional measured overrides and which environments were not tested.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder
 
 Use the installed supported interface and exact actual pure selection:
 
@@ -115,40 +165,16 @@ corepack pnpm check --force --summarize
 
 The `typecheck` example is eligible only after inspecting whether its actual package commands start generators/runtime processes; choose a narrower verified package selection when necessary. Document the exact scope. Do not use a smaller filtered run as evidence for a changed global full-gate cap.
 
-## Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Make `turbo.json`, shared-policy comments, testing/developer instructions and manual CI lane explanations agree with implemented truth. Do not rewrite completed historical samples or duplicate policy values in multiple owners. Explicitly label optional measured overrides and which environments were not tested.
+## Completion and delivery
 
-## Acceptance criteria
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`336-measured-validation-concurrency-policy`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-- [ ] baseline/candidate compare the same force-fresh inventory with one scheduling variable changed;
-- [ ] actual nested resource use, failures and owned cleanup are measured/reported;
-- [ ] any adopted cap has repeatable benefit without isolation, memory/port or failure-propagation regression;
-- [ ] native/effectful caps, retries, timeouts and CI triggers remain unchanged;
-- [ ] unsupported or unsafe candidates are rejected with evidence, not tuned until green;
-- [ ] policy/docs agree and the complete fresh gate passes under the final supported policy.
+## Completion record
 
-## Stop condition / non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Stop at a justified bounded policy or explicit retention. No host-sized parallelism, `--parallel`, isolation disable, generic resource scheduler, time-budget inflation, automatic retries, hosted CI activation or product runtime change.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary
 
 Include all comparable samples, median/range, selected graph, process/resource method, old/new-or-retained cap and explicit unverified runner boundaries.

@@ -1,9 +1,42 @@
 # Task 434 — Accept Native Agent Verification and Image Consumption
 
-**Status:** Development native replacement deployed; retained hosted/host acceptance queued after 504 and 324–337. **Priority:** P0. **Parent:** [428](428-container-browser-verification-plan.md). **Next:** 339 then 341–345 under 338.
+**Task contract:** 2
+**Kind:** acceptance
+**Status:** awaiting_acceptance
+**Priority:** P0
+**Depends on:** [337](337-test-performance-and-coverage-preservation-acceptance.md)
+**Open questions:** none
+
+## Goal
+
+Prove the retained native interaction, local authentication and real host image-consumption cases on the identified post-504 candidate, preserving the explicit host deferral and remaining failed/unrun evidence.
+
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+Own only the stated outcome and the named implementation/verification boundaries. Adjacent exports, tests and docs may change only to deliver it. Preserve unrelated work, exact fixture ownership and the exclusions in the decisions below.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Development native replacement deployed; retained hosted/host acceptance queued after 504 and 324–337. **Priority context:** P0. **Parent:** [428](428-container-browser-verification-plan.md). **Next:** 339 then 341–345 under 338.
 **Scope amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) removes hosted human preview through 506–513 after in-flight 452. Its iframe/start/HMR/no-wake-preview obligations are superseded, not passed. Historical execution, failed evidence, cleanup receipts and the named-host human deferral below are preserved verbatim; older next-task pointers do not override [README.md](README.md).
 
-## Task-size and engineering-quality gate
+### Required context and current starting map
+
+Read AGENTS.md, TEMPLATE.md, docs/{testing,debugging,agent-interface,configuration,local-development}.md; 428's retained implementation evidence, 505/513 retirement ledger and 490/504 final runtime/source semantics. Inspect current native cloud journeys, image reader and supported-host evidence. Record exact nonempty selectors and serving Worker/image/template identities before execution.
+
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
 
 One integrated retained-native verdict, two acceptance milestones. No broad feature implementation. Failed proof goes to the smallest scoped task, then focused rerun. Retain existing preflight, synthetic Project ownership, actual provider/native tests and host evidence; do not use mocks as provider/host proof.
 
@@ -12,11 +45,7 @@ One integrated retained-native verdict, two acceptance milestones. No broad feat
 **Trust/config:** synthetic fixtures only, no reported customer incident Project mutation. Keep bounded image/output, secret exclusion, current pins/image/deployment identity and exact cleanup. No timeout tuning or reinstalling another browser.
 **Proof:** meaningful interaction and intentional failure sensitivity, real local auth, protocol image plus actual host consumption. No dashboard preview or external development URL is involved.
 
-## Required context and current starting map
-
-Read AGENTS.md, TEMPLATE.md, docs/{testing,debugging,agent-interface,configuration,local-development}.md; 428's retained implementation evidence, 505/513 retirement ledger and 490/504 final runtime/source semantics. Inspect current native cloud journeys, image reader and supported-host evidence. Record exact nonempty selectors and serving Worker/image/template identities before execution.
-
-## Locked retained acceptance cases
+### Locked retained acceptance cases
 
 1. Native Chromium through actual workspace.exec opens the local app, performs a meaningful interaction and detects an intentional application failure in a synthetic fixture. Screenshot-only/build-only proof is insufficient.
 2. Accounts-enabled local app signup/login/protected data works with real development D1 at the fixed local origin. Include the representative existing non-auth/Basic journey. No external preview-origin prerequisite.
@@ -25,7 +54,24 @@ Read AGENTS.md, TEMPLATE.md, docs/{testing,debugging,agent-interface,configurati
 5. Modern/legacy discovery contains image reading and no browser tool family; stale browser tools cannot execute. No Browser Run binding/dependency or hosted preview path returns. Reuse 513's exact unchanged resource-removal receipts where valid.
 6. Default ensure/source access does not launch an app; explicit local startup and real source repair remain available without dashboard preview. No replay of unknown commands and no restore over uncertain live files.
 
-## Acceptance playbook
+## Behavior and acceptance
+
+- [ ] AC1: Meaningful native app interaction/failure sensitivity and bounded image delivery are proven.
+- [ ] AC2: Local App auth/D1 and representative non-auth verification work without a preview origin.
+- [ ] AC3: Actual named-host consumption is evidenced or retains the specific existing human deferral; other host limits remain explicit.
+- [ ] AC4: Command lifecycle, source safety, image exclusion and Project isolation retain their real proofs.
+- [ ] AC5: No retired browser/hosted-preview interface or provider dependency reappears.
+- [ ] AC6: Matched candidate, required fresh checks, exact cleanup and all failed/unrun cases are accurately recorded.
+
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
+
+### Failure/recovery and verification
+
+Read docs/debugging.md before expensive runs; preserve first failure, owning clock, actual candidate, smallest falsifiable check and cleanup. Do not induce shared outages or mutate customer incident Projects. Unknown exec/checkpoint/provider outcomes are inspect-first.
+
+Verification: focused actual native/protocol/auth tests → affected checks/docs → fresh corepack pnpm check → matching retained hosted journey → actual named-host consumption or its explicit recorded deferral. A same-candidate exact assertion may reuse evidence from 513/490/504; blanket equivalence is forbidden.
+
+## Implementation plan
 
 ### Milestone 1 — Reconcile final candidate and retained cases
 
@@ -35,24 +81,31 @@ Refresh current source after 504/337, actual deployed versions and 513/490/504 l
 
 Run the real local native interaction/auth/failure/image cases and the named-host check only under its current authorization/deferral. Use exact existing selectors and synthetic fixture identities; no full cloud campaign per edit. Reconcile execution/save/Live evidence and remove only owned runtime/browser/profile/artifacts. Hosted credentials/host access absence remains pending or explicitly deferred, never passed.
 
-## Failure/recovery and verification
+## Removal and documentation
 
-Read docs/debugging.md before expensive runs; preserve first failure, owning clock, actual candidate, smallest falsifiable check and cleanup. Do not induce shared outages or mutate customer incident Projects. Unknown exec/checkpoint/provider outcomes are inspect-first.
-
-Verification: focused actual native/protocol/auth tests → affected checks/docs → fresh corepack pnpm check → matching retained hosted journey → actual named-host consumption or its explicit recorded deferral. A same-candidate exact assertion may reuse evidence from 513/490/504; blanket equivalence is forbidden.
-
-## Documentation impact and acceptance criteria
+### Documentation impact and acceptance criteria
 
 Update current native verification/agent guide and this ledger only for implemented behavior. Human-preview documentation belongs to deletion under 512, not restoration here.
 
-- [ ] Meaningful native app interaction/failure sensitivity and bounded image delivery are proven.
-- [ ] Local App auth/D1 and representative non-auth verification work without a preview origin.
-- [ ] Actual named-host consumption is evidenced or retains the specific existing human deferral; other host limits remain explicit.
-- [ ] Command lifecycle, source safety, image exclusion and Project isolation retain their real proofs.
-- [ ] No retired browser/hosted-preview interface or provider dependency reappears.
-- [ ] Matched candidate, required fresh checks, exact cleanup and all failed/unrun cases are accurately recorded.
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
 
-## Stop and completion report
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+Before execution, resolve exact current runner selectors and prerequisites from the starting owners and the required real cases below. Record nonzero discovery, actual candidate, command and result; unavailable required provider/host evidence blocks completion. No synthetic result certifies a real provider boundary.
+
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
+
+## Completion and delivery
+
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`434-container-browser-hosted-acceptance`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
+
+## Completion record
+
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
+
+### Task-specific evidence and stopping boundary
 
 Use TEMPLATE.md completion fields and case ledger. Stop at the retained native verdict; no new preview/staging service, framework, product rewrite or erased historical failure. Follow the queue afterward.
 
@@ -496,4 +549,3 @@ owners. No unresolved owned cleanup; runtime failure causality remains unresolve
 Human handoff: next task will start in a new conversation.442 remains queued;
 only its required context was inspected here, with no442 implementation changes.
 434 changes remain uncommitted for review/resumption.
-

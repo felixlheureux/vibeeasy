@@ -1,8 +1,21 @@
 # Task 338 — Cloud E2E Performance Without Coverage Loss
 
 **Type:** Parent plan, not executable. **Status:** Queued after [434](434-container-browser-hosted-acceptance.md). **Priority:** P0 within its workstream.
-**Order:** 339 → 341 → 342 → 343 → 344 → 345. [preview removal](505-hosted-preview-removal-plan.md) is canceled by [505](505-hosted-preview-removal-plan.md). [README.md](README.md) owns admission. Local 324–337 and cloud acceptance remain separate.
+**Order:** 339 → 341 → 342 → 343 → 344 → 345. Task 340’s preview-only optimization is canceled by [505](505-hosted-preview-removal-plan.md). [README.md](README.md) owns admission. Local 324–337 and cloud acceptance remain separate.
 **Scope update — 2026-10-14:** 506–513 remove hosted preview before this track. Use the actual post-434 suite and 512's assertion-removal/migration ledger; never restore a removed helper to satisfy historical case counts.
+
+
+## Assignment and completion contract
+
+Parent plan / audit index; not an executable implementation task.
+
+Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
+
+Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
+
+Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
 
 ## Outcome and boundaries
 

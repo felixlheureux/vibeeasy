@@ -435,7 +435,7 @@ Tasks 85–87 enforce Task-78 snapshot size/export/import/transfer bounds. Retai
 
 ## Control-panel development-loop gate — execute after Phase H, before production
 
-Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md). Local agent rules: [`../apps/control-panel/AGENTS.md`](../apps/control-panel/AGENTS.md). Test evidence: [`../docs/testing.md#control-panel-tests`](../docs/testing.md#control-panel-tests).
+Frontend architecture: [`../docs/control-panel-frontend.md`](../docs/control-panel-frontend.md). Local agent rules: [`../apps/control-panel/AGENTS.md`](../apps/control-panel/AGENTS.md). Test evidence: [`../docs/testing.md#control-panel`](../docs/testing.md#control-panel).
 
 **Tasks 159, 161, 162, 160, 163 and 100 are completed. Task 158 implementation and focused checks are ready; finish its repository gate with local development ports 8788/5173 free before continuing to Task 157.** Task 163 adds local service log viewing and PostgreSQL command helpers over the existing launcher. Preserve completed task files and their scope/history; do not fold this developer-tooling work into Task 100.
 
@@ -790,11 +790,12 @@ Task 35 remains the separate final closed-beta acceptance specification after it
 
 ## Launch assistant installation gate
 
-Parent: [164 — Launch assistant integrations and installation](164-launch-assistant-integrations-and-installation.md). ChatGPT, Gemini and Claude are all required at launch. Replace avoidable manual developer setup with verified host-native distribution; retain honest host eligibility and consent requirements.
+Historical proposal under [164 — Launch assistant integrations and installation](164-launch-assistant-integrations-and-installation.md): ChatGPT, Gemini and Claude were all required at launch. This support matrix is superseded: current launch onboarding targets ChatGPT and Claude, and the Gemini installation task has been removed. Replace avoidable manual developer setup with verified host-native distribution; retain honest host eligibility and consent requirements.
 
 1. [ ] [165 — ChatGPT installable plugin package](165-chatgpt-installable-plugin-package.md).
 2. [ ] [166 — Claude launch installation](166-claude-launch-installation.md).
-3. [ ] [167 — Gemini launch installation](167-gemini-launch-installation.md).
+3. Former Task 167 — Gemini launch installation: removed by human direction on 2026-10-15; no executable proposal remains.
 4. [ ] [168 — Launch assistant onboarding](168-launch-assistant-onboarding.md), after verified host installation paths exist.
 
 Completed Tasks 157–158 remain closed. Preparation/submission is not publication or observed interoperability. Task 164 stays pending until all three production installation/development journeys pass; reuse Task 35 for broader acceptance. This launch requirement does not interrupt unrelated in-flight development work.
+

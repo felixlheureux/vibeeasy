@@ -1,22 +1,45 @@
 # Task 331 — Focused Test Graph With a Complete Validation Gate
 
-**Status:** Queued
+**Task contract:** 2
+**Kind:** implementation
+**Status:** planned
 **Priority:** P0
-**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
-**Depends on:** [324](324-test-performance-baseline-and-proof-inventory.md), [327](327-static-checker-positive-fixture-isolation.md), [328](328-mcp-instruction-and-discovery-test-consolidation.md), [330](330-independently-selectable-project-integration-tests.md)
-**Successor:** [332 — Content-correct local cache](332-content-correct-local-validation-cache.md)
+**Depends on:** [330](330-independently-selectable-project-integration-tests.md), [324](324-test-performance-baseline-and-proof-inventory.md), [327](327-static-checker-positive-fixture-isolation.md), [328](328-mcp-instruction-and-discovery-test-consolidation.md)
+**Open questions:** none
 
-## Task-size gate
-
-One outcome: leaf commands select only intended validation and necessary prerequisites, while the repository gate retains the complete discovered proof inventory. This is an orchestration-graph change, not a new runner or changed-file prediction engine. At most three milestones across existing package scripts, Turbo graph and graph tests. If implementation starts redesigning all packages or automatic dependency analysis, split that work before proceeding.
-
-## Goal and source evidence
+## Goal
 
 At `e636888`, the Turbo definitions for `test:unit`, `test:integration`, `test:worker`, and `test:worker:cli` depend on `^test:lanes`. A focused package/lane selection can therefore pull dependency-package aggregate tests. The full gate legitimately includes a real Vite/D1 restart journey, which should remain in the full gate without becoming an unrelated pure-helper iteration prerequisite.
 
 Turbo coalesces identical nodes inside one run. Do not report the same dependency as executed once per incoming edge. Inspect actual expanded graph and shell-invoked nested commands; repeated execution across separate commands/jobs is a different issue.
 
-## Required context and exact starting map
+## Scope
+
+Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+
+### Scope / choices
+
+Expected changes: narrow Turbo dependency edges, only necessary root/package command definitions, graph tests and developer documentation. Keep full-gate tests/includes and product code unchanged. Do not introduce a new `check:fast` command unless it provides a genuinely clearer scope than existing `pnpm tasks ... --filter` and direct Vitest commands; prefer documented existing interfaces.
+
+If a partial command is added, its name/help/output must say what it omits. No optimistic inference that all unrelated tests passed. Import-graph-only selection is insufficient for `fs`, subprocesses, retained JSON artifacts, migrations, configuration and generated source.
+
+### Stop condition / non-goals
+
+Stop at truthful focused selection and full-gate preservation. No custom affected-test engine, automatic cache enablement, new framework, blanket `--only`/`--parallel`, smaller renamed full gate, native scheduling change or CI activation.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](README.md), [authoring rules](../docs/task-authoring.md) and current owners below. Record branch/base/remote, predecessor evidence and unrelated edits; preserve newer correct behavior.
+
+### Admission and predecessor evidence
+
+**Recorded admission:** Queued
+**Priority context:** P0
+**Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
+**Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md), [327](327-static-checker-positive-fixture-isolation.md), [328](328-mcp-instruction-and-discovery-test-consolidation.md), [330](330-independently-selectable-project-integration-tests.md)
+**Successor:** [332 — Content-correct local cache](332-content-correct-local-validation-cache.md)
+
+### Required context and exact starting map
 
 Read parent 323, current `docs/testing.md`, `docs/local-development.md`, `docs/configuration.md`, and the historical scheduling decisions in Tasks 202–206 without reopening them.
 
@@ -46,7 +69,17 @@ root test:packages:run shell -> direct root test:root script
 
 Re-read actual commands and dependencies. A task label is not proof of the operations a nested shell executes.
 
-## Engineering-quality gate
+## Decisions and invariants
+
+**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
+
+Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
+
+### Bounded assignment
+
+One outcome: leaf commands select only intended validation and necessary prerequisites, while the repository gate retains the complete discovered proof inventory. This is an orchestration-graph change, not a new runner or changed-file prediction engine. At most three milestones across existing package scripts, Turbo graph and graph tests. If implementation starts redesigning all packages or automatic dependency analysis, split that work before proceeding.
+
+### Engineering-quality gate
 
 **A/B — Authority and reuse:** pnpm owns package commands, Turbo owns repository scheduling, Vitest owns file/project selection, and existing fixture preflight owns dependencies. Keep `scripts/repository-tasks.ts` as the narrow Turbo launcher; no second scheduler, shell-string evaluator or generic affected-test service.
 
@@ -60,7 +93,7 @@ Re-read actual commands and dependencies. A task label is not proof of the opera
 
 **G — Rule → owner → proof:** focused selection → expanded graph/actual launched commands; full coverage → Task 324 inventory reconciliation; valid prerequisites → clean-output invocation; failures → nonzero propagation/cancel cleanup. No product schema, UI or public REST/MCP change.
 
-## Locked execution contract
+### Locked execution contract
 
 1. Direct selected-file commands remain usable. A focused Platform unit test must not launch PostgreSQL, Wrangler, App tests or dependency integration merely because its package imports source-only shared contracts/config.
 2. A focused Platform integration lane retains its actual PostgreSQL fixture and relevant runtime substitutions, but does not automatically execute unrelated dependency-package suites. Do not mock PostgreSQL to make it cheap.
@@ -70,13 +103,23 @@ Re-read actual commands and dependencies. A task label is not proof of the opera
 6. Fresh full execution is always available and unambiguous. Caching remains disabled here; design commands so Task 332 can add a verified fresh path without nested inner commands ignoring force flags.
 7. CI stays `workflow_dispatch` only. Updating a manual lane command to accurately select its existing intended owner is allowed when needed, but changing triggers, runner classes, permissions or enabling hosted automation is not.
 
-## Scope / choices
+## Behavior and acceptance
 
-Expected changes: narrow Turbo dependency edges, only necessary root/package command definitions, graph tests and developer documentation. Keep full-gate tests/includes and product code unchanged. Do not introduce a new `check:fast` command unless it provides a genuinely clearer scope than existing `pnpm tasks ... --filter` and direct Vitest commands; prefer documented existing interfaces.
+- [ ] AC1: leaves no longer run unrelated dependency test aggregates, with actual expanded-graph evidence;
+- [ ] AC2: every baseline proof owner remains reachable from its complete/explicit gate;
+- [ ] AC3: genuine generated/build/fixture prerequisites and failure propagation remain;
+- [ ] AC4: partial commands are explicitly scoped and zero-selection cannot silently pass;
+- [ ] AC5: full `check` still runs App/retained-starter/Worker/CLI/static/build and Vite/D1 restart proof;
+- [ ] AC6: launcher signals/environment, fixed-port safety and CI trigger policy are preserved;
+- [ ] AC7: graph tests, representative clean leaf runs and complete fresh gate pass.
 
-If a partial command is added, its name/help/output must say what it omits. No optimistic inference that all unrelated tests passed. Import-graph-only selection is insufficient for `fs`, subprocesses, retained JSON artifacts, migrations, configuration and generated source.
+Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
-## Implementation playbook
+### Failure/recovery cases
+
+Incorrect filename/filter selects zero tests → nonzero or explicit actionable empty-selection failure, never successful validation. Missing generated input → required prerequisite runs/fails rather than stale output being consumed. Dependency failure → full gate nonzero. Child cancellation → owned process/fixture cleanup. `--` arguments → reach intended CLI only, not accidentally interpreted as package filters. Fixed-port restart proof → serial/isolated ownership retained. Foreign provider env → not inherited into ordinary execution.
+
+## Implementation plan
 
 ### Milestone 1 — Expanded before/after graph design
 
@@ -108,11 +151,19 @@ Document explicit command/scope/prerequisite/omitted-proof rows in current testi
 
 Do not change the repository's full completion requirement merely because a focused loop is now documented. Run `check` once on the final child diff after focused checks pass; do not run redundant full aggregates after every small edit.
 
-## Failure/recovery cases
+## Removal and documentation
 
-Incorrect filename/filter selects zero tests → nonzero or explicit actionable empty-selection failure, never successful validation. Missing generated input → required prerequisite runs/fails rather than stale output being consumed. Dependency failure → full gate nonzero. Child cancellation → owned process/fixture cleanup. `--` arguments → reach intended CLI only, not accidentally interpreted as package filters. Fixed-port restart proof → serial/isolated ownership retained. Foreign provider env → not inherited into ordinary execution.
+### Documentation impact
 
-## Verification ladder
+Update `docs/testing.md` / `docs/local-development.md` only for implemented selection semantics. Keep comments about caching/concurrency truthful, without pre-implementing Tasks 332/336. Record the exact root inventory and moved aggregate edges here. Preserve historical completion records and manual-only CI state.
+
+Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
+
+## Verification
+
+Run the focused commands below, affected type/architecture/docs checks, then fresh root `corepack pnpm check` for executable code changes. Confirm nonzero discovery. Required failed/unrun gates block completion; preserve only the explicitly preassigned external-acceptance handoff.
+
+### Verification ladder
 
 Verify current command support first:
 
@@ -130,41 +181,16 @@ corepack pnpm check --summarize
 
 Record actual selected nodes/files and launched subprocesses. Run expensive commands sequentially where resource/port ownership overlaps. Native/provider command availability and graph membership remain verified, but no hosted deployment is authorized. Run actual native proof only where a changed command affects its execution semantics, with its existing prerequisites and exact owned cleanup.
 
-## Documentation impact
+Follow [debugging.md](../docs/debugging.md): preserve first failure/revision, investigate with the cheapest meaningful check, remove owned probes and rerun affected proof. No unexplained timeout increases, weakened assertions or expensive repeats without new evidence.
 
-Update `docs/testing.md` / `docs/local-development.md` only for implemented selection semantics. Keep comments about caching/concurrency truthful, without pre-implementing Tasks 332/336. Record the exact root inventory and moved aggregate edges here. Preserve historical completion records and manual-only CI state.
+## Completion and delivery
 
-## Acceptance criteria
+Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh the established remote, preserve concurrent work and revalidate affected changes. Commit only task-owned work with exact subject **`331-focused-test-graph-and-complete-gate`**, then push and verify the remote contains that commit. Report SHA/target/result. No force-push or inferred deploy/merge authority. Follow the [delivery procedure](../docs/task-authoring.md#completion-and-git-delivery); stop at the assigned task.
 
-- [ ] leaves no longer run unrelated dependency test aggregates, with actual expanded-graph evidence;
-- [ ] every baseline proof owner remains reachable from its complete/explicit gate;
-- [ ] genuine generated/build/fixture prerequisites and failure propagation remain;
-- [ ] partial commands are explicitly scoped and zero-selection cannot silently pass;
-- [ ] full `check` still runs App/retained-starter/Worker/CLI/static/build and Vite/D1 restart proof;
-- [ ] launcher signals/environment, fixed-port safety and CI trigger policy are preserved;
-- [ ] graph tests, representative clean leaf runs and complete fresh gate pass.
+## Completion record
 
-## Stop condition / non-goals
+Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
-Stop at truthful focused selection and full-gate preservation. No custom affected-test engine, automatic cache enablement, new framework, blanket `--only`/`--parallel`, smaller renamed full gate, native scheduling change or CI activation.
-
-## Completion report
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
+### Task-specific evidence and stopping boundary
 
 Include old/new expanded graph, moved edges, actual leaf startup counts and full inventory reconciliation under Tests.
