@@ -70,6 +70,16 @@ Paths below are repository-relative starting points; inspect newer contents befo
 
 ## Whole-flow closure inventory
 
+470's 2026-10-15 admitted local audit confirmed two remaining loss points against
+`74e94991`: [527](527-retirement-reconciliation-cause-preservation.md) owns the
+caller retirement failure masked by failed receipt inspection;
+[528](528-auth-session-origin-diagnostics.md) owns Better Auth session database
+origin loss through both direct and HTTP entries. The latter was reproduced with
+real PostgreSQL and the actual SDK-envelope owner, with zero private events.
+470 remains blocked on these corrections and its full fresh/hosted proof; prior
+child and 448 acceptance evidence is unchanged. The human lifted the stop before
+470, while 513 remains suspended. See [470's execution record](470-remaining-error-visibility-acceptance.md#execution-record--2026-10-15-failed-local-closure-gate).
+
 Every row must have a current owner, first failing boundary, public outcome, protected capture destination, correlation path and proof reference at final acceptance. A row marked retained means no new defect was established in that portion, not that it is exempt from the final inventory. Enumerate actual registrations/routes/methods in the final candidate so newly added operations cannot disappear behind these families.
 
 | Flow family to trace through actual entry points                                                                          | Retained authoritative owners / follow-up                                                                                                                                                  |

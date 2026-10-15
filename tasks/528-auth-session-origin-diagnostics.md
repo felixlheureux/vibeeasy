@@ -1,0 +1,72 @@
+# Task 528 — Retain Auth Session Database Failure Origins
+
+**Task contract:** 2
+**Kind:** implementation
+**Status:** planned
+**Priority:** P0
+**Depends on:** [527](527-retirement-reconciliation-cause-preservation.md)
+**Open questions:** none
+
+## Goal
+
+Make an infrastructure failure during Better Auth session lookup privately diagnosable before the pinned library discards its original error. Both HTTP and direct page/API calls must retain the useful database cause. [470](470-remaining-error-visibility-acceptance.md) confirmed the gap with real PostgreSQL; completed 460/461/469 did not cover this upstream session catch.
+
+## Scope
+
+Auth-owned composition/adapter boundary in `apps/auth/src/auth.ts`, the existing `failure-capture.ts`/request capture owner if needed, and `apps/auth/tests/admission-lifecycle.integration.test.ts`. Add a small Auth-owned boundary module only if necessary. Update the Auth section of `docs/beta-defect-runbook.md` and relevant implemented architecture guidance. No auth replacement, trust bypass, provider patch/upgrade, raw logger, generic database framework or new observability sink. 470 owns development rollout and matched hosted evidence; production is excluded.
+
+## Starting map and required context
+
+Read [AGENTS.md](../AGENTS.md), [docs index](../docs/README.md), [debugging](../docs/debugging.md), [testing](../docs/testing.md), [external research](../docs/external-dependency-research.md), [code architecture](../docs/code-architecture.md), [461](461-request-database-cleanup-cause-preservation.md), [469](469-oauth-provider-failure-diagnostics.md) and 470's failed audit. Trace `createAuth` → pinned Drizzle adapter/session read → Better Auth `get-session` internal catch → direct API or router → request-owned capture. Inspect real page consumers in `apps/auth/src/pages.ts` and request aggregation in `apps/auth/src/index.ts`.
+
+Pinned Better Auth/Drizzle adapter1.7.7 is authoritative implementation evidence: `dist/api/routes/session.mjs` catches non-API errors, invokes its disabled logger, then throws `FAILED_TO_GET_SESSION` without the original cause. Direct calls also bypass router `onAPIError`. Check current official adapter/error documentation and installed types before selecting the smallest supported upstream interception; do not enable arbitrary framework logging.
+
+## Decisions and invariants
+
+Capture the original infrastructure exception at an Auth-owned supported boundary before library reduction, through the existing bounded targeted-redacted request owner. Preserve public session denial/unavailability behavior and original exception propagation; diagnostics never authorize anonymous fallback, mutation replay or revocation claims. Do not log SQL, bind parameters, cookies, passwords, tokens or user records. Expected absent/expired/invalid sessions stay quiet. A failure must not become duplicate defects across adapter/framework/page/cleanup paths, and capture failure must not change auth behavior. Mechanism and small module placement are delegated within those constraints.
+
+## Behavior and acceptance
+
+- [ ] AC1: Real signed session plus actual database infrastructure rejection retains its original useful cause and source frame in the private SDK envelope through direct `auth.api.getSession` and HTTP `auth.handler`.
+- [ ] AC2: Page session consumers share that diagnostic path; HTTP/direct/page response and auth semantics remain fail-closed, with no fabricated successful session or rollback claim.
+- [ ] AC3: Absent/invalid/expired sessions and ordinary invalid credentials remain quiet; database exceptions remain observable without duplicate defects for one occurrence.
+- [ ] AC4: SQL/parameter/session/credential canaries are absent beside positive retained-cause assertions, including combined action/cleanup failure and capture-sink failure.
+
+| Scenario | Proof owner |
+| --- | --- |
+| Ordinary admitted signup, valid cookie, separately closed real PostgreSQL client, direct and HTTP session reads | Existing Auth integration suite plus actual SDK envelope |
+| Sign-in/authorize page session failure and expected denials | Existing OAuth page/admission integration suites |
+| Sink failure and action-plus-close failure | Existing request capture/lifecycle proof; extend narrowly where semantics change |
+
+## Implementation plan
+
+### Milestone 1 — Preserve session origin before library normalization
+
+Restore the minimal failing case from 470 in the existing integration owner. Select and implement the supported Auth-owned interception, preserving the original thrown error and request capture/aggregation behavior. Prove direct/HTTP cause fidelity, quiet expected results and capture failure isolation before migrating any other consumer.
+
+### Milestone 2 — Verify page and cleanup handoff
+
+Exercise the actual existing page request scope and dual-failure capture path, add only missing assertions, and reconcile runbook wording with demonstrated behavior. Review source diff and cleanup before the required final gate.
+
+## Removal and documentation
+
+Replace the session origin-loss behavior without a parallel auth mechanism or raw logging fallback. Keep all existing admission/OAuth/session/cleanup assertions. Update the Auth runbook to name the implemented phase and bounded origin, explicitly leaving hosted retrieval to 470.
+
+## Verification
+
+| Gate | Command / owner |
+| --- | --- |
+| Focused | `corepack pnpm --filter @vibeeasy/auth exec vitest run --config vitest.integration.config.ts tests/admission-lifecycle.integration.test.ts tests/oauth-pages.integration.test.ts` with Docker/real PostgreSQL |
+| Affected | `corepack pnpm --filter @vibeeasy/auth test:unit`, `corepack pnpm check:architecture`, `corepack pnpm docs:check` |
+| Final deterministic | Fresh `corepack pnpm check` on the clean candidate |
+| Hosted | 470-E: match actual source/caller events and source frame for session-read infrastructure failure after final development rollout |
+
+No mocked PostgreSQL/Drizzle, skipped/zero-selected proof, timeout changes or provider mutation is needed for the local reproducer.
+
+## Completion and delivery
+
+Follow [task delivery](../docs/task-authoring.md#completion-and-git-delivery). Commit as `528-auth-session-origin-diagnostics` to the established target, push and verify remote inclusion. Then resume 470; no acceptance verdict is implied by this child.
+
+## Completion record
+
+Planned from 470's 2026-10-15 audit at `74e94991723dfe57070553e43a2d30e344aa5d2c`, Node24.19.0/pnpm12.5.1, Better Auth1.7.7 and real PostgreSQL18-alpine Testcontainers. Ordinary admitted signup returned200. A separately created real client completed `SELECT 1`, then closed. Using the real session cookie and `disableCookieCache: true`, direct `getSession` threw `Failed to get session`; HTTP returned500. The existing `authEvidence` helper observed zero SDK events for either entry and no `Client was closed and is not queryable` cause. The temporary positive-retention assertion failed (1 selected,21 excluded,8.56s), then the probe was removed. Fixture afterAll and Testcontainers teardown completed. Implementation and required task gates remain pending.

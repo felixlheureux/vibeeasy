@@ -1,6 +1,6 @@
 # Task 470 — Accept Complete Error Visibility Across the Remaining Flows
 
-**Status:** Planned. **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469. **Next:** [515](515-remove-project-archival-interfaces.md), beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). Preserve the current human stop before this cloud task.
+**Status:** Blocked — local audit reproduced origin loss; 527/528 required before final acceptance (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469. **Next:** [515](515-remove-project-archival-interfaces.md), beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
 **Type:** Integrated audit/acceptance; no broad implementation authorized here.
 
 ## Why this is separate from 448
@@ -152,4 +152,90 @@ frame, release/image identity and unchanged source/lease state. Local console
 acceptance is not hosted ingestion. Use an owned synthetic fixture and existing
 operator procedures; no customer replay, preview recreation, artificial OOM/CPU
 outage or relaxation of recovery fences. 513 remains suspended independently.
+
+## Execution record — 2026-10-15: failed local closure gate
+
+**Verdict: blocked, not accepted.** The human explicitly authorized proceeding,
+including development deployment and hosted verification. This supersedes the
+former stop before 470, without resuming suspended 513 or waiving any proof.
+The first milestone found two reproducible upstream loss points. Per this task's
+failure-routing rule, [527](527-retirement-reconciliation-cause-preservation.md)
+and [528](528-auth-session-origin-diagnostics.md) own the separate corrections;
+resume this acceptance after both. No broad implementation was folded into 470.
+
+Starting candidate: `74e94991723dfe57070553e43a2d30e344aa5d2c`, `main`,
+`origin/main` matched after fetch. Initial uncommitted queue formatting was
+subsequently committed by concurrent work before this audit's changes; no such
+work was discarded. The queue's earlier duplicated conflict sections were also reconciled before
+this audit's edits; that concurrent cleanup is preserved.
+Node24.19.0, Corepack pnpm12.5.1, Docker29.8.1 and pinned Better Auth/Drizzle
+adapter1.7.7 were inspected. Docker access required the ordinary sandbox
+escalation; the daemon was available. No timeout or security policy changed.
+
+### First-failure evidence
+
+| Case / entry / first loss | Experiment and actual observation | Disposition |
+| --- | --- | --- |
+| 470-A/B, `CloudflareWorkspaceComputeControl.retire`, post-`perform` receipt inspection | Actual class imported with Node/tsx; narrow owned stub returned null on first inspection, threw `470 native retirement response lost` on perform, then threw `470 retirement receipt inspection unavailable` on inspection. Returned error was exactly the latter, with neither cause nor aggregate retaining the former. Two inspections, one perform; no provider/compute operation. | Confirmed loss; 527 owns primary-plus-inspection preservation without replay or destruction. |
+| 470-E, `createAuth` → actual Better Auth direct `getSession` and HTTP `/api/auth/get-session`, library catch before `onAPIError` | Temporary case in existing admission integration owner used ordinary real admitted signup (200), real session cookie, a separately connected then closed PostgreSQL client and disabled cookie cache. Direct call threw `Failed to get session`; HTTP returned500. Existing SDK-envelope fixture observed directCount0, httpCount0, originRetained=false, versus required1/1/true. Command: `corepack pnpm --filter @vibeeasy/auth exec vitest run --config vitest.integration.config.ts tests/admission-lifecycle.integration.test.ts -t '470 audit'`; 1 failed,21 excluded,8.56s. The temporary case was then removed. | Confirmed loss, not expected quiet denial; 528 owns supported Auth origin capture. No secret values or SQL failure payload retained here. |
+| Hosted readiness preflight | `corepack pnpm cloud:preflight` passed using the existing Doppler test wrapper. Auth and Platform both reported release `a4d5157c4c9ac4b85dcf06ea865e970e531ea4ee`, contract1. | Readiness evidence only. This serving release is not the audit candidate and does not prove any 470-A–J ingestion row. |
+
+Hypotheses were specific: an awaited inspection in the outer catch can replace
+the primary rejection; the pinned session catch can discard the DB exception
+before the request capture owner sees it. Both were confirmed at their actual
+boundaries. Neither needs a deployment or another broad suite to distinguish its
+cause. The local Auth fixture used PostgreSQL18-alpine Testcontainers, not a fake
+database. Synthetic account/admission/Workspace cleanup and container teardown ran
+through the existing afterAll/global setup owners.
+
+### Inventory and remaining acceptance
+
+Inspected composition includes `http/api.ts` (health/readiness, MCP/discovery,
+session facade, control-panel identity/account/create/download, Projects,
+deployments and IDE routers), `mcp/server.ts` (Projects, deployments and IDE
+registrations through shared runner/services), Auth index/pages/auth composition,
+and native caller reconciliation. These are a partial traversal, not exhaustive
+closure of 449's operation/catch inventory. All original acceptance checkboxes
+remain unchecked; 450–469 child results and completed 448 evidence stay unchanged.
+
+The existing 466 Firefox handoff remains applicable to
+`tests/cloud/checkpoint-download-browser.ts`: its macOS path still starts pinned
+`firefox.launchServer`, while 466 proved default `run-server` for host-loopback
+forwarding. Reconcile the actual selected hosted fixture's networking needs with
+that supported mode before using it; no hosted browser experiment was run here
+and this source review alone is not a new observed cloud failure.
+
+470-A/B and E are blocked on their named corrections. C/D/F/G/H/I/J and the
+remaining portions of A/B/E are pending, not passed. No fault rollout, source-map
+publication, hosted injection or new cloud fixture resource was started. The
+required final fresh `corepack pnpm check` and deployed matching retrieval matrix
+remain pending until a credible corrected candidate exists. No full gate is
+waived; docs/static checks of this audit record cannot certify product acceptance.
+
+Research: inspected installed Better Auth1.7.7 `dist/api/routes/session.mjs`
+catch and the Auth factory's disabled logger/onAPIError wiring. Current official
+[Better Auth database documentation](https://better-auth.com/docs/concepts/database)
+and [Playwright Docker documentation](https://playwright.dev/docs/docker) were
+consulted. The missing session cause is pinned implementation plus observed local
+behavior, not a claimed documented guarantee; no provider/API upgrade follows.
+
+Docs impact: queue admission/failed verdict, two narrowly numbered correction
+tasks and parent449's loss-point ownership. No operator delivery guarantee was
+added. Named-host deferrals and 513's suspension remain unchanged.
+
+Debug residues: temporary Auth probe removed with an empty source diff; inline
+retirement probe created no files/resources. No hosted fixtures or background
+operations were admitted. Clean-owner regression and audit-document check results
+are recorded below before delivery.
+
+Clean verification: unchanged Auth admission integration owner passed21/21
+(13.39s), unchanged Platform `src/sandbox/runtime.test.ts` passed19/19 (2.16s).
+`corepack pnpm docs:check` passed (15 active docs,481 task docs),
+`corepack pnpm check:architecture` passed (316 source files), and
+`git diff --check` passed. These establish clean probe removal and valid audit
+records; they do not repair or pass the two reproduced failure cases. Delivery
+publishes this blocked audit and correction specifications, not a completed470
+or a deployment. Safe continuation: execute527, then528, then resume470's complete
+inventory, clean-candidate gate and hosted matrix. No owned running resource or
+unresolved cleanup remains from this audit.
 
