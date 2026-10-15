@@ -430,3 +430,29 @@ SDK enqueue or a main-bundle debug ID alone does not prove Worker symbolication.
 Stream/network interruption, checksum/limit/unsafe/unsupported rejection and
 cancellation are not automatically platform defects. A late old-account failure
 must not report or save; no download bytes/names or Blob URL enter telemetry/cache.
+
+
+## Production Dispatch failures
+
+Look in existing protected Workers Logs for `event=production_route_unavailable`,
+`service=dispatch` and the `Request-Id`/`Error-Id` returned on the safe502. These IDs
+belong to Dispatch, not an application or control-plane operation. The error ID is
+returned only after console accepts its record; console emission is not searchable
+ingestion. Task470 verifies serving revision/settings and actual retrieval.
+
+Phases are hostname, route.read, route.validate, candidate.lookup and candidate.fetch.
+Only parsed canonical Project/deployment IDs join that context. Bounded selected
+pre-execution provider cause graph/types/messages/codes/status/request identity/
+source frames survive with redaction and incomplete/omitted evidence. Route
+validation never includes stored JSON or decoder excerpts. Candidate fetch may fail
+in provider runtime or customer execution; its record says that origin requires
+inspection and deliberately omits customer exception text/fields/source. Do not
+infer application fault from that phase alone. CPU/OOM/native request termination
+may bypass JavaScript catch and needs provider outcome evidence; this logger does
+not promise to catch it.
+
+Missing routes/invalid hosts stay quiet404. Customer HTTP4xx/5xx and streaming
+responses pass through without a fabricated platform event. Dispatch still makes
+one KV text get/current30s TTL, invokes the exact candidate once, and never depends
+on Platform/Auth/PostgreSQL/Sandbox/Sentry for serving or reporting. There is no
+retry, latest fallback, route mutation or additional route cache.

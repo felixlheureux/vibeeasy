@@ -762,3 +762,15 @@ verification and development publication recorded in Task 513.
 Each request trusts only its selected origin for callbacks and CSRF. Production
 builds/publication do not receive this capability and retain HTTPS-only single-origin
 auth. These are security constants, not RuntimeConfig or EnvironmentConfig knobs.
+
+
+## Dispatch custom failure logs
+
+Dispatch's existing wrangler.jsonc owns `observability.enabled=true` and
+`logs.enabled=true`, `invocation_logs=false`, `head_sampling_rate=1`; its existing
+local/deploy generator retains that block. This matches the BFF custom-log policy,
+without invocation request URLs, a new service/Sentry project or control-plane
+logging call. Source-only config generation verifies the settings; they require
+normal authorized deployment before they describe the serving Worker. Task470
+owns actual deployed configuration and bounded searchable retrieval. No route TTL,
+namespace/credential/domain binding or infrastructure resource ownership changes.
