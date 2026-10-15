@@ -93,17 +93,21 @@ export function captureNativeOrigin(
 
 /** Called only on trusted native receiver failures, never on customer output. */
 export function restoreNativeFailureContext<T>(error: T): T {
-  const origin = diagnosticData(error, "nativeOrigin");
-  const id = diagnosticData(origin, "error_id");
-  const context = diagnosticData(error, "diagnostic");
-  if (typeof context === "object" && context !== null)
-    enrichError(error, context);
-  if (
-    diagnosticData(origin, "status") === "emitted" &&
-    typeof id === "string" &&
-    /^[0-9a-f-]{36}$/.test(id)
-  )
-    enrichError(error, { origin_error_id: id });
+  // Reconciliation may wrap the native failure before another RPC hop. Restore
+  // each retained node, using the canonical bounded, data-only graph traversal.
+  for (const node of projectPrivateError(error).objects) {
+    const origin = diagnosticData(node, "nativeOrigin");
+    const id = diagnosticData(origin, "error_id");
+    const context = diagnosticData(node, "diagnostic");
+    if (typeof context === "object" && context !== null)
+      enrichError(node, context);
+    if (
+      diagnosticData(origin, "status") === "emitted" &&
+      typeof id === "string" &&
+      /^[0-9a-f-]{36}$/.test(id)
+    )
+      enrichError(node, { origin_error_id: id });
+  }
   return error;
 }
 

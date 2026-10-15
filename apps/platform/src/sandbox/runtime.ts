@@ -2,7 +2,10 @@ import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
 import { enrichError } from "../errors.js";
 import { ownershipLost, projectOperations } from "../ide/project-operation.js";
-import { receiveNativeFailure } from "./native-error.js";
+import {
+  receiveNativeFailure,
+  restoreNativeFailureContext,
+} from "./native-error.js";
 import { type IdleRetirementOutcome, NATIVE_OPERATIONS } from "./native-io.js";
 import type { ComputeDestruction } from "./project-sandbox.js";
 
@@ -104,6 +107,7 @@ export class CloudflareWorkspaceComputeControl {
         return result.retirement;
       throw ownershipLost();
     } catch (cause) {
+      restoreNativeFailureContext(cause);
       let outcome: IdleRetirementOutcome | null;
       try {
         outcome = await inspect();

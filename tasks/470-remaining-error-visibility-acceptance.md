@@ -1,7 +1,13 @@
 # Task 470 — Accept Complete Error Visibility Across the Remaining Flows
 
-**Status:** Ready to resume — corrections 527/528 passed local gates; required final-candidate and hosted acceptance remain pending (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md). **Next:** [515](515-remove-project-archival-interfaces.md), beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
+**Status:** In progress — directed retirement origin-correlation correction and fresh local gate passed; complete inventory and hosted acceptance remain pending (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md). **Next:** [515](515-remove-project-archival-interfaces.md) only after acceptance, beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
 **Type:** Integrated audit/acceptance; no broad implementation authorized here.
+
+**Current human scope exception — 2026-10-15:** During the resumed audit, the human
+directed “just fix it now dont create an other task.” Correct the reproduced
+retirement origin-correlation handoff within 470, with focused/affected/final
+validation and the existing hosted obligations. No additional task is created.
+The original failure-routing rule remains for unrelated work.
 
 ## Why this is separate from 448
 
@@ -238,3 +244,104 @@ publishes this blocked audit and correction specifications, not a completed470
 or a deployment. Safe continuation: execute527, then528, then resume470's complete
 inventory, clean-candidate gate and hosted matrix. No owned running resource or
 unresolved cleanup remains from this audit.
+
+## Resumed audit and directed correction — 2026-10-15
+
+Starting state: clean `main`, `HEAD` and refreshed `origin/main` both
+`8bc4de0a4099445f05c1093cab0eeb5c7178d6f2`; Node24.19.0,
+Corepack pnpm12.5.1, Docker29.8.1. No unrelated changes were present.
+527/528 focused handoffs passed unchanged: Platform runtime30/30; real PostgreSQL
+Auth admission28/28 and OAuth pages8/8. Their prior full gates remain historical.
+
+First new failure: actual `ProjectSandbox.perform` retirement rejection crossed
+real DO RPC into `CloudflareWorkspaceComputeControl.retire` with emitted
+`nativeOrigin.error_id`, but `getDiagnosticContext` and the actual terminal
+`Telemetry.capture` record had no origin link. The useful TypeError and redaction
+survived; correlation was the first loss. Source occurrence
+`16399d55-dca3-4715-bd47-00d1a7ddccfc` was local only. Applying the existing trusted
+restoration helper to that same received error restored the exact ID. The first
+probe incorrectly overrode the RPC entry method itself, which workerd refused;
+the corrected fixture overrides only the owning retirement action and uses real
+`perform`/coordinator admission. No provider or native compute was started.
+
+The human explicitly directed immediate correction here without another task.
+The provisional task529 and its queue/index edits were removed. Correction reuses
+bounded private graph traversal to restore trusted native context on retained
+cause/aggregate nodes, restores the compute-control error before reconciliation,
+and restores the private operations response in `retireProjectCompute` before
+maintenance reprojects it. No extra capture, provider call, retry or lifecycle
+change. Recursive restoration is restricted to the existing trusted receiving
+helper; the generic serializer does not accept native receipts as instructions.
+
+Permanent real-RPC regression lives in
+`tests/runtime/source-backup-receipts.runtime.test.ts`: absent receipt, secondary
+inspection failure and failed origin emission. Each performs exactly one native
+call/two inspections; the actual control and `retireProjectCompute` retain lineage
+across real RPC serialization and the source/terminal projection. Both original
+and secondary useful causes/phase survive; secret canaries are absent; no
+physical destruction occurs; one terminal defect is emitted. The intermediate
+maintenance projection uses its actual helper, not a claim to execute the DB-backed
+maintenance service end to end. Existing alarm owner covers that service's terminal
+scheduling/capture path. Fixture-owned DO state/alarms/overrides settle in finally.
+
+Focused correction3/3 passed. Complete affected owners: native-error4/4,
+runtime30/30, receipt runtime10/10, maintenance runtime34/34; Platform
+`tsc --noEmit` passed. Expected injected RPC failures emit workerd console warnings;
+no Vitest unhandled-error failure or timeout change. Scratch audit test removed;
+only the permanent regression remains.
+
+Research: reviewed current official
+[Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/),
+[RPC error handling](https://developers.cloudflare.com/workers/runtime-apis/rpc/error-handling/)
+and [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+against pinned Wrangler4.147.0/plugin1.3.6, native receipt source and actual RPC
+behavior. Selected properties can cross RPC; owner-local WeakMap context must be
+restored. Original source stacks/ingestion remain separate evidence.
+
+Final-gate preflight: question—does the corrected candidate preserve all existing
+repository boundaries? New evidence—focused/affected/real-RPC/type checks pass;
+cheaper checks cannot replace 470's required integrated gate. Target: local clean
+source plus permanent tests/docs, uncached configured Turbo graph and ordinary
+Docker/PostgreSQL/workerd fixtures. Existing runner owns teardown; bounded log in
+`/tmp/vibeeasy-task470-check.log` is removed after preserving the result. No deploy
+runs concurrently because configuration fixtures share ignored generated paths.
+Development credential-presence preflight passed through canonical Doppler
+`dev_ops`, printing booleans only; no secret values or provider mutations.
+
+### Directed correction delivery checkpoint
+
+Fresh `corepack pnpm check` passed **32/32 tasks, zero cached, 7m34.33s** on
+this corrected source/test candidate. Full local build/type/unit/PostgreSQL/Worker/
+root/static owners passed. Independent docs and architecture checks passed
+(316 source files); the final documentation/diff checks and clean focused cases
+are recorded at delivery. This closes the reproduced local retirement-correlation
+loss; it does not close the expanded 470 inventory or A–J hosted matrix.
+
+Read-only hosted preflight: Auth `bfcaecf6-513e-4f52-8b33-a497440014b9`,
+Platform `add83c37-e60d-4508-9321-5adab44a538a`, dashboard
+`41365927-a4e6-4b3c-a54c-7320e39aad73` and canonical `vibeeasy-dispatch`
+`3e7b1d74-6929-47f2-acdb-bd89464b4ac9` were each at100%; all three Sentry
+project event-read preflights returned200. An initial guessed `dispatch-dev`
+lookup returned404; the checked-in Dispatch name resolved correctly. These are
+pre-existing serving versions, not publication of this correction, matched events
+or a hosted pass. No fault injection, deployment, paid native compute or cloud
+fixture mutation was performed. No production target was contacted.
+
+Docs impact: runbook now explains restored nested retirement lineage and preserves
+its local-versus-hosted limit. Queue remains on470; no additional task exists.
+Named-host deferrals, completed448/527/528 records and suspended513 are unchanged.
+Open correction questions: none. Remaining acceptance: finish the complete
+operation/catch inventory, publish the final development candidate and retrieve
+A–J evidence with exact owned cleanup; no new hold or waiver is inferred.
+
+Debug residues: temporary audit file and provisional task removed; permanent
+regression retained. Owned overrides, spies, DO storage/alarms and normal local
+test fixtures settled. The exact full-gate log is removed after this bounded
+result is preserved. Only intentional source/test/runbook/task changes remain;
+no owned cloud fixture or pending external mutation exists.
+
+Post-cleanup verification: clean native-error/runtime unit34/34 and selected
+real-RPC correction3/3 passed again (seven unrelated cases excluded from this
+last focused selection; all ten passed in the complete affected run and root
+gate). Final docs check and `git diff --check` passed. Worktree audit contains
+exactly six intentional task-owned files and no scratch task/probe/log.

@@ -1,8 +1,20 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
-import { getDiagnosticContext, projectPrivateError } from "../../src/errors.js";
-import { receiveNativeFailure } from "../../src/sandbox/native-error.js";
+import {
+  enrichError,
+  getDiagnosticContext,
+  projectPrivateError,
+} from "../../src/errors.js";
+import { projectOperations } from "../../src/ide/project-operation.js";
+import { Telemetry } from "../../src/observability.js";
+import { retireProjectCompute } from "../../src/sandbox/maintenance.js";
+import {
+  captureNativeOrigin,
+  receiveNativeFailure,
+} from "../../src/sandbox/native-error.js";
+import { CloudflareWorkspaceComputeControl } from "../../src/sandbox/runtime.js";
 import { SourceBackupReceipts } from "../../src/sandbox/source-backups.js";
 
 const record = () => ({
@@ -15,6 +27,194 @@ const record = () => ({
     format: "tar+zstd/1" as const,
   },
 });
+
+it.each(["absent", "inspection", "origin_sink_failed"] as const)(
+  "470 retains retirement origin through real RPC and actual callers: %s",
+  async (scenario) => {
+    const id = newUuidV7();
+    const intent = newUuidV7();
+    const stub = env.PROJECT_SANDBOX.getByName(id);
+    const authority = env.PROJECT_COORDINATOR.getByName(id);
+    const holder = await authority.acquire(
+      crypto.randomUUID(),
+      0,
+      Date.now() + 10_000,
+    );
+    if (holder.status !== "acquired")
+      throw Error("Missing retirement fixture owner");
+    let restore = () => {};
+    let nativeCalls = 0;
+    let inspections = 0;
+    const records: Record<string, unknown>[] = [];
+    const log = vi.spyOn(console, "error").mockImplementation((record) => {
+      if (scenario === "origin_sink_failed")
+        throw Error("Owned origin sink unavailable");
+      records.push(record);
+    });
+    try {
+      await runInDurableObject(stub, (instance) => {
+        const previous = instance.retireIdleCompute;
+        restore = () => {
+          instance.retireIdleCompute = previous;
+        };
+        instance.retireIdleCompute = async () => {
+          nativeCalls++;
+          throw enrichError(
+            new TypeError(
+              "Native retirement storage read refused secret=retirement-origin-canary",
+            ),
+            { phase: "idle_retirement" },
+          );
+        };
+      });
+      const control = new CloudflareWorkspaceComputeControl({
+        PROJECT_SANDBOX: {
+          getByName: () => ({
+            // Only the independent receipt-read rejection is injected here.
+            inspectIdleRetirement: async (value: string) => {
+              inspections++;
+              if (scenario === "inspection" && inspections === 2)
+                throw Error(
+                  "Receipt inspection connection lost secret=receipt-origin-canary",
+                );
+              return stub.inspectIdleRetirement(value);
+            },
+            perform: (...args: Parameters<typeof stub.perform>) =>
+              stub.perform(...args),
+          }),
+        },
+      } as never);
+      const failure = await control
+        .retire(id, holder.token, intent)
+        .catch((error) => error);
+      const origin = records.find(
+        (record) => record.event === "platform.error",
+      );
+      expect(nativeCalls).toBe(1);
+      expect(inspections).toBe(2);
+      expect(getDiagnosticContext(failure)?.origin_error_id).toBe(
+        origin?.error_id,
+      );
+      if (scenario === "origin_sink_failed") expect(origin).toBeUndefined();
+      else expect(origin?.error_id).toEqual(expect.any(String));
+      // The operations response crosses real RPC; local WeakMap context cannot survive it.
+      const remote = await runInDurableObject(authority, () => failure);
+      const retire = vi.fn(async () => {
+        throw remote;
+      });
+      const received = await projectOperations
+        .run(
+          {
+            projectId: id,
+            token: holder.token,
+            signal: new AbortController().signal,
+            effect: async (_kind, action) => action(),
+          },
+          () =>
+            retireProjectCompute(
+              {
+                WORKSPACE_OPERATIONS: { retireWorkspaceCompute: retire },
+              } as never,
+              id,
+              intent,
+            ),
+        )
+        .catch((error) => error);
+      expect(retire).toHaveBeenCalledExactlyOnceWith(id, holder.token, intent);
+      expect(getDiagnosticContext(received)?.origin_error_id).toBe(
+        origin?.error_id,
+      );
+      const sourceRecords: Record<string, unknown>[] = [];
+      const sourceSink = {
+        log: (record: Record<string, unknown>) => {
+          sourceRecords.push(record);
+        },
+        warn: (record: Record<string, unknown>) => {
+          sourceRecords.push(record);
+        },
+        error: (record: Record<string, unknown>) => {
+          sourceRecords.push(record);
+        },
+      };
+      // Same source projection used by WorkspaceMaintenance before the alarm RPC.
+      const maintenance = captureNativeOrigin(
+        enrichError(received, { phase: "maintenance.retire" }),
+        env,
+        id,
+        "maintenance.retire",
+        sourceSink,
+      );
+      const terminalRemote = await runInDurableObject(
+        authority,
+        () => maintenance,
+      );
+      let terminal: unknown;
+      try {
+        receiveNativeFailure(terminalRemote);
+      } catch (error) {
+        terminal = error;
+      }
+      const callerRecords: Record<string, unknown>[] = [];
+      const callerSink = {
+        log: (record: Record<string, unknown>) => {
+          callerRecords.push(record);
+        },
+        warn: (record: Record<string, unknown>) => {
+          callerRecords.push(record);
+        },
+        error: (record: Record<string, unknown>) => {
+          callerRecords.push(record);
+        },
+      };
+      const defect = vi.fn();
+      const telemetry = new Telemetry(
+        {
+          service: "platform",
+          environment: "local",
+          release: "470",
+          trace_id: crypto.randomUUID(),
+        },
+        {},
+        callerSink,
+        undefined,
+        defect,
+      );
+      telemetry.capture(terminal);
+      expect(defect).toHaveBeenCalledOnce();
+      expect(sourceRecords).toHaveLength(1);
+      expect(callerRecords).toHaveLength(1);
+      expect(callerRecords[0]?.origin_error_id).toBe(
+        sourceRecords[0]?.error_id,
+      );
+      const evidence = JSON.stringify(callerRecords);
+      expect(evidence).toContain("Native retirement storage read refused");
+      expect(evidence).toContain("maintenance.retire");
+      if (origin) expect(evidence).toContain(String(origin.error_id));
+      if (scenario === "inspection") {
+        expect(evidence).toContain("Receipt inspection connection lost");
+        expect(evidence).toContain("idle_retirement.inspection");
+      }
+      expect(evidence).not.toMatch(
+        /retirement-origin-canary|receipt-origin-canary/,
+      );
+      expect(await stub.inspectDestruction()).toBeNull();
+    } finally {
+      try {
+        await runInDurableObject(stub, async (_instance, state) => {
+          restore();
+          await state.storage.deleteAlarm();
+          await state.storage.deleteAll();
+        });
+        await runInDurableObject(authority, async (_instance, state) => {
+          await state.storage.deleteAlarm();
+          await state.storage.deleteAll();
+        });
+      } finally {
+        log.mockRestore();
+      }
+    }
+  },
+);
 
 describe("completed source record reconciliation in real DO storage", () => {
   it("rejects concurrent duplicate capture and recovers the exact durable result after a lost return and eviction", async () => {

@@ -166,6 +166,13 @@ Receipt-read failure never establishes absence, source loss or rollback. A
 caller-side retirement failure remains the primary aggregate cause if its
 read-only receipt inspection also fails; the independent inspection retains
 `idle_retirement.inspection`. Inspect both causes without repeating retirement. A
+native retirement failure's emitted origin is restored at the compute-control
+and private operations receiving boundaries, including when receipt inspection
+wraps it in an aggregate. Follow the maintenance record's origin link and its
+retained nested origin to the ProjectSandbox record. Restoration traverses only
+the existing bounded selected cause graph; failed emission never creates an
+emitted-origin claim. Local real-RPC proof is recorded in Task 470; matching hosted
+retrieval remains pending there. A
 `checkpoint_runtime_unavailable` error after finalization leaves the saved pair
 intact. These local evidence paths require matching hosted retrieval in Task 470.
 

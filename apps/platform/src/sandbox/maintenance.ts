@@ -17,7 +17,7 @@ import { WorkspaceSourceService } from "../ide/workspace-source.js";
 import { createDevelopmentDbSnapshotService } from "./development-db-snapshot-service.js";
 import { createCheckpointSourceCapability } from "./development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
-import { captureNativeOrigin } from "./native-error.js";
+import { captureNativeOrigin, receiveNativeFailure } from "./native-error.js";
 import type { IdleRetirementOutcome } from "./native-io.js";
 import { assertInternalProjectId, getProjectSandbox } from "./runtime.js";
 
@@ -170,5 +170,5 @@ export async function retireProjectCompute(
     projectId,
     operation.token,
     intentId,
-  );
+  ).catch(receiveNativeFailure);
 }
