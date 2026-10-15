@@ -2,9 +2,9 @@
 
 This is the authoritative execution order. Take **one executable task at a time**, following numbered sections and rows from top to bottom; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup. Historical next-task pointers do not override this index.
 
-**Next: resume [470](470-remaining-error-visibility-acceptance.md)** to finish the coverage audit and matched hosted acceptance. Its directed retirement correction and fresh local gate passed.
+**Next: finish [470](470-remaining-error-visibility-acceptance.md).** The human resumed. Hosted matrix and exact fixture cleanup are recorded; clean serving-byte verification and final fresh gate are in progress.
 
-**Current admission — 2026-10-15:** Development deployment/cloud verification for 470 remains authorized; no deployment was performed during its latest local correction. 513 remains human-suspended, and 434's separate named-host proof is unchanged.
+**Current admission — 2026-10-15:** Development deployment/cloud verification for470 is authorized. All temporary probe source and owned cloud fixtures are removed; clean rollout remains to verify.513 remains human-suspended, and434's separate named-host proof is unchanged.
 
 ## 1. Diagnostic acceptance
 

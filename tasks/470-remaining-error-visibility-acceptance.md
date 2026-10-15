@@ -1,6 +1,6 @@
 # Task 470 — Accept Complete Error Visibility Across the Remaining Flows
 
-**Status:** In progress — directed retirement origin-correlation correction and fresh local gate passed; complete inventory and hosted acceptance remain pending (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md). **Next:** [515](515-remove-project-archival-interfaces.md) only after acceptance, beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
+**Status:** In progress — hosted matrix, inventory and exact fixture/source cleanup complete; clean rollout verification and final fresh deterministic gate remain (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md). **Next:** [515](515-remove-project-archival-interfaces.md) only after acceptance, beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
 **Type:** Integrated audit/acceptance; no broad implementation authorized here.
 
 **Current human scope exception — 2026-10-15:** During the resumed audit, the human
@@ -352,3 +352,446 @@ including the retry citing the supplied repository contract; explicit approval
 for that exact publication was requested and remains unanswered. No push or
 deployment is claimed. Queue cleanup retains470 as the next acceptance task;
 local validation does not advance the queue to515.
+
+## Final acceptance resumed by explicit human direction — 2026-10-15
+
+The human now directed finishing470 without stopping. Continue the existing task,
+including its authorized development publication and hosted matrix; create no
+replacement task. Starting clean candidate is `965bcd8e7c1e5ad89300216d74d12e7f0213142e`
+with the already locally accepted correction94ff215f. The prior final gate remains
+valid for unchanged executable bytes; a fresh clean final gate is still required
+at final closure. Publication status remains separate from acceptance.
+
+Hosted-fixture preflight: question—can every materially distinct corrected boundary
+be traced through its actual serving process and configured destination? Local
+SDK/workerd checks cannot establish provider retention or symbolication. Prepare
+one disposable DB-less Basic Project/account through ordinary admitted Auth and
+authorized dashboard/MCP, capture one exact source checkpoint for native build/
+archive fixtures, and retain its exact ownership receipt. Target development only;
+use existing test Doppler config, cloud OAuth, PostgreSQL/Cloudflare ownership
+helpers and private loopback operator. Expected resources: one Project native
+runtime/source archive plus isolated deployment runner compute and temporary
+private probe exports. No customer resources, production data, artificial CPU/OOM
+or unknown mutation replay. Temporary faults are selected by exact synthetic
+identities and removed from source and actual serving bytes before closure.
+Setup writes credentials/receipts only into a private task-owned temporary directory;
+close local clients/operators independently, inspect uncertain effects before
+retry, and use receipt-owned teardown after the hosted cases. No broad cloud
+suite or concurrent deployment/full-gate configuration mutation is admitted.
+
+Owned setup: run `cloud-ed0136cf`, Basic Project
+`prj_01m503yd2ne7ss935qp156stc2` / `01a1403f-3455-71f3-948c-b7b04a6ce982`;
+checkpoint `01a1403f-be62-7f2c-a435-d5c0fc2bbd00`, exact Git SHA
+`cec223ebbd770e02cd5233e13541550623385484`, source backup
+`9323526c-4525-4f9e-9af5-1d7891d083bf`. The ordinary public checkpoint queued
+owned release `dep_01m503zgwmfm49j31p47mw137d`; include its candidate/route/artifact
+in cleanup, rather than treating checkpoint as source-only. Setup credentials and
+exact receipts are private in task directory `vibeeasy-task470-zadjer_e` under the
+system temporary root. Local client/operator/database handles closed after setup;
+fixtures intentionally remain for the acceptance sequence.
+
+Temporary probe preflight: exact fixture guards cover the Project above,
+retirement-only cold identity `01a14041-49b2-791c-8311-6c0f5e5485e7`, orphaned
+pending maintenance identity `01a14041-49b2-76c7-a1dd-675e7f87feb5` and isolated
+migration runner `01a14041-49b2-7761-af3b-a40296180a95`. Probes use private binding
+exports and loopback-only operator access; no public operator route. Native
+compiler/SQLite/sidecar processes stay real. Independent selected cleanup/receipt
+faults are injected at their actual acknowledgement boundary. Archive injection
+fails only the exact synthetic backup's outgoing stream, without changing R2
+bytes. Compiled Worker injection requires the owned browser's explicit Worker
+name. Original source hashes and all temporary file ownership are recorded for
+exact restoration. Cheap TypeScript preflight corrected fixture assumptions about
+BuildProvenance (`publicUrl`, not Project ID), D1's `get` method and Worker Headers
+iteration before any publication. No runtime deadline/security policy changed.
+
+The owned baseline release `01a1403f-c394-7d08-990c-3621e9c08ced` succeeded and is
+confirmed active in PostgreSQL. No prior unknown effect is replayed. The private
+Dispatch probe uses isolated pinned Wrangler runtime declarations; its permanent
+tiny router/types/dependencies remain unchanged after cleanup.
+
+Development probe publication preflight: question—do the corrected final-source
+owners deliver useful causes, correlation and exact source frames to their actual
+configured destinations? Candidate965bcd8e plus the recorded fixture-only temporary
+diff; local gate and focused corrections already passed, and all probe packages
+are typechecked before publication. Local emission cannot answer hosted ingestion.
+Target is one full development rollout (Auth → Platform → Dispatch → dashboard),
+using the existing exact source-map/artifact pipeline and ordinary Container image
+cache. No production environment or customer resources. Do not run root validation
+concurrently. Keep the private deployment log and exact versions/image/debug-ID
+receipts; inspect actual serving state before any retry on an uncertain result.
+After case retrieval: settle exact synthetic effects/resources, remove all probe
+modules/branches and private operators, publish clean matching bytes, audit serving
+artifacts, then run the final fresh complete deterministic gate. Temporary probe
+hashes and source originals are retained privately until this cleanup is verified.
+
+Hosted Auth retrieval (16:08Z): actual private deployed Auth `beb93325-b728-44c9-a206-435267ee7974`
+consumed closed-real-client session read and owned CIMD HTTP503. Public semantics
+remain unavailable session / invalid_client401. Sentry events
+`a6a764d80648456d8b4b15d299611b51` (issue7794523468, error
+`06398a66-13ea-4922-a0df-93e01264ece1`) and
+`cb895b984034488ebbc2e3448947d763` (issue7794523558, error
+`0d089dd3-bb90-4938-9449-4913bd4fce4d`) were retrieved through the event-detail API.
+Session graph contains PostgreSQL-query wrapper plus original `Client was closed
+and is not queryable`, pg/client.js:694 and original Drizzle frames. OAuth graph
+contains `Client metadata upstream returned HTTP 503`, auth.oauth.metadata and
+provider_status503, symbolicated oauth.ts:52/provider frames. Both have zero
+processing errors, no user enrichment, and debug image
+`a0f9e7e9-bc04-588d-a302-014fcc7008ad` matching the uploaded Auth probe artifact.
+Recent-event retrieval initially used unsupported unpaired time bounds (HTTP400);
+paired read corrected it. A first immediate release-filter read returned no rows;
+bounded recent read retrieved both actual occurrences, with exact release tags.
+No failure was replayed to compensate for query/indexing latency. Disposable503
+metadata Worker `e2e-d6ee25dba4f2-metadata` version
+`84c243b2-9670-4d67-878f-0856ea976f69` remains owned pending cleanup.
+
+First complete probe rollout finished: Platform `cacd7b22-1d4d-4bb2-842f-5f4d958858b3`,
+Dispatch `dd8a61cb-723d-4828-a43e-ef348af5c3cb`, dashboard
+`7a6f96eb-c40e-40fb-b4e0-de3996b21b85`. Migration image digest4959c3f4ff01ed78a645bfd016826ddc6b551a7b600c87175d17ed98f2da0318;
+build5f732b34413cdcf8e9b9087d67e3dedf2e89aa64748595dbaaf604daf818982e.
+Native retirement fixture's first admission was rejected before effects: private
+probe used UUIDv7 for a coordinator ticket that correctly requires UUIDv4. Fix
+only fixture ticket generation. Read-only PG inspection also proved ordinary idle
+maintenance had already advanced the synthetic source to a second ready checkpoint
+`01a14041-225e-7abc-ae6b-e0fe4c32ab6b` with identical exact Git SHA and provider
+backup `aecdebeb-f77c-427f-ae8a-ba4b5fabd806`; target that current immutable stream
+without changing durable pointers. One scoped Platform-only probe republish is
+necessary: newly verified ticket/backup identities cannot be corrected from the
+old serving closure. Same images, no reset or product correction; cheap typecheck
+first, exact receipt cleanup as before. First retirement failed before admission,
+so subsequent execution is a new properly formed fixture, not unknown-effect replay.
+
+Passive fixture diagnosis: configuration returned observation mode, but a later
+public workspace.status correctly returned ready/no-process and no defect. The
+probe's volatile DO instance field did not survive the separate invocation; this
+is fixture lifetime evidence, not a product diagnostic failure. Persist only the
+exact owned fixture selector in its private DO storage, delete it on clear, then
+republish Platform with unchanged images. Direct tsc checks the changed probe;
+no reset, forced wake, alternate status service or product policy change. This
+is a second distinct measured fixture correction, not repeated speculative runs
+at an unchanged boundary. Previously observed stream failure is already confirmed
+in Sentry (`source.archive_read`, operation6980dd3c…); initial diagnose query was
+before indexed visibility, so retrieve its exact error57e6c6dc… without replay.
+
+Hosted B/H/J: real alarm state at16:13:55Z retained intent
+`01a14056-4855-7dc4-b92c-18857810034c`, targetEpoch1, dirty/checkpointed1/0,
+blocked reason project.not_found, attempts1, inspect_exact_intent and alarm=null.
+Exact protected error `df6b4778-1fc7-4c36-9477-8ebd8e9e9005` retrieved in api-dev.
+BFF error `52ca4aa7-d40c-4428-a95b-f0acadcc2453` retrieved from dash-dev:
+assets.fetch TypeError plus independent reset cause, matching safe500/reference,
+one asset call. Dispatch error `46e5846b-c289-4867-9127-1e72eff07a27` retrieved
+from vibeeasy-dispatch: route.read original TypeError/cause/ECONNRESET/status503,
+matching safe502/reference, one KV read/zero candidate lookups. Each query returns
+one actual owning record; these destinations are Workers Logs, not assumed Sentry.
+
+Two independent failed-console captures yielded distinct error IDs
+`51853f1b-6bab-4f0a-a0be-b11aac521289` and
+`da1edcd9-83fa-45b6-b488-296cabab3a13`; actual Sentry events
+`9a61da34a1fc44ee91f9288aec331830` and `c47acc202b9944208ad14f00cfad10e3`
+are both retrieved and group to7794533234. Original TypeError and independent
+same-type cause survive, secret canary removed; no console delivery is claimed.
+450 owns all-sinks/pre-context/oversized graph detailed native envelope cases.
+
+Hosted C migration: actual native process exited1 with migration.compatibility
+ERR_SQLITE_ERROR/errno23 and useful SQLite compatibility reason. Terminal error
+`0887b351-a3e0-4985-ab87-2e8acc75a4c0` correlates to retrieved native origin
+`df1853c8-517c-4bce-ad6c-c7b6bb4f5919`. The deployed private call uses the real
+MCP terminal owner with deployment correlation, rather than provisioning a real
+D1 database only to reject compatibility. Production-service/Workflow terminal
+semantics are covered by456's real-PG integration; native process, RPC and hosted
+SDK delivery are real here. Native admission retains exact provider/manifest
+identity and compute=false; no second apply. Provider D1 GET rejection actually
+returned401/code10000/Authentication error with supplied Ray identity, not the
+anticipated403. Its real MCP explanation and protected graph retain those fields,
+error `faa4de55-29fa-4f59-9256-b00bda95b952`; no resource mutation.
+
+Hosted F/G: pre-existing stream operation6980dd3c-13ba-4690-8e99-158b094e2301
+matches retrieved Sentry53b8de00c2a2444e919af0be45bee437,
+error57e6c6dc-dec8-4145-a1cd-7c4524123387, source.archive_read. Graph retains
+original TypeError/ECONNRESET and source-backup-store.ts:102/175/35, matching debug
+image d2be936b-0e16-566e-ac23-6dc429c45aaf. Actual BFF response stays200/binary;
+provider terminates after8 bytes as EOF in this Node client (no replacement JSON,
+no complete archive), not a manufactured fetch exception. Initial diagnose found
+request.completed only; exact Workers Logs query returned zero origin rows while
+Sentry retained it. Do not describe console acceptance as searchable log ingestion.
+The pre-established operation reference traces to actual Sentry origin.
+
+Compiled dashboard Query/API schema defect: Chromium153.0.8010.12 loaded actual
+index-ByNYGJzR.js, showed Try again, and recovered after removing the owned route
+fixture and clicking retry. One actual eventb118b57332ea4eceae8a77c4439a8d10
+(issue7794538248) retrieved: ContractFailure response.schema with selected field
+issues, client.ts:254 resolved, matching debug81628b41-b912-5693-b244-ed568ccf21ce.
+Sentry explicitly discards the intentionally stackless safe ZodError's empty
+frames (invalid_data warning); the actual caller's source frames remain resolved.
+Retirement's shared/cycle marker similarly has an empty-frame warning; useful
+source is retrieved separately at native origin. Neither warning is called zero
+processing errors or invented full graph completeness. Both partial policies
+remain explicit and no unsafe schema/provider payload is restored for cosmetics.
+
+## Human-requested pause after current check — 2026-10-15 16:27Z
+
+The human directed “finish current check and pause, we'll finish once i get home.”
+No final-health case or new acceptance campaign was started after that instruction.
+Current native build/reconciliation check completed and its effect safely settled.
+
+- Failed exact release `dep_01m50627agf5vb9p793428egry` /
+  `01a14061-1d50-7976-b4d8-e9190487431e` ran build-1 once; actual Workflow ended
+  errored at16:25:06Z with deployment_step_reconciling, no automatic step retry.
+  Actual compiler rejected the owned syntax error; independent destroy
+  acknowledgement fault retained as a separate cause after actual compute stop.
+- Public deployments.cancel at16:25:34Z returned reconciling, cancel_requested,
+  build reconciling/inspect_first when the exact native receipt read failed.
+  Captured real event `c2ce62c06cb6475593e5c66dd97ae355`, error
+  `9bc93ea7-210b-49b8-8f61-1c14f8434fc8`, native origin
+  `e9521261-e88b-4ab1-92b9-ff029e3f583a`, phase build.inspect, original TypeError
+  storage reason; source and terminal Workers Logs plus Sentry detail retrieved.
+- Actual Workflow build terminal event `d3fa16edd762421c88123c1b1e58e5e6`, error
+  `4c29cd8f-747a-4696-8ff2-0b2c4970a07a`, origin
+  `9c6f2aed-2de0-472c-b0fb-4b2ac4032e2c`, phase build, was retrieved with native
+  Workers Logs. Graph retains build_compile_rejected AND independent cleanup
+  acknowledgement reason and causal/aggregate roles. Both actual Sentry details
+  have zero processing errors; secret assignment is redacted. Restricted compiler
+  tail retrieval/full selected privacy+artifact audit still belong to final audit.
+- Removed only this owned runner's injected read fault using private allow-inspection;
+  next public cancellation inspected settled failed/no-artifact state and returned
+  **cancelled** at16:26:23Z. No restart/rebuild/activation occurred. Prior active
+  release `01a1405e-e2f8-767d-a050-c938314279b2` remains serving, route generation2;
+  ordinary public application /health returned200 at pause. Original older baseline
+  release is also retained for receipt-owned teardown.
+- Maintenance read at16:24:57Z still had exactly the same pending intent,
+  attempts1/blocked/project.not_found, dirty coverage and alarm=null as16:13:55Z.
+  No repeated checkpoint was invoked. Migration remains admitted and stopped;
+  retirement fixture remains cold with no destruction. These are preserved fixtures.
+- Compiled conversion fault produced actual Sentry
+  `a3b79497fde14c4da6b7493661b0c7ef` (issue7794549159), resolved Worker
+  conversion.worker-DtuqzEnI.js source line20 and TypeError→RangeError at
+  worker.convert, no unsafe text, zero processing errors. Harness initially
+  asserted the wrong generic wording: actual safe UI correctly said “Source
+  conversion is unavailable in this browser.” It offered zero downloads and
+  captured exactly one event. Do not repeat the fault to repair that assertion.
+  A separate fresh ordinary context then downloaded a166806-byte source ZIP with
+  successful UI and zero defect events. Both contexts were closed. Matching
+  Worker frame/map is resolved; finish final debug-image/artifact reconciliation
+  without pretending the first wording assertion passed.
+- Passive native observation now has actual public cause EIO/backoff, terminal
+  `0192197e-b6a5-457e-8dc1-6d9b2b0a7731`, operation
+  `f500bfae-6131-4fc4-a474-1c494138c12d`, native origin
+  `fb22cd44-0d50-4cd1-8a8e-4ad778b5ba67`. Existing diagnose JSON retrieved the
+  full useful graph. Selector was explicitly cleared/deleted afterward.
+- Semantic actual code.outline returned inspect_first with ENOENT and
+  semantic.sidecar.lsp.process / health.readiness causal phases. Existing diagnose
+  retrieved terminal `75413ab6-a544-4c66-9080-a9cece9f81fa`; after truthful passive
+  ready inspection, public exec removed only the owned marker (exit0), and
+  ordinary outline returned the actual root symbol. No reset/destruction was used.
+
+Pause safety/residues: exact loopback operator parent73698 was verified by process
+command then terminated; its child exited and operator session87159 completed.
+No local browser or deployment process remains running. No forced compute
+exhaustion, customer replay, auth bypass or unrelated cleanup occurred. The
+synthetic Project, immutable backups/three release rows/two candidates/route,
+auxiliary DO fixtures and503 metadata Worker are intentionally retained; the
+failed release is settled. Temporary guards target only the recorded synthetic
+identities/name; passive selector and semantic marker are cleared, faulted browser
+contexts closed. Temporary probe source modules AND probe-serving versions remain
+intentionally present pending clean publication, not claimed clean. Current final
+probe Platform is `696bbb46-5ed5-4175-9172-511ec65eb5af`; Dispatch
+`fdfe6cae-8e75-4257-918a-222c25ebf2c5`, Auth/dashboard versions above. Private
+originals, per-file hashes, identity/ownership receipts, bounded retrieved bodies
+and case scripts remain in the protected task temporary directory for resumption.
+Do not delete the only ownership receipts before exact provider cleanup.
+
+Resume sequence: inspect retained receipts/current state first; no repetition of
+settled mutations. Restart the private loopback operator only if needed. Finish
+final health case from restored original generated source (release-build.json
+owns exact main content; prepared release-case.mts health restores it), then
+complete final operation/catch inventory and all detail/privacy/artifact/CLI
+retrieval checks. Use source/hash guard to restore all12 temporary executable
+files from originals and remove exactly four created probe modules. Settle and
+remove exact owned fixtures via existing ProductionReleaseFixture and
+CloudAcceptanceWorld dependency-safe cleanup; auxiliary DO intents/alarms and
+metadata Worker require their recorded identities. Stop operator. Publish clean
+matching bytes, verify actual versions/assets/settings, run affected clean
+regression and required fresh full deterministic gate without concurrent deploy.
+Reconcile runbook/449/queue only at truthful final acceptance. Task470 remains
+unfinished, queue does not advance to515, 513 remains suspended. Prior Git push
+approval rejection is unchanged; no remote publication of local commits claimed.
+
+## Resumed after human pause — 2026-10-15
+
+Human “keep going” resumes470 only. Read-only retained-state inspection confirms
+failed build cancelled, prior clean release still active and exact failed-source
+checkpoint retained; no unknown operation is replayed. Next bounded hosted
+experiment: restore original main source, alter only synthetic /health to503,
+checkpoint once and observe actual candidate health terminal failure under existing
+clocks, then prove previous active pointer/route. Existing compiler/native/SDK
+proof cannot establish final provider health delivery. Target is the same receipt-
+owned DB-less development Project; final teardown removes all of its resources.
+No production/customer target, timeout change or additional task. Follow with
+clean source/artifact restoration, complete retrieval/inventory audit and fresh
+final gate. All prior partial/host deferrals remain explicit.
+
+### Final operation/catch ownership inventory
+
+Final executable candidate remains965bcd8e plus94ff's correction (temporary probe
+branches are excluded and must be restored before final gate). Registry traversal
+and reverse review of reducers/finally/stream callbacks reconciles449 as follows.
+Each operation uses the listed shared owner; grouped operations do not imply a
+second implementation or per-operation new test. All child ledgers450–469 and
+527/528 were reviewed at their originating owner, including actual output graphs,
+negative privacy and unchanged-state assertions. Final gate reruns the integrated
+local paths; detailed native child commands already executed remain in each ledger.
+
+| Actual entry/operations | Failure disposition, destination and proof |
+| --- | --- |
+| Platform index host classification; api health/ready, MCP and protected-resource discovery | Invalid host/validation/not-found are expected; unexpected host/config reaches top-level requestTelemetry; readiness retains DB cause and cleanup through461. Pre-context omission is explicit450, native CPU/OOM/boot remains provider-owned, not a fabricated JS stack. |
+| Auth fetch/validateToken; health/ready; authorization-server/protected-resource discovery; oauth registration/authorize/token/revoke; Better Auth handlers | Request-owned Auth capture before consumed library failure; token expected denials quiet, RPC validator caller-only transport capture stays Platform.460/469/528 and hosted E. Auth intentionally has no raw Worker logging. |
+| Auth credential GET/POST sign-in/sign-up; authorize/consent/sign-out; session facade current, sign-in/up/out/password/revoke, identity/account | Existing identity/session boundary and cleanup aggregation; committed mutation remains committed, lost reply inspect-first, exact cookie/redirect preserved.460/461/464/528 direct/HTTP/page tests; hosted E renews same account via normal PKCE. |
+| projects.catalog/create/list/search/inspect/database.enable/rename/archive/reopen (9 MCP registrations) | Scoped ProjectsService authorization before provider; shared REST list/search/get/enable, PATCH rename plus POST rename/archive/reopen, control-panel catalog/create use same services. Expected constraints/denials normalized; unexpected cause captured at REST/MCP boundary.450/461/463/464/465, real-PG REST+both SDK dialects. Existing lifecycle remains until515/516. |
+| workspace.read_image/status/ensure/read/write/edit/list/exec/logs/processes/checkpoint (11) | IDE application service + leased source/runtime path; corresponding REST workspace GET/ensure/exec/checkpoint/read_image/files GET-PUT-PATCH/list/logs/processes. Source read/edit conflicts expected, runtime errors propagated/semantically wrapped with cause.451/452/453/463, hosted A/F. Unknown exec never rerun. |
+| code.diagnostics/definition/references/outline (4) and REST code location/outline | Same semantic runtime, finite native sidecar protocol and readiness owner; ordinary compiler diagnostics are data, infrastructure failures retain finite phase/code.468 local native/protocol matrix plus hosted I ENOENT and real recovery. |
+| ProjectSandbox.perform and all27 NATIVE_OPERATIONS in native-io.ts | Token/native admission, first native throw capture before RPC, context restored at caller; no custom prototype reliance. Includes continuity admit/baseline/establish/position/coverage; backup/restore/verify; compute; commands; source/image/files/artifacts/remove/mkdir/exists; roles/holds/semantic/refresh/idle retirement.443/451/452/468 and directed470 real-RPC correction. |
+| Native read-only inspectSourceBackup/inspectCheckpointCoverage/mutableRuntimeActive, observePreparedSource/observePrepared, inspectGeneration/Role/Compute/idle availability/retirement/destruction, roleLogs | observeNative captures actual failing read; genuine cold/absence stays quiet and non-waking.453 native identity/generation tests and hosted A actual passive MCP explanation/native origin. No provider absence guessed from a rejected observation. |
+| Coordinator queueEpoch/acquire/cancelWaiter/heartbeat/completion/release/revoke; source recovery admission/completion/inspection; effect admission/receiver settlement/settlement; source generation | Admission/ownership loss expected, failed settlement/reconciliation retains primary+secondary and pending fence.451/527 plus470 correction/native+caller hosted A. No lease expiry/process exit authorizes destroy. |
+| ProjectSandbox alarm, hold/release/refresh; destroy/recycle; WorkspaceOperations retire/destroy; WorkspaceMaintenance checkpoint/retire | Authoritative source/compute effects; native source capture and caller retain receipt failures without another mutation.451/452/527 and470 correction. Explicit attributed test cleanup is distinct from automatic recovery. |
+| ProjectMaintenance mark activity/cover/defer/record/retirementAllowed/alarm | Initialization, checkpoint, retirement and alarm-reschedule losses retained with roles; blocked durable intent/budget preserved.454 all A–G real runtime/PG cases; hosted B actual alarm attempts1/alarmnull unchanged11 minutes later. |
+| Source checkpoint/backup/local D1 export/import/snapshot/continuity and idle retirement | Exact source+D1 pair, capture under lease, source records prove ownership; primary+cleanup retained.451/452 actual native/PG proof; no missing/corrupt evidence fallback. Immutable source archive is separate from Project archival. |
+| Authenticated saved-source selection → R2 open/read/cancel/release → BFF binary stream |462 owns first loss including after headers/reader cleanup; expected client abort quiet, no buffer/JSON replacement.464 passes established reference. Hosted F actual partial binary response and Sentry source.archive_read match; absent Workers origin explicitly recorded, not falsely counted searchable. |
+| Deployment MCP retry/cancel/inspect/list + production.inspect (5); REST controls/list/inspect/production | Scoped deployment service owns returned reconciling-error capture, durable intent and read-only unknown observation.459 real-PG REST/modern+legacy SDK and hosted D public cancellation, no restart/rebuild/KV write. |
+| DeploymentWorkflow identity/admission + build/database/migrate/publish/health/activate | Phase service owns business state; Workflow captures terminal once and preserves DB-close secondary. Identity failure before context is provider/native failure; known admission contention is bounded retry, side effects have0 automatic step retries.447/455–459 plus hosted C/D. |
+| BuildRunner build/inspect/artifact/cleanup; MigrationRunner read/inspect/apply/admission/cleanup | Actual native runners capture first process/read/cleanup loss before RPC, terminal correlates origin.455/456 native compiler/SQLite/pipe/eviction matrices; hosted C actual two distinct native processes, build+cleanup aggregate, no SQL replay. |
+| D1/publisher inspect/create/upload/settings/assets/cleanup; candidate-health dispatch/body/type/schema/deadline loop; activation exact-read reconciliation |457 selected provider transport/status/code/Ray plus partial/cleanup bounds;458 first/final health evidence;459 returned reconciliation. Hosted real read-only401 and final health case; previous active release preserved. Unknown provider effect never blindly repeated. |
+| Production host → strict canonical KV route → exact candidate lookup/fetch | Dispatch’s tiny sole fetch owner captures infrastructure/routing only in structured Workers Logs; ordinary customer response and invalid host/not-found quiet.467 unit/native response matrix and hosted H one read/zero lookup on rejection. No control-plane dependency added. |
+| Dashboard Query/mutation caches, API framing/decode/schema/identity, Router/render fallback, account transition | Single reportUnexpectedError owner; expected API/network/cancel/input failures quiet, real contract/type defects retained once.465 actual API/envelope/query/account tests;446 render source-map baseline. Hosted G compiled Query failure with explicit retry recovery and actual event. |
+| Dedicated source-conversion Worker boot/post/message/error/convert; main download/cancel/Blob/object-URL lifecycle | Strict attempt/protocol finite diagnostic projection, unsafe codec text omitted; expected invalid archive/input quiet; abort/stale account cannot save/report.466 real Worker/BrowserClient/Chromium+Firefox tests; hosted G actual Worker TypeError→RangeError and separate successful ZIP. |
+| Console + Sentry projection/linked errors/origin IDs/source maps; diagnose config/API/renderer and deployment/admission/cloud fixtures |450 each sink-failure/ID/oversize/pre-context case;442–448 retained graph and provider artifact mechanisms. Hosted J independent console-failed occurrences reach one issue with distinct events. CLI exits/caught provider error are deliberately owned CLI output, not assumed Sentry. Exact receipt cleanup never converts failure into success. |
+
+Reverse traversal disposition: expected validation/access/not-found/cancel and
+verified absence normalize without defects; propagation preserves actual cause;
+semantic wrappers exist only where retry/product meaning changes; primary plus
+independent cleanup is aggregated at its owner (not catch-log-rethrow chains);
+source capture precedes lossy native/SDK reduction and terminal capture dedupes
+per occurrence; console/Sentry/diagnostic cleanup best effort catches cannot change
+business outcomes and surviving sinks remain independent. Stream after-header and
+library-consumed losses have explicit owners above. This review does not promise
+JavaScript capture for provider termination before an application context exists.
+Temporary test exports are removed, not accepted as product entries.
+
+Final health fixture met real provider interruption before health: compilation
+exited0, but artifact stage lost the Durable Object connection (“instance is no
+longer active”). Native source dca6fbc0… and terminal8020ac6a…/Sentry
+03888fd193554dada5a6c6dc7d717bbb retained the actual cause plus the synthetic
+cleanup acknowledgement cause, and the release stayed reconciling. No blind
+checkpoint/build replay. Removed only its temporary receipt-read fault, then
+public deployments.retry inspected the exact stopped runner and admitted one
+retry-safe recovery/restart under existing durable semantics. The same source
+candidate then built/published and actually failed health. PG confirms statusfailed
+and prior active01a1405e… unchanged. This is one explicit inspected recovery after
+provider loss, not0 retries; terminal health/counter/route retrieval follows.
+
+Cleanup publication preflight: the main owned Project must have no residual
+maintenance alarm or native/coordination intent after provider teardown. Existing
+probe cleanup handles only auxiliary fixtures. Add an exact-identity guarded
+cleanup-project branch, cold-compute check and settled-coordinator/no-effects
+check, reusing DO storage owners; no public route or product path. Direct tsc
+passed. One final Platform-only temporary publication (same cached images) is
+necessary to expose that private cleanup capability. Waited until health settled;
+no Container publication overlaps its native build. Then teardown verified exact
+Project/route/candidates/archives/rows via existing fixtures, remove auxiliary
+DO state, delete exact metadata Worker, stop operator and restore every probe
+source from its recorded original/hash. Clean full rollout and fresh gate follow.
+
+### Final hosted evidence and cleanup audit
+
+Health D: event8452b10dd2304d77bfff3116a177d5b3 / issue7794651824 /
+error8eaf40be-d505-410d-8737-da3b2db7583d is retrieved from actual Platform
+Sentry. It retains HTTP503, first/final evidence and owned overall-deadline reason,
+58 attempts over57967ms, mapped health source frames and debugae5e849b… matching
+the observation probe publication. Health step attempt1 failed; activate remains
+pending/attempt0; publish attempt1 succeeded; inspected build recovery is attempt2.
+Same Project active pointer and KV generation2 remain previous clean release.
+The shared/cycle marker is explicitly partial/unframed (provider missing-frame
+warning); useful actual health503 source is retained, not replaced by body text.
+Existing diagnose lookup for that error returned found=false; do not claim it
+retrieved Workers Logs merely because Sentry retained it. Sentry is the actual
+retrievable terminal destination for this occurrence; native/caller CLI proof for
+A/build/reconciliation is separately positive. The stream origin had the same
+explicit per-destination limit. No changed sample, fabricated receipt or repeated
+health mutation was used to create a searchable log.
+
+Additional exact native/terminal details: passive Sentrya7d34513b4334c829e8f86839a8fe07d
+has all original EIO/storage causes, resolved caller source and debugae5e849b…;
+semantic Sentryd0f4f472bb454fdb8c00ba407bbabcdd retains ENOENT/LSP and readiness
+causes, resolved runtime caller frames and debugd2be936b…. Its native protocol
+reason has no fabricated process stack (provider warns about that unframed leaf).
+Migration579742aa…/provider4fe98d20… match debug0228ee13… from first Platform
+probe. Each UUID appears in the corresponding deployment upload/map report.
+Restricted native build record was retrieved: deployment.build_failed, compile,
+exit1, diagnostic_status=available, actual esbuild Unexpected-semicolon reason.
+It remains separate from generic Sentry/error graphs and was not copied here.
+
+Complete-body privacy audit:34 retrieved JSON artifacts /16 event details scanned
+against13 real operator/account secret values, with7 required positive retained
+reasons. Real credentials, account email and generated health body absent.20 inert
+canary-bearing fields exist solely in Sentry-added mapped internal probe source
+context (stacktrace/rawStacktrace.frames.context), not captured exception values,
+tags, request data or customer source. This is not described as blanket raw-body
+canary absence; those literal fixture strings were deliberately embedded in the
+uploaded private internal code maps. Public/exception canary redaction and finite
+converter omission hold. Sentry user enrichment remains absent. Normal resumed
+OAuth/expected expired-token denial window returned0 Auth events;460/469 own the
+full local expected-denial matrix. All independent origins remain per-occurrence,
+not globally suppressed. Uploaded browser artifact hashes/debug IDs were saved:
+index81628b41…, queries3709d498…, conversion Worker1c78c40f…; actual Worker frames
+resolve through the uploaded conversion map, while main-thread event image names
+the Queries asset. Do not confuse those two debug images.
+
+Generated/deployed settings compared: Platform actual logs/traces enabled and
+sample1, invocation logs on with query redaction; BFF/Dispatch custom logs enabled,
+sample1 and invocation logs off; Auth observability omitted by provider settings,
+matching generated disabled persistent raw logging. Auth uses its private Sentry
+project. No Sentry dependency added to Dispatch/BFF. Documentation research:
+[Cloudflare errors/outcomes](https://developers.cloudflare.com/workers/observability/errors/)
+and [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+explain provider-native termination/startup and sampling;10021 covers startup
+rejection, invocation outcomes distinguish exception/CPU/memory limits.450/local
+top-level proof covers safely executable pre-context failures. No CPU/OOM/boot
+exhaustion was deliberately induced; no application stack/SDK delivery is claimed
+when a provider terminates before or outside the handler. Actual provider API
+native failure was observed during artifact persistence and retained above.
+
+Cleanup completed17:27–17:28Z using exact original receipts:4 settled release rows,
+3 verified WfP candidates,3 build artifacts, all5 recorded source backups, route,
+Project/Workspace/synthetic account/admission;0 D1 databases existed. Main physical
+compute destroyed under cleanup attribution. Existing ownership helpers verified
+provider identity/absence before deleting PG ownership.4 build-runner DOs plus
+auxiliary retirement/coordinator/blocked alarm/migration storage and alarms were
+removed cold/settled. Then main Project maintenance/coordinator/native storage
+and alarms removed under exact cold/no-active-effects guards.503 metadata Worker
+was version-verified then deleted and GET404 confirmed. Private operator and all
+browser/local fixture handles stopped. No active owned intent/watchdog remains.
+Provider-retained deployment/image/Workflow/telemetry history and normal OAuth
+provider registration/history retention are not live Project resources; no broad
+provider-history purge was attempted.
+
+Source cleanup verified all12 instrumented files against current probe hashes AND
+saved original hashes before restoration, removed exactly4 owned probe modules,
+and verified restored hashes. Worktree now contains only intentional task/queue
+documentation changes. Real product correction94ff remains in original source.
+Private ownership/evidence directory remains only until clean publication/audit
+and final validation; credentials/source archives/trace payloads will be deleted
+then, retaining this bounded sanitized ledger. Clean regression begins with actual
+34-case native/runtime units and3 selected real-RPC retirement variants; no
+fresh broad/native campaign or weaker test is introduced.
+
+Clean regression passed:34/34 native-error/runtime units and3/3 selected470
+real-workerd RPC variants (7 unrelated cases unselected; final complete gate owns
+all). Hash restoration leaves only intended docs; no probe module/source remains.
+
+Final clean publication preflight: question—are the actual development-serving
+bytes free of every temporary probe and matched to the unchanged accepted
+executable candidate965bcd8e? Source-only inspection cannot prove serving cleanup.
+All owned cloud effects/resources are now settled/deleted, exact originals restored
+and focused regression passed. Run canonical full development deployment with
+existing Sentry source-map/artifact pipeline, same configured limits and cached
+restored image, no root check concurrently. Inspect actual four Worker versions,
+source/settings and browser assets afterward. Then run a fresh uncached complete
+root gate; earlier local gate is not substituted for that acceptance.

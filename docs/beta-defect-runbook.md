@@ -517,3 +517,30 @@ problem/error-reference schema or automatic token replay. Existing SDK delivery
 markers identify rejected delivery. Raw Auth logs remain disabled because pinned
 provider warnings outside onError can include metadata URLs. Task470 owns actual
 hosted evidence, serving revision and delivery correlation.
+
+## Cross-boundary retrieval limits
+
+Use the actual destination: Platform/Auth/browser defects use their separate
+Sentry projects; BFF and Dispatch local failures use their owning Workers Logs.
+Match release **and debug image/asset**, since temporary acceptance probes can
+share a repository release with clean bytes. Follow a native caller's
+`origin_error_id` to the originating record; finite sidecar reasons need not carry
+a JavaScript process stack.
+
+A `diagnose` result with `found=false` is not proof that no defect occurred.
+For a late stream or Workflow failure, also search the owning Sentry project by
+its existing `error_id` or `operation_id` tag within the occurrence window. The
+bounded organization Events API query with project selection and those tags can
+resolve the exact event; then retrieve its event detail. Preserve the distinction
+between a console-emitted receipt and actual searchable retention. A binary
+response that has already started cannot become a replacement JSON problem.
+
+Inspect actual useful exception values and symbolicated source separately. Sentry
+can add internal source context from uploaded maps; static fixture literals in
+that code are different from captured runtime data. Never embed real credentials
+in a probe or source map. Stackless finite causes and shared/cycle markers may
+produce provider missing-frame warnings: record the partial evidence and retain
+resolved owning frames rather than inventing a stack. Provider CPU/memory/startup
+termination may precede application capture; use provider outcomes and deployment
+rejections, without deliberately exhausting customer compute. Detailed observed
+limits and matching evidence live in [470](../tasks/470-remaining-error-visibility-acceptance.md).
