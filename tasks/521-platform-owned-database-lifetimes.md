@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [520](520-auth-owned-database-lifetimes.md)
 **Open questions:** none
@@ -43,10 +43,10 @@ Use 519 Hyperdrive/pg research and current official MCP SDK transport lifecycle 
 
 ## Behavior and acceptance
 
-- [ ] AC1: All Platform public/Workflow entrypoints use the canonical scope and preserve REST/MCP service parity and authorization.
-- [ ] AC2: MCP disconnect and streamed source cancellation settle only the relevant action/pin, with no closed-client access or replacement of primary errors.
-- [ ] AC3: Retry/cancel reconciliation and completed mutation outcomes retain 459/461 diagnostic behavior.
-- [ ] AC4: No transport-owned duplicate connection/cleanup policy remains; each intentionally longer domain phase has a named 496/497/476/523 owner.
+- [x] AC1: All Platform public/Workflow entrypoints use the canonical scope and preserve REST/MCP service parity and authorization.
+- [x] AC2: MCP disconnect and streamed source cancellation settle only the relevant action/pin, with no closed-client access or replacement of primary errors.
+- [x] AC3: Retry/cancel reconciliation and completed mutation outcomes retain 459/461 diagnostic behavior.
+- [x] AC4: No transport-owned duplicate connection/cleanup policy remains; each intentionally longer domain phase has a named 496/497/476/523 owner.
 
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
@@ -98,4 +98,12 @@ Commit with exact subject `521-platform-owned-database-lifetimes`; include purpo
 
 ## Completion record
 
-Fill during execution, not before proof exists: branch/base/predecessors; AC → actual behavior/owner; resolved decisions and pin/source/consequence; commands/discovered cases/candidate/results; deleted owners and preserved assertions; docs; **Open questions: none** at completion; owned cleanup/residues; commit/target/verified remote result. If blocked, state completed ACs, first failure, exact remaining question/gate, resolution owner, owned resources and safe next action. Required defects are not optional follow-ups.
+Starting state: `main` at `9e56296a`, tracking `origin/main`; no staged, untracked or unpushed commits. The unfinished unstaged Platform scope, tests and documentation diff was this task's admitted work, with no unrelated changes. Predecessor 520 was complete; suspended 513, 434's named host deferral and accepted 470 evidence were preserved. Before delivery, `origin/main` advanced to disjoint runner commit `5c952c90`; `main` fast-forwarded to it without touching this task's files, and docs checks passed again.
+
+- AC1/AC4: Platform `createDatabaseScope` now delegates connection and close to 519's `withConnectedDatabase`. HTTP readiness, principal, dashboard creation/archive and deployment adapters use request-correlated cleanup reporting; MCP uses actor-correlated reporting per tool; Workflow uses operation-correlated reporting. `rg 'createDb\(|createDatabaseScope' apps/platform/src` found no remaining production `createDb` acquisition. `sandbox/maintenance.ts` retains the canonical domain scope. Legacy `createDb` fixtures/tooling remain assigned to 522; long workspace/source and deployment-provider phases remain assigned to 496/497/476 and 523.
+- AC2: MCP keeps no client for discovery/framing, opens a new connection per authorized tool, and waits for started tools to settle on SSE EOF, failure or cancel. The HTTP archive closes its authorization/checkpoint SQL scope before R2 open; immutable archive bytes require no later SQL pin-release action. Existing real stream fixtures retain cancellation and late-read failure behavior; connected-scope injection checks close counts and secondary error evidence.
+- AC3: Action plus close failure retains primary cause and both errors; a completed action survives close failure with its diagnostic. Workflow phase evidence groups settled provider and close failures into one occurrence without changing durable result/retry mapping. Real PostgreSQL deployment controls and workerd Workflow tests cover retry, unknown effect and cancellation.
+- Research: no new provider mechanism or version change. Used 519's pinned pg 8.23.0/Drizzle 0.45.3 research and 470's installed MCP SDK stateless transport lifecycle evidence; reviewed current pinned scope/handler source. Response headers alone do not settle active tools.
+- Verification: focused Platform unit selectors passed 2 files/25 tests; real PostgreSQL HTTP/MCP/source archive/deployment controls/Workflow selectors passed 5 files/87 tests; Platform typecheck, architecture and docs checks passed. The first full `corepack pnpm check` found 1 of 523 Platform integration cases expecting the old lazy client's `Failed query` text. The missing database now rejects during explicit connect; the admission fixture was corrected to count only entered actions, and its full focused file passed 21 tests. Fresh final root `corepack pnpm check` passed 32/32 tasks, zero cached, including 45 Platform integration files/523 tests, 59 Platform unit files/718 tests and both Worker suites. No assertion was weakened or timeout raised.
+- Removal/docs: removed Platform's duplicate connect/close/aggregate implementation, retained domain-specific diagnostic and stream settlement adapters, and updated `docs/code-architecture.md`, `docs/agent-interface.md` and 514's removal map. Public schemas, environment, resource naming, starter and deployment contracts did not change.
+- Open questions: none. Debug residues: removed; no owned long-running processes or temporary configuration remain after verification. 525 retains final hosted Hyperdrive/transport proof; it was not run here. Delivery SHA and verified `origin/main` result are reported in the final response.

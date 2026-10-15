@@ -3,12 +3,11 @@ import {
   MAX_PROJECT_CREATION_REQUEST_BYTES,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
-import { createDatabaseScope } from "../database-scope.js";
 import { getQuotaPolicy } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import { ProjectsService } from "../projects/service.js";
 import { boundedJson } from "./bounded-json.js";
-import type { AppBindings } from "./context.js";
+import { type AppBindings, requestDatabaseScope } from "./context.js";
 import { createSessionVerifier } from "./session-verifier.js";
 
 export function createControlPanelProjectCreation() {
@@ -24,7 +23,7 @@ export function createControlPanelProjectCreation() {
     const session = await createSessionVerifier(c.env).verify(c.req.raw);
     if (session.kind !== "authenticated")
       throw new VibeEasyError("auth.required");
-    const catalog = await createDatabaseScope(c.env)((db) =>
+    const catalog = await requestDatabaseScope(c)((db) =>
       new ProjectsService(db, getQuotaPolicy(c.env).projects).creationCatalog(
         session.principal,
       ),
@@ -52,7 +51,7 @@ export function createControlPanelProjectCreation() {
     );
     if (!parsed.success || new URL(c.req.url).search)
       throw new VibeEasyError("request.validation_failed");
-    const project = await createDatabaseScope(c.env)((db) =>
+    const project = await requestDatabaseScope(c)((db) =>
       new ProjectsService(db, getQuotaPolicy(c.env).projects).create(
         session.principal,
         parsed.data,

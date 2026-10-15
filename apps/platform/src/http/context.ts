@@ -23,6 +23,13 @@ export type AppBindings = {
 
 export type AppContext = Context<AppBindings>;
 
+/** Keep close-only diagnostics in the request's correlation family. */
+export function requestDatabaseScope(c: AppContext) {
+  return createDatabaseScope(c.env, (cleanup) => {
+    (c.get("telemetry") ?? requestTelemetry(c.env)).capture(cleanup);
+  });
+}
+
 export async function resolvePrincipal(
   c: AppContext,
   verifier: SessionVerifier = createSessionVerifier(c.env),
@@ -46,9 +53,7 @@ export async function withPrincipal<T>(
   const principal = await resolvePrincipal(c);
   if (!principal?.userId) throw new VibeEasyError("auth.required");
 
-  return createDatabaseScope(c.env, (cleanup) => {
-    (c.get("telemetry") ?? requestTelemetry(c.env)).capture(cleanup);
-  })(async (db) => {
+  return requestDatabaseScope(c)(async (db) => {
     const currentTelemetry = c.get("telemetry");
     if (currentTelemetry) {
       c.set(

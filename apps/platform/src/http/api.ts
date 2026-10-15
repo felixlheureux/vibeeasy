@@ -1,7 +1,6 @@
 import { CONTROL_PLANE_CONTRACT_VERSION, newId } from "@vibeeasy/contracts";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { createDatabaseScope } from "../database-scope.js";
 import { createDeploymentsHttp } from "../deployments/http.js";
 import { enrichError, restError, VibeEasyError } from "../errors.js";
 import { createIdeHttp } from "../ide/http.js";
@@ -9,7 +8,11 @@ import { handleMcp } from "../mcp/resource-server.js";
 import { requestTelemetry } from "../observability.js";
 import { createProjectsHttp } from "../projects/http.js";
 import { createHeadlessIdeService } from "../sandbox/ide-service.js";
-import { type AppBindings, withActorIdentity } from "./context.js";
+import {
+  type AppBindings,
+  requestDatabaseScope,
+  withActorIdentity,
+} from "./context.js";
 import { createControlPanelAccount } from "./control-panel-account.js";
 import { createControlPanelIdentity } from "./control-panel-identity.js";
 import { createControlPanelProjectCreation } from "./control-panel-project-creation.js";
@@ -68,9 +71,7 @@ export function createApiApp() {
 
   api.get("/ready", async (c) => {
     try {
-      await createDatabaseScope(c.env, (cleanup) => {
-        c.get("telemetry").capture(cleanup);
-      })(async (db) => {
+      await requestDatabaseScope(c)(async (db) => {
         await db.execute(sql`SELECT 1`);
       });
       return c.json({
@@ -126,7 +127,7 @@ export function createApiApp() {
         action(
           createHeadlessIdeService(
             c.env,
-            createDatabaseScope(c.env),
+            requestDatabaseScope(c),
             c.get("telemetry"),
             c.req.raw.signal,
             (pending) => c.executionCtx.waitUntil(pending),

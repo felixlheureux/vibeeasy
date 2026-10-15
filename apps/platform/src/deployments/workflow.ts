@@ -31,8 +31,11 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
   /** Cleanup cannot replace the error that made a mutation uncertain. */
   protected async withDatabase<T>(
     action: (db: Database) => Promise<T>,
+    telemetry?: Telemetry,
+    reportCleanup: (cause: unknown) => void = (cause) =>
+      (telemetry ?? requestTelemetry(this.env)).capture(cause),
   ): Promise<T> {
-    return createDatabaseScope(this.env)(action);
+    return createDatabaseScope(this.env, reportCleanup)(action);
   }
   protected telemetry(operationId: string): Telemetry {
     return requestTelemetry(
@@ -87,8 +90,10 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
         }
         let result: "ready" | "queued" | "stopped";
         try {
-          result = await this.withDatabase((db) =>
-            new DeploymentService(db, {}).admit(operation.data.operationId),
+          result = await this.withDatabase(
+            (db) =>
+              new DeploymentService(db, {}).admit(operation.data.operationId),
+            telemetry,
           );
         } catch (cause) {
           telemetry.capture(enrichError(cause, { phase: "admission" }));
@@ -110,18 +115,22 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
         if (!this.env.HYPERDRIVE?.connectionString)
           throw new Error("deployment_database_unavailable");
         const failures: { cause: unknown; context: DiagnosticContext }[] = [];
+        const cleanupFailures: unknown[] = [];
         let result: DeploymentStepResult;
         try {
-          result = await this.withDatabase((db) =>
-            new DeploymentService(
-              db,
-              this.phases(db, operation.data.operationId),
-              undefined,
-              undefined,
-              (cause, context) => {
-                failures.push({ cause, context });
-              },
-            ).runPhase(operation.data.operationId, key),
+          result = await this.withDatabase(
+            (db) =>
+              new DeploymentService(
+                db,
+                this.phases(db, operation.data.operationId),
+                undefined,
+                undefined,
+                (cause, context) => {
+                  failures.push({ cause, context });
+                },
+              ).runPhase(operation.data.operationId, key),
+            telemetry,
+            (cause) => cleanupFailures.push(cause),
           );
         } catch (cause) {
           // One occurrence can include a settled provider failure followed by
@@ -143,8 +152,26 @@ export class DeploymentWorkflow extends WorkflowEntrypoint<
           }
           throw cause;
         }
-        for (const failure of failures)
-          telemetry.capture(enrichError(failure.cause, failure.context));
+        if (failures.length || cleanupFailures.length) {
+          const causes = [
+            ...failures.map((failure) =>
+              enrichError(failure.cause, failure.context),
+            ),
+            ...cleanupFailures,
+          ];
+          telemetry.capture(
+            enrichError(
+              causes.length === 1
+                ? causes[0]
+                : new AggregateError(
+                    causes,
+                    "deployment_phase_secondary_failure",
+                    { cause: causes[0] },
+                  ),
+              { phase: key, ...failures[0]?.context },
+            ),
+          );
+        }
         return result;
       },
       this.stepConfig(),

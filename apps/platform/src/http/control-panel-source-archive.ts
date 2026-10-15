@@ -1,13 +1,12 @@
 import { ProjectIdSchema } from "@vibeeasy/contracts";
 import { Hono } from "hono";
-import { createDatabaseScope } from "../database-scope.js";
 import { getQuotaPolicy } from "../env.js";
 import { restError, VibeEasyError } from "../errors.js";
 import { requestTelemetry } from "../observability.js";
 import { ProjectSourceArchiveService } from "../projects/source-archive.js";
 import { SourceArchiveCancelled } from "../projects/source-archive-cancelled.js";
 import { SourceBackupStore } from "../sandbox/source-backup-store.js";
-import type { AppBindings } from "./context.js";
+import { type AppBindings, requestDatabaseScope } from "./context.js";
 import { createSessionVerifier } from "./session-verifier.js";
 
 export function createControlPanelSourceArchive() {
@@ -49,7 +48,7 @@ export function createControlPanelSourceArchive() {
     let archive: Awaited<ReturnType<ProjectSourceArchiveService["read"]>>;
     try {
       archive = await new ProjectSourceArchiveService(
-        createDatabaseScope(c.env),
+        requestDatabaseScope(c),
         getQuotaPolicy(c.env),
         new SourceBackupStore(c.env.DEVELOPMENT_SOURCE_BACKUPS, {
           captureFailure: (cause) => {

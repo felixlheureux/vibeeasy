@@ -23,7 +23,9 @@ export async function handleAuthorizedMcp(
   const actorTelemetry = telemetry.child({
     actor_id: String(actor.userId),
   });
-  const withDatabase = createDatabaseScope(env);
+  const withDatabase = createDatabaseScope(env, (cleanup) =>
+    actorTelemetry.capture(cleanup),
+  );
   const activeTools = new Set<Promise<unknown>>();
   let cleanup: Promise<void> | undefined;
   const settleTools = () =>

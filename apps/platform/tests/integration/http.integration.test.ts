@@ -10,6 +10,17 @@ const env = {
 } as never;
 
 describe("Platform HTTP and resource server boundary", () => {
+  it("answers consecutive readiness requests through real PostgreSQL", async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await app.request("/ready", {}, env);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        status: "ready",
+        service: "platform",
+      });
+    }
+  });
+
   it("uses workspace routes and rejects unauthenticated requests", async () => {
     const workspace = await app.request(
       "/v1/projects/prj_invalid/workspace",

@@ -2,7 +2,7 @@
 
 ## Planned backend simplification
 
-519 has introduced `createConnectedDatabase` and `withConnectedDatabase` in `packages/db`. Each creates a fresh ordinary `pg.Client`, awaits connection before giving it to Drizzle, and closes it once after its owned action. A failed connection is closed and discarded. Action plus close failure retains the action as cause and both errors; close failure after a completed action goes to the caller's required diagnostic sink without changing the result. No query retry or driver scheduling is added. Long-lived local fixtures can own a connected handle and close it explicitly. Existing `createDb`/`RequestScopedClient` callers remain until Auth (520), Platform (521), and tooling/fixtures (522) migrate; those intermediate commits are not separately deployed. Runtime/source/deployment phases close SQL scopes before native/provider waits through their owning tasks. Domain policy and error capture remain at their accountable owners. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md).
+519 introduced `createConnectedDatabase` and `withConnectedDatabase` in `packages/db`. Each creates a fresh ordinary `pg.Client`, awaits connection before giving it to Drizzle, and closes it once after its owned action. A failed connection is closed and discarded. Action plus close failure retains the action as cause and both errors; close failure after a completed action goes to the caller's required diagnostic sink without changing the result. No query retry or driver scheduling is added. Auth (520) and Platform (521) use this owner; remaining tooling/fixtures and the old `createDb`/`RequestScopedClient` exports belong to 522. These intermediate commits are not separately deployed. Runtime/source/deployment phases close SQL scopes before native/provider waits through their owning tasks. Domain policy and error capture remain at their accountable owners. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md).
 
 
 ## Deployment observation boundary
@@ -720,10 +720,17 @@ credentials. These checks prohibit removed owners rather than exempting old path
 
 ## Request database cleanup
 
-Platform withPrincipal and readiness reuse createDatabaseScope's primary-plus-close
-precedence. Request owners supply completed-action cleanup reporting: a close-only
-failure is captured and returns the completed action value. Other domain scopes
-retain their existing throw behavior. Auth owns a small adapter around the shared
+Platform's `createDatabaseScope` delegates connection and close to the shared
+connected scope. HTTP request owners report completed close failures through their
+request telemetry; MCP tool invocations use actor telemetry, and Workflow uses its
+operation telemetry. A close-only failure is captured without changing a completed
+action. An escaping action-plus-close failure retains the primary cause and both
+errors. MCP authenticates before opening a tool scope; each started tool owns its
+client through action settlement, including response-stream cancellation. Source
+archive selection closes its SQL scope before opening the immutable R2 body, so
+stream callbacks hold only authorized record metadata. Later SQL actions open a
+fresh scope. Existing long workspace/source and deployment-provider phases remain
+assigned to 496/497/476 and 523. Auth owns a small adapter around the shared
 connected database scope for its handler, readiness, credential dispatch and
 pages; it does not import Platform. Better Auth is constructed within the
 invocation from the connected Drizzle handle; no client enters module state.

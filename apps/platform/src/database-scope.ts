@@ -1,55 +1,30 @@
 import {
-  createDb,
   type Database,
   type DatabaseBindingInput,
+  withConnectedDatabase,
 } from "@vibeeasy/db";
 
+import type { Env } from "./env.js";
 import { enrichError } from "./errors.js";
+import { requestTelemetry } from "./observability.js";
 
 export type DatabaseScope = <T>(
   action: (db: Database) => Promise<T>,
 ) => Promise<T>;
 
-/** One independent client per scope; no transaction spans application/provider work. */
+/** One connected client per action; the action settles before its client closes. */
 export function createDatabaseScope(
   input: DatabaseBindingInput,
-  reportCompletedCleanup?: (cause: unknown) => void,
+  reportCompletedCleanup: (cause: unknown) => void = (cause) =>
+    requestTelemetry(input as Env).capture(cause),
 ): DatabaseScope {
-  return async <T>(action: (db: Database) => Promise<T>): Promise<T> => {
-    const db = createDb(input);
-    let result!: T;
-    let primary: unknown;
-    let failed = false;
-    try {
-      result = await action(db);
-    } catch (cause) {
-      failed = true;
-      primary = cause;
-    }
-    try {
-      await db.$client.end();
-    } catch (cleanup) {
-      enrichError(cleanup, {
-        phase: "database_cleanup",
-        provider_operation: "database_cleanup",
-      });
-      if (failed)
-        throw new AggregateError(
-          [primary, cleanup],
-          "database_cleanup_failed",
-          { cause: primary },
-        );
-      if (reportCompletedCleanup) {
-        try {
-          reportCompletedCleanup(cleanup);
-        } catch {
-          /* Delivery cannot replace a completed request action. */
-        }
-        return result;
-      }
-      throw cleanup;
-    }
-    if (failed) throw primary;
-    return result;
-  };
+  return (action) =>
+    withConnectedDatabase(input, action, (cleanup) =>
+      reportCompletedCleanup(
+        enrichError(cleanup, {
+          phase: "database_cleanup",
+          provider_operation: "database_cleanup",
+        }),
+      ),
+    );
 }

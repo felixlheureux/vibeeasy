@@ -160,13 +160,13 @@ function fixture(
   unavailableUrl.pathname = `/missing_${projectId.replaceAll("-", "")}`;
   const scope: IdeDatabaseScope = async (action) => {
     const index = scopes.length;
-    try {
-      const databaseScope = createDatabaseScope(
-        options.failPost && index > 0 ? unavailableUrl.toString() : databaseUrl,
-      );
-      return await databaseScope(async (db) => {
-        scopes.push(db);
-        live++;
+    const databaseScope = createDatabaseScope(
+      options.failPost && index > 0 ? unavailableUrl.toString() : databaseUrl,
+    );
+    return databaseScope(async (db) => {
+      scopes.push(db);
+      live++;
+      try {
         if (index > 0 && !options.observations) expect(admitted).toBe(true);
         const projects = new ProjectsService(db);
         const result = await action({
@@ -204,10 +204,10 @@ function fixture(
           );
         }
         return result;
-      });
-    } finally {
-      live--;
-    }
+      } finally {
+        live--;
+      }
+    });
   };
   // Failure injection stays at the application-owned scope boundary, never a fake DB.
   const withScope: IdeDatabaseScope = async (action) => {
@@ -311,7 +311,7 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
       const pending = f.read();
       const rejected =
         reason === "failure"
-          ? expect(pending).rejects.toThrow("Failed query")
+          ? expect(pending).rejects.toThrow("does not exist")
           : expect(pending).rejects.toMatchObject({
               code: "project.not_found",
             });

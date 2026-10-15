@@ -456,6 +456,13 @@ Workflow retry durability does not make external provider effects exactly-once. 
 
 Do not bind Project/workspace/deployment truth to an MCP connection lifecycle.
 
+Each authorized tool invocation owns an independent connected PostgreSQL scope.
+An SSE response may outlive handler return; disconnect settles its started tool
+and closes that tool's client without rolling back an already admitted effect.
+Source archive downloads select authorized checkpoint metadata in a short SQL
+scope, then stream immutable R2 bytes after that scope closes. Cancellation
+settles the stream independently; no Database is retained by its callbacks.
+
 Use protocol-era-neutral language:
 
 ```text

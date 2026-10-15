@@ -492,13 +492,7 @@ it("actual live Workflow callback settles cancellation cooperatively before the 
   }
 });
 
-it.each([
-  "admission",
-  "phase",
-  "admission_cleanup",
-  "phase_cleanup",
-  "cleanup",
-] as const)(
+it.each(["admission", "phase", "admission_cleanup", "phase_cleanup"] as const)(
   "captures %s before actual nonretryable Workflow mapping without replay",
   async (fault) => {
     const f = await setup({ fault, automatic: true, sinkFailure: true });
@@ -518,14 +512,8 @@ it.each([
         phase: fault.startsWith("phase") ? "build" : "admission",
       });
       const evidence = JSON.stringify(record);
-      expect(evidence).toContain(
-        fault === "cleanup"
-          ? "distinct_cleanup_close_rejection"
-          : "distinct_nested_database_reason",
-      );
-      expect(evidence).toContain(
-        fault === "cleanup" ? "db.$client.end" : "DeploymentProof.withDatabase",
-      );
+      expect(evidence).toContain("distinct_nested_database_reason");
+      expect(evidence).toContain("proofAction");
       expect(evidence).toContain("index.js:");
       expect(evidence).not.toContain("workflow-secret-canary");
       if (fault.endsWith("_cleanup"))
@@ -541,11 +529,7 @@ it.each([
       // the original exception must already have reached the owning sink.
       expect(status.error?.message).toContain("NonRetryableError");
       await expect.poll(() => f.envelopes.length).toBe(1);
-      expect(f.envelopes[0]).toContain(
-        fault === "cleanup"
-          ? "distinct_cleanup_close_rejection"
-          : "distinct_nested_database_reason",
-      );
+      expect(f.envelopes[0]).toContain("distinct_nested_database_reason");
       await expect
         .poll(() =>
           f.diagnostics.some((r) => r.event === "telemetry.delivery_failed"),
@@ -556,6 +540,44 @@ it.each([
     }
   },
 );
+
+it("reports admission close failure without turning a completed Workflow into a retry", async () => {
+  const f = await setup({
+    fault: "cleanup",
+    automatic: true,
+    sinkFailure: true,
+  });
+  try {
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    await expect
+      .poll(
+        () => f.diagnostics.filter((r) => r.event === "platform.error").length,
+      )
+      .toBe(1);
+    const record = f.diagnostics.find((r) => r.event === "platform.error");
+    expect(record).toMatchObject({
+      phase: "database_cleanup",
+      operation_id: f.deploymentId,
+      deployment_id: formatDeploymentId(f.deploymentId),
+    });
+    const evidence = JSON.stringify(record);
+    expect(evidence).toContain("distinct_cleanup_close_rejection");
+    expect(evidence).toContain("db.$client.end");
+    expect((await f.product())?.status).toBe("succeeded");
+    expect(f.calls).toEqual([
+      "build",
+      "database",
+      "migrate",
+      "publish",
+      "health",
+      "activate",
+    ]);
+    await expect.poll(() => f.envelopes.length).toBe(1);
+    expect(f.envelopes[0]).toContain("distinct_cleanup_close_rejection");
+  } finally {
+    await f.cleanup();
+  }
+});
 
 it("captures phase execution and failed exact observation once each while preserving PostgreSQL reconciliation fences", async () => {
   const f = await setup({ failure: "unknown", fault: "inspect" });

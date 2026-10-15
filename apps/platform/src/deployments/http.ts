@@ -4,9 +4,12 @@ import {
   ListDeploymentsInputSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
-import { createDatabaseScope } from "../database-scope.js";
 import { VibeEasyError } from "../errors.js";
-import { type AppBindings, withActorIdentity } from "../http/context.js";
+import {
+  type AppBindings,
+  requestDatabaseScope,
+  withActorIdentity,
+} from "../http/context.js";
 import { createScopedDeploymentService } from "./scoped-service.js";
 
 export function createDeploymentsHttp() {
@@ -35,7 +38,7 @@ export function createDeploymentsHttp() {
       if (!parsed.success) throw new VibeEasyError("request.validation_failed");
       const result = await withActorIdentity(c, (actor) =>
         createScopedDeploymentService(
-          createDatabaseScope(c.env),
+          requestDatabaseScope(c),
           c.env.VIBEEASY_APPS_DOMAIN,
           c.env,
           c.get("telemetry"),
@@ -51,7 +54,7 @@ export function createDeploymentsHttp() {
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const result = await withActorIdentity(c, (actor) =>
       createScopedDeploymentService(
-        createDatabaseScope(c.env),
+        requestDatabaseScope(c),
         c.env.VIBEEASY_APPS_DOMAIN,
       ).production(actor, parsed.data.project_id),
     );
@@ -68,7 +71,7 @@ export function createDeploymentsHttp() {
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const result = await withActorIdentity(c, (actor) =>
-      createScopedDeploymentService(createDatabaseScope(c.env)).history(
+      createScopedDeploymentService(requestDatabaseScope(c)).history(
         actor,
         parsed.data,
       ),
@@ -82,7 +85,7 @@ export function createDeploymentsHttp() {
     });
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const result = await withActorIdentity(c, (actor) =>
-      createScopedDeploymentService(createDatabaseScope(c.env)).inspect(
+      createScopedDeploymentService(requestDatabaseScope(c)).inspect(
         actor,
         parsed.data.project_id,
         parsed.data.deployment_id,

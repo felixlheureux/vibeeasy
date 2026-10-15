@@ -45,35 +45,41 @@ export class DeploymentProof extends DeploymentWorkflow {
   private databaseScopes = 0;
   protected override withDatabase<T>(
     action: (db: Database) => Promise<T>,
+    telemetry?: Telemetry,
+    reportCleanup?: (cause: unknown) => void,
   ): Promise<T> {
     const scope = ++this.databaseScopes;
     const faults = (this.env as Env & { FAULT: string }).FAULT;
-    return super.withDatabase(async (db) => {
-      if (
-        faults?.includes("cleanup") &&
-        scope ===
-          (faults === "provider_cleanup"
-            ? 3
-            : faults.startsWith("phase")
-              ? 2
-              : 1)
-      ) {
-        const end = db.$client.end.bind(db.$client);
-        db.$client.end = async () => {
-          await end();
-          throw new Error("distinct_cleanup_close_rejection");
-        };
-      }
-      if (
-        (faults?.includes("admission") && scope === 1) ||
-        (faults?.startsWith("phase") && scope === 2)
-      )
-        throw new TypeError(
-          `distinct_${scope === 1 ? "admission" : "build"}_failure token=workflow-secret-canary`,
-          { cause: new Error("distinct_nested_database_reason") },
-        );
-      return action(db);
-    });
+    return super.withDatabase(
+      async function proofAction(db) {
+        if (
+          faults?.includes("cleanup") &&
+          scope ===
+            (faults === "provider_cleanup"
+              ? 3
+              : faults.startsWith("phase")
+                ? 2
+                : 1)
+        ) {
+          const end = db.$client.end.bind(db.$client);
+          db.$client.end = async () => {
+            await end();
+            throw new Error("distinct_cleanup_close_rejection");
+          };
+        }
+        if (
+          (faults?.includes("admission") && scope === 1) ||
+          (faults?.startsWith("phase") && scope === 2)
+        )
+          throw new TypeError(
+            `distinct_${scope === 1 ? "admission" : "build"}_failure token=workflow-secret-canary`,
+            { cause: new Error("distinct_nested_database_reason") },
+          );
+        return action(db);
+      },
+      telemetry,
+      reportCleanup,
+    );
   }
   protected override admissionConfig(): WorkflowStepConfig {
     return {
