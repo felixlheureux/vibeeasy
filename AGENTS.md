@@ -759,6 +759,16 @@ Active docs must describe what is true now. `discussions/` and `docs/archive/` a
 
 # 23. Change discipline
 
+## Task completion and Git delivery
+
+Use [docs/task-authoring.md](docs/task-authoring.md) and [tasks/TEMPLATE.md](tasks/TEMPLATE.md) for newly authored/assigned tasks. Resolve every question within the required outcome before completion; investigate routine choices autonomously. An unavailable fact or new human product/authorization decision is an explicit blocker, never permission to guess or weaken requirements. Required failed/unrun checks remain incomplete; only a preassigned named acceptance owner or explicit human waiver changes who owns proof. Preserve already-admitted scope and completed evidence.
+
+Assignment includes the completion commit and push to the established branch/remote unless the user says otherwise. Review the final diff, update accurate task/queue evidence, refresh/reconcile concurrent changes, revalidate affected behavior and stage only task-owned changes. A numbered task's completion commit subject is exactly its filename without .md; the body states purpose and verification. Unnumbered direct requests use a descriptive subject. Never force-push, discard unrelated work, bypass branch protection or infer deployment/merge authority.
+
+Verify that the remote contains the completion commit and report its SHA, target and actual delivery result. If push is blocked, preserve the work and distinguish local completion from delivery failure. Follow the [full delivery procedure](docs/task-authoring.md#completion-and-git-delivery); no repeated confirmation is needed for publication already authorized. Stop at the assigned task unless continued queue execution was authorized.
+
+## Implementation discipline
+
 Before coding, state internally:
 
 ```text
@@ -815,3 +825,4 @@ classify the cause
 A timeout may increase only when the path is otherwise proven correct and measured/documented legitimate latency shows the existing bound is wrong. Change the narrowest owning clock, record old/new values and evidence, and keep inner stuck/failure bounds effective. If the cause is still unknown, do not increase the timeout. Do not add blanket retries, sleeps, serialization, or worker caps merely to turn an unexplained timeout green. See [`docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy`](docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy).
 
 Never leave an active task/doc teaching an architecture that the code has already replaced.
+

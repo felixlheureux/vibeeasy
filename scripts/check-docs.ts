@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkTaskContracts } from "./task-contract.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -12,12 +13,14 @@ const activeDocs = [
   "docs/design-system.md",
   "docs/first-project-experience.md",
   "docs/dashboard-view-design.md",
+  "docs/task-authoring.md",
   "docs/architecture.md",
   "docs/local-development.md",
   "docs/platform-infrastructure.md",
   "docs/app-standard.md",
   "docs/generated-app-database-recipe.md",
   "tasks/README.md",
+  "tasks/TEMPLATE.md",
 ];
 
 const historicalDocs = new Set([
@@ -39,7 +42,10 @@ for (const file of historicalDocs) {
   }
 }
 
-for (const file of ["docs/rebuild-progress.md", "docs/unified-platform-worker.md"]) {
+for (const file of [
+  "docs/rebuild-progress.md",
+  "docs/unified-platform-worker.md",
+]) {
   if (existsSync(resolve(root, file))) {
     errors.push(`Historical document remains in active docs root: ${file}`);
   }
@@ -52,6 +58,14 @@ const taskDocs = existsSync(resolve(root, "tasks"))
   : [];
 
 const filesToCheck = [...new Set([...activeDocs, ...taskDocs])];
+errors.push(
+  ...checkTaskContracts(
+    taskDocs.map((path) => ({
+      path,
+      text: readFileSync(resolve(root, path), "utf8"),
+    })),
+  ),
+);
 const markdownLink = /!?\[[^\]]*\]\(([^)]+)\)/g;
 
 for (const file of filesToCheck) {
@@ -82,7 +96,7 @@ for (const file of filesToCheck) {
     const pathOnly = target.split("#", 1)[0]?.split("?", 1)[0];
     if (!pathOnly) continue;
 
-    let decoded;
+    let decoded: string;
     try {
       decoded = decodeURIComponent(pathOnly);
     } catch {

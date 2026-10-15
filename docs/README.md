@@ -77,6 +77,8 @@ For platform UI, theme, primitive or navigation changes, read [design-system.md]
 | [`first-project-experience.md`](first-project-experience.md) | Approved post-359 empty-account entry, creation/destination/agent-setup experience, truthful first-development history, private transient handoff and rendered quality criteria; not a claim of deployed behavior |
 | [`dashboard-view-design.md`](dashboard-view-design.md) | Approved post-368 per-view composition, retained-state and visual-review proof, and explicit full-size retirement; implemented composition and integrated acceptance, without another theme |
 | [`../tasks/README.md`](../tasks/README.md) | Current execution queue and unfinished work |
+| [`task-authoring.md`](task-authoring.md) | Task readiness, behavioral criteria, no-open-question completion, verification ownership and commit/push delivery |
+| [`../tasks/TEMPLATE.md`](../tasks/TEMPLATE.md) | Compact versioned executable-task form; existing in-flight/completed scope remains unchanged |
 | [`../README.md`](../README.md) | Human-facing repository overview and quick start |
 
 `templates/app` owns current published generated/customer application conventions;
@@ -184,9 +186,10 @@ Temporal information belongs in the task queue or CI results, not in architectur
 
 ## Automated checks
 
-`corepack pnpm docs:check` validates the active documentation set and local Markdown links. `corepack pnpm check` includes this check.
+`corepack pnpm docs:check` validates the active documentation set, local Markdown links and versioned numbered task contracts: metadata, IDs/dependencies, required sections, template placeholders, AC identifiers and completion/open-question consistency. Existing unversioned tasks are not retroactively reformatted. `corepack pnpm check` includes this check. See [task-authoring.md](task-authoring.md#mechanical-checks-and-adoption) for scope and limitations.
 
 `corepack pnpm check:architecture` additionally enforces high-risk Project/application vocabulary invariants in active code, including the canonical `/workspace/project` source root.
 
 Automation can catch broken references and selected architecture/vocabulary drift. It cannot decide whether every numeric literal is a runtime knob, public bound, security invariant, or harmless local implementation detail; agents must apply `configuration.md` before introducing or duplicating meaningful operational values.
+
 

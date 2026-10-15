@@ -1,567 +1,154 @@
-## Mandatory debugging versus completion verification
-
-Every executable task must distinguish the **inner debugging loop** from **completion verification**. Read [debugging.md](debugging.md): capture first-failure evidence, actual executing revision, last-good/first-bad boundary, falsifiable hypothesis and smallest sufficient test. Run focused/affected checks while correcting; required full/hosted gates certify the final candidate, not each patch. Before costly execution record the question, new evidence, target, scope and cleanup. Repeated uninformative attempts require reassessment, never timeout/coverage shortcuts. Record real passed/failed/unexecuted evidence at completion.
-
 # Coding-agent task authoring
 
-This document owns the durable conventions for writing executable tasks under `tasks/`.
+This document owns task specification, assignment, verification and delivery. [TEMPLATE.md](../tasks/TEMPLATE.md) is the compact executable form; [AGENTS.md](../AGENTS.md) owns repository-wide engineering constraints. The [queue](../tasks/README.md) owns execution order.
 
-A VibeEasy task is not merely a backlog item. It is an **engineering issue + implementation runbook** for an autonomous coding agent operating in a real repository.
+Specify one observable outcome, its authoritative owner, failure model and evidence. Keep task-specific decisions in the task and link to durable rules. Repeating an engineering handbook in every task obscures its contract.
 
-The central rule is:
+## Task-size and assignment
 
-> **Specify one small outcome, the authoritative implementation boundary, the failure model, and the proof of completion clearly enough that an agent cannot satisfy the task by taking the shortest compiling path.**
+Use an **implementation task** for one reviewable change, an **acceptance task** for bounded final verification, and an **investigation task** for a concrete question answered with evidence. Parent plans coordinate children and are not executable tasks.
 
-At the same time:
+A normal implementation task has one dominant outcome, 1–3 coupled boundaries, at most three milestones and 1–8 independent behavioral criteria. The usual 30–90 minutes of focused human-equivalent work and a few hundred implementation lines are heuristics, not quotas.
 
-> **Keep the executable unit small enough that one agent can implement, validate, review, and stop in one coherent loop. Broader goals belong in a parent plan with multiple executable tasks.**
+Split before assignment when a milestone could ship independently, architectural domains have different failure models, unrelated provider research/environments are needed, or the diff needs separate reviews. More than roughly 8–10 core implementation files across subsystems is a sizing alarm; supporting tests/docs do not automatically add a domain.
 
-`tasks/TEMPLATE.md` is the executable-task template and is authoritative together with this document.
+An unsplittable migration requires one atomic invariant, an explanation of why safe intermediate states cannot work, and explicit human acceptance of the larger scope. Never introduce compatibility scaffolding merely to make a clean replacement look smaller.
+
+Preserve completed evidence and already-admitted work. New requirements govern newly authored/newly assigned tasks; do not retrospectively expand an in-flight task or rewrite old acceptance as passed. A user-directed policy change applies within its actual scope.
+
+## Task contract and readiness
+
+New substantial executable tasks use Task contract 2. Use a unique numeric filename, matching Task heading, kind, status, priority, dependencies and Open questions fields. Dependencies are local links to exact numbered task files, or none. Parent/context links belong in the body.
+
+| Status | Meaning |
+| --- | --- |
+| planned | Product contract resolved; assignment still requires predecessors and queue eligibility |
+| in_progress | Admitted work on the defined outcome |
+| blocked | A specific fact, decision, access or dependency prevents progress |
+| awaiting_acceptance | Implementation exists; a gate owned here remains unpassed |
+| complete | All owned criteria/gates passed and no open questions remain |
+| suspended | Human-directed pause; no automatic resumption |
+
+Report delivery separately: pending, committed locally, push blocked, or pushed and remotely verified. Implementation completion, Git publication, CI and hosted deployment are different facts. A preassigned later task may own a named integrated assertion; the child does not thereby certify the broader release.
+
+Before assignment define the goal, observable behavior, scope, protected work, dependencies, required proof and delivery target policy. Resolve missing product/security/ownership/recovery decisions before calling the task ready. A blocked draft may retain its exact question; it is not an executable assignment.
+
+At execution start inspect branch, remote/upstream target, base revision, pre-existing changes, predecessor evidence and current owners. Use an established session/queue target; do not silently switch to main. Routine local choices are delegated to the agent, not reasons for repeated confirmation.
+
+## No open questions
+
+**A completed task leaves no open questions within its required outcome.** This includes behavior, ownership, failure/retry semantics, trust, configuration, tests, documentation, cleanup and delivery.
+
+Resolve routine questions through current code, applicable instructions, pinned dependencies, focused official research and tests. Record material answers and evidence. Do not substitute "probably", an unverified correctness assumption, a TODO or an unnamed later task for an answer.
+
+If evidence is unavailable or new human product/authorization direction is needed, preserve safe work and mark blocked. State the exact question, findings, recommended resolution, decision owner and next action. Do independent authorized work first. Never guess permission, discard data, weaken security/tests or expand the task merely to eliminate a question.
+
+A required external check that cannot run remains awaiting_acceptance; its uncertainty is a known blocker, not a pass. A user-directed waiver retains its scope/authority and is recorded as waived, never passed. An agent cannot grant its own waiver.
+
+Optional independent ideas can become follow-ups. Required behavior, unresolved defects or missing proof cannot move into a follow-up merely to close this task.
+
+## Behavioral specification and evidence
+
+Put the goal before procedural instructions. Describe the current gap and observable state after completion. Separate locked product/architecture invariants, current implementation direction, delegated local choices and illustrative examples. An example is not an exact API unless explicitly locked.
+
+Use stable AC1, AC2, etc. for 1–8 task-specific criteria. Map each to a scenario, expected result and proof boundary before coding: relevant inputs/preconditions, values/errors, effects and next allowed action. One meaningful test may prove several criteria.
+
+For example, an execution task can require that a request stops waiting while its command stays inspectable, a confirmed nonzero exit releases mutation ownership, cancellation cannot signal a successor, and a lost start response does not duplicate launch. "Improve recovery" does not specify these outcomes.
+
+For asynchronous work distinguish request lifetime, operation outcome, local activity and durable state. Include applicable duplicates/races, committed-but-response-lost and restart cases. For UI specify loading/empty/error/unknown states, interactions, stale scoped results and desktop/mobile review.
+
+Preserve newer correct code when task mechanics are stale. Verify the invariant, implement the remaining gap and record the deviation. Supported upstream mechanisms can change; hard product invariant conflicts need resolution, not silent redesign.
+
+## Applicable engineering contracts
+
+Use relevant rows as rule → current file/export → observable proof. Do not copy the table into every task or add implementation for an irrelevant row.
+
+| Concern | Decision and authoritative guidance |
+| --- | --- |
+| Architecture | Trace input → adapter → service/domain → state/narrow runtime port → provider. Reuse the actual owner and a known-good pattern; explain necessary deviations. [code-architecture.md](code-architecture.md) and AGENTS.md own the rules. No parallel transport-local business path or generic framework. |
+| State / races / retry | Name authority, atomic guard, competitors, duplicates, lost-response evidence and restart/reconciliation. No unguarded check-then-act invariant, network-spanning DB transaction or blind replay of unknown effects. |
+| Trust / bounds | Classify trusted control data, untrusted customer/source/output data, public-safe output, internal/provider identity and secrets. Authorize before effects; bound at the expensive owner. Name partial-resource ownership and cleanup. |
+| Public contracts | One schema and derived types in @vibeeasy/contracts; name real consumers, independent server validation, decoding/serialization and deliberate compatibility/removal impact. [agent-interface.md](agent-interface.md) owns public behavior. No provider/DB-derived DTO duplicates. |
+| Configuration | [configuration.md](configuration.md): wire bounds → contracts; security invariants → owning code; product allocation → QuotaPolicy; timing → RuntimeConfig; coordinates → EnvironmentConfig/CONFIG_CONTRACT; local details → named constants. Reuse semantic owners; no duplicate literals, misplaced raw environment reads or unnecessary env knobs. |
+| Forms / state | [control-panel-frontend.md](control-panel-frontend.md) owns TanStack Form/shared Zod/Field submission, Query scoped keys/cancellation, Router URL state and React/Zustand ownership. Prove invalid/no request and valid/single submission; fieldless actions are not forms. |
+| UI / design | Preserve shadcn foundation, chosen direction and [design-system.md](design-system.md). Generated source is editable; prefer variants/composition and give recurring treatments an owner. Routine contextual styling/accessibility needs no new approval. No duplicated style systems, import-only adoption claim or trivial wrapper framework. |
+| Errors / auth / diagnostics | Retain useful cause/message/phase and correlation at the accountable boundary with targeted secret redaction. Reuse canonical errors, HttpOnly/private-cache boundaries and Sentry/capture ownership. No swallowed observations, cosmetic wrappers, fake empty success or cleanup masking failure. Prove useful evidence retained and secrets excluded. |
+| Startup / deployment | [local-development.md](local-development.md) owns command/location/target/prerequisites, profiles, ports, readiness and cleanup. Shared code is not synchronized deployment; identify candidate/image/config and rollout owner. No silent target fallback or unrequested destructive/production action. |
+| Tests | [testing.md](testing.md) owns tiers, fixtures, runners and CI. Use the lowest-cost meaningful boundary, real PostgreSQL for DB semantics, narrow owned failure injection, and provider proof for provider guarantees. No mocks labeled integration, unchanged-primitive tests, huge snapshots, coverage boilerplate or empty selectors. |
+
+## External research and timeout failures
+
+Follow [external-dependency-research.md](external-dependency-research.md) for material external behavior. Ask only questions affecting implementation; inspect exact pins/config and current official docs, source/types or changelogs as needed.
+
+Record pin, official source, supported mechanism, guarantee versus observation/assumption and consequence. "Researched current docs" is insufficient. No unrelated research or incidental dependency upgrades.
+
+For unexplained timeouts follow [debugging.md](debugging.md): preserve clock, phase/elapsed time, unchanged focused reproduction, awaited invariant, relevant scheduling comparison, pin/source and cause classification. Unknown cause forbids an increase. Any increase needs old/new values, canonical narrow owner, measured/documented justification and proof stuck work still terminates.
+
+## Execution and scope control
+
+Use at most three milestones: establish the owning invariant, migrate coupled callers, remove obsolete paths and validate. Fix red focused gates before proceeding unless an explicitly documented migration requires a temporarily broken intermediate state.
+
+After each milestone and before delivery compare the diff with the goal and ACs. Every changed area must support a criterion, necessary dependency or required documentation. Starting maps do not excuse missing consumers or authorize unrelated rewrites.
+
+Fix defects introduced by this task and necessary coupled gaps. Independent cleanup, performance campaigns, upgrades and speculative abstractions stay out. If a prerequisite exceeds scope, define the smallest follow-up and keep this task blocked wherever its required outcome depends on it.
+
+Acceptance/audit tasks route discovered defects to small owning implementation tasks, preserve failure evidence and rerun affected acceptance. They do not authorize broad product rewrites.
+
+## Complete removal and documentation
+
+A clean replacement deletes obsolete owned code and actual callers/exports, dependencies, config, generated types, deployment wiring, exclusive tests and feature instructions. Flags, disabled code, compatibility facades and obsolete feature archives do not satisfy removal.
+
+Map meaningful old assertions to retained owners or the explicitly retired feature. Preserve shared auth/source/production behavior and unrelated coverage. Provider deletion needs exact ownership and environment authority; deleting declarations/state is not proof of deletion.
+
+Retired platform code is distinct from immutable customer data or completed evidence. Preservation/reset authority must be explicit. Existing Git history need not be duplicated into an archive.
+
+Update authoritative docs for changed implemented behavior in the same change and repair links. Planning is not a rollout claim. Explain why docs are unaffected when applicable; required docs are not future cleanup.
+
+## Verification and completion boundaries
+
+Before implementation define exact commands/selectors, location/environment, prerequisites, expected assertions and whether this task or a named acceptance task owns proof. Confirm runner discovery, including TSX/new paths and nonzero selected cases. Inspect actual CI triggers.
+
+Run focused checks during development, affected types/architecture/docs checks, then the final required gate. Default executable-code acceptance is fresh root corepack pnpm check on the final clean candidate. Documentation-only tasks may specify link/format checks; any other narrower gate needs explicit pre-assignment justification/authority. No self-exemption after failure.
+
+Required provider/cloud/host proof names exact target and candidate/image/config. Failed, skipped, unconfigured or unavailable required checks block completion. Preassigned later acceptance may own integrated proof only with its exact assertion, dependency and execution slot specified in advance. A child can finish its owned outcome without claiming that proof passed; the parent stays incomplete until its own gates pass.
+
+Follow [debugging.md](debugging.md): preserve first failure/revision, test a falsifiable hypothesis with the cheapest sufficient check, then final gates. Before expensive repetition record its new evidence. After two expensive repeats without new evidence or three speculative corrections, reassess; never abandon cleanup or lower acceptance.
+
+Remove owned debug probes, bypasses, temporary artifacts and fixtures; preserve redacted failure evidence and unrelated work. Report residues as removed / intentionally retained with reason / unresolved with next action. Recheck affected proof after cleanup/integration; repeat unrelated expensive suites only for concrete risk.
+
+## Completion and Git delivery
+
+Task assignment authorizes implementation, relevant local verification, routine fixes, task/doc updates and completion commit/push to the established target unless the user says otherwise. Branch protection and explicit deployment/approval boundaries still apply.
+
+1. Resolve every question and prove all owned criteria/gates. Review scope, unfinished branches, stale callers, no-op assertions, cleanup and doc accuracy. Compilation/happy-path success alone is insufficient.
+2. Record AC/evidence results and update the queue only when supported. Preserve completed/in-flight records and preassigned acceptance; do not advance past a blocker without established direction.
+3. Refresh the target remote immediately before publishing. Reconcile concurrent changes without losing others' commits/edits; revalidate affected behavior. Never reset unrelated work, force-push or bypass protection.
+4. Stage only this task. For numbered tasks the completion commit subject is exactly the filename without .md, e.g. 499-resumable-workspace-exec. The body explains purpose and verification. Prefer one coherent completion commit; never rewrite shared history to force a commit count. Unnumbered direct requests use a concise descriptive subject and need no manufactured numbered task.
+5. Push to the established branch/remote without asking again when authorized. Use a required PR path if protected; push permission does not authorize merge/deploy. Inspect rejected or ambiguous publication before retrying.
+6. Verify the remote contains the completion commit, allowing newer descendants. Report SHA, target and verified result. If publication is unavailable, distinguish local completion from delivery blocked and preserve exact next action.
+
+Prepare task evidence before its completion commit; report its SHA/remote verification in the final response or PR, rather than another commit solely to embed its own SHA. Do not claim end-to-end delivery before remote verification.
+
+## Continuation and final report
+
+For interrupted/blocked work keep one short task record: completed ACs, remaining work, exact question/failed gate, first failure/evidence, revision, unrelated changes, owned running resources and safe next action. No secrets or bulk logs. Resume against actual code; never replay unknown effects.
+
+Completion records include implemented ACs/owners, decisions/invariant/config/trust/race evidence, research pin/source/consequence, verification/candidate, removal/docs, Open questions: none, residues, optional independent follow-ups and delivery status. Required failures remain prominent.
+
+Stop after the owned outcome is verified and delivered. Start the next numbered task only when the user/session already authorizes continued queue execution.
+
+## Mechanical checks and adoption
+
+corepack pnpm docs:check includes structural checks for numbered documents declaring Task contract 2: required metadata/sections, matching IDs, duplicate IDs involving a versioned task, dependencies, unresolved template placeholders, AC identifiers and completion/open-question consistency. It cannot judge architecture, authorize deployment or certify reported tests/pushes.
+
+New executable tasks must use the versioned template; parent plans use their own index. Existing unversioned tasks/history remain untouched. Adopt on authoring/reassignment, not by bulk rewriting completed/in-flight work. Format checks supplement readiness and evidence review.
 
 ## Research basis
 
-Current coding-agent guidance converges on a few useful practices:
+Reviewed 2026-10-15 UTC (2026-10-14 America/Toronto):
 
-- well-scoped issue-like tasks with concrete paths/components outperform vague objectives;
-- work that is naturally multiple independently reviewable PRs should be split;
-- acceptance criteria and focused verification should be explicit;
-- long-horizon autonomous work is possible, but it needs a different operating model than ordinary numbered tasks;
-- persistent instructions should stay concise and high-signal rather than forcing agents to ingest unrelated repository context.
+- [GitHub coding-agent guidance](https://docs.github.com/en/copilot/tutorials/cloud-agent/get-the-best-results): scoped outcomes, concrete acceptance and relevant repository context.
+- [OpenAI prompting guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra): contextual instructions, reduced duplication and explicit completion.
 
-Authoritative references checked September 2026:
+These inform practice, not a guarantee of compliance. Repository-specific requirements and objective proof remain authoritative.
 
-- https://openai.com/business/guides-and-resources/how-openai-uses-codex/
-- https://developers.openai.com/blog/run-long-horizon-tasks-with-codex
-- https://docs.github.com/en/copilot/tutorials/cloud-agent/get-the-best-results
-- https://docs.github.com/en/copilot/tutorials/cloud-agent/improve-a-project
-- https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent
-
-Re-check current guidance when materially changing this authoring contract.
-
-# 1. Executable task vs parent plan vs acceptance/audit
-
-Use an **executable task** when one agent can produce one coherent reviewable change with one dominant outcome.
-
-Use a **parent plan** when the objective contains multiple independently mergeable outcomes. The parent owns sequencing/shared invariants; its children are executable.
-
-Use an **acceptance/audit task** when one broad final outcome must be validated across the completed product. Acceptance/audit files may span many domains, but they do not authorize broad feature implementation: discovered defects route to small executable tasks.
-
-Never disguise an epic as an executable task by adding more milestones.
-
-Completed tasks retain their completion record; in-flight tasks retain their agreed scope. Unless the user explicitly directs otherwise, new requirements belong in a new task after the active one, not appended acceptance that silently reopens a finished task. Record current branch/predecessor status, preserve concurrent pushes and refresh before committing. A task-template update governs future assignment; it does not automatically expand work already underway.
-
-# 2. Hard task-size contract
-
-A normal executable task should satisfy all of these:
-
-```text
-one dominant mergeable engineering outcome
-~30–90 minutes focused human-equivalent work in the common case
-roughly a few hundred lines of net implementation when practical
-1–3 tightly coupled implementation boundaries/modules
-1–3 implementation milestones maximum
-one primary failure/recovery model
-one reviewable PR-sized diff
-acceptance criteria all prove the same outcome
-```
-
-These are sizing heuristics, not line-count quotas.
-
-## Mandatory split triggers
-
-Split before implementation if any are true:
-
-```text
-4+ independently meaningful milestones
-one milestone could ship as a valid PR by itself
-3+ architectural domains with different invariants
-multiple unrelated provider/protocol research tracks
-independent portions require different external environments/credentials
-acceptance criteria describe several outcomes
-reviewer would reasonably request multiple PRs
-task clearly exceeds one focused agent session
-```
-
-A task with >3 implementation milestones, ~8–10 core implementation touch points across multiple subsystems, or >8 independent behavioral acceptance criteria is a sizing alarm.
-
-## Unsplittable migration exception
-
-Keep a larger executable migration only when splitting creates a broken/unsafe intermediate state, one atomic invariant genuinely spans the change, compatibility shims cannot make it incremental, and a human explicitly accepts the larger scope.
-
-# 3. Engineering quality is part of task correctness
-
-A task is **not complete because it compiles and its happy-path test passes**.
-
-The implementing agent must prove the applicable production invariant at the real owning boundary.
-
-Every substantial executable task should require an engineering preflight before coding.
-
-## A. Identify the authoritative path
-
-The task should tell the agent to trace the current path, for example:
-
-```text
-public schema/input
-→ REST/MCP/UI adapter
-→ application service/domain
-→ durable concurrency/state seam
-→ narrow provider/runtime port
-→ provider implementation
-→ canonical result/error mapping
-```
-
-If an existing authoritative path owns the behavior, extend that path. Do not create a parallel implementation merely because it is faster.
-
-Typical VibeEasy patterns to reuse when applicable:
-
-```text
-ProjectsService authorization + immutable template/source capability
-HeadlessIdeService + WorkspaceRuntime + ProjectCoordinator
-DeploymentService + narrow production/provider ports
-registerVibeEasyTool + canonical @vibeeasy/contracts schemas
-VibeEasyError + typed safe details + next_action
-Task-50/51 telemetry + capture-once diagnostics
-PostgreSQL/Testcontainers integration patterns
-real-cloud fail-closed fixture ownership + diagnostics-before-cleanup
-```
-
-If the task intentionally deviates from an existing pattern, require an explanation of why that pattern is insufficient.
-
-## B. Define state/race/retry semantics before the happy path
-
-For tasks involving mutation, persistence, providers, or distributed state, require answers to the applicable questions:
-
-```text
-What state is authoritative?
-What is atomic?
-What can race?
-What happens under concurrent identical requests?
-What happens if the side effect commits but the response is lost?
-What happens if provider outcome is unknown?
-What durable state enables restart/reconciliation?
-Is retry safe, convergent, inspect-first, or terminal?
-```
-
-A check-then-act sequence is not a concurrency invariant unless a DB constraint/lock/claim/lease/provider primitive actually serializes it.
-
-A provider timeout is not automatically a known failure.
-
-## C. Define trust boundaries
-
-For auth, browser content, source, logs, provider responses, URLs, secrets, and customer-controlled values, require explicit classification where relevant:
-
-```text
-trusted control data
-untrusted customer/result data
-public-safe data
-durable internal/provider identity
-secret/credential material
-```
-
-Never elevate untrusted data into authorization, instructions, routing, retry metadata, or telemetry tags for convenience.
-
-## D. Distinguish guarantee from observation
-
-For external systems, tasks must distinguish:
-
-```text
-official/normative guarantee
-pinned SDK/type/source behavior
-observed provider behavior
-assumption/inference
-```
-
-Do not implement synchronization/correctness based on dashboard state, eventual telemetry, or a method name when a stronger guarantee has not been verified.
-
-## E. Classify configuration and constants before implementation
-
-If a task adds or changes a meaningful timeout, TTL, retry interval, count, byte/size bound, concurrency limit, hostname, provider coordinate, quota, runtime knob, or similar operational value, require the agent to read `docs/configuration.md` and identify the canonical owner before coding.
-
-### Timeout-change precondition
-
-A timeout increase must never be authored as the assumed remediation for a failing test.
-
-If a task may change a timeout because testing is currently failing, require the implementation agent to first follow the investigation policy in [testing.md](testing.md#11-async-behavior-timeout-failures-and-flake-policy) and record:
-
-```text
-exact clock that expired
-failing phase and elapsed time
-narrow unchanged reproduction result
-isolation vs normal-scheduling comparison when load is plausible
-awaited condition/invariant
-pinned dependency/runtime + official documentation/source checked
-cause classification
-why a timeout change is needed instead of a correctness/fixture/resource fix
-```
-
-Allowed cause classifications:
-
-```text
-product/runtime correctness defect
-test/fixture correctness defect
-resource leak or contention
-documented provider/runtime behavior
-legitimate correct operation exceeding the existing bound
-still unknown
-```
-
-If the cause is `still unknown`, the task must **not** prescribe a timeout increase.
-
-When a timeout change is ultimately justified, require:
-
-```text
-old value
-new value
-canonical owner
-measured/documented evidence
-why this is the narrowest relevant clock
-proof stuck/failure cases still terminate at their inner bound
-```
-
-Do not let task prose say "increase timeout", "give CI more time", "raise budget", or equivalent as the first implementation milestone after an unexplained timeout.
-
-Use this classification:
-
-```text
-public wire/API bound
-→ @vibeeasy/contracts
-
-security/correctness invariant that operators must not casually tune
-→ owning code/contracts + tests
-
-product resource/safety allocation
-→ QuotaPolicy in @vibeeasy/config
-
-operational/runtime tuning
-→ RuntimeConfig in @vibeeasy/config
-
-environment/provider/secret/deployment coordinate
-→ EnvironmentConfig / CONFIG_CONTRACT in @vibeeasy/config
-
-pure local implementation detail
-→ named constant in the owning module
-```
-
-Tasks should explicitly prevent two opposite shortcuts:
-
-```text
-- duplicated semantic magic numbers scattered across modules;
-- turning every constant into an environment variable merely because it has a name.
-```
-
-One semantic knob has one authoritative owner. If a task discovers an existing owner, migrate/reuse it rather than introducing another default. If a provider hard limit differs from VibeEasy policy, keep those concepts separate and validate their relationship when necessary.
-
-## F. Turn applicable shared-contract/frontend rules into proof
-
-Use the applicability table in [TEMPLATE.md](../tasks/TEMPLATE.md#g-applicable-contractfrontenddeveloper-rules). For each relevant concern, name **rule → existing owner/export/path → observable proof**. Link to the durable rule; omit unrelated rows rather than pasting the whole frontend architecture into every task.
-
-A public-contract change must identify one schema in `@vibeeasy/contracts`, schema-derived types, each actual consumer and independently validated server boundary, transport decoding/serialization and compatibility impact. Distinguish public structure from UI-only fields/state and backend business rules. Shared-source imports do not prove runtime enforcement or synchronized deployed versions. [Code architecture](code-architecture.md#8-canonical-public-schemas-live-in-contracts) owns the detailed rule.
-
-For control-panel work, evaluate coherent shadcn customization and reuse; actual TanStack Form/shared-schema use; Query/Router/Form/React/Zustand ownership; scoped key factories and cancellation/retry; package exports/shared TS/browser-safe config; safe errors/render boundaries and one eventual Sentry seam; truthful accessible/mobile states; and explicit local/cloud startup targets when affected. The [frontend guide](control-panel-frontend.md) and [local-development guide](local-development.md) own these decisions. Shared contracts, required libraries and trust boundaries cannot become optional through vague task wording or a native-form exemption.
-
-UI tasks specify the desired experience, retained design direction, component owners and rendered desktop/mobile review—not a ban on classes or editable component source. Existing variants/composition are preferred; local contextual styling is allowed. Recurring treatments belong in meaningful variants, components or theme tokens without speculative wrappers. Routine design/accessibility improvements need no separate approval; replacement of the preset, brand direction, component library or requested layout does. Link to the current customization guideline when historical tasks contain blanket no-restyling language; preserve their records and in-flight scope rather than rewriting history.
-
-Evidence must match the claim: invalid input/no request and valid/single submission for Form; direct invalid server requests for server validation; real browser/BFF/Platform/Auth/database behavior for backend integration. HTTP fixtures cover failure UX but are not backend proof. Keep test count small through coherent journeys and focused cases, not third-party primitive tests, hook/CSS snapshots or new coverage quotas. Reuse the [testing rules](testing.md#control-panel-tests), exact runners and existing enforcement tools; report actual CI triggers and blocked cloud evidence.
-
-Installing a dependency, importing a schema, or adding a check that merely searches for an import is not adoption. Require working behavior and a narrow regression guard where useful. Automate objective engineering constraints; review visual consistency and representative consumers of shared UI changes. Modified generated components, local styling props and new variants are not violations on their own. Do not build generic enforcement/form/SDK frameworks to satisfy this preflight. Preserve completed/in-flight work and current correct patterns; a missing rule applies through a bounded follow-up, not an unrequested rewrite.
-
-# 4. Prohibited shortcut patterns
-
-Unless the task explicitly proves one safe, do not satisfy a task with:
-
-```text
-transport-local business logic bypassing the application service
-provider API/SDK calls directly from MCP/REST/UI adapters
-duplicated validation/error/retry semantics outside owning protocol/service
-SELECT/count/check then INSERT/create as concurrency control without atomic guard
-DB transaction held open across provider/network calls
-caller-generated opaque idempotency token when platform can own durable intent
-catch-all error swallowing that treats all failures as not-found/retryable
-blind retry after an unknown side-effect outcome
-fixed sleeps where an observable condition can be polled
-collect-unbounded-then-truncate behavior
-in-memory-only global/provider quotas
-mocks presented as proof of real provider/protocol behavior
-raw provider objects/IDs/tokens leaking through services to public adapters
-raw process.env access outside established typed configuration seams
-duplicated hard-coded product/runtime values bypassing canonical config/policy ownership
-making public-contract/security/correctness invariants deploy-time configurable merely to remove literals
-creating environment variables for values that only need canonical typed defaults
-new generic framework/repository/provider abstraction for one task
-TODO placeholder for a required correctness criterion
-weakening/removing existing tests only to make a new implementation pass
-```
-
-When one of these is genuinely correct for a specific boundary, the task must explain why. This does not permit self-approval of an exception to a direct user constraint.
-
-# 5. A task must answer the core questions
-
-Before assignment, a reader should be able to answer:
-
-```text
-What concrete outcome must exist?
-Why now / what does it unblock?
-What current code/docs are authoritative starting points?
-What existing repository pattern should be reused?
-What is the state/race/retry model?
-What trust boundary matters?
-What config/constant ownership applies to meaningful operational values?
-Which shared-contract/frontend/developer rules apply, and what owner/proof covers them?
-Which completed/in-flight tasks and concurrent changes must remain untouched?
-What external facts must be revalidated?
-What implementation path should the agent follow?
-What is explicitly forbidden/out of scope?
-What proof obligations demonstrate correctness?
-What exact condition means stop?
-```
-
-If these are unclear, the task invites guessing.
-
-# 6. Give a current starting map, not a stale prescription
-
-List a small number of current files/modules the agent must inspect first and at least one known-good pattern to reuse when one exists.
-
-Paths are starting points, not permission to overwrite newer correct code.
-
-If current code already implements part of the invariant correctly:
-
-```text
-preserve it
-verify it
-implement only the remaining gap
-report the difference from task wording
-```
-
-# 7. Separate invariants, direction, and examples
-
-Tasks should distinguish:
-
-```text
-Locked invariants
-→ product/architecture truths that must remain true
-
-Implementation direction
-→ intended current repository path
-
-Illustrative shapes
-→ examples, not exact APIs unless explicitly locked
-```
-
-If upstream behavior invalidates a mechanism, preserve the invariant and use the current supported mechanism.
-
-For UI, preserve the chosen design system and explicitly requested layout while leaving contextual composition, responsive presentation and appropriate reuse to the implementer. Do not turn every example class, spacing value or generated source line into an immutable acceptance criterion.
-
-# 8. External research must change implementation decisions
-
-Do not write only “research Cloudflare first.”
-
-State the few questions that affect this task:
-
-```text
-exact pinned SDK/API for X
-provider atomicity/retry/lifecycle guarantee
-permission/limit/security behavior
-which outcomes are definitive vs unknown/eventually consistent
-```
-
-Before coding, require the agent to record:
-
-```text
-Dependency/capability
-Pinned repo version/runtime
-Official source/spec checked
-Current supported mechanism
-Guarantee/constraint
-Task assumption still valid? yes/partially/no
-Implementation consequence
-```
-
-Blogs/search snippets are insufficient evidence for security, persistence, concurrency, deployment, or provider-lifecycle invariants when official docs/spec/source exist.
-
-Multiple unrelated external research tracks are a split signal.
-
-# 9. Define proof obligations before implementation
-
-Every task should prove the subset relevant to its outcome:
-
-```text
-happy path
-concurrency / duplicate delivery
-lost response / unknown outcome
-restart / cold-state recovery
-authorization / trust boundary
-bounds / resource safety
-provider failure classification
-cleanup ownership/idempotency
-observability/diagnosability
-```
-
-Do not invent irrelevant tests. But if a proof is relevant, do not omit it because the happy path is green.
-
-Prefer deterministic failure injection through the narrow VibeEasy-owned port for application recovery semantics:
-
-```text
-provider succeeds then local persistence fails
-provider timeout after possible commit
-same request concurrently
-stale state between read and mutation
-quota crossed concurrently
-```
-
-Use the real provider when provider behavior itself is what must be proven.
-
-# 10. Ordered implementation playbook
-
-For non-trivial tasks, prefer:
-
-```text
-0. inspect current code + revalidate external facts + classify meaningful config/constant ownership
-1. add/adjust authoritative type/schema/state/config invariant
-2. add focused proof for the seam/failure model
-3. migrate the owned caller/path
-4. remove obsolete parallel path / duplicate semantic constants
-5. run focused validation
-6. update durable docs
-7. run full deterministic gate
-8. run explicit real-provider acceptance when required
-```
-
-Do not accumulate failures across milestones. Fix the focused gate before continuing unless a documented migration sequence requires a temporarily broken intermediate state.
-
-# 11. Acceptance criteria are observable proofs
-
-Good:
-
-```text
-dashboard/MCP Project creation has no workspace_id input; existing intent uses discovery
-lost-response retry does not create a second durable operation
-provider IDs are absent from public result
-browser screenshot byte limit has one canonical QuotaPolicy owner
-invalid input is rejected by the server even when the shared frontend validator is bypassed
-Form rejects invalid submission and sends one valid click/Enter request
-corepack pnpm check is green
-```
-
-Bad:
-
-```text
-refactor service
-improve retries
-clean schemas
-move magic numbers
-install Form / import shared schema without proving use
-```
-
-Acceptance criteria define **what done means**, not the implementation steps.
-
-# 12. Verification ladder
-
-Use the smallest useful proof first:
-
-```text
-1. focused unit/schema/domain tests
-2. focused integration/runtime tests
-3. architecture/contract checks
-4. affected package validation
-5. root corepack pnpm check
-6. explicit cloud/provider/AX suite only when required
-```
-
-Skipped/unconfigured external verification is not a pass.
-
-Do not make ordinary `pnpm check` depend on destructive/paid/external SaaS availability.
-
-# 13. Parent audits and release acceptance
-
-Broad validation files such as Tasks 17, 35, 37, and 114 may span many domains because their outcome is validation/research, not one implementation diff.
-
-They must include a failure-routing rule:
-
-```text
-capture evidence
-→ identify owning boundary
-→ create the smallest executable follow-up (reopen a completed task only by explicit user direction)
-→ land/verify fix
-→ rerun focused audit/acceptance
-```
-
-Do not turn a release gate into a product rewrite.
-
-# 14. Stop condition and completion report
-
-Every executable task needs an explicit stop condition. Once its one outcome is proven, stop; do not absorb adjacent cleanup.
-
-Use the template completion report. For engineering-sensitive tasks it should include at least:
-
-```text
-Implemented:
-Engineering evidence:
-- authoritative path reused:
-- invariants/atomicity/concurrency model:
-- config/constant ownership:
-- applicable contract/frontend/developer rules and proof:
-- shortcuts explicitly avoided:
-Research:
-Tests:
-Failure/recovery evidence:
-Provider/cloud/AX evidence:
-Docs impact:
-Deviations from task:
-Follow-ups intentionally not done:
-```
-
-For external dependencies, “researched current docs” is not sufficient; name the authoritative capability/source and the implementation consequence.
-
-# 15. Avoid instruction bloat
-
-Do not paste entire repository documents into every task.
-
-Use `Required context` links and include only task-specific constraints/research questions/proofs. The template's applicability table is an authoring checklist, not a mandatory full table in every task; retain only the relevant owner/proof entries.
-
-A task should be detailed because its single outcome is subtle, not because several tasks were combined.
-
-# 16. Deviation policy
-
-If current code is better than stale task wording:
-
-```text
-preserve current correct design
-verify the invariant
-narrow the implementation
-update task/docs if durable semantics changed
-report the deviation
-```
-
-If upstream behavior contradicts the proposed mechanism:
-
-```text
-preserve product invariant
-use current supported mechanism
-update tests/docs/task evidence
-report discrepancy
-```
-
-If correct implementation needs a new broad framework/service not anticipated by the task:
-
-```text
-do not invent it silently
-re-run task sizing/design
-prefer a small follow-up task
-```
-
-# 17. Template is mandatory
-
-Use [`../tasks/TEMPLATE.md`](../tasks/TEMPLATE.md) for all new substantial executable tasks.
-
-Tiny fixes may omit sections that genuinely do not apply, but still need:
-
-```text
-Goal
-Current authoritative context
-Scope / non-goals
-Implementation direction
-Verification
-Acceptance / stop condition
-```
-
-Before assigning any newly authored task, run the **task-size gate**, **engineering-quality gate** and applicable rule/owner/proof mapping from the template. Include configuration/constant classification and shared-contract/frontend/developer evidence only where relevant. Preserve completed/in-flight task scope and avoid adding implementation solely to populate a checklist.

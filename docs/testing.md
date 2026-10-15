@@ -2150,3 +2150,9 @@ inspection, plus a real managed missing-module startup and restricted tail.
 The same fixture retains source/lease fences; Basic native cases retain ordinary
 local role reuse, unsaved-source preservation and passive prepared-source observation. These are local workerd/Container proofs. Task448 owns
 hosted linked-origin retention and retrieval; console emission is not ingestion.
+
+
+## Executable task contract checks
+
+The ordinary root Vitest runner discovers `tests/task-contract.test.ts`. Run the focused boundary with `corepack pnpm exec vitest run --config vitest.root.config.ts tests/task-contract.test.ts`. It checks a filled current template, explicit blocked questions versus false completion, missing metadata/sections, placeholders, criteria/milestone bounds, ID collisions and exact dependency references using in-memory documents. Historical unversioned records are preserved. The `docs:check` CLI invokes the same structural validator alongside existing link checks; this is format evidence, not proof of task implementation or Git delivery.
+

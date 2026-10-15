@@ -14,6 +14,7 @@
     "tests/native-container-events.test.ts",
     "apps/platform/tests/runtime/native-container-setup.ts",
     "scripts/check-docs.ts",
+    "tests/task-contract.test.ts",
     "scripts/check-sandbox-version.ts",
     "scripts/check-test-conventions.ts",
     "scripts/cloud-preflight.ts",
@@ -58,3 +59,4 @@
     "apps/platform/vitest.builds-native.config.ts"
   ]
 }
+
