@@ -30,21 +30,20 @@ The remaining diagnostics resume now:
 
 [514](514-backend-simplification-plan.md) owns the researched target design, complete Project archival removal and shared mechanics. Preserve the stop before 470. Existing Projects and data remain when archival is removed; future proper deletion is out of scope. These foundations and the runtime/source redesign ship together at 489, with no intermediate compatibility deployment.
 
-| Task | Outcome |
-| --- | --- |
-| [515](515-remove-project-archival-interfaces.md) | Remove archive/reopen tools, REST contracts and UI |
-| [516](516-remove-project-archival-state.md) | Remove archival state/guards while preserving Projects |
-| [526](526-native-command-ownership-proof.md) | Prove native ownership, descendant settlement and recovery |
-| [519](519-owned-postgres-connection-primitive.md) | One supported connected PostgreSQL owner |
-| [520](520-auth-owned-database-lifetimes.md) | Adopt explicit connection ownership in Auth |
-| [521](521-platform-owned-database-lifetimes.md) | Adopt explicit connection ownership in Platform |
-| [522](522-retire-custom-postgres-client.md) | Delete custom driver subclass and remaining callers |
+| Task                                              | Outcome                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| [515](515-remove-project-archival-interfaces.md)  | Remove archive/reopen tools, REST contracts and UI         |
+| [516](516-remove-project-archival-state.md)       | Remove archival state/guards while preserving Projects     |
+| [526](526-native-command-ownership-proof.md)      | Prove native ownership, descendant settlement and recovery |
+| [519](519-owned-postgres-connection-primitive.md) | One supported connected PostgreSQL owner                   |
+| [520](520-auth-owned-database-lifetimes.md)       | Adopt explicit connection ownership in Auth                |
+| [521](521-platform-owned-database-lifetimes.md)   | Adopt explicit connection ownership in Platform            |
+| [522](522-retire-custom-postgres-client.md)       | Delete custom driver subclass and remaining callers        |
 
 ## 3. Reliable workspaces and durable source — after 522
 
 Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.
 
-<<<<<<< HEAD
 | Task                                                                 | Outcome                                                                  |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | [494](494-native-command-receipts.md)                                | Record native command lifecycle independently of application success     |
@@ -71,7 +70,7 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [485](485-source-save-status-and-agent-contracts.md)                 | Shared source-save state and agent guidance                              |
 | [502](502-simple-agent-development-guidance.md)                      | Concise agent workflow; no guidance admission receipts                   |
 | [486](486-dashboard-source-save-visibility.md)                       | Dashboard saved/pending/failure visibility                               |
-| [487](487-source-flush-before-idle-retirement.md)                    | Source flush before retirement/archive                                   |
+| [487](487-source-flush-before-idle-retirement.md)                    | Source flush before idle retirement/compute replacement                  |
 | [488](488-source-revision-retention-and-cleanup.md)                  | Bounded safe retention and cleanup                                       |
 | [491](491-remove-development-db-snapshot-capability.md)              | Remove DB snapshot code/schema/config and obsolete docs                  |
 | [503](503-retired-workspace-coordination-removal.md)                 | Retire old coordination/maintenance resources and instructions           |
@@ -79,54 +78,18 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [489](489-source-autosave-clean-development-cutover.md)              | Clean development cutover and old-code removal                           |
 | [490](490-source-autosave-hosted-acceptance.md)                      | Fresh durability and exact-source release acceptance                     |
 | [504](504-workspace-reliability-hosted-acceptance.md)                | Continued development after execution/runtime failures                   |
-=======
-| Task | Outcome |
-| --- | --- |
-| [494](494-native-command-receipts.md) | Record native command lifecycle independently of application success |
-| [495](495-native-command-inspection-and-cancellation.md) | Inspect, wait for and cancel an exact native command |
-| [496](496-single-owner-workspace-admission.md) | Replace Project-wide effect fences with runtime-owned mutation admission |
-| [497](497-source-only-workspace-preparation.md) | Open and edit source without preparing the application runtime |
-| [498](498-independent-workspace-observations.md) | Keep workspace diagnostics usable when optional roles fail |
-| [499](499-resumable-workspace-exec.md) | Expose resumable command execution through REST and MCP |
-| [500](500-website-development-validation.md) | Make Website validation appropriate for generated Projects |
-| [472](472-source-revision-format-and-policy.md) | Source manifest and inclusion policy |
-| [473](473-native-source-capture.md) | Bounded native source capture |
-| [474](474-r2-source-revision-store.md) | Immutable R2 files/manifests |
-| [475](475-source-revision-publication-ledger.md) | Fenced revision publication |
-| [476](476-background-source-save-service.md) | One background save attempt |
-| [477](477-durable-source-autosave-scheduling.md) | Durable coalescing and retry policy |
-| [478](478-source-mutation-and-command-autosave.md) | Edit/command/background writer coverage |
-| [479](479-production-database-applicability-without-dev-snapshot.md) | Production DB applicability without snapshots |
-| [480](480-disposable-development-database-recovery.md) | Disposable development database |
-| [481](481-workspace-recovery-from-latest-source-save.md) | Latest saved-source recovery |
-| [501](501-source-preserving-workspace-recovery.md) | Source-preserving recovery without manual lock repair |
-| [482](482-deployment-build-from-saved-source-revision.md) | Remote-revision build/migration inputs |
-| [483](483-checkpoint-flush-and-pin-source-revision.md) | Checkpoint flush/pin and release intent |
-| [484](484-saved-source-revision-download.md) | Saved-source ZIP without compute |
-| [485](485-source-save-status-and-agent-contracts.md) | Shared source-save state and agent guidance |
-| [502](502-simple-agent-development-guidance.md) | Concise agent workflow; no guidance admission receipts |
-| [486](486-dashboard-source-save-visibility.md) | Dashboard saved/pending/failure visibility |
-| [487](487-source-flush-before-idle-retirement.md) | Source flush before idle retirement/compute replacement |
-| [488](488-source-revision-retention-and-cleanup.md) | Bounded safe retention and cleanup |
-| [491](491-remove-development-db-snapshot-capability.md) | Remove DB snapshot code/schema/config and obsolete docs |
-| [503](503-retired-workspace-coordination-removal.md) | Retire old coordination/maintenance resources and instructions |
-| [492](492-development-db-snapshot-resource-retirement.md) | Clean development reset and snapshot resource removal |
-| [489](489-source-autosave-clean-development-cutover.md) | Clean development cutover and old-code removal |
-| [490](490-source-autosave-hosted-acceptance.md) | Fresh durability and exact-source release acceptance |
-| [504](504-workspace-reliability-hosted-acceptance.md) | Continued development after execution/runtime failures |
->>>>>>> 4d8e75790d24d9320c645d724d2fc318ce1d4eb2
 
 ## 4. Shared backend simplification — after 504
 
 Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 must accept this final candidate before performance work measures it.
 
-| Task | Outcome |
-| --- | --- |
+| Task                                               | Outcome                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------- |
 | [517](517-shared-backend-diagnostic-primitives.md) | Share redaction/cause mechanics without merging sink policies |
-| [518](518-bounded-backend-response-reading.md) | Share bounded response reading with explicit adapter policies |
-| [523](523-deployment-phase-state-ownership.md) | Short SQL phases and one deployment eligibility policy |
-| [524](524-project-resource-ownership-inventory.md) | Read-only resource/reference inventory for future deletion |
-| [525](525-backend-simplification-acceptance.md) | Final integrated backend acceptance |
+| [518](518-bounded-backend-response-reading.md)     | Share bounded response reading with explicit adapter policies |
+| [523](523-deployment-phase-state-ownership.md)     | Short SQL phases and one deployment eligibility policy        |
+| [524](524-project-resource-ownership-inventory.md) | Read-only resource/reference inventory for future deletion    |
+| [525](525-backend-simplification-acceptance.md)    | Final integrated backend acceptance                           |
 
 ## 5. Local/deterministic test performance — after 525
 
@@ -187,9 +150,3 @@ Keep this index short: one entry per unfinished executable, parent links for sco
 Task 340's preview-only optimization is canceled by 505; no executable preservation work remains there. Guidance receipt-gate proposals 417–421 are removed; their useful workflow requirements now belong to 502. Unrelated completed, cancelled and superseded tasks are unchanged. For the source/snapshot redesign, 491/489 explicitly delete obsolete feature docs and task/history files and repair links; no legacy archive is required. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
 
 [Queue snapshot before this cleanup](queue-record-before-2026-10-14-cleanup.md) preserves the removed summaries, exact evidence and prior-history links. Individual task files remain the detailed records; historical “next” pointers are not executable instructions.
-<<<<<<< HEAD
-=======
-
-
-
->>>>>>> 4d8e75790d24d9320c645d724d2fc318ce1d4eb2
