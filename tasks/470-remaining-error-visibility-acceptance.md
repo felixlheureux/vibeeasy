@@ -1,6 +1,6 @@
 # Task 470 — Accept Complete Error Visibility Across the Remaining Flows
 
-**Status:** In progress — hosted matrix, inventory and exact fixture/source cleanup complete; clean rollout verification and final fresh deterministic gate remain (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md). **Next:** [515](515-remove-project-archival-interfaces.md) only after acceptance, beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
+**Status:** Complete — expanded coverage/hosted acceptance, clean development rollout, exact cleanup and fresh uncached full gate passed (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md). **Next:** [515](515-remove-project-archival-interfaces.md) only after acceptance, beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
 **Type:** Integrated audit/acceptance; no broad implementation authorized here.
 
 **Current human scope exception — 2026-10-15:** During the resumed audit, the human
@@ -124,13 +124,13 @@ Update the beta-defect runbook and debugging/testing/configuration docs only for
 
 ## Acceptance criteria
 
-- [ ] Every actual flow/entry and error-reducing boundary has a named disposition, destination and proof; no confirmed gap remains ownerless.
-- [ ] All 450–469 and 527/528 cases have positive cause-retention, negative privacy and unchanged-state evidence at actual native/protocol/stream/browser boundaries where claimed.
-- [ ] 470-A–J have matching candidate/serving identity and required retrieved evidence; no local emission is mislabeled ingestion.
-- [ ] An operator can trace a user-visible reference/background intent to a useful first cause, phase and source location where supported; absent/omitted evidence stays explicit.
-- [ ] Source/lease/unknown mutation, activation/auth, stream/privacy, completed preview retirement and serving independence remain intact; maintenance pending work is retained and safely resumable.
-- [ ] Final fresh deterministic gate passes, implemented docs and actual artifacts are clean, and exact owned cleanup/residues are accounted for.
-- [ ] 448/434 evidence and explicit host deferrals are preserved; queue advances to 515 only after this expanded verdict. Backend acceptance 525 precedes later performance Task 324.
+- [x] Every actual flow/entry and error-reducing boundary has a named disposition, destination and proof; no confirmed gap remains ownerless.
+- [x] All 450–469 and 527/528 cases have positive cause-retention, negative privacy and unchanged-state evidence at actual native/protocol/stream/browser boundaries where claimed.
+- [x] 470-A–J have matching candidate/serving identity and required retrieved evidence; no local emission is mislabeled ingestion.
+- [x] An operator can trace a user-visible reference/background intent to a useful first cause, phase and source location where supported; absent/omitted evidence stays explicit.
+- [x] Source/lease/unknown mutation, activation/auth, stream/privacy, completed preview retirement and serving independence remain intact; maintenance pending work is retained and safely resumable.
+- [x] Final fresh deterministic gate passes, implemented docs and actual artifacts are clean, and exact owned cleanup/residues are accounted for.
+- [x] 448/434 evidence and explicit host deferrals are preserved; queue advances to 515 only after this expanded verdict. Backend acceptance 525 precedes later performance Task 324.
 
 ## Stop condition and completion report
 
@@ -795,3 +795,132 @@ existing Sentry source-map/artifact pipeline, same configured limits and cached
 restored image, no root check concurrently. Inspect actual four Worker versions,
 source/settings and browser assets afterward. Then run a fresh uncached complete
 root gate; earlier local gate is not substituted for that acceptance.
+
+Clean full deployment finished successfully: Auth92a27e33-85fc-40f2-b497-74e6dc556288,
+Platform2a24d558-7d99-45bf-9923-ae7c22cfcd97,
+Dispatch02a7cce6-dac6-44d5-b903-628322198862,
+dashboard68390286-3641-4985-b02e-ba4427c88dd8. Clean native Project image
+sha256:473ae12aeef29084866b34c3b3ef1ce3cb4e1067c1d9fe7f50476c2fb8fe877e;
+build/migration image digests unchanged. Registry upload completed on its original
+attempt after all layers/manifest committed; safe manifest inspection first found
+unavailable then present, no upload/deployment was blindly repeated. Deployed
+release965bcd8e remains exact executable identity. Concurrent documentation-only
+planning changes and these notes were committed/merged externally asf911ab9a /
+8a8eb3bf and are already on origin/main; our subsequent merge reported up-to-date.
+All differences from965bcd8e under executable/config/template/infra paths are empty.
+Prior delivery rejection does not describe current remote contents anymore.
+
+Final gate preflight: all owned cloud state removed,12 source originals restored,
+focused34+3 passed, clean deployment complete, merged HEAD8a8eb3bf has no executable
+difference. Run fresh uncached root corepack pnpm check --force with ordinary
+Node24/Corepack and local Docker/PostgreSQL. No SaaS/cloud suite or timeout/sample
+change. Provider script read exceeded the private12MiB verifier cap (response also
+contains source-map/modules); first framing read then met a connection timeout.
+This is an audit harness/provider-read issue, not a failed deployment or product
+mutation. Preserve actual cause, select/stream code parts and frozen asset hashes;
+never buffer unbounded data or enlarge product limits.57 current JS asset hashes
+are frozen privately before root's local builds replace dist, so read-only serving
+verification can finish independently without racing generated deployment config.
+No further publication runs concurrently with root validation.
+
+
+Clean serving verification passed against actual API script multipart responses,
+not metadata alone. Streaming reader skipped source-map buffering and held only
+bounded framing/code windows (10MiB per executable module;128MiB transport cap),
+then hashed and scanned every executable part. Auth actual3,545,233 bytes /
+SHA2566fbf61a99b8ed7cbceb04c55c40c91dd5d1d356b572b3db2e07eddd0590ed198 /
+debugf86f766d-a4c3-5095-bee6-d0784d68f92d; Platform2,624,738 bytes /
+SHA256e85189aef9161eccb210eacb74710a1ac93d3220666f80e84e7cf7adc8aac9db /
+debug7dbcc98a-1467-5a3a-b0c3-55665bce6975. Both debug IDs match exact clean
+map-upload reports. BFF/Dispatch actual bundles also scanned and their versions
+match100% active rollout. All57 current browser JS assets match frozen clean hashes
+and contain no probe code. Metadata Worker still404. The12MiB first audit cap
+counted Auth's11.56MB map before its3.55MB executable, so module-selective streaming
+corrected the harness without enlarging an executed-code/product bound. One safe
+framing query was not executed because automatic approval review timed out; its
+allowed retry returned actual200 multipart metadata. No deployment was repeated.
+
+Independent post-cleanup real-PG inspection confirms absence of the exact
+Project, Workspace, user, admission, deployment, source-backup and candidate rows.
+Two extra metadata-only release inspection receipts were found by exact Project
+identity with workerAttempted=false and ownership.json as their sole file; removed
+only those files/empty directories. No unknown sibling directory was deleted.
+Downloaded successful ZIP passed an independent unzip integrity check before
+removal. No further hosted mutation or probe is required.
+
+
+## Completion verdict — accepted 2026-10-15
+
+Fresh final `corepack pnpm check --force`: **32/32 successful,0 cached,4m40.561s**,
+exit0. Includes Platform717 unit /531 PostgreSQL integration /114 workerd /13
+application-auth /8 Worker CLI cases, Auth36 PostgreSQL integration cases,
+dashboard400 cases and root381 cases, plus remaining packages/starters/builds,
+types/static/architecture/docs/config/runtime parity gates. Required focused clean
+regression34+3 passed independently. No timeout, sample, assertion or coverage
+was weakened; manual-only CI is not claimed to have run.
+
+| Matrix | Verdict / actual proof |
+| --- | --- |
+| A | Passed: actual passive MCP explanation/native+caller, dual-failed retirement with retained origin, cold/no destruction;451–453/527 and directed470 correction. |
+| B | Passed: actual maintenance alarm blocked once; exact pending intent/attempt/action retained across11-minute observation, alarmnull;454 local transient/resume matrix retained. |
+| C | Passed: actual distinct build/SQLite runner processes, native origins and terminal SDK delivery, original plus cleanup evidence;455/456 detailed local phase/SQL fences retained. |
+| D | Passed: actual public returned reconciliation captured, inspected safe cancellation/recovery, provider401/code10000 and final health503; previous active candidate retained, activation attempt0. Last observed KV generation2 plus zero activation admission establishes no admitted health-route write; no post-health traffic read is claimed. |
+| E | Passed: actual consumed Auth DB and OAuth503 events, resolved maps;528 direct/HTTP/page local origin proof and normal/expected denial window quiet. |
+| F | Passed: actual late immutable R2 stream failure through BFF,200/8-byte binary partial result and pre-existing operation→Sentry origin; missing searchable Worker origin explicitly recorded. |
+| G | Passed: actual compiled Query and dedicated conversion Worker events/maps, correct safe error UI, retry recovery and successful integrity-checked ZIP. Initial conversion wording assertion failed as recorded; actual capture/no partial save plus separate ordinary recovery establish required behavior without replaying the failure. |
+| H | Passed: actual BFF and Dispatch structured records in their own searchable Workers destinations, safe references/one call, no Dispatch control-plane dependency. |
+| I | Passed: actual native LSP ENOENT retained through finite protocol/caller, source generation and normal outline recovery preserved; ordinary compiler diagnostic local matrix retained. |
+| J | Passed with stated native limits: independent failed-console occurrences retrieved/grouped, useful causes and privacy audited; pre-context and provider-termination limits explicit, no CPU/OOM exhaustion or invented frames. |
+
+Implemented: all child handoffs and final operation/catch inventory reconciled;
+retirement origin restoration at the actual callers is the sole directed product
+correction in470 (94ff215f), retained with real-RPC regression. Existing application
+services, PostgreSQL truth, source/lease/activation fences and error taxonomy remain
+single-owned. No new task, monitoring system, public operator route, fallback or
+provider-coupled business pattern was created by this task. Concurrent planning
+commit38431b4d and its task529 were independently authored and preserved unchanged.
+
+Research: pinned SDK/provider/source and actual API evidence are recorded above and
+in child ledgers. Cloudflare native outcomes/logging docs explain termination limits;
+Sentry event-read/organization search and source-map behavior are observed through
+actual supported API responses, not inferred from enqueue. Event symbols, safe
+causes, partial leaves/markers and per-sink retention limits are explicit.
+
+Docs impact: beta-defect runbook now documents origin lookup, independent sinks,
+source-map versus runtime payload distinction and native termination limits;
+docs index, parent449 and queue record accepted scope. Historical448/434 proof and
+human named-host deferrals stay unchanged;513 remains human-suspended. Queue next
+is515; no backend/performance implementation is started here.
+
+Deviations: one expired-token reconnect stopped before effects and used ordinary
+reauthorization; one real artifact-persistence disconnect was inspected before a
+single public retry-safe recovery; verifier selected streamed executable modules
+instead of buffering maps. Exact before/after evidence and cleanup are above.
+Required product proof is complete. Provider history, normal OAuth registration
+retention and immutable old diagnostic artifacts are intentional provider-managed
+retention, not live owned Project resources or unresolved effects. No new hosted
+named-agent claim or CPU/OOM capture guarantee is made.
+
+Final delivery will commit this accepted record under the canonical task subject,
+verify the established main/origin target, and report its SHA. Local/remote delivery
+remains distinct from the clean deployed executable release965bcd8e. Remaining
+post-verdict actions are only final docs/architecture/focused clean check and
+removal of the private evidence directory; their actual outcome is appended below.
+
+
+Post-verdict cleanup and recheck completed: verified receipt conditions, then
+removed153 exact task-owned private files (credentials, cookie/browser state,
+customer fixture source/ZIP, raw protected event payloads, probe helpers, original
+snapshots, deployment/test logs and patch backup) and the private directory itself.
+Only the bounded sanitized ledger remains. No helper/browser/operator remains
+running. Provider-managed immutable history/normal OAuth retention remains as
+explicitly documented; no live owned Project/resource/intent remains unresolved.
+
+On that cleaned candidate, existing focused units34/34 and selected real-RPC3/3
+passed again (7 unrelated cases unselected; full gate ran all). Explicit fresh
+`corepack pnpm docs:check` and `corepack pnpm check:architecture` passed;482 task
+docs and316 source files checked. Final diff review contains only task/queue/
+operator documentation, preserving concurrent planning and all executable bytes.
+No new required follow-up or open question remains for470; optional future runtime
+simplification stays in the existing queue. Final Git delivery is reported with
+its verified SHA/target in the response, without a self-referential extra commit.

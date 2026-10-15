@@ -171,10 +171,11 @@ and private operations receiving boundaries, including when receipt inspection
 wraps it in an aggregate. Follow the maintenance record's origin link and its
 retained nested origin to the ProjectSandbox record. Restoration traverses only
 the existing bounded selected cause graph; failed emission never creates an
-emitted-origin claim. Local real-RPC proof is recorded in Task 470; matching hosted
-retrieval remains pending there. A
+emitted-origin claim. Local real-RPC and matching hosted source/caller evidence
+are recorded in Task 470. A
 `checkpoint_runtime_unavailable` error after finalization leaves the saved pair
-intact. These local evidence paths require matching hosted retrieval in Task 470.
+intact. Task 470 records the shared native/source boundary retrieval and its
+explicit per-destination limits.
 
 For new isolated release-build failures, operators can open development `api-dev`
 Workers Observability (or its `DeploymentBuildRunner` Durable Object logs) and
@@ -199,7 +200,7 @@ it does not erase the build cause or authorize another build. Inspection retains
 an unknown result plus private origin evidence on failure; the deployment adapter
 propagates it to the existing terminal capture. Normal inspection does not replay
 the build or repeat its output-tail event. Local proof is recorded in Task 455;
-matching hosted source/caller retrieval remains with Task 470.
+matching hosted source/caller retrieval is recorded in Task 470.
 
 ## Verify delivery and noise
 
@@ -266,9 +267,9 @@ transition retaining first/last evidence and newer activity. Neither changing an
 alarm nor resetting the attempt budget is a validated resolution. If current
 hosted operator tooling cannot establish and apply such a repair, leave the
 intent blocked and escalate with its references; do not invent a reset command.
-Normal busy and proven pre-effect recovery remain automatic. Task470 owns hosted
-retrieval/observation-window acceptance of this policy; local workerd proof alone
-does not certify that deployment.
+Normal busy and proven pre-effect recovery remain automatic. Task470 records
+the actual blocked-alarm retrieval and unchanged observation-window state; local
+workerd proof remains the detailed transient/eviction/resume evidence.
 
 ## Production migration failures
 
@@ -294,7 +295,7 @@ headers and known tokens/managed-app secrets do not enter this projection.
 A verified settings/content mismatch remains distinct from failed inspection.
 Read-only 404 absence, durable D1/publication intent and inspect-first recovery
 retain their existing meaning; an improved reason never authorizes a repeated
-create/upload. Task 470 owns fresh matching hosted retrieval.
+create/upload. Task 470 records matching hosted provider rejection evidence.
 
 ## Candidate health failures
 
@@ -324,7 +325,8 @@ existing terminal owner. Restart/terminate and unavailable status evidence retai
 both reasons. Old/null route observations remain quiet; failed route inspection
 has a reason. None authorizes another KV put, Workflow restart or termination.
 Local sink assertions prove the emitted graph, not searchable hosted ingestion;
-470 owns the matching hosted lookup without replaying uncertain effects.
+470 records the matching hosted public reconciliation lookup without replaying
+uncertain effects.
 
 
 ## Auth infrastructure and expected denial
@@ -344,12 +346,12 @@ calls and page consumers share this path; absent/invalid/expired sessions remain
 quiet. The original exception is rethrown unchanged. Request scopes aggregate it
 with close failures into one occurrence without changing denial/unavailability
 responses. Compiled local SDK envelopes prove origin retention; matching hosted
-retrieval and source-map resolution remain with 470-E.
+Auth retrieval and source-map resolution are recorded in 470-E.
 Platform security errors retain selected, credential-redacted causes/status and
 transport/cleanup phase under `auth.outcome_unknown`; session read/decode errors
 remain `auth.unavailable`. These diagnostics never authorize resubmission or
 anonymous fallback. Local SDK envelopes are evidence of enqueue/output only;
-Task 470 owns matching hosted retrieval and quiet-denial proof.
+Task 470 records matching hosted Auth retrieval and quiet-denial observations.
 
 
 ## Request connection cleanup
