@@ -112,7 +112,6 @@ export class DeploymentIntentService {
           isNull(schema.deployments.workflowStartedAt),
           eq(schema.developmentCheckpoints.status, "ready"),
           eq(schema.developmentCheckpoints.reason, "manual"),
-          isNull(schema.projects.archivedAt),
         ),
       )
       .limit(1);

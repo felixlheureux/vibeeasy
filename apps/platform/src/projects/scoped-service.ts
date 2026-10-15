@@ -11,7 +11,7 @@ export type ScopedProjects = Pick<
   | "create"
   | "enableDatabase"
   | "rename"
-  | "getAuthorizedActiveProject"
+  | "getAuthorizedProject"
 >;
 
 export function createScopedProjects(
@@ -37,9 +37,9 @@ export function createScopedProjects(
       ),
     rename: (...args) =>
       withDatabase((db) => new ProjectsService(db, policy).rename(...args)),
-    getAuthorizedActiveProject: (...args) =>
+    getAuthorizedProject: (...args) =>
       withDatabase((db) =>
-        new ProjectsService(db, policy).getAuthorizedActiveProject(...args),
+        new ProjectsService(db, policy).getAuthorizedProject(...args),
       ),
   };
 }

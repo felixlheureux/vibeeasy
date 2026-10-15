@@ -27,7 +27,7 @@ it("applies the committed baseline and production database/migration, release-in
     const migrations = await db.execute(
       sql`select count(*)::int as count from drizzle.__drizzle_migrations`,
     );
-    expect(migrations.rows[0]?.count).toBe(31);
+    expect(migrations.rows[0]?.count).toBe(32);
     const legacyColumn = await db.execute(
       sql`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'deployments' and column_name = 'worker_name'`,
     );
@@ -113,7 +113,7 @@ it("applies the committed baseline and production database/migration, release-in
     );
     expect(snapshotSourceColumn.rows).toHaveLength(0);
     const tables = await db.execute(
-      sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.project_workspace_snapshots') as project_workspace_snapshots, to_regclass('public.project_template_publications') as project_template_publications, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_active_activity_idx') as active_index`,
+      sql`select to_regclass('public.workspaces') as workspaces, to_regclass('public.projects') as projects, to_regclass('public.project_workspace_snapshots') as project_workspace_snapshots, to_regclass('public.project_template_publications') as project_template_publications, to_regclass('public.apps') as apps, to_regclass('public.deployments') as deployments, to_regclass('public.beta_admissions') as beta_admissions, to_regclass('public.rate_limit') as rate_limit, to_regclass('public.projects_workspace_activity_idx') as activity_index`,
     );
     expect(tables.rows[0]).toMatchObject({
       workspaces: "workspaces",
@@ -124,7 +124,7 @@ it("applies the committed baseline and production database/migration, release-in
       deployments: "deployments",
       beta_admissions: "beta_admissions",
       rate_limit: "rate_limit",
-      active_index: "projects_workspace_active_activity_idx",
+      activity_index: "projects_workspace_activity_idx",
     });
     const app = await db.execute(
       sql`select t.key, v.id, v.version, v.source_ref, v.accounts_enabled from project_templates t join project_template_versions v on v.id = t.active_version_id where t.key = 'app'`,

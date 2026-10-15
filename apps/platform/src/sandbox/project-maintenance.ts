@@ -433,11 +433,9 @@ export class ProjectMaintenance extends DurableObject<Env> {
         primary = received;
       }
       // A lifecycle denial with retained source intent needs operator attention,
-      // unlike a routine public not-found/archived response.
+      // unlike a routine public not-found response.
       const report =
-        primary instanceof VibeEasyError &&
-        (primary.code === "project.archived" ||
-          primary.code === "project.not_found")
+        primary instanceof VibeEasyError && primary.code === "project.not_found"
           ? new VibeEasyError("workspace.outcome_unknown", { cause: primary })
           : primary;
       const errorId = telemetry.capture(enrichError(report, { phase: stage }));

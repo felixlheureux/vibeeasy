@@ -593,7 +593,7 @@ export default app;
       const service = new AdmittedIdeOperations(
         db,
         {
-          getAuthorizedActiveProject: async () => ({
+          getAuthorizedProject: async () => ({
             id,
             workspaceId,
             publicId: formatProjectId(id),

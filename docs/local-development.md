@@ -343,7 +343,7 @@ VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
 VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
 ```
 
-Project creation enforces `projects.maxProjectsPerWorkspace` atomically before provisioning. Archived Projects and incomplete provisioning intents count; retrying an existing intent uses its existing slot. The Project quota is scoped to an ownership workspace.
+Project creation enforces `projects.maxProjectsPerWorkspace` atomically before provisioning. All retained Projects and incomplete provisioning intents count; retrying an existing intent uses its existing slot. The Project quota is scoped to an ownership workspace.
 
 Values are validated when the Platform Worker resolves its typed policy configuration:
 - Inputs must be safe positive decimal integers (rejects non-integers, `<= 0`, `NaN`, `Infinity`).

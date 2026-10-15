@@ -1700,7 +1700,9 @@ describe("BFF accountable failure diagnostics", () => {
     "preserves authoritative %s denial and its reference without local recapture",
     async (mode) => {
       const upstream = canonical(
-        mode === "create" ? "project.quota_exceeded" : "project.archived",
+        mode === "create"
+          ? "project.quota_exceeded"
+          : "project.entitlement_unknown",
       );
       const { env, fetch } = environment(() =>
         Response.json(upstream, {

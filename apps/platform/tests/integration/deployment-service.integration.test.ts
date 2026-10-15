@@ -105,7 +105,7 @@ describe("durable deployment phases with PostgreSQL", () => {
     }
   });
 
-  it.each(["superseded", "cancelled", "archived"] as const)(
+  it.each(["superseded", "cancelled"] as const)(
     "%s before start skips all phases without provider work",
     async (reason) => {
       const f = await setup();
@@ -114,11 +114,6 @@ describe("durable deployment phases with PostgreSQL", () => {
           await f.db
             .update(schema.projects)
             .set({ desiredDeploymentId: null })
-            .where(eq(schema.projects.id, f.projectId));
-        else if (reason === "archived")
-          await f.db
-            .update(schema.projects)
-            .set({ archivedAt: new Date() })
             .where(eq(schema.projects.id, f.projectId));
         else
           await f.db

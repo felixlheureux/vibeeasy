@@ -581,7 +581,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     },
   );
 
-  it("preserves unknown historical enablement timestamps and rejects archive/revocation between authorization and write", async () => {
+  it("preserves unknown historical enablement timestamps and rejects revocation between authorization and write", async () => {
     const service = new ProjectsService(db);
     const historicBefore = await service.get(
       { userId: actorId },
@@ -615,24 +615,9 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         slug: id,
         databaseEnabled: false,
       });
-      const original = service.getAuthorizedActiveProject.bind(service);
-      const admission = vi
-        .spyOn(service, "getAuthorizedActiveProject")
-        .mockImplementationOnce(async (...args) => {
-          const authorized = await original(...args);
-          await service.archive({ userId: actorId }, selector);
-          return authorized;
-        });
-      try {
-        await expect(
-          service.enableDatabase({ userId: actorId }, selector),
-        ).rejects.toMatchObject({ code: "project.archived" });
-      } finally {
-        admission.mockRestore();
-      }
-      await service.reopen({ userId: actorId }, selector);
+      const original = service.getAuthorizedProject.bind(service);
       const revoked = vi
-        .spyOn(service, "getAuthorizedActiveProject")
+        .spyOn(service, "getAuthorizedProject")
         .mockImplementationOnce(async (...args) => {
           const authorized = await original(...args);
           await db
@@ -664,7 +649,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     async (mode) => {
       const id = newUuidV7();
       const foreignId = newUuidV7();
-      const archivedId = newUuidV7();
+      const untouchedId = newUuidV7();
       const publicId = formatProjectId(id);
       const service = new ProjectsService(db);
       // Each concurrent application request owns its own PostgreSQL Client.
@@ -696,12 +681,11 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             databaseEnabled: false,
           },
           {
-            id: archivedId,
+            id: untouchedId,
             workspaceId,
-            name: "Archived enable fixture",
-            slug: archivedId,
+            name: "Untouched enable fixture",
+            slug: untouchedId,
             databaseEnabled: false,
-            archivedAt: new Date(),
           },
         ]);
         await client.connect(transport);
@@ -739,7 +723,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           );
         for (const [selector, code] of [
           [formatProjectId(foreignId), "workspace.not_found"],
-          [formatProjectId(archivedId), "project.archived"],
           ["prj_invalid", "request.invalid_id"],
         ]) {
           const denied = await client.callTool({
@@ -816,7 +799,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           arguments: { project_id: publicId },
         });
         expect(inspected.structuredContent?.database_enabled).toBe(true);
-        for (const forbiddenId of [foreignId, archivedId]) {
+        for (const forbiddenId of [foreignId, untouchedId]) {
           const [unchanged] = await db
             .select()
             .from(schema.projects)
@@ -841,7 +824,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
         network.mockRestore();
         await client.close();
         await concurrentDb.$client.end();
-        for (const ownedId of [id, foreignId, archivedId]) {
+        for (const ownedId of [id, foreignId, untouchedId]) {
           await db
             .delete(schema.projects)
             .where(eq(schema.projects.id, ownedId));
@@ -1527,22 +1510,6 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
               ).isError,
             ).toBe(true);
           }
-          await new ProjectsService(db).archive(
-            { userId: actorId },
-            created.id,
-          );
-          const archived = await client.callTool({
-            name: "projects.create",
-            arguments: input,
-          });
-          expect(archived.isError).toBe(true);
-          expect(archived.content).toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({
-                text: expect.stringContaining("project.slug_conflict"),
-              }),
-            ]),
-          );
           expect(mockProjectSandbox.mock.calls).toHaveLength(runtimeCalls);
           expect(
             await db

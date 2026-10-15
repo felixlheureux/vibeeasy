@@ -1,4 +1,4 @@
-import { newUuidV7, parseId } from "@vibeeasy/contracts";
+import { formatProjectId, newUuidV7, parseId } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
@@ -385,25 +385,22 @@ describe("projects service with PostgreSQL", () => {
       expect(parseId("project", recovered.id)).toBe(orphanProjectId);
     });
 
-    it("rejects creation when a project with the same slug is archived", async () => {
-      const archivedName = `Archived Project ${newUuidV7().slice(-8)}`;
-      const archivedProjectId = newUuidV7();
-      const slug = archivedName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    it("recovers an existing identical creation intent", async () => {
+      const existingName = `Existing Project ${newUuidV7().slice(-8)}`;
+      const existingProjectId = newUuidV7();
+      const slug = existingName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
       await db.insert(schema.projects).values({
         databaseEnabled: true,
-        id: archivedProjectId,
+        id: existingProjectId,
         workspaceId,
-        name: archivedName,
+        name: existingName,
         slug,
-        archivedAt: new Date(),
       });
 
-      await expect(
-        service.create({ userId: actorId }, { name: archivedName }),
-      ).rejects.toMatchObject({
-        code: "project.slug_conflict",
-      } satisfies Partial<VibeEasyError>);
+      expect(
+        (await service.create({ userId: actorId }, { name: existingName })).id,
+      ).toBe(formatProjectId(existingProjectId));
     });
   });
 });

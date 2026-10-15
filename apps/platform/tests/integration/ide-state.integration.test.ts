@@ -214,22 +214,6 @@ it("observes membership revocation on the next status read before runtime access
       .values({ workspaceId, userId, role: "owner" });
   }
 });
-it("rejects an archived Project before passive runtime access", async () => {
-  const f = fixture("ready");
-  await db
-    .update(schema.projects)
-    .set({ archivedAt: new Date() })
-    .where(eq(schema.projects.id, projectId));
-  try {
-    expect((await f.request(`/${publicId}/workspace`)).status).toBe(409);
-    expect(f.runtime.inspect).not.toHaveBeenCalled();
-  } finally {
-    await db
-      .update(schema.projects)
-      .set({ archivedAt: null })
-      .where(eq(schema.projects.id, projectId));
-  }
-});
 it("keeps explicit local startup at the existing lease-admitted ensure operation", async () => {
   const f = fixture("ready");
   const response = await f.request(`/${publicId}/workspace/ensure`, {

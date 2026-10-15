@@ -255,7 +255,7 @@ For a blocked source/recovery fence, inspect the exact PostgreSQL checkpoint and
 current source/D1 pair, retained immutable backup integrity, coordinator admission
 and native capture/retirement receipts without waking compute. A ready checkpoint
 alone cannot prove retirement, writer settlement or newer dirty coverage. For
-archived/missing Projects preserve the unexplained pending source intent; lifecycle
+missing Projects preserve the unexplained pending source intent; lifecycle
 changes do not settle effects. Unknown clean retirement is also blocked and must
 not repeat destruction. An old intent without scheduling evidence is
 `legacy_pending_unknown`; an expired admitted watchdog is `response_unknown`.

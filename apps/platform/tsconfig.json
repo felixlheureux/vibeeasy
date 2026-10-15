@@ -23,6 +23,7 @@
     "tests/runtime/native/stale-caller.runtime.test.ts",
     "tests/runtime/workflow-control.runtime.test.ts",
     "tests/integration/git-checkpoint.integration.test.ts",
+    "tests/integration/project-archival-removal.integration.test.ts",
     "tests/integration/deployment-service.integration.test.ts",
     "tests/integration/deployment-workflow.integration.test.ts",
     "tests/integration/production-workflow.integration.test.ts",

@@ -399,7 +399,7 @@ starting a new attempt clears that marker. Migration `0010_outgoing_switch` adds
 request/confirmation timestamps and a confirmed-implies-requested constraint.
 Lost restart responses retain intent and require inspection; no blind replay,
 execution recreation or arbitrary caller-selected step is admitted. Fresh desired,
-cancel, archive and active-pointer gates prevent obsolete retry and preserve an
+cancel and active-pointer gates prevent obsolete retry and preserve an
 already-admitted activation's exact confirmation.
 
 Public retry/cancel composition supplies the same phase-failure callback as

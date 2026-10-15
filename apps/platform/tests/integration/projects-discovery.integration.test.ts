@@ -402,55 +402,6 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
     });
   });
 
-  it("excludes archived projects by default and includes them when requested", async () => {
-    const archivedProjectId = newUuidV7();
-    await db.insert(schema.projects).values({
-      databaseEnabled: true,
-      id: archivedProjectId,
-      workspaceId: workspace1Id,
-      name: "Archived Secret Project",
-      slug: "archived-secret-project",
-      lastActivityAt: new Date(),
-      archivedAt: new Date(),
-    });
-
-    // Default list: excluded
-    const defaultList = await service.list({ userId: user1.id });
-    expect(
-      defaultList.projects.some(
-        (p) => p.id === formatProjectId(archivedProjectId),
-      ),
-    ).toBe(false);
-
-    // Default search: excluded
-    const defaultSearch = await service.search(
-      { userId: user1.id },
-      { query: "Archived Secret" },
-    );
-    expect(defaultSearch.projects).toHaveLength(0);
-
-    // Explicit includeArchived: true in list: included
-    const withArchivedList = await service.list(
-      { userId: user1.id },
-      { includeArchived: true },
-    );
-    expect(
-      withArchivedList.projects.some(
-        (p) => p.id === formatProjectId(archivedProjectId),
-      ),
-    ).toBe(true);
-
-    // Explicit includeArchived: true in search: included
-    const withArchivedSearch = await service.search(
-      { userId: user1.id },
-      { query: "Archived Secret", includeArchived: true },
-    );
-    expect(withArchivedSearch.projects).toHaveLength(1);
-    expect(withArchivedSearch.projects[0].id).toBe(
-      formatProjectId(archivedProjectId),
-    );
-  });
-
   it("passive list, search, and inspect leave last_activity_at unchanged", async () => {
     const targetId = newUuidV7();
     const fixedActivity = new Date("2026-06-15T10:00:00.000Z");

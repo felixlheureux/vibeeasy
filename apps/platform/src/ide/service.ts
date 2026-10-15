@@ -37,14 +37,11 @@ export class HeadlessIdeService {
     const identity = { userId: principal.userId };
     const expectedId = await this.withDatabase(
       async ({ projects }) =>
-        (await projects.getAuthorizedActiveProject(identity, publicId)).id,
+        (await projects.getAuthorizedProject(identity, publicId)).id,
     );
     return this.coordinator.withProjectLease(expectedId, (lease) =>
       this.withDatabase(async ({ projects, operations }) => {
-        const current = await projects.getAuthorizedActiveProject(
-          identity,
-          publicId,
-        );
+        const current = await projects.getAuthorizedProject(identity, publicId);
         if (current.id !== expectedId)
           throw new VibeEasyError("project.not_found");
         // Even source reads can hydrate/install/start runtime code. Persist before

@@ -106,20 +106,11 @@ export const errors = {
     cause: "forbidden",
     title: "Project limit reached",
     detail:
-      "The workspace has reached its project limit. Use an existing project; archiving does not free capacity.",
+      "The workspace has reached its project limit. Use an existing project.",
     status: 409,
     retry: "after_user_action",
     reporting: "expected",
     next_action: "use_existing_project",
-  },
-  "project.archived": {
-    cause: "forbidden",
-    title: "Project is archived",
-    detail:
-      "This project is archived and must be reopened before performing this action.",
-    status: 409,
-    retry: "after_user_action",
-    reporting: "expected",
   },
   "project.entitlement_required": {
     cause: "forbidden",

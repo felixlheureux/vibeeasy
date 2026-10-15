@@ -181,7 +181,6 @@ export class DeploymentService {
     if (
       !uncertain &&
       (state.project.desiredDeploymentId !== identity.id ||
-        state.project.archivedAt ||
         state.deployment.cancelRequestedAt ||
         ["cancelled", "superseded"].includes(state.deployment.status))
     )
@@ -248,7 +247,6 @@ export class DeploymentService {
           return false;
         if (
           project.desiredDeploymentId !== identity.id ||
-          project.archivedAt ||
           deployment.cancelRequestedAt ||
           ["cancelled", "superseded"].includes(deployment.status)
         )
@@ -579,11 +577,7 @@ export class DeploymentService {
       // Existing owners must reach their phase settlement/supersession gate.
       if (["building", "deploying", "reconciling"].includes(deployment.status))
         return "ready";
-      if (
-        project.desiredDeploymentId !== id ||
-        deployment.cancelRequestedAt ||
-        project.archivedAt
-      )
+      if (project.desiredDeploymentId !== id || deployment.cancelRequestedAt)
         return "ready"; // runPhase records skipped/terminal truth without claiming compute.
       const [owner] = await tx
         .select({ id: schema.deployments.id })
@@ -682,12 +676,11 @@ export class DeploymentService {
         )
       )
         return { result: "reconciling" as const };
-      const stopped =
-        deployment.cancelRequestedAt || project.archivedAt
-          ? "cancelled"
-          : project.desiredDeploymentId !== id
-            ? "superseded"
-            : undefined;
+      const stopped = deployment.cancelRequestedAt
+        ? "cancelled"
+        : project.desiredDeploymentId !== id
+          ? "superseded"
+          : undefined;
       if (stopped) {
         await tx
           .update(schema.deployments)
@@ -917,8 +910,7 @@ export class DeploymentService {
         status === "succeeded" &&
         !activation?.appliedAt &&
         project.desiredDeploymentId === id &&
-        !deployment.cancelRequestedAt &&
-        !project.archivedAt
+        !deployment.cancelRequestedAt
       )
         throw new Error("activation_serving_receipt_missing");
       if (
@@ -934,7 +926,7 @@ export class DeploymentService {
         key === "activate" && status === "succeeded" && !!activation?.appliedAt;
       const stopped = servingConfirmed
         ? undefined
-        : deployment.cancelRequestedAt || project.archivedAt
+        : deployment.cancelRequestedAt
           ? "cancelled"
           : project.desiredDeploymentId !== id
             ? "superseded"

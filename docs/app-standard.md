@@ -154,8 +154,8 @@ local capability. Forwarded headers must corroborate the direct request URL;
 there is no preview proxy admission. Task 513 records matched development publication.
 
 Preview-free App/Basic/Game v1 publication uses migration 0030. It locks Project,
-catalog and checkpoint/backup/snapshot writers and requires every affected active
-or archived Project to have a ready current source checkpoint and any paired
+catalog and checkpoint/backup/snapshot writers and requires every affected Project (including historical
+archived rows) to have a ready current source checkpoint and any paired
 snapshot ready before changing exact catalog refs. Task 513 verifies actual saved
 artifacts and preserves bootstrap-only consumers through the existing durable-source
 path before applying it. No old bundled fallback or source rewrite remains.

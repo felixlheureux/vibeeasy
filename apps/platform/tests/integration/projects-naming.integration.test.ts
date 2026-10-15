@@ -115,7 +115,7 @@ describe("Project naming (PostgreSQL)", () => {
     ).rejects.toMatchObject({ code: "project.slug_conflict" });
   });
 
-  it("regenerates slugs on rename, converges normalized no-ops, and preserves rows on active or archived conflicts", async () => {
+  it("regenerates slugs on rename, converges normalized no-ops, and preserves rows on slug conflicts", async () => {
     const actor = await owner();
     const first = await service().create(actor, { name: "Initial name" });
     const reserved = await service().create(actor, { name: "Québec" });
@@ -132,17 +132,13 @@ describe("Project naming (PostgreSQL)", () => {
         name: " De\u0301ja\u0300 Vu ",
       }),
     ).toEqual(renamed);
-    for (const archived of [false, true]) {
-      if (archived) await service().archive(actor, reserved.id);
-      await expect(
-        service().rename(actor, first.id, { name: "Quebec" }),
-      ).rejects.toMatchObject({ code: "project.slug_conflict" });
-      expect(await service().get(actor, first.id)).toEqual(renamed);
-    }
     await expect(
-      service().create(actor, { name: reserved.name }),
+      service().rename(actor, first.id, { name: "Quebec" }),
     ).rejects.toMatchObject({ code: "project.slug_conflict" });
-    await service().reopen(actor, reserved.id);
+    expect(await service().get(actor, first.id)).toEqual(renamed);
+    expect(await service().create(actor, { name: reserved.name })).toEqual(
+      reserved,
+    );
     expect((await service().get(actor, reserved.id)).slug).toBe("quebec");
   });
 

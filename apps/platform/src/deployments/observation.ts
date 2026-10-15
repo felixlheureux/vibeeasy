@@ -98,7 +98,6 @@ function publicDeployment(
     status === "failed" &&
     row.id === project.desiredDeploymentId &&
     !row.cancelRequestedAt &&
-    !project.archivedAt &&
     firstIncomplete?.status === "failed" &&
     firstIncomplete.error?.retry === "safe" &&
     !steps.find((step) => step.key === firstIncomplete.key)?.restartRequestedAt;

@@ -229,7 +229,7 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     });
     expect(get).not.toHaveBeenCalled();
   });
-  it("streams the exact ready pointer for cold and archived owners, ignoring a newer staged intent and later finalization", async () => {
+  it("streams the exact ready pointer for cold owners, ignoring a newer staged intent and later finalization", async () => {
     const p = await project();
     const first = await stage(p.id);
     await finalize(p.id, first.checkpoint.id);
@@ -266,12 +266,11 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     });
     expect(after?.lastActivityAt).toEqual(before?.lastActivityAt);
     expect((await projects.get(actor, p.id)).checkpoint_available).toBe(true);
-    await projects.archive(actor, p.id);
-    const archived = await request(p.id);
-    expect(archived.headers.get("X-VibeEasy-Source-Commit")).toBe(
+    const repeated = await request(p.id);
+    expect(repeated.headers.get("X-VibeEasy-Source-Commit")).toBe(
       "c".repeat(40),
     );
-    expect(await archived.text()).toBe("data");
+    expect(await repeated.text()).toBe("data");
     expect(get).toHaveBeenLastCalledWith(
       `development-source/v1/${next.record.id}.tar.zst`,
     );

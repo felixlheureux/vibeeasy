@@ -19,17 +19,7 @@ import {
   type WorkspaceInternalId,
 } from "@vibeeasy/contracts";
 import { resolveUserWorkspace, schema } from "@vibeeasy/db";
-import {
-  and,
-  desc,
-  eq,
-  inArray,
-  isNull,
-  lt,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, desc, eq, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { VibeEasyError } from "../errors.js";
 import type { Principal } from "../principal.js";
 import { PROJECT_CREATION_PRESENTATION } from "./creation-catalog.js";
@@ -69,14 +59,12 @@ export type { ProjectResource };
 export interface ListProjectsOptions {
   cursor?: string;
   limit?: number;
-  includeArchived?: boolean;
 }
 
 export interface SearchProjectsOptions {
   query: string;
   cursor?: string;
   limit?: number;
-  includeArchived?: boolean;
 }
 
 function publicProject(
@@ -396,7 +384,6 @@ export class ProjectsService {
               id: schema.projects.id,
               name: schema.projects.name,
               description: schema.projects.description,
-              archivedAt: schema.projects.archivedAt,
               templateVersionId: schema.projects.templateVersionId,
             })
             .from(schema.projects)
@@ -409,8 +396,7 @@ export class ProjectsService {
             .limit(1);
           if (
             priorProject &&
-            (priorProject.archivedAt !== null ||
-              priorProject.name !== name ||
+            (priorProject.name !== name ||
               priorProject.description !== description)
           )
             throw new VibeEasyError("project.slug_conflict");
@@ -471,7 +457,7 @@ export class ProjectsService {
             if (selectedVersion.accountsEnabled)
               requireProjectInclusion(entitlements.accounts);
             templateSource(selectedVersion.id, selectedVersion.sourceRef);
-            // All durable intents count: archive and provisioning failure do not free capacity.
+            // All durable intents count: provisioning failure does not free capacity.
             const [usage] = await tx
               .select({ count: sql<number>`count(*)::int` })
               .from(schema.projects)
@@ -527,7 +513,6 @@ export class ProjectsService {
               throw new Error("Project conflict resolution failed");
             }
             if (
-              existing.archivedAt !== null ||
               existing.name !== name ||
               existing.description !== description
             ) {
@@ -592,32 +577,6 @@ export class ProjectsService {
     };
   }
 
-  async getAuthorizedActiveProject(
-    actor: Actor,
-    publicId: string | ProjectId,
-  ): Promise<AuthorizedProject> {
-    const projectId = parseProjectId(publicId);
-    const [project] = await this.db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId))
-      .limit(1);
-    if (!project) throw new VibeEasyError("project.not_found");
-    await this.requireMember(project.workspaceId, actor);
-    if (project.archivedAt !== null) {
-      throw new VibeEasyError("project.archived");
-    }
-    return {
-      id: project.id as ProjectInternalId,
-      publicId: formatProjectId(project.id),
-      workspaceId: project.workspaceId as WorkspaceInternalId,
-      name: project.name,
-      slug: project.slug,
-      databaseEnabled: project.databaseEnabled,
-      developmentState: project.developmentState,
-    };
-  }
-
   /** Called only at developer admission, with the freshly authorized Project. */
   async markDevelopmentStarted(
     actor: Actor,
@@ -631,7 +590,6 @@ export class ProjectsService {
         and(
           eq(schema.projects.id, project.id),
           sql`${schema.projects.developmentState} is distinct from 'started'`,
-          isNull(schema.projects.archivedAt),
           sql`exists (select 1 from ${schema.workspaceMembers} where
           ${schema.workspaceMembers.workspaceId} = ${schema.projects.workspaceId}
           and ${schema.workspaceMembers.userId} = ${actor.userId})`,
@@ -639,16 +597,15 @@ export class ProjectsService {
       )
       .returning({ id: schema.projects.id });
     // A competing admission may already have advanced it. Recheck authorization
-    // and archive state when no transition was admitted, before runtime effects.
-    if (!updated)
-      await this.getAuthorizedActiveProject(actor, project.publicId);
+    // when no transition was admitted, before runtime effects.
+    if (!updated) await this.getAuthorizedProject(actor, project.publicId);
   }
 
   async enableDatabase(
     actor: Actor,
     publicId: string | ProjectId,
   ): Promise<ProjectResource> {
-    const project = await this.getAuthorizedActiveProject(actor, publicId);
+    const project = await this.getAuthorizedProject(actor, publicId);
     return this.db.transaction(async (tx) => {
       // Use the same Workspace lock order as creation and future policy writers.
       const [workspace] = await tx
@@ -679,7 +636,6 @@ export class ProjectsService {
         )
         .for("no key update");
       if (!current) throw new VibeEasyError("project.not_found");
-      if (current.archivedAt) throw new VibeEasyError("project.archived");
       // A retry observes an existing grant, even if new grants are now blocked.
       if (current.databaseEnabled) return publicProject(current);
       const entitlements = await this.resolveEntitlements(
@@ -719,10 +675,6 @@ export class ProjectsService {
     if (!project) throw new VibeEasyError("project.not_found");
     await this.requireMember(project.workspaceId, actor);
 
-    if (project.archivedAt !== null) {
-      throw new VibeEasyError("project.archived");
-    }
-
     if (project.name === name && project.slug === slug) {
       return publicProject(project);
     }
@@ -737,12 +689,7 @@ export class ProjectsService {
           updatedAt: now,
           lastActivityAt: now,
         })
-        .where(
-          and(
-            eq(schema.projects.id, projectId),
-            isNull(schema.projects.archivedAt),
-          ),
-        )
+        .where(eq(schema.projects.id, projectId))
         .returning();
 
       if (!updated) {
@@ -752,9 +699,6 @@ export class ProjectsService {
           .where(eq(schema.projects.id, projectId))
           .limit(1);
         if (!current) throw new VibeEasyError("project.not_found");
-        if (current.archivedAt !== null) {
-          throw new VibeEasyError("project.archived");
-        }
         return publicProject(current);
       }
 
@@ -766,90 +710,6 @@ export class ProjectsService {
       }
       throw error;
     }
-  }
-
-  async archive(
-    actor: Actor,
-    publicId: string | ProjectId,
-  ): Promise<ProjectResource> {
-    const projectId = parseProjectId(publicId);
-    const [project] = await this.db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId))
-      .limit(1);
-    if (!project) throw new VibeEasyError("project.not_found");
-    await this.requireMember(project.workspaceId, actor);
-
-    const now = new Date();
-    const [updated] = await this.db
-      .update(schema.projects)
-      .set({
-        archivedAt: now,
-        updatedAt: now,
-        lastActivityAt: now,
-      })
-      .where(
-        and(
-          eq(schema.projects.id, projectId),
-          isNull(schema.projects.archivedAt),
-        ),
-      )
-      .returning();
-
-    if (updated) {
-      return publicProject(updated);
-    }
-
-    const [current] = await this.db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId))
-      .limit(1);
-    if (!current) throw new VibeEasyError("project.not_found");
-    return publicProject(current);
-  }
-
-  async reopen(
-    actor: Actor,
-    publicId: string | ProjectId,
-  ): Promise<ProjectResource> {
-    const projectId = parseProjectId(publicId);
-    const [project] = await this.db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId))
-      .limit(1);
-    if (!project) throw new VibeEasyError("project.not_found");
-    await this.requireMember(project.workspaceId, actor);
-
-    const now = new Date();
-    const [updated] = await this.db
-      .update(schema.projects)
-      .set({
-        archivedAt: null,
-        updatedAt: now,
-        lastActivityAt: now,
-      })
-      .where(
-        and(
-          eq(schema.projects.id, projectId),
-          sql`${schema.projects.archivedAt} IS NOT NULL`,
-        ),
-      )
-      .returning();
-
-    if (updated) {
-      return publicProject(updated);
-    }
-
-    const [current] = await this.db
-      .select()
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId))
-      .limit(1);
-    if (!current) throw new VibeEasyError("project.not_found");
-    return publicProject(current);
   }
 
   async get(
@@ -873,7 +733,6 @@ export class ProjectsService {
       query?: string;
       cursor?: string;
       limit?: number;
-      includeArchived?: boolean;
     },
   ): Promise<ProjectsListResult> {
     const workspace = await resolveUserWorkspace(this.db, actor.userId);
@@ -915,10 +774,6 @@ export class ProjectsService {
     }
 
     const conditions: SQL[] = [eq(schema.projects.workspaceId, workspaceId)];
-
-    if (!options?.includeArchived) {
-      conditions.push(isNull(schema.projects.archivedAt));
-    }
 
     if (normalizedQuery) {
       const escaped = escapeLikePattern(normalizedQuery);

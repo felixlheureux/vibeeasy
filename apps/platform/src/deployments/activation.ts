@@ -120,7 +120,6 @@ export class DeploymentActivation implements DeploymentPhase {
         deployment.projectId !== project.id ||
         deployment.sourceCheckpointId !== context.checkpointId ||
         project.desiredDeploymentId !== deployment.id ||
-        project.archivedAt ||
         deployment.cancelRequestedAt ||
         health?.status !== "succeeded" ||
         activation?.status !== "running" ||

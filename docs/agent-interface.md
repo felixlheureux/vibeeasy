@@ -2,7 +2,7 @@
 
 ## Planned backend simplification
 
-515 removes Project archive/reopen tools, fields and selectors with no deletion substitute. Private archivedAt state, service methods, guards and default discovery exclusion remain pending 516; this intermediate candidate must not be deployed. 493/471 separate command execution, durable source and release status; ordinary command failures must permit supported continuation. Source ZIP archives remain distinct. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+515/516 remove Project archive/reopen tools, fields, selectors and private state with no deletion substitute. All retained owned Projects are discoverable and use ordinary membership authorization; migration 0031 changes neither source/Live references nor release outcomes. The coherent development rollout remains with 489. 493/471 separate command execution, durable source and release status; ordinary command failures must permit supported continuation. Source ZIP archives remain distinct. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
 
 
 VibeEasy is an **agent-first** development platform. This document owns the durable design rules for interfaces consumed by LLMs and coding agents.

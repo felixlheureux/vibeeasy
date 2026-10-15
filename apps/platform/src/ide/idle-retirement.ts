@@ -6,7 +6,7 @@ import type { WorkspaceCoordinator } from "./admitted-operations.js";
 
 export type IdleRetirementOutcome = "retired" | "cold" | "busy" | "unknown";
 
-/** Clean retirement still admits and reads fresh active Project truth before compute access. */
+/** Clean retirement still admits and reads fresh Project existence before compute access. */
 export class IdleRetirementService {
   constructor(
     private readonly withDatabase: DatabaseScope,
@@ -21,13 +21,11 @@ export class IdleRetirementService {
     return this.coordinator.withProjectLease(projectId, () =>
       this.withDatabase(async (db) => {
         const [project] = await db
-          .select({ archivedAt: schema.projects.archivedAt })
+          .select({ id: schema.projects.id })
           .from(schema.projects)
           .where(eq(schema.projects.id, projectId))
           .limit(1);
         if (!project) throw new VibeEasyError("project.not_found");
-        if (project.archivedAt !== null)
-          throw new VibeEasyError("project.archived");
         return this.retireCompute(projectId, intentId);
       }),
     );

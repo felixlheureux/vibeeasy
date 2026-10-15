@@ -165,10 +165,6 @@ it("upgrades historical Projects and copies immutable template capability once t
       .where(eq(schema.projects.id, parseProjectId(created.id)));
     expect(row?.databaseEnabledAt).toBeInstanceOf(Date);
     expect(
-      (await instance.getAuthorizedActiveProject(actor, created.id))
-        .databaseEnabled,
-    ).toBe(true);
-    expect(
       (await instance.getAuthorizedProject(actor, created.id)).databaseEnabled,
     ).toBe(true);
 
@@ -206,8 +202,7 @@ it("upgrades historical Projects and copies immutable template capability once t
       .where(eq(schema.projects.id, parseProjectId(disabled.id)));
     expect(disabledRow?.databaseEnabledAt).toBeInstanceOf(Date);
     expect(
-      (await instance.getAuthorizedActiveProject(actor, disabled.id))
-        .databaseEnabled,
+      (await instance.getAuthorizedProject(actor, disabled.id)).databaseEnabled,
     ).toBe(true);
     await db
       .update(schema.projectTemplates)

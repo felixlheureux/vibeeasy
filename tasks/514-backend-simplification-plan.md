@@ -152,3 +152,15 @@ Record comparable preparation/command start/save age/capture bytes/R2 calls/reco
 | Private archive/reopen, archivedAt/index, mutation guards and default discovery exclusion | Precisely deferred to 516, unchanged here | Existing private PostgreSQL behavior tests remain until 516; no intermediate deployment |
 
 No migration, provider effect, Project/source/production deletion, or Live route change is introduced by 515. 489/490/504/525 retain their rollout/integrated acceptance ownership.
+
+### Task 516 removal map
+
+| Old owner | Disposition / retained owner | Retained proof |
+| --- | --- | --- |
+| `projects.archivedAt`, partial activity index | Deleted by additive 0031; unconditional Workspace/activity/id index | Fresh catalog and seeded prior-schema migration compare rows and foreign keys |
+| `ProjectsService.archive/reopen`, `getAuthorizedActiveProject`, inclusion switch | Deleted; one `getAuthorizedProject`, existing list/search/create/rename/Database owners | Real PostgreSQL ordinary discovery, identity/recovery/quota/slug preservation and membership denial |
+| `project.archived`, maintenance archive decisions | Deleted; existence checks and source-intent fences remain | Missing-Project pre-effect tests and retained pending-intent diagnostics in Worker runtime |
+| Release archive predicates | Deleted; desired-generation/cancel/terminal/unknown-effect ownership remains | Activation/controls/service/publisher/observation PostgreSQL tests with recording provider ports |
+| Archive-only lifecycle/race fixtures and active instructions | Retired; independent membership races, development history, quota and restrictive provider ownership remain | Existing integration runners; historical applied SQL/seeded migration evidence stays explicit |
+
+516 introduces no provider deletion, runtime wake, release scheduler/replay or route write. Source ZIP archives remain independent. 489/490/504/525 retain coherent rollout and hosted acceptance.

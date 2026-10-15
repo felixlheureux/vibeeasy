@@ -58,7 +58,6 @@ export const projects = pgTable(
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
-    archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
   (table) => [
     check(
@@ -91,8 +90,10 @@ export const projects = pgTable(
         developmentCheckpoints.id,
       ],
     }),
-    index("projects_workspace_active_activity_idx")
-      .on(table.workspaceId, table.lastActivityAt.desc(), table.id.desc())
-      .where(sql`"archived_at" IS NULL`),
+    index("projects_workspace_activity_idx").on(
+      table.workspaceId,
+      table.lastActivityAt.desc(),
+      table.id.desc(),
+    ),
   ],
 );

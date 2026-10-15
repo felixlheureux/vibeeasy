@@ -16,7 +16,7 @@ export interface IdleCheckpointLifecycle {
   retireVerified(projectId: string, intentId: string): Promise<boolean>;
 }
 
-/** Trusted system caller: active Project truth is re-read after admission. */
+/** Trusted system caller: Project existence is re-read after admission. */
 export class AutomaticDevelopmentCheckpointService {
   constructor(
     private readonly withDatabase: DatabaseScope,
@@ -39,13 +39,11 @@ export class AutomaticDevelopmentCheckpointService {
       return await this.coordinator.withProjectLease(projectId, (lease) =>
         this.withDatabase(async (db) => {
           const [project] = await db
-            .select({ archivedAt: schema.projects.archivedAt })
+            .select({ id: schema.projects.id })
             .from(schema.projects)
             .where(eq(schema.projects.id, projectId))
             .limit(1);
           if (!project) throw new VibeEasyError("project.not_found");
-          if (project.archivedAt !== null)
-            throw new VibeEasyError("project.archived");
           // Capture the active native-work veto before checkpoint quiescence can
           // close a socket or finish a request. A veto applies to this whole intent.
           const retireEligible =

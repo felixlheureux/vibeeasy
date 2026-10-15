@@ -145,7 +145,6 @@ it("follows the active pointer through failed/superseded latest and distinct des
       .set({
         activeDeploymentId: f.deploymentId,
         desiredDeploymentId: desired,
-        archivedAt: new Date(),
       })
       .where(eq(schema.projects.id, f.projectId));
     for (const status of ["failed", "superseded"] as const) {

@@ -123,7 +123,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
   const service = new AdmittedIdeOperations(
     db,
     {
-      getAuthorizedActiveProject: async () => ({
+      getAuthorizedProject: async () => ({
         id: projectId,
         publicId: projectPublicId,
         workspaceId,
@@ -1021,7 +1021,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(await current()).toBeNull();
   });
 
-  it("clean retirement rereads active Project truth after admission before any compute call", async () => {
+  it("clean retirement rereads Project existence after admission before any compute call", async () => {
     const retire = vi.fn(async () => "retired" as const);
     const service = new IdleRetirementService(
       createDatabaseScope({
@@ -1030,12 +1030,10 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       coordinator,
       retire,
     );
-    await db
-      .update(schema.projects)
-      .set({ archivedAt: new Date() })
-      .where(eq(schema.projects.id, projectId));
-    await expect(service.retire(projectId, newUuidV7())).rejects.toMatchObject({
-      code: "project.archived",
+    await expect(
+      service.retire(newUuidV7(), newUuidV7()),
+    ).rejects.toMatchObject({
+      code: "project.not_found",
     });
     expect(retire).not.toHaveBeenCalled();
   });
@@ -1075,14 +1073,10 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(await current()).toBeNull();
   });
 
-  it("automatic checkpoint checks fresh active Project truth before touching runtime", async () => {
-    await db
-      .update(schema.projects)
-      .set({ archivedAt: new Date() })
-      .where(eq(schema.projects.id, projectId));
+  it("automatic checkpoint checks fresh Project existence before touching runtime", async () => {
     await expect(
-      automatic().checkpoint(projectId, newUuidV7()),
-    ).rejects.toMatchObject({ code: "project.archived" });
+      automatic().checkpoint(newUuidV7(), newUuidV7()),
+    ).rejects.toMatchObject({ code: "project.not_found" });
     expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
     expect(await current()).toBeNull();
   });

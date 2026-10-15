@@ -380,7 +380,7 @@ describe("production database claims with real PostgreSQL", () => {
     expect(other.create).not.toHaveBeenCalled();
   });
 
-  it("rejects account changes before provider access and preserves cleanup identity across archive/delete", async () => {
+  it("rejects account changes before provider access and preserves cleanup identity against relational deletion", async () => {
     const f = await fixture();
     await f.service().ensure(f.projectId);
     f.provider.accountId = "2".repeat(32);
@@ -389,10 +389,6 @@ describe("production database claims with real PostgreSQL", () => {
       code: "deployment.failed",
     });
     expect(f.provider.get).not.toHaveBeenCalled();
-    await f.db
-      .update(schema.projects)
-      .set({ archivedAt: new Date() })
-      .where(eq(schema.projects.id, f.projectId));
     expect((await f.claim())?.providerId).toBeTruthy();
     await expect(
       f.db.delete(schema.projects).where(eq(schema.projects.id, f.projectId)),

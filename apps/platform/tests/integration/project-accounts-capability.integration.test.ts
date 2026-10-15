@@ -464,8 +464,12 @@ it("publishes preview-free descriptors only after active and archived source is 
           slug: id,
           templateVersionId,
           databaseEnabled: false,
-          archivedAt: archived ? new Date() : null,
         });
+        if (archived)
+          await db.$client.query(
+            "update projects set archived_at = now() where id = $1",
+            [id],
+          );
       }
     }
     const database = db;
@@ -551,9 +555,15 @@ it("publishes preview-free descriptors only after active and archived source is 
         new WorkspaceSourceService(database).currentCheckpoint(id),
       ),
     );
-    const projectRows = (
-      await db.$client.query("select * from projects order by id")
-    ).rows;
+    // Later 0031 intentionally removes only archival; compare every retained field.
+    // Its own seeded migration suite proves formerly archived membership/data access.
+    const retainedProjectRows = async () =>
+      (
+        await database.$client.query(
+          "select to_jsonb(p) - 'archived_at' as value from projects p order by id",
+        )
+      ).rows;
+    const projectRows = await retainedProjectRows();
     const backups = (
       await db.$client.query(
         "select * from development_source_backups order by id",
@@ -594,9 +604,7 @@ it("publishes preview-free descriptors only after active and archived source is 
         ),
       ),
     ).toEqual(sources);
-    expect(
-      (await db.$client.query("select * from projects order by id")).rows,
-    ).toEqual(projectRows);
+    expect(await retainedProjectRows()).toEqual(projectRows);
     expect(
       (
         await db.$client.query(

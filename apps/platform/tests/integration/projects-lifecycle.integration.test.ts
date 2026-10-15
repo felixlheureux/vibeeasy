@@ -10,16 +10,12 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import type { VibeEasyError } from "../../src/errors.js";
 import type { AppBindings } from "../../src/http/context.js";
-import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
-import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { createMcpToolRunner } from "../../src/mcp/runner.js";
 import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
-import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
-import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
 
-describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
+describe("Project rename and retired lifecycle interfaces (PostgreSQL)", () => {
   const db = createDb({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
@@ -34,14 +30,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
   const service = new ProjectsService(db, {
     maxProjectsPerWorkspace: 100,
   });
-
-  async function archivedAt(projectId: string) {
-    const [row] = await db
-      .select({ archivedAt: schema.projects.archivedAt })
-      .from(schema.projects)
-      .where(eq(schema.projects.id, parseProjectId(projectId)));
-    return row?.archivedAt?.toISOString();
-  }
 
   beforeAll(async () => {
     // Primary user and workspace
@@ -203,231 +191,6 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       ).rejects.toMatchObject({
         code: "workspace.not_found",
       });
-    });
-
-    it("rejects rename on an archived project with project.archived", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Archived Rename Target ${newUuidV7().slice(-6)}` },
-      );
-      await service.archive({ userId: actorId }, p.id);
-
-      await expect(
-        service.rename({ userId: actorId }, p.id, { name: "New Name" }),
-      ).rejects.toMatchObject({
-        code: "project.archived",
-      } satisfies Partial<VibeEasyError>);
-    });
-  });
-
-  describe("Milestone 2 — Archive and reopen lifecycle", () => {
-    it("archives an active project logically and advances last_activity_at", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Archive Test ${newUuidV7().slice(-6)}` },
-      );
-      const initialActivity = new Date(p.last_activity_at).getTime();
-
-      await new Promise((resolve) => setTimeout(resolve, 15));
-
-      const archived = await service.archive({ userId: actorId }, p.id);
-
-      expect(archived.id).toBe(p.id);
-      const archivedTimestamp = await archivedAt(archived.id);
-      expect(archivedTimestamp).toBeDefined();
-      if (!archivedTimestamp)
-        throw new Error("Private archive timestamp missing");
-      expect(new Date(archivedTimestamp).getTime()).toBeGreaterThan(0);
-      expect(new Date(archived.last_activity_at).getTime()).toBeGreaterThan(
-        initialActivity,
-      );
-
-      // Verify no provider calls
-
-      // Verify DB state
-      const [dbRow] = await db
-        .select()
-        .from(schema.projects)
-        .where(eq(schema.projects.id, parseProjectId(p.id)));
-      expect(dbRow?.archivedAt).not.toBeNull();
-    });
-
-    it("is idempotent on repeated archive calls and does not bump activity", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Idempotent Archive ${newUuidV7().slice(-6)}` },
-      );
-
-      const firstArchive = await service.archive({ userId: actorId }, p.id);
-      const firstArchivedAt = await archivedAt(firstArchive.id);
-      const firstActivityAt = firstArchive.last_activity_at;
-
-      await new Promise((resolve) => setTimeout(resolve, 15));
-
-      const secondArchive = await service.archive({ userId: actorId }, p.id);
-
-      expect(await archivedAt(secondArchive.id)).toBe(firstArchivedAt);
-      expect(secondArchive.last_activity_at).toBe(firstActivityAt);
-    });
-
-    it("excludes archived projects from default list and search, but allows inspect and private inclusion pending 516", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Searchable Archive ${newUuidV7().slice(-6)}` },
-      );
-
-      // Visible initially
-      const listBefore = await service.list({ userId: actorId });
-      expect(listBefore.projects.some((item) => item.id === p.id)).toBe(true);
-
-      // Archive it
-      await service.archive({ userId: actorId }, p.id);
-
-      // Hidden from default list
-      const listAfter = await service.list({ userId: actorId });
-      expect(listAfter.projects.some((item) => item.id === p.id)).toBe(false);
-
-      // Hidden from default search
-      const searchAfter = await service.search(
-        { userId: actorId },
-        { query: p.name },
-      );
-      expect(searchAfter.projects.some((item) => item.id === p.id)).toBe(false);
-
-      // Visible when includeArchived: true
-      const listIncluded = await service.list(
-        { userId: actorId },
-        { includeArchived: true },
-      );
-      expect(listIncluded.projects.some((item) => item.id === p.id)).toBe(true);
-
-      const searchIncluded = await service.search(
-        { userId: actorId },
-        { query: p.name, includeArchived: true },
-      );
-      expect(searchIncluded.projects.some((item) => item.id === p.id)).toBe(
-        true,
-      );
-
-      // Public inspection retains identity and omits private archival state
-      const inspected = await service.get({ userId: actorId }, p.id);
-      expect(inspected.id).toBe(p.id);
-      expect(inspected).not.toHaveProperty("archived_at");
-    });
-
-    it("reopens an archived project logically and restores active status", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Reopen Test ${newUuidV7().slice(-6)}` },
-      );
-      const archived = await service.archive({ userId: actorId }, p.id);
-      const archiveActivity = new Date(archived.last_activity_at).getTime();
-
-      await new Promise((resolve) => setTimeout(resolve, 15));
-
-      const reopened = await service.reopen({ userId: actorId }, p.id);
-
-      expect(reopened.id).toBe(p.id);
-      expect(await archivedAt(reopened.id)).toBeUndefined();
-      expect(new Date(reopened.last_activity_at).getTime()).toBeGreaterThan(
-        archiveActivity,
-      );
-
-      // Zero provider calls
-
-      // DB check
-      const [dbRow] = await db
-        .select()
-        .from(schema.projects)
-        .where(eq(schema.projects.id, parseProjectId(p.id)));
-      expect(dbRow?.archivedAt).toBeNull();
-
-      // Reappeared in default list
-      const listReopened = await service.list({ userId: actorId });
-      expect(listReopened.projects.some((item) => item.id === p.id)).toBe(true);
-    });
-
-    it("is idempotent on repeated reopen calls and does not bump activity", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Idempotent Reopen ${newUuidV7().slice(-6)}` },
-      );
-      await service.archive({ userId: actorId }, p.id);
-      const firstReopen = await service.reopen({ userId: actorId }, p.id);
-
-      const firstActivityAt = firstReopen.last_activity_at;
-      const firstUpdatedAt = firstReopen.updated_at;
-
-      await new Promise((resolve) => setTimeout(resolve, 15));
-
-      const secondReopen = await service.reopen({ userId: actorId }, p.id);
-
-      expect(await archivedAt(secondReopen.id)).toBeUndefined();
-      expect(secondReopen.last_activity_at).toBe(firstActivityAt);
-      expect(secondReopen.updated_at).toBe(firstUpdatedAt);
-    });
-  });
-
-  describe("Active-project authorization seam", () => {
-    it("getAuthorizedActiveProject returns project when active and throws project.archived when archived", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `Active Seam Project ${newUuidV7().slice(-6)}` },
-      );
-
-      const active = await service.getAuthorizedActiveProject(
-        { userId: actorId },
-        p.id,
-      );
-      expect(active.publicId).toBe(p.id);
-
-      await service.archive({ userId: actorId }, p.id);
-
-      await expect(
-        service.getAuthorizedActiveProject({ userId: actorId }, p.id),
-      ).rejects.toMatchObject({
-        code: "project.archived",
-      } satisfies Partial<VibeEasyError>);
-    });
-
-    it("HeadlessIdeService workspace operations reject archived projects via active seam", async () => {
-      const p = await service.create(
-        { userId: actorId },
-        { name: `IDE Archived Project ${newUuidV7().slice(-6)}` },
-      );
-
-      const coordinator = createWorkspaceCoordinator({
-        getCoordinator: () => ({}) as never,
-      });
-      const runtime = new CloudflareWorkspaceRuntime({
-        PROJECT_SANDBOX: { getByName: vi.fn() },
-      } as unknown as WorkspaceManager);
-
-      const ideService = new AdmittedIdeOperations(
-        db,
-        service,
-        runtime,
-        coordinator,
-      );
-
-      // Archive project
-      await service.archive({ userId: actorId }, p.id);
-
-      // Workspace state should reject
-      await expect(
-        ideService.state({ userId: actorId }, p.id),
-      ).rejects.toMatchObject({
-        code: "project.archived",
-      } satisfies Partial<VibeEasyError>);
-
-      // Workspace read should reject
-      await expect(
-        ideService.readText({ userId: actorId }, p.id, {
-          path: "src/index.ts",
-        }),
-      ).rejects.toMatchObject({
-        code: "project.archived",
-      } satisfies Partial<VibeEasyError>);
     });
   });
 

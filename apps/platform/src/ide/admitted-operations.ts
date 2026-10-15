@@ -226,7 +226,7 @@ export class AdmittedIdeOperations {
     principal: Principal,
     projectPublicId: string,
   ): Promise<AuthorizedProject> {
-    return this.projects.getAuthorizedActiveProject(principal, projectPublicId);
+    return this.projects.getAuthorizedProject(principal, projectPublicId);
   }
 
   private async authorizedWorkspace(

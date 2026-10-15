@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [515](515-remove-project-archival-interfaces.md)
 **Open questions:** none
@@ -44,11 +44,11 @@ Research reviewed 2026-10-15: PostgreSQL [ALTER TABLE dependencies](https://www.
 
 ## Behavior and acceptance
 
-- [ ] AC1: Migrated formerly archived and ordinary rows preserve identity, source/Live references, membership, quota counts and slug constraints, and are discoverable by their owner.
-- [ ] AC2: No public/private archival state, archive/reopen method, archive error or runtime/deployment predicate remains in active code/schema.
-- [ ] AC3: Column/index migration succeeds both from the prior schema and on a fresh database without loss of related records.
-- [ ] AC4: Removing archival triggers no runtime/provider operation, release replay or route change; cancellation/supersession checks still work.
-- [ ] AC5: Current docs and unfinished tasks describe the new lifecycle; no replacement deletion capability exists.
+- [x] AC1: Migrated formerly archived and ordinary rows preserve identity, source/Live references, membership, quota counts and slug constraints, and are discoverable by their owner.
+- [x] AC2: No public/private archival state, archive/reopen method, archive error or runtime/deployment predicate remains in active code/schema.
+- [x] AC3: Column/index migration succeeds both from the prior schema and on a fresh database without loss of related records.
+- [x] AC4: Removing archival triggers no runtime/provider operation, release replay or route change; cancellation/supersession checks still work.
+- [x] AC5: Current docs and unfinished tasks describe the new lifecycle; no replacement deletion capability exists.
 
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
@@ -107,3 +107,27 @@ Commit with exact subject `516-remove-project-archival-state`; include purpose a
 ## Completion record
 
 Fill during execution, not before proof exists: branch/base/predecessors; AC → actual behavior/owner; resolved decisions and pin/source/consequence; commands/discovered cases/candidate/results; deleted owners and preserved assertions; docs; **Open questions: none** at completion; owned cleanup/residues; commit/target/verified remote result. If blocked, state completed ACs, first failure, exact remaining question/gate, resolution owner, owned resources and safe next action. Required defects are not optional follow-ups.
+
+### Execution start — 2026-10-15
+
+`main`, established target `origin/main` (`git@github.com:vibeeasy/platform.git`), base/predecessor `f7d40a7488c2322a6d53db278c63b21af401c713` (completed 515); clean initial worktree. The current human request admits next Task 516 despite the previous run's stop at 515. 513 remains suspended; 434/448 host deferrals are unchanged. No deployment or provider cleanup.
+
+Research: PostgreSQL 18 official ALTER TABLE dependency documentation and Drizzle generate documentation reviewed against installed drizzle-kit 0.31.11 (declared ^0.31.4) / drizzle-orm 0.45.3. Generated 0031 drops only the owned partial index/column and adds the unconditional activity index, without CASCADE or edits to applied SQL. Worker edits remove domain predicates only; no provider API or binding change.
+
+First focused attempt failed Docker preflight inside the sandbox, before discovery. With local Docker access the six selected migration/lifecycle/entitlement/activation/control suites passed 70/70 cases. The new seeded migration explicitly inspects pg_depend and compares retained rows/foreign keys. Further affected and final gates pending.
+
+Affected integration checkpoint: 519/520 passed; the historical preview-free descriptor migration comparison still expected the subsequently removed archived_at field. Updated that historical fixture to compare every retained Project field explicitly, keeping the historical archived seeding and all source/immutability/failure assertions. Root typecheck first hit sandbox EPERM on Astro's local inspector listen, before useful code diagnostics; direct Platform/cloud/tooling TypeScript checks passed. Final gate requires local runtime access. Contracts 54/54 and AX 19/19 scenarios passed.
+
+Final-candidate checkpoint: expanded seeded migration passes with production D1/development snapshots and actual canonical REST list decoding; newly included migration TypeScript passes. Focused correction history: wrong naming-helper import and service-list-vs-REST envelope in the new test were corrected against existing owners; no product workaround. Historical Accounts migration now passes all retained-field/source checks. Architecture/docs checks pass. Semantic inventory finds no archivedAt, project.archived, includeArchived or getAuthorizedActiveProject in active source/tests; remaining archived_at references are explicit historical SQL, removal assertions and retired-selector rejection.
+
+Costly-run question: does the coherent final local candidate retain the complete deterministic contract? New evidence is passing focused migration, 519 prior affected cases and corrected historical comparison; cheaper checks cannot cover the cross-package/Worker/build boundary. Run fresh uncached root `corepack pnpm check` on the current worktree with local Docker/listening access, no cloud deployment/provider deletion. Existing runners own temporary PostgreSQL/workerd/build fixtures and teardown; no new external resources. Preserve the first failing boundary and return to focused diagnosis on failure.
+
+### Final acceptance and delivery
+
+- **AC1/AC3:** The fresh PostgreSQL 18 catalog runner applies all 32 migrations, checks every schema column/index/foreign key, and requires the unconditional activity index. The dedicated seeded 0030→0031 fixture inspects actual archived_at dependencies and compares every retained Project field, membership, source backup, paired development snapshot/checkpoint, production D1 ownership and succeeded/failed/cancelled release row. Existing IDs, Live/desired pointers, timestamps and capacity survive. Formerly archived owners can list/search through the service and actual REST list, authorize, recover the natural creation intent at cap, enable existing Database capability and rename; unrelated actors and conflicting slugs remain denied.
+- **AC2/AC4:** Deleted private archive/reopen methods, includeArchived, duplicate active-only authorization, archivedAt schema/index, project.archived error and archive-only maintenance/release predicates. Existing source-intent fences, fresh membership checks, entitlement locks, development admission, terminal releases, desired-generation/cancellation and one-admitted-unknown-effect guards remain. The migration contains only index DDL and DROP COLUMN without CASCADE; no scheduler, runtime/provider operation, release replay or route write was introduced. Existing recording-provider activation/control/publisher/production ownership tests passed. Parent 514 maps removed owners to retained proof.
+- **AC5:** Reconciled AGENTS.md and architecture, code/interface, vocabulary, quota/local-development, testing, dashboard/first-Project, application-standard and defect-runbook descriptions. Reviewed current queue tasks including 475/487/490: no later archive lifecycle is reinstated. Historical SQL/archived fixture seeding, completed evidence, unrelated source ZIP archives and retired-selector rejection remain explicitly distinct. No deletion substitute or compatibility state exists.
+- **Verification:** focused required six-suite selection 70/70 passed; historical Accounts correction 2/2 passed; expanded seeded migration 1/1 passed with fresh TypeScript inclusion. Contracts 54/54 and AX 19/19 scenarios (77 calls, zero unsafe retries) passed. Fresh root `corepack pnpm check` passed 32/32 tasks with zero cached results in 4m29.141s: all 520 Platform integration, 717 Platform unit, 113 general Worker, 13 application-auth Worker, 8 CLI Worker, 395 dashboard and 381 root cases passed, along with other packages/Auth/starter suites, all types/builds, local D1 and static gates. The clean full gate includes the affected focused cases after debug cleanup.
+- **Research:** [PostgreSQL 18 ALTER TABLE dependencies](https://www.postgresql.org/docs/current/ddl-alter.html) and [Drizzle generation](https://orm.drizzle.team/docs/drizzle-kit-generate), with installed drizzle-kit 0.31.11 / drizzle-orm 0.45.3, support additive generation and fail-closed dependency removal. Actual generated metadata differs from prior 0028 snapshot only in projects columns/indexes and snapshot identity (0029/0030 are SQL-only catalog migrations). [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/) reviewed; provider APIs/bindings are unchanged. No hosted/provider acceptance is claimed: 489 owns coherent rollout, 490/504 and 525 retain exact hosted proof.
+- **Cleanup:** temporary editing/context scripts removed from /tmp; no repository probes, bypasses, scratch files, owned live fixtures or provider resources remain. Verification logs intentionally remain under /tmp/516-*.log for failure/pass evidence, outside the commit. Tracked/untracked diff inspected; only this task's files are included. No unresolved residues.
+- **Open questions:** none. Stop after 516; 526 is next but unstarted. 513 suspension and 434/448 host deferrals are unchanged. Delivery targets existing main→origin/main; final response supplies the completion SHA and actual remote verification. Push is not deployment or CI proof.

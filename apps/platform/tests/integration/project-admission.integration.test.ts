@@ -238,28 +238,6 @@ describe("Project creation admission (PostgreSQL)", () => {
     expect(await projects()).toHaveLength(1);
   });
 
-  it("counts archived projects during archive/create races and allows reopening at capacity", async () => {
-    const project = await service(db, 1).create(actor, {
-      name: "Archive project",
-    });
-    const results = await Promise.allSettled([
-      service(connection(), 1).archive(actor, project.id),
-      service(connection(), 1).create(actor, { name: "New project" }),
-    ]);
-    expect(results[0]?.status).toBe("fulfilled");
-    expect(results[1]).toMatchObject({
-      status: "rejected",
-      reason: { code: "project.quota_exceeded" },
-    });
-    await expect(
-      service(db, 1).create(actor, { name: "Archive project" }),
-    ).rejects.toMatchObject({ code: "project.slug_conflict" });
-    await expect(
-      service(db, 1).create(actor, { name: "Another project" }),
-    ).rejects.toMatchObject({ code: "project.quota_exceeded" });
-    await service(db, 1).reopen(actor, project.id);
-  });
-
   it("derives ownership for two actors, ignores internal overrides, and fails closed without membership", async () => {
     await service(db, 1).create(actor, { name: "Full workspace" });
     const member = { userId: newUuidV7() };

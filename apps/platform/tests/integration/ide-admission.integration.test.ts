@@ -213,10 +213,10 @@ function fixture(
   const withScope: IdeDatabaseScope = async (action) => {
     return scope(async (context) => {
       if (scopes.length > 1 && options.mismatch) {
-        const authorize = context.projects.getAuthorizedActiveProject.bind(
+        const authorize = context.projects.getAuthorizedProject.bind(
           context.projects,
         );
-        context.projects.getAuthorizedActiveProject = async (...args) => ({
+        context.projects.getAuthorizedProject = async (...args) => ({
           ...(await authorize(...args)),
           id: newUuidV7() as never,
         });
@@ -283,32 +283,23 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     expect(f.release).toHaveBeenCalledOnce();
   });
 
-  it.each(["membership", "archive"])(
-    "rejects %s changed while queued before runtime access",
-    async (change) => {
-      const f = fixture();
-      const pending = f.read();
-      const rejected = expect(pending).rejects.toMatchObject({
-        code: change === "archive" ? "project.archived" : "workspace.not_found",
-      });
-      await f.queued.promise;
-      if (change === "archive")
-        await admin
-          .update(schema.projects)
-          .set({ archivedAt: new Date() })
-          .where(eq(schema.projects.id, projectId));
-      else
-        await admin
-          .delete(schema.workspaceMembers)
-          .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
-      f.admit.resolve();
-      await rejected;
-      expect(await developmentState()).toBe("not_started");
-      expect(f.runtime.readFile).not.toHaveBeenCalled();
-      expect(f.release).toHaveBeenCalledOnce();
-      expect(f.live()).toBe(0);
-    },
-  );
+  it("rejects membership changed while queued before runtime access", async () => {
+    const f = fixture();
+    const pending = f.read();
+    const rejected = expect(pending).rejects.toMatchObject({
+      code: "workspace.not_found",
+    });
+    await f.queued.promise;
+    await admin
+      .delete(schema.workspaceMembers)
+      .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
+    f.admit.resolve();
+    await rejected;
+    expect(await developmentState()).toBe("not_started");
+    expect(f.runtime.readFile).not.toHaveBeenCalled();
+    expect(f.release).toHaveBeenCalledOnce();
+    expect(f.live()).toBe(0);
+  });
 
   it.each(["failure", "identity"])(
     "releases a clean lease on post-admission %s rejection",
@@ -391,13 +382,12 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
             : f.service.checkpoint(actor, publicId),
       );
       const rejected = expect(pending).rejects.toMatchObject({
-        code: "project.archived",
+        code: "workspace.not_found",
       });
       await f.queued.promise;
       await admin
-        .update(schema.projects)
-        .set({ archivedAt: new Date() })
-        .where(eq(schema.projects.id, projectId));
+        .delete(schema.workspaceMembers)
+        .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
       f.admit.resolve();
       await rejected;
       expect(await developmentState()).toBe("not_started");
@@ -487,10 +477,6 @@ it("passive observations and metadata preserve new, unknown and started history"
     expect((await projects.enableDatabase(actor, id)).development_state).toBe(
       expected,
     );
-    expect((await projects.archive(actor, id)).development_state).toBe(
-      expected,
-    );
-    expect((await projects.reopen(actor, id)).development_state).toBe(expected);
     await f.service.state(actor, id);
     await f.service.logs(actor, id);
     await f.service.processes(actor, id);

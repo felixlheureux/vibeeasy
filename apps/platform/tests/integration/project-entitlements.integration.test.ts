@@ -267,7 +267,7 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
     expect(enabled?.activeDeploymentId).toBe(before?.activeDeploymentId);
   });
 
-  it("authorizes membership and archive state before resolving rights", async () => {
+  it("authorizes membership before resolving rights", async () => {
     const projects = service();
     const project = await projects.create(actor, createInput("Private"));
     vi.mocked(resolve).mockClear();
@@ -280,14 +280,10 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
     await expect(
       projects.create({ userId: newUuidV7() }, createInput("Foreign")),
     ).rejects.toMatchObject({ code: "workspace.not_found" });
-    await projects.archive(actor, project.id);
-    await expect(
-      projects.enableDatabase(actor, project.id),
-    ).rejects.toMatchObject({ code: "project.archived" });
     expect(resolve).not.toHaveBeenCalled();
   });
 
-  it.each(["create", "enable", "archive", "revoke"] as const)(
+  it.each(["create", "enable", "revoke"] as const)(
     "rechecks after a Workspace lock wait (%s)",
     async (operation) => {
       const projects = service();
@@ -319,8 +315,7 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
             return result.rows[0]?.count;
           })
           .toBe(1);
-        if (operation === "archive") await projects.archive(actor, project.id);
-        else if (operation === "revoke")
+        if (operation === "revoke")
           await gate.query(
             "DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
             [workspaceId, actor.userId],
@@ -329,11 +324,9 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
         await gate.query("COMMIT");
         expect(await pending).toMatchObject({
           code:
-            operation === "archive"
-              ? "project.archived"
-              : operation === "revoke"
-                ? "workspace.not_found"
-                : "project.entitlement_unknown",
+            operation === "revoke"
+              ? "workspace.not_found"
+              : "project.entitlement_unknown",
         });
         expect(
           (

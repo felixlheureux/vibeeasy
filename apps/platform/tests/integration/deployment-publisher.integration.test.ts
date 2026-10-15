@@ -229,14 +229,10 @@ it("fresh D1 readiness and retained ownership reject changed scope/binding", asy
     await f.cleanup();
   }
 });
-it("archive retains candidate proof and relational deletion cannot erase provider ownership", async () => {
+it("retained candidate proof and relational deletion cannot erase provider ownership", async () => {
   const f = await publicationFixture(inject("databaseUrl"));
   try {
     await f.publisher.execute(f.context);
-    await f.db
-      .update(schema.projects)
-      .set({ archivedAt: new Date() })
-      .where(eq(schema.projects.id, f.projectId));
     expect((await f.candidate())?.providerTag).toBe("owned-provider-tag");
     await expect(
       f.db

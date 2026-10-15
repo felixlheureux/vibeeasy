@@ -11,7 +11,7 @@ import {
 import { deploymentBuildArtifacts } from "./deployment-build-artifacts.js";
 import { deployments } from "./deployments.js";
 
-/** Publication intent/fence and exact provider ownership survive archive/failure. */
+/** Publication intent/fence and exact provider ownership survive release failure. */
 export const deploymentCandidates = pgTable(
   "deployment_candidates",
   {

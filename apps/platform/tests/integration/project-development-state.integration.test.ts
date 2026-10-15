@@ -131,7 +131,7 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
     await db.$client.query(
       "create trigger history_write after update of development_state on projects for each row execute function count_history_write()",
     );
-    const authorized = await service.getAuthorizedActiveProject(actor, id);
+    const authorized = await service.getAuthorizedProject(actor, id);
     await expect(
       service.markDevelopmentStarted({ userId: "unrelated" }, authorized),
     ).rejects.toMatchObject({ code: "workspace.not_found" });
@@ -143,7 +143,7 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
     await service.markDevelopmentStarted(actor, authorized);
     await service.markDevelopmentStarted(
       actor,
-      await service.getAuthorizedActiveProject(actor, id),
+      await service.getAuthorizedProject(actor, id),
     );
     expect(
       (await db.$client.query("select * from history_writes")).rowCount,
@@ -152,10 +152,6 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
     expect(started.development_state).toBe("started");
     expect(started.last_activity_at).toBe(legacy.last_activity_at);
     expect(started.updated_at).toBe(legacy.updated_at);
-    expect((await service.archive(actor, id)).development_state).toBe(
-      "started",
-    );
-    expect((await service.reopen(actor, id)).development_state).toBe("started");
     const [row] = await db
       .select()
       .from(schema.projects)

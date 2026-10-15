@@ -1170,20 +1170,18 @@ try {
     await db.insert(schema.projects).values({
       id,
       workspaceId: workspace.id,
-      name: "Archived landing fixture",
+      name: "Existing landing fixture",
       slug: `landing-${id}`,
       databaseEnabled: false,
-      archivedAt: new Date(),
     });
     await page.goto(dashboardUrl);
     await expect(
-      page.getByRole("link", { name: "Archived landing fixture" }),
+      page.getByRole("link", { name: "Existing landing fixture" }),
     ).toBeVisible();
-    await expect(page.getByText("Archived", { exact: true })).toBeVisible();
     expect(effects).toEqual([]);
     await context.close();
     console.log(
-      "Real-local first-Project routing passed: session/BFF/PostgreSQL empty and archived reads, repeat replacement/Back/Guide/Account, retained mobile Form, zero provider mutations; owned cleanup follows.",
+      "Real-local first-Project routing passed: session/BFF/PostgreSQL empty and existing reads, repeat replacement/Back/Guide/Account, retained mobile Form, zero provider mutations; owned cleanup follows.",
     );
   } else if (process.argv.includes("--shell-navigation")) {
     for (let sample = 0; sample < 3; sample++) {
@@ -1719,69 +1717,6 @@ try {
       .getByRole("navigation", { name: "Breadcrumb" })
       .getByRole("link", { name: "Projects", exact: true })
       .click();
-    // Change only owned read fixtures; the list's archived filter remains server-owned.
-    await db
-      .update(schema.projects)
-      .set({ archivedAt: new Date() })
-      .where(
-        inArray(
-          schema.projects.id,
-          rows.map((row) => row.id),
-        ),
-      );
-    await page
-      .getByRole("button", { name: "Include archived", exact: true })
-      .click();
-    await expect(
-      page.getByRole("heading", { name: "No active Projects" }),
-    ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Include archived Projects", exact: true })
-      .click();
-    await expect(page.getByRole("link", { name: last.name })).toBeVisible();
-    for (const dark of [false, true]) {
-      await chooseAppearance(page, dark);
-      await expect(
-        page.getByText("Archived", { exact: true }).first(),
-      ).toHaveAttribute("data-tone", "neutral");
-      await reviewStatusTheme(page);
-    }
-    await chooseAppearance(page, false);
-    await page.getByRole("link", { name: last.name }).click();
-    await expect(page.getByRole("heading", { name: last.name })).toBeVisible();
-    await page
-      .getByRole("button", { name: "Refresh Project", exact: true })
-      .click();
-    await expect(page.getByText("Archived", { exact: true })).toBeVisible();
-    for (const dark of [false, true]) {
-      await chooseAppearance(page, dark);
-      await expect(page.getByText("Archived", { exact: true })).toHaveAttribute(
-        "data-tone",
-        "neutral",
-      );
-      await reviewStatusTheme(page);
-    }
-    await chooseAppearance(page, false);
-    await page
-      .getByRole("button", { name: "Refresh workspace status", exact: true })
-      .click();
-    await expect(page.getByText("Unknown", { exact: true })).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText(
-      "Working app could not be loaded. Try again.",
-    );
-    await page
-      .getByRole("navigation", { name: "Breadcrumb" })
-      .getByRole("link", { name: "Projects", exact: true })
-      .click();
-    await db
-      .update(schema.projects)
-      .set({ archivedAt: null })
-      .where(
-        inArray(
-          schema.projects.id,
-          rows.map((row) => row.id),
-        ),
-      );
     const assistantRow = {
       databaseEnabled: true,
       id: newUuidV7(),

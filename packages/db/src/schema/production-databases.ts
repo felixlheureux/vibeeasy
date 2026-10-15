@@ -9,7 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { projects } from "./projects.js";
 
-/** Persistent resource ownership survives archive and failed releases. */
+/** Persistent resource ownership survives failed releases. */
 export const productionDatabases = pgTable(
   "production_databases",
   {

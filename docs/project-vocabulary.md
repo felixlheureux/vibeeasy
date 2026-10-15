@@ -2,7 +2,7 @@
 
 ## Planned backend simplification
 
-515/516 retire Project archive/reopen terminology and state. Existing Projects remain ordinary owned Projects; proper deletion is deferred. Source ZIP archives and historical SQL migrations are unrelated. Runtime owner terminology changes with the owning 493/471 implementation. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+515/516 have removed Project archive/reopen terminology and state locally; 489 owns coherent rollout. Existing Projects remain ordinary owned Projects; proper deletion is deferred. Source ZIP archives and historical SQL migrations are unrelated. Runtime owner terminology changes with the owning 493/471 implementation. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
 
 
 This document defines VibeEasy's canonical domain vocabulary for active code, public contracts, runtime state, docs, and unfinished tasks.

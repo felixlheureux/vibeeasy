@@ -2,7 +2,7 @@
 
 ## Planned backend simplification
 
-515/516 remove Project archival while preserving existing Projects and data; proper deletion is deferred. The coordinated runtime/source and database/deployment redesign has one owner per state domain and preserves exact release effects. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+515/516 have removed Project archival locally while preserving existing Projects and data; proper deletion is deferred. Migration 0031 makes formerly archived rows ordinary discoverable Projects without runtime/provider work or release replay. The coherent rollout remains owned by 489. The coordinated runtime/source and database/deployment redesign has one owner per state domain and preserves exact release effects. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
 
 
 ## Automatic production release observation
@@ -16,7 +16,7 @@ current, desired and latest releases plus the current production URL.
 newest-first keyset history; `GET /v1/projects/:projectId/deployments/:deploymentId`
 / MCP `deployments.inspect` expose one Project-owned release. All share
 DeploymentService authorization/mapping and PostgreSQL snapshot truth, including
-archived Project observation. MCP uses the existing `projects:read` scope.
+ordinary Project observation. MCP uses the existing `projects:read` scope.
 
 The fixed build/database/migrate/publish/health/activate steps report durable
 progress and safe error/retry classifications. Public running combines internal
@@ -219,7 +219,7 @@ capability state, including when its template later becomes unavailable for crea
 The human-cookie-only `GET /v1/control-panel/projects/:projectId/source-archive`
 verifies a Better Auth session and Project membership independently at Platform.
 Bearer-only and mixed credentials are rejected, including an empty Authorization
-header. Authorized archived Projects remain readable. The Project source archive
+header. All authorized Projects remain readable. The Project source archive
 service resolves one current ready PostgreSQL checkpoint through the existing
 source selector, then streams that exact immutable private R2 object. A newer
 finalization cannot change the selected stream. Missing/incomplete/corrupt history
@@ -273,7 +273,7 @@ Provider construction belongs at composition boundaries. Domain services receive
 The bundled registry ships only preview-free App/Basic/Game/Website and internal
 source-only acceptance payloads. Retired template refs fail closed. Migration 0030
 changes App/Basic/Game catalog descriptors under writer locks only after each
-active or archived consumer has a ready saved-source checkpoint (and ready paired
+Project consumer has a ready saved-source checkpoint (and ready paired
 snapshot if present). Project/source/checkpoint bytes and pointers are untouched;
 WorkspaceSourceService still restores the exact current backup before considering
 bootstrap. Task 513 records verified provider artifacts and the guarded development
@@ -281,7 +281,7 @@ catalog migration. Retirement cannot use a development reset
 or silently substitute new source for a retired bootstrap reference.
 
 
-Only App, Basic, Website and Game have executable source artifacts. Legacy Starter source, cache inputs and catalog records are retired. The additive retirement migration holds table writer locks and rejects every active or archived Starter-backed Project; exact owned-resource cleanup precedes catalog deletion. Applied migration history is preserved. The Project template-column default is App, matching the internal admission default.
+Only App, Basic, Website and Game have executable source artifacts. Legacy Starter source, cache inputs and catalog records are retired. The additive retirement migration holds table writer locks and rejects every Starter-backed Project (including historical archived rows); exact owned-resource cleanup precedes catalog deletion. Applied migration history is preserved. The Project template-column default is App, matching the internal admission default.
 
 The internal admission command retains a default `app` template for domain callers; the shared public dashboard/MCP creation contract requires an explicit catalog starter and initial database choice.
 Explicit `basic` selects immutable Basic v1 with database and Accounts capabilities disabled. PostgreSQL owns template definitions, immutable source-version records, the active version pointer, and each Project's selected version. `ProjectsService` completes creation in its admission transaction without constructing a GitHub provider or creating a repository row. Keyed and natural-intent retries converge from PostgreSQL alone and retain the original selected version after activation changes or deactivation. Unknown/inactive keys fail validation; a missing bundled source fails provisioning before admission commits.
@@ -388,9 +388,9 @@ Generated-application dev-server readiness verifies the canonical managed role a
 
 `ProjectsService` owns one transactional admission operation for creation and recovery. It locks the ownership Workspace row with `FOR NO KEY UPDATE`, resolves existing intent, and checks `maxProjectsPerWorkspace` before inserting a new Project. Read Committed isolation makes the capacity query after lock acquisition observe previous admissions. The existing Workspace/slug uniqueness constraint owns the naming namespace, including concurrent create/rename conflicts.
 
-Project display names are trimmed and Unicode NFC-normalized before persistence. The Projects-owned helper derives a lowercase ASCII slug through Unicode transliteration and hyphen separation; rename regenerates it automatically. Names that derive to the same slug conflict within one ownership Workspace (`project.slug_conflict`), without suffix allocation. Other Workspaces may reuse that slug, and archived Projects retain their reservation. Natural create recovery requires the same normalized display name and intended template; a different same-slug name is a conflict. Existing stored slugs are not backfilled. Canonical `project_id` remains stable API, dashboard and preview/production routing identity.
+Project display names are trimmed and Unicode NFC-normalized before persistence. The Projects-owned helper derives a lowercase ASCII slug through Unicode transliteration and hyphen separation; rename regenerates it automatically. Names that derive to the same slug conflict within one ownership Workspace (`project.slug_conflict`), without suffix allocation. Other Workspaces may reuse that slug; every retained Project reserves its slug. Natural create recovery requires the same normalized display name and intended template; a different same-slug name is a conflict. Existing stored slugs are not backfilled. Canonical `project_id` remains stable API, dashboard and preview/production routing identity.
 
-Every retained Project row counts, including archived Projects and retained intents. Recovery of an existing intent remains possible at or above the configured cap; archive and reopen do not change capacity. PostgreSQL rows are the accounting authority, without a separate counter or reservation store. Denial is the expected `project.quota_exceeded` outcome with safe limit details.
+Every retained Project row counts, including incomplete intents and formerly archived rows. Recovery of an existing intent remains possible at or above the configured cap. PostgreSQL rows are the accounting authority, without a separate counter or reservation store. Denial is the expected `project.quota_exceeded` outcome with safe limit details.
 
 REST and MCP composition inject the validated Project policy into the service. The cap belongs to the ownership Workspace, shared by its members; it is not a total across all Workspaces a user can access.
 
@@ -762,7 +762,7 @@ Production DB applicability comes only from the exact ready deployment checkpoin
 
 PostgreSQL `production_databases` owns one persistent resource claim per Project. Before any provider call, it commits the deterministic name, controlled account and fixed configuration (unrestricted jurisdiction, no location hint, disabled read replication). Provider calls run outside transactions. Name-filtered inventory is searched to exhaustion within bounded pages, and only exact-name equality can reconcile an already-durable creation claim. One compatible candidate is verified with GET; multiple candidates or incompatible identity/configuration fail closed. Cloudflare rejects a duplicate name within the account; concurrent create calls and lost responses converge through that same claimed name. An exhausted operation budget retains unresolved intent for later inspection.
 
-Once the exact provider UUID is persisted, ensure uses only GET of that UUID. Missing resources and name/configuration drift never trigger replacement or adoption. PostgreSQL compare-and-set and account/name/UUID uniqueness prevent conflicting ownership. Archive and failed releases preserve the claim; the restrictive Project foreign key prevents deletion from erasing cleanup identity. Names alone never authorize destructive cleanup. Provider identity, credentials and response bodies stay internal; later migration/binding capabilities consume a provider-neutral Project reference. Development snapshot data is never imported implicitly.
+Once the exact provider UUID is persisted, ensure uses only GET of that UUID. Missing resources and name/configuration drift never trigger replacement or adoption. PostgreSQL compare-and-set and account/name/UUID uniqueness prevent conflicting ownership. Failed releases preserve the claim; the restrictive Project foreign key prevents deletion from erasing cleanup identity. Names alone never authorize destructive cleanup. Provider identity, credentials and response bodies stay internal; later migration/binding capabilities consume a provider-neutral Project reference. Development snapshot data is never imported implicitly.
 
 Production migrations execute from the exact ready checkpoint and verified source backup, independently of the live development checkout. PostgreSQL records ordered checksums, observed ledger names and exact checkpoint/backup/resource provenance. Unresolved or partial execution retains a non-expiring Project fence; beta migrations are conservatively expand-first (see [the application standard](app-standard.md#production-migration-contract)).
 
@@ -831,7 +831,7 @@ budget can exhaust while product truth remains queued.
 
 Each fixed step persists status, attempt, retry safety, safe error code and timestamps
 in PostgreSQL. Phase admission locks Project then deployment, checks current desired,
-cancellation, archive and ready manual-checkpoint truth, and requires prior success.
+cancellation and ready manual-checkpoint truth, and requires prior success.
 Provider work runs outside transactions with the same deployment/checkpoint identity.
 Succeeded steps are reused even when Workflow caches are reset. Safe settled failures
 can re-enter; running or uncertain effects enter `reconciling` and permit only exact,
@@ -840,7 +840,7 @@ well as absence of the effect. Unknown inspection blocks both replay and the suf
 including after cancellation or supersession. Completed effects remain recorded;
 stopping future work never claims rollback.
 
-Activation healths the exact immutable candidate using internal dispatch and the application-standard read-only `/health` JSON contract, without caller headers or secrets. Admission rechecks desired state, cancellation and archival under Project/deployment locks and persists the previous confirmed deployment and next generation. PostgreSQL's one-unconfirmed intent constraint serializes the Project writer stream. Provider calls run outside transactions.
+Activation healths the exact immutable candidate using internal dispatch and the application-standard read-only `/health` JSON contract, without caller headers or secrets. Admission rechecks desired state and cancellation under Project/deployment locks and persists the previous confirmed deployment and next generation. PostgreSQL's one-unconfirmed intent constraint serializes the Project writer stream. Provider calls run outside transactions.
 
 Workers KV is the eventual serving projection. Each admitted activation makes at most one automatic put of strict canonical route JSON. A successful put persists `applied_at` without read-after-write. After a lost response, exact intended route observation permits confirmation; old/null/malformed/unavailable reads remain unknown and never permit another put. PostgreSQL atomically confirms deployment/step success, the active pointer and the activation. Desired/cancel changes after admission cannot erase the effect. Later admission waits for confirmation. Both immutable candidates remain available while locations converge; confirmed active state does not promise globally simultaneous cutover.
 
@@ -932,13 +932,13 @@ The publish service reads and verifies only the deployment's immutable R2 build
 artifact and resolves its exact migration-ready production DB capability only for DB-backed checkpoints. Source-only publication does not invoke the binding resolver.
 PostgreSQL `deployment_candidates` retains the controlled account/namespace,
 deterministic Project/deployment script identity, artifact fingerprint and nullable DB UUID
-before provider access. Restrictive foreign keys retain ownership through normal
-archive/failure and prevent relational deletion from erasing cleanup evidence.
+before provider access. Restrictive foreign keys retain ownership through release
+failure and prevent relational deletion from erasing cleanup evidence.
 
 Asset preparation uses candidate/path-salted content hashes, bounded base64 uploads
 and private short-lived asset JWTs. Lost/partial preparation may resume only after
 inspection proves there is no script admission. Immediately before script upload,
-Project/deployment locks recheck desired release, archive and cancellation and
+Project/deployment locks recheck desired release and cancellation and
 atomically set a permanent upload fence. Only its winner may PUT the script. A lost
 PUT response, missing candidate after admission, mismatch or failed local commit
 remains inspect-first; absence alone never authorizes another PUT.
@@ -1202,12 +1202,12 @@ activity timestamps, checkpoints and deployments. New Projects default to
 without provider inspection or per-row history queries.
 
 `HeadlessIdeService.admitted` conditionally advances history to `started` after
-fresh membership/active-state authorization and Project lease admission, before
+fresh membership authorization and Project lease admission, before
 entering developer runtime work. Deliberate source inspection and explicit ensure
 count; this records entry into development, not successful work or an assistant
 connection. Maintenance activity retains its own dirty/retirement semantics.
 Passive state/log/process/preview observations and Project metadata/capability
-changes do not advance history. Failures after admission, archive/reopen and
+changes do not advance history. Failures after admission and
 compute sleep/replacement/restore never reset it. Persistence failure prevents
 runtime entry through the existing service error boundary; no replay establishes
 a UI flag. Migration rollout remains separate from local implementation.

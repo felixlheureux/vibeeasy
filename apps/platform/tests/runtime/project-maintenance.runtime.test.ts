@@ -272,7 +272,6 @@ it("454-B/E: finite transient budget and first failure survive new activity and 
 it.each([
   "workspace.source_continuity_unknown",
   "workspace.recovery_required",
-  "project.archived",
   "project.not_found",
 ] as const)(
   "454-A/G: %s blocks without discarding intent or resuming on activity",
@@ -281,8 +280,7 @@ it.each([
     await stub.markMutableActivity();
     await makeRetirementDue(stub);
     const checkpoint = vi.fn(async (): Promise<AutomaticCheckpointResult> => {
-      if (code === "project.archived" || code === "project.not_found")
-        throw new VibeEasyError(code);
+      if (code === "project.not_found") throw new VibeEasyError(code);
       throw new VibeEasyError(code, {
         cause: new Error("distinct_retained_fence"),
       });

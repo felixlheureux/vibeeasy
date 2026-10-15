@@ -102,7 +102,6 @@ export class DeploymentBuilder implements DeploymentPhase {
       }),
       eligible:
         value.project.desiredDeploymentId === context.deploymentId &&
-        !value.project.archivedAt &&
         !value.deployment.cancelRequestedAt,
     };
   }

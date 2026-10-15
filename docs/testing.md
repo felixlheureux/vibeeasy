@@ -84,7 +84,7 @@ Before expensive runs, record new evidence, scope, why a cheaper check is insuff
 Deployment observation integration uses isolated real PostgreSQL and the actual
 DeploymentService/REST/MCP adapters, with no provider network. It proves distinct
 active/desired/latest state, failed first releases, cancellation/uncertainty,
-authorization on every read, archived observation and unchanged activity.
+authorization on every read and unchanged activity.
 Keysets retain PostgreSQL microseconds and continue across equal timestamps/new
 insertion; an independent writer committing activation during a read proves one
 coherent snapshot. Modern and legacy SDK calls discard structured content to
@@ -300,7 +300,7 @@ Checkpoint archive selection is covered by
 `source-archive.integration.test.ts` against isolated real PostgreSQL and the
 actual cookie-only route/service/ledger. A narrow R2 fixture counts reads and
 rejects compute/mutations. It covers membership, forged/bearer/mixed credentials,
-no/staged/corrupt history, archived/cold reads, newer finalized pointers and bounds.
+no/staged/corrupt history, cold reads, newer finalized pointers and bounds.
 `source-archive.runtime.test.ts` proves the store's streamed bytes, missing objects,
 size mismatch and cancellation using local workerd/R2 with exact object teardown.
 Unit transport cases exercise backpressure, overrun/short bodies, provider errors
@@ -463,7 +463,7 @@ VIBEEASY_QUOTA_WORKSPACE_COMMAND_TIMEOUT_MS             # default: 60000 (60s)
 VIBEEASY_QUOTA_WORKSPACE_MAX_OUTPUT_BYTES               # default: 1048576 (1 MiB)
 ```
 
-Project creation enforces `projects.maxProjectsPerWorkspace` atomically before provisioning. Archived Projects and incomplete provisioning intents count; retrying an existing intent uses its existing slot. The Project quota is scoped to an ownership workspace.
+Project creation enforces `projects.maxProjectsPerWorkspace` atomically before provisioning. All retained Projects and incomplete provisioning intents count; retrying an existing intent uses its existing slot. The Project quota is scoped to an ownership workspace.
 
 Values are validated when the Platform Worker resolves its typed policy configuration:
 - Inputs must be safe positive decimal integers (rejects non-integers, `<= 0`, `NaN`, `Infinity`).
@@ -1491,7 +1491,7 @@ owned clients, databases and temporary migration copies are settled and removed.
 ## Empty-account landing proof
 
 `first-project-routing.test.tsx` executes the real route tree, SessionView and
-scoped Query with controlled HTTP fixtures. It covers fresh zero/nonzero/archived
+scoped Query with controlled HTTP fixtures. It covers fresh zero/nonzero
 and incomplete results, filtered/direct destinations, errors/denials, replacement
 history and safe Guide exit, unused preload, stale empty cache followed by a fresh
 nonempty read, delayed navigation/account-switch results, completion after
@@ -1502,9 +1502,9 @@ by the fixtures. Dedicated Guide behavior remains covered after removal of the
 obsolete root welcome interstitial.
 
 With `dev:local` running, `test:dashboard:local --first-project` runs ordinary human
-login and actual authorized session/BFF/PostgreSQL empty/archived reads. It checks
+login and actual authorized session/BFF/PostgreSQL empty/existing reads. It checks
 repeat root/Back/Guide/Account navigation and mobile Form retention, without
-workspace/preview/create requests. One archived read fixture and both disposable
+workspace/preview/create requests. One existing Project read fixture and both disposable
 admitted identities have exact-owned cleanup in the existing smoke teardown.
 Existing migrations must be applied first; the launcher never migrates implicitly.
 `tests/local/project-creation-ui.ts` retains its starter/theme/reflow matrix with
@@ -1559,7 +1559,7 @@ account isolation, dirty Form/loaded-frame lifetime and reference-exclusion proo
 Projects collection proof extends the existing Project-surfaces compiled browser
 fixture with twelve synthetic records, mixed lifecycle, full name/slug rendering,
 keyboard horizontal scroll, failed cursor continuation and recovery, loaded counts,
-search-clear and include-archived actions, and initial read failure across the
+search-clear actions, and initial read failure across the
 existing width/theme matrix. Optional capture callbacks support actual image
 inspection without production assets or private data. Focused collection tests
 also prove retained rows/count/focus through a failed refresh and safe read retry;
@@ -1570,7 +1570,7 @@ Working/Live refinement proof retains overview readiness, unknown outcomes, stri
 navigation envelopes, bridge hints, first-use history and frame/account teardown.
 Old full-size entry/return/separate-view assertions are deliberately retired;
 privacy/reload/reflow assertions now run on canonical Working. Compact alias tests
-prove authorization-pending/denied/missing/unauthenticated/archived handling,
+prove authorization-pending/denied/missing/unauthenticated handling,
 replacement search/hash, one viewer/capability and Back/Forward without a loop.
 Compiled shell fixtures retain real iframe input/element identity during help,
 theme, resize and background reads, and assert absent replacement controls. The
@@ -1611,7 +1611,7 @@ Database presentation refinement extends the existing compiled Project-surfaces
 fixture across 1440/800/375/320/640px light/dark. Controlled public observations
 exercise Off, failed refresh, failed enable, lost response/failed inspection,
 read-only inspection back to Off, pending single enable, authoritative On/focus,
-archived, parent loading, failed initial read and denied access. It checks visible
+parent loading, failed initial read and denied access. It checks visible
 consequences, reflow and mutation counts; optional synthetic captures support
 actual visual comparison with creation. Focused settings tests additionally prove
 retained On, missing component observations and late account-replacement results,
@@ -1754,7 +1754,7 @@ Task 392 owns actual hosted R2→human dashboard→ZIP acceptance.
 
 Focused Code-route/BFF/transport tests cover URL-owned selection, the absence of
 source download in the shared header, pending cancellation on section navigation,
-and absence/legacy-unknown/archived metadata,
+and absence/legacy-unknown metadata,
 private credential and Origin/Sec-Fetch admission, header allowlists, safe errors,
 bounded metadata validation before conversion, pending duplicates, cancellation
 and late account/route results. Existing codec tests own archive fidelity and
@@ -1771,7 +1771,7 @@ After the normal dashboard build, `corepack pnpm --filter @vibeeasy/control-pane
 test:source-download-ui` serves actual emitted product assets under the canonical
 asset CSP. Chromium/Firefox synthetic HTTP fixtures exercise saved ZIP extraction,
 light/dark desktop/phone/reflow, Code beside Settings on the same row at 320px,
-archived/absence/unknown metadata and
+absence/unknown metadata and
 integrity/size/authorization failures, cancellation and route teardown. This is
 compiled browser behavior proof; the fixtures do not establish backend
 authorization or hosted R2. Contexts/listener and temporary ZIPs settle in finally.
@@ -1789,7 +1789,7 @@ It uses ordinary human dashboard login, real safety checkpoint capture and R2,
 then independently compares native ZIP downloads with every committed Git blob
 and Unix mode through Python `zipfile`. Automatic checkpoints deliberately avoid
 release intents. The journey retains dirty-source exclusion, immutable response
-selection, newer-ready/staged/cold/archived behavior and authorization/integrity/
+selection, newer-ready/staged/cold behavior and authorization/integrity/
 portable-path/allocation failures. Controlled delayed delivery tests cancellation;
 it does not claim to delay the provider's underlying R2 stream. Metadata corruption
 is confined to the owned Project and restored in finally; missing-object proof
@@ -1851,7 +1851,7 @@ Modern/legacy SDK HTTP tests cover strict shared creation inputs, scope-before-a
 canonical policy/quota/conflict failures, advisory annotations and truthful content-only
 continuation. Real PostgreSQL MCP regression uses independent clients for same-intent
 concurrency, search recovery after real cancelled SSE response delivery, unchanged replay, conflicting
-starter/description choice and archived-name rejection; replay preserves capability even when a caller changes its Database choice; creation contacts no Sandbox and
+starter/description choice; replay preserves capability even when a caller changes its Database choice; creation contacts no Sandbox and
 inserts no checkpoint/deployment. Existing service suites retain membership, quota,
 immutable version and restricted/unknown policy/lock-race proof. The scripted AX
 new-game fixture separates read-only brainstorm from catalog-guided explicit creation
@@ -1860,7 +1860,7 @@ consent or a hosted host. Task 406 owns integrated hosted acceptance.
 
 Task 406's `agent-project-creation.cloud.test.ts` exercises the actual development
 OAuth MCP boundary: catalog content, concurrent natural-intent convergence,
-lost-response search/replay, all included starter policies, archived quota,
+lost-response search/replay, all included starter policies, retained-Project quota,
 strict fake-payment rejection and metadata-only Database enablement. Only the
 selected Project starts compute; ordinary human dashboard Working and HMR then
 verify its source edits, without checkpoint or production release. A fresh SDK
@@ -1887,7 +1887,7 @@ policy, keyboard, privacy and exact-ID continuation assertion.
 through ordinary login and authorized empty-list reads, proving copy/reload
 creates no Project, then chooses manual setup for the existing real
 BFF/Platform/PostgreSQL destination and durable development-history proof.
-`--first-project` retains real empty/archived entry and mobile Form lifetime;
+`--first-project` retains real empty/existing entry and mobile Form lifetime;
 `--account-guide` retains actual identity/security teardown. Existing fixture
 finally blocks own exact identities, Workspaces and Project rows.
 The selected hosted `dashboard-project-creation.cloud.test.ts` similarly checks
@@ -2130,3 +2130,7 @@ The ordinary root Vitest runner discovers `tests/task-contract.test.ts`. Run the
 
 
 
+
+## Project archival removal proof
+
+Task 516 adds `project-archival-removal.integration.test.ts` to the existing PostgreSQL runner. It applies committed history through 0030, seeds ordinary and formerly archived Projects with source/checkpoint, development snapshot, production D1 and Live/terminal release references, inspects the actual column dependencies, then migrates to 0031. Rows, memberships, quotas and foreign keys survive unchanged; ordinary service/REST discovery, authorization, natural creation recovery, Database access and rename work with cross-Workspace denial and slug constraints retained. The fresh-schema catalog test requires the unconditional Workspace/activity/id index and absent column. Historical migration tests keep explicit historical SQL where archival actually existed. Release cancellation, supersession, uncertain effects and provider ownership retain their independent suites. No hosted or deployment proof is claimed here.

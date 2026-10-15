@@ -173,7 +173,6 @@ export class DeploymentPublisher implements DeploymentPhase {
         !project ||
         !deployment ||
         project.desiredDeploymentId !== deployment.id ||
-        project.archivedAt ||
         deployment.cancelRequestedAt
       )
         throw publicationFailure(
@@ -255,7 +254,6 @@ export class DeploymentPublisher implements DeploymentPhase {
     const [eligible] = await this.db
       .select({
         desired: schema.projects.desiredDeploymentId,
-        archivedAt: schema.projects.archivedAt,
         cancelledAt: schema.deployments.cancelRequestedAt,
       })
       .from(schema.deployments)
@@ -272,7 +270,6 @@ export class DeploymentPublisher implements DeploymentPhase {
     if (
       !eligible ||
       eligible.desired !== context.deploymentId ||
-      eligible.archivedAt ||
       eligible.cancelledAt
     )
       throw publicationFailure(
