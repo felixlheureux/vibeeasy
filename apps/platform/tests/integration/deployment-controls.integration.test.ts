@@ -6,6 +6,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import {
   formatDeploymentId,
   formatProjectId,
+  newId,
   newUuidV7,
 } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
@@ -23,9 +24,14 @@ import {
   deploymentStepKeys,
 } from "../../src/deployments/service.js";
 import type { Env } from "../../src/env.js";
-import { restError } from "../../src/errors.js";
+import {
+  enrichError,
+  projectPrivateError,
+  restError,
+} from "../../src/errors.js";
 import type { AppBindings } from "../../src/http/context.js";
 import { createMcpToolRunner } from "../../src/mcp/runner.js";
+import { Telemetry } from "../../src/observability.js";
 import type { WorkflowExecutionStatus } from "../../src/workflows/control.js";
 import { activationReceipt } from "./support/activation-receipt.js";
 import { fixture } from "./support/production-migration-fixture.js";
@@ -142,6 +148,247 @@ async function setup(databaseRequired = true) {
     throw error;
   }
 }
+
+it.each([
+  "rest",
+  "modern",
+  "legacy",
+  "sink_failure",
+  "scope_cleanup",
+  "retry",
+] as const)(
+  "actual scoped %s cancellation captures failed phase inspection once with request correlation and reconciling truth",
+  async (mode) => {
+    const f = await setup();
+    const clients: Client[] = [];
+    try {
+      expect(await f.fail("build", "unknown")).toBe("reconciling");
+      const records: Record<string, unknown>[] = [],
+        defects: Record<string, unknown>[] = [];
+      const operationId = newUuidV7(),
+        requestId = newId("request");
+      const emit = (record: Record<string, unknown>) => {
+        records.push(record);
+      };
+      const telemetry = new Telemetry(
+        {
+          service: "platform",
+          environment: "test",
+          release: "459-fixture",
+          trace_id: newUuidV7(),
+          request_id: requestId,
+        },
+        { operation_id: operationId },
+        {
+          log: emit,
+          info: emit,
+          warn: emit,
+          error: (record) => {
+            if (mode === "sink_failure")
+              throw new Error("owned console sink unavailable");
+            emit(record);
+          },
+        },
+        undefined,
+        (_error, fields) => {
+          defects.push(fields);
+        },
+      );
+      const inspect = vi.fn(async () => {
+        throw new Error("distinct public build inspection unavailable", {
+          cause: new Error("owned underlying receipt lookup failure"),
+        });
+      });
+      const env = {
+        VIBEEASY_ENVIRONMENT: "test",
+        HYPERDRIVE: { connectionString: inject("databaseUrl") },
+        DEPLOYMENT_BUILD_RUNNER: { getByName: () => ({ inspect }) },
+        DEPLOYMENT_WORKFLOW: {
+          get: async () => ({
+            status: async () => ({ status: "errored" }),
+            terminate: f.control.terminate,
+            restart: f.control.restartFrom,
+          }),
+        },
+        VIBEEASY_APPS_DOMAIN: "apps.example.invalid",
+      } as unknown as Env;
+      const ordinary = createDatabaseScope(env);
+      const withDatabase: typeof ordinary =
+        mode === "scope_cleanup"
+          ? async (action) => {
+              await ordinary(action);
+              throw enrichError(
+                new Error("distinct control database close rejection"),
+                { phase: "database_cleanup" },
+              );
+            }
+          : ordinary;
+      const service = createScopedDeploymentService(
+        withDatabase,
+        env.VIBEEASY_APPS_DOMAIN,
+        env,
+        telemetry.child({ actor_id: f.actor.userId }),
+      );
+      if (mode === "rest") {
+        const app = new Hono<AppBindings>();
+        app.use("*", async (c, next) => {
+          c.set("actor", f.actor);
+          c.set("telemetry", telemetry);
+          await next();
+        });
+        app.onError((error, c) =>
+          restError(error, c.get("telemetry").capture(error)),
+        );
+        app.route("/projects", createDeploymentsHttp());
+        const response = await app.request(
+          `/projects/${f.selectors[1]}/deployments/${f.selectors[2]}/cancel`,
+          { method: "POST" },
+          env,
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ status: "reconciling" });
+      } else if (mode === "modern" || mode === "legacy") {
+        const handler = createMcpHandler(
+          () => {
+            const server = new McpServer({
+              name: "459-controls",
+              version: "1",
+            });
+            registerDeploymentsMcpTools(
+              server,
+              service,
+              f.actor,
+              createMcpToolRunner(new Set(["projects:write"]), telemetry),
+            );
+            return server;
+          },
+          { legacy: "stateless" },
+        );
+        const client = new Client(
+          { name: "459-client", version: "1" },
+          {
+            versionNegotiation: {
+              mode: mode === "legacy" ? "legacy" : { pin: "2026-07-28" },
+            },
+          },
+        );
+        clients.push(client);
+        await client.connect(
+          new StreamableHTTPClientTransport(new URL("http://localhost/mcp"), {
+            fetch: (input, init) => handler.fetch(new Request(input, init)),
+          }),
+        );
+        const result = await client.callTool({
+          name: "deployments.cancel",
+          arguments: {
+            project_id: f.selectors[1],
+            deployment_id: f.selectors[2],
+          },
+        });
+        expect(result.isError).not.toBe(true);
+        expect(result.structuredContent).toMatchObject({
+          status: "reconciling",
+        });
+      } else if (mode === "scope_cleanup" || mode === "retry") {
+        const error = await service[mode === "retry" ? "retry" : "cancel"](
+          ...f.selectors,
+        ).catch((error) => error);
+        telemetry.capture(error); // The real transport owner would see this throw.
+      } else
+        expect((await service.cancel(...f.selectors)).status).toBe(
+          "reconciling",
+        );
+      const failures = records.filter(
+        (record) => record.event === "platform.error",
+      );
+      expect(failures).toHaveLength(mode === "sink_failure" ? 0 : 1);
+      expect(defects).toHaveLength(1);
+      const record = defects[0];
+      expect(record).toMatchObject({
+        operation_id: operationId,
+        request_id: requestId,
+        actor_id: f.actor.userId,
+        project_id: f.selectors[1],
+        deployment_id: f.selectors[2],
+        phase: "build.inspect",
+      });
+      const evidence = JSON.stringify(record?.["exception.evidence"]);
+      expect(evidence).toContain(
+        "distinct public build inspection unavailable",
+      );
+      expect(evidence).toContain("owned underlying receipt lookup failure");
+      if (mode === "scope_cleanup")
+        expect(evidence).toContain("distinct control database close rejection");
+      expect((await f.product())?.status).toBe("reconciling");
+      if (mode !== "retry")
+        expect((await f.product())?.cancelRequestedAt).toBeInstanceOf(Date);
+      expect(inspect).toHaveBeenCalledOnce();
+      expect(f.control.restartFrom).not.toHaveBeenCalled();
+      expect(f.control.terminate).not.toHaveBeenCalled();
+    } finally {
+      for (const client of clients) await client.close();
+      await f.cleanup();
+    }
+  },
+);
+
+it("retains restart and failed status causes without another admitted restart", async () => {
+  const f = await setup();
+  try {
+    await f.fail("build");
+    f.control.restartFrom.mockRejectedValueOnce(
+      new Error("distinct restart response lost"),
+    );
+    f.control.status
+      .mockResolvedValueOnce("errored")
+      .mockRejectedValueOnce(new Error("distinct restart status unavailable"));
+    const error = await f.service.retry(...f.selectors).catch((error) => error);
+    const evidence = JSON.stringify(projectPrivateError(error).evidence);
+    expect(evidence).toContain("distinct restart response lost");
+    expect(evidence).toContain("distinct restart status unavailable");
+    expect((await f.step("build"))?.restartRequestedAt).toBeInstanceOf(Date);
+    expect(f.control.restartFrom).toHaveBeenCalledOnce();
+    await expect(f.service.retry(...f.selectors)).rejects.toMatchObject({
+      code: "deployment.outcome_unknown",
+    });
+    expect(f.control.restartFrom).toHaveBeenCalledOnce();
+  } finally {
+    await f.cleanup();
+  }
+});
+
+it("actual public cancel preserves terminate and status failure through WorkflowControl", async () => {
+  const f = await setup();
+  try {
+    const terminate = vi.fn(async () => {
+      throw new Error("distinct terminate reply lost");
+    });
+    const status = vi.fn(async () => {
+      throw new Error("distinct termination status unavailable");
+    });
+    const env = {
+      HYPERDRIVE: { connectionString: inject("databaseUrl") },
+      DEPLOYMENT_WORKFLOW: { get: async () => ({ terminate, status }) },
+    } as unknown as Env;
+    const service = createScopedDeploymentService(
+      createDatabaseScope(env),
+      "apps.example.invalid",
+      env,
+    );
+    const error = await service.cancel(...f.selectors).catch((error) => error);
+    const evidence = JSON.stringify(projectPrivateError(error).evidence);
+    expect(evidence).toContain("distinct terminate reply lost");
+    expect(evidence).toContain("distinct termination status unavailable");
+    expect((await f.product())?.cancelRequestedAt).toBeInstanceOf(Date);
+    expect((await f.service.inspect(...f.selectors)).status).toBe(
+      "cancel_requested",
+    );
+    expect(terminate).toHaveBeenCalledOnce();
+    expect(status).toHaveBeenCalledOnce();
+  } finally {
+    await f.cleanup();
+  }
+});
 
 it.each(["build", "migrate", "publish", "health"] as const)(
   "retries safe %s at the exact same step/deployment and preserves successful prior work",

@@ -184,8 +184,14 @@ export class DeploymentActivation implements DeploymentPhase {
     let value: RouteObservation | null;
     try {
       value = await this.routes.inspect(intent.route.project, signal);
-    } catch {
-      return "unknown";
+    } catch (cause) {
+      // The shared service maps a rejected observation to reconciling and owns
+      // capture; keep the actual exception instead of a success-shaped unknown.
+      throw publicationFailure(
+        "activation_route_inspection_unknown",
+        "unknown",
+        cause,
+      );
     }
     if (
       !value ||

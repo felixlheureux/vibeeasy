@@ -102,7 +102,16 @@ export class WorkflowControl {
         await instance.terminate();
       } catch (terminateError) {
         // Completion/termination may race the control call or its response.
-        const status = (await instance.status()).status;
+        let status: WorkflowExecutionStatus;
+        try {
+          status = (await instance.status()).status;
+        } catch (observation) {
+          throw new AggregateError(
+            [terminateError, observation],
+            "Workflow termination and status inspection failed",
+            { cause: terminateError },
+          );
+        }
         if (!["complete", "errored", "terminated"].includes(status))
           throw terminateError;
         return status;

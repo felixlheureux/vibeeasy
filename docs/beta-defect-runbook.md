@@ -301,3 +301,17 @@ cancellation cannot replace the already observed primary reason.
 The exact candidate GET stays read-only under the same strict health contract,
 deadlines and backoff; no health result changes an old serving release or
 establishes Project ownership. Matching hosted source/old-Live proof remains 470.
+
+
+## Deployment control reconciliation
+
+A public retry/cancel can return `reconciling` while its exact phase inspection
+failed. Look up the existing terminal occurrence using request/operation, Project,
+deployment and `<phase>.inspect` correlation; public control composition captures
+that cause after its DB scope closes. A subsequent transport error shares the
+same occurrence, including a secondary close failure. Workflow retains its own
+existing terminal owner. Restart/terminate and unavailable status evidence retain
+both reasons. Old/null route observations remain quiet; failed route inspection
+has a reason. None authorizes another KV put, Workflow restart or termination.
+Local sink assertions prove the emitted graph, not searchable hosted ingestion;
+470 owns the matching hosted lookup without replaying uncertain effects.

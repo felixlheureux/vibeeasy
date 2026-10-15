@@ -38,6 +38,7 @@ export function createDeploymentsHttp() {
           createDatabaseScope(c.env),
           c.env.VIBEEASY_APPS_DOMAIN,
           c.env,
+          c.get("telemetry"),
         )[action](actor, parsed.data.project_id, parsed.data.deployment_id),
       );
       return c.json(result);

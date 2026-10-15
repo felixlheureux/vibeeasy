@@ -17,10 +17,12 @@ import {
   DeploymentPhaseFailure,
   DeploymentService,
 } from "../../src/deployments/service.js";
+import { enrichError } from "../../src/errors.js";
+import { Telemetry } from "../../src/observability.js";
 import { activationReceipt } from "./support/activation-receipt.js";
 import { publicationFixture } from "./support/publication-fixture.js";
 
-async function setup() {
+async function setup(telemetry?: Telemetry) {
   const f = await publicationFixture(inject("databaseUrl"));
   try {
     await f.deploymentService.runPhase(f.deploymentId, "publish");
@@ -89,14 +91,24 @@ async function setup() {
       { inspect, replace },
       DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
     );
-    const service = new DeploymentService(f.db, {
-      health: productionHealthPhase(
-        f.publisher,
-        { verify: probe },
-        DEFAULT_RUNTIME_CONFIG.deployments,
-      ),
-      activate: activation,
-    });
+    const service = new DeploymentService(
+      f.db,
+      {
+        health: productionHealthPhase(
+          f.publisher,
+          { verify: probe },
+          DEFAULT_RUNTIME_CONFIG.deployments,
+        ),
+        activate: activation,
+      },
+      undefined,
+      undefined,
+      telemetry
+        ? (cause, context) => {
+            telemetry.capture(enrichError(cause, context));
+          }
+        : undefined,
+    );
     const project = async () =>
       (
         await f.db
@@ -362,7 +374,21 @@ it("a lost actual activation commit response reconciles from PostgreSQL without 
 it.each(["stale", "null", "unavailable", "malformed"])(
   "lost KV response followed by %s reads stays unknown until exact observation, with one put",
   async (kind) => {
-    const f = await setup();
+    const records: Record<string, unknown>[] = [];
+    const emit = (record: Record<string, unknown>) => {
+      records.push(record);
+    };
+    const telemetry = new Telemetry(
+      {
+        service: "platform",
+        environment: "test",
+        release: "459-fixture",
+        trace_id: newUuidV7(),
+      },
+      {},
+      { log: emit, info: emit, warn: emit, error: emit },
+    );
+    const f = await setup(telemetry);
     try {
       await f.service.runPhase(f.deploymentId, "health");
       const write = f.replace.getMockImplementation();
@@ -382,6 +408,18 @@ it.each(["stale", "null", "unavailable", "malformed"])(
       expect(await f.service.runPhase(f.deploymentId, "activate")).toBe(
         "reconciling",
       );
+      const failures = records.filter(
+        (record) => record.event === "platform.error",
+      );
+      expect(failures).toHaveLength(
+        kind === "stale" || kind === "null" ? 1 : 2,
+      );
+      if (kind === "unavailable" || kind === "malformed") {
+        expect(failures[1]).toMatchObject({ phase: "activate.inspect" });
+        expect(JSON.stringify(failures[1]?.["exception.evidence"])).toContain(
+          kind,
+        );
+      }
       expect((await f.project())?.activeDeploymentId).toBe(f.priorId);
       const [intent] = await f.db
         .select()

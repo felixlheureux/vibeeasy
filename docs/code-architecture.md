@@ -398,6 +398,18 @@ execution recreation or arbitrary caller-selected step is admitted. Fresh desire
 cancel, archive and active-pointer gates prevent obsolete retry and preserve an
 already-admitted activation's exact confirmation.
 
+Public retry/cancel composition supplies the same phase-failure callback as
+Workflow execution. It collects swallowed inspection evidence until the DB scope
+closes, then captures through the request-family telemetry owner with actor,
+Project, deployment and phase correlation. Secondary scope cleanup joins that
+occurrence; later transport capture shares error identity. Workflow admission and
+phase composition retain their existing owners. Pure production/inspect/history
+reads propagate failures to their transport owner. Activation route inspection
+exceptions reach the shared phase catch; stale/absent routes remain quiet unknown.
+Restart/terminate plus failed exact status observation retain both causes without
+an additional mutation or status call. Diagnostic delivery never changes the
+returned reconciling state or durable intent.
+
 Unknown external outcomes may require `reconciling` rather than fabricated failure/cancellation.
 
 Do not force one generic long-running operation state machine across unrelated domains.

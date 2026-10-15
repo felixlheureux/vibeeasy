@@ -370,10 +370,15 @@ export class DeploymentService {
       )
         return observe();
       let observed: string = "unknown";
+      let failure = cause;
       try {
         observed = await this.executionStatus(identity.id);
-      } catch {
-        /* retain the request */
+      } catch (observation) {
+        failure = new AggregateError(
+          [cause, observation],
+          "Deployment restart and status inspection failed",
+          { cause },
+        );
       }
       if (
         ["queued", "running", "waiting", "paused", "waitingForPause"].includes(
@@ -383,7 +388,7 @@ export class DeploymentService {
         await this.confirmRestart(identity, key, attempt);
         return observe();
       }
-      throw new VibeEasyError("deployment.outcome_unknown", { cause });
+      throw new VibeEasyError("deployment.outcome_unknown", { cause: failure });
     }
     return observe();
   }

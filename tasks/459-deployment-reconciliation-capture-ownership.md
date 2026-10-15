@@ -1,6 +1,6 @@
 # Task 459 — Capture Deployment Reconciliation Failures for Every Caller
 
-**Status:** Planned. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 458. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Complete locally (2026-10-14); matching hosted public/Workflow evidence remains with 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 458. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -87,12 +87,12 @@ Use existing real PostgreSQL and workerd-backed fixture owners with narrow provi
 
 ## Acceptance criteria
 
-- [ ] Every current DeploymentService invocation has a named capture owner for swallowed/returned uncertainty.
-- [ ] Activation and Workflow-control inspection failures retain actual primary/secondary causes.
-- [ ] Public control paths produce discoverable diagnostics even when returning a normal reconciling DTO.
-- [ ] Workflow captures are not duplicated and capture failure cannot alter product state.
-- [ ] KV write count, restart/cancel admission and exact read-only reconciliation remain unchanged.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] Every current DeploymentService invocation has a named capture owner for swallowed/returned uncertainty.
+- [x] Activation and Workflow-control inspection failures retain actual primary/secondary causes.
+- [x] Public control paths produce discoverable diagnostics even when returning a normal reconciling DTO.
+- [x] Workflow captures are not duplicated and capture failure cannot alter product state.
+- [x] KV write count, restart/cancel admission and exact read-only reconciliation remain unchanged.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -100,3 +100,90 @@ Stop when this outcome and its cases are proven. Do not absorb independent defec
 
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
 
+
+## Pre-implementation record — 2026-10-14
+
+Authoritative path: scoped public retry/cancel and Workflow share DeploymentService
+and phase ports; keep PostgreSQL admission/desired/cancel/activation truth and
+single admitted KV put unchanged. Reuse the existing captureFailure callback and
+request-family Telemetry cache/lifetime. Public composition collects swallowed
+phase evidence until its DB scope settles, then captures once (including secondary
+cleanup if it escapes); the transport's later throw capture shares the same error
+objects/cache. Pure DB admission/observation callers have their existing transport/
+Workflow/checkpoint throw owners, not a second service sink. Route inspection
+exceptions must reach runPhase's existing unknown catch; ordinary old/null/stale
+reads remain quiet unknown. Workflow terminate/restart plus failed exact status
+observation retain both causes; no additional provider call or retry.
+
+Research: inspected pinned Workflow/Workers types and current composition/caller
+inventory. Official [Workflow control/status](https://developers.cloudflare.com/workflows/build/trigger-workflows/)
+and [KV consistency](https://developers.cloudflare.com/kv/concepts/how-kv-works/)
+confirm distinct terminate/status calls and eventually consistent reads. Neither
+failed status nor old/null route proves non-execution; retain VibeEasy's stricter
+one-write/inspect-first rules. Existing request/MCP telemetry already retains SDK
+delivery through its real Worker context; pass that owner, never create a new sink
+or request/provider payload. No provider API/version/configuration change.
+
+Experiment: actual REST/MCP/scoped public construction with existing isolated real
+PostgreSQL and narrow fault ports; actual terminal sink graph/correlation and
+Workflow workerd capture counts. Add source-side Workflow-control cause proof and
+activation exact-inspect failure proof to their existing owners as needed. Costly
+owners run serially; no cloud writes/Workflows or second unknown effect for logs.
+Then affected type/static/docs and a fresh full gate for the final candidate.
+
+
+## Completion evidence — local candidate
+
+Implemented the existing callback in scoped retry/cancel composition, passing the
+REST/MCP request-family telemetry owner. Evidence is captured after database close;
+a later throw uses the shared error cache. Activation route errors now reach the
+service's existing reconciling catch. Restart/terminate plus failed status reads
+retain an AggregateError with the original cause. No new provider call, admission,
+KV write, retry, configuration or public schema was added.
+
+Invocation inventory: public production/inspect/history use pure DB services and
+existing HTTP/MCP throw owners; controlled retry/cancel use scoped callback plus
+transport throw owner sharing identity; Workflow admission retains its explicit
+catch owner; Workflow phase invocation retains its existing collected callback and
+post-close terminal owner. No other production DeploymentService constructor exists.
+
+Research consequence: current Cloudflare Workflow control/status and KV documents,
+pinned types and actual local workerd proof support keeping unavailable observation
+unknown. No provider guarantee or hosted delivery is inferred from local sinks.
+
+| Case | Actual owner and executed evidence | State/recovery invariant |
+| --- | --- | --- |
+| 459-A | controls integration: scoped REST + modern/legacy MCP cancellation and scoped retry with real DB and build inspection rejection; real Telemetry console/defect graph retains distinct inspection and underlying lookup causes plus request/operation/actor/Project/deployment/phase | reconciling; one inspection, no restart/terminate |
+| 459-B | controls integration: actual scoped public cancel through WorkflowControl retains distinct terminate reply loss and status unavailable; retry retains restart plus failed status | cancel_requested, durable restart marker; no second restart |
+| 459-C | activation integration: lost KV response followed by unavailable/malformed inspect produces actual phase event with cause; previous active pointer retained | one admitted put; exact read later confirms |
+| 459-D | actual deployment Workflow integration 16 cases incl phase execution and failed exact observation once each, and secondary DB close aggregation | existing event counts and reconciliation fences unchanged |
+| 459-E | activation stale/null cases produce no new event; exact observation succeeds; existing controls success/authorization/restart/cancel cases pass | old Live retained until exact confirmation |
+| 459-F | scoped sink_failure case: console throws, real configured defect sink still receives cause; scope_cleanup shares one occurrence with later throw | normal reconciling DTO or original cleanup throw unchanged |
+
+Commands: `corepack pnpm --filter @vibeeasy/platform exec vitest run --config
+vitest.integration.config.ts tests/integration/deployment-controls.integration.test.ts
+tests/integration/deployment-activation.integration.test.ts` — 48/48 passed
+(32 controls, 16 activation). Separate serial Workflow owner command with
+`tests/integration/deployment-workflow.integration.test.ts` — 16/16 passed.
+Platform `tsc --noEmit`, architecture (311 files) and docs (15 active/466 task docs)
+passed. Fresh full gate result recorded below after settlement.
+
+Bounded synthetic before/after: public cancel previously returned reconciling with
+no inspection occurrence; now the actual private `platform.error` graph contains
+`distinct public build inspection unavailable` → `owned underlying receipt lookup
+failure`, phase `build.inspect` and correlated IDs, while the same DTO remains
+reconciling. No raw source, body or credentials are added.
+
+Docs: code-architecture records ownership and runbook describes lookup and quiet
+stale observations. Deviations: use the existing activation integration owner for
+KV evidence in addition to the task's two named owners. Hosted capture/search and
+real provider proof intentionally remain Task 470; none was executed here. No
+framework, cloud deployment, timeout/concurrency change or debug probe introduced.
+
+Fresh final `corepack pnpm check`: 32/32 successful, 0 cached, 3m53.225s.
+All lanes passed, including Platform integration 527 and unit 666, Auth integration
+and unit, root 381, runtime and static gates. Removed the exact owned temporary
+gate log after recording results; fixture teardown settled local DB/workerd.
+No owned cloud resource, bypass, probe or unresolved debug residue remains.
+Post-cleanup focused regression and docs check passed before commit. CI remains
+manual-only; GitHub push does not imply deployment or hosted acceptance.

@@ -74,6 +74,7 @@ export async function handleAuthorizedMcp(
             withDatabase,
             env.VIBEEASY_APPS_DOMAIN,
             env,
+            actorTelemetry,
           ),
           actor,
           run,
