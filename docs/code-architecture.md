@@ -78,36 +78,7 @@ Local schema imports alone do not prove hosted compatibility.
 
 ## 2. Canonical Project domain vocabulary
 
-Active Project-owned code uses:
-
-```text
-projects/
-ProjectsService
-ProjectId / ProjectInternalId
-project_id
-ProjectCoordinator
-PROJECT_COORDINATOR
-projects table
-projects.active_deployment_id
-/workspace/project
-PROJECT_DIR
-```
-
-Do not reintroduce:
-
-```text
-apps/ as the Project domain
-AppsService
-ProjectCoordinator
-app_id for Project identity
-apps table for Project persistence
-/workspace/project
-PROJECT_DIR
-apps.* Project tools
-/apps Project REST routes
-```
-
-Legitimate executable/framework/provider application terminology remains valid. See `project-vocabulary.md`.
+[project-vocabulary.md](project-vocabulary.md) owns canonical Project/application/Workspace names, the source root and forbidden legacy identifiers. Use that single vocabulary list when changing code, schemas, resources or public contracts. The architecture checker enforces selected high-risk identifiers; legitimate executable/framework/provider application terminology remains valid.
 
 ## 3. Public resources are not internal authorized state
 
@@ -198,6 +169,8 @@ Do not create one-method interfaces around every local helper for purity. Bounda
 
 ## 6. Application services are the provider-leak firewall
 
+Future generated-application runtime capabilities (for example an `@vibeeasy/sdk`) are a separate application-facing boundary from the control-plane client for Projects, workspaces and deployments. They must not depend on IDE hydration, checkpoint/source-backup management, deployment orchestration, control-plane database credentials or dispatch internals. This boundary does not authorize implementing those future capabilities.
+
 Preferred:
 
 ```text
@@ -258,7 +231,7 @@ Separate schemas by operation, not frontend/backend. Compose identical field rul
 
 TanStack Form consumes shared Zod validators through Standard Schema. Validation does not replace submitted values with transformed output; parse explicitly at serialization when conversion applies. See the [form contract](control-panel-frontend.md#form-contract). No resolver, separate validation package, generic DTO/codegen SDK or form framework solely to share schemas.
 
-Use a small valid/invalid corpus, direct server requests bypassing client validation, relevant parsed-output/serialization cases and actual producer/consumer integration. Import/schema-identity checks alone are not proof. Shared source does not synchronize deployed versions; check compatibility under section 19. [Testing rules](testing.md#control-panel-tests) distinguish HTTP fixtures from backend proof.
+Use a small valid/invalid corpus, direct server requests bypassing client validation, relevant parsed-output/serialization cases and actual producer/consumer integration. Import/schema-identity checks alone are not proof. Shared source does not synchronize deployed versions; check compatibility under section 19. [Testing rules](testing.md#control-panel) distinguish HTTP fixtures from backend proof.
 
 Official references: [Zod parsing/inference](https://zod.dev/basics), [Form validation](https://tanstack.com/form/latest/docs/framework/react/guides/validation), [Form submission](https://tanstack.com/form/latest/docs/framework/react/guides/submission-handling). Verify pinned behavior before migration.
 

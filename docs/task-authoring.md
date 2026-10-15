@@ -6,7 +6,7 @@ Specify one observable outcome, its authoritative owner, failure model and evide
 
 ## Task-size and assignment
 
-Use an **implementation task** for one reviewable change, an **acceptance task** for bounded final verification, and an **investigation task** for a concrete question answered with evidence. Parent plans coordinate children and are not executable tasks.
+Use an **implementation task** for one reviewable change, an **acceptance task** for bounded final verification, and an **investigation task** for a concrete question answered with evidence. Parent plans coordinate shared target decisions, child scope and acceptance ownership; they are not executable tasks. Keep the combined execution sequence and next pointer only in [the queue](../tasks/README.md). Technical dependencies stay in each task, and parent child maps may link them without copying the complete queue.
 
 A normal implementation task has one dominant outcome, 1–3 coupled boundaries, at most three milestones and 1–8 independent behavioral criteria. The usual 30–90 minutes of focused human-equivalent work and a few hundred implementation lines are heuristics, not quotas.
 
@@ -101,6 +101,8 @@ A clean replacement deletes obsolete owned code and actual callers/exports, depe
 Map meaningful old assertions to retained owners or the explicitly retired feature. Preserve shared auth/source/production behavior and unrelated coverage. Provider deletion needs exact ownership and environment authority; deleting declarations/state is not proof of deletion.
 
 Retired platform code is distinct from immutable customer data or completed evidence. Preservation/reset authority must be explicit. Existing Git history need not be duplicated into an archive.
+
+Follow the [documentation ownership contract](README.md#documentation-impact-protocol). Global engineering rules belong in AGENTS.md, current mechanisms in domain docs, shared task procedure here, and task-specific decisions/failures in the task. Link shared rules instead of copying them; never remove concrete acceptance or failure cases merely to shorten a task.
 
 Update authoritative docs for changed implemented behavior in the same change and repair links. Planning is not a rollout claim. Explain why docs are unaffected when applicable; required docs are not future cleanup.
 

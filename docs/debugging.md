@@ -59,7 +59,7 @@ Do not substitute mocks for material PostgreSQL, D1, Better Auth, Workflow, clou
 
 ## Preserve the error before interpreting it
 
-Follow [the error/observability contract](../AGENTS.md#17-errors-and-observability). Record the actual exception message/type, cause chain, failing phase, relevant provider code/status and original source frame before mapping it to user-facing retry semantics. Generic labels and an error ID alone do not establish a cause. A returned unknown outcome remains unknown even when the transport failure is clear.
+Follow [the error/observability contract](../AGENTS.md#diagnostics). Record the actual exception message/type, cause chain, failing phase, relevant provider code/status and original source frame before mapping it to user-facing retry semantics. Generic labels and an error ID alone do not establish a cause. A returned unknown outcome remains unknown even when the transport failure is clear.
 
 For missing diagnostics, trace the evidence path: original throw → native/RPC handoff → capture owner → redaction/serialization → sink/lifetime → ingestion → query target/window → renderer. Check current deployed settings and release, not only source config. Confirm useful nonsecret messages survive each step; never treat blanket message replacement as a privacy success. Preserve primary and secondary cleanup/observation failures separately. Do not bypass source/lease fences to obtain a cleaner repro.
 

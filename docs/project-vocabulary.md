@@ -10,7 +10,7 @@ This document defines VibeEasy's canonical domain vocabulary for active code, pu
 ## Core distinction
 
 ```text
-Project = the VibeEasy-owned resource a human creates in the dashboard and humans/agents select, edit, preview, deploy, and manage.
+Project = the VibeEasy-owned resource created through an authorized product flow and selected, edited, tested, deployed and managed by humans/agents.
 Application / app = executable/generated software produced or run by a Project.
 ```
 
@@ -30,7 +30,7 @@ project-scoped runtime/provider state
 projects.* public project tools
 /projects REST project resources
 projects.active_deployment_id
-per-project preview origin
+Project-owned production hostname
 Project-owned development DB/snapshots/deployments/provider resources
 ```
 
@@ -46,7 +46,7 @@ and active runtime code uses:
 PROJECT_DIR
 ```
 
-not `PROJECT_DIR`.
+Do not use the retired `APP_DIR` identifier.
 
 `workspace.*` is the public tool namespace for operations on the selected Project's development workspace. It does not mean that Workspace is the primary product resource.
 
@@ -82,7 +82,6 @@ apps/dispatch
 GitHub App
 Hono app / React app / Vite app
 generated application
-preview application
 production application
 customer application code
 application process / application response
@@ -108,7 +107,7 @@ Examples:
 ```text
 ProjectCoordinator          # owns Project mutation serialization
 project_id                  # identifies VibeEasy resource
-project preview origin      # origin belongs to Project
+Project production hostname # hostname belongs to Project
 Project production D1       # provider resource owned by Project
 
 DEV_SERVER_ARGV             # runs generated application
@@ -123,17 +122,17 @@ Do not introduce these into active Project-domain/runtime code:
 
 ```text
 AppsService
-ProjectCoordinator
+AppCoordinator
 AppPublicId / AppInternalId when they mean the VibeEasy Project
 app_id when it means Project identity
 apps table when it means Project persistence
 apps.* project tools
 /apps project REST routes
-PROJECT_DIR
-/workspace/project
+APP_DIR
+/workspace/app
 apps.active_deployment_id
 app-scoped when the scope is actually one VibeEasy Project
-per-app preview origin when the origin is selected by Project identity
+per-app resource scope when the resource belongs to a VibeEasy Project
 ```
 
 There is no pre-beta compatibility requirement for the old Project-as-App contract.

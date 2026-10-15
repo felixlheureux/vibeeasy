@@ -17,7 +17,7 @@ One small outcome, one milestone, two existing implementation owners: `guides.ts
 
 ## Required context / starting map
 
-Read [root AGENTS](../AGENTS.md), [dashboard AGENTS](../apps/control-panel/AGENTS.md), [documentation contract](../docs/README.md), [frontend guide](../docs/control-panel-frontend.md#guide-and-assistant-setup), [design system](../docs/design-system.md), [testing](../docs/testing.md#control-panel-tests), [task authoring](../docs/task-authoring.md) and [template](TEMPLATE.md).
+Read [root AGENTS](../AGENTS.md), [dashboard AGENTS](../apps/control-panel/AGENTS.md), [documentation contract](../docs/README.md), [frontend guide](../docs/control-panel-frontend.md#guide-and-assistant-setup), [design system](../docs/design-system.md), [testing](../docs/testing.md#control-panel), [task authoring](../docs/task-authoring.md) and [template](TEMPLATE.md).
 
 Current baseline `8aeb2969de28b981982f31ff6ed5aa983af5ca98`:
 - `apps/control-panel/src/features/getting-started/guides.ts`: `assistantGuides` currently contains ChatGPT, Claude, Gemini and Other.
@@ -59,7 +59,7 @@ Update only the implemented support policy in `docs/control-panel-frontend.md` a
 - [x] Existing connection URL copy, qualified setup guidance, keyboard/focus and external-link safety still work.
 - [x] Affected existing checks, rendered review, final verification and docs are recorded accurately.
 
-Stop after this UI clarification. Report [template completion fields](TEMPLATE.md#completion-report) concisely: owners changed, preserved behavior, actual checks/rendered surfaces, docs and any limitation. Audit temporary artifacts and report `Debug residues: removed / intentionally retained / unresolved`. Do not begin provider removal or unrelated cleanup.
+Stop after this UI clarification. Report [template completion fields](TEMPLATE.md#completion-record) concisely: owners changed, preserved behavior, actual checks/rendered surfaces, docs and any limitation. Audit temporary artifacts and report `Debug residues: removed / intentionally retained / unresolved`. Do not begin provider removal or unrelated cleanup.
 
 ## Execution record — 2026-10-12
 

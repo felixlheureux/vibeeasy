@@ -25,7 +25,7 @@ Project development source root = /workspace/project
 | `tasks` | Scoped execution queue for unfinished work |
 | `discussions` | Preserved project discussions and notes; non-authoritative |
 
-The Platform Worker owns Project development operations through the headless-IDE boundary. DirectoryBackup stores each Project's immutable checkpoint source in R2, paired with a D1 snapshot by PostgreSQL. The mutable development checkout is rooted at `/workspace/project` with local Git on `vibeeasy/dev` and no required remote. Production builds consume exact durable source revisions. Production routing resolves a canonical `prj_...` Project ID from the hostname and dispatches to the canonical `project-<project-token>` user Worker script.
+The Platform Worker owns Project development operations through the headless-IDE boundary. DirectoryBackup stores each Project's immutable checkpoint source in R2, paired with a D1 snapshot by PostgreSQL. The mutable development checkout is rooted at `/workspace/project` with local Git on `vibeeasy/dev` and no required remote. Production builds consume exact durable source revisions. Production routing resolves a canonical `prj_...` Project ID from the hostname and uses the canonical KV route to dispatch to the exact immutable deployment candidate.
 
 See [architecture](docs/architecture.md), [Project vocabulary](docs/project-vocabulary.md), and [infrastructure ownership](docs/platform-infrastructure.md).
 
@@ -40,48 +40,11 @@ enablement and the included source integration guide.
 
 ## Agent onboarding
 
-A fresh coding agent should read, in order:
-
-1. [`AGENTS.md`](AGENTS.md)
-2. [`docs/README.md`](docs/README.md)
-3. [`docs/project-vocabulary.md`](docs/project-vocabulary.md)
-4. one scoped file from [`tasks/`](tasks/README.md), if working from the execution queue
-5. the relevant active domain document
-6. the current code and tests
-
-Historical migration/design material is not an implementation contract. The [documentation contract](docs/README.md) defines what is authoritative and how documentation drift is handled.
+Read [AGENTS.md](AGENTS.md), then follow the [documentation boot sequence](docs/README.md#90-second-agent-boot-sequence). It selects the assigned task, relevant domain owners and current code/tests. Historical migration/design material is not an implementation contract.
 
 ## Current work
 
-The [task queue](tasks/README.md) owns execution order and current status.
-The [remaining error-visibility plan](tasks/449-remaining-error-visibility-plan.md) records completed local 450–469 work.
-Correct [retirement reconciliation 527](tasks/527-retirement-reconciliation-cause-preservation.md) and
-[Auth session origins 528](tasks/528-auth-session-origin-diagnostics.md), then resume
-[fresh integrated acceptance 470](tasks/470-remaining-error-visibility-acceptance.md).
-[448](tasks/448-error-diagnostics-hosted-acceptance.md) retains its completed evidence and explicit host deferral.
-After 470, follow [backend simplification 514](tasks/514-backend-simplification-plan.md):
-remove Project archival/reopen, prove native command ownership and establish explicit database lifetimes,
-then implement [reliable agent workspaces](tasks/493-agent-workspace-reliability-plan.md)
-and [background source autosave](tasks/471-background-source-autosave-plan.md) in the queue's combined order.
-Existing Projects and data remain when archival is removed; proper deletion is deferred.
-470's record contains its current development/cloud admission; 513 remains suspended and 434's named-host deferral is unchanged.
-This replaces permanent execution fences with one runtime owner, inspectable commands and source-preserving recovery;
-R2 revisions provide durable source and exact-source builds. Remove development DB snapshots and retired coordination
-resources completely, with one authorized clean development reset and no legacy migration.
-[490](tasks/490-source-autosave-hosted-acceptance.md) accepts durability/releases;
-[504](tasks/504-workspace-reliability-hosted-acceptance.md) accepts continued development after failures.
-Shared diagnostic/stream and deployment simplifications follow, with final
-[backend acceptance 525](tasks/525-backend-simplification-acceptance.md).
-This is planned work; the architecture above describes the current implementation.
-Then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
-against the accepted post 525 baseline. Resume [native browser/image acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
-then [cloud test performance 339–345](tasks/338-cloud-e2e-performance-plan.md).
-[502](tasks/502-simple-agent-development-guidance.md) replaces the proposed guidance receipt gate within the redesign.
-Cloud evidence remains separate from local acceptance.
-
-Preserve in-flight work, the full assertion/path inventory and fresh acceptance.
-Task 324 establishes measurements; Task 337 verifies actual savings and retained
-coverage. Queue changes do not claim implemented speedups.
+[tasks/README.md](tasks/README.md) is the only execution queue and current admission record. The [backend simplification plan](tasks/514-backend-simplification-plan.md) links the approved runtime/source/database redesign and its acceptance owners. Plans describe future changes; [architecture.md](docs/architecture.md) describes the current implementation. Git publication, local acceptance and cloud rollout remain separate facts.
 
 ## Debugging and validation cadence
 
