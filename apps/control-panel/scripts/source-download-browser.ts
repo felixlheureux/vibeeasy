@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { constants, zstdCompressSync } from "node:zlib";
 import { chromium, expect } from "@playwright/test";
 import { pack } from "it-tar";
-import { build } from "vite";
+import { build, type Plugin } from "vite";
 import { dashboardAssetContentSecurityPolicy } from "../src/asset-policy.js";
 import type { run } from "../test/source-download-browser/main.js";
 
@@ -32,10 +32,32 @@ const directory = await mkdtemp(join(tmpdir(), "vibeeasy-source-codec-"));
 let server: ReturnType<typeof createServer> | undefined;
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 try {
+  const faultPlugin = (): Plugin => ({
+    name: "owned-source-codec-fault",
+    enforce: "pre",
+    transform(code, id) {
+      if (!id.endsWith("/source-download/convert.ts")) return;
+      return {
+        code: code.replace(
+          "await writer.add(",
+          `if (self.name === "owned-codec-fault") throw new TypeError("source/path-canary token=source-secret-canary", { cause: new RangeError("archive-content-canary") });
+      await writer.add(`,
+        ),
+        map: null,
+      };
+    },
+  });
   await build({
     configFile: false,
+    resolve: { alias: { "@": join(panel, "src") } },
+    worker: { plugins: () => [faultPlugin()] },
     root: join(panel, "test/source-download-browser"),
-    build: { outDir: directory, emptyOutDir: true, target: "es2022" },
+    build: {
+      outDir: directory,
+      emptyOutDir: true,
+      target: "es2022",
+      sourcemap: true,
+    },
   });
   const checkpoint = await readFile(
     join(panel, "test/fixtures/source-download/checkpoint.tar.zst"),
@@ -44,6 +66,45 @@ try {
     join(panel, "test/fixtures/source-download/checkpoint.tar.zst"),
     join(directory, "checkpoint.tar.zst"),
   );
+  const unsafeChunks: Uint8Array[] = [];
+  for await (const chunk of pack()([
+    {
+      header: { name: "../archive-path-canary", mode: 0o644 },
+      body: new TextEncoder().encode("archive-content-canary"),
+    },
+  ]))
+    unsafeChunks.push(chunk);
+  const unsupportedChunks: Uint8Array[] = [];
+  for await (const chunk of pack()([
+    {
+      header: { name: "unsupported-source-canary", type: "fifo", mode: 0o644 },
+    },
+  ]))
+    unsupportedChunks.push(chunk);
+  const rejectedFixtures = [
+    {
+      name: "unsupported",
+      bytes: zstdCompressSync(Buffer.concat(unsupportedChunks)),
+      code: "unsupported_archive",
+    },
+    {
+      name: "unsafe",
+      bytes: zstdCompressSync(Buffer.concat(unsafeChunks)),
+      code: "unsafe_archive",
+    },
+    {
+      name: "invalid",
+      bytes: new Uint8Array([1, 2, 3]),
+      code: "invalid_archive",
+    },
+    {
+      name: "window",
+      bytes: new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 0, 0xf8, 1, 0, 0]),
+      code: "limit",
+    },
+  ];
+  for (const fixture of rejectedFixtures)
+    await writeFile(join(directory, `${fixture.name}.tar.zst`), fixture.bytes);
   // Near-ceiling 28 MiB source; ordinary repeated binary/text data, within the
   // 32 MiB expanded cap, and a large file just below the 8 MiB per-entry cap.
   const chunks: Uint8Array[] = [];
@@ -67,7 +128,7 @@ try {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
     if (
       path.includes("..") ||
-      !/^\/(?:index.html|assets\/[a-zA-Z0-9_.-]+|(?:checkpoint|large).tar.zst)?$/.test(
+      !/^\/(?:index.html|assets\/[a-zA-Z0-9_.-]+|(?:checkpoint|large|unsafe|invalid|window|unsupported).tar.zst)?$/.test(
         path,
       )
     ) {
@@ -197,6 +258,87 @@ try {
           { url: `${origin}/checkpoint.tar.zst` },
         );
         expect(wrong.code).toBe("integrity");
+        expect(JSON.stringify(wrong)).not.toContain("SourceConversionFailure");
+        const unexpected = await page.evaluate(
+          ({ url, digest }) =>
+            window.runCheckpointCodec(url, digest, false, true),
+          {
+            url: `${origin}/checkpoint.tar.zst`,
+            digest: createHash("sha256").update(checkpoint).digest("hex"),
+          },
+        );
+        expect(unexpected).toMatchObject({
+          code: "unavailable",
+          terminated: 1,
+          workers: 1,
+          diagnostic: {
+            phase: "zip.add",
+            omitted: "untrusted_error_text_and_payload",
+            incomplete: true,
+            nodes: [
+              {
+                type: "TypeError",
+                frames: expect.arrayContaining([
+                  expect.objectContaining({
+                    url: expect.stringContaining("/assets/conversion.worker-"),
+                  }),
+                ]),
+              },
+              { type: "RangeError", relation: "cause", parent: 0 },
+            ],
+          },
+          events: expect.arrayContaining([expect.any(Array)]),
+        });
+        const selected = JSON.stringify(unexpected);
+        expect(selected).toContain("Source conversion failed at zip.add");
+        expect(selected).toContain("untrusted error text");
+        expect(selected).not.toMatch(
+          /path-canary|source-secret-canary|archive-content-canary/,
+        );
+        if (!("events" in unexpected) || !unexpected.events)
+          throw new Error("Missing conversion envelope");
+        expect(unexpected.events).toHaveLength(1);
+        expect(JSON.stringify(unexpected.events)).toContain(
+          "/assets/conversion.worker-",
+        );
+        expect(JSON.stringify(unexpected.events)).toContain(
+          '"type":"TypeError"',
+        );
+        expect(JSON.stringify(unexpected.events)).toContain(
+          '"type":"RangeError"',
+        );
+        for (const fixture of rejectedFixtures) {
+          const rejected = await page.evaluate(
+            ({ url, digest }) => window.runCheckpointCodec(url, digest),
+            {
+              url: `${origin}/${fixture.name}.tar.zst`,
+              digest: createHash("sha256").update(fixture.bytes).digest("hex"),
+            },
+          );
+          expect(rejected).toMatchObject({
+            code: fixture.code,
+            workers: 1,
+            terminated: 1,
+            events: [],
+          });
+          expect(JSON.stringify(rejected)).not.toMatch(
+            /archive-path-canary|archive-content-canary/,
+          );
+        }
+        console.info(
+          JSON.stringify({
+            fixture: "owned-zip-defect",
+            mobileViewportAnd4xCPU: mobile,
+            code: unexpected.code,
+            workers: unexpected.workers,
+            terminated: unexpected.terminated,
+            actualEnvelopeCount: unexpected.events.length,
+            phase: "zip.add",
+            nativeTypes: ["TypeError", "RangeError"],
+            compiledWorkerFrame: true,
+            unsafeTextOmitted: true,
+          }),
+        );
         expect(wrong.terminated).toBe(1);
         const aborted = await page.evaluate(
           ({ url, digest }) => window.runCheckpointCodec(url, digest, true),

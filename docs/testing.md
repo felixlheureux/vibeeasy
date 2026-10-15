@@ -1772,7 +1772,9 @@ compiled browser behavior proof; the fixtures do not establish backend
 authorization or hosted R2. Contexts/listener and temporary ZIPs settle in finally.
 The compiled browser command also accepts `--firefox-ws=ws://127.0.0.1:<port>/`
 for an independently owned same-version Playwright server when host Firefox cannot
-start. It validates the loopback endpoint and exposes only client loopback networking;
+start. Use the official `playwright run-server` default mode for client loopback
+forwarding: the pinned 1.63.0 pre-launched `launchServer` path does not initialize
+the forwarding proxy. Prove a tiny localhost HTTP read before the full UI suite. It validates the loopback endpoint and exposes only client loopback networking;
 default execution still launches both native browsers and fails on unavailable
 prerequisites. The endpoint's container/process owner must settle it separately.
 

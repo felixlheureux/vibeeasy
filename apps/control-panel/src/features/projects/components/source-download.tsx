@@ -5,9 +5,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ApiFailure, HttpFailure } from "@/lib/api/client";
+import { reportUnexpectedError } from "@/lib/errors/report";
 import { queryKeys } from "@/lib/query/keys";
 import { useAccountScope } from "@/lib/query/scope";
 import { downloadProjectSource } from "../api";
+import { SourceConversionFailure } from "../source-download/diagnostics";
 import { SourceDownloadError } from "../source-download/errors";
 
 export function SourceDownload({ project }: { project: ProjectResource }) {
@@ -88,6 +90,10 @@ export function SourceDownload({ project }: { project: ProjectResource }) {
     } catch (error) {
       releaseUrl();
       if (!current()) return;
+      if (error instanceof SourceConversionFailure)
+        reportUnexpectedError(error.reportable, { boundary: "mutation" });
+      else if (!(error instanceof SourceDownloadError))
+        reportUnexpectedError(error, { boundary: "mutation" });
       const status =
         error instanceof ApiFailure
           ? error.problem.status

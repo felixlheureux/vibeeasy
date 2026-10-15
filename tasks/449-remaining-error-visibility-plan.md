@@ -1,6 +1,6 @@
 # Task 449 — Close Remaining Error-Visibility Gaps
 
-**Queue/scope update — 2026-10-14:** 453–465 are complete locally; their matching hosted evidence remains with 470. The [current queue](README.md) selects 466 next. Preview-removal acceptance513 is suspended pending explicit human resume. Continue diagnostics against the preview-free product; do not implement deleted preview operations or reopen completed evidence.
+**Queue/scope update — 2026-10-14:** 453–466 are complete locally; their matching hosted evidence remains with 470. The [current queue](README.md) selects 467 next. Preview-removal acceptance513 is suspended pending explicit human resume. Continue diagnostics against the preview-free product; do not implement deleted preview operations or reopen completed evidence.
 
 **Status:** Planned — 2026-10-14. **Priority:** P0 debugging reliability. **Parent plan; not executable.**
 **Execution:** Tasks 450–469, then [470 fresh acceptance](470-remaining-error-visibility-acceptance.md). The human requested insertion before 448 while it was active; 448 closed concurrently, so its completed record is preserved and 470 validates this expanded scope before performance work. [441](441-actionable-error-diagnostics-plan.md) and 442–448 retain their evidence. No admitted operation or owned cleanup is interrupted.
@@ -63,7 +63,7 @@ Paths below are repository-relative starting points; inspect newer contents befo
 | [463](463-owned-public-error-explanations.md)             | Public explanation rejects useful controlled underscore/hyphen reasons wholesale                                                        | Implemented locally in [463](463-owned-public-error-explanations.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470 |
 | [464](464-dashboard-bff-failure-diagnostics.md)           | BFF catches synthesize problems with no local cause/correlation capture                                                                 | Implemented locally in [464](464-dashboard-bff-failure-diagnostics.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470                             |
 | [465](465-dashboard-api-error-reporting.md)               | Browser API wrappers discard causes; reporting excludes all contract errors; Query errors can bypass render handlers                    | Implemented locally in [465](465-dashboard-api-error-reporting.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470                    |
-| [466](466-source-conversion-worker-diagnostics.md)        | Conversion worker collapses unexpected failures to invalid/unavailable archive                                                          | Preserve safe conversion diagnostics across the browser Worker boundary                   |
+| [466](466-source-conversion-worker-diagnostics.md)        | Conversion worker collapses unexpected failures to invalid/unavailable archive                                                          | Implemented locally in [466](466-source-conversion-worker-diagnostics.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470 |
 | [467](467-production-dispatch-failure-diagnostics.md)     | Dispatch catch logs only `production_route_unavailable` for every stage                                                                 | Distinguish serving-plane failure stages in protected diagnostics                         |
 | [468](468-semantic-tool-failure-diagnostics.md)           | Language-server/sidecar/health parsing replaces or drops the cause                                                                      | Preserve semantic-tool origin evidence                                                    |
 | [469](469-oauth-provider-failure-diagnostics.md)          | No-op OAuth hook and library-consumed validator failure bypass capture                                                                  | Preserve selected protocol-internal failure reasons                                       |
@@ -146,3 +146,17 @@ origins; it does not prove this earlier internal getSession catch. Keep this
 independent upstream-origin gap for a scoped follow-up before claiming exhaustive
 Auth coverage in 470. No trust-policy or raw logger workaround was added to 461;
 its helper preserves the action exception actually delivered to the application.
+
+
+### Validation prerequisite found by 466 — pinned Firefox loopback
+
+Task466 proves compiled Chromium and official Linux Firefox1.63.0 with the existing
+UI script's validated loopback endpoint, pwuser/read-only installed JS/default
+Docker security and exact removal. Current macOS native Firefox still cannot start
+its profile. Pinned launchServer does not initialize preLaunchedSocksProxy;
+exposeNetwork therefore cannot reach the host listener there. Official run-server
+(default mode) initializes that proxy from connect headers and passed a tiny exact
+loopback HTTP probe, then the entire existing UI suite. Before470 uses
+`tests/cloud/checkpoint-download-browser.ts`, reconcile its pre-launched launcher
+with this verified supported mode; do not repeat cloud acceptance to diagnose a
+known local fixture network failure. No cloud helper was invoked or modified by466.

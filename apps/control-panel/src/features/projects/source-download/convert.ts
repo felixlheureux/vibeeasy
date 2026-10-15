@@ -8,6 +8,10 @@ import { Decompress } from "fzstd";
 import { extract } from "it-tar";
 import { validateTarLayout, validateZstdFrame } from "./archive-layout.js";
 import {
+  type ConversionPhase,
+  SourceConversionFailure,
+} from "./diagnostics.js";
+import {
   fail,
   type SourceArchiveMetadata,
   SourceDownloadError,
@@ -133,6 +137,7 @@ export async function convertVerifiedSourceArchive(
   compressed: Uint8Array<ArrayBuffer>,
   metadata: SourceArchiveMetadata,
 ): Promise<Blob> {
+  let phase: ConversionPhase = "verify";
   try {
     validateArchiveMetadata(metadata);
     if (compressed.length !== metadata.size) fail("integrity");
@@ -146,10 +151,12 @@ export async function convertVerifiedSourceArchive(
     const expectedExpanded = validateZstdFrame(compressed);
     // One bounded output allocation avoids retaining a chunk collection and a
     // second complete TAR. Worker termination owns mid-codec cancellation.
+    phase = "zstd";
     const expanded = new Uint8Array(
       expectedExpanded ?? limits.maxExpandedSourceArchiveBytes,
     );
     let size = 0;
+    phase = "zstd";
     const decoder = new Decompress((chunk) => {
       if (size + chunk.length > expanded.length) fail("limit");
       expanded.set(chunk, size);
@@ -165,6 +172,7 @@ export async function convertVerifiedSourceArchive(
     if (expectedExpanded !== undefined && size !== expectedExpanded)
       fail("invalid_archive");
     const tar = expanded.subarray(0, size);
+    phase = "tar";
     validateTarLayout(tar);
     const entries: Entry[] = [];
     for await (const { header, body } of extract()([tar])) {
@@ -203,6 +211,7 @@ export async function convertVerifiedSourceArchive(
       } else entries.push({ name, kind, mode: header.mode, data });
     }
     validateTree(entries);
+    phase = "zip.add";
     const writer = new ZipWriter(new BlobWriter("application/zip"), {
       level: 0,
       useWebWorkers: false,
@@ -211,6 +220,7 @@ export async function convertVerifiedSourceArchive(
       extendedTimestamp: false,
     });
     for (const entry of entries) {
+      phase = "zip.add";
       await writer.add(
         entry.kind === "directory" ? `${entry.name}/` : entry.name,
         new Uint8ArrayReader(entry.data),
@@ -227,9 +237,31 @@ export async function convertVerifiedSourceArchive(
       // Release each entry's source allocation once the ZIP owns its bytes.
       entry.data = new Uint8Array();
     }
+    phase = "zip.close";
     return await writer.close();
   } catch (error) {
     if (error instanceof SourceDownloadError) throw error;
-    fail("invalid_archive");
+    const nativeCode =
+      error instanceof Error
+        ? Object.getOwnPropertyDescriptor(error, "code")?.value
+        : undefined;
+    // Pinned fzstd codes describe rejected compressed input, not platform defects.
+    if (
+      phase === "zstd" &&
+      error instanceof Error &&
+      typeof nativeCode === "number" &&
+      [0, 1, 2, 3, 4, 5].includes(nativeCode)
+    )
+      throw new SourceDownloadError("invalid_archive", { cause: error });
+    if (
+      phase === "tar" &&
+      error instanceof Error &&
+      [
+        "Invalid tar header. Maybe the tar is corrupted or it needs to be gunzipped?",
+        "Invalid tar header: unknown format.",
+      ].includes(error.message)
+    )
+      throw new SourceDownloadError("invalid_archive", { cause: error });
+    throw new SourceConversionFailure(phase, error);
   }
 }

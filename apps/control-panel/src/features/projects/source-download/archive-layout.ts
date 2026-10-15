@@ -1,8 +1,17 @@
 import { sourceArchivePolicy as limits } from "@vibeeasy/config/browser";
-import { fail } from "./errors.js";
+import { fail, SourceDownloadError } from "./errors.js";
 
 const text = new TextDecoder("utf-8", { fatal: true });
 const BLOCK = 512;
+function decode(bytes: Uint8Array) {
+  try {
+    return text.decode(bytes);
+  } catch (cause) {
+    if (cause instanceof TypeError)
+      throw new SourceDownloadError("invalid_archive", { cause });
+    throw cause;
+  }
+}
 function byte(bytes: Uint8Array, offset: number): number {
   const value = bytes[offset];
   if (value === undefined) return fail("invalid_archive");
@@ -62,7 +71,7 @@ export function validateZstdFrame(bytes: Uint8Array) {
 function octal(bytes: Uint8Array): number {
   // Policy rejects base-256 headers explicitly; bounded checkpoint sizes use octal.
   if (byte(bytes, 0) & 0x80) fail("unsupported_archive");
-  const value = text.decode(bytes).replace(/\0.*$/s, "").trim();
+  const value = decode(bytes).replace(/\0.*$/s, "").trim();
   if (!/^[0-7]*$/.test(value)) fail("invalid_archive");
   const number = value ? Number.parseInt(value, 8) : 0;
   if (!Number.isSafeInteger(number)) fail("invalid_archive");
@@ -106,7 +115,7 @@ export function validateTarLayout(bytes: Uint8Array) {
         continue;
       const field = header.subarray(start, end);
       const nul = field.indexOf(0);
-      text.decode(nul < 0 ? field : field.subarray(0, nul));
+      decode(nul < 0 ? field : field.subarray(0, nul));
     }
     let size = octal(header.subarray(124, 136));
     const type = byte(header, 156);
@@ -132,7 +141,7 @@ export function validateTarLayout(bytes: Uint8Array) {
       while (position < body.length) {
         const space = body.indexOf(32, position);
         if (space < 0 || space - position > 10) fail("invalid_archive");
-        const digits = text.decode(body.subarray(position, space));
+        const digits = decode(body.subarray(position, space));
         if (!/^[1-9][0-9]*$/.test(digits)) fail("invalid_archive");
         const length = Number(digits);
         if (length > limits.maxSourceArchivePathBytes + 32) fail("limit");
@@ -143,7 +152,7 @@ export function validateTarLayout(bytes: Uint8Array) {
           body[recordEnd - 1] !== 10
         )
           fail("invalid_archive");
-        const record = text.decode(body.subarray(space + 1, recordEnd - 1));
+        const record = decode(body.subarray(space + 1, recordEnd - 1));
         const equal = record.indexOf("=");
         if (equal < 1 || record.includes("\0")) fail("invalid_archive");
         const key = record.slice(0, equal);
@@ -180,7 +189,7 @@ export function validateTarLayout(bytes: Uint8Array) {
       const body = bytes.subarray(offset + BLOCK, end);
       if (!size || body[size - 1] !== 0 || body.subarray(0, -1).includes(0))
         fail("invalid_archive");
-      text.decode(body.subarray(0, -1));
+      decode(body.subarray(0, -1));
       if (type === 76) extendedName = true;
       else extendedLink = true;
     }

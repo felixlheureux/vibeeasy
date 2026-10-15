@@ -14,8 +14,11 @@ export const sourceDownloadMessages = {
 } as const;
 export type SourceDownloadErrorCode = keyof typeof sourceDownloadMessages;
 export class SourceDownloadError extends Error {
-  constructor(readonly code: SourceDownloadErrorCode) {
-    super(sourceDownloadMessages[code]);
+  constructor(
+    readonly code: SourceDownloadErrorCode,
+    options?: ErrorOptions,
+  ) {
+    super(sourceDownloadMessages[code], options);
     this.name = "SourceDownloadError";
   }
 }

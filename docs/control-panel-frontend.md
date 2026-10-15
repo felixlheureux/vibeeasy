@@ -711,3 +711,32 @@ that the server response could not be verified; raw causes are never rendered.
 The existing compiled artifact proof covers Query recovery by keyboard at desktop
 and mobile widths, references and actual SDK envelopes. Hosted retrieval remains
 470; local fixture proof does not certify backend/cloud ingestion.
+
+
+## Source conversion failure ownership
+
+Expected checksum/size/unsafe/unsupported/malformed archive rejection remains a
+finite SourceDownloadError and does not emit a browser defect. Network interruption
+before conversion is operational and keeps its original cause privately. Pinned
+fzstd invalid-input codes and known TAR decoding/header rejection are classified
+at their codec/input owner; unknown ZIP/codec/runtime exceptions remain distinct.
+
+A SourceConversionFailure retains its original cause locally. Only the strict
+private diagnostic crosses the Worker boundary: owned attempt UUID, finite phase
+and native categories, at most four cause/aggregate nodes and two same-origin
+compiled asset coordinates per node. Arbitrary error text/properties and archive
+names/content are omitted, with incomplete/omitted evidence explicit. Entire
+multiline native message prefixes are excluded before frame selection. The receiver
+validates strict fields, bounds, causal topology and attempt identity before
+reconstructing safe reportable evidence. Worker entry and shared protocol are
+separate modules so the main thread never evaluates Worker-global handlers.
+
+The existing current-attempt download consumer reports that safe evidence through
+the sole browser reporter once. Expected rejection, abort, stale/account-switched
+work stays quiet. Missing Worker capability is a finite unavailable result; Worker
+boot/post/message/protocol failures have distinct phases. Abort during construction
+settles rejection, with no post and exactly one termination. Reader/Worker/Blob URL
+ownership and all archive integrity/path/allocation guards remain unchanged.
+Local real-Worker/SDK and compiled Chromium/Linux-Firefox proof are separate from
+hosted ingestion:470 must match served Worker asset/release and uploaded source maps;
+a compiled frame alone does not certify hosted symbolication or ingestion.

@@ -412,3 +412,21 @@ cause/source frames survive, while raw JSON/schema values and dynamic record key
 do not. Ordinary network/body interruption, abort, input validation and stale
 account work are quiet. An uncertain mutation is inspect-first even when its
 contract defect is reported: a diagnostic event never authorizes replay.
+
+
+## Source-conversion Worker failures
+
+A source-download expected rejection stays quiet. An unexpected conversion failure
+uses the existing browser Sentry destination with a safe SourceConversionFailure
+explanation containing owned phase and attempt UUID. Phases separate verification,
+zstd/TAR, zip.add/zip.close and Worker start/post/error/message/protocol. Native
+category/cause topology and permitted compiled Worker frames survive; original
+codec text may contain source/filenames and is deliberately omitted, explicitly
+marked incomplete. Do not treat this as a complete original codec message.
+
+Correlate the attempt and served compiled Worker asset with the exact dashboard
+release/artifact. Hosted ingestion/source-map matching remains470; local console,
+SDK enqueue or a main-bundle debug ID alone does not prove Worker symbolication.
+Stream/network interruption, checksum/limit/unsafe/unsupported rejection and
+cancellation are not automatically platform defects. A late old-account failure
+must not report or save; no download bytes/names or Blob URL enter telemetry/cache.

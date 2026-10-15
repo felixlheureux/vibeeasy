@@ -4,11 +4,21 @@ import userEvent from "@testing-library/user-event";
 import { newId, type ProjectResource } from "@vibeeasy/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { HttpFailure } from "@/lib/api/client";
+import { initializeBrowserReporting } from "@/lib/errors/report";
+import * as adapter from "@/lib/errors/sentry";
 import { AccountScopeProvider } from "@/lib/query/scope";
 import { downloadProjectSource } from "../api";
+import { SourceConversionFailure } from "../source-download/diagnostics";
 import { SourceDownloadError } from "../source-download/errors";
 import { SourceDownload } from "./source-download";
 
+vi.mock("@/lib/env", () => ({
+  browserSentryConfig: {
+    dsn: "https://public@o1.ingest.sentry.io/3",
+    release: "a".repeat(40),
+    environment: "test",
+  },
+}));
 vi.mock("../api", () => ({ downloadProjectSource: vi.fn() }));
 const project: ProjectResource = {
   id: newId("project"),
@@ -134,4 +144,70 @@ it.each([
       .getByRole("button", { name: "Download source code" })
       .hasAttribute("disabled"),
   ).toBe(false);
+});
+
+it("reports one actual safe conversion envelope through the current download consumer and ignores stale failure", async () => {
+  const envelopes: unknown[] = [];
+  const reporter = adapter.createBrowserDefectReporter(
+    {
+      dsn: "https://public@o1.ingest.sentry.io/3",
+      release: "a".repeat(40),
+      environment: "test",
+    },
+    location.origin,
+    () => ({
+      send: async (envelope) => {
+        envelopes.push(envelope);
+        return { statusCode: 200 };
+      },
+      flush: async () => true,
+    }),
+  );
+  vi.spyOn(adapter, "createBrowserDefectReporter").mockReturnValue(reporter);
+  initializeBrowserReporting();
+  const original = new TypeError("source-file-canary password=secret-canary", {
+    cause: new RangeError("archive-text-canary"),
+  });
+  const failure = new SourceConversionFailure("zip.add", original);
+  expect(failure.cause).toBe(original);
+  vi.mocked(downloadProjectSource).mockRejectedValue(failure);
+  const create = vi.spyOn(URL, "createObjectURL");
+  open();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Download source code" }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByText("Source conversion is unavailable in this browser."),
+    ).toBeTruthy(),
+  );
+  await reporter.flush(2000);
+  expect(envelopes).toHaveLength(1);
+  const body = JSON.stringify(envelopes);
+  expect(body).toContain("zip.add");
+  expect(body).toContain("TypeError");
+  expect(body).toContain("RangeError");
+  expect(body).toContain("untrusted error text");
+  expect(body).not.toMatch(
+    /source-file-canary|secret-canary|archive-text-canary/,
+  );
+  expect(create).not.toHaveBeenCalled();
+  cleanup();
+  let rejectOld: ((error: Error) => void) | undefined;
+  let current = true;
+  vi.mocked(downloadProjectSource).mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        rejectOld = reject;
+      }),
+  );
+  open(project, () => current);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Download source code" }),
+  );
+  current = false;
+  rejectOld?.(new SourceConversionFailure("worker.error", original));
+  await reporter.flush(2000);
+  expect(envelopes).toHaveLength(1);
+  expect(create).not.toHaveBeenCalled();
 });
