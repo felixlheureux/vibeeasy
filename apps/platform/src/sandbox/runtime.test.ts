@@ -18,6 +18,93 @@ const source = {
 };
 
 describe("native workspace reconciliation", () => {
+  it.each(["failed", "absent", "retired", "cold", "busy", "unknown"] as const)(
+    "reconciles one failed retirement call with receipt: %s",
+    async (receipt) => {
+      const primary = new TypeError(
+        "native retirement reply lost secret=retirement-primary-canary",
+      );
+      const inspection = new Error(
+        "retirement receipt unavailable secret=retirement-inspection-canary",
+      );
+      const inspectIdleRetirement = vi.fn().mockResolvedValueOnce(null);
+      if (receipt === "failed")
+        inspectIdleRetirement.mockRejectedValueOnce(inspection);
+      else
+        inspectIdleRetirement.mockResolvedValueOnce(
+          receipt === "absent" ? null : receipt,
+        );
+      const perform = vi.fn().mockRejectedValue(primary);
+      const destroyCompute = vi.fn();
+      const getByName = vi.fn(() => ({
+        inspectIdleRetirement,
+        perform,
+        destroyCompute,
+      }));
+      const control = new CloudflareWorkspaceComputeControl({
+        PROJECT_SANDBOX: { getByName },
+      } as never);
+      const id = "018f0000-0000-7000-8000-000000000000";
+      const result = control.retire(id, "owner-token", "intent");
+      if (receipt === "failed") {
+        const error = await result.catch((error) => error);
+        expect(error).toBeInstanceOf(AggregateError);
+        expect(error.cause).toBe(primary);
+        expect(error.errors).toEqual([primary, inspection]);
+        expect(error.errors[0]).toBe(primary);
+        expect(error.errors[1]).toBe(inspection);
+        const evidence = JSON.stringify(projectPrivateError(error).evidence);
+        expect(evidence).toContain("native retirement reply lost");
+        expect(evidence).toContain("TypeError");
+        expect(evidence).toContain("retirement receipt unavailable");
+        expect(evidence).toContain("idle_retirement.inspection");
+        expect(evidence).not.toContain("retirement-primary-canary");
+        expect(evidence).not.toContain("retirement-inspection-canary");
+      } else if (receipt === "absent") {
+        await expect(result).rejects.toBe(primary);
+      } else await expect(result).resolves.toBe(receipt);
+      expect(inspectIdleRetirement.mock.calls).toEqual([
+        ["intent"],
+        ["intent"],
+      ]);
+      expect(perform).toHaveBeenCalledExactlyOnceWith(
+        "owner-token",
+        "retireIdleCompute",
+        ["intent"],
+      );
+      expect(getByName.mock.calls).toEqual([[id], [id], [id]]);
+      expect(destroyCompute).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["failed", "retired", "cold", "busy", "unknown"] as const)(
+    "does not admit retirement after initial receipt inspection: %s",
+    async (receipt) => {
+      const inspection = new Error("initial receipt unavailable");
+      const inspectIdleRetirement = vi.fn();
+      if (receipt === "failed")
+        inspectIdleRetirement.mockRejectedValue(inspection);
+      else inspectIdleRetirement.mockResolvedValue(receipt);
+      const perform = vi.fn();
+      const destroyCompute = vi.fn();
+      const control = new CloudflareWorkspaceComputeControl({
+        PROJECT_SANDBOX: {
+          getByName: () => ({ inspectIdleRetirement, perform, destroyCompute }),
+        },
+      } as never);
+      const result = control.retire(
+        "018f0000-0000-7000-8000-000000000000",
+        "owner-token",
+        "intent",
+      );
+      if (receipt === "failed") await expect(result).rejects.toBe(inspection);
+      else await expect(result).resolves.toBe(receipt);
+      expect(inspectIdleRetirement).toHaveBeenCalledExactlyOnceWith("intent");
+      expect(perform).not.toHaveBeenCalled();
+      expect(destroyCompute).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(["failed", "unconfirmed", "confirmed"])(
     "retains coverage failure through read-only reconciliation: %s",
     async (outcome) => {

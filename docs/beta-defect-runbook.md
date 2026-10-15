@@ -163,6 +163,9 @@ owning failure branches. Inspect all aggregate members before attributing the
 failure. `coverage_confirmed` and `retirement_confirmed` describe exact read-only
 reconciliation after a lost reply; `unknown` does not permit a repeated mutation.
 Receipt-read failure never establishes absence, source loss or rollback. A
+caller-side retirement failure remains the primary aggregate cause if its
+read-only receipt inspection also fails; the independent inspection retains
+`idle_retirement.inspection`. Inspect both causes without repeating retirement. A
 `checkpoint_runtime_unavailable` error after finalization leaves the saved pair
 intact. These local evidence paths require matching hosted retrieval in Task 470.
 

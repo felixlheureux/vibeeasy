@@ -1,5 +1,6 @@
 import { formatProjectId, parseProjectId } from "@vibeeasy/contracts";
 import type { Env } from "../env.js";
+import { enrichError } from "../errors.js";
 import { ownershipLost, projectOperations } from "../ide/project-operation.js";
 import { receiveNativeFailure } from "./native-error.js";
 import { type IdleRetirementOutcome, NATIVE_OPERATIONS } from "./native-io.js";
@@ -103,7 +104,19 @@ export class CloudflareWorkspaceComputeControl {
         return result.retirement;
       throw ownershipLost();
     } catch (cause) {
-      const outcome = await inspect();
+      let outcome: IdleRetirementOutcome | null;
+      try {
+        outcome = await inspect();
+      } catch (inspection) {
+        throw new AggregateError(
+          [
+            cause,
+            enrichError(inspection, { phase: "idle_retirement.inspection" }),
+          ],
+          "Idle retirement and receipt inspection failed",
+          { cause },
+        );
+      }
       if (outcome !== null) return outcome;
       throw cause;
     }
