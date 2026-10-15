@@ -153,8 +153,19 @@ not silently select another model or weaken the approval policy.
 ## Live progress
 
 When running in a terminal with Rich installed, the runner shows a live display:
-selected task, model, activity, agent messages, active commands, recent command
-output and exit codes. New sessions announce their selected task explicitly.
+selected task, model, reasoning effort, permission mode, activity, agent messages,
+active commands, recent command output and exit codes. New sessions announce their
+selected task explicitly. Execution settings are recorded in each new run:
+
+| Field | Current setting |
+| --- | --- |
+| Model | Selected model, default `gpt-6-sol` |
+| Reasoning | `high` |
+| Permissions | Approve for me (`workspace-write`) |
+
+Older runs that did not save reasoning/permission metadata display `not recorded`
+for those fields. Restarting only the viewer cannot reconstruct missing settings;
+a new runner invocation records them. The update does not change permissions.
 
 To watch an already running agent from a second SSH terminal:
 
@@ -193,7 +204,7 @@ Each task prints its exact directory, containing:
 
 - `prompt.txt`: task instructions.
 - `schema.json`: required final-result shape.
-- `display.json`: recorded model and explicit assignment, when supplied.
+- `display.json`: recorded model, reasoning effort, permission mode and explicit assignment, when supplied.
 - `events.jsonl`: Codex events and emitted command output.
 - `stderr.log`: CLI diagnostics.
 - `result.json`: the agent's structured outcome, checks and next action.
@@ -265,9 +276,10 @@ Run the focused offline regression suite:
 python3 -B scripts/test-vibeeasy-run.py
 ```
 
-Its five regressions cover dirty-start preservation, clean completion, publication
+Its six regressions cover dirty-start preservation, clean completion, publication
 of an existing commit, failed checks/wrong commits, and a real child retaining the
-OS lock after its supervisor dies. The child is a fake CLI; no model/API is called.
+OS lock after its supervisor dies, and recorded/legacy display settings. The child
+is a fake CLI; no model/API is called.
 These tests are an explicit Python command, separate from `pnpm check`. They do not
 prove a real account's model/approval access, VM startup behavior or hosted acceptance. Run one actual task before enabling a
 long queue.

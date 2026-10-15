@@ -29,6 +29,9 @@ import threading
 import time
 from collections import deque
 
+REASONING_EFFORT = "high"
+PERMISSION_MODE = "Approve for me (workspace-write)"
+
 
 SCHEMA = {
     "type": "object",
@@ -113,6 +116,8 @@ class Progress:
     def __init__(self, task="", model="not recorded"):
         self.task = task or "Task not announced yet"
         self.model = model
+        self.reasoning = "not recorded"
+        self.permissions = "not recorded"
         self.phase = "Waiting for agent events"
         self.reference = ""
         self.active = {}
@@ -180,11 +185,13 @@ class Progress:
         from rich.text import Text
         elapsed = int(time.monotonic() - self.started)
         info = Table.grid(padding=(0, 2), expand=True)
-        info.add_column(style="bold", width=10)
+        info.add_column(style="bold", width=12)
         info.add_column()
         info.add_row("Task", Text(self.task, style="bold cyan"))
         info.add_row("Status", Text(self.phase))
         info.add_row("Model", Text(self.model))
+        info.add_row("Reasoning", Text(self.reasoning))
+        info.add_row("Permissions", Text(self.permissions))
         info.add_row("Watching", Text(f"{elapsed // 60:02d}:{elapsed % 60:02d} (viewer time)"))
         if self.reference and self.task in ("Task not announced yet", "Task not recorded by this older run"):
             info.add_row("Reference", Text(self.reference + " (read by agent; not confirmed as selected)"))
@@ -229,6 +236,8 @@ def watch_events(stop, fixed_file=None, root=None, task="", model="not recorded"
                             meta = json.loads(metadata.read_text())
                             state.task = meta.get("task") or state.task
                             state.model = meta.get("model") or state.model
+                            state.reasoning = meta.get("reasoning_effort") or "not recorded"
+                            state.permissions = meta.get("permission_mode") or "not recorded"
                         except (ValueError, OSError):
                             pass
                     elif not task:
@@ -314,7 +323,7 @@ def execute(repo, folder, prompt, model, lock_fd=None):
     (folder / "schema.json").write_text(json.dumps(SCHEMA, indent=2))
     command = ["codex", "exec", "--approve-for-me",
                "--model", model,
-               "-c", 'model_reasoning_effort="high"',
+               "-c", f'model_reasoning_effort="{REASONING_EFFORT}"',
                "--cd", str(repo), "--json",
                "--output-schema", str(folder / "schema.json"),
                "--output-last-message", str(folder / "result.json")]
@@ -418,7 +427,7 @@ def main():
         if git(repo, "status", "--porcelain"):
             print("Existing changes found. The agent will inspect Git diff and continue unfinished work first.", flush=True)
         print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
-        print(f"Codex: model={args.model}; reasoning=high; approval=Approve for me", flush=True)
+        print(f"Codex: model={args.model}; reasoning={REASONING_EFFORT}; permissions={PERMISSION_MODE}", flush=True)
         print("Required-check results are agent reports; Git publication is also checked by this runner.", flush=True)
         completed = set()
         for number in range(1, args.max_tasks + 1):
@@ -426,7 +435,10 @@ def main():
             if (current_branch, current_upstream) != (branch, upstream):
                 raise RuntimeError("Checkout target changed between tasks.")
             folder = Path(tempfile.mkdtemp(prefix=f"task-{number:03d}-", dir=state))
-            (folder / "display.json").write_text(json.dumps({"model": args.model, "task": args.task or ""}))
+            (folder / "display.json").write_text(json.dumps({
+                "model": args.model, "reasoning_effort": REASONING_EFFORT,
+                "permission_mode": PERMISSION_MODE, "task": args.task or "",
+            }))
             assignment = (f"Execute {args.task} if it is eligible; otherwise report the blocker."
                           if args.task else "Select the next eligible executable task from the current tasks/README.md.")
             prompt = INSTRUCTIONS.format(assignment=assignment, branch=branch)

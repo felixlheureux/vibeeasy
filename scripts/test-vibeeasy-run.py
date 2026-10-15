@@ -2,12 +2,16 @@
 """Offline runner regressions: python3 scripts/test-vibeeasy-run.py."""
 import fcntl
 import importlib.util
+import contextlib
+import io
+import json
 import os
 from pathlib import Path
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -78,6 +82,38 @@ class RunnerTests(unittest.TestCase):
         result["commit_sha"] = "a" * 40
         with self.assertRaisesRegex(RuntimeError, "HEAD"):
             runner.verify_delivery(self.repo, result, "main", "origin/main")
+
+    def test_watcher_displays_recorded_settings_and_keeps_legacy_unknown(self):
+        try:
+            import rich
+        except ImportError:
+            self.skipTest("Install python3-rich for the display regression")
+        folder = self.root / "display"
+        folder.mkdir()
+        events = folder / "events.jsonl"
+        events.write_text(json.dumps({"type": "thread.started", "thread_id": "fixture"}) + "\n")
+        metadata = folder / "display.json"
+        for recorded in (True, False):
+            value = {"model": "fixture-model", "task": "tasks/521-platform-owned-database-lifetimes.md"}
+            if recorded:
+                value.update(reasoning_effort=runner.REASONING_EFFORT, permission_mode=runner.PERMISSION_MODE)
+            metadata.write_text(json.dumps(value))
+            output = io.StringIO()
+            stop = threading.Event()
+            stop.set()
+            with contextlib.redirect_stdout(output):
+                runner.watch_events(stop, fixed_file=events)
+            text = output.getvalue()
+            self.assertIn("fixture-model", text)
+            self.assertIn("Reasoning", text)
+            self.assertIn("Permissions", text)
+            if recorded:
+                self.assertIn("high", text)
+                self.assertIn("Approve for me", text)
+                self.assertIn("workspace-write", text)
+            else:
+                self.assertIn("not recorded", text)
+                self.assertNotIn("Approve for me", text)
 
     def test_launched_child_keeps_lock_if_runner_dies(self):
         # A real child process stands in for the CLI; no model/API is called.
