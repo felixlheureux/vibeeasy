@@ -1,21 +1,30 @@
 import type { Envelope } from "@sentry/react";
+import { QueryObserver } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ErrorBoundary } from "react-error-boundary";
 import { describe, expect, it, vi } from "vitest";
-import { ZodError } from "zod";
+import { ZodError, z } from "zod";
+import { createDashboardQueryClient } from "@/app/app";
 import {
   ApiFailure,
   ContractFailure,
+  getJson,
   HttpFailure,
   MutationOutcomeUnknown,
   NetworkFailure,
+  postJson,
   RequestCancelled,
 } from "@/lib/api/client";
 import { initializeBrowserReporting, reportUnexpectedError } from "./report";
 import * as adapter from "./sentry";
 
 vi.mock("@/lib/env", () => ({
+  browserConfig: {
+    inactiveRetentionMs: 30000,
+    productStaleMs: 1000,
+    transientRetryCount: 2,
+  },
   browserSentryConfig: {
     dsn: "https://public@o1.ingest.sentry.io/3",
     release: "a".repeat(40),
@@ -50,7 +59,6 @@ it("uses the actual SDK once, keeps expected failures quiet, and excludes privat
   for (const error of [
     new HttpFailure(401),
     new NetworkFailure(),
-    new ContractFailure(),
     new MutationOutcomeUnknown(),
     new RequestCancelled(),
     new ZodError([]),
@@ -152,6 +160,156 @@ it("uses the actual SDK once, keeps expected failures quiet, and excludes privat
   expect(error).not.toHaveProperty("__sentry_captured__");
   history.replaceState({}, "", "/");
   document.cookie = "test=; Max-Age=0";
+
+  const client = createDashboardQueryClient();
+  const fetch = vi.fn(
+    async () =>
+      new Response('{"body":"response-canary",', {
+        status: 503,
+        headers: {
+          "Content-Type": "application/json",
+          "Request-Id": "req_contract",
+          "Operation-Id": "11111111-1111-4111-8111-111111111111",
+        },
+      }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const options = {
+    queryKey: ["contract-fixture"],
+    queryFn: () =>
+      getJson("/api/identity", z.object({ authenticated: z.literal(true) })),
+    retry: 2,
+    retryDelay: 0,
+    enabled: false,
+  };
+  const first = new QueryObserver(client, options),
+    second = new QueryObserver(client, options);
+  const unsubscribe = first.subscribe(() => {}),
+    unsubscribeSecond = second.subscribe(() => {});
+  await client
+    .fetchQuery(options)
+    .catch((error) => reportUnexpectedError(error, { boundary: "route" }));
+  await native.flush(2000);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(envelopes).toHaveLength(3);
+  expect(client.getQueryState(options.queryKey)?.status).toBe("error");
+  const queryEvent = envelopes[2]?.[1][0]?.[1];
+  expect(queryEvent).toMatchObject({
+    tags: {
+      boundary: "query",
+      api_stage: "response.decode",
+      api_status: "503",
+      request_id: "req_contract",
+    },
+  });
+  expect(JSON.stringify(queryEvent)).toContain(
+    "Response JSON could not be decoded",
+  );
+  expect(JSON.stringify(queryEvent)).not.toContain("response-canary");
+  unsubscribe();
+  unsubscribeSecond();
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({ name: 123, private: "output-value-canary" }),
+    ),
+  );
+  const mutation = client.getMutationCache().build(client, {
+    mutationFn: () =>
+      postJson(
+        "/api/projects",
+        {},
+        z.object({}),
+        z.object({ name: z.string() }),
+      ),
+  });
+  await mutation.execute(undefined).catch(() => {});
+  await native.flush(2000);
+  expect(envelopes).toHaveLength(4);
+  const mutationEvent = envelopes[3]?.[1][0]?.[1];
+  expect(mutationEvent).toMatchObject({
+    tags: { boundary: "mutation", api_stage: "response.schema" },
+  });
+  expect(JSON.stringify(mutationEvent)).toContain("invalid_type at name");
+  expect(JSON.stringify(mutationEvent)).toContain(
+    "Inspect current state before retrying",
+  );
+  expect(JSON.stringify(mutationEvent)).not.toContain("output-value-canary");
+
+  // Removed work cannot report against a later account, even if it settles late.
+  let rejectOld: ((error: Error) => void) | undefined;
+  const old = client.getMutationCache().build(client, {
+    mutationFn: () =>
+      new Promise((_, reject) => {
+        rejectOld = reject;
+      }),
+  });
+  const oldResult = old.execute(undefined).catch(() => {});
+  await vi.waitFor(() => expect(rejectOld).toBeTypeOf("function"));
+  client.getMutationCache().clear();
+  rejectOld?.(new ContractFailure());
+  await oldResult;
+  for (const expected of [
+    new NetworkFailure(new TypeError("offline-canary")),
+    new RequestCancelled(),
+    new ZodError([]),
+    new MutationOutcomeUnknown(new NetworkFailure()),
+  ])
+    await client
+      .fetchQuery({
+        queryKey: ["expected", expected.constructor.name],
+        queryFn: () => {
+          throw expected;
+        },
+        retry: false,
+      })
+      .catch(() => {});
+  const server = new ApiFailure({
+    type: "about:blank",
+    status: 503,
+    code: "internal.unexpected",
+    title: "Server occurrence",
+    detail: "Inspect state",
+    retry: "inspect_first",
+    error_id: "server-occurrence",
+  });
+  await client
+    .fetchQuery({
+      queryKey: ["server"],
+      queryFn: () => {
+        throw server;
+      },
+      retry: false,
+    })
+    .catch(() => {});
+  // Account scope changes suppress even an entry not yet removed by teardown.
+  client.setQueryData(["identity"], { accountScope: "a" });
+  let rejectScoped: ((error: Error) => void) | undefined;
+  const scoped = client.getMutationCache().build(client, {
+    mutationFn: () =>
+      new Promise((_, reject) => {
+        rejectScoped = reject;
+      }),
+  });
+  const scopedResult = scoped.execute(undefined).catch(() => {});
+  await vi.waitFor(() => expect(rejectScoped).toBeTypeOf("function"));
+  client.setQueryData(["identity"], { accountScope: "b" });
+  rejectScoped?.(new ContractFailure());
+  await scopedResult;
+  await client
+    .fetchQuery({
+      queryKey: ["private", "a", "fixture"],
+      queryFn: () => {
+        throw new ContractFailure();
+      },
+      retry: false,
+    })
+    .catch(() => {});
+  await native.flush(2000);
+  expect(envelopes).toHaveLength(4);
+  client.clear();
+  vi.unstubAllGlobals();
   setup.mockRestore();
 });
 

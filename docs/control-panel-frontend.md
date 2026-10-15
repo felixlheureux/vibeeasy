@@ -464,7 +464,7 @@ errors without moving focus. Reporting exceptions are contained at render bounda
 so the original safe failure and explicit recovery remain available. Feature read
 errors stay inline, and unknown writes keep their feature-owned inspection path.
 
-Task 112 connects `reportUnexpectedError` to an isolated official Sentry React/browser client initialized once at bootstrap. Only the existing boundaries call the seam. A WeakSet suppresses repeated exception objects across boundaries; expected API/HTTP/network/contract/form failures, unknown mutations and cancellations stay quiet. The only manually enabled integration is LinkedErrors; the reporter first copies selected exception evidence with bounded traversal and targeted credential/URL redaction, without modifying caught objects. Cycles and omitted causes/children carry explicit incomplete markers. No global error handlers, automatic sessions, DOM/console/network breadcrumbs, tracing, Replay, logs, metrics or user identity are installed. SDK 11 data-collection controls disable every private category, and outbound events are reconstructed with useful bounded redacted exception messages/types, ordered cause/aggregate relationships, boundary, release/environment and same-origin compiled asset function/line/column coordinates/debug IDs only. Ingestion fetches omit credentials and referrers; recovery is independent of initialization/transport failure. Local/test builds omit ingestion. Task 111 owns server capture. No credentials, raw bodies, customer source/prompts, full query strings, or signed preview links in events/breadcrumbs. Source-map credentials stay in CI; production maps are not publicly served by default. Replay/analytics require explicit privacy approval. Reporting failures never replace the original UI outcome.
+Task 112 connects `reportUnexpectedError` to an isolated official Sentry React/browser client initialized once at bootstrap. App/route boundaries and terminal QueryCache/MutationCache callbacks call this sole seam. A WeakSet suppresses repeated exception objects across owners. Canonical server-owned problems, ordinary transport/read interruption, input validation and cancellation stay quiet; browser-owned invalid JSON/output contracts are reportable, including inside an inspect-first mutation. Query reporting runs after retries rather than per observer. Removed entries, stale private query scope and mutations settling after account change are excluded. The only manually enabled integration is LinkedErrors; the reporter first copies selected exception evidence with bounded traversal and targeted credential/URL redaction, without modifying caught objects. Cycles and omitted causes/children carry explicit incomplete markers. No global error handlers, automatic sessions, DOM/console/network breadcrumbs, tracing, Replay, logs, metrics or user identity are installed. SDK 11 data-collection controls disable every private category, and outbound events are reconstructed with useful bounded redacted exception messages/types, ordered cause/aggregate relationships, boundary, release/environment and same-origin compiled asset function/line/column coordinates/debug IDs only. Ingestion fetches omit credentials and referrers; recovery is independent of initialization/transport failure. Local/test builds omit ingestion. Task 111 owns server capture. No credentials, raw bodies, customer source/prompts, full query strings, or signed preview links in events/breadcrumbs. Source-map credentials stay in CI; production maps are not publicly served by default. Replay/analytics require explicit privacy approval. Reporting failures never replace the original UI outcome.
 
 Dashboard events include only an explicitly empty `user.geo` privacy marker,
 without identity/IP data. Hosted Sentry/Relay otherwise enriches events with
@@ -687,3 +687,27 @@ the rejected contract privately. Archive bytes remain pass-through and late
 failure keeps Task462's upstream headers/reference, with no replacement JSON or
 second unrelated local capture. Generated custom-log configuration is unchanged;
 actual deployed lookup/ingestion remains Task470 acceptance.
+
+
+## Browser API failure provenance
+
+The existing API classes retain original causes. JSON body transport interruption
+is a NetworkFailure at response.read; JSON syntax, content type, output schema and
+identity mismatch are owned ContractFailure stages. Input validation remains an
+ordinary Zod error before fetch. Unknown mutation wrappers keep their cause and
+inspect_first; security/session wrappers preserve the canonical server problem.
+No automatic mutation retry is added.
+
+Only selected status, safe Request-Id/Operation-Id and up to eight issue code/paths
+enter browser diagnostics. Paths keep a small static set of canonical field names;
+dynamic record keys and indexes are generalized. The original exception remains
+private: JSON decoder excerpts and raw Zod values are omitted from SDK copies,
+which retain useful stage, issue code/path, native type, cause and first-party
+source frames. Query keys, result bodies and submitted values are never context.
+ReadError shows the server-authorized bounded explanation/detail and support
+reference as text, with identity/permission copy taking precedence. Inspect-first
+and never failures have no generic Retry control. Local contract recovery explains
+that the server response could not be verified; raw causes are never rendered.
+The existing compiled artifact proof covers Query recovery by keyboard at desktop
+and mobile widths, references and actual SDK envelopes. Hosted retrieval remains
+470; local fixture proof does not certify backend/cloud ingestion.

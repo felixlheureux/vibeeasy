@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -16,11 +16,27 @@ const repository = resolve(panel, "../..");
 const directory = await mkdtemp(join(tmpdir(), "vibeeasy-dashboard-sentry-"));
 const artifact = join(directory, "index-proof.js");
 const cli = join(repository, "node_modules/.bin/sentry-cli");
+const compiledAssets = join(panel, "dist/client/assets");
+const stylesheet = (await readdir(compiledAssets)).find((name) =>
+  /^index-[a-zA-Z0-9_-]+\.css$/.test(name),
+);
+if (!stylesheet)
+  throw new Error("Build the dashboard before the compiled presentation proof");
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 const server = createServer(async (request, response) => {
   if (request.url === "/assets/index-proof.js") {
     response.setHeader("Content-Type", "text/javascript");
     response.end(await readFile(artifact));
+  } else if (request.url === "/assets/style.css") {
+    response.setHeader("Content-Type", "text/css");
+    response.end(await readFile(join(compiledAssets, stylesheet)));
+  } else if (/^\/assets\/[a-zA-Z0-9_.-]+\.woff2$/.test(request.url ?? "")) {
+    response.setHeader("Content-Type", "font/woff2");
+    response.end(
+      await readFile(
+        join(compiledAssets, (request.url ?? "").slice("/assets/".length)),
+      ),
+    );
   } else if (request.url === "/api/identity") {
     response.writeHead(401).end();
   } else {
@@ -33,7 +49,7 @@ const server = createServer(async (request, response) => {
     );
     response.setHeader("Content-Type", "text/html");
     response.end(
-      '<div id="root"></div><script type="module" src="/assets/index-proof.js"></script>',
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/style.css"><div id="root"></div><script type="module" src="/assets/index-proof.js"></script>',
     );
   }
 });
@@ -158,8 +174,111 @@ export function useTheme() { return { theme:'light', setTheme(){} }; }`,
   ).toBeVisible();
   expect(envelopes).toHaveLength(1);
   expect(unhandled).toEqual([]);
+  // Existing compiled App + real Query/reporting owner, synthetic private API fixtures.
+  await page.route(`${origin}/api/identity`, (route) =>
+    route.fulfill({
+      json: { authenticated: true, accountScope: "a".repeat(64) },
+    }),
+  );
+  let apiState = "contract";
+  let reads = 0;
+  await page.route(`${origin}/api/projects*`, (route) => {
+    reads++;
+    if (apiState === "contract")
+      return route.fulfill({ json: { data: "api-body-canary" } });
+    if (apiState === "server")
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          status: 409,
+          code: "workspace.outcome_unknown",
+          title: "Unknown outcome",
+          detail: "Inspect current state.",
+          retry: "inspect_first",
+          error_id: "server-occurrence",
+          explanation: {
+            causes: [
+              { message: "The execution outcome could not be confirmed." },
+            ],
+            incomplete: false,
+          },
+        },
+      });
+    return route.fulfill({
+      json: {
+        object: "list",
+        data: [],
+        has_more: false,
+        next_cursor: null,
+        url: "/v1/projects",
+      },
+    });
+  });
+  await page.addInitScript(() => {
+    Object.assign(window, { recovered: true });
+  });
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    apiState = "contract";
+    const before = envelopes.length;
+    await page.goto(origin);
+    await expect(
+      page.getByText("The server response could not be verified."),
+    ).toBeVisible();
+    await expect.poll(() => envelopes.length).toBe(before + 1);
+    const apiEvent = JSON.parse(envelopes.at(-1)?.split("\n")[2] ?? "{}");
+    expect(apiEvent.tags.boundary).toBe("query");
+    expect(apiEvent.tags.api_stage).toBe("response.schema");
+    expect(JSON.stringify(apiEvent)).toContain("invalid_type at data");
+    expect(JSON.stringify(apiEvent)).not.toContain("api-body-canary");
+    expect(apiEvent.debug_meta.images).toContainEqual({
+      type: "sourcemap",
+      code_file: `${origin}/assets/index-proof.js`,
+      debug_id: map.debug_id ?? map.debugId,
+    });
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    for (
+      let tab = 0;
+      tab < 24 &&
+      !(await retry.evaluate((el) => document.activeElement === el));
+      tab++
+    )
+      await page.keyboard.press("Tab");
+    await expect(retry).toBeFocused();
+    apiState = "success";
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByText("The server response could not be verified."),
+    ).toHaveCount(0);
+    apiState = "server";
+    const beforeServer = envelopes.length;
+    await page.goto(origin);
+    await expect(page.getByText("server-occurrence")).toBeVisible();
+    await expect(
+      page.getByText("The execution outcome could not be confirmed."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Try again", exact: true }),
+    ).toHaveCount(0);
+    expect(envelopes).toHaveLength(beforeServer);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect(await page.locator("body").innerText()).not.toContain(
+      "api-body-canary",
+    );
+  }
+  expect(reads).toBe(6);
+  expect(unhandled).toEqual([]);
   console.log(
-    `Dashboard compiled App boundary passed: linked messages, credential redaction, one SDK envelope, recovery; debug ID ${map.debug_id ?? map.debugId}, compiled ${frame.lineno}:${frame.colno} resolves to owned theme fixture. Hosted symbolication remains Task448.`,
+    "Dashboard compiled API/Query proof passed: two viewport recoveries, keyboard retry, inspect-first server reference, one terminal SDK envelope per invalid response, source-map debug ID, no response values.",
+  );
+  console.log(
+    `Dashboard compiled App boundary passed: linked messages, credential redaction, one SDK envelope, recovery; debug ID ${map.debug_id ?? map.debugId}, compiled ${frame.lineno}:${frame.colno} resolves to owned theme fixture. Matching hosted evidence remains Task470.`,
   );
 } finally {
   await browser?.close();

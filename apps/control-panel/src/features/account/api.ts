@@ -20,7 +20,7 @@ async function securityMutation(submit: () => Promise<void>) {
     await submit();
   } catch (error) {
     if (error instanceof ApiFailure && error.problem.status >= 500)
-      throw new MutationOutcomeUnknown();
+      throw new MutationOutcomeUnknown(error);
     throw error;
   }
 }

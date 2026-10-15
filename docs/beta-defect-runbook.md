@@ -397,3 +397,18 @@ local error_id can mean the log sink failed; no reference proves searchable
 hosted ingestion. Generated dashboard logging enables custom logs and disables
 invocation URLs; base config alone is not deployed proof. Task470 owns actual
 lookup under the existing destination, without replaying uncertain mutations.
+
+
+## Browser API contract failures
+
+A canonical API problem points to its server occurrence; it does not create a
+second browser defect. Use the displayed support reference in the owning server
+sink. Browser-owned invalid JSON/schema/identity results instead use the existing
+browser Sentry event with boundary=query or mutation, api_stage, optional api_status
+and validated request_id/operation_id tags. Query callbacks report terminal failure
+once after retries regardless of observer count; the existing object dedupe covers
+route/render observation of the same error. Contract issue code/path and selected
+cause/source frames survive, while raw JSON/schema values and dynamic record keys
+do not. Ordinary network/body interruption, abort, input validation and stale
+account work are quiet. An uncertain mutation is inspect-first even when its
+contract defect is reported: a diagnostic event never authorizes replay.

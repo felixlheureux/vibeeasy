@@ -1,7 +1,7 @@
 import { ZodError } from "zod";
 import {
   ApiFailure,
-  ContractFailure,
+  clientContractDefect,
   HttpFailure,
   MutationOutcomeUnknown,
   NetworkFailure,
@@ -10,7 +10,9 @@ import {
 import { browserSentryConfig } from "@/lib/env";
 import { createBrowserDefectReporter } from "./sentry";
 
-export type UnexpectedErrorContext = { boundary: "app" | "route" };
+export type UnexpectedErrorContext = {
+  boundary: "app" | "route" | "query" | "mutation";
+};
 let reporter: ReturnType<typeof createBrowserDefectReporter> | undefined;
 let initialized = false;
 const seen = new WeakSet<object>();
@@ -39,10 +41,10 @@ export function reportUnexpectedError(
     if (
       !reporter ||
       error instanceof ApiFailure ||
-      error instanceof HttpFailure ||
+      (error instanceof HttpFailure && !clientContractDefect(error)) ||
       error instanceof NetworkFailure ||
-      error instanceof ContractFailure ||
-      error instanceof MutationOutcomeUnknown ||
+      (error instanceof MutationOutcomeUnknown &&
+        !clientContractDefect(error)) ||
       error instanceof RequestCancelled ||
       error instanceof ZodError ||
       (error instanceof DOMException && error.name === "AbortError")

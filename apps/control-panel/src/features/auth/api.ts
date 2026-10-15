@@ -14,7 +14,11 @@ import {
   postNoContent,
 } from "@/lib/api/client";
 
-export class SessionRequired extends Error {}
+export class SessionRequired extends Error {
+  constructor(cause?: unknown) {
+    super("Sign in is required", { cause });
+  }
+}
 
 export async function readIdentity(signal?: AbortSignal) {
   try {
@@ -30,7 +34,7 @@ export async function readIdentity(signal?: AbortSignal) {
       (error instanceof HttpFailure && error.status === 401) ||
       (error instanceof ApiFailure && error.problem.code === "auth.required")
     )
-      throw new SessionRequired();
+      throw new SessionRequired(error);
     throw error;
   }
 }
@@ -58,7 +62,7 @@ async function sessionMutation(submit: () => Promise<void>) {
     await submit();
   } catch (error) {
     if (error instanceof ApiFailure && error.problem.status >= 500)
-      throw new MutationOutcomeUnknown();
+      throw new MutationOutcomeUnknown(error);
     throw error;
   }
 }

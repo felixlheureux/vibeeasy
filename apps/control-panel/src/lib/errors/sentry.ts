@@ -7,6 +7,8 @@ import {
   makeFetchTransport,
   Scope,
 } from "@sentry/react";
+import { ZodError } from "zod";
+import { ContractFailure, clientContractDefect } from "@/lib/api/client";
 import type { UnexpectedErrorContext } from "./report";
 
 // Local serializer safeguards, not product quotas or environment configuration.
@@ -120,7 +122,11 @@ function exceptionCopy(
     nodes++;
     return error;
   };
-  const visit = (value: unknown, depth: number): Error => {
+  const visit = (
+    value: unknown,
+    depth: number,
+    decoderCause = false,
+  ): Error => {
     if (nodes >= LIMITS.nodes - 1) return marker("node_limit");
     if (depth >= LIMITS.depth) return marker("depth_limit");
     if (typeof value === "object" && value !== null) {
@@ -130,9 +136,17 @@ function exceptionCopy(
     nodes++;
     const message = typeof value === "string" ? value : data(value, "message");
     const error = new Error(
-      typeof message === "string"
-        ? text(message)
-        : "[unsupported_exception_message]",
+      value instanceof ZodError
+        ? "Server output failed schema validation"
+        : decoderCause && value instanceof SyntaxError
+          ? "Response JSON could not be decoded"
+          : value instanceof ContractFailure
+            ? text(
+                `${message}: ${value.context.stage}${value.context.issues?.map((issue) => ` ${issue.code} at ${issue.path || "root"}`).join("") ?? ""}`,
+              )
+            : typeof message === "string"
+              ? text(message)
+              : "[unsupported_exception_message]",
     );
     const name = data(value, "name");
     error.name = typeof name === "string" ? text(name, 128) : "Error";
@@ -152,7 +166,12 @@ function exceptionCopy(
       .join("\n")}`;
     const cause = data(value, "cause");
     if (cause !== undefined && nodes < LIMITS.nodes)
-      error.cause = visit(cause, depth + 1);
+      error.cause = visit(
+        cause,
+        depth + 1,
+        value instanceof ContractFailure &&
+          value.context.stage === "response.decode",
+      );
     const children = data(value, "errors");
     if (Array.isArray(children)) {
       const errors: Error[] = [];
@@ -221,7 +240,32 @@ function privateEvent(
     environment: config.environment,
     tags: {
       service: "control-panel",
-      boundary: event.tags?.boundary === "app" ? "app" : "route",
+      boundary: ["app", "route", "query", "mutation"].includes(
+        String(event.tags?.boundary),
+      )
+        ? event.tags?.boundary
+        : "route",
+      ...Object.fromEntries(
+        ["api_stage", "api_status", "request_id", "operation_id"].flatMap(
+          (key) => {
+            const value = event.tags?.[key];
+            if (typeof value !== "string") return [];
+            const valid =
+              key === "api_stage"
+                ? /^response\.(?:content_type|decode|schema|status|identity)$/.test(
+                    value,
+                  )
+                : key === "api_status"
+                  ? /^[1-5][0-9]{2}$/.test(value)
+                  : key === "request_id"
+                    ? /^req_[a-zA-Z0-9_.:-]{1,124}$/.test(value)
+                    : /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(
+                        value,
+                      );
+            return valid ? [[key, value]] : [];
+          },
+        ),
+      ),
       ...(event.tags?.diagnostic_incomplete === "true"
         ? { diagnostic_incomplete: "true" }
         : {}),
@@ -350,6 +394,13 @@ export function createBrowserDefectReporter(
       const scope = new Scope();
       scope.setClient(client);
       scope.setTag("boundary", context.boundary);
+      const api = clientContractDefect(error)?.context;
+      if (api) {
+        scope.setTag("api_stage", api.stage);
+        if (api.status) scope.setTag("api_status", String(api.status));
+        if (api.request_id) scope.setTag("request_id", api.request_id);
+        if (api.operation_id) scope.setTag("operation_id", api.operation_id);
+      }
       if (safe.incomplete) scope.setTag("diagnostic_incomplete", "true");
       scope.captureException(safe.error);
     },

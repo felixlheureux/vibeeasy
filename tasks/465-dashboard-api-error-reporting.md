@@ -1,6 +1,6 @@
 # Task 465 — Preserve and Report Dashboard API Failures
 
-**Status:** Planned. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 464. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Complete locally (2026-10-14); matching hosted browser/server-reference retrieval remains with 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 464. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -89,12 +89,12 @@ Add Query/reporting and shared recovery cases to existing component owners; veri
 
 ## Acceptance criteria
 
-- [ ] All named API/mutation wrappers retain useful bounded provenance without changing unknown-outcome semantics.
-- [ ] Invalid server contracts reach the sole reporter while expected validation/cancel/offline stays appropriately quiet.
-- [ ] Actual Query-owned failures are covered without per-observer/retry duplication.
-- [ ] Existing recovery UI exposes safe action/reference and never offers blind mutation replay.
-- [ ] Actual envelope and rendered/private-cache tests prove useful evidence, privacy and account isolation.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] All named API/mutation wrappers retain useful bounded provenance without changing unknown-outcome semantics.
+- [x] Invalid server contracts reach the sole reporter while expected validation/cancel/offline stays appropriately quiet.
+- [x] Actual Query-owned failures are covered without per-observer/retry duplication.
+- [x] Existing recovery UI exposes safe action/reference and never offers blind mutation replay.
+- [x] Actual envelope and rendered/private-cache tests prove useful evidence, privacy and account isolation.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -102,3 +102,115 @@ Stop when this outcome and its cases are proven. Do not absorb independent defec
 
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
 
+
+## Pre-implementation record — 2026-10-14
+
+Authoritative path remains feature API → client → Query/consumer → sole report.ts →
+Task 446 isolated BrowserClient. Server truth and canonical problems remain owned
+upstream; browser state belongs to Query. No business transaction changes. Query
+terminal callbacks run after retry settlement, not per observer. Mutation callbacks
+must ignore removed cache entries; private query reporting must ignore stale scope.
+No auto-replay: mutation wrappers preserve inspect_first and retain original cause.
+Input Zod, abort/offline and server-owned API errors remain quiet. Invalid output
+is an owned ContractFailure with selected issue codes/paths and safe phase/status/
+references; never serialize response data, query keys or form fields.
+
+Research: installed @tanstack/query-core 5.104.0 src/query.ts catch invokes global
+cache.onError after retryer and cancellation handling; src/mutation.ts invokes
+cache.onError for the mutation, independent of observers. Official current sources:
+https://tanstack.com/query/latest/docs/reference/QueryCache and
+https://tanstack.com/query/latest/docs/reference/MutationCache. Guarantee: global
+cache hooks; pinned observation: after terminal retry, cancellation early return.
+Installed @sentry/react 11.6.0 and existing sentry.ts manual BrowserClient projection
+were inspected: beforeSend reconstructs an explicit allowlist and drops arbitrary
+contexts. Extend that exact projection, not a second reporter/integration. Verify
+actual SDK envelopes. No SDK/provider/version upgrade or deployment settings.
+
+Sizing: one API-failure lifecycle, two milestones. Core owners are client/report/
+sentry/App and existing read recovery; immediate create/read/enable/security/session
+wrappers only retain cause at their existing semantic boundary. No form/UI redesign.
+Focused client/report/Query cases precede component/browser acceptance, then fresh
+serial full gate. Local browser artifacts are exact owned temporary resources and
+must be removed. No cloud or deployment.
+
+Milestone 1: client owner 7/7 passes; original network and JSON SyntaxError remain
+as causes; schema issues are capped at 8 paths/depth 8 with static field-name
+allowlist (dynamic record keys replaced). No input request for failed input schema.
+Milestone 2 focused 22/22 passes (7 client, 8 reporter, 7 read recovery), actual SDK
+envelopes after terminal Query retry with two real observers and mutation cache,
+removed-mutation silence, quiet network/abort/input/server-owned cases. Both
+browser/tooling types and architecture pass. Test setup initially lacked jest-dom
+matcher import and invalid-input fixture needed an explicit intentional type cast;
+fixed fixture/setup, no product assertion weakened. BrowserClient projection omits
+raw JSON decoder excerpt/Zod values, retains selected stage/issue code/path and
+references. Original exceptions remain privately attached, not replaced.
+
+Next experiment: existing compiled artifact/browser owner, serial. Question: do
+real compiled App/Query/reporting/recovery, CSP and keyboard behavior preserve one
+useful actual envelope and truthful inspection at 1440/375? Unit fixtures cannot
+prove compiled asset/source-map linkage or real keyboard/layout behavior. Target
+owned ephemeral localhost browser/server/artifact directory; script finally closes
+browser/server and deletes exact directory. No actual cloud, deployed fault, new
+provider call or persistent synthetic account. Owned console log removed after
+record. Existing build concurrency/timeouts unchanged.
+
+First compiled experiment: all new API envelope/recovery/reference assertions reached
+layout, where scrollWidth > innerWidth failed. Hypothesis confirmed by source:
+legacy render-crash fixture served no stylesheet/viewport, while actual main.tsx
+imports style.css. Corrected that existing fixture to serve latest accepted compiled
+CSS/fonts and a viewport, without changing product CSS or weakening layout test.
+The full 464 gate just built these unchanged stylesheet sources; existing needed
+classes are already compiled. Same exact browser test now answers the original
+question with real styles; script finally already cleaned its owned server/browser/
+artifact. Preserve first failed log until successful output is recorded, then unlink.
+
+## Completion evidence — local candidate
+
+Implemented cause-preserving API/HTTP/network/body-read/decode/schema/mutation
+wrappers, bounded output issues and allowed response correlation. Input schema
+failure remains before fetch. Existing create/read/enable identity checks retain
+owned reason/stage, session/security unknown wrappers retain canonical problem.
+Body-read transport failure is operational, separate from invalid JSON syntax.
+The existing sole reporter/SDK projection now admits owned contract defects and
+selected safe tags, including under uncertain mutation, while server problems,
+input/cancel/network stay quiet. Original private causes are retained; outgoing
+JSON decoder/Zod values are deliberately omitted, selected reason/type/frames stay.
+
+App owns terminal QueryCache/MutationCache hooks, unchanged retry policy and
+retry:false mutations. Two actual Query observers and three attempts produce one
+terminal report. Removed entries, old private scope and changed/refreshing identity
+suppress stale reporting. Query keys/form/result values never become report data.
+ReadError retains session/access messaging, renders authorized bounded safe
+explanation/reference and hides Retry for inspect-first/never. No new form,
+primitive, styling policy, client state authority, server API/schema or provider.
+
+| Case | Actual owner / evidence | Result |
+| --- | --- | --- |
+| 465-A | client decode + output schema; real Query/cache and actual SDK envelope | original SyntaxError/Zod retained privately; response.decode/schema, invalid_type at name/data and selected safe correlation survive; raw values absent |
+| 465-B | canonical client problem + rendered ReadError + compiled browser | server occurrence/explanation retained, no browser duplicate, support reference visible, no inspect-first Retry |
+| 465-C | network/malformed HTTP through actual POST and mutation cache | nested native cause/stage retained, inspect_first, one attempt/no resubmit, owned contract event only |
+| 465-D | real QueryObserver pair + retryer + actual cache/SDK | three attempts, two observers, one terminal event; subsequent same-object route report deduped |
+| 465-E | input before fetch, abort/network, removed mutation and changed identity/private query scope; existing isolation/App tests | expected cases quiet, late account callbacks cannot report/populate stale data; passwords/private cache lifetime unchanged |
+| 465-F | actual feature create mismatch and success; existing creation/page navigation owner | response.identity owned reason under unknown; one failed attempt and normal success/navigation intact |
+
+Focused 24/24: 9 client, 8 reporter, 7 read recovery. Affected 88/88 before final
+body-read case: client/report/recovery/isolation/creation/App. Browser/tooling TS
+and architecture passed. Existing compiled browser proof passes 1440/375 keyboard
+read retry, no horizontal overflow, useful server reference and inspect-first
+presentation. Actual emitted invalid-output events include first-party source-map
+debug ID e91e3ab1-2663-552a-b7a8-da7aac76d826, boundary=query and api_stage=response.schema,
+with invalid_type at data, and omit api-body-canary. Original compiled render-crash
+proof still passes. Local fixture actual envelopes and compiled UI are not hosted
+retrieval or a real backend mutation; 470 owns that proof.
+
+Before final full gate: question is repository-wide regression on the coherent
+candidate. Focused ownership/cause/privacy/UI evidence is green; cheaper checks
+cannot replace mandatory full acceptance. Target local serial check, existing
+concurrency/timeouts unchanged; owned /tmp/vibeeasy-task465-check.log removed after
+recording. No cloud/deploy/customer operation. All browser artifacts/server/browser
+were cleaned by existing finally. Owned focused/affected/lint/browser logs remain
+only until results are recorded and are then unlinked exactly.
+
+Fresh final full corepack pnpm check passed: 32/32, zero cached, 3m52.881s; dashboard discovered 390 tests. Existing intentional fault/warning fixtures remain unchanged. All owned focused/affected/lint/architecture/browser/first-browser/full logs are removed after this record. No debug bypass/probe or owned resource remains; reusable local prerequisites unchanged. Hosted ingestion and real backend product acceptance remain 470.
+
+Clean-candidate regression: 25/25 client/report/recovery/isolation tests, docs 15 active/466 task documents and diff whitespace pass. Exact rerun log removed.

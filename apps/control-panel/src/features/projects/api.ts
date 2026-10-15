@@ -81,7 +81,13 @@ export async function readProject(projectId: string, signal: AbortSignal) {
     ProjectResourceSchema,
     signal,
   );
-  if (project.id !== projectId) throw new ContractFailure();
+  if (project.id !== projectId)
+    throw new ContractFailure(
+      { stage: "response.identity" },
+      {
+        cause: new Error("Project response identity does not match selection"),
+      },
+    );
   return project;
 }
 
@@ -105,6 +111,15 @@ export async function enableProjectDatabase(
     signal,
   );
   if (project.id !== projectId || !project.database_enabled)
-    throw new MutationOutcomeUnknown();
+    throw new MutationOutcomeUnknown(
+      new ContractFailure(
+        { stage: "response.identity" },
+        {
+          cause: new Error(
+            "Enabled Project result does not match selected identity/state",
+          ),
+        },
+      ),
+    );
   return project;
 }

@@ -1,13 +1,20 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
 import { useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { RecoveryContent } from "@/components/recovery-content";
 import { Button } from "@/components/ui/button";
+import { SessionRequired } from "@/features/auth/api";
 import { ApiFailure, HttpFailure, NetworkFailure } from "@/lib/api/client";
 import { browserConfig } from "@/lib/env";
 import { reportUnexpectedError } from "@/lib/errors/report";
+import { queryKeys } from "@/lib/query/keys";
 import { routeTree } from "@/routeTree.gen";
 
 function makeRouter() {
@@ -20,26 +27,75 @@ declare module "@tanstack/react-router" {
   }
 }
 
+export function createDashboardQueryClient() {
+  const mutationScopes = new WeakMap<object, string | undefined>();
+  const client = new QueryClient({
+    queryCache: new QueryCache({
+      onError(error, query) {
+        if (
+          client.getQueryCache().get(query.queryHash) !== query ||
+          error instanceof SessionRequired
+        )
+          return;
+        if (query.queryKey[0] === "private") {
+          const identity = client.getQueryData<{ accountScope: string }>(
+            queryKeys.identity(),
+          );
+          if (
+            identity?.accountScope !== query.queryKey[1] ||
+            client.getQueryState(queryKeys.identity())?.fetchStatus !== "idle"
+          )
+            return;
+        }
+        reportUnexpectedError(error, { boundary: "query" });
+      },
+    }),
+    mutationCache: new MutationCache({
+      onMutate(_variables, mutation) {
+        mutationScopes.set(
+          mutation,
+          client.getQueryData<{ accountScope: string }>(queryKeys.identity())
+            ?.accountScope,
+        );
+      },
+      onError(error, _variables, _context, mutation) {
+        const startedScope = mutationScopes.get(mutation);
+        if (
+          startedScope &&
+          (client.getQueryData<{ accountScope: string }>(queryKeys.identity())
+            ?.accountScope !== startedScope ||
+            client.getQueryState(queryKeys.identity())?.fetchStatus !== "idle")
+        )
+          return;
+        if (
+          client
+            .getMutationCache()
+            .getAll()
+            .some((candidate) => candidate === mutation)
+        )
+          reportUnexpectedError(error, { boundary: "mutation" });
+      },
+    }),
+    defaultOptions: {
+      queries: {
+        gcTime: browserConfig.inactiveRetentionMs,
+        staleTime: browserConfig.productStaleMs,
+        retry: (failures, error) =>
+          failures < browserConfig.transientRetryCount &&
+          (error instanceof NetworkFailure ||
+            (error instanceof ApiFailure &&
+              (error.problem.retry === "safe" ||
+                error.problem.retry === "backoff")) ||
+            (error instanceof HttpFailure && error.status >= 500)),
+      },
+      mutations: { retry: false },
+    },
+  });
+  return client;
+}
+
 export function App() {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            gcTime: browserConfig.inactiveRetentionMs,
-            staleTime: browserConfig.productStaleMs,
-            retry: (failures, error) =>
-              failures < browserConfig.transientRetryCount &&
-              (error instanceof NetworkFailure ||
-                (error instanceof ApiFailure &&
-                  (error.problem.retry === "safe" ||
-                    error.problem.retry === "backoff")) ||
-                (error instanceof HttpFailure && error.status >= 500)),
-          },
-          mutations: { retry: false },
-        },
-      }),
-  );
+  const [queryClient] = useState(createDashboardQueryClient);
   const [router] = useState(makeRouter);
   return (
     <ErrorBoundary
