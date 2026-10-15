@@ -1,3 +1,4 @@
+import { request } from "node:https";
 import { expect as browserExpect, type Page } from "@playwright/test";
 import { getEnvironmentConfig } from "@vibeeasy/config";
 import { parseProjectId } from "@vibeeasy/contracts";
@@ -52,6 +53,84 @@ describe("hosted Project access boundary", () => {
       expect(
         await client.callTool("workspace.status", { project_id: projectId }),
       ).toMatchObject({ workspace: { status: "cold" } });
+      // Retired clients must not mint credentials or prepare Project compute.
+      for (const operation of ["preview-url", "preview-start"])
+        for (const method of ["GET", "POST"])
+          for (const [origin, prefix] of [
+            [config.platformUrl, "/v1"],
+            [dashboard, "/api"],
+          ] as const) {
+            const response = await fetch(
+              `${origin}${prefix}/projects/${projectId}/workspace/${operation}`,
+              {
+                method,
+                headers: {
+                  Cookie: identity.sessionCookie,
+                  Origin: origin,
+                  "Sec-Fetch-Site": "same-origin",
+                },
+                redirect: "manual",
+              },
+            );
+            expect(response.status).toBe(404);
+            expect(response.headers.get("set-cookie")).toBeNull();
+            expect(response.headers.get("location")).toBeNull();
+            await response.body?.cancel();
+          }
+      for (const upgrade of [false, true]) {
+        const result = await new Promise<{
+          status: number | undefined;
+          cookie: string[] | undefined;
+          location: string | undefined;
+        }>((resolve, reject) => {
+          // Connect with verified API TLS, but exercise the retired ingress Host.
+          const probe = request(
+            config.platformUrl,
+            {
+              headers: {
+                Host: `prj-${projectId.slice(4)}.preview.vibeeasy.dev`,
+                Cookie: "__Host-ve_preview=retired",
+                ...(upgrade
+                  ? {
+                      Connection: "Upgrade",
+                      Upgrade: "websocket",
+                      "Sec-WebSocket-Version": "13",
+                      "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+                    }
+                  : {}),
+              },
+            },
+            (response) => {
+              resolve({
+                status: response.statusCode,
+                cookie: response.headers["set-cookie"],
+                location: response.headers.location,
+              });
+              response.destroy();
+            },
+          );
+          probe.on("upgrade", (response, socket) => {
+            socket.destroy();
+            reject(
+              new Error(`Retired ingress upgraded: ${response.statusCode}`),
+            );
+          });
+          probe.on("error", reject);
+          probe.setTimeout(10_000, () =>
+            probe.destroy(new Error("Retired ingress probe timed out")),
+          );
+          probe.end();
+        });
+        expect([403, 404]).toContain(result.status);
+        expect(result.cookie).toBeUndefined();
+        expect(result.location).toBeUndefined();
+      }
+      expect(
+        await client.callTool("workspace.status", { project_id: projectId }),
+      ).toMatchObject({ workspace: { status: "cold" } });
+      const native = await world.cloudflare.inspectDiagnostics(world.projectId);
+      expect(native.error).toBeUndefined();
+      expect(native.matchedInstance).toBeUndefined();
       const page = await world.browser.newPage();
       await page.goto(dashboard);
       await login(page, identity);

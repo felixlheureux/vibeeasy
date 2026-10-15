@@ -2,25 +2,27 @@
 
 This is the authoritative execution order. Take **one executable task at a time**; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup.
 
-**Next: [513](513-preview-removal-development-acceptance.md).** The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed during this review, with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
+**Next: [453](453-workspace-preview-observation-diagnostics.md), by explicit human direction.** [513](513-preview-removal-development-acceptance.md#suspended-handoff--2026-10-14) is suspended and requires explicit resume; queue advancement does not complete its acceptance. The initial [448 acceptance](448-error-diagnostics-hosted-acceptance.md) closed with its explicit host deferral preserved. [449](449-remaining-error-visibility-plan.md) owns the researched follow-ups and [470](470-remaining-error-visibility-acceptance.md) owns fresh acceptance of the expanded scope.
 
-**Order:** **513 → 453–470 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 324–337 → 434 → 339 → 341–345**. Parent 505 owns preview retirement after 452. Parents 493/471 own one coordinated runtime/source redesign after 470; 490 and 504 accept different outcomes. Older next-task pointers do not override this index.
+513 published the coherent development candidate and retired the exact preview resources. Hosted App acceptance failed again; the human requested suspension, cleanup and normal termination, then explicitly selected 453 next. The separate deleted-Project private-state limitation and 434's host deferral remain explicit in its handoff.
+
+**Order:** **453–470 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 324–337 → 434 → 339 → 341–345**. Suspended 513 is outside automatic execution until explicitly resumed. Parent 505 retains its incomplete acceptance record. Parents 493/471 own one coordinated runtime/source redesign after 470; 490 and 504 accept different outcomes. Older next-task pointers do not override this index.
 
 ## 1. Completely remove hosted preview
 
-[441](441-actionable-error-diagnostics-plan.md) retains the initial implementation record. [449](449-remaining-error-visibility-plan.md) contains the full source audit, official/pinned research and flow coverage. Use existing diagnostics; only 454 redesigns maintenance scheduling. 452 is complete locally; its hosted handoff remains with 470. 506–509 are complete locally. 510–511 are complete locally; 512 is complete locally; execute preview retirement 513 next, then resume narrowed 453 through 470. Do not improve removed preview paths.
+[441](441-actionable-error-diagnostics-plan.md) retains the initial implementation record. [449](449-remaining-error-visibility-plan.md) contains the source audit, official/pinned research and flow coverage. Use existing diagnostics; only 454 redesigns maintenance scheduling. 452 is complete locally; its hosted handoff remains with 470. 506–512 are implemented and published; 513's resource retirement settled but its final acceptance is suspended. Resume narrowed 453 through 470 by explicit human direction. Do not improve removed preview paths.
 
-[505 — Complete hosted-preview removal](505-hosted-preview-removal-plan.md) owns the next bounded sequence. No feature flags, legacy routes/readers, backward-compatible metadata, disabled Worker or obsolete feature archive. Keep local app/Chromium/auth/source tools and Live. 513 retires only exact development preview resources while preserving shared domains/TLS and Project source; it is separate from 492/489's later reset.
-
-| Task | Outcome |
-| --- | --- |
-| [513](513-preview-removal-development-acceptance.md) | Coherent development rollout, exact resource retirement and retained-product acceptance |
-
-After 513, resume the remaining diagnostics:
+[505 — Complete hosted-preview removal](505-hosted-preview-removal-plan.md) retains the incomplete acceptance ledger. No feature flags, legacy routes/readers, backward-compatible metadata, disabled Worker or obsolete feature archive. Keep local app/Chromium/auth/source tools and Live. 513 retired exact development preview resources while preserving shared domains/TLS and Project source; it is separate from 492/489's later reset.
 
 | Task | Outcome |
 | --- | --- |
-| [453](453-workspace-preview-observation-diagnostics.md) | Workspace/local process observation; after 513 |
+| [513](513-preview-removal-development-acceptance.md) | Suspended: rollout/retirement settled; retained-product acceptance incomplete |
+
+The remaining diagnostics resume now:
+
+| Task | Outcome |
+| --- | --- |
+| [453](453-workspace-preview-observation-diagnostics.md) | Next: workspace/local process observation |
 | [454](454-maintenance-failure-scheduling.md) | Maintenance scheduling |
 | [455](455-native-build-failure-diagnostics.md) | Native build evidence |
 | [456](456-migration-runner-cause-preservation.md) | Migration process/RPC causes |

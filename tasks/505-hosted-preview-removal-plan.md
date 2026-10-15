@@ -1,8 +1,8 @@
 # Task 505 — Completely remove hosted Project preview
 
-**Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan, not executable.**
-**Human direction:** Remove hosted preview completely before the workspace reliability redesign; no legacy code or backward compatibility. **Tasks 452 and 506–512 are complete locally; 513 is next.**
-**Queue:** 513 → narrowed 453 → 454–470 → existing 493/471 sequence. The authoritative full order is [README.md](README.md).
+**Status:** Suspended at final acceptance, 2026-10-14. **Priority:** P0. **Parent plan, not executable.**
+**Human direction:** Remove hosted preview before the workspace reliability redesign; no legacy code or backward compatibility. **452 and 506–512 are implemented; 513's development retirement settled, its acceptance is suspended, and the human explicitly selected 453 next.**
+**Queue:** narrowed 453 → 454–470 → existing 493/471 sequence; suspended 513 requires explicit resume. The authoritative full order is [README.md](README.md).
 
 ## Product decision and precise boundary
 
@@ -83,7 +83,7 @@ These are documented constraints, not proof of deployed versions or successful r
 
 ## Acceptance and stop
 
-513 closes this parent only after a coherent development rollout, exact provider retirement receipts, preserved source and actual retained source/local-auth/native-image/Live behavior. Required unavailable/failed checks stay explicit; 434's named-host deferral remains separate. No new preview/staging system, runtime coordination rewrite, autosave implementation, performance campaign or production environment mutation belongs here. Then resume 453 and the existing queue.
+513 closes this parent only after a coherent development rollout, exact provider retirement receipts, preserved source and actual retained source/local-auth/native-image/Live behavior. Required unavailable/failed checks stay explicit; 434's named-host deferral remains separate. No new preview/staging system, runtime coordination rewrite, autosave implementation, performance campaign or production environment mutation belongs here. The human subsequently suspended incomplete 513 acceptance and explicitly selected 453 next; that queue exception does not close this parent.
 
 
 ## Implemented child ledger
@@ -179,3 +179,18 @@ feature instructions are deleted with repaired links, while mixed unresolved sou
 cleanup evidence and 434's host deferral remain truthful. Fresh deterministic gate
 passed; no publication or deployed deletion occurred. Task 513 is the next executable
 and owns fresh matched hosted acceptance and exact preview resource retirement.
+
+513: [execution checkpoint](513-preview-removal-development-acceptance.md#execution-checkpoint--2026-10-14)
+passed fresh deterministic acceptance and inspected exact development ownership.
+The initial old-Game source blocker was subsequently removed by explicit human
+authorization: Tamagotchi's compute was destroyed and its Project row deleted.
+The separate private DO-state limitation remains explicit. Refreshed retained-source
+archives verified, migration 0030 and coherent development publication succeeded,
+and exact preview Worker/DNS/route/signing-secret/old-certificate retirement settled.
+Provider absence/direct-ingress refusal, retained TLS/Live continuity and a zero-drift
+full plan passed. Retained-product hosted acceptance failed again in native App
+Notes verification; the human requested suspension, owned cleanup and normal
+termination. 513 remains incomplete and requires explicit human resume. The human
+subsequently advanced the queue to 453 without certifying 513 complete; its
+[handoff](513-preview-removal-development-acceptance.md#suspended-handoff--2026-10-14)
+records the exact failure and cleanup. 434's separate named-host obligation is unchanged.

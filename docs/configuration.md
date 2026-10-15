@@ -30,7 +30,7 @@ The dashboard's developer profile is separate from deployment environment select
 
 `DASHBOARD_URL` is projected to the dashboard and Platform Workers (Platform uses it for its retained dashboard authorization boundary); `BETTER_AUTH_URL` belongs to Auth and Platform. Dashboard credentials travel through the same-origin BFF and Platform service binding, so cloud-backed loopback development does not require an Auth browser callback coordinate.
 
-The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. Dashboard routing uses same-origin `/api/` and Worker bindings. Vite projects only the public, copy-only assistant connection URL from `getDerivedCoordinates(getEnvironmentConfig(...))` for the selected local/cloud/deploy profile through `lib/env.ts`. This URL is not a browser fetch target or credential; no secret-bearing `VITE_*` input is added. Cloud and deployed dashboard builds use development coordinates, matching the enforced Worker deployment selection. Neither browser nor Worker configuration projects hosted preview coordinates. Task 513 owns deployed retirement.
+The browser imports only `@vibeeasy/config/browser`. Its committed dashboard query policy uses zero identity freshness so each mount/focus can verify the session, 30-second product freshness, five-minute inactive retention, and at most one transient read retry. These are typed product defaults, not browser environment variables. Dashboard routing uses same-origin `/api/` and Worker bindings. Vite projects only the public, copy-only assistant connection URL from `getDerivedCoordinates(getEnvironmentConfig(...))` for the selected local/cloud/deploy profile through `lib/env.ts`. This URL is not a browser fetch target or credential; no secret-bearing `VITE_*` input is added. Cloud and deployed dashboard builds use development coordinates, matching the enforced Worker deployment selection. Neither browser nor Worker configuration projects hosted preview coordinates. Task 513 records development retirement and its provider receipts.
 
 `dashboardQueryPolicy.activeReleaseRefreshMs` owns the five-second visible-tab
 deployment refresh interval. Only observed unstable releases enable it;
@@ -182,9 +182,9 @@ Do **not** create an environment variable merely because a value is named. Confi
 ## Canonical configuration model
 
 Hosted preview host contracts, environment fields, signing-secret projection and
-Wrangler deployment unit are removed locally. The obsolete `preview` environment
-alias is rejected. Task 513 owns coherent development retirement, including the
-staged shared-certificate rotation described by the infrastructure owner. Local
+Wrangler deployment unit are removed. The obsolete `preview` environment
+alias is rejected. Task 513 records development publication and retirement,
+including the staged shared-certificate rotation described by the infrastructure owner. Local
 auth uses the fixed LOCAL_APP_ORIGIN; production URLs keep their separate
 appsDomain/contracts owner. Dashboard asset CSP forbids frames and preserves
 same-origin auth, Sentry ingestion and query redaction.
@@ -746,7 +746,7 @@ baseURL. Development requires both origin bindings to equal LOCAL_APP_ORIGIN;
 forwarded hints must corroborate the direct URL. There is no preview-proxy admission
 or template dashboard-origin injection. Exact preview-free source identities and
 the guarded catalog cutover live in the registry/migration 0030, with actual backup
-verification and hosted publication owned by Task 513.
+verification and development publication recorded in Task 513.
 Each request trusts only its selected origin for callbacks and CSRF. Production
 builds/publication do not receive this capability and retain HTTPS-only single-origin
 auth. These are security constants, not RuntimeConfig or EnvironmentConfig knobs.

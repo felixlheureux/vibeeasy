@@ -1,7 +1,7 @@
 # Task 453 — Diagnose Workspace Observation Failures
 
 **Status:** Planned, revised 2026-10-14. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md).
-**Predecessor:** [513](513-preview-removal-development-acceptance.md), after in-flight 452. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md).
+**Predecessor:** 452 and 513's completed development preview-resource retirement. **Next by explicit human direction, 2026-10-14:** 513's retained-product acceptance is suspended; its [handoff](513-preview-removal-development-acceptance.md#suspended-handoff--2026-10-14) remains incomplete and requires explicit resume. Proceeding with 453 does not certify 513. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md).
 
 ## Task-size and engineering-quality gate
 

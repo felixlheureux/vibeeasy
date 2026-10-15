@@ -142,7 +142,7 @@ workspace/Live presentation under actual dashboard CSP on the strict owned local
 port. Synthetic HTTP identities/Projects prove desktop/mobile light/dark, keyboard
 refresh, error recovery, confirmed Live preservation and zero mutations/iframes.
 It owns and closes its Vite server and Chromium. This is presentation proof;
-513 owns retained backend/provider and coherent removal acceptance. The removed
+Task 513 records retained backend/provider and matched removal acceptance. The removed
 viewer command has no compatibility alias. Mixed backend/native fixtures retain
 their independent source/auth/D1 assertions until their 512 migration.
 
@@ -503,11 +503,11 @@ recovery and PNG assertions. Dashboard/OAuth and confirmed Live use runner-owned
 Playwright; local applications use image-owned Chromium through finite workspace.exec.
 These browsers never share processes, profiles or credentials. Source/D1/release
 journeys retain their physical recovery repetitions and exact receipt cleanup.
-The assertion ownership ledger lives in Task 512; Task 513 owns coherent hosted acceptance.
+The assertion ownership ledger lives in Task 512; Task 513 records matched development acceptance.
 
 The canonical development service origins and retained Live/TLS resource ownership
 are documented in [local development](local-development.md#browser-run-retirement-and-development-drain).
-Task 513 owns exact preview-resource retirement; local declarations do not claim cloud deletion.
+Task 513 records exact development preview-resource retirement and provider receipts; local declarations alone do not establish cloud deletion.
 
 ## Dispatch Worker
 
@@ -976,7 +976,7 @@ confirmed Live links. BFF reads forward only the session cookie.
 Preview-only issuance/readiness tests and hosted-viewer fixtures retire with the
 deleted feature. Mixed source/auth/recovery assertions use native local or confirmed
 Live owners. No local fixture test establishes hosted removal.
-Task 513 owns the matched coherent rollout; 434 retains named-host image proof.
+Task 513 records the matched development rollout; 434 retains named-host image proof.
 
 ## Native private/local transport proof
 
@@ -999,9 +999,9 @@ must be removed after proof; never prune unrelated Docker resources.
 
 The exclusive local viewer/embedding/HMR helper modules and their smoke calls are
 deleted because they depended on removed production transport/header owners.
-Task 512 still migrates the mixed local/cloud journeys and their source/auth/
-recovery assertions. Local proof is not hosted retirement: Task 513 owns matched
-rollout/old-session settlement, while Task 434 retains named-host image proof.
+Task 512 migrated the mixed local/cloud journeys and their source/auth/
+recovery assertions. Local proof is not hosted retirement: Task 513 records matched
+rollout/old-session inventory, while Task 434 retains named-host image proof.
 
 Account foundation proof uses the canonical email-only schema, focused Platform session-capability/BFF tests and scoped Query teardown. The local dashboard journey reads Account through actual Auth/PostgreSQL sessions, checks anonymous/logout rejection and account replacement, and visits Account/Appearance at desktop, mobile and reflow widths with keyboard focus. The shared local/hosted appearance review also verifies the Light explanation and retains an unsent Security form/focus across another tab’s appearance change and phone resize; its synthetic field is cleared before leaving without submission. It uses native radios on `/account/appearance` and verifies persistence, system preference and cross-tab changes through the existing theme owner. Local proof does not claim hosted publication.
 
@@ -1730,7 +1730,10 @@ are unsupported. Application text/DOM remains untrusted without global URL scrub
 including foreign-Project image denial. `workspace-readiness.cloud.test.ts` separates
 non-waking workspace/process status from actual local HEAD/GET/rendered assertions.
 `project-access.cloud.test.ts` retains revoked-session and independent-account denial
-through supported Project resources, with no viewer capability.
+through supported Project resources. It also sends authenticated stale preview
+GET/POST requests to REST and dashboard endpoints, requires 404 without cookies or
+redirects, rejects retired Host HTTP/upgrade probes over verified API TLS, and
+verifies the cold Project still has no native compute afterward.
 
 The cloud source/auth/template/recovery journeys use finite native scripts and real
 local D1; dashboard and Live use runner Playwright. Native scripts bundle retained
@@ -1738,7 +1741,7 @@ fixture assertions against the image's pinned Playwright test export; no browser
 installed per Project and no remote browser API is added. Exact image/run cleanup
 precedes later resource cleanup. Assertions retire or migrate according to Task 512's
 ledger; source safety, independent identities and cold repetitions are retained.
-Task 513 owns fresh hosted proof; Task 434 retains named-host image consumption and
+Task 513 records fresh hosted proof; Task 434 retains named-host image consumption and
 its explicit human deferral. Local migration is not a hosted pass.
 
 Project admission unit regressions use coordinator clocks both ahead of and behind
@@ -2058,8 +2061,8 @@ local origin. Actual managed-runtime startup with absent preview coordinates
 retires a prior-origin role, then reuses the matching local role. Browser requests
 reject forged Origin/Host/forwarded hints and a foreign callback without cookies;
 local session cookies remain host-only and HttpOnly. This does not certify hosted
-image consumption; Task 434 retains its named-host obligation and Task 513 owns
-coherent preview-removal publication. Exact fixture
+image consumption; Task 434 retains its named-host obligation and Task 513 records
+preview-removal publication. Exact fixture
 compute, browser/profile and verification files are cleaned by existing owners.
 Platform's `vitest.app-auth.config.ts` fixture runs 13 managed-local-origin cases
 against the unchanged App source with real workerd/D1; `test:worker` includes it

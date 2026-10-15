@@ -151,7 +151,7 @@ role input identity advances to `working-v4`; a prior preview-origin role retire
 before local readiness. Authoring and immutable artifacts admit only this fixed
 local origin during development and the exact configured HTTPS Live origin without
 local capability. Forwarded headers must corroborate the direct request URL;
-there is no preview proxy admission. Task 513 owns coherent hosted rollout.
+there is no preview proxy admission. Task 513 records matched development publication.
 
 Preview-free App/Basic/Game v1 publication uses migration 0030. It locks Project,
 catalog and checkpoint/backup/snapshot writers and requires every affected active

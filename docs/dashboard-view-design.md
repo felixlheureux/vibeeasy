@@ -67,7 +67,7 @@ route alias remains in this feature.
 
 Live emphasizes the confirmed public URL/open/copy, with a pending/failed attempt
 subordinate. No current release means an unpublished state with agent guidance.
-Task 506 changes the dashboard only; 513 owns coherent development rollout.
+Task 506 records the dashboard change; 513 records matched development publication.
 
 ### Deployment overview and history
 

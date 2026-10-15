@@ -77,9 +77,9 @@ Project production application/User Worker
 with protocol state in Auth-only OAUTH_KV. `apps/platform` is the OAuth resource
 server/control plane. It accepts only configured API hosts and has no hosted
 Project preview dispatch, bootstrap, cookie or HTTP/WebSocket proxy. Old preview
-hosts fail closed before Project/auth/provider access. The retiring `apps/preview`
-entry no longer forwards; Task 511 removes its deployment/config and Task 513 owns
-coherent hosted retirement. Live hosts route directly to `apps/dispatch`, the tiny
+hosts fail closed before Project/auth/provider access. The former `apps/preview`
+deployment and configuration are removed; Task 513 records development resource
+retirement. Live hosts route directly to `apps/dispatch`, the tiny
 KV-to-candidate router, without Platform/Auth or development compute.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
@@ -260,8 +260,8 @@ changes App/Basic/Game catalog descriptors under writer locks only after each
 active or archived consumer has a ready saved-source checkpoint (and ready paired
 snapshot if present). Project/source/checkpoint bytes and pointers are untouched;
 WorkspaceSourceService still restores the exact current backup before considering
-bootstrap. Task 513 verifies provider artifacts and preserves bootstrap-only
-consumers before coherent hosted publication. It cannot use a development reset
+bootstrap. Task 513 records verified provider artifacts and the guarded development
+catalog migration. Retirement cannot use a development reset
 or silently substitute new source for a retired bootstrap reference.
 
 
@@ -559,8 +559,8 @@ Dashboard/REST preview navigation and startup operations are absent, with ordina
 not-found handling before auth/provider/compute access. Agent ensure defaults to
 source/dependency preparation; explicit local startup remains available. Native
 exec/image verification and confirmed current Live URLs are the retained paths.
-Capability issuance and external status probes are deleted. Hosted ingress/verifier/preview transport are deleted locally; Task 513 owns
-coherent hosted rollout.
+Capability issuance and external status probes are deleted. Hosted ingress,
+verifier and preview transport are removed; Task 513 records development rollout.
 
 A generic native/RPC rejection cannot prove non-admission, including initial directory admission. Unknown ensure outcomes permit fresh same-Project observational reconciliation only after the DB restore/migration phases have completed and the operation reached dev-server readiness. The original deadline bounds marker, physical generation, role and HTTP readiness observation. A fresh observation failure retains the initiating cause with a bounded reconciliation classification; it never repeats preparation or destroys compute automatically.
 
@@ -637,9 +637,9 @@ fences remain independent of these HTTP observations.
 
 Cloudflare documents eventual Worker/DO code propagation and socket termination
 on DO code updates. This does not prove arbitrary commands stopped or authorize
-compute destruction/source replacement. Task 513 owns actual old-session inventory,
-matched publication and safe resource retirement; no partial hosted cutover is
-claimed from local tests.
+compute destruction/source replacement. Task 513 records the actual old-session
+inventory, matched publication and resource retirement; local tests alone never
+establish hosted cutover.
 
 ## Browser and code-intelligence ownership
 
@@ -1137,9 +1137,9 @@ former app bookmark alias is removed. Humans review the confirmed current releas
 in Live; pending/failed attempts never establish or replace that public link.
 Passive navigation/refetch starts no compute and publishes no release.
 
-Backend preview APIs/ingress, template bridges and infrastructure remain until
-their scoped removal in 507–512. Existing customer source is never rewritten.
-Task 513 owns coherent development rollout and retained-product acceptance.
+Backend preview APIs/ingress, template bridges and infrastructure are removed.
+Existing customer source is never rewritten. Task 513 records development rollout
+and retained-product acceptance.
 
 ## App-owned authentication and retired administration
 

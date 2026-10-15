@@ -164,7 +164,10 @@ describe("dashboard canonical Project source and Live", () => {
       ).toBeVisible();
       await page.getByRole("link", { name: created.name, exact: true }).click();
       await browserExpect(
-        page.getByRole("heading", { name: "Working", exact: true }),
+        page.getByRole("heading", {
+          name: "Development workspace",
+          exact: true,
+        }),
       ).toBeVisible();
       await page.getByRole("link", { name: "Live · Public" }).click();
       await browserExpect(

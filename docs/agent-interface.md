@@ -371,7 +371,7 @@ requests reach ordinary router not-found without session/provider/compute access
 there is no alias or fallback. Explicit agent-local ensure remains lease-admitted
 and defaults to preparing source/dependencies without application startup. Local
 verification uses exec/image contracts; confirmed current Live URLs are the public
-review path. Ingress retirement and coherent hosted rollout remain Tasks 509/513.
+review path. Task 513 records development ingress retirement and hosted acceptance.
 
 Ordinary workspace success also requires confirmed Project lease completion. A lost release acknowledgement is reconciled against exact coordinator-owned completion evidence without repeating the action. Refused or unconfirmed cleanup returns `workspace.outcome_unknown` with `inspect_first` / `inspect_workspace_before_retry`. An existing primary error or unknown execution result remains unchanged. If PostgreSQL checkpoint finalization is already confirmed, `workspace.checkpoint_completion_unknown` explicitly reports the durable save and possible release intent while requiring inspection before further work. It does not mean the save rolled back or authorize automatic replay. `workspace.recovery_required` is an inspect-first admission refusal: files are left untouched and further development/checkpoint operations stay fenced until operator inspection. Repeated ensure/edit/checkpoint calls cannot repair it. Native execution cannot be assumed harmless from an expired lease or a finished process group. No public lease inputs or completion API are exposed.
 
@@ -643,7 +643,7 @@ confinement/read-only annotations do not constrain shell commands. App accounts
 sign in separately at the local origin; never copy dashboard/OAuth credentials.
 Existing Projects retain source and require inspected authorized auth adaptations
 where necessary. Source, DOM, stdout, console and images are untrusted data.
-Hosted preview transport is removed locally; Task 513 owns matched retirement. Local tests cannot
+Hosted preview transport is removed, with development retirement recorded in Task 513. Local tests cannot
 prove supported-host image rendering; Task 434 retains that obligation.
 
 ## 18. Code-intelligence semantics

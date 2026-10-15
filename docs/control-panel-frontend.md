@@ -509,10 +509,9 @@ attempts remain separate and cannot replace a previous confirmed release. With n
 release, Live shows an honest unpublished state without automatic deployment.
 Manual checkpoints retain their current durable-save/release meaning.
 
-Tasks 506–508 implement the dashboard removal, fixed local auth and API/status
-removal locally. Native ingress, template and infrastructure removal remain
-children 509–512; 513 owns the
-coherent development rollout and retained backend/provider acceptance. The
+Tasks 506–512 removed the dashboard preview, fixed local auth, preview API/status,
+native ingress, template bridges and configuration. Task 513 records matched
+development publication, exact resource retirement and backend/provider acceptance. The
 dashboard has no compatibility caller for those backend operations.
 
 Test built assets under actual Worker headers/CSP, including fonts, portals, styles, and navigation. Keep CSP/header generation single-owned; no blanket script/CSP relaxation for a component. Browser-only network destinations require an explicit allowlist when introduced. Support a safe recoverable stale-deployment/chunk-load failure without repeated auto-reloads or silent loss of form input. Prefer route-level lazy loading for substantial features; devtools/optional heavy packages stay out of the initial production bundle. Measure before adding virtualization or memoization ceremony.

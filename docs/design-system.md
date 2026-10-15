@@ -262,8 +262,8 @@ preview action or legacy bookmark alias. Checking/Unknown states are distinct
 from an asleep/stopped workspace. Source code and Review Live are normal links;
 refresh is read-only. The same semantic controls wrap on mobile without a new
 palette or token. Live retains confirmed public open/copy controls and separates
-pending/failed updates from the serving release. Task 506 owns this local change;
-513 owns the coherent preview-removal rollout.
+pending/failed updates from the serving release. Task 506 records the dashboard
+change; 513 records development publication and preview-resource retirement.
 
 Account/Appearance use the shared form width and surface/header recipes with a
 single stable route outlet below wrapping settings links. Account is a compact

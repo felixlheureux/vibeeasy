@@ -377,7 +377,7 @@ Local Git uses `vibeeasy/dev` without a required remote; DirectoryBackup/R2 and 
 
 ## Deployable applications
 
-The monorepo `apps/` directories contain deployable applications; Project remains the resource owning generated source and runtime. Hosted preview has no deployable unit; task 513 owns exact development resource retirement.
+The monorepo `apps/` directories contain deployable applications; Project remains the resource owning generated source and runtime. Hosted preview has no deployable unit; Task 513 records exact development resource retirement.
 
 ## Browser Run retirement and development drain
 
@@ -397,9 +397,9 @@ recovery and PNG assertions. Dashboard/OAuth and confirmed Live use runner-owned
 Playwright; local applications use image-owned Chromium through finite workspace.exec.
 These browsers never share processes, profiles or credentials. Source/D1/release
 journeys retain their physical recovery repetitions and exact receipt cleanup.
-The assertion ownership ledger lives in Task 512; Task 513 owns coherent hosted acceptance.
+The assertion ownership ledger lives in Task 512; Task 513 records matched development acceptance.
 
-The canonical development service origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev` and `dash.vibeeasy.dev`. Live uses `prj-<Project payload>.apps.vibeeasy.dev`; local application verification uses container-local execution. Hosted preview coordinates, secret requirements and deployment targets are removed. OpenTofu preserves exact service Custom Domains and Live DNS/Dispatch/TLS ownership. Task 513 executes the [staged retirement plan](../tasks/511-preview-configuration-and-infrastructure-removal.md#development-retirement-plan-for-513); these local declarations do not claim cloud deletion. Provider IDs come from Doppler `platform/dev_ops`.
+The canonical development service origins are `auth-dev.vibeeasy.dev`, `api-dev.vibeeasy.dev` and `dash.vibeeasy.dev`. Live uses `prj-<Project payload>.apps.vibeeasy.dev`; local application verification uses container-local execution. Hosted preview coordinates, secret requirements and deployment targets are removed. OpenTofu preserves exact service Custom Domains and Live DNS/Dispatch/TLS ownership. Task 513 records the deployed retirement and retained-service evidence, following the [staged certificate procedure](../tasks/511-preview-configuration-and-infrastructure-removal.md#development-retirement-plan-for-513). Provider IDs come from Doppler `platform/dev_ops`.
 
 ## Dispatch Worker
 
@@ -728,7 +728,7 @@ Activation tests use real PostgreSQL for durable intent, desired/cancel fences, 
 
 `corepack pnpm test:provider:wfp` requires Workers Scripts Write, D1 Write, Workers KV Write and an account workers.dev subdomain. It creates disposable receipt-owned D1/dispatch/KV/bridge resources, healths B while A serves, loses one accepted B response and observes convergence at the tested location without another put. Condition-based provider polling accommodates documented KV propagation; it proves no global convergence SLA. Cleanup verifies exact receipt identities and keys before deleting owned resources. Failed ownership receipts stay private. Ordinary checks remain independent of SaaS. Task 98 owns full hosted checkpoint-to-release acceptance.
 
-Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; desired ACM coverage includes the apex and Live wildcard; task 513 must verify replacement coverage before removing the old pack. `deploy:development` publishes Auth → Platform → Dispatch and dashboard; `--platform-only` publishes Platform → Dispatch. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
+Development routing requires the current PostgreSQL migrations, the OpenTofu routing KV output and matching Platform/Dispatch bindings. Dedicated `*.apps.vibeeasy.dev` DNS/routes target Dispatch directly; Active ACM coverage includes the apex and Live wildcard; Task 513 records the staged replacement and old-pack deletion. `deploy:development` publishes Auth → Platform → Dispatch and dashboard; `--platform-only` publishes Platform → Dispatch. Unknown publication stops for live version/configuration inspection. No live business-data reset or production rollout is part of ordinary checks.
 
 Migration `0019_slimy_marrow` removes the unused `deployments.worker_name` column.
 Publish the Platform version that no longer selects this column before applying
@@ -841,4 +841,4 @@ Use `start_development_process: true` for intentional managed local app startup;
 source reads need no ensure preflight. Working is a workspace summary; humans review
 confirmed releases in Live. Local verification is optional and does not block saving.
 Remote REST/provider acquisition is retired; 434 owns matching native/host evidence
-and 513 owns coherent preview removal acceptance.
+and 513 records preview removal publication and acceptance.
