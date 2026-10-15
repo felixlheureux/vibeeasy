@@ -487,7 +487,15 @@ it("444-H preserves the original RPC and escaping fetch failures through Auth ow
         "https://api.invalid",
         "caller-token-canary",
       ]),
-    ).rejects.toBe(original);
+    ).rejects.toMatchObject({
+      message: "JWKS persistence refused password=[REDACTED]",
+      cause: { name: "TypeError", message: "Token storage connection refused" },
+      authOrigin: {
+        version: 1,
+        delivery: "scheduled",
+        error_id: expect.any(String),
+      },
+    });
     await expect(
       Reflect.apply(AuthWorker.prototype.fetch, owner, [
         new Request("https://auth.invalid/"),

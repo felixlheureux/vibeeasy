@@ -9,11 +9,12 @@ import {
   CimdFetchError,
 } from "@cloudflare/workers-oauth-provider";
 import { agentScopes } from "@vibeeasy/contracts";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   createOAuthAuthorizationServer,
   type OAuthBindings,
 } from "../../src/oauth.js";
+import { authDefectCapture } from "../../src/sentry.js";
 
 const redirectUri = "https://chatgpt.com/connector_platform_oauth_redirect";
 const clientId = "https://chatgpt.com/oauth/client.json";
@@ -295,3 +296,208 @@ it("propagates an unavailable KV write without minting a successful registration
       .items,
   ).toHaveLength(0);
 });
+
+it.each(["unavailable", "invalid", "private-only", "network", "unknown"])(
+  "469 selects actual provider %s diagnostics without protocol payload",
+  async (kind) => {
+    const envelopes: unknown[] = [];
+    const ctx = createExecutionContext();
+    const capture = authDefectCapture(
+      {
+        SENTRY_AUTH_DSN:
+          "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
+      },
+      ctx,
+      () => ({
+        send: async (envelope) => {
+          envelopes.push(envelope);
+          return { statusCode: 200 };
+        },
+        flush: async () => true,
+      }),
+    );
+    const fetch = globalThis.fetch;
+    const network =
+      kind === "network"
+        ? vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+            const url = new URL(
+              input instanceof Request ? input.url : String(input),
+            );
+            if (url.hostname === "metadata.example.com")
+              throw new TypeError("Network connection lost.");
+            return fetch(input, init);
+          })
+        : undefined;
+    const id =
+      kind === "unknown"
+        ? "ordinary-unknown-client"
+        : `https://metadata.example.com/${kind}.json?token=URL_CANARY`;
+    try {
+      const response = await createOAuthAuthorizationServer(env, capture).fetch(
+        new Request(`${env.BETTER_AUTH_URL}/oauth/token`, {
+          method: "POST",
+          headers: { Cookie: "COOKIE_CANARY" },
+          body: new URLSearchParams({
+            grant_type: "authorization_code",
+            client_id: id,
+            code: "CODE_CANARY",
+            code_verifier: "VERIFIER_CANARY",
+            redirect_uri: redirectUri,
+          }),
+        }),
+        env,
+        ctx,
+      );
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({ error: "invalid_client" });
+    } finally {
+      network?.mockRestore();
+      await waitOnExecutionContext(ctx);
+    }
+    if (kind === "unavailable" || kind === "network") {
+      expect(envelopes).toHaveLength(1);
+      const text = JSON.stringify(envelopes);
+      expect(text).toContain("metadata_resolution_failed");
+      expect(text).toContain("client-id-metadata-document");
+      expect(text).toContain("auth.oauth.metadata");
+      expect(text).toContain(
+        kind === "unavailable"
+          ? "Client metadata upstream returned HTTP 503"
+          : "Client metadata network request failed",
+      );
+      expect(text).not.toMatch(
+        /URL_CANARY|COOKIE_CANARY|CODE_CANARY|VERIFIER_CANARY|metadata.example.com/,
+      );
+    } else expect(envelopes).toHaveLength(0);
+  },
+);
+
+it("469 isolates a rejecting hook from the provider invalid_client response", async () => {
+  const ctx = createExecutionContext();
+  try {
+    const response = await createOAuthAuthorizationServer(env, () => {
+      throw Error("capture refused");
+    }).fetch(
+      new Request(`${env.BETTER_AUTH_URL}/oauth/token`, {
+        method: "POST",
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          client_id: "https://metadata.example.com/unavailable.json",
+          code: "invalid",
+        }),
+      }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: "invalid_client" });
+  } finally {
+    await waitOnExecutionContext(ctx);
+  }
+});
+
+const diagnosticBindings = env as unknown as {
+  OAUTH_CONSUMER: Fetcher;
+  OAUTH_DIAGNOSTICS: Fetcher;
+};
+it.each([
+  "source",
+  "transport",
+  "quiet",
+  "delivery",
+  "metadata",
+  "unconfigured",
+])(
+  "469 real enhanced RPC/provider/SDK proves %s accountability",
+  async (mode) => {
+    await diagnosticBindings.OAUTH_DIAGNOSTICS.fetch(
+      "https://diagnostics.invalid/",
+      { method: "DELETE" },
+    );
+    if (mode === "delivery")
+      await diagnosticBindings.OAUTH_DIAGNOSTICS.fetch(
+        "https://diagnostics.invalid/",
+        { method: "POST" },
+      );
+    const response = await diagnosticBindings.OAUTH_CONSUMER.fetch(
+      `https://consumer.invalid/${mode}`,
+    );
+    const result = await response.json<{
+      status: number;
+      body: string;
+      records: Array<Record<string, unknown>>;
+    }>();
+    expect(result.status).toBe(
+      mode === "quiet" || mode === "metadata" ? 401 : 503,
+    );
+    expect(result.body).not.toMatch(/opaque-token-canary|connection|refused/);
+    if (mode === "quiet") {
+      expect(result.records).toHaveLength(0);
+      expect(
+        await (
+          await diagnosticBindings.OAUTH_DIAGNOSTICS.fetch(
+            "https://diagnostics.invalid/",
+          )
+        ).json(),
+      ).toEqual([]);
+      return;
+    }
+    let received: string[] = [];
+    await expect
+      .poll(async () => {
+        received = await (
+          await diagnosticBindings.OAUTH_DIAGNOSTICS.fetch(
+            "https://diagnostics.invalid/",
+          )
+        ).json<string[]>();
+        return received.length;
+      })
+      .toBe(1);
+    const text = received.join(" ");
+    expect(text).not.toMatch(/opaque-token-canary|HEADER_CANARY/);
+    if (mode === "transport") {
+      expect(text).toContain("Auth binding transport interrupted");
+      expect(text).toContain("Distinct caller connection cause");
+      expect(JSON.stringify(result.records)).toContain("EPIPE");
+      expect(
+        result.records.filter((e) => e.event === "platform.error"),
+      ).toHaveLength(1);
+      expect(text).not.toContain("Token KV read refused");
+    } else if (mode === "unconfigured") {
+      expect(text).toContain("Token KV read refused");
+      expect(text).toContain("Distinct token storage connection lost");
+      expect(JSON.stringify(result.records)).toContain("ECONNRESET");
+      expect(
+        result.records.filter((e) => e.event === "platform.error"),
+      ).toHaveLength(1);
+      expect(
+        result.records.filter(
+          (e) => e.event === "oauth.token_validation_failed",
+        ),
+      ).toHaveLength(0);
+    } else if (mode === "metadata") {
+      expect(text).toContain("Client metadata upstream returned HTTP 503");
+      expect(text).toContain("metadata_resolution_failed");
+      expect(text).toContain("client-id-metadata-document");
+      expect(text).toContain("auth.oauth.metadata");
+      expect(text).not.toMatch(
+        /URL_CANARY|COOKIE_CANARY|CODE_CANARY|metadata.example.com/,
+      );
+    } else {
+      expect(text).toContain("Token KV read refused");
+      expect(text).toContain("Distinct token storage connection lost");
+      expect(text).toContain("ECONNRESET");
+      const record = result.records.find(
+        (e) => e.event === "oauth.token_validation_failed",
+      );
+      expect(record).toMatchObject({
+        source_delivery: "scheduled",
+        origin_error_id: expect.any(String),
+      });
+      expect(text).toContain(String(record?.origin_error_id));
+      expect(
+        result.records.filter((e) => e.event === "platform.error"),
+      ).toHaveLength(0);
+    }
+  },
+);

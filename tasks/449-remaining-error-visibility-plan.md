@@ -1,6 +1,6 @@
 # Task 449 — Close Remaining Error-Visibility Gaps
 
-**Queue/scope update — 2026-10-14:** 453–468 are complete locally; their matching hosted evidence remains with 470. The [current queue](README.md) selects 469 next. Preview-removal acceptance513 is suspended pending explicit human resume. Continue diagnostics against the preview-free product; do not implement deleted preview operations or reopen completed evidence.
+**Queue/scope update — 2026-10-15:** 453–469 are complete locally; their matching hosted evidence remains with 470. The [current queue](README.md) selects 470 next (this local run stops before its cloud/deployment work). Preview-removal acceptance513 is suspended pending explicit human resume. Continue diagnostics against the preview-free product; do not implement deleted preview operations or reopen completed evidence.
 
 **Status:** Planned — 2026-10-14. **Priority:** P0 debugging reliability. **Parent plan; not executable.**
 **Execution:** Tasks 450–469, then [470 fresh acceptance](470-remaining-error-visibility-acceptance.md). The human requested insertion before 448 while it was active; 448 closed concurrently, so its completed record is preserved and 470 validates this expanded scope before performance work. [441](441-actionable-error-diagnostics-plan.md) and 442–448 retain their evidence. No admitted operation or owned cleanup is interrupted.
@@ -66,7 +66,7 @@ Paths below are repository-relative starting points; inspect newer contents befo
 | [466](466-source-conversion-worker-diagnostics.md)        | Conversion worker collapses unexpected failures to invalid/unavailable archive                                                          | Implemented locally in [466](466-source-conversion-worker-diagnostics.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470 |
 | [467](467-production-dispatch-failure-diagnostics.md)     | Dispatch catch logs only `production_route_unavailable` for every stage                                                                 | Implemented locally in [467](467-production-dispatch-failure-diagnostics.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470 |
 | [468](468-semantic-tool-failure-diagnostics.md)           | Language-server/sidecar/health parsing replaces or drops the cause                                                                      | Implemented locally in [468](468-semantic-tool-failure-diagnostics.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470 |
-| [469](469-oauth-provider-failure-diagnostics.md)          | No-op OAuth hook and library-consumed validator failure bypass capture                                                                  | Preserve selected protocol-internal failure reasons                                       |
+| [469](469-oauth-provider-failure-diagnostics.md)          | No-op OAuth hook and library-consumed validator failure bypass capture                                                                  | Implemented locally in [469](469-oauth-provider-failure-diagnostics.md#completion-evidence--local-candidate); matching hosted retrieval remains with 470                                       |
 
 ## Whole-flow closure inventory
 

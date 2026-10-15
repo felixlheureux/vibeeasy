@@ -1,4 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { authDiagnosticException } from "./diagnostics.js";
 import type { Env } from "./env.js";
 import app from "./index.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
@@ -27,14 +28,35 @@ export default class AuthWorker extends WorkerEntrypoint<Env> {
         userId: string;
       }>(resource, token, this.env);
     } catch (error) {
+      // Enhanced RPC serialization carries this small receipt, not a custom prototype.
+      // Capture source frames here; the caller owns failures that never reach Auth.
+      const safe = authDiagnosticException(error, [token]);
+      const errorId = crypto.randomUUID();
+      let scheduled = false;
+      const providerCode = Object.getOwnPropertyDescriptor(safe, "code")?.value;
       try {
-        authDefectCapture(this.env, this.ctx)(error, {
+        scheduled = authDefectCapture(this.env, this.ctx)(safe, {
           error_code: "internal.unexpected",
+          error_id: errorId,
+          phase: "auth.oauth.validate_token",
+          provider_operation: "oauth.validate_token",
+          ...(typeof providerCode === "string" ||
+          typeof providerCode === "number"
+            ? { provider_code: String(providerCode) }
+            : {}),
         });
       } catch {
-        /* Preserve RPC failure. */
+        /* Caller remains accountable if source enqueue failed. */
       }
-      throw error;
+      Object.assign(safe, {
+        phase: "auth.oauth.validate_token",
+        authOrigin: {
+          version: 1,
+          error_id: errorId,
+          delivery: scheduled ? "scheduled" : "not_scheduled",
+        },
+      });
+      throw safe;
     }
   }
 }

@@ -98,7 +98,10 @@ export function createAuthApp() {
 }
 
 async function oauthHandler(c: AuthContext) {
-  return createOAuthAuthorizationServer(c.env).fetch(
+  return createOAuthAuthorizationServer(
+    c.env,
+    c.get("captureAuthFailure"),
+  ).fetch(
     c.req.raw,
     c.env,
     // Hono exposes a smaller context type; the Worker supplies the generated full context.

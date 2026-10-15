@@ -51,7 +51,26 @@ OpenTofu provisions the private durability bucket (`snapshots-dev`/`snapshots-pr
 
 Auth's OAuth provider foundation binds `OAUTH_KV` from OpenTofu's `oauth_kv_id` output through the Auth-only derived coordinate `VIBEEASY_OAUTH_KV_ID`. Deploy configuration rejects missing/placeholder IDs; local/type generation uses a local KV binding and never inherits a deployed ID. Issuer/resource reuse `BETTER_AUTH_URL` and `MCP_RESOURCE_URL`, and scopes reuse `agentScopes` plus `offline_access`. No provider secret or OAuth timing environment variable is added. The pinned provider owns its default lifetimes (one-hour access tokens, thirty-day grants/refresh tokens, ninety-day dynamic registrations, ten-minute authorization codes); application policy overrides require an explicit later decision. Auth commits `global_fetch_strictly_public`; its compatibility date also supports the provider's fetch cache option. Public MCP OAuth routing uses this provider exclusively. Better Auth configuration contains only human identity/session behavior and PostgreSQL-backed session rate limiting; no MCP resource, issuer-path or JWKS configuration belongs in its options.
 
-The provider's `onError` hook suppresses default wire-error warnings, but pinned 1.2.1 also emits CIMD/client-renewal/revocation warnings outside that hook. Auth keeps observability/log collection disabled; no protocol payload is passed to VibeEasy telemetry. Do not enable raw provider logs at cutover without reviewing those warnings and the upstream logging boundary.
+The provider's `onError` hook suppresses default wire-error warnings and forwards
+only selected CIMD infrastructure evidence to the existing request-local protected
+Auth capture. Pinned HTTP429/5xx and timeout/network explanations retain finite
+`oauth_category`, `reason`, phase and optional status; malformed/unsupported metadata
+and ordinary invalid client/token/scope remain quiet. No metadata URL, Request,
+headers, token or protocol body is copied. Unknown metadata detail is not evidence
+of infrastructure failure. Pinned1.2.1 also emits CIMD/client-renewal/revocation
+warnings outside that hook, so Auth observability/raw log collection stays disabled.
+Do not enable raw provider logs without reviewing those warnings/upstream boundary.
+
+Auth token-validation RPC uses the existing provider and existing method. With both
+Workers'2026-09-21 compatibility dates, enhanced error serialization carries a
+small `authOrigin` delivery receipt on a bounded, exact-token-redacted error.
+The original source stack is captured in Auth; a scheduled receipt links the
+Platform caller's `oauth.token_validation_failed` status record without a second
+Sentry occurrence. Missing/not-scheduled receipt leaves Platform responsible for
+one RPC failure capture. Scheduling is not ingestion or proof of delivery; existing
+SDK delivery-failure reporting remains. No retry, new public error/schema,
+configuration knob, token validation mechanism or compatibility-date change is
+introduced. Task470 owns matching hosted/source/caller retrieval after rollout.
 
 `QuotaPolicy.deployments` owns build allocations: 8 MiB total decoded source/artifact
 bytes, 4 MiB per regular file and 1,024 files/entries. Encoded artifact transport is

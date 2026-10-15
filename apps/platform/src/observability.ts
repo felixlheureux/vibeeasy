@@ -78,6 +78,12 @@ export type TelemetryContext = z.infer<typeof TelemetryContextSchema>;
 export type TelemetryFields = TelemetryContext;
 
 export const telemetryEvents = {
+  "oauth.token_validation_failed": z
+    .object({
+      origin_error_id: z.uuid(),
+      source_delivery: z.literal("scheduled"),
+    })
+    .strict(),
   "workspace.compute_destroy": z
     .object({
       purpose: z.enum([

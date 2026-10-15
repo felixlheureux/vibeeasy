@@ -33,6 +33,10 @@ const TAGS = new Set([
   "origin_error_id",
   "phase",
   "category",
+  "reason",
+  "oauth_category",
+  "provider_status",
+  "provider_code",
 ]);
 // Local outbound serializer bounds, not product/runtime tuning.
 const MAX_EXCEPTIONS = 32;
@@ -132,7 +136,7 @@ export function authDefectCapture(
     console.warn(fields),
 ) {
   return (exception: unknown, fields: Record<string, unknown>) => {
-    if (!env?.SENTRY_AUTH_DSN || !lifetime) return;
+    if (!env?.SENTRY_AUTH_DSN || !lifetime) return false;
     const errorId =
       typeof fields.error_id === "string" &&
       /^[a-zA-Z0-9_.:-]{1,128}$/.test(fields.error_id)
@@ -263,8 +267,10 @@ export function authDefectCapture(
       .catch(failed);
     try {
       lifetime.waitUntil(work);
+      return true;
     } catch {
       failed();
+      return false;
     }
   };
 }

@@ -476,3 +476,27 @@ retains SyntaxError type/native frames with a fixed explanation instead of a JSO
 source excerpt. Existing terminal Platform capture owns reporting; the sidecar
 adds no separate emitter. These are source/local-fixture guarantees; Task 470 owns
 matching hosted retrieval after deployment.
+
+
+## OAuth failures consumed by the provider
+
+OAuth protocol errors keep their provider-owned status, challenge, headers and
+non-enumerating response. An invalid_client response can still correspond to a
+selected upstream failure in Auth: search `phase=auth.oauth.metadata`,
+`oauth_category=client-id-metadata-document`, `reason=metadata_resolution_failed`
+and optional `provider_status`. Expected malformed/unsupported/unknown client
+metadata and invalid token/scope rejection remain quiet. The selected explanation
+is finite; pinned CIMD wrapping has already discarded the native fetch cause, so
+do not infer an unavailable upstream stack from the hook's receiving frame.
+
+For token validation, a Platform `oauth.token_validation_failed` record links
+`origin_error_id` to Auth's `error_id`, `phase=auth.oauth.validate_token` and selected
+`provider_code`. Source delivery `scheduled` means the source SDK owns the attempt,
+not searchable ingestion. A caller with no scheduled source receipt captures one
+Platform failure at `auth.oauth.validate_token.rpc`; it must not invent an Auth
+occurrence. Inspect its protected causal graph for the original selected transport
+reason/code. Ordinary provider503 remains a protocol response, without a new public
+problem/error-reference schema or automatic token replay. Existing SDK delivery
+markers identify rejected delivery. Raw Auth logs remain disabled because pinned
+provider warnings outside onError can include metadata URLs. Task470 owns actual
+hosted evidence, serving revision and delivery correlation.

@@ -251,6 +251,19 @@ export function authDiagnosticException(
           ),
         );
     copy.name = text(name, "Error").slice(0, 128);
+    for (const key of [
+      "code",
+      "status",
+      "statusCode",
+      "phase",
+      "operation",
+    ] as const) {
+      const field = diagnosticData(error, key);
+      if (typeof field === "string")
+        Object.assign(copy, { [key]: text(field, "").slice(0, 128) });
+      else if (typeof field === "number" && Number.isFinite(field))
+        Object.assign(copy, { [key]: field });
+    }
     // Native lazy Error.stack is safe to materialize here; plain records use data only.
     const stack = diagnosticStack(error);
     if (typeof stack === "string") copy.stack = text(stack, "");
