@@ -61,6 +61,18 @@ export function getProjectSandbox(env: Env, projectId: string) {
             }, receiveNativeFailure);
         };
       const value = Reflect.get(target, property);
+      if (
+        [
+          "observePreparedSource",
+          "inspectGeneration",
+          "inspectRole",
+          "roleLogs",
+        ].includes(String(property))
+      )
+        return (...args: unknown[]) =>
+          Promise.resolve(Reflect.apply(value, target, args)).catch(
+            receiveNativeFailure,
+          );
       return typeof value === "function"
         ? (...args: unknown[]) => Reflect.apply(value, target, args)
         : value;

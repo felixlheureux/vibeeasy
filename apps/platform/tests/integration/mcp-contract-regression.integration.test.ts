@@ -981,6 +981,47 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           true,
         );
         expect(probe).not.toHaveBeenCalled();
+        const failure = new VibeEasyError("workspace.unavailable", {
+          cause: new TypeError(
+            "distinctive status inspection failure secret=status-canary",
+          ),
+          diagnostic: { phase: "workspace.observation.process_identity" },
+        });
+        inspect.mockRejectedValue(failure);
+        const failedStatus = await client.callTool({
+          name: "workspace.status",
+          arguments: { project_id: projectPublicId },
+        });
+        expect(failedStatus.isError).toBe(true);
+        const failureText = failedStatus.content.find(
+          (item) => item.type === "text",
+        );
+        if (failureText?.type !== "text") throw Error("Missing status error");
+        const publicFailure = PublicErrorSchema.parse(
+          JSON.parse(failureText.text),
+        );
+        expect(publicFailure.code).toBe("workspace.unavailable");
+        expect(JSON.stringify(publicFailure)).toContain(
+          "distinctive status inspection failure",
+        );
+        expect(JSON.stringify(publicFailure)).toContain(
+          "workspace.observation.process_identity",
+        );
+        expect(JSON.stringify(publicFailure)).not.toContain("status-canary");
+        const failedRest = await app.request(
+          `${platformBase}/v1/projects/${projectPublicId}/workspace`,
+          {
+            headers: { Cookie: "better-auth.session_token=task177-fixture" },
+          },
+          env,
+        );
+        expect(failedRest.status).toBe(503);
+        const problem = ProblemDetailsSchema.parse(await failedRest.json());
+        expect(JSON.stringify(problem)).toContain(
+          "distinctive status inspection failure",
+        );
+        expect(JSON.stringify(problem)).not.toContain("status-canary");
+        expect(probe).not.toHaveBeenCalled();
         const inspectCount = inspect.mock.calls.length;
         const ensureCount = ensure.mock.calls.length;
         for (const name of ["workspace.status", "workspace.ensure"]) {

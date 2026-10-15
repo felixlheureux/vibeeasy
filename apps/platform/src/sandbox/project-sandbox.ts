@@ -697,55 +697,82 @@ export class ProjectSandbox extends DurableObject<Env> {
     return this.forwardPort(request, SEMANTIC_PORT);
   }
 
+  /** Capture passive failures before RPC reconstruction; admitted work has its own owner. */
+  private async observeNative<T>(
+    operation: string,
+    observe: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await observe();
+    } catch (error) {
+      enrichError(error, { phase: `native.observation.${operation}` });
+      if (nativeAdmissions.getStore()) throw error;
+      throw captureNativeOrigin(
+        error,
+        this.env,
+        this.ctx.id.name ?? "unknown",
+        operation,
+      );
+    }
+  }
+
   async inspectGeneration(deadlineMs: number): Promise<string | null> {
-    if (!this.container.running || this.destroying) return null;
-    return this.physicalGeneration(deadlineMs);
+    return this.observeNative("inspectGeneration", async () => {
+      if (!this.container.running || this.destroying) return null;
+      return this.physicalGeneration(deadlineMs);
+    });
   }
 
   /** Prepared source only: no dev role, HTTP, preparation or durable activity. */
   async observePreparedSource(deadlineMs: number): Promise<Uint8Array | null> {
-    if (!this.container.running || this.destroying || this.retirementUncertain)
-      return null;
-    const generation = await this.physicalGeneration(deadlineMs);
-    const safe = () =>
-      withNativeDeadline(deadlineMs, async () => {
-        const projectId = this.ctx.id.name;
-        if (!projectId) return false;
-        const recovery =
-          await this.env.PROJECT_COORDINATOR.getByName(
-            projectId,
-          ).inspectSourceRecovery();
-        if (recovery?.status === "pending" || recovery?.status === "blocked")
-          return false;
-        return this.sourceContinuity.prepared(generation);
+    return this.observeNative("observePreparedSource", async () => {
+      if (
+        !this.container.running ||
+        this.destroying ||
+        this.retirementUncertain
+      )
+        return null;
+      const generation = await this.physicalGeneration(deadlineMs);
+      const safe = () =>
+        withNativeDeadline(deadlineMs, async () => {
+          const projectId = this.ctx.id.name;
+          if (!projectId) return false;
+          const recovery =
+            await this.env.PROJECT_COORDINATOR.getByName(
+              projectId,
+            ).inspectSourceRecovery();
+          if (recovery?.status === "pending" || recovery?.status === "blocked")
+            return false;
+          return this.sourceContinuity.prepared(generation);
+        });
+      if (!(await safe())) return null;
+      const marker = await withNativeDeadline(deadlineMs, async (signal) => {
+        const files = nativeFiles(this.container);
+        try {
+          const source = await files.lstat(PROJECT_DIR, { signal });
+          const git = await files.lstat(`${PROJECT_DIR}/.git`, { signal });
+          if (source.type !== "directory" || git.type !== "directory")
+            return null;
+        } catch (error) {
+          if (missingFile(error)) return null;
+          throw error;
+        }
+        return readNativeFile(
+          files,
+          "/workspace/.vibeeasy-prepared.json",
+          MAX_FILE_BYTES,
+          signal,
+        );
       });
-    if (!(await safe())) return null;
-    const marker = await withNativeDeadline(deadlineMs, async (signal) => {
-      const files = nativeFiles(this.container);
-      try {
-        const source = await files.lstat(PROJECT_DIR, { signal });
-        const git = await files.lstat(`${PROJECT_DIR}/.git`, { signal });
-        if (source.type !== "directory" || git.type !== "directory")
-          return null;
-      } catch (error) {
-        if (missingFile(error)) return null;
-        throw error;
-      }
-      return readNativeFile(
-        files,
-        "/workspace/.vibeeasy-prepared.json",
-        MAX_FILE_BYTES,
-        signal,
-      );
+      if (
+        !this.container.running ||
+        this.destroying ||
+        generation !== (await this.physicalGeneration(deadlineMs)) ||
+        !(await safe())
+      )
+        return null;
+      return marker;
     });
-    if (
-      !this.container.running ||
-      this.destroying ||
-      generation !== (await this.physicalGeneration(deadlineMs)) ||
-      !(await safe())
-    )
-      return null;
-    return marker;
   }
 
   async observePrepared(deadlineMs: number): Promise<Uint8Array | null> {
@@ -1155,16 +1182,18 @@ export class ProjectSandbox extends DurableObject<Env> {
     role: ManagedRole,
     deadlineMs = this.roleDeadline(),
   ): Promise<RoleRecord | null> {
-    if (!this.container.running) return null;
-    const generation = await this.physicalGeneration(deadlineMs);
-    const value = await supervisedJson(
-      this.container,
-      "inspect",
-      { role, generation, deadlineMs },
-      deadlineMs,
-      16384,
-    );
-    return value === null ? null : roleRecord(value, role);
+    return this.observeNative("inspectRole", async () => {
+      if (!this.container.running) return null;
+      const generation = await this.physicalGeneration(deadlineMs);
+      const value = await supervisedJson(
+        this.container,
+        "inspect",
+        { role, generation, deadlineMs },
+        deadlineMs,
+        16384,
+      );
+      return value === null ? null : roleRecord(value, role);
+    });
   }
 
   async startRole(role: ManagedRole, input: CommandInput): Promise<RoleRecord> {
@@ -1229,54 +1258,56 @@ export class ProjectSandbox extends DurableObject<Env> {
     maxBytes: number,
     deadlineMs = this.roleDeadline(),
   ): Promise<RoleLogs> {
-    if (!this.container.running)
+    return this.observeNative("roleLogs", async () => {
+      if (!this.container.running)
+        return {
+          process_id: null,
+          stdout: "",
+          stderr: "",
+          truncated: false,
+          status: "not_running",
+        };
+      if (
+        !Number.isSafeInteger(maxBytes) ||
+        maxBytes < 1 ||
+        maxBytes > DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes
+      )
+        throw new TypeError("Invalid role log bound");
+      const generation = await this.physicalGeneration(deadlineMs);
+      const value = await supervisedJson(
+        this.container,
+        "logs",
+        { role, generation, maxOutputBytes: maxBytes },
+        deadlineMs,
+        Math.ceil((maxBytes * 4) / 3) + 4096,
+      );
+      if (value === null)
+        return {
+          process_id: null,
+          stdout: "",
+          stderr: "",
+          truncated: false,
+          status: "not_running",
+        };
+      const logs = z
+        .object({
+          process_id: z.uuid(),
+          stdout: z.string(),
+          stderr: z.string(),
+          truncated: z.boolean(),
+          status: z.enum(["running", "exited"]),
+        })
+        .parse(value);
+      const stdout = fromBase64(logs.stdout),
+        stderr = fromBase64(logs.stderr);
+      if (stdout.length + stderr.length > maxBytes)
+        throw new Error("Role log byte limit exceeded");
       return {
-        process_id: null,
-        stdout: "",
-        stderr: "",
-        truncated: false,
-        status: "not_running",
+        ...logs,
+        stdout: decodeBytes(stdout),
+        stderr: decodeBytes(stderr),
       };
-    if (
-      !Number.isSafeInteger(maxBytes) ||
-      maxBytes < 1 ||
-      maxBytes > DEFAULT_QUOTA_POLICY.workspace.maxOutputBytes
-    )
-      throw new TypeError("Invalid role log bound");
-    const generation = await this.physicalGeneration(deadlineMs);
-    const value = await supervisedJson(
-      this.container,
-      "logs",
-      { role, generation, maxOutputBytes: maxBytes },
-      deadlineMs,
-      Math.ceil((maxBytes * 4) / 3) + 4096,
-    );
-    if (value === null)
-      return {
-        process_id: null,
-        stdout: "",
-        stderr: "",
-        truncated: false,
-        status: "not_running",
-      };
-    const logs = z
-      .object({
-        process_id: z.uuid(),
-        stdout: z.string(),
-        stderr: z.string(),
-        truncated: z.boolean(),
-        status: z.enum(["running", "exited"]),
-      })
-      .parse(value);
-    const stdout = fromBase64(logs.stdout),
-      stderr = fromBase64(logs.stderr);
-    if (stdout.length + stderr.length > maxBytes)
-      throw new Error("Role log byte limit exceeded");
-    return {
-      ...logs,
-      stdout: decodeBytes(stdout),
-      stderr: decodeBytes(stderr),
-    };
+    });
   }
 
   /** One finite hold for the authoritative Project-coordinated mutation. */

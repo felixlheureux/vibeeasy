@@ -144,7 +144,10 @@ the coordinated rollout.
 Status authorizes the Project before passive native inspection. It never acquires
 a mutation lease, hydrates, installs, starts roles, issues capabilities, probes an
 external URL or renews activity. Inspection failures preserve the original error;
-incomplete generation evidence fails unavailable instead of inventing cold source.
+incompatible/malformed source markers and incomplete generation evidence fail
+unavailable instead of inventing cold source. Safe explanations retain the failing
+phase and useful sanitized cause, correlated with protected native origin evidence.
+A genuinely absent role remains an ordinary not-running observation.
 Use source/process/log evidence to inspect the workspace, explicit
 `workspace.ensure` with `start_development_process:true` for local application
 execution, and finite local Playwright through `workspace.exec` for verification.

@@ -138,8 +138,15 @@ describe("native prepared Project workspace", () => {
     expect(runtime.admitSourceContinuity).not.toHaveBeenCalled();
   });
 
+  it("observes absent preparation as cold", async () => {
+    const runtime = sandbox();
+    expect(
+      await new WorkspaceManager().inspect(runtime as never),
+    ).toMatchObject({ status: "cold" });
+    expect(runtime.events).toEqual([]);
+  });
+
   it.each([
-    null,
     marker({ runtime_generation: "obsolete" }),
     marker({ schema_version: 1 }),
     marker({ branch: "other" }),
@@ -147,9 +154,12 @@ describe("native prepared Project workspace", () => {
     "never certifies missing or incompatible prepared evidence (%j)",
     async (prepared) => {
       const runtime = sandbox(prepared ?? undefined);
-      expect(
-        await new WorkspaceManager().inspect(runtime as never),
-      ).toMatchObject({ status: "cold" });
+      await expect(
+        new WorkspaceManager().inspect(runtime as never),
+      ).rejects.toMatchObject({
+        code: "workspace.unavailable",
+        cause: expect.any(Error),
+      });
       expect(runtime.events).toEqual([]);
     },
   );
@@ -878,15 +888,12 @@ it("refuses incomplete native generation evidence without fabricating source sta
     cwd: PROJECT_DIR,
     command: [...DEV_SERVER_ARGV],
   });
-  const state = await new WorkspaceManager().inspect(runtime as never);
-  expect(() => observeWorkspaceState(state)).toThrow(
-    expect.objectContaining({
-      code: "workspace.unavailable",
-      cause: expect.objectContaining({
-        message: "workspace_observation_incomplete",
-      }),
-    }),
-  );
+  await expect(
+    new WorkspaceManager().inspect(runtime as never),
+  ).rejects.toMatchObject({
+    code: "workspace.unavailable",
+    cause: { message: "dev_role_generation_mismatch" },
+  });
   expect(runtime.startRole).not.toHaveBeenCalled();
   expect(runtime.events).toEqual([]);
 });
@@ -939,4 +946,16 @@ it("retains actual running process evidence when prepared source is unavailable"
     development_process: { status: "running" },
   });
   expect(runtime.startRole).not.toHaveBeenCalled();
+});
+
+it("retains malformed marker parsing evidence without preparation", async () => {
+  const runtime = sandbox();
+  runtime.observePreparedSource.mockResolvedValue(
+    new TextEncoder().encode("{"),
+  );
+  await expect(
+    new WorkspaceManager().inspect(runtime as never),
+  ).rejects.toBeInstanceOf(SyntaxError);
+  expect(runtime.startRole).not.toHaveBeenCalled();
+  expect(runtime.events).toEqual([]);
 });

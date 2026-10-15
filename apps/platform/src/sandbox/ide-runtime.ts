@@ -7,7 +7,7 @@ import {
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import type { Env } from "../env.js";
 import { getRuntimeConfig } from "../env.js";
-import { enrichError, VibeEasyError } from "../errors.js";
+import { enrichError, getDiagnosticContext, VibeEasyError } from "../errors.js";
 import type {
   DevelopmentDbRecovery,
   WorkspaceRuntime,
@@ -146,8 +146,18 @@ export class CloudflareWorkspaceRuntime
     );
   }
 
-  inspect(projectId: string) {
-    return this.workspace.inspect(this.sandbox(projectId));
+  async inspect(projectId: string) {
+    try {
+      return await this.workspace.inspect(this.sandbox(projectId));
+    } catch (cause) {
+      if (cause instanceof VibeEasyError) throw cause;
+      throw new VibeEasyError("workspace.unavailable", {
+        cause,
+        diagnostic: {
+          phase: getDiagnosticContext(cause)?.phase ?? "workspace.observation",
+        },
+      });
+    }
   }
 
   async ensure(

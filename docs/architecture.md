@@ -660,7 +660,7 @@ TypeScript semantic tooling operates against the current Project workspace gener
 
 `workspace.exec` consumes one absolute operation deadline across workspace preparation and command execution. The Project coordinator lease serializes the source/runtime sequence; no PostgreSQL row lock is used for command admission. The IDE service supplies the validated beta policy. The Sandbox process has a remote lifetime timeout, and its output wait uses only the remaining operation time. A remote timeout, local wait timeout, or uncertain provider disconnect retains unknown outcome and inspect-first retry semantics.
 
-Command output and development-server logs share a combined stdout/stderr byte budget per result. The native Sandbox adapter drains both customer pipes in an image-owned supervisor, retains only the combined byte budget, and transfers a bounded result. Native handles remain inside the DO; `output()` is not used for customer commands. Owned process groups settle with TERM/KILL, while missing cleanup evidence, retained pipes or deadline expiry preserve unknown outcome. Arbitrary detached sessions can escape a process group and are not promised to be contained by command supervision. UTF-8 fragments at a byte cutoff are omitted; `truncated` reports a provider truncation or a local byte cutoff. Log observation does not wake compute, and log-read failure returns a safe status without a provider message.
+Command output and development-server logs share a combined stdout/stderr byte budget per result. The native Sandbox adapter drains both customer pipes in an image-owned supervisor, retains only the combined byte budget, and transfers a bounded result. Native handles remain inside the DO; `output()` is not used for customer commands. Owned process groups settle with TERM/KILL, while missing cleanup evidence, retained pipes or deadline expiry preserve unknown outcome. Arbitrary detached sessions can escape a process group and are not promised to be contained by command supervision. UTF-8 fragments at a byte cutoff are omitted; `truncated` reports a provider truncation or a local byte cutoff. Log observation does not wake compute; log-read failure propagates an unavailable error with its original cause, never empty-success logs.
 
 Native process cancellation has a shorter lifetime than the enclosing operation. The native exec owner attaches exit observation before exposing the handle, then detaches abort forwarding and guards Files/shim cleanup kills after confirmed exit. Rejected exit observation preserves uncertainty and its cause; it cannot authorize signalling a process with unknown lifetime. The original operation deadline still bounds stdout/stderr draining, byte validation and file-pin stdin/exit cleanup. A file-pin exit while descriptors are in use fails the source operation; cleanup cannot replace an earlier source error or grant another deadline. These finite helper processes are separate from the managed dev/semantic role groups. No permanent monitor or timer is added.
 
@@ -988,6 +988,13 @@ project_id when Project correlation is appropriate
 Do not use `app_id` for Project correlation.
 
 Customer/generated-application logs, browser data, workspace command output, source, prompts, secrets, request bodies, auth material, and provider payload dumps do not belong in generic platform telemetry.
+
+Passive native source, generation, role and log inspection captures original failures
+before RPC reconstruction, retaining bounded redacted cause/type/phase and an origin
+reference. The caller owns terminal capture and can fall back when origin delivery
+fails. Missing roles and cold compute stay quiet. Incompatible source markers or
+conflicting physical generations fail unavailable; they never establish cold source
+or authorize hydration, restart or source replacement.
 
 Checkpoint dev-process quiescence attaches fixed inspection, shutdown or confirmation phases to semantic failures. These distinguish the failing awaited boundary without logging process commands, customer output or credentials; uncertainty and fencing remain unchanged.
 

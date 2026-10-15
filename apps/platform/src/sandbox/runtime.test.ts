@@ -405,3 +405,30 @@ describe("Working App auth composition", () => {
     expect(input.env).not.toHaveProperty("VIBEEASY_APP_ORIGIN");
   });
 });
+
+it.each(["observePreparedSource", "inspectRole", "inspectGeneration"] as const)(
+  "preserves passive %s failure without preparing or starting compute",
+  async (method) => {
+    const cause = new TypeError(
+      "distinctive observation transport failure secret=observation-canary",
+    );
+    const sandbox = {
+      observePreparedSource: vi.fn(async () => new TextEncoder().encode("{}")),
+      inspectRole: vi.fn(async () => null),
+      inspectGeneration: vi.fn(async () => "generation"),
+    };
+    sandbox[method].mockRejectedValue(cause);
+    const runtime = new CloudflareWorkspaceRuntime(
+      {} as never,
+      () => sandbox as never,
+    );
+    const error = await runtime.inspect("project").catch((error) => error);
+    expect(error.code).toBe("workspace.unavailable");
+    expect(error.cause).toBe(cause);
+    const evidence = JSON.stringify(projectPrivateError(error).evidence);
+    expect(evidence).toContain("distinctive observation transport failure");
+    expect(evidence).toContain("TypeError");
+    expect(evidence).toContain("workspace.observation");
+    expect(evidence).not.toContain("observation-canary");
+  },
+);

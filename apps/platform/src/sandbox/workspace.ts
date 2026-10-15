@@ -1,6 +1,6 @@
 import { DEFAULT_RUNTIME_CONFIG, type RuntimeConfig } from "@vibeeasy/config";
 import { MAX_FILE_BYTES } from "@vibeeasy/contracts";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 import { type IOperationDeadline, OperationDeadline } from "./deadlines.js";
 import { classifySandboxFailure } from "./errors.js";
 import {
@@ -601,6 +601,8 @@ export class WorkspaceManager {
       });
     const marker = JSON.parse(new TextDecoder().decode(bytes));
     if (
+      !marker ||
+      typeof marker !== "object" ||
       marker.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
       marker.runtime_compatibility_version !== RUNTIME_COMPATIBILITY_VERSION ||
       marker.template_source_ref !== spec.template?.sourceRef ||
@@ -658,7 +660,10 @@ export class WorkspaceManager {
     const generation =
       bytes || devProc ? await sandbox.inspectGeneration(end) : null;
     if (devProc && devProc.generation !== generation)
-      return { ...inactive, observation_failed: true };
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("dev_role_generation_mismatch"),
+        diagnostic: { phase: "workspace.observation.process_identity" },
+      });
     const observed = {
       ...inactive,
       dev_process_id: devProc?.id ?? null,
@@ -666,8 +671,18 @@ export class WorkspaceManager {
       dev_process_port: devProc ? DEV_SERVER_PORT : null,
     };
     if (!bytes) return observed;
-    const marker = JSON.parse(new TextDecoder().decode(bytes));
+    const marker = (() => {
+      try {
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch (error) {
+        throw enrichError(error, {
+          phase: "workspace.observation.source_marker",
+        });
+      }
+    })();
     if (
+      !marker ||
+      typeof marker !== "object" ||
       marker.schema_version !== PREPARED_STATE_SCHEMA_VERSION ||
       marker.runtime_compatibility_version !== RUNTIME_COMPATIBILITY_VERSION ||
       marker.branch !== defaultBranch ||
@@ -681,13 +696,19 @@ export class WorkspaceManager {
         !/^[0-9a-f]{64}$/.test(marker.dependency_fingerprint)) ||
       typeof marker.local_d1_fingerprint !== "string"
     )
-      return observed;
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("prepared_source_marker_incompatible"),
+        diagnostic: { phase: "workspace.observation.source_marker" },
+      });
     if (
       !generation ||
       marker.runtime_generation !== generation ||
       (devProc && devProc.generation !== generation)
     )
-      return observed;
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("prepared_source_generation_mismatch"),
+        diagnostic: { phase: "workspace.observation.source_generation" },
+      });
     return { ...observed, status: "ready" };
   }
 

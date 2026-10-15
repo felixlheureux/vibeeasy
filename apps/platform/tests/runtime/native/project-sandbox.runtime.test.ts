@@ -675,3 +675,88 @@ it("443 actual managed startup retains a redacted missing-module tail", async ()
     });
   }
 });
+
+it("453 passive cold observation stays quiet without admitting compute", async () => {
+  const id = newUuidV7();
+  const compute = env.PROJECT_SANDBOX.getByName(id);
+  const sink = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await compute.observePreparedSource(Date.now() + 10_000)).toBeNull();
+    expect(await compute.inspectGeneration(Date.now() + 10_000)).toBeNull();
+    expect(await compute.inspectRole("dev")).toBeNull();
+    expect(await compute.roleLogs("dev", 1024)).toMatchObject({
+      status: "not_running",
+      stdout: "",
+      stderr: "",
+    });
+    expect(await compute.inspectCompute()).toEqual({ status: "cold" });
+    expect(sink).not.toHaveBeenCalled();
+  } finally {
+    sink.mockRestore();
+  }
+});
+
+it("453 passive native identity failure retains origin and caller fallback without repair", async () => {
+  const id = newUuidV7();
+  const sandbox = await leasedNativeSandbox(id);
+  const compute = rawNativeSandbox(sandbox);
+  const sink = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await sandbox.mkdir("/workspace/project");
+    expect(await compute.inspectRole("dev")).toBeNull();
+    const generation = await compute.inspectGeneration(Date.now() + 10_000);
+    await runInDurableObject(compute, async (_instance, state) => {
+      if (!state.container) throw Error("Missing container");
+      const process = await state.container.exec(
+        [
+          "node",
+          "-e",
+          `const fs=require('node:fs');const dir='/workspace/.vibeeasy-runtime/${generation}/dev';fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(dir+'/record.json','{}');`,
+        ],
+        { cwd: "/workspace", env: executionEnvironment() },
+      );
+      expect((await process.output()).exitCode).toBe(0);
+    });
+    for (const failSink of [false, true]) {
+      sink.mockClear();
+      sink.mockImplementation(() => {
+        if (failSink) throw Error("observation sink unavailable");
+      });
+      const received = await compute.inspectRole("dev").catch((error) => error);
+      expect(received.message).toContain("role_identity_unknown");
+      expect(received.diagnostic.phase).toBe("native.observation.inspectRole");
+      expect(received.nativeOrigin.status).toBe(
+        failSink ? "not_emitted" : "emitted",
+      );
+      if (!failSink) {
+        const records = sink.mock.calls
+          .map(([record]) => record)
+          .filter((record) => record.event === "platform.error");
+        expect(records).toHaveLength(1);
+        expect(records[0].error_id).toBe(received.nativeOrigin.error_id);
+        expect(JSON.stringify(records[0])).toContain("role_identity_unknown");
+        expect(JSON.stringify(records[0])).toContain("project-sandbox.ts");
+      }
+      let caller: unknown;
+      try {
+        receiveNativeFailure(received);
+      } catch (error) {
+        caller = error;
+      }
+      expect(getDiagnosticContext(caller)?.origin_error_id).toBe(
+        failSink ? undefined : received.nativeOrigin.error_id,
+      );
+      expect(await compute.inspectCompute()).toEqual({ status: "available" });
+      expect(await compute.inspectGeneration(Date.now() + 10_000)).toBe(
+        generation,
+      );
+      expect(await compute.inspectDestruction()).toBeNull();
+    }
+  } finally {
+    sink.mockRestore();
+    await compute.destroyCompute({
+      purpose: "cleanup",
+      correlationId: crypto.randomUUID(),
+    });
+  }
+});

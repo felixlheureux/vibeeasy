@@ -130,3 +130,25 @@ Update the beta-defect runbook and debugging/testing/configuration docs only for
 
 Stop at one truthful verdict. Do not start performance work with unresolved required rows or implement a runtime rewrite here. Use TEMPLATE.md's complete report including Research, Tests, Failure/recovery evidence, Provider/cloud/AX evidence, Docs impact, Deviations, Follow-ups and Debug residues. Attach the closed inventory/retrieval ledger. Named-host deferral is not evidence of actual ChatGPT/Claude rendering.
 
+
+## 453 handoff for 470-A — 2026-10-14
+
+[453](453-workspace-preview-observation-diagnostics.md) owns passive source,
+generation, development-role and log inspection diagnostics. Local real native
+RPC proof uses the unchanged cached image and corrupts only an owned fixture's
+role record: `role_identity_unknown` survives with
+`native.observation.inspectRole`, one protected `platform.error` origin record,
+original source frame and caller `origin_error_id`. Origin sink failure preserves
+the cause and leaves terminal fallback available; genuine cold/absent observations
+stay quiet without compute admission. Real PostgreSQL REST/modern+legacy MCP proof
+retains useful sanitized cause and phase in canonical errors, excluding secret
+canaries; incompatible marker/generation evidence cannot become cold success.
+
+Hosted **pending, not passed**: on the final 450–469 candidate, retrieve the matching
+ProjectSandbox origin and Platform caller record from an actual authorized passive
+observation failure. Start from returned REST/MCP error/request/operation reference,
+follow `origin_error_id`, and verify useful cause, native phase, originating source
+frame, release/image identity and unchanged source/lease state. Local console
+acceptance is not hosted ingestion. Use an owned synthetic fixture and existing
+operator procedures; no customer replay, preview recreation, artificial OOM/CPU
+outage or relaxation of recovery fences. 513 remains suspended independently.
