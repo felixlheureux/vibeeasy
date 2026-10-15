@@ -2,17 +2,17 @@
 
 This is the authoritative execution order. Take **one executable task at a time**, following numbered sections and rows from top to bottom; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup. Historical next-task pointers do not override this index.
 
-**Next: resume [470](470-remaining-error-visibility-acceptance.md).** [527](527-retirement-reconciliation-cause-preservation.md) and [528](528-auth-session-origin-diagnostics.md) passed their local correction gates; 470 owns fresh final-candidate and hosted acceptance.
+**Next: resume [470](470-remaining-error-visibility-acceptance.md)** to finish the coverage audit and matched hosted acceptance. Its directed retirement correction and fresh local gate passed.
 
-**Current admission — 2026-10-15:** The human lifted the prior stop before 470's development deployment/cloud verification. Its local audit reproduced two defects, now corrected locally by 527/528; 470 resumes its required final-candidate and hosted acceptance. This does not resume suspended 513 or waive 434's named-host proof.
+**Current admission — 2026-10-15:** Development deployment/cloud verification for 470 remains authorized; no deployment was performed during its latest local correction. 513 remains human-suspended, and 434's separate named-host proof is unchanged.
 
-## 1. Diagnostic corrections and acceptance
+## 1. Diagnostic acceptance
 
-[449](449-remaining-error-visibility-plan.md) owns the coverage inventory and completed local 450–469 handoffs; [441](441-actionable-error-diagnostics-plan.md) and [448](448-error-diagnostics-hosted-acceptance.md) retain earlier evidence and scoped deferrals. 470 owns fresh matched hosted proof. The corrections below close distinct uncovered boundaries, without reopening completed receiver, scheduling or OAuth work.
+[449](449-remaining-error-visibility-plan.md) owns the coverage inventory and completed local corrections, including 527/528 and the directed fix within 470. [441](441-actionable-error-diagnostics-plan.md) and [448](448-error-diagnostics-hosted-acceptance.md) retain earlier evidence and scoped deferrals. 470 owns the remaining integrated verdict; backend foundations wait for it.
 
 | Task | Outcome |
 | --- | --- |
-| [470](470-remaining-error-visibility-acceptance.md) | Accept the corrected final candidate locally and at hosted boundaries |
+| [470](470-remaining-error-visibility-acceptance.md) | Finish operation coverage and hosted evidence for the locally validated candidate |
 
 ## 2. Backend foundations — after 470
 

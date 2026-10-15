@@ -1,8 +1,8 @@
 # Task 449 — Close Remaining Error-Visibility Gaps
 
-**Queue/scope update — 2026-10-15:** 450–469 are complete locally; matching hosted evidence remains with 470. Its admitted local audit corrections [527](527-retirement-reconciliation-cause-preservation.md) and [528](528-auth-session-origin-diagnostics.md) now passed local gates; 470 resumes final-candidate and hosted acceptance. The prior 470 cloud stop was explicitly lifted; 513 remains suspended. Follow the [current queue](README.md), preserve completed evidence and do not recreate removed preview paths.
+**Queue/scope update — 2026-10-15:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md) are complete locally. The human-directed retirement origin-correlation fix within 470 also passed its focused checks and fresh full local gate. 470 still owns the complete coverage audit and matched hosted acceptance. Development deployment/cloud verification remains authorized; 513 remains suspended. Follow the [current queue](README.md), preserve completed evidence and do not recreate removed preview paths.
 
-**Status:** In progress — corrections 527/528 accepted locally; 470 final-candidate and hosted proof pending (2026-10-15). **Priority:** P0 debugging reliability. **Parent plan; not executable.**
+**Status:** In progress — local corrections and 470's fresh local gate passed; complete coverage audit and hosted proof pending (2026-10-15). **Priority:** P0 debugging reliability. **Parent plan; not executable.**
 **Execution:** Local Tasks 450–469, corrections 527/528, then [470 fresh acceptance](470-remaining-error-visibility-acceptance.md). The human requested insertion before 448 while it was active; 448 closed concurrently, so its completed record is preserved and 470 validates this expanded scope before performance work. [441](441-actionable-error-diagnostics-plan.md) and 442–448 retain their evidence. No admitted operation or owned cleanup is interrupted.
 
 ## Decision and scope
@@ -76,7 +76,10 @@ caller retirement failure masked by failed receipt inspection;
 [528](528-auth-session-origin-diagnostics.md) owns Better Auth session database
 origin loss through both direct and HTTP entries. The latter was reproduced with
 real PostgreSQL and the actual SDK-envelope owner, with zero private events.
-527/528 passed their local correction gates; 470 resumes its full fresh/hosted proof. Prior
+527/528 passed their local correction gates. The resumed audit's separate native
+retirement origin-correlation loss was fixed directly within 470 by human direction;
+its focused regressions and fresh full local gate passed. The complete inventory
+and matched hosted proof remain pending in 470. Prior
 child and 448 acceptance evidence is unchanged. The human lifted the stop before
 470, while 513 remains suspended. See [470's execution record](470-remaining-error-visibility-acceptance.md#execution-record--2026-10-15-failed-local-closure-gate).
 

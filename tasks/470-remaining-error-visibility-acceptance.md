@@ -345,3 +345,10 @@ real-RPC correction3/3 passed again (seven unrelated cases excluded from this
 last focused selection; all ten passed in the complete affected run and root
 gate). Final docs check and `git diff --check` passed. Worktree audit contains
 exactly six intentional task-owned files and no scratch task/probe/log.
+
+Git delivery: correction `94ff215f076cda585c55a970535fe157335b81ca` is committed
+locally. Automatic approval review rejected its direct push to `origin/main`,
+including the retry citing the supplied repository contract; explicit approval
+for that exact publication was requested and remains unanswered. No push or
+deployment is claimed. Queue cleanup retains470 as the next acceptance task;
+local validation does not advance the queue to515.
