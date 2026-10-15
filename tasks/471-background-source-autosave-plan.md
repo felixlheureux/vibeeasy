@@ -3,20 +3,12 @@
 **Preview scope update — 2026-10-14:** [505](505-hosted-preview-removal-plan.md)'s 506–512 implementation is published; 513 retired development preview resources but its retained-product acceptance remains suspended. All children here consume the preview-free baseline without claiming that suspended acceptance passed. Retain optional local app/browser writers; no hosted preview or compatibility layer is preserved. Historical audit observations below identify inspected code, not instructions to recreate deleted paths.
 
 **Status:** Planned, 2026-10-14. **Priority:** P0 source durability. **Parent plan; not executable.**
-**Queue:** After [470](470-remaining-error-visibility-acceptance.md), [514](514-backend-simplification-plan.md) supplies 515/516 archival removal, 526 native proof and 519–522 database ownership; [493](493-agent-workspace-reliability-plan.md) then supplies runtime foundation 494–500. Then execute 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 529 → 492 → 489 → [490](490-source-autosave-hosted-acceptance.md) → [504](504-workspace-reliability-hosted-acceptance.md), then 517/518/523/524/525 before 324–337. The queue in [README.md](README.md) is authoritative. Do not reopen 448 or resize 450–470; retain their diagnostic evidence and integrate their eventual implementations.
+**Queue:** [README.md](README.md) alone owns current execution order, admission and holds. The child map below records scope and technical dependencies, not a second queue.
 
 
 ## Assignment and completion contract
 
-Parent plan / audit index; not an executable implementation task.
-
-Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
-
-Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
-
-**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
-
-Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
+This parent is a design/acceptance index, not an executable task. Children follow [task-authoring](../docs/task-authoring.md) and [TEMPLATE.md](TEMPLATE.md), including no-open-question completion and verified commit/push delivery. Preserve each child's detailed failures, assigned proof and human deferrals. Parent closure requires its named child outcomes and integrated acceptance; a planning edit does not certify implementation.
 
 ## Human decision and limits
 
@@ -172,9 +164,9 @@ These are normative facts/source evidence, design choices, or explicitly stated 
 
 ## Implementation handoff and acceptance ledger
 
-Use [TEMPLATE.md](TEMPLATE.md) and [task authoring](../docs/task-authoring.md). Execution order is the combined 493/471 sequence at the top of this plan; 501/502/503 are required interleaved prerequisites, not optional follow-ups. Each child has one mergeable outcome, at most three milestones and named failure/proof owners. Re-run sizing when current code differs. Do not fabricate test command selectors; use the existing package runner plus a real file path. Debug with focused checks, then one fresh required full deterministic gate on the final child candidate. Hosted proof is collected in 490 after the complete cutover; an unrun external gate is not a pass. CI currently uses workflow_dispatch; verify current triggers rather than claiming automatic CI.
+Use [TEMPLATE.md](TEMPLATE.md) and [task authoring](../docs/task-authoring.md). Execution order is owned by [the queue](README.md); 501/502/503 are required interleaved prerequisites, not optional follow-ups. Each child has one mergeable outcome, at most three milestones and named failure/proof owners. Re-run sizing when current code differs. Do not fabricate test command selectors; use the existing package runner plus a real file path. Debug with focused checks, then one fresh required full deterministic gate on the final child candidate. Hosted proof is collected in 490 after the complete cutover; an unrun external gate is not a pass. CI currently uses workflow_dispatch; verify current triggers rather than claiming automatic CI.
 
 Each child records `case → entry/function → test command → actual state/cause/correlation → candidate → passed/failed/blocked`, with exact retained/deleted old assertions. 490 closes capture, blob integrity, SQL ambiguity, stale writer, background scheduling, normal edit, command partial/unknown, long command, recovery, optional DB, checkpoint, build, download, UI, lifecycle, GC and authorization rows. Errors preserve 450–470's original cause/phase/sink/correlation behavior, including secondary cleanup errors. No new generic error wrapper, telemetry platform or per-file source logging.
 
-After source acceptance 490, complete runtime-continuation acceptance 504, then complete 517/518/523/524 and final backend acceptance 525 before 324 measures the new baseline. Further independent features remain separately queued. Delete obsolete feature docs/task-history copies at implementation; do not falsify test results or claim the new architecture shipped before it did.
+[The queue](README.md) controls subsequent runtime/shared-backend acceptance and performance work. Delete obsolete feature docs/task-history copies at implementation; do not falsify test results or claim the new architecture shipped before it did.
 

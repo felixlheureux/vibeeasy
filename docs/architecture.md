@@ -1,5 +1,7 @@
 # VibeEasy architecture
 
+VibeEasy provides an agent-first remote development environment, source durability, deployment and application runtime. Users bring their own agent/model/provider; VibeEasy does not provide or pay for model inference. Humans retain ownership of Projects, approvals, billing, domains, integrations and oversight.
+
 ## Planned backend simplification
 
 515/516 have removed Project archival locally while preserving existing Projects and data; proper deletion is deferred. Migration 0031 makes formerly archived rows ordinary discoverable Projects without runtime/provider work or release replay. The coherent rollout remains owned by 489. The coordinated runtime/source and database/deployment redesign has one owner per state domain and preserves exact release effects. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
@@ -44,6 +46,23 @@ Project = VibeEasy-owned resource
 application/app = executable/generated software produced or run by a Project
 Project development source root = /workspace/project
 ```
+
+## Supported stack
+
+Use these choices unless the owning task has explicit authority to change them. Exact versions live in package manifests, lockfiles and image/toolchain configuration.
+
+| Concern | Choice |
+| --- | --- |
+| Language and tooling | TypeScript, Node.js 24 LTS, pnpm through Corepack, Biome |
+| HTTP and machine interface | Hono and the official MCP TypeScript SDK |
+| Identity and delegated authorization | Better Auth human sessions; Cloudflare OAuth helpers in Auth |
+| Validation | Zod at runtime validation boundaries |
+| Control-plane database | Neon PostgreSQL through Hyperdrive; Drizzle ORM/Kit |
+| Development compute | Cloudflare Sandbox behind the IDE runtime boundary |
+| Current source durability | DirectoryBackup/R2 and PostgreSQL checkpoint metadata; replacement is owned by the approved redesign |
+| Production runtime | Workers for Platforms, with the independent Dispatch serving path |
+| Infrastructure and deployment | OpenTofu for long-lived resources; Wrangler/CI for Worker code |
+| Verification | Vitest, PostgreSQL Testcontainers, Cloudflare runtime and explicit provider/cloud/host acceptance |
 
 ## Runtime boundaries
 
@@ -99,6 +118,8 @@ stay inspect-first unknown on lost response/cleanup and never automatically repl
 session read/decode failures stay unavailable, rather than anonymous.
 
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
+
+Platform accesses the Sandbox SDK through the headless-IDE runtime boundary. There is no separate Sandbox Bridge HTTP service; do not recreate that retired deployment layer.
 
 
 ## Production migrations
@@ -670,7 +691,7 @@ ProjectCoordinator retains source/semantic admission and generation ownership;
 retired browser storage is not cleared automatically. Applied migration history is
 preserved, with a separate quota namespace deletion after the
 [ownership-safe development drain](local-development.md#browser-run-retirement-and-development-drain).
-Task 506 removes dashboard preview viewing. Backend signed preview routing and template bridge removal remain sequenced under 508–512.
+Hosted dashboard preview, signed preview routing and template bridges are removed. The retained-product acceptance and human holds are recorded in [the queue](../tasks/README.md) and the owning task records.
 
 TypeScript semantic tooling operates against the current Project workspace generation rooted at `/workspace/project`. Public locations are workspace-relative and bounded; provider/LSP absolute paths and internals remain private.
 

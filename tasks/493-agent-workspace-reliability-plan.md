@@ -1,7 +1,7 @@
 # Task 493 — Reliable agent workspace execution and recovery
 
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan; not executable.**
-**Queue:** Preserve the current 451–470 diagnostic work. After 470, run 515/516, 526 and 519–522 under [514](514-backend-simplification-plan.md), then 494–500 before 472. Interleave 501 after 481, 502 after 485, and 503 after 491, followed by 529 before 492. Run 504 after 490; 517/518/523/524 and final 525 follow before 324. [README.md](README.md) owns the complete order.
+**Queue:** [README.md](README.md) alone owns current execution order, admission and holds. The child map below records scope and technical dependencies, not a second queue.
 
 
 ## Backend redesign integration
@@ -33,15 +33,7 @@ Consumed amendments: 494 owns privilege separation, protected receipts and names
 
 ## Assignment and completion contract
 
-Parent plan / audit index; not an executable implementation task.
-
-Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
-
-Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
-
-**No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups. Parent closure requires all owned child outcomes and integrated gates, with exact limitations preserved. A planning-only update commits/pushes its own descriptive change; it never checks implementation criteria as passed.
-
-Maintain a concise continuation record: completed children/criteria, exact blocker/question and resolution owner, evidence/candidate, owned resources, remaining work and safe next action. Preserve failed/unrun results and all previously scoped human deferrals.
+This parent is a design/acceptance index, not an executable task. Children follow [task-authoring](../docs/task-authoring.md) and [TEMPLATE.md](TEMPLATE.md), including no-open-question completion and verified commit/push delivery. Preserve each child's detailed failures, assigned proof and human deferrals. Parent closure requires its named child outcomes and integrated acceptance; a planning edit does not certify implementation.
 
 ## Human decision, scope and exclusions
 
@@ -113,7 +105,7 @@ The [configuration request-budget contract](../docs/configuration.md#planned-wor
 
 Asynchronous saving has a visible unsaved window. No zero-loss guarantee is claimed. Before an intentional destructive runtime replacement, preserve accessible newer source or refuse that destruction with a precise reason. Ordinary uncertainty must not prevent inspecting/exporting saved revisions. If compute is already lost, resume from verified saved source and report possible unsaved loss; do not permanently fence the replacement.
 
-## Ordered executable children
+## Executable children and dependencies
 
 | Child | Dominant outcome | Prerequisite / execution slot |
 | --- | --- | --- |

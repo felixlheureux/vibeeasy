@@ -3,7 +3,7 @@
 **Type:** Parent design and acceptance index — not an executable implementation task.
 **Priority:** P0 reliability foundations; P1 shared mechanics.
 **Decision:** Human direction, 2026-10-15 UTC: substantially simplify the backend without reducing reliability; completely remove Project archival/reopen; proper deletion will be a separate future feature. No compatibility layer or alternative archival mode.
-**Evidence baseline:** `1894084b7afe0d99d11530ac0570595b98bcd238`. At plan authoring, 457–469 were complete locally and 470 was stopped before cloud work. The later [470 execution record](470-remaining-error-visibility-acceptance.md#execution-record--2026-10-15-failed-local-closure-gate) records the human lift and failed local audit; [the queue](README.md) now requires 527/528 before 470 resumes. 513 suspension and 434 host deferral remain independent. Code/provider observations below are not implementation/deployment passes.
+**Evidence baseline:** `1894084b7afe0d99d11530ac0570595b98bcd238`. At plan authoring, 457–469 were complete locally and 470 was stopped before cloud work. The [470 execution record](470-remaining-error-visibility-acceptance.md) preserves the failed local audit, corrections and subsequent acceptance. [The queue](README.md) owns current admission; this historical review baseline is not a next-task instruction. 513 suspension and 434 host deferral remain independent. Code/provider observations below are not implementation/deployment passes.
 
 ## Outcome and execution ownership
 
@@ -111,7 +111,7 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 | [524](524-project-resource-ownership-inventory.md) | Resource/reference inventory for later deletion | Read-only, after current architecture settles |
 | [525](525-backend-simplification-acceptance.md) | Integrated final backend acceptance | Before 324 measures test performance |
 
-Existing sequence remains the core implementation: 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 529 → 492 → 489 → 490 → 504. No diagnostic task is reopened or moved past its explicit gate. Later 324–337 → 434 → 339/341–345 keep their proof scopes and follow final 525.
+[The queue](README.md) alone owns the combined execution sequence. The maps here identify scope, dependency and acceptance owners; they do not reopen completed work, advance past a gate or override a human hold.
 
 ## Removal and assessment coverage
 
@@ -121,6 +121,7 @@ Existing sequence remains the core implementation: 494–500 → 472–481 → 5
 | W07, starter validation | 500/502; retain one opinionated runtime and optional native browser tooling |
 | S01–S05, durability/Git/dev DB/export/retention | 472–492/490; delete old authority and snapshot paths at owning cutover |
 | A01, transport parity | Preserve direct shared application-service path; 499/521/525 verify it |
+| A06, optional code intelligence | The [maintenance assessment](../discussions/code-intelligence-maintenance-assessment-2026-10-15.md) recommends retaining the four current tools during this redesign, with no new language/provider framework or feature removal. 497/498 already own independent source/observation behavior; assessment is not usage or performance proof. |
 | A02, metadata duplication | Keep canonical schemas and intentionally independent reviewed manifest; no metaprogramming rewrite without a demonstrated maintenance defect |
 | A03/A04, Auth/BFF | Preserve trust topology; 520/517/518 simplify actual mechanics and 525 verifies boundaries |
 | A05/D03, Project/data ownership | 515/516 remove archival; keep transaction/quota/creation invariants and separate runtime/source/release state |

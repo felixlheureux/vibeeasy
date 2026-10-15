@@ -51,7 +51,7 @@ Delete inapplicable rows. Use the [engineering applicability guide](../docs/task
 
 **Implementation choices delegated to the agent:** {{TASK_ROUTINE_CHOICES_WITHIN_THE_LOCKED_CONTRACT}}
 
-**No open questions:** this task must not leave unresolved questions about required behavior, scope, ownership, failure handling, verification or delivery. Resolve routine choices through current code, applicable docs and focused research without repeatedly asking the user. Record material answers and evidence. An unavailable fact or a new human product/authorization decision makes the task blocked: state the exact question, evidence, recommended resolution and safe next action. Never guess authority, weaken a requirement, or call the task complete with an unanswered question.
+**No open questions at completion.** Apply the [no-open-question contract](../docs/task-authoring.md#no-open-questions): resolve routine choices with evidence; record a real blocker, its owner and next action rather than guessing or weakening requirements.
 
 ## Behavior and acceptance
 
@@ -104,15 +104,9 @@ An unavailable, skipped or failed required check blocks completion. A separate n
 
 ## Completion and delivery
 
-Follow the [completion and Git delivery procedure](../docs/task-authoring.md#completion-and-git-delivery).
+Follow the [completion and Git delivery procedure](../docs/task-authoring.md#completion-and-git-delivery), including evidence/queue updates, concurrent-work preservation and remote verification.
 
-1. Prove every AC and gate owned here on the final candidate. Resolve every open question; verify removal/docs and review the complete diff against scope.
-2. Update this task's evidence and queue status without changing completed records or another agent's scope. Keep named later acceptance obligations explicit.
-3. Refresh the remote target, preserve/reconcile concurrent changes and rerun affected verification after integration changes. Stage only this task's changes.
-4. Commit with this task's filename without .md as the exact subject: {{TASK_ID}}-{{TASK_SLUG}}. Include purpose and verification in the body. Push to the established target without asking again when already authorized; never force-push or bypass branch protection.
-5. Verify the remote contains the completion commit. Report SHA, branch and remote result, then stop at this task. A local commit is not a confirmed push; a push is not deployment or CI proof.
-
-Required behavior, fixes, tests and cleanup cannot remain TODOs, unverified assumptions or open questions. If a real blocker prevents completion, mark blocked (or awaiting_acceptance for a known outstanding gate), preserve a concise continuation record and report what is actually done. Do not label partial verification complete or invent permission to expand scope.
+Commit with this task's filename without `.md` as the exact subject: `{{TASK_ID}}-{{TASK_SLUG}}`. Include purpose and verification in the body, push to the established target when authorized, and verify the remote contains the commit. Report SHA/target/result and stop at this task unless continuation is already authorized. Required behavior, proof, cleanup and questions must be resolved; otherwise retain an honest blocked/awaiting-acceptance continuation record.
 
 ## Completion record
 
