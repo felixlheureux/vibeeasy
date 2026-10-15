@@ -772,3 +772,17 @@ uses waitUntil after disconnect, under the existing shared Worker lifetime limit
 without delaying primary capture or keeping archive bytes alive. A private typed
 cancellation marker retains the existing public source.unavailable shape while
 normal abort/downstream cancellation stays quiet at its owning archive boundary.
+
+
+## Owned public failure explanations
+
+The canonical public mapper selects fixed state explanations for actual typed
+VibeEasyError instances of recovery_required, source_continuity_unknown,
+checkpoint_completion_unknown and workspace.outcome_unknown. Existing canonical
+codes own those facts; there is no parallel reason enum or transport schema.
+Selection never matches an arbitrary Error.message, class name or foreign coded
+record. Other opaque code-only messages retain the existing punctuation filter.
+Native messages remain bounded/redacted under the existing public selection rules.
+REST and content-only modern/legacy MCP reuse this mapper with actual phase and
+capture correlation. Known durable checkpoint and unresolved work remain distinct;
+no explanation changes authorization, retry, next_action or source/lease fences.

@@ -434,11 +434,126 @@ describe("error adapters", () => {
       code: fence.code,
       retry: "inspect_first",
       next_action: fence.definition.next_action,
-      explanation: { causes: [{ message: disconnect.message }] },
+      explanation: {
+        causes: [
+          {
+            message: expect.stringContaining(
+              "continuation of your latest work",
+            ),
+          },
+          { message: expect.stringContaining("Ownership or completion") },
+          { message: disconnect.message },
+        ],
+      },
     });
     expect(JSON.stringify(body)).not.toMatch(
       /force.save|reset|job_id|completion_time/,
     );
+  });
+
+  it.each([
+    [
+      "workspace.recovery_required",
+      "source_preserving_recovery_blocked",
+      "source-preserving recovery barrier",
+    ],
+    [
+      "workspace.checkpoint_completion_unknown",
+      "project_lease_completion_unconfirmed",
+      "checkpoint is durable",
+    ],
+    [
+      "workspace.source_continuity_unknown",
+      "source_continuity_unverified",
+      "continuation of your latest work",
+    ],
+    [
+      "workspace.outcome_unknown",
+      "project_operation_ownership_lost",
+      "Ownership or completion",
+    ],
+  ] as const)(
+    "explains typed %s state in REST/MCP without trusting its code-only cause",
+    async (code, reason, expected) => {
+      const original = new Error(reason);
+      const error = new VibeEasyError(code, {
+        cause: original,
+        diagnostic: { phase: "lease_completion" },
+      });
+      const rest = ProblemDetailsSchema.parse(
+        await restError(
+          error,
+          "err_owned",
+          "operation-owned",
+          "req_owned",
+        ).json(),
+      );
+      const mcp = PublicErrorSchema.parse(
+        JSON.parse(
+          mcpToolError(error, "err_owned", "operation-owned", "req_owned")
+            .content[0]?.text ?? "null",
+        ),
+      );
+      expect(mcp.explanation?.causes[0]?.message).toContain(expected);
+      expect(rest.explanation).toEqual(mcp.explanation);
+      expect(mcp).toMatchObject({
+        code,
+        retry: "inspect_first",
+        next_action: "inspect_workspace_before_retry",
+        explanation: { phase: "lease_completion" },
+      });
+      expect(JSON.stringify(mcp)).not.toContain(reason);
+      expect(error.cause).toBe(original);
+      expect(original.message).toBe(reason);
+    },
+  );
+
+  it("does not select owned state from a spoofed provider message, code or class name", () => {
+    for (const provider of [
+      new Error("source_preserving_recovery_blocked"),
+      Object.assign(new Error("source_preserving_recovery_blocked"), {
+        code: "workspace.recovery_required",
+        name: "VibeEasyError",
+      }),
+      {
+        message: "source_preserving_recovery_blocked",
+        code: "workspace.recovery_required",
+        name: "VibeEasyError",
+      },
+    ]) {
+      const error = new VibeEasyError("workspace.unavailable", {
+        cause: provider,
+      });
+      const result = publicError(error);
+      expect(result.code).toBe("workspace.unavailable");
+      expect(result.retry).toBe(error.definition.retry);
+      expect(JSON.stringify(result.explanation)).not.toMatch(
+        /source_preserving_recovery_blocked|source-preserving recovery barrier/,
+      );
+      expect(
+        JSON.stringify(publicError(provider).explanation ?? null),
+      ).not.toContain("source-preserving recovery barrier");
+    }
+  });
+
+  it("keeps typed explanation and useful bounded same-type cause while omitting secret and oversized evidence", () => {
+    const error = new VibeEasyError("workspace.recovery_required", {
+      cause: new Error("source_preserving_recovery_blocked", {
+        cause: new Error(
+          `Native barrier connection refused token=CANARY ${"界".repeat(PUBLIC_ERROR_EXPLANATION_LIMITS.totalBytes * 2)}`,
+        ),
+      }),
+      diagnostic: { phase: "source.recovery" },
+    });
+    const result = PublicErrorSchema.parse(publicError(error));
+    expect(result.explanation?.causes[0]?.message).toContain(
+      "source-preserving recovery barrier",
+    );
+    expect(result.explanation?.causes[1]?.message).toContain(
+      "Native barrier connection refused",
+    );
+    expect(result.explanation?.incomplete).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("CANARY");
   });
 
   it("keeps denials opaque and drops SQL, dumps, getters and internal absolute locations", () => {

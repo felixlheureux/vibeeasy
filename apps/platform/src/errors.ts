@@ -666,6 +666,19 @@ export function normalizeError(error: unknown): VibeEasyError {
   return new VibeEasyError("internal.unexpected", { cause: error });
 }
 
+// These existing typed codes own the state facts. An arbitrary provider message
+// or foreign coded record cannot opt into this selection by matching its words.
+const OWNED_PUBLIC_EXPLANATIONS: Partial<Record<ErrorCode, string>> = {
+  "workspace.recovery_required":
+    "A source-preserving recovery barrier has not been proven. Working files remain fenced; ask the operator to inspect recovery evidence before resuming.",
+  "workspace.source_continuity_unknown":
+    "The working files could not be verified as a continuation of your latest work. Saved checkpoints remain unchanged; inspect recovery evidence before another save or release.",
+  "workspace.checkpoint_completion_unknown":
+    "The checkpoint is durable, but working source coverage or Project coordination completion is unconfirmed. Inspect workspace and release state; do not repeat the save blindly.",
+  "workspace.outcome_unknown":
+    "Ownership or completion of the Project operation could not be confirmed. Work may still be running; inspect workspace state before another mutation.",
+};
+
 /** Public text is a selected explanation, never the private graph or stack. */
 function publicExplanation(
   error: VibeEasyError,
@@ -804,7 +817,14 @@ function publicExplanation(
       typeof code === "string" && Object.hasOwn(errors, code)
         ? errors[code as ErrorCode].detail
         : undefined;
-    if (!database && message !== catalog) add(value, message);
+    const owned =
+      value instanceof VibeEasyError &&
+      typeof code === "string" &&
+      Object.hasOwn(OWNED_PUBLIC_EXPLANATIONS, code)
+        ? OWNED_PUBLIC_EXPLANATIONS[code as ErrorCode]
+        : undefined;
+    if (owned) add(value, owned);
+    else if (!database && message !== catalog) add(value, message);
     if (database) {
       incomplete = true;
       return;

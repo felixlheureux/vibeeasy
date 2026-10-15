@@ -155,6 +155,13 @@ Only `production.inspect` supplies the confirmed Live URL for human review.
 
 Cold `workspace.ensure` may return `workspace.unavailable` when compute has not admitted work after bounded backoff or when the generated application's dev server definitely exits or fails readiness while its process state is observable. An interrupted or disconnected preparation, including dev-server readiness with unknown process state, returns `workspace.outcome_unknown`; inspect workspace state before another ensure request. Startup output remains private; only a recognized sanitized failure summary may appear in the error explanation.
 
+Typed workspace recovery/continuity and checkpoint/operation-completion errors
+include fixed safe explanations of their owned state, even when an internal cause
+is a code-only marker. These explain source fences, durable save and unconfirmed
+completion without changing retry/next_action. Provider wording or a foreign code
+record cannot select that fixed explanation. Opaque identifiers, source/provider
+keys and raw private reasons remain omitted; inspect-first stays authoritative.
+
 REST problem details and MCP `isError` text share the canonical optional
 `explanation` (phase, ordered sanitized cause messages and supported original
 code/status/exit evidence, plus `incomplete`). Use it alongside stable

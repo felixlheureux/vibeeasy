@@ -1,6 +1,6 @@
 # Task 463 — Explain Owned Failure Reasons in REST and MCP
 
-**Status:** Planned. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 462; consumes the preserved upstream causes. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Complete locally (2026-10-14); matching hosted tool/private-event evidence remains with 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 462; consumes the preserved upstream causes. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -89,12 +89,12 @@ Reuse actual SDK/protocol fixtures from Task 445. If shared schema changes, incl
 
 ## Acceptance criteria
 
-- [ ] Confirmed useful owned code-only reasons are no longer erased by generic punctuation filtering.
-- [ ] Only authorized typed reasons enter public explanations; provider-controlled wording cannot change semantics.
-- [ ] Real REST and supported MCP text/structured paths agree on code/retry/action/phase/reference.
-- [ ] Unknown outcome and source fences remain truthful with no blind retry advice.
-- [ ] Useful content and secret exclusion are both positively proved at actual transport output.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] Confirmed useful owned code-only reasons are no longer erased by generic punctuation filtering.
+- [x] Only authorized typed reasons enter public explanations; provider-controlled wording cannot change semantics.
+- [x] Real REST and supported MCP text/structured paths agree on code/retry/action/phase/reference.
+- [x] Unknown outcome and source fences remain truthful with no blind retry advice.
+- [x] Useful content and secret exclusion are both positively proved at actual transport output.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -102,3 +102,93 @@ Stop when this outcome and its cases are proven. Do not absorb independent defec
 
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
 
+
+## Pre-implementation record — 2026-10-14
+
+Authoritative path: errors.ts publicExplanation → unchanged public schemas → actual
+REST/modern/legacy MCP error content. Reuse canonical VibeEasyError codes as the
+existing typed semantic owner for selected source fences/completion uncertainty;
+select fixed human text from that owner, never infer ownership from an Error
+message or provider-shaped code field. Keep the opaque punctuation filter for
+untrusted/free-message reasons. No second reason taxonomy, schema or transport map.
+
+Inventory: public typed source recovery/continuity, saved-checkpoint completion
+uncertainty and Project operation ownership/outcome uncertainty carry actionable
+state facts. 451–462 provider/native/maintenance/SQL/receipt/stream keys stay private
+unless their existing typed public error already owns such facts. Existing startup
+selected failure text remains bounded/redacted by its current owner. No new public
+provider/path/archive data. Phase stays the actual known context, not guessed root
+cause; stable retry/next_action/catalog semantics remain unchanged.
+
+Research: installed MCP packages 2.0.0; current official
+[2026-07-28 tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+and [TypeScript SDK releases](https://github.com/modelcontextprotocol/typescript-sdk/releases),
+plus current SDK/Task445 real wire fixtures. Tool execution errors use isError and
+useful content, separate from JSON-RPC framing failures. Modern and 2025-11-25
+legacy content-only decoding remain supported; a host-added INVALID_ARGUMENT
+wrapper is outside server control. No host-specific or protocol behavior change.
+
+Proof: owned typed error plus code-only reason, same-type nested/large/secret
+causes, fake provider message/code, denial, actual authorized REST and official SDK
+modern/legacy content with matching protected event. Extend current owners; preserve
+Task445 failure and source-correlation assertions. Serial costly suites, focused
+first then fresh full gate, owned log cleanup and focused final regression.
+
+## Completion evidence — local candidate
+
+Implemented one explicit mapping selected by existing actual typed VibeEasyError
+state codes: recovery_required, source_continuity_unknown,
+checkpoint_completion_unknown and workspace.outcome_unknown. The canonical code
+is the existing trusted semantic owner; no raw message is promoted into a reason,
+and no second enum/schema/provider heuristic is introduced. A provider Error or
+plain coded/class-name lookalike cannot opt in. The opaque punctuation filter stays
+for free-message values. Phase remains actual context, not an invented diagnosis.
+Existing bounds/redaction/incomplete markers and code/retry/next_action are intact.
+No producer, authorization, mutation, transport protocol or provider behavior changed.
+
+| Case | Actual owner / proof | Product/recovery result |
+| --- | --- | --- |
+| 463-A | typed code-only source recovery/continuity and checkpoint/operation completion cases in errors owner, actual official SDK tool text and real authorized REST/MCP integration | useful safe reason plus existing inspect action; original internal marker remains in matching protected event |
+| 463-B | actual provider Error, fake VibeEasyError name and foreign coded object with source-preserving marker | no fixed owned explanation selected, no retry/code change by wording |
+| 463-C | same-type nested Error, large multibyte/credential cause and existing truncation/getter/SQL/privacy cases | useful typed and native explanation survives; bounded incomplete output, secret absent |
+| 463-D | real PG REST plus SDK 2026-07-28 modern and 2025-11-25 legacy discovery/call/text-only decoding | phase, code/action and request/operation/error reference match actual capture; no hidden structured-only fix |
+| 463-E | existing actual wrong-Workspace REST and both MCP calls | no runtime call or explanation before authorization; existing safe denial unchanged |
+| 463-F | actual server wire result remains result.isError with content, no JSON-RPC error or INVALID_ARGUMENT | no claim to control host-added rendering; 448-F human deferral preserved in 470 |
+
+Focused owners: vitest.config.ts src/errors.test.ts src/mcp/model-text.test.ts
+src/mcp/tools.test.ts — 66/66 passed (26/4/36). Real PG
+vitest.integration.config.ts tests/integration/mcp-contract-regression.integration.test.ts
+— 25/25 passed, including both actual protocol generations and capture-linked wire
+cases. Initial new spoof test encountered intentionally absent explanation for an
+unknown provider; corrected its test-only stringify to handle absence explicitly.
+TypeScript required descriptor-read code narrowing for generic instanceof; added
+string/own-key checks before the fixed map lookup. No semantic or security
+assertion was weakened, no expensive repeated full gate or timeout change.
+
+Synthetic before/after: source_preserving_recovery_blocked previously contributed
+no public reason; the actual authorized tool text now includes `A source-preserving
+recovery barrier has not been proven` with unchanged inspect-first guidance and
+matching private marker/error reference. A provider pretending to that key gets
+no fixed state explanation. No raw key, source path, provider identity or stack is
+added to public output. Original error/cause objects remain unchanged.
+
+Docs: agent-interface, code-architecture and runbook describe typed ownership,
+omitted evidence and lookup. No contract schema changed. Hosted actual tool/private
+event retrieval remains 470; named host wrapper observation stays explicitly
+human-deferred. No actual cloud resource/deployment, debug probe or bypass used.
+
+Platform tsc, architecture (312 source files), full repository lint, docs
+(15 active/466 task docs) and whitespace checks pass. Fresh full-gate question:
+do all runtime/other consumers still accept the unchanged canonical shape with
+additional selected text? Focused owner proof cannot substitute for required
+repository acceptance. Run corepack pnpm check once serially against local
+Docker/workerd with existing settings; record/remove the exact owned
+/tmp/vibeeasy-task463-check.log and rerun focused clean-candidate regression.
+No hosted target, deployment or provider mutation.
+
+Fresh final corepack pnpm check: 32/32 successful, 0 cached, 3m49.877s.
+All lanes passed. Removed the exact owned full-gate log after recording results;
+all isolated PostgreSQL/workerd fixtures settled. No owned cloud state, debug
+probe, bypass or unresolved residue remains. Post-cleanup focused mapper/model
+text regression and docs checks pass before commit. CI is manual-only; no
+deployment or named-host wrapper proof was performed.

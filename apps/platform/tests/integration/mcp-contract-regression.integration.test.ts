@@ -359,6 +359,14 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             cause: new Error("Working source generation cannot be verified"),
             diagnostic: { phase: "source.continuity" },
           }),
+          new VibeEasyError("workspace.recovery_required", {
+            cause: new Error("source_preserving_recovery_blocked"),
+            diagnostic: { phase: "lease_admission" },
+          }),
+          new VibeEasyError("workspace.checkpoint_completion_unknown", {
+            cause: new Error("project_lease_completion_unconfirmed"),
+            diagnostic: { phase: "lease_completion" },
+          }),
         ];
         for (const failure of failures) {
           read.mockRejectedValue(failure);
@@ -391,6 +399,19 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
             .join("\n");
           const mcp = PublicErrorSchema.parse(JSON.parse(text)); // Content-only consumer.
           expect(mcp.explanation).toEqual(rest.explanation);
+          if (
+            failure.code === "workspace.recovery_required" ||
+            failure.code === "workspace.checkpoint_completion_unknown"
+          ) {
+            expect(text).toContain(
+              failure.code === "workspace.recovery_required"
+                ? "source-preserving recovery barrier"
+                : "checkpoint is durable",
+            );
+            expect(text).not.toMatch(
+              /source_preserving_recovery_blocked|project_lease_completion_unconfirmed/,
+            );
+          }
           expect(mcp).toMatchObject({
             code: failure.code,
             retry: failure.definition.retry,
@@ -407,6 +428,21 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
           expect(wire?.body).not.toHaveProperty("error");
           expect(mcp.request_id).toBe(wire?.requestId);
           expect(mcp.operation_id).toBe(wire?.operationId);
+          if (
+            failure.code === "workspace.recovery_required" ||
+            failure.code === "workspace.checkpoint_completion_unknown"
+          ) {
+            for (const body of [rest, mcp]) {
+              const record = captured.find(
+                (record) => record.error_id === body.error_id,
+              );
+              expect(JSON.stringify(record?.["exception.evidence"])).toContain(
+                failure.code === "workspace.recovery_required"
+                  ? "source_preserving_recovery_blocked"
+                  : "project_lease_completion_unconfirmed",
+              );
+            }
+          }
           for (const body of [rest, mcp])
             expect(captured).toEqual(
               expect.arrayContaining([

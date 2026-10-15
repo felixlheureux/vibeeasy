@@ -659,6 +659,11 @@ describe("MCP domain adapters", () => {
             retry: "inspect_first",
             detail: error.definition.detail,
           });
+          expect(text).toContain(
+            code === "workspace.checkpoint_completion_unknown"
+              ? "checkpoint is durable"
+              : "continuation of your latest work",
+          );
           expect(text).not.toContain("private-source-generation-token");
           expect(failed.structuredContent).toBeUndefined();
         }

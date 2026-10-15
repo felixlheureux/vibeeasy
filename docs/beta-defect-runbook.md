@@ -361,3 +361,16 @@ keys, backup identity/root and credential values; source stacks remain protected
 No failure authorizes restarting the stream, waking compute or changing saved
 source. Worker waitUntil is bounded delivery/cleanup lifetime, not searchable
 Sentry proof; 470 owns fresh retrieval across the BFF/browser boundaries.
+
+
+## Owned public explanations
+
+Source recovery/continuity and checkpoint/operation-completion errors can show a
+fixed safe explanation selected by their actual typed VibeEasy error. Code-only
+private markers remain available in the matching protected event. A provider
+message, code or class-name lookalike cannot select that fixed explanation; an
+omitted free-message reason is still intentionally incomplete evidence. Use the
+actual phase/request/operation/error references to inspect the original graph.
+The same text is present in REST and both MCP protocol content paths. It does not
+change inspect-first or authorize another edit, save, reset or release. Supported
+host wrappers remain outside server control; 470 retains the explicit host deferral.
