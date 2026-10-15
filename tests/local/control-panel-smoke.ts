@@ -12,7 +12,11 @@ import {
   newUuidV7,
   WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
-import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
+import {
+  createConnectedDatabase,
+  resolveUserWorkspace,
+  schema,
+} from "@vibeeasy/db";
 import { eq, inArray } from "drizzle-orm";
 import { promptRecipes } from "../../apps/control-panel/src/features/getting-started/guides.js";
 import { reviewDashboardAppearance } from "../cloud/dashboard-appearance.ts";
@@ -40,7 +44,10 @@ const postgres = new PostgresFixture({
   databaseUrl,
   destructiveTestsAllowed: true,
 });
-const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl } });
+const dbHandle = await createConnectedDatabase({
+  HYPERDRIVE: { connectionString: databaseUrl },
+});
+const db = dbHandle.db;
 const ownedProjectIds: string[] = [];
 const browser = await chromium.launch({ headless: true });
 
@@ -1903,7 +1910,7 @@ try {
         .delete(schema.workspaces)
         .where(eq(schema.workspaces.id, ownedWorkspace.id));
   }
-  await db.$client.end();
+  await dbHandle.close();
   try {
     try {
       await postgres.cleanup({ userEmail: secondEmail });

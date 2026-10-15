@@ -1,5 +1,5 @@
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, type Database, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, type Database, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import {
   afterEach,
@@ -22,7 +22,8 @@ import {
 import { ProjectsService } from "../../src/projects/service.js";
 
 const databaseUrl = inject("databaseUrl");
-const admin = createDb(databaseUrl);
+const adminHandle = await createConnectedDatabase(databaseUrl);
+const admin = adminHandle.db;
 const releaseAdmissions: (() => void)[] = [];
 const ownedOperations: Promise<unknown>[] = [];
 function track<T>(pending: Promise<T>): Promise<T> {
@@ -68,7 +69,7 @@ afterEach(async () => {
 
 import { afterAll } from "vitest";
 
-afterAll(() => admin.$client.end());
+afterAll(() => adminHandle.close());
 
 /** Controlled admission barrier, actual application authorization and real clients. */
 function fixture(

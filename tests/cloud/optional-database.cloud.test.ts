@@ -34,6 +34,7 @@ describe("hosted optional database lifecycle", () => {
   it("recovers source-only, enables without provisioning, restores local D1, reuses Live D1 and retains it after DB removal", async () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const fixture = new OptionalDatabaseFixture(release);
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,

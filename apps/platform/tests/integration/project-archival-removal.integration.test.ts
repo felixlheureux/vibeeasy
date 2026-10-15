@@ -15,7 +15,12 @@ import {
   ProjectsListRestResponseSchema,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Hono } from "hono";
@@ -32,7 +37,8 @@ it("migrates ordinary and formerly archived Projects without changing owned data
   );
   const prior = await mkdtemp(join(tmpdir(), "vibeeasy-516-migrations-"));
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
-  let db: ReturnType<typeof createDb> | undefined;
+  let db: Database | undefined;
+  let dbHandle: ConnectedDatabaseHandle | undefined;
   try {
     const journal = JSON.parse(
       await readFile(join(folder, "meta/_journal.json"), "utf8"),
@@ -48,7 +54,8 @@ it("migrates ordinary and formerly archived Projects without changing owned data
       ),
     );
     fixture = await createIsolatedDatabase(inject("databaseUrl"), prior);
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
     const workspaceId = newUuidV7();
     const actor = { userId: newUuidV7() };
     await db.insert(schema.user).values({
@@ -266,7 +273,7 @@ it("migrates ordinary and formerly archived Projects without changing owned data
       }),
     ).toMatchObject({ id: formatProjectId(ids[1]), name: "Usable Project" });
   } finally {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
     await rm(prior, { recursive: true, force: true });
   }

@@ -9,7 +9,8 @@ import {
   getSanitizedBaseEnv,
   LOCAL_POSTGRES,
 } from "@vibeeasy/config";
-import { createDatabaseClient } from "@vibeeasy/db";
+import { createConnectedDatabase } from "@vibeeasy/db";
+import { Client } from "pg";
 import { databaseUp, spawnDatabaseLogFollower } from "./local-db.ts";
 import { ServiceOutput } from "./local-dev-output.ts";
 import {
@@ -107,11 +108,16 @@ async function assertDatabaseAvailable(url: string): Promise<void> {
       "utf8",
     ),
   ) as { entries: { when: number }[] };
-  const client = createDatabaseClient({
-    connectionString: url,
-    connectionTimeoutMillis: 3_000,
-    query_timeout: 3_000,
-  });
+  const handle = await createConnectedDatabase(
+    url,
+    (connectionString) =>
+      new Client({
+        connectionString,
+        connectionTimeoutMillis: 3_000,
+        query_timeout: 3_000,
+      }),
+  );
+  const client = handle.db.$client;
   try {
     const result = await client.query<{ created_at: string }>(
       "SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY created_at",
@@ -126,7 +132,7 @@ async function assertDatabaseAvailable(url: string): Promise<void> {
       "Local vibeeasy-postgres is unavailable or migrations are incomplete; inspect the database and run pnpm db:migrate explicitly",
     );
   } finally {
-    await client.end().catch(() => {});
+    await handle.close().catch(() => {});
   }
 }
 

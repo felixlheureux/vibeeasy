@@ -12,7 +12,7 @@ import {
   newUuidV7,
   ProductionResourceSchema,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, expect, inject, it, vi } from "vitest";
@@ -558,7 +558,8 @@ it.each(["modern", "legacy"] as const)(
 
 it("returns one consistent snapshot when activation commits between authorization and mapping", async () => {
   const f = await observationFixture();
-  const writer = createDb(inject("databaseUrl"));
+  const writerHandle = await createConnectedDatabase(inject("databaseUrl"));
+  const writer = writerHandle.db;
   try {
     await f.db
       .update(schema.deployments)
@@ -594,7 +595,7 @@ it("returns one consistent snapshot when activation commits between authorizatio
     expect(fresh.current?.id).toBe(formatDeploymentId(next));
     expect(fresh.desired?.status).toBe("succeeded");
   } finally {
-    await writer.$client.end();
+    await writerHandle.close();
     await f.cleanup();
   }
 });

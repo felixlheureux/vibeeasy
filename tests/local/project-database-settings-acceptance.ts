@@ -5,7 +5,11 @@ import {
   getEnvironmentConfig,
 } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, resolveUserWorkspace, schema } from "@vibeeasy/db";
+import {
+  createConnectedDatabase,
+  resolveUserWorkspace,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { PostgresFixture } from "../cloud/providers/postgres.js";
 import { reviewProjectDatabaseSettings } from "./project-database-settings.js";
@@ -27,7 +31,10 @@ const postgres = new PostgresFixture({
   databaseUrl,
   destructiveTestsAllowed: true,
 });
-const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl } });
+const dbHandle = await createConnectedDatabase({
+  HYPERDRIVE: { connectionString: databaseUrl },
+});
+const db = dbHandle.db;
 const projectIds = [newUuidV7(), newUuidV7()] as const;
 let workspaceId: string | undefined;
 const browser = await chromium.launch({ headless: true });
@@ -111,7 +118,7 @@ try {
     for (const id of projectIds) await postgres.cleanup({ projectId: id });
     await postgres.cleanup({ workspaceId, userEmail: email });
   } finally {
-    await db.$client.end();
+    await dbHandle.close();
     await postgres.close();
   }
 }

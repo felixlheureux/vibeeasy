@@ -5,7 +5,7 @@ import {
   type RuntimeConfig,
 } from "@vibeeasy/config";
 import { encodeId, formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
@@ -30,9 +30,10 @@ import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import type { ProjectSandboxStub } from "../../src/sandbox/runtime.js";
 import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
 
-const db = createDb({
+const dbHandle = await createConnectedDatabase({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
+const db = dbHandle.db;
 
 const fixtureIds: { workspaceId: string; actorId: string }[] = [];
 
@@ -43,7 +44,7 @@ afterAll(async () => {
       .where(eq(schema.workspaces.id, workspaceId));
     await db.delete(schema.user).where(eq(schema.user.id, actorId));
   }
-  await db.$client.end();
+  await dbHandle.close();
 });
 
 function coordinatorBinding() {

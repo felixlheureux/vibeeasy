@@ -1,5 +1,5 @@
 import { formatProjectId, newUuidV7, parseId } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import type { Env } from "../../src/env.js";
@@ -18,10 +18,11 @@ import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import type { ProjectSandboxStub } from "../../src/sandbox/runtime.js";
 import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
 
-describe("projects service with PostgreSQL", () => {
-  const db = createDb({
+describe("projects service with PostgreSQL", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
   const workspaceId = newUuidV7();
   const actorId = `test-${newUuidV7()}`;
   const projectName = `Test ${newUuidV7().slice(-8)}`;
@@ -36,7 +37,7 @@ describe("projects service with PostgreSQL", () => {
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
     await db.delete(schema.user).where(eq(schema.user.id, actorId));
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   it("creates one project without a repository, replays the same key, and enforces membership", async () => {

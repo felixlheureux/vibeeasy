@@ -36,6 +36,7 @@ describe("hosted immutable Game starter", () => {
   it("serves Working/HMR, recovers its source-only checkpoint and releases Live without D1", async () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     // Reuse read-only source/checkpoint/candidate/D1 assertions; no temporary catalog.
     const inspection = new OptionalDatabaseFixture(release);
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(

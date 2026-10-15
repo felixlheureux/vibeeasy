@@ -3,15 +3,16 @@ import {
   formatProjectId,
   newUuidV7,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { ProjectsService } from "../../src/projects/service.js";
 
-describe("natural project discovery, search, and activity ordering (PostgreSQL)", () => {
-  const db = createDb({
+describe("natural project discovery, search, and activity ordering (PostgreSQL)", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
 
   const user1 = { id: `user-1-${newUuidV7()}` };
   const user2 = { id: `user-2-${newUuidV7()}` };
@@ -65,7 +66,7 @@ describe("natural project discovery, search, and activity ordering (PostgreSQL)"
       .where(eq(schema.workspaces.id, workspace2Id));
     await db.delete(schema.user).where(eq(schema.user.id, user1.id));
     await db.delete(schema.user).where(eq(schema.user.id, user2.id));
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   it("resolves personal workspace server-side without workspace input and isolates users", async () => {

@@ -73,6 +73,7 @@ describe("hosted container verification and passive workspace lifecycle", () => 
     const privateValues: string[] = [];
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const control = new SourceControlFixture(
       release,
       config.cloudflare.platformServiceName,

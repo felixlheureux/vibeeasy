@@ -296,6 +296,8 @@ their selected migration revision.
 
 ## Local PostgreSQL
 
+PostgreSQL test fixtures use `createConnectedDatabase` for an explicitly connected Drizzle handle. The fixture or test that opens it closes that handle after its final query; separate contender handles stay distinct for lock and race assertions. Failed connection setup must not leave a client for a later test to reuse.
+
 Checkpoint archive selection is covered by
 `source-archive.integration.test.ts` against isolated real PostgreSQL and the
 actual cookie-only route/service/ledger. A narrow R2 fixture counts reads and

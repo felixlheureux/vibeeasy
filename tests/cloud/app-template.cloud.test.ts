@@ -45,6 +45,7 @@ if (
 describe("dashboard canonical Project source and Live", () => {
   it("provisions exact default App v1, verifies Working/D1/HMR and releases the checkpoint to Live", async () => {
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,
       undefined,

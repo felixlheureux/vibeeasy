@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { URL } from "node:url";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { Miniflare } from "miniflare";
 import {
   afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -44,10 +45,11 @@ import {
   type WorkflowOperation,
 } from "../../src/workflows/control.js";
 
-describe("DirectoryBackup checkpoint persistence boundary", () => {
-  const db = createDb({
+describe("DirectoryBackup checkpoint persistence boundary", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
   const projectId = newUuidV7(),
     workspaceId = newUuidV7(),
     snapshotId = newUuidV7();
@@ -96,8 +98,8 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     restoreSource: vi.fn(async () => {}),
   };
   const verifyObject = vi.fn(async () => true);
-  const backups = new DevelopmentSourceBackupService(db, verifyObject);
-  const ledger = new DevelopmentCheckpointLedger(db);
+  let backups: DevelopmentSourceBackupService;
+  let ledger: DevelopmentCheckpointLedger;
   const recordFinalizedCheckpoint = vi.fn();
   const coordinator: WorkspaceCoordinator = {
     withProjectLease: async (_id, action) =>
@@ -120,34 +122,40 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
         },
       } as never),
   };
-  const service = new AdmittedIdeOperations(
-    db,
-    {
-      getAuthorizedProject: async () => ({
-        id: projectId,
-        publicId: projectPublicId,
-        workspaceId,
-      }),
-      touchActivity: async () => {},
-    } as never,
-    runtime as never,
-    coordinator,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    snapshots,
-    ledger,
-    { runtime, backups },
-  );
-  const reusable = new DevelopmentCheckpointService(
-    runtime,
-    coordinator,
-    ledger,
-    new WorkspaceSourceService(db),
-    snapshots,
-    { runtime, backups },
-  );
+  let service: AdmittedIdeOperations;
+  let reusable: DevelopmentCheckpointService;
+  beforeAll(() => {
+    backups = new DevelopmentSourceBackupService(db, verifyObject);
+    ledger = new DevelopmentCheckpointLedger(db);
+    service = new AdmittedIdeOperations(
+      db,
+      {
+        getAuthorizedProject: async () => ({
+          id: projectId,
+          publicId: projectPublicId,
+          workspaceId,
+        }),
+        touchActivity: async () => {},
+      } as never,
+      runtime as never,
+      coordinator,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      snapshots,
+      ledger,
+      { runtime, backups },
+    );
+    reusable = new DevelopmentCheckpointService(
+      runtime,
+      coordinator,
+      ledger,
+      new WorkspaceSourceService(db),
+      snapshots,
+      { runtime, backups },
+    );
+  });
   const replay = (intentId: string) =>
     reusable.checkpoint({ projectId, intentId, reason: "automatic" });
   const checkpoint = () =>
@@ -211,7 +219,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     await snapshot();
   });
   afterAll(async () => {
-    await db.$client.end();
+    await dbHandle.close();
   });
   afterEach(async () => {
     await db
@@ -790,7 +798,10 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       "manual",
     );
     const role = `release_${newUuidV7().replaceAll("-", "")}`;
-    const restricted = createDb(inject("databaseUrl"));
+    const restrictedHandle = await createConnectedDatabase(
+      inject("databaseUrl"),
+    );
+    const restricted = restrictedHandle.db;
     await db.execute(sql.raw(`CREATE ROLE ${role}`));
     try {
       await db.execute(sql.raw(`GRANT USAGE ON SCHEMA public TO ${role}`));
@@ -814,7 +825,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       expect(await desired()).toBeNull();
       expect(await deployments()).toHaveLength(0);
     } finally {
-      await restricted.$client.end();
+      await restrictedHandle.close();
       await db.execute(sql.raw(`DROP OWNED BY ${role}`));
       await db.execute(sql.raw(`DROP ROLE ${role}`));
     }
@@ -831,7 +842,8 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       snapshotId,
       "manual",
     );
-    const secondDb = createDb(inject("databaseUrl"));
+    const secondDbHandle = await createConnectedDatabase(inject("databaseUrl"));
+    const secondDb = secondDbHandle.db;
     try {
       const secondLedger = new DevelopmentCheckpointLedger(secondDb);
       await Promise.all([
@@ -864,7 +876,7 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
       expect(await current()).toBe(b.id);
       expect(await ledger.inspectFinalized(projectId, a.id)).toBeTruthy();
     } finally {
-      await secondDb.$client.end();
+      await secondDbHandle.close();
     }
   });
 

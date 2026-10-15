@@ -14,7 +14,12 @@ import {
   ProjectResourceSchema,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
@@ -29,7 +34,8 @@ it("upgrades historical Projects and copies immutable template capability once t
     join(tmpdir(), "vibeeasy-capability-migrations-"),
   );
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
-  let db: ReturnType<typeof createDb> | undefined;
+  let db: Database | undefined;
+  let dbHandle: ConnectedDatabaseHandle;
   try {
     // Run the actual pre-capability history, seed old Projects, then use the
     // ordinary migrator for the upgrade. Never rewrite committed history.
@@ -56,7 +62,8 @@ it("upgrades historical Projects and copies immutable template capability once t
       inject("databaseUrl"),
       oldMigrations,
     );
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
     const workspaceId = newUuidV7();
     const actor = { userId: newUuidV7() };
     await db.insert(schema.user).values({
@@ -239,7 +246,7 @@ it("upgrades historical Projects and copies immutable template capability once t
         .where(eq(schema.projectTemplateVersions.id, version.id)),
     ).rejects.toThrow();
   } finally {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
     await rm(oldMigrations, { recursive: true, force: true });
   }

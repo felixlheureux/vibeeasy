@@ -64,6 +64,7 @@ describe("hosted automatic production release", () => {
   it("releases exact checkpoints, preserves production through supersession/failure, and retries the same release after response loss", async () => {
     const runId = createRunId();
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,
       runId,

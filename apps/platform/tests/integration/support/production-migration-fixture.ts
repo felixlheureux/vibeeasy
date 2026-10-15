@@ -4,7 +4,7 @@ import {
   newUuidV7,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { vi } from "vitest";
 import type { MigrationBundle } from "../../../src/deployments/migration-bundle.js";
@@ -19,7 +19,8 @@ export async function fixture(
     databaseRequired?: boolean;
   } = {},
 ) {
-  const db = createDb(databaseUrl);
+  const dbHandle = await createConnectedDatabase(databaseUrl);
+  const db = dbHandle.db;
   const workspaceId = newUuidV7(),
     projectId = newUuidV7(),
     checkpointId = newUuidV7(),
@@ -42,7 +43,7 @@ export async function fixture(
         .delete(schema.workspaces)
         .where(eq(schema.workspaces.id, workspaceId));
     } finally {
-      await db.$client.end();
+      await dbHandle.close();
     }
   };
   try {

@@ -66,7 +66,7 @@ Implement through existing owners 495/496/498/499, 477/486/487 and 502 using the
 
 ## Database and deployment design
 
-519 defines an explicit connected pg.Client/Drizzle owner; 520 adopts it in Auth, 521 in Platform, 522 removes the subclass and remaining tooling/fixture callers. Use one connected-handle factory and one scope built on it, no overriding query/connect/end or private driver field. Preserve completed business results and causal cleanup evidence with small domain adapters. Intermediate migration commits are not separately deployed.
+519 defines an explicit connected pg.Client/Drizzle owner; 520 adopted it in Auth, 521 in Platform, and 522 removed the subclass and remaining tooling/fixture callers locally. Use one connected-handle factory and one scope built on it, no overriding query/connect/end or private driver field. Preserve completed business results and causal cleanup evidence with small domain adapters. Intermediate migration commits are not separately deployed.
 
 | Old owner | Replacement or deletion owner | Retained assertion and proof |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Reviewed 2026-10-15; revalidate pins/current official mechanisms in each owning 
 | --- | --- |
 | Current ProjectsService, schema, contracts, MCP/REST, dashboard and deployment consumers | Archival spans discovery, authorization, a partial SQL index and phase guards; 515/516 remove these coherently and preserve data |
 | Current HeadlessIdeService and DeploymentWorkflow | DB scopes can include native/provider waits; shorten them through 496/497/476/523 rather than pretending a helper rename changes lifetime |
-| Current RequestScopedClient | Custom lazy connection/query chain/callback overrides and private _connected access exist; 519–522 replace them with supported connected clients and actual adapter proof |
+| Baseline RequestScopedClient | The custom lazy connection/query chain/callback overrides and private _connected access were removed locally by 522 after 519–521 established supported connected clients and adapter proof |
 | Current Auth diagnostics / Platform errors | Equivalent redaction mechanics are duplicated; 517 centralizes mechanics without merging sink/privacy policy |
 | Current BFF and provider readers after 457–469 | Diagnostic fixes already exist; 518 consolidates equivalent byte mechanics while preserving new canonical error/correlation behavior |
 | [Container API](https://developers.cloudflare.com/containers/api/durable-object-container/) and [command descendants](https://developers.cloudflare.com/containers/guides/execute-commands/#stop-the-processes-a-command-starts) | Disconnect does not stop a command; group termination excludes escaped processes. 526 must prove the actual selected ownership/recovery mechanism |

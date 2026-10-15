@@ -7,7 +7,7 @@ import {
 } from "@vibeeasy/contracts";
 import {
   createBetaAdmission,
-  createDb,
+  createConnectedDatabase,
   resolveUserWorkspace,
   schema,
 } from "@vibeeasy/db";
@@ -18,9 +18,10 @@ import { startOAuthWorker } from "../../../auth/tests/support/oauth-worker.js";
 const authBase = "http://localhost:8788";
 const platformBase = "http://localhost:8787";
 const resource = `${platformBase}/mcp`;
-const db = createDb({
+const dbHandle = await createConnectedDatabase({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
+const db = dbHandle.db;
 const email = `split-oauth-${newUuidV7()}@example.invalid`;
 const foreignId = newUuidV7();
 let worker: Awaited<ReturnType<typeof startOAuthWorker>>;
@@ -204,7 +205,7 @@ afterAll(async () => {
   await db
     .delete(schema.betaAdmissions)
     .where(eq(schema.betaAdmissions.email, email));
-  await db.$client.end();
+  await dbHandle.close();
 });
 
 it("proves provider discovery across two origins with the official MCP client", async () => {

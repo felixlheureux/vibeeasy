@@ -1,13 +1,16 @@
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { PostgresFixture } from "../../../../tests/cloud/providers/postgres.js";
 import { fixture as productionFixture } from "./support/production-migration-fixture.js";
 
-describe("cloud fixture snapshot ownership cleanup", () => {
+describe("cloud fixture snapshot ownership cleanup", async () => {
   const databaseUrl = inject("databaseUrl");
-  const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl } });
+  const dbHandle = await createConnectedDatabase({
+    HYPERDRIVE: { connectionString: databaseUrl },
+  });
+  const db = dbHandle.db;
   const workspaceId = newUuidV7();
   const projectId = newUuidV7();
   const otherProjectId = newUuidV7();
@@ -71,7 +74,7 @@ describe("cloud fixture snapshot ownership cleanup", () => {
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
     await fixture.close();
-    await db.$client.end();
+    await dbHandle.close();
   });
   it("preserves durable ownership on unknown deletion, then removes only verified owned objects and rows", async () => {
     await expect(fixture.cleanup({ projectId })).rejects.toThrow(

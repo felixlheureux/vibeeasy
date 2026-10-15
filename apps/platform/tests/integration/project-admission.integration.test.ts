@@ -4,7 +4,12 @@ import {
   newUuidV7,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, type Database, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
@@ -28,7 +33,7 @@ describe("Project creation admission (PostgreSQL)", () => {
   let db: Database;
   let workspaceId: string;
   let actor: { userId: string };
-  let connections: Database[];
+  let connections: ConnectedDatabaseHandle[];
   let fixtureDatabase: Awaited<ReturnType<typeof createIsolatedDatabase>>;
 
   beforeAll(async () => {
@@ -38,12 +43,12 @@ describe("Project creation admission (PostgreSQL)", () => {
     await fixtureDatabase?.dispose();
   });
 
-  function connection() {
-    const handle = createDb({
+  async function connection() {
+    const handle = await createConnectedDatabase({
       HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl },
     });
     connections.push(handle);
-    return handle;
+    return handle.db;
   }
   function service(handle = db, limit = 2) {
     return new ProjectsService(handle, {
@@ -59,7 +64,7 @@ describe("Project creation admission (PostgreSQL)", () => {
 
   beforeEach(async () => {
     connections = [];
-    db = connection();
+    db = await connection();
     workspaceId = newUuidV7();
     actor = { userId: newUuidV7() };
     await db.insert(schema.user).values({
@@ -81,7 +86,7 @@ describe("Project creation admission (PostgreSQL)", () => {
         .where(eq(schema.workspaces.id, workspaceId));
       await db.delete(schema.user).where(eq(schema.user.id, actor.userId));
     } finally {
-      await Promise.all(connections.map((handle) => handle.$client.end()));
+      await Promise.all(connections.map((handle) => handle.close()));
     }
   });
 
@@ -119,7 +124,9 @@ describe("Project creation admission (PostgreSQL)", () => {
     "serializes %s intents at limit-1 across independent DB connections",
     async (kind) => {
       await service().create(actor, { name: "Existing project" });
-      const clients = Array.from({ length: 4 }, () => connection());
+      const clients = await Promise.all(
+        Array.from({ length: 4 }, () => connection()),
+      );
       const pids = await Promise.all(
         clients.map(async (client) => {
           const { rows } = await client.$client.query<{ pid: number }>(
@@ -183,8 +190,8 @@ describe("Project creation admission (PostgreSQL)", () => {
     const [intent] = await projects();
     await service().create(actor, { name: "Other project" });
     const results = await Promise.all(
-      Array.from({ length: 3 }, (_, i) =>
-        service(connection(), 1).create(
+      Array.from({ length: 3 }, async (_, i) =>
+        service(await connection(), 1).create(
           actor,
           i === 0 ? input : { name: input.name },
         ),
@@ -203,7 +210,7 @@ describe("Project creation admission (PostgreSQL)", () => {
     const project = await service().create(actor, {
       name: "Committed project",
     });
-    const observer = connection();
+    const observer = await connection();
     expect(
       await observer
         .select()
@@ -234,7 +241,9 @@ describe("Project creation admission (PostgreSQL)", () => {
       await db.$client.query(`drop trigger ${fixtureName} on projects`);
       await db.$client.query(`drop function ${fixtureName}()`);
     }
-    await service(connection(), 1).create(actor, { name: "Rollback project" });
+    await service(await connection(), 1).create(actor, {
+      name: "Rollback project",
+    });
     expect(await projects()).toHaveLength(1);
   });
 

@@ -3,7 +3,7 @@ import {
   newUuidV7,
   WorkspaceStateSchema,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, expect, inject, it, vi } from "vitest";
@@ -16,7 +16,8 @@ import { createIdeHttp } from "../../src/ide/http.js";
 import { HeadlessIdeService } from "../../src/ide/service.js";
 import { ProjectsService } from "../../src/projects/service.js";
 
-const db = createDb(inject("databaseUrl"));
+const dbHandle = await createConnectedDatabase(inject("databaseUrl"));
+const db = dbHandle.db;
 const projectId = newUuidV7();
 const workspaceId = newUuidV7();
 const userId = `state-${newUuidV7()}`;
@@ -48,7 +49,7 @@ afterAll(async () => {
     .delete(schema.workspaces)
     .where(eq(schema.workspaces.id, workspaceId));
   await db.delete(schema.user).where(eq(schema.user.id, userId));
-  await db.$client.end();
+  await dbHandle.close();
 });
 
 function fixture(status: "ready" | "cold" | "stopped", actor = userId) {

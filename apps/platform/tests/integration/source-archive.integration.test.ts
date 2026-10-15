@@ -1,6 +1,11 @@
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { newId, newUuidV7, parseProjectId } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import {
@@ -27,7 +32,8 @@ import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 describe("human checkpoint archive selection on PostgreSQL", () => {
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>>;
-  let db: ReturnType<typeof createDb>;
+  let db: Database;
+  let dbHandle: ConnectedDatabaseHandle;
   let projects: ProjectsService;
   let env: Env;
   const actor = { userId: newUuidV7() };
@@ -102,7 +108,8 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
   });
   beforeAll(async () => {
     fixture = await createIsolatedDatabase(inject("databaseUrl"));
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
     await db.insert(schema.user).values(
       [actor, outsider].map(({ userId }) => ({
         id: userId,
@@ -133,7 +140,7 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     } as unknown as Env;
   });
   afterAll(async () => {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
   });
   const request = (
@@ -320,9 +327,7 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
         projectId,
       ) {
         // Native client fault after actual Project authorization, before the real checkpoint query.
-        await (
-          this as unknown as { db: ReturnType<typeof createDb> }
-        ).db.$client.end();
+        await (this as unknown as { db: Database }).db.$client.end();
         return current.call(this, projectId);
       });
     try {

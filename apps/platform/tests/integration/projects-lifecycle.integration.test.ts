@@ -4,7 +4,7 @@ import {
   type ProjectResource,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
@@ -15,10 +15,11 @@ import { createProjectsHttp } from "../../src/projects/http.js";
 import { registerProjectsMcpTools } from "../../src/projects/mcp.js";
 import { ProjectsService } from "../../src/projects/service.js";
 
-describe("Project rename and retired lifecycle interfaces (PostgreSQL)", () => {
-  const db = createDb({
+describe("Project rename and retired lifecycle interfaces (PostgreSQL)", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
 
   const workspaceId = newUuidV7();
   const actorId = `user-lifecycle-${newUuidV7().slice(-8)}`;
@@ -76,7 +77,7 @@ describe("Project rename and retired lifecycle interfaces (PostgreSQL)", () => {
       .where(eq(schema.workspaces.id, otherWorkspaceId));
     await db.delete(schema.user).where(eq(schema.user.id, actorId));
     await db.delete(schema.user).where(eq(schema.user.id, otherActorId));
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   describe("Milestone 1 — Rename lifecycle", () => {

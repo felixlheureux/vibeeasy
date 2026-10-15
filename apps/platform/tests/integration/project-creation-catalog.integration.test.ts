@@ -3,7 +3,12 @@ import {
   ProjectCreationCatalogSchema,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import type { Env } from "../../src/env.js";
@@ -18,14 +23,16 @@ import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 describe("Project creation catalog and admission policy (PostgreSQL)", () => {
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>>;
-  let db: ReturnType<typeof createDb>;
+  let db: Database;
+  let dbHandle: ConnectedDatabaseHandle;
   let service: ProjectsService;
   const actor = { userId: newUuidV7() };
   const workspaceId = newUuidV7();
 
   beforeAll(async () => {
     fixture = await createIsolatedDatabase(inject("databaseUrl"));
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
     service = new ProjectsService(db, { maxProjectsPerWorkspace: 100 });
     await db.insert(schema.user).values({
       id: actor.userId,
@@ -40,7 +47,7 @@ describe("Project creation catalog and admission policy (PostgreSQL)", () => {
       .values({ workspaceId, userId: actor.userId, role: "owner" });
   });
   afterAll(async () => {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
   });
 

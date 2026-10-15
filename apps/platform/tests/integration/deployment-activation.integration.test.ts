@@ -4,7 +4,7 @@ import {
   newUuidV7,
   type ProductionRoute,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
 import {
@@ -441,7 +441,10 @@ it.each(["stale", "null", "unavailable", "malformed"])(
 
 it("same-deployment concurrent activation admission creates one intent and one writer", async () => {
   const f = await setup();
-  const independent = createDb(inject("databaseUrl"));
+  const independentHandle = await createConnectedDatabase(
+    inject("databaseUrl"),
+  );
+  const independent = independentHandle.db;
   try {
     await f.service.runPhase(f.deploymentId, "health");
     // Exercise domain admission directly with a real DB running-step precondition.
@@ -490,7 +493,7 @@ it("same-deployment concurrent activation admission creates one intent and one w
     expect(intents).toHaveLength(1);
     expect(intents[0]?.generation).toBe(2);
   } finally {
-    await independent.$client.end();
+    await independentHandle.close();
     await f.cleanup();
   }
 });

@@ -3,7 +3,7 @@ import {
   checkUserAdmission,
   consumeBetaAdmission,
   createBetaAdmission,
-  createDb,
+  createConnectedDatabase,
   ensureUserWorkspace,
   requireUserWorkspace,
   resolveUserWorkspace,
@@ -14,10 +14,11 @@ import {
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it } from "vitest";
 
-describe("closed-beta admission and workspace persistence", () => {
-  const db = createDb({
+describe("closed-beta admission and workspace persistence", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
 
   const createdUserIds: string[] = [];
   const createdAdmissionIds: string[] = [];
@@ -57,7 +58,7 @@ describe("closed-beta admission and workspace persistence", () => {
         .delete(schema.user)
         .where(inArray(schema.user.id, createdUserIds));
     }
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   describe("workspace convergence", () => {

@@ -59,6 +59,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 describe("hosted dashboard checkpoint source download", () => {
   it("captures two consecutive automatic source checkpoints without download activity", async () => {
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const inspection = new OptionalDatabaseFixture(release);
     const world = new CloudAcceptanceWorld(config);
     const projects: { id: string; internalId: string }[] = [];
@@ -162,6 +163,7 @@ describe("hosted dashboard checkpoint source download", () => {
   });
   it("saves exact committed source, excludes dirty edits, pins selection and fails closed without waking cold compute", async () => {
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const inspection = new OptionalDatabaseFixture(release);
     const world = new CloudAcceptanceWorld(config);
     const projects: { id: string; internalId: string }[] = [];

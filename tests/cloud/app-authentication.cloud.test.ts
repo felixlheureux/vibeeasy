@@ -59,6 +59,7 @@ async function authenticationJourney(scope: "login" | "lifecycle") {
     );
   const runId = `e2e-${randomBytes(6).toString("hex")}`;
   const release = new ProductionReleaseFixture(config);
+  await release.connect();
   const candidateFixture = new OptionalDatabaseFixture(release);
   const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
     config,

@@ -5,7 +5,7 @@ import { chromium } from "@playwright/test";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import {
   createBetaAdmission,
-  createDb,
+  createConnectedDatabase,
   resolveUserWorkspace,
   schema,
 } from "@vibeeasy/db";
@@ -16,9 +16,10 @@ import { CloudOAuthFlow } from "../../../../tests/cloud/oauth.js";
 import { PostgresFixture } from "../../../../tests/cloud/providers/postgres.js";
 import { startOAuthWorker } from "../../../auth/tests/support/oauth-worker.js";
 
-const db = createDb({
+const dbHandle = await createConnectedDatabase({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
+const db = dbHandle.db;
 const email = `oauth-browser-${newUuidV7()}@example.invalid`;
 const signupEmail = `oauth-signup-${newUuidV7()}@example.invalid`;
 const deniedEmail = `oauth-denied-${newUuidV7()}@example.invalid`;
@@ -124,7 +125,7 @@ describe("rendered Auth OAuth forms and secret-post resource acceptance", () => 
         .delete(schema.betaAdmissions)
         .where(eq(schema.betaAdmissions.email, actorEmail));
     }
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   it("runs the deployed acceptance fixture through provider DCR, native consent and code exchange", async () => {

@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [521](521-platform-owned-database-lifetimes.md)
 **Open questions:** none
@@ -43,10 +43,10 @@ Reuse the already-tested pinned mechanism from 519. No speculative driver upgrad
 
 ## Behavior and acceptance
 
-- [ ] AC1: No RequestScopedClient/private _connected/custom query scheduling or lazy compatibility factory remains in active source or exports.
-- [ ] AC2: CLI/migration and test fixtures connect explicitly, preserve isolation and close owned clients without leaks.
-- [ ] AC3: Auth and Platform retain passing owned-scope behavior after the last old export disappears.
-- [ ] AC4: Docs state one implemented database mechanism and no permanent transitional mode.
+- [x] AC1: No RequestScopedClient/private _connected/custom query scheduling or lazy compatibility factory remains in active source or exports.
+- [x] AC2: CLI/migration and test fixtures connect explicitly, preserve isolation and close owned clients without leaks.
+- [x] AC3: Auth and Platform retain passing owned-scope behavior after the last old export disappears.
+- [x] AC4: Docs state one implemented database mechanism and no permanent transitional mode.
 
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
@@ -99,4 +99,12 @@ Commit with exact subject `522-retire-custom-postgres-client`; include purpose a
 
 ## Completion record
 
-Fill during execution, not before proof exists: branch/base/predecessors; AC → actual behavior/owner; resolved decisions and pin/source/consequence; commands/discovered cases/candidate/results; deleted owners and preserved assertions; docs; **Open questions: none** at completion; owned cleanup/residues; commit/target/verified remote result. If blocked, state completed ACs, first failure, exact remaining question/gate, resolution owner, owned resources and safe next action. Required defects are not optional follow-ups.
+Starting state: clean `main` at `7d83e9ab`, tracking `origin/main`; no staged, unstaged, untracked or unpushed task work. 519–521 were complete; suspended 513, 434's named-host deferral and accepted 470 evidence were preserved.
+
+- AC1: Deleted `RequestScopedClient`, its connect/query/end overrides, private `_connected` read, `createDb`, `createDatabaseClient` and `DatabaseClient` exports. Repository-wide active TypeScript search for those identifiers/calls is empty. `packages/db` now exports only the connected handle/scope and binding resolver.
+- AC2: CLI and dashboard startup, migration setup/isolation, Platform native/integration, local, LLM, provider and cloud fixtures explicitly await `createConnectedDatabase` and close their own handles. Separate contender clients remain separate for SQL lock/race proof; isolated database cleanup closes clients before `DROP DATABASE`. CLI reports redacted close failure without replacing a completed command result. Cloud fixtures connect at their owning asynchronous entry points and deduplicate concurrent connection requests. No cloud suite was run in this local task.
+- AC3: Auth's owned scope remained unchanged and passed its real PostgreSQL integration suite. Platform's complete 45-file PostgreSQL integration lane passed after the source archive fault injection was corrected to close the injected ordinary client. The retained `owned-client` unit and real PostgreSQL tests cover connection order, close once, failed connect/action/close causes, callback/transaction behavior and independent later scopes; 519–521 evidence remains intact.
+- AC4: Updated `docs/code-architecture.md` to describe one implemented mechanism, `docs/testing.md` to state explicit fixture ownership, and 514's removal/current-state map. The queue advances only after this completed local foundation. No public schema, configuration, infrastructure, resource naming or starter behavior changed.
+- Decisions/research: reused the pinned pg 8.23.0, @types/pg 8.23.1 and Drizzle 0.45.3 adapter proved by 519, with no version upgrade. The dashboard launcher keeps its existing connection/query timeouts using an ordinary `pg.Client` supplied to the canonical handle; root tooling declares those already pinned packages directly. Inspected installed Vitest 4.1.11 suite collector: it awaits async suite factories, so suite-scoped fixture clients are connected before DB-backed service construction. Hosted Hyperdrive/transport acceptance remains with 525 and coherent rollout/hosted source acceptance with 489/490/504; none was claimed here.
+- Verification: `corepack pnpm --filter @vibeeasy/db test` (2 files/5 tests) and typecheck; Platform focused migrations/admission/projects (4 passed/25 tests, then naming 7 tests); corrected source archive focused (8 tests); `corepack pnpm --filter @vibeeasy/auth test:integration` (2 files/36 tests); `corepack pnpm typecheck:tooling`, Platform typecheck, `docs:check`, `check:architecture`, frozen offline install and `git diff --check` passed. Fresh final root `corepack pnpm check` passed 32/32 tasks, zero cached in 7m46s, including Platform integration 45 files/523 tests, Platform Worker 15 files/113 tests, Platform unit 59 files/718 tests, Auth integration 2 files/36 tests and root 36 files/381 tests. The first full Platform run had 1/523 failure because a mechanical edit pointed fault injection at a nonexistent handle; preserving the intended closed-client cause and rerunning its focused file resolved it before the fresh root gate.
+- Removal/cleanup: retired subclass-only tests were removed; binding shape and the owned-client failure/cleanup assertions remain. Temporary codemods were removed, Testcontainers and test runners exited, and no owned debug probe remains. Open questions: none. Delivery SHA and verified `origin/main` result are reported in the final response; push is not deployment or hosted proof.

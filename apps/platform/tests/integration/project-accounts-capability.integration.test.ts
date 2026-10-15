@@ -10,7 +10,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { newUuidV7, parseProjectId } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
@@ -31,7 +36,8 @@ it("backfills old Projects false and copies immutable Accounts capability only o
     join(tmpdir(), "vibeeasy-accounts-migrations-"),
   );
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
-  let db: ReturnType<typeof createDb> | undefined;
+  let db: Database | undefined;
+  let dbHandle: ConnectedDatabaseHandle;
   try {
     const journal = JSON.parse(
       await readFile(join(migrationsFolder, "meta/_journal.json"), "utf8"),
@@ -54,7 +60,8 @@ it("backfills old Projects false and copies immutable Accounts capability only o
       inject("databaseUrl"),
       oldMigrations,
     );
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
     const workspaceId = newUuidV7();
     const actor = { userId: newUuidV7() };
     await db.insert(schema.user).values({
@@ -374,7 +381,7 @@ it("backfills old Projects false and copies immutable Accounts capability only o
       expect(version?.accountsEnabled).toBe(false);
     }
   } finally {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
     await rm(oldMigrations, { recursive: true, force: true });
   }
@@ -386,7 +393,8 @@ it("publishes preview-free descriptors only after active and archived source is 
   );
   const previous = await mkdtemp(join(tmpdir(), "vibeeasy-preview-free-"));
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
-  let db: ReturnType<typeof createDb> | undefined;
+  let db: Database | undefined;
+  let dbHandle: ConnectedDatabaseHandle;
   try {
     const journal = JSON.parse(
       await readFile(join(folder, "meta/_journal.json"), "utf8"),
@@ -405,8 +413,10 @@ it("publishes preview-free descriptors only after active and archived source is 
       ),
     );
     fixture = await createIsolatedDatabase(inject("databaseUrl"), previous);
-    db = createDb(fixture.databaseUrl);
-    const competing = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
+    const competingHandle = await createConnectedDatabase(fixture.databaseUrl);
+    const competing = competingHandle.db;
     try {
       await db.$client.query("begin");
       const publication = await readFile(
@@ -437,7 +447,7 @@ it("publishes preview-free descriptors only after active and archived source is 
       }
     } finally {
       await db.$client.query("rollback");
-      await competing.$client.end();
+      await competingHandle.close();
     }
     const workspaceId = newUuidV7();
     await db
@@ -620,7 +630,7 @@ it("publishes preview-free descriptors only after active and archived source is 
       ),
     ).rejects.toThrow(/immutable/);
   } finally {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
     await rm(previous, { recursive: true, force: true });
   }

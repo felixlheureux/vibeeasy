@@ -1,14 +1,26 @@
 import { count, eq } from "drizzle-orm";
 import { encodeId, newUuidV7 } from "../../../packages/contracts/src/index.js";
 import {
-  createDb,
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
   resolveUserWorkspace,
   schema,
 } from "../../../packages/db/src/index.js";
 import type { CloudTestConfig } from "../config.js";
 
 export class PostgresFixture {
-  private readonly db;
+  private handle?: ConnectedDatabaseHandle;
+  private handlePromise?: Promise<ConnectedDatabaseHandle>;
+  private get db() {
+    if (!this.handle) throw new Error("PostgreSQL fixture is not connected");
+    return this.handle.db;
+  }
+
+  private async connect(): Promise<void> {
+    if (!this.handlePromise)
+      this.handlePromise = createConnectedDatabase(this.config.databaseUrl);
+    this.handle = await this.handlePromise;
+  }
 
   constructor(
     private readonly config: Pick<CloudTestConfig, "databaseUrl"> & {
@@ -23,13 +35,10 @@ export class PostgresFixture {
       keys: string[],
     ) => Promise<void>,
     private readonly cleanupProduction?: (projectId: string) => Promise<void>,
-  ) {
-    this.db = createDb({
-      HYPERDRIVE: { connectionString: config.databaseUrl },
-    });
-  }
+  ) {}
 
   async personalWorkspace(email: string) {
+    await this.connect();
     const user = await this.db.query.user.findFirst({
       where: eq(schema.user.email, email),
     });
@@ -43,6 +52,7 @@ export class PostgresFixture {
   }
 
   async createPersonalWorkspace(email: string, runId: string) {
+    await this.connect();
     const user = await this.db.query.user.findFirst({
       where: eq(schema.user.email, email),
     });
@@ -66,6 +76,7 @@ export class PostgresFixture {
   }
 
   async admitEmail(email: string): Promise<void> {
+    await this.connect();
     await this.db.insert(schema.betaAdmissions).values({
       id: newUuidV7(),
       email: email.trim().toLowerCase(),
@@ -75,6 +86,7 @@ export class PostgresFixture {
 
   /** Observation only: never marks Project activity or changes maintenance. */
   async developmentCheckpointCount(projectId: string): Promise<number> {
+    await this.connect();
     const [result] = await this.db
       .select({ count: count() })
       .from(schema.developmentCheckpoints)
@@ -86,6 +98,7 @@ export class PostgresFixture {
 
   /** Independent durable pair observation; never repairs a product checkpoint. */
   async currentDevelopmentCheckpoint(projectId: string) {
+    await this.connect();
     const project = await this.db.query.projects.findFirst({
       where: eq(schema.projects.id, projectId),
     });
@@ -140,6 +153,7 @@ export class PostgresFixture {
         "SAFETY: Destructive Postgres action attempted when destructiveTestsAllowed is not true",
       );
     }
+    await this.connect();
     if (input.projectId) {
       const releases = await this.db.query.deployments.findMany({
         where: eq(schema.deployments.projectId, input.projectId),
@@ -204,6 +218,6 @@ export class PostgresFixture {
   }
 
   async close(): Promise<void> {
-    await this.db.$client.end();
+    await this.handle?.close();
   }
 }

@@ -7,7 +7,7 @@ import {
 import { env as bindings } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
 import { createDatabaseScope } from "../../../src/database-scope.js";
@@ -308,7 +308,8 @@ it("keeps a real admitted native process fenced until exit after A's ownership e
 });
 
 it("serializes late source capture and PostgreSQL finalization, including a committed lost response", async () => {
-  const db = createDb(inject("databaseUrl"));
+  const dbHandle = await createConnectedDatabase(inject("databaseUrl"));
+  const db = dbHandle.db;
   const id = newUuidV7(),
     workspaceId = newUuidV7(),
     snapshotId = newUuidV7();
@@ -454,7 +455,7 @@ it("serializes late source capture and PostgreSQL finalization, including a comm
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
-    await db.$client.end();
+    await dbHandle.close();
   }
 });
 
@@ -466,7 +467,8 @@ it.each([
 ] as const)(
   "verifies automatic source and recovery admission after $mode (enabled=$databaseEnabled, used=$databaseUsed) through the production path",
   async ({ mode, databaseEnabled, databaseUsed }) => {
-    const db = createDb(inject("databaseUrl"));
+    const dbHandle = await createConnectedDatabase(inject("databaseUrl"));
+    const db = dbHandle.db;
     const id = newUuidV7(),
       workspaceId = newUuidV7();
     const deadline = new OperationDeadline(180_000);
@@ -1080,7 +1082,7 @@ export default app;
       await db
         .delete(schema.workspaces)
         .where(eq(schema.workspaces.id, workspaceId));
-      await db.$client.end();
+      await dbHandle.close();
     }
   },
   CHECKPOINT_RECOVERY_FIXTURE_TIMEOUT_MS,

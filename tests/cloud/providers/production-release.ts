@@ -8,7 +8,12 @@ import {
   parseProductionRoute,
   productionRouteKey,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq, sql } from "drizzle-orm";
 import { publicationBytes } from "../../../apps/platform/src/deployments/publication.js";
 import type { CloudTestConfig } from "../config.js";
@@ -19,7 +24,19 @@ const requestMs = 15_000;
 const controlBytes = 256 * 1024;
 
 export class ProductionReleaseFixture {
-  readonly db;
+  private handle?: ConnectedDatabaseHandle;
+  private handlePromise?: Promise<ConnectedDatabaseHandle>;
+
+  get db(): Database {
+    if (!this.handle) throw new Error("PostgreSQL fixture is not connected");
+    return this.handle.db;
+  }
+
+  async connect(): Promise<void> {
+    if (!this.handlePromise)
+      this.handlePromise = createConnectedDatabase(this.config.databaseUrl);
+    this.handle = await this.handlePromise;
+  }
   private workflowName = "";
   private routeNamespace = "";
   private dispatchNamespace = "";
@@ -33,11 +50,7 @@ export class ProductionReleaseFixture {
   private runId = "";
   private readonly ownedProjects = new Set<string>();
 
-  constructor(private readonly config: CloudTestConfig) {
-    this.db = createDb({
-      HYPERDRIVE: { connectionString: config.databaseUrl },
-    });
-  }
+  constructor(private readonly config: CloudTestConfig) {}
 
   /** No automatic retry of any mutation, including fixture creation/deletion. */
   async request(
@@ -519,7 +532,7 @@ export class ProductionReleaseFixture {
   }
 
   async close(): Promise<void> {
-    await this.db.$client.end();
+    await this.handle?.close();
   }
 
   /** Explicit acceptance cleanup only, after provider/Project teardown succeeded. */
@@ -530,9 +543,10 @@ export class ProductionReleaseFixture {
       (await this.request(`/workers/scripts/${this.workerName}/settings`))
     )
       throw new Error("CLEANUP: control still exists; receipt retained");
-    const inspection = createDb({
-      HYPERDRIVE: { connectionString: this.config.databaseUrl },
-    });
+    const inspectionHandle = await createConnectedDatabase(
+      this.config.databaseUrl,
+    );
+    const inspection = inspectionHandle.db;
     try {
       for (const id of this.ownedProjects)
         if (
@@ -542,7 +556,7 @@ export class ProductionReleaseFixture {
         )
           throw new Error("CLEANUP: Project still exists; receipt retained");
     } finally {
-      await inspection.$client.end();
+      await inspectionHandle.close();
     }
     await rm(this.directory, { recursive: true, force: true });
     this.directory = "";

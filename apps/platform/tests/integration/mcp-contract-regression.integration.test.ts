@@ -18,7 +18,7 @@ import {
   WorkspaceStateSchema,
   WorkspaceTextSliceSchema,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import {
@@ -45,15 +45,16 @@ const { mockProjectSandbox } = vi.hoisted(() => ({
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import app from "./support/platform-request.js";
 
-describe("MCP Operating Contract Regression (Task 66)", () => {
+describe("MCP Operating Contract Regression (Task 66)", async () => {
   const authBase = "http://localhost:8788";
   const platformBase = "http://localhost:8787";
   const resource = `${platformBase}/mcp`;
   const issuer = authBase;
 
-  const db = createDb({
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
 
   const actorId = `usr_${newUuidV7().replace(/-/g, "").slice(0, 26)}`;
   const workspaceId = newUuidV7();
@@ -236,7 +237,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       .where(eq(schema.workspaces.id, foreignWorkspaceId));
     await db.delete(schema.user).where(eq(schema.user.id, foreignActorId));
     await db.delete(schema.user).where(eq(schema.user.id, actorId));
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   function createConnectedClient(
@@ -653,7 +654,10 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const publicId = formatProjectId(id);
       const service = new ProjectsService(db);
       // Each concurrent application request owns its own PostgreSQL Client.
-      const concurrentDb = createDb(inject("databaseUrl"));
+      const concurrentDbHandle = await createConnectedDatabase(
+        inject("databaseUrl"),
+      );
+      const concurrentDb = concurrentDbHandle.db;
       const concurrentService = new ProjectsService(concurrentDb);
       const { client, transport } = createConnectedClient(mode);
       const network = vi
@@ -823,7 +827,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       } finally {
         network.mockRestore();
         await client.close();
-        await concurrentDb.$client.end();
+        await concurrentDbHandle.close();
         for (const ownedId of [id, foreignId, untouchedId]) {
           await db
             .delete(schema.projects)

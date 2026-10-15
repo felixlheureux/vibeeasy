@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { ProjectResourceSchema, parseProjectId } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { buildNewProjectPrompt } from "../../apps/control-panel/src/features/getting-started/project-prompt.js";
 import { createDatabaseScope } from "../../apps/platform/src/database-scope.js";
@@ -104,7 +104,8 @@ export async function reviewFirstProjectExperience(
     .elementHandle();
   expect((await readProject()).development_state).toBe("not_started");
 
-  const db = createDb(databaseUrl);
+  const dbHandle = await createConnectedDatabase(databaseUrl);
+  const db = dbHandle.db;
   try {
     const user = await db.query.user.findFirst({
       where: eq(schema.user.email, email),
@@ -207,6 +208,6 @@ export async function reviewFirstProjectExperience(
       "Integrated first-Project local proof passed: real login/catalog/create/destination, passive setup not_started, controlled admitted source inspection persisted started before runtime, focus retained, reload returns cold ordinary workspace, passive reads retain history, nonempty landing; no physical Sandbox/provider claim.",
     );
   } finally {
-    await db.$client.end();
+    await dbHandle.close();
   }
 }

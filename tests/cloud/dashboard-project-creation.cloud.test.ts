@@ -24,6 +24,7 @@ if (config.platformUrl !== getEnvironmentConfig("development").platformUrl)
 describe("human dashboard Project creation", () => {
   it("creates the four starter policies atomically, inspects response loss and hands existing Projects to MCP", async () => {
     const observer = new ProductionReleaseFixture(config);
+    await observer.connect();
     const database = new OptionalDatabaseFixture(observer);
     let ownedWorkspaceId: string | undefined;
     let ownedEmail: string | undefined;

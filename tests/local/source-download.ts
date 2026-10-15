@@ -9,7 +9,7 @@ import {
   ProjectResourceSchema,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { DevelopmentSourceBackupService } from "../../apps/platform/src/development-source-backups/service.js";
 import { DevelopmentCheckpointLedger } from "../../apps/platform/src/ide/development-checkpoints.js";
@@ -77,7 +77,8 @@ export async function reviewSourceDownload(
       ],
       { stdio: "pipe" },
     );
-  const db = createDb(databaseUrl);
+  const dbHandle = await createConnectedDatabase(databaseUrl);
+  const db = dbHandle.db;
   const directory = await mkdtemp(join(tmpdir(), "vibeeasy-391-zip-"));
   let objectOwned = false;
   try {
@@ -190,7 +191,7 @@ export async function reviewSourceDownload(
       if (objectOwned) cli(["delete", object]);
     } finally {
       try {
-        await db.$client.end();
+        await dbHandle.close();
       } finally {
         await rm(directory, { recursive: true, force: true });
       }

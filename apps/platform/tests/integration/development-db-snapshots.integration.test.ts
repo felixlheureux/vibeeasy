@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
@@ -23,10 +23,11 @@ const stream = () =>
     },
   });
 
-describe("development DB snapshot durable transitions", () => {
-  const db = createDb({
+describe("development DB snapshot durable transitions", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
   const workspaceId = newUuidV7();
   const projectA = newUuidV7();
   const projectB = newUuidV7();
@@ -136,7 +137,7 @@ describe("development DB snapshot durable transitions", () => {
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   it("keeps a failed upload staged, then reconciles an upload with a lost response", async () => {

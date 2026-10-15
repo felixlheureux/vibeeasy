@@ -1,5 +1,5 @@
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import {
@@ -7,10 +7,11 @@ import {
   sourceBackupRecord,
 } from "../../src/development-source-backups/service.js";
 
-describe("source backup metadata on real PostgreSQL", () => {
-  const db = createDb({
+describe("source backup metadata on real PostgreSQL", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
   const workspaceId = newUuidV7(),
     projectId = newUuidV7(),
     otherProjectId = newUuidV7();
@@ -51,7 +52,7 @@ describe("source backup metadata on real PostgreSQL", () => {
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
-    await db.$client.end();
+    await dbHandle.close();
   });
   it("reconstructs an exact record and converges after a lost metadata return without advancing checkpoints", async () => {
     await service.register(projectId, operationId, commit, record);

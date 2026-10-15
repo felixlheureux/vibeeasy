@@ -7,7 +7,7 @@ import {
   newUuidV7,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it } from "vitest";
 import {
@@ -155,8 +155,12 @@ it("uses pinned official cf migrations on an owned disposable D1: replay, expans
 
 it("converges after an actual lost create response, proves exact/partial search and duplicate-name semantics, then deletes only the receipt-owned UUID", async () => {
   const config = d1ProviderTestConfig();
-  const db = createDb(inject("databaseUrl"));
-  const concurrentDb = createDb(inject("databaseUrl"));
+  const dbHandle = await createConnectedDatabase(inject("databaseUrl"));
+  const db = dbHandle.db;
+  const concurrentDbHandle = await createConnectedDatabase(
+    inject("databaseUrl"),
+  );
+  const concurrentDb = concurrentDbHandle.db;
   const workspaceId = newUuidV7();
   const projectId = parseProjectId(formatProjectId(newUuidV7()));
   const name = await productionD1Name(projectId, "test");
@@ -398,7 +402,7 @@ it("converges after an actual lost create response, proves exact/partial search 
       failures.push(error);
     }
     try {
-      await Promise.all([db.$client.end(), concurrentDb.$client.end()]);
+      await Promise.all([dbHandle.close(), concurrentDbHandle.close()]);
     } catch (error) {
       failures.push(error);
     }

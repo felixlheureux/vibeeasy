@@ -2,7 +2,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { expect, inject, it, vi } from "vitest";
 import { createDatabaseScope } from "../../../src/database-scope.js";
@@ -76,7 +76,8 @@ it("releases a settled native rejection but blocks unproven recovery without des
 });
 
 it("combines F1–F5 on one owned Project with native compute and PostgreSQL", async () => {
-  const db = createDb(inject("databaseUrl"));
+  const dbHandle = await createConnectedDatabase(inject("databaseUrl"));
+  const db = dbHandle.db;
   const id = newUuidV7();
   const workspaceId = newUuidV7();
   const userId = newUuidV7();
@@ -433,7 +434,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
         .where(eq(schema.workspaces.id, workspaceId));
       await db.delete(schema.user).where(eq(schema.user.id, userId));
     } finally {
-      await db.$client.end();
+      await dbHandle.close();
     }
   }
 }, 120000);

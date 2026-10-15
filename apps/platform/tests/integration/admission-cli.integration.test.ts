@@ -1,7 +1,7 @@
 import { newUuidV7 } from "@vibeeasy/contracts";
 import {
   consumeBetaAdmission,
-  createDb,
+  createConnectedDatabase,
   schema,
   verifyBetaAdmission,
 } from "@vibeeasy/db";
@@ -9,10 +9,11 @@ import { inArray } from "drizzle-orm";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { runCli } from "../../../../scripts/admission/cli.js";
 
-describe("Task 60 — Closed-Beta Admission Maintainer CLI Integration", () => {
-  const db = createDb({
+describe("Task 60 — Closed-Beta Admission Maintainer CLI Integration", async () => {
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
 
   const createdAdmissionIds: string[] = [];
   const createdUserIds: string[] = [];
@@ -28,7 +29,7 @@ describe("Task 60 — Closed-Beta Admission Maintainer CLI Integration", () => {
         .delete(schema.user)
         .where(inArray(schema.user.id, createdUserIds));
     }
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   it("issues an email-based admission and inspects it", async () => {

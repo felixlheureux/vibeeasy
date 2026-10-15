@@ -80,6 +80,7 @@ it.each([
   async ({ database, completion }) => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const inspection = new OptionalDatabaseFixture(release);
     const control = new SourceControlFixture(
       release,

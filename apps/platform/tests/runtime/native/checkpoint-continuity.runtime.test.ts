@@ -2,7 +2,7 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env as bindings } from "cloudflare:workers";
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, inject, it } from "vitest";
 import type { Env } from "../../../src/env.js";
@@ -63,9 +63,10 @@ it.each([
   async ({ staged, database, completion }) => {
     const signal = fixtureSignal;
     const execution = (async () => {
-      const db = createDb({
+      const dbHandle = await createConnectedDatabase({
         HYPERDRIVE: { connectionString: inject("databaseUrl") },
       });
+      const db = dbHandle.db;
       const projectId = newUuidV7(),
         workspaceId = newUuidV7();
       const compute = env.PROJECT_SANDBOX.getByName(projectId);
@@ -678,7 +679,7 @@ it.each([
             await state.storage.deleteAlarm();
           },
         );
-        await db.$client.end();
+        await dbHandle.close();
       }
     })();
     pending = execution;

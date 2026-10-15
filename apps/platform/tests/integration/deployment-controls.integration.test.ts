@@ -9,7 +9,7 @@ import {
   newId,
   newUuidV7,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, inject, it, vi } from "vitest";
@@ -519,7 +519,8 @@ it("lost restart response retains the one request and never emits a duplicate ev
 
 it("independent concurrent PostgreSQL callers admit one restart for a step attempt", async () => {
   const f = await setup();
-  const other = createDb(inject("databaseUrl"));
+  const otherHandle = await createConnectedDatabase(inject("databaseUrl"));
+  const other = otherHandle.db;
   try {
     await f.fail("build");
     await Promise.allSettled([
@@ -534,7 +535,7 @@ it("independent concurrent PostgreSQL callers admit one restart for a step attem
       restartRequestedAt: expect.any(Date),
     });
   } finally {
-    await other.$client.end();
+    await otherHandle.close();
     await f.cleanup();
   }
 });

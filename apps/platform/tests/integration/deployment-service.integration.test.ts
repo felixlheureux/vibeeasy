@@ -1,5 +1,5 @@
 import { newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, inject, it, vi } from "vitest";
 import { declareCheckpointDeployment } from "../../src/deployments/intent.js";
@@ -271,7 +271,10 @@ describe("durable deployment phases with PostgreSQL", () => {
     const entered = Promise.withResolvers<void>(),
       release = Promise.withResolvers<void>();
     let first: Promise<unknown> | undefined;
-    const independent = createDb(inject("databaseUrl"));
+    const independentHandle = await createConnectedDatabase(
+      inject("databaseUrl"),
+    );
+    const independent = independentHandle.db;
     try {
       vi.mocked(f.phases.build.execute).mockImplementation(async () => {
         entered.resolve();
@@ -300,7 +303,7 @@ describe("durable deployment phases with PostgreSQL", () => {
       try {
         await first;
       } finally {
-        await independent.$client.end();
+        await independentHandle.close();
         await f.cleanup();
       }
     }
@@ -508,7 +511,10 @@ async function declareReleases(
       sequence: checkpoint.sequence + index + 1,
     })),
   );
-  const connections = ids.map(() => createDb(inject("databaseUrl")));
+  const handles = await Promise.all(
+    ids.map(() => createConnectedDatabase(inject("databaseUrl"))),
+  );
+  const connections = handles.map((handle) => handle.db);
   try {
     await Promise.all(
       ids.map((id, index) => {
@@ -525,9 +531,7 @@ async function declareReleases(
       }),
     );
   } finally {
-    await Promise.all(
-      connections.map((connection) => connection.$client.end()),
-    );
+    await Promise.all(handles.map((handle) => handle.close()));
   }
   const [project] = await f.db
     .select()
@@ -539,7 +543,10 @@ async function declareReleases(
 
 it("coalesces concurrent checkpoint releases behind one running Project claim and admits only the latest", async () => {
   const f = await setup();
-  const independent = createDb(inject("databaseUrl"));
+  const independentHandle = await createConnectedDatabase(
+    inject("databaseUrl"),
+  );
+  const independent = independentHandle.db;
   const entered = Promise.withResolvers<void>(),
     release = Promise.withResolvers<void>();
   let running: Promise<unknown> | undefined;
@@ -597,7 +604,7 @@ it("coalesces concurrent checkpoint releases behind one running Project claim an
     try {
       await running;
     } finally {
-      await independent.$client.end();
+      await independentHandle.close();
       await f.cleanup();
     }
   }

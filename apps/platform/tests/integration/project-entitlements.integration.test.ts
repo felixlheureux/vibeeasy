@@ -4,7 +4,12 @@ import {
   parseProjectId,
   type WorkspaceInternalId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import {
   afterAll,
@@ -27,7 +32,8 @@ import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 describe("Project entitlement admission (real PostgreSQL)", () => {
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>>;
-  let db: ReturnType<typeof createDb>;
+  let db: Database;
+  let dbHandle: ConnectedDatabaseHandle;
   let actor: { userId: string };
   let workspaceId: string;
   let rights: ProjectEntitlements;
@@ -42,10 +48,11 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
 
   beforeAll(async () => {
     fixture = await createIsolatedDatabase(inject("databaseUrl"));
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
   });
   afterAll(async () => {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
   });
   beforeEach(async () => {
@@ -244,7 +251,8 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
       expect(await row()).toEqual(before);
     }
     rights = { ...rights, database: "included" };
-    const peerDb = createDb(fixture.databaseUrl);
+    const peerDbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    const peerDb = peerDbHandle.db;
     const peer = new ProjectsService(peerDb, quota, resolve);
     let first: ProjectResource;
     let second: ProjectResource;
@@ -254,7 +262,7 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
         peer.enableDatabase(actor, project.id),
       ]);
     } finally {
-      await peerDb.$client.end();
+      await peerDbHandle.close();
     }
     expect(first.database_enabled).toBe(true);
     expect(second).toEqual(first);
@@ -291,8 +299,12 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
         actor,
         createInput(`Wait ${operation}`),
       );
-      const gateDb = createDb(fixture.databaseUrl);
-      const contenderDb = createDb(fixture.databaseUrl);
+      const gateDbHandle = await createConnectedDatabase(fixture.databaseUrl);
+      const gateDb = gateDbHandle.db;
+      const contenderDbHandle = await createConnectedDatabase(
+        fixture.databaseUrl,
+      );
+      const contenderDb = contenderDbHandle.db;
       const gate = gateDb.$client;
       let pending: Promise<unknown> | undefined;
       try {
@@ -338,8 +350,8 @@ describe("Project entitlement admission (real PostgreSQL)", () => {
       } finally {
         await gate.query("ROLLBACK");
         await pending;
-        await contenderDb.$client.end();
-        await gateDb.$client.end();
+        await contenderDbHandle.close();
+        await gateDbHandle.close();
       }
     },
   );

@@ -1,4 +1,4 @@
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { is, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { expect, inject, it } from "vitest";
@@ -14,9 +14,10 @@ import {
 } from "../../src/projects/templates/registry.js";
 
 it("applies the committed baseline and production database/migration, release-intent, build-artifact candidate provenance and activation intent changes to fresh PostgreSQL 18", async () => {
-  const db = createDb({
+  const dbHandle = await createConnectedDatabase({
     HYPERDRIVE: { connectionString: inject("databaseUrl") },
   });
+  const db = dbHandle.db;
   try {
     const version = await db.execute(sql`show server_version_num`);
     expect(Number(version.rows[0]?.server_version_num)).toBeGreaterThanOrEqual(
@@ -212,6 +213,6 @@ it("applies the committed baseline and production database/migration, release-in
     ).rows;
     expect(another?.active_version_id).toBeNull();
   } finally {
-    await db.$client.end();
+    await dbHandle.close();
   }
 });

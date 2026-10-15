@@ -2,17 +2,13 @@
 
 This is the authoritative execution order. Take **one executable task at a time**, following numbered sections and rows from top to bottom; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup. Historical next-task pointers do not override this index.
 
-**Next: [522](522-retire-custom-postgres-client.md).** [519](519-owned-postgres-connection-primitive.md) introduced and locally proved the connected PostgreSQL primitive; [520](520-auth-owned-database-lifetimes.md) adopted it in Auth; [521](521-platform-owned-database-lifetimes.md) adopted it in Platform. Remaining staged callers move in 522 before the coherent rollout. [470](470-remaining-error-visibility-acceptance.md) and parent [449](449-remaining-error-visibility-plan.md) retain their accepted proof.
+**Next: [494](494-native-command-receipts.md).** [522](522-retire-custom-postgres-client.md) completed the single connected PostgreSQL client foundation locally. [470](470-remaining-error-visibility-acceptance.md) and parent [449](449-remaining-error-visibility-plan.md) retain their accepted proof.
 
-**Current admission — 2026-10-15:** 521 is complete with local Platform PostgreSQL, MCP stream, Workflow and deterministic proof; 522 is next. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
+**Current admission — 2026-10-15:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof; 494 is next. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
 ## 1. Backend foundations
 
-[514](514-backend-simplification-plan.md) owns the researched target design, complete Project archival removal and shared mechanics. 470 has completed the required diagnostic acceptance before these foundations. Existing Projects and data remain when archival is removed; future proper deletion is out of scope. These foundations and the runtime/source redesign ship together at 489, with no intermediate compatibility deployment.
-
-| Task | Outcome |
-| --- | --- |
-| [522](522-retire-custom-postgres-client.md) | Delete custom driver subclass and remaining callers |
+[514](514-backend-simplification-plan.md) owns the researched target design, complete Project archival removal and shared mechanics. 470 and 519–522 completed the required diagnostic and PostgreSQL foundations. Existing Projects and data remain when archival is removed; future proper deletion is out of scope. These foundations and the runtime/source redesign ship together at 489, with no intermediate compatibility deployment.
 
 ## 2. Reliable workspaces and durable source — after 522
 

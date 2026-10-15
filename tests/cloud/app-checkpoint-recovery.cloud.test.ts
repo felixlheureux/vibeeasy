@@ -25,6 +25,7 @@ describe("hosted App checkpoint after physical recovery", () => {
   it("checkpoints a server edit after physical recovery and warm ensure", async () => {
     const runId = `e2e-${randomBytes(6).toString("hex")}`;
     const release = new ProductionReleaseFixture(config);
+    await release.connect();
     const world: CloudAcceptanceWorld = new CloudAcceptanceWorld(
       config,
       runId,

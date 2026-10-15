@@ -2,8 +2,9 @@ import { getEnvironmentConfig } from "@vibeeasy/config";
 import {
   type BetaAdmission,
   createBetaAdmission,
-  createDb,
+  createConnectedDatabase,
   type Database,
+  type ConnectedDatabaseHandle,
   findActiveAdmissionByEmail,
   getBetaAdmission,
   revokeBetaAdmission,
@@ -240,7 +241,7 @@ export async function runCli(
 
   // Database client resolution
   let db: Database;
-  let clientToClose: { end: () => Promise<void> } | undefined;
+  let dbHandle: ConnectedDatabaseHandle | undefined;
 
   if (options?.db) {
     db = options.db;
@@ -260,8 +261,8 @@ export async function runCli(
     }
 
     try {
-      db = createDb({ HYPERDRIVE: { connectionString: rawUrl.trim() } });
-      clientToClose = db.$client;
+      dbHandle = await createConnectedDatabase(rawUrl.trim());
+      db = dbHandle.db;
     } catch (err) {
       stderr(
         redactOutputString(
@@ -456,11 +457,11 @@ export async function runCli(
     }
     return 4;
   } finally {
-    if (clientToClose) {
+    if (dbHandle) {
       try {
-        await clientToClose.end();
-      } catch {
-        // Ignore teardown disconnect errors
+        await dbHandle.close();
+      } catch (error) {
+        stderr(redactOutputString(`Database cleanup error: ${error instanceof Error ? error.message : "unknown"}`));
       }
     }
   }

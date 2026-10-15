@@ -14,7 +14,12 @@ import {
   newUuidV7,
   ProjectResourceSchema,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
@@ -30,8 +35,10 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
     join(tmpdir(), "vibeeasy-development-state-"),
   );
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
-  let db: ReturnType<typeof createDb> | undefined;
-  let concurrentDb: ReturnType<typeof createDb> | undefined;
+  let db: Database | undefined;
+  let dbHandle: ConnectedDatabaseHandle;
+  let concurrentDb: Database | undefined;
+  let concurrentDbHandle: ConnectedDatabaseHandle;
   try {
     const journal = JSON.parse(
       await readFile(join(migrationsFolder, "meta/_journal.json"), "utf8"),
@@ -54,8 +61,10 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
       inject("databaseUrl"),
       oldMigrations,
     );
-    db = createDb(fixture.databaseUrl);
-    concurrentDb = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
+    concurrentDbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    concurrentDb = concurrentDbHandle.db;
     const workspaceId = newUuidV7();
     const actor = { userId: newUuidV7() };
     await db.insert(schema.user).values({
@@ -172,8 +181,8 @@ it("preserves legacy unknown, defaults only future Projects and admits one monot
     );
     expect(await service.get(actor, id)).toEqual(beforeCutover);
   } finally {
-    await concurrentDb?.$client.end();
-    await db?.$client.end();
+    await concurrentDbHandle?.close();
+    await dbHandle?.close();
     await fixture?.dispose();
     await rm(oldMigrations, { recursive: true, force: true });
   }

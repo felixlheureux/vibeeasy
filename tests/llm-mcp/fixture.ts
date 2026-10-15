@@ -8,7 +8,7 @@ import {
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import {
   createBetaAdmission,
-  createDb,
+  createConnectedDatabase,
   resolveUserWorkspace,
   schema,
 } from "@vibeeasy/db";
@@ -148,7 +148,8 @@ export async function createFixture(
   databaseUrl: string,
   scope = "projects:read",
 ) {
-  const db = createDb(databaseUrl);
+  const dbHandle = await createConnectedDatabase(databaseUrl);
+  const db = dbHandle.db;
   const listeners: Server[] = [];
   let client: Client | undefined;
   const clients: Client[] = [];
@@ -227,7 +228,7 @@ export async function createFixture(
         .delete(schema.betaAdmissions)
         .where(eq(schema.betaAdmissions.email, email));
     });
-    await cleanup(() => db.$client.end());
+    await cleanup(() => dbHandle.close());
     if (failures.length)
       throw new Error(
         "PRODUCT fixture owned cleanup failed (details suppressed)",

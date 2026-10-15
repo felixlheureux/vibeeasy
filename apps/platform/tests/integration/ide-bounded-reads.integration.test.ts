@@ -1,13 +1,14 @@
 import { DEFAULT_READ_LINES, newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 
-const db = createDb({
+const dbHandle = await createConnectedDatabase({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
 });
+const db = dbHandle.db;
 const internalId = newUuidV7();
 const workspaceId = newUuidV7();
 beforeAll(async () => {
@@ -28,7 +29,7 @@ afterAll(async () => {
   await db
     .delete(schema.workspaces)
     .where(eq(schema.workspaces.id, workspaceId));
-  await db.$client.end();
+  await dbHandle.close();
 });
 
 describe("HeadlessIdeService bounded reads", () => {

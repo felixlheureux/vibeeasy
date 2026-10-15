@@ -34,6 +34,7 @@ function verifyCleanup(errors: unknown[], primary: unknown) {
 describe("hosted included agent Project creation", () => {
   it("converges concurrent and lost-response creation, enforces retained quota and develops the selected Project without release", async () => {
     const observer = new ProductionReleaseFixture(config);
+    await observer.connect();
     const database = new OptionalDatabaseFixture(observer);
     const world = new CloudAcceptanceWorld(config);
     let primary: unknown;

@@ -1,5 +1,10 @@
 import { newUuidV7, parseProjectId } from "@vibeeasy/contracts";
-import { createDb, type Database, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import {
   afterAll,
@@ -16,7 +21,7 @@ import { createIsolatedDatabase } from "./support/isolated-database.js";
 
 describe("Project naming (PostgreSQL)", () => {
   let db: Database;
-  let connections: Database[];
+  let connections: ConnectedDatabaseHandle[];
   let owners: { workspaceId: string; userId: string }[];
   let fixtureDatabase: Awaited<ReturnType<typeof createIsolatedDatabase>>;
 
@@ -27,12 +32,12 @@ describe("Project naming (PostgreSQL)", () => {
     await fixtureDatabase?.dispose();
   });
 
-  function connection() {
-    const handle = createDb({
+  async function connection() {
+    const handle = await createConnectedDatabase({
       HYPERDRIVE: { connectionString: fixtureDatabase.databaseUrl },
     });
     connections.push(handle);
-    return handle;
+    return handle.db;
   }
   function service(handle = db) {
     return new ProjectsService(handle);
@@ -57,10 +62,10 @@ describe("Project naming (PostgreSQL)", () => {
     });
     return fixture;
   }
-  beforeEach(() => {
+  beforeEach(async () => {
     connections = [];
     owners = [];
-    db = connection();
+    db = await connection();
   });
   afterEach(async () => {
     try {
@@ -71,7 +76,7 @@ describe("Project naming (PostgreSQL)", () => {
         await db.delete(schema.user).where(eq(schema.user.id, fixture.userId));
       }
     } finally {
-      await Promise.all(connections.map((handle) => handle.$client.end()));
+      await Promise.all(connections.map((handle) => handle.close()));
     }
   });
 
@@ -147,8 +152,8 @@ describe("Project naming (PostgreSQL)", () => {
     async (kind) => {
       const actor = await owner();
       const results = await Promise.allSettled([
-        service(connection()).create(actor, { name: "Québec" }),
-        service(connection()).create(actor, {
+        service(await connection()).create(actor, { name: "Québec" }),
+        service(await connection()).create(actor, {
           name: kind === "identical" ? "Que\u0301bec" : "Quebec",
         }),
       ]);
@@ -177,8 +182,8 @@ describe("Project naming (PostgreSQL)", () => {
     async (winner) => {
       const actor = await owner();
       const original = await service().create(actor, { name: "Original" });
-      const blocked = connection();
-      const rival = connection();
+      const blocked = await connection();
+      const rival = await connection();
       const fixtureName = `naming_${actor.workspaceId.replaceAll("-", "")}`;
       const { rows: pidRows } = await blocked.$client.query<{ pid: number }>(
         "select pg_backend_pid() as pid",

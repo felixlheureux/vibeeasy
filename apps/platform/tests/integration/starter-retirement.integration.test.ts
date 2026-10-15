@@ -10,7 +10,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { expect, inject, it } from "vitest";
@@ -26,7 +31,8 @@ it("retires Starter only after active and archived ownership is removed, preserv
     join(tmpdir(), "vibeeasy-retirement-migrations-"),
   );
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
-  let db: ReturnType<typeof createDb> | undefined;
+  let db: Database | undefined;
+  let dbHandle: ConnectedDatabaseHandle;
   try {
     const journal = JSON.parse(
       await readFile(join(folder, "meta/_journal.json"), "utf8"),
@@ -45,7 +51,8 @@ it("retires Starter only after active and archived ownership is removed, preserv
       ),
     );
     fixture = await createIsolatedDatabase(inject("databaseUrl"), previous);
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
     const workspaceId = newUuidV7();
     const actor = { userId: newUuidV7() };
     await db.insert(schema.user).values({
@@ -223,7 +230,7 @@ it("retires Starter only after active and archived ownership is removed, preserv
       cause: { message: "Template versions are immutable" },
     });
   } finally {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
     await rm(previous, { recursive: true, force: true });
   }

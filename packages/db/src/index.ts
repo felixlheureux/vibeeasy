@@ -2,15 +2,9 @@ export * from "./admission.js";
 export type {
   Database,
   DatabaseBindingInput,
-  DatabaseClient,
   HyperdriveBinding,
 } from "./client.js";
-export {
-  createDatabaseClient,
-  createDb,
-  RequestScopedClient,
-  resolveConnectionString,
-} from "./client.js";
+export { resolveConnectionString } from "./client.js";
 export { VibeEasyDbError } from "./errors.js";
 export {
   type ConnectedDatabase,

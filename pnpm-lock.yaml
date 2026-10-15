@@ -186,6 +186,9 @@ importers:
       '@types/node':
         specifier: ^24.13.6
         version: 24.13.6
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       '@vibeeasy/config':
         specifier: workspace:*
         version: link:packages/config
@@ -204,6 +207,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
       tsx:
         specifier: ^4.20.5
         version: 4.23.15

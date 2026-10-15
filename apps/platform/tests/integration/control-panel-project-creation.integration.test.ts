@@ -4,7 +4,12 @@ import {
   newUuidV7,
   parseProjectId,
 } from "@vibeeasy/contracts";
-import { createDb, schema } from "@vibeeasy/db";
+import {
+  type ConnectedDatabaseHandle,
+  createConnectedDatabase,
+  type Database,
+  schema,
+} from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { handleControlPanel } from "../../../control-panel/src/worker.js";
@@ -19,7 +24,8 @@ const dashboard = "https://dashboard.example";
 
 describe("session-only dashboard Project admission (PostgreSQL)", () => {
   let fixture: Awaited<ReturnType<typeof createIsolatedDatabase>>;
-  let db: ReturnType<typeof createDb>;
+  let db: Database;
+  let dbHandle: ConnectedDatabaseHandle;
   const actor = { userId: newUuidV7() };
   const workspaceId = newUuidV7();
   const authFetch = vi.fn(async (request: Request) =>
@@ -42,7 +48,8 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
   let env: Env;
   beforeAll(async () => {
     fixture = await createIsolatedDatabase(inject("databaseUrl"));
-    db = createDb(fixture.databaseUrl);
+    dbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    db = dbHandle.db;
     await db.insert(schema.user).values({
       id: actor.userId,
       name: "Dashboard creator",
@@ -73,7 +80,7 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
     } as unknown as Env;
   });
   afterAll(async () => {
-    await db?.$client.end();
+    await dbHandle?.close();
     await fixture?.dispose();
   });
 
@@ -247,8 +254,12 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
   });
 
   it("rechecks revoked membership after waiting for admission, before insertion", async () => {
-    const gateDb = createDb(fixture.databaseUrl);
-    const contenderDb = createDb(fixture.databaseUrl);
+    const gateDbHandle = await createConnectedDatabase(fixture.databaseUrl);
+    const gateDb = gateDbHandle.db;
+    const contenderDbHandle = await createConnectedDatabase(
+      fixture.databaseUrl,
+    );
+    const contenderDb = contenderDbHandle.db;
     const gate = gateDb.$client;
     let pending: Promise<unknown> | undefined;
     try {
@@ -283,8 +294,8 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
     } finally {
       await gate.query("ROLLBACK");
       await pending;
-      await contenderDb.$client.end();
-      await gateDb.$client.end();
+      await contenderDbHandle.close();
+      await gateDbHandle.close();
       await db
         .insert(schema.workspaceMembers)
         .values({ workspaceId, userId: actor.userId, role: "owner" })
