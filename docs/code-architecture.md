@@ -481,6 +481,14 @@ Apply, independent observation and cleanup/persistence failures remain separate
 causes. Neither process evidence nor diagnostic delivery changes synced apply
 admission or PostgreSQL provenance, and no uncertain SQL is replayed.
 
+Candidate health retains at most first-distinct/final bounded probe errors and
+one terminal summary through the existing deployment capture. Status/type/body/
+JSON/schema/transport and cleanup phases stay distinct without health-body or
+request-URL retention. The owning production phase supplies explicit overall
+deadline provenance; attempt timeout and caller cancellation remain separate.
+Health uses the existing 1 KiB contract and original timers/backoff. No per-probe
+capture, provider mutation, credential header or old-route change is introduced.
+
 Production serving projection is the dedicated eventually-consistent Workers KV Project route. PostgreSQL retains durable activation intent and `projects.active_deployment_id` as confirmed active business state. Dispatch reads only the canonical route metadata contract and WfP namespace, independently of the control plane. No provider “active version” or latest-candidate heuristic participates.
 
 The D1/publication Cloudflare adapters share one private bounded HTTP response

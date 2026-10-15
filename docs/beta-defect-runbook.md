@@ -285,3 +285,19 @@ A verified settings/content mismatch remains distinct from failed inspection.
 Read-only 404 absence, durable D1/publication intent and inspect-first recovery
 retain their existing meaning; an improved reason never authorizes a repeated
 create/upload. Task 470 owns fresh matching hosted retrieval.
+
+## Candidate health failures
+
+The final deployment occurrence retains bounded first-distinct/final probe
+reasons with safe HTTP status and `health.dispatch`, `health.status`,
+`health.content_type`, `health.body_read`/`body_limit`, `health.json_parse`,
+`health.schema` or cleanup phase. It reports total attempts and elapsed time;
+no per-probe terminal occurrence or customer health body/header/URL is captured.
+`health.attempt_timeout`, `health.overall_deadline` and `health.cancellation`
+distinguish the known clocks and deliberate caller stop. Unattributed caller
+abort is not relabeled a proven deadline. An abandoned dispatch explicitly notes
+that late-response cleanup was unobserved within its budget; its late reader
+cancellation cannot replace the already observed primary reason.
+The exact candidate GET stays read-only under the same strict health contract,
+deadlines and backoff; no health result changes an old serving release or
+establishes Project ownership. Matching hosted source/old-Live proof remains 470.

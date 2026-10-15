@@ -7,6 +7,13 @@ export interface CandidateHealth {
   verify(candidate: string, signal: AbortSignal): Promise<void>;
 }
 
+/** Owned signal provenance; health and its phase execute in the same Worker. */
+export class CandidateHealthDeadline extends Error {
+  constructor() {
+    super("Candidate health overall deadline exhausted");
+  }
+}
+
 export function productionHealthPhase(
   publisher: Pick<DeploymentPublisher, "verifiedCandidate">,
   health: CandidateHealth,
@@ -14,7 +21,10 @@ export function productionHealthPhase(
 ): DeploymentPhase {
   const verify = async (context: DeploymentPhaseContext) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), runtime.healthTimeoutMs);
+    const timer = setTimeout(
+      () => controller.abort(new CandidateHealthDeadline()),
+      runtime.healthTimeoutMs,
+    );
     try {
       const candidate = await publisher.verifiedCandidate(
         context,
