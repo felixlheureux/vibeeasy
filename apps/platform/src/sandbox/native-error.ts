@@ -14,7 +14,7 @@ import { Telemetry, type TelemetrySink } from "../observability.js";
 export function captureNativeOrigin(
   error: unknown,
   env: { VIBEEASY_ENVIRONMENT?: string; VIBEEASY_RELEASE?: string },
-  projectId: string,
+  owner: string | { deployment_id: string },
   operation: string,
   sink?: TelemetrySink,
   operationId?: string,
@@ -27,7 +27,7 @@ export function captureNativeOrigin(
       trace_id: crypto.randomUUID(),
     },
     {
-      project_id: projectId,
+      ...(typeof owner === "string" ? { project_id: owner } : owner),
       provider_operation: operation,
       operation_id: operationId,
     },
@@ -91,8 +91,8 @@ export function captureNativeOrigin(
   return copy;
 }
 
-/** Called only on the trusted ProjectSandbox rejection, never on customer output. */
-export function receiveNativeFailure(error: unknown): never {
+/** Called only on trusted native receiver failures, never on customer output. */
+export function restoreNativeFailureContext<T>(error: T): T {
   const origin = diagnosticData(error, "nativeOrigin");
   const id = diagnosticData(origin, "error_id");
   const context = diagnosticData(error, "diagnostic");
@@ -104,6 +104,11 @@ export function receiveNativeFailure(error: unknown): never {
     /^[0-9a-f-]{36}$/.test(id)
   )
     enrichError(error, { origin_error_id: id });
+  return error;
+}
+
+export function receiveNativeFailure(error: unknown): never {
+  restoreNativeFailureContext(error);
   const code = diagnosticData(error, "code");
   if (typeof code === "string" && Object.hasOwn(errors, code)) {
     const normalized = normalizeError(error);

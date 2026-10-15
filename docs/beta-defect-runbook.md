@@ -175,8 +175,21 @@ The record contains the known stage/exit and two bounded, sanitized, credential-
 This restricted operator diagnostic is excluded from Sentry, generic telemetry and
 public release details. Pattern redaction cannot guarantee arbitrary customer-printed
 secrets are absent: account-authorized access and retention remain part of this boundary.
-Missing/malformed evidence falls back to the generic error; inspection does not rerun
-the build or emit another event. Previously discarded output cannot be recovered.
+`diagnostic_status` distinguishes `available`, `not_read`, `read_failed` and
+`invalid` evidence; empty tails with an unavailable status do not establish empty
+process output. An independently observed exit code survives a failed tail read.
+Previously discarded output cannot be recovered.
+
+Native build failures also retain a separate bounded `platform.error` origin graph
+without process tails. Follow the deployment caller's `origin_error_id` to find
+the originating stack and ordered build/observation/cleanup causes. Phases include
+`build.runner`, `build.stdout`, `build.exit`, `build.stderr`, `build.cleanup` and
+`build.inspection`. Cleanup failure keeps the receipt uncertain and outcome unknown;
+it does not erase the build cause or authorize another build. Inspection retains
+an unknown result plus private origin evidence on failure; the deployment adapter
+propagates it to the existing terminal capture. Normal inspection does not replay
+the build or repeat its output-tail event. Local proof is recorded in Task 455;
+matching hosted source/caller retrieval remains with Task 470.
 
 ## Verify delivery and noise
 

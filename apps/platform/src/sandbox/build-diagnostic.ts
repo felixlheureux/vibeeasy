@@ -94,6 +94,10 @@ export function logBuildFailure(
   deploymentId: string,
   stage: string,
   diagnostic?: ReturnType<typeof parseBuildDiagnostic>,
+  evidence: "not_read" | "read_failed" | "invalid" | "available" = diagnostic
+    ? "available"
+    : "not_read",
+  exitCode?: number,
 ) {
   try {
     const stdout = sanitizeFailureTail(diagnostic?.stdout_tail ?? "");
@@ -102,9 +106,10 @@ export function logBuildFailure(
       event: "deployment.build_failed",
       deployment_id: formatDeploymentId(deploymentId),
       stage: diagnostic?.stage ?? stage,
-      ...(diagnostic?.exit_code == null
+      diagnostic_status: evidence,
+      ...((diagnostic?.exit_code ?? exitCode) == null
         ? {}
-        : { exit_code: diagnostic.exit_code }),
+        : { exit_code: diagnostic?.exit_code ?? exitCode }),
       ...(diagnostic
         ? {
             reason: diagnostic.reason,

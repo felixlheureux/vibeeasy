@@ -19,6 +19,11 @@ import {
   SourceBackupRecordSchema,
 } from "../../../src/development-source-backups/record.js";
 import {
+  getDiagnosticContext,
+  projectPrivateError,
+} from "../../../src/errors.js";
+import { Telemetry } from "../../../src/observability.js";
+import {
   BASIC_SOURCE_REF,
   BASIC_VERSION_ID,
   GAME_SOURCE_REF,
@@ -38,10 +43,12 @@ it.each([
   { profile: "game", databaseRequired: false },
   { profile: "compile-failure", databaseRequired: false },
   { profile: "install-failure", databaseRequired: false },
+  { profile: "compile-failure", databaseRequired: false, fault: "cleanup" },
+  { profile: "compile-failure", databaseRequired: false, fault: "stderr" },
   { profile: "success", databaseRequired: false },
 ])(
-  "restores an exact real backup, builds offline with $profile and DB applicability $databaseRequired and recovers after eviction",
-  async ({ profile, databaseRequired }) => {
+  "restores an exact real backup, builds offline with $profile and DB applicability $databaseRequired fault $fault and recovers after eviction",
+  async ({ profile, databaseRequired, fault }) => {
     const id = newUuidV7();
     const runner = env.DEPLOYMENT_BUILD_RUNNER.getByName(id);
     let backup: SourceBackupRecord | undefined;
@@ -199,31 +206,99 @@ ${files[configFile]}`;
           const logger = vi
             .spyOn(console, "error")
             .mockImplementation(() => {});
+          const seams = instance as unknown as {
+            destroy(deadlineMs: number): Promise<void>;
+            readDiagnostic(
+              stream: ReadableStream<Uint8Array> | null,
+              deadlineMs: number,
+            ): Promise<Uint8Array>;
+          };
+          const destroyOriginal = seams.destroy.bind(seams);
+          const readOriginal = seams.readDiagnostic.bind(seams);
+          let destroys = 0;
+          const destroy = vi
+            .spyOn(seams, "destroy")
+            .mockImplementation(async (deadlineMs) => {
+              if (fault === "cleanup" && ++destroys === 2)
+                throw Error(
+                  "distinctive cleanup acknowledgement lost token=cleanup-canary",
+                );
+              return destroyOriginal(deadlineMs);
+            });
+          const read = vi
+            .spyOn(seams, "readDiagnostic")
+            .mockImplementation(async (...args) => {
+              const result = await readOriginal(...args);
+              if (fault === "stderr")
+                throw Error(
+                  "distinctive diagnostic stream read refused token=stderr-canary",
+                );
+              return result;
+            });
           try {
-            await expect(
-              instance.build(identity, source, Date.now() + 90_000, false),
-            ).rejects.toMatchObject({
+            const failure = await instance
+              .build(identity, source, Date.now() + 90_000, false)
+              .catch((error: unknown) => error);
+            expect(failure).toMatchObject({
               code: "deployment.failed",
-              outcome: "never",
+              outcome: fault === "cleanup" ? "unknown" : "never",
             });
-            expect(logger).toHaveBeenCalledTimes(1);
-            const event = logger.mock.calls[0]?.[0];
-            expect(event).toMatchObject({
-              event: "deployment.build_failed",
-              deployment_id: formatDeploymentId(id),
-              stage: profile === "compile-failure" ? "compile" : "install",
-              exit_code: 1,
-            });
-            if (profile === "compile-failure") {
-              expect(event.stdout_tail).toContain("stdout failure marker");
-              expect(event.stderr_tail).toContain(
-                "Cannot resolve module fixture",
+            const records = logger.mock.calls.map((call) => call[0]);
+            expect(
+              records.filter((record) => record.event === "platform.error"),
+            ).toHaveLength(1);
+            expect(
+              records.filter(
+                (record) => record.event === "deployment.build_failed",
+              ),
+            ).toHaveLength(1);
+            const event = records.find(
+              (record) => record.event === "deployment.build_failed",
+            );
+            const origin = records.find(
+              (record) => record.event === "platform.error",
+            );
+            const evidence = JSON.stringify(origin);
+            expect(evidence).toContain("deployment-build-runner.ts");
+            expect(evidence).toContain(
+              fault === "stderr"
+                ? "build_command_rejected"
+                : `build_${profile === "install-failure" ? "install" : "compile"}_rejected`,
+            );
+            if (fault)
+              expect(evidence).toContain(
+                fault === "cleanup"
+                  ? "distinctive cleanup acknowledgement lost"
+                  : "distinctive diagnostic stream read refused",
               );
-              expect(event.truncated).toBe(true);
-            } else
-              expect(`${event.stdout_tail}${event.stderr_tail}`).toContain(
-                "ERR_PNPM_",
-              );
+            expect(evidence).not.toContain("-canary");
+            expect(evidence).not.toContain("Cannot resolve module fixture");
+            expect(evidence).not.toContain("stdout failure marker");
+            expect(origin.deployment_id).toBe(formatDeploymentId(id));
+            expect(event.diagnostic_status).toBe(
+              fault === "stderr" ? "read_failed" : "available",
+            );
+            if (fault === "stderr") {
+              expect(event.exit_code).toBe(1);
+              expect(evidence).toContain('"exit_code":1');
+            } else {
+              expect(event).toMatchObject({
+                event: "deployment.build_failed",
+                deployment_id: formatDeploymentId(id),
+                stage: profile === "compile-failure" ? "compile" : "install",
+                exit_code: 1,
+              });
+              if (profile === "compile-failure") {
+                expect(event.stdout_tail).toContain("stdout failure marker");
+                expect(event.stderr_tail).toContain(
+                  "Cannot resolve module fixture",
+                );
+                expect(event.truncated).toBe(true);
+              } else
+                expect(`${event.stdout_tail}${event.stderr_tail}`).toContain(
+                  "ERR_PNPM_",
+                );
+            }
             const encoded = JSON.stringify(event);
             for (const secret of [
               "synthetic-token",
@@ -239,17 +314,76 @@ ${files[configFile]}`;
             expect(
               new TextEncoder().encode(event.stderr_tail).length,
             ).toBeLessThanOrEqual(8192);
-            expect(state.container?.running).toBe(false);
+            expect(state.container?.running).toBe(fault === "cleanup");
             expect(
               (await state.storage.get<{ status: string }>("build"))?.status,
-            ).toBe("settled");
-            expect(
-              await instance.inspect(identity, Date.now() + 10_000),
-            ).toEqual({ status: "retry_safe" });
-            expect(logger).toHaveBeenCalledTimes(1);
+            ).toBe(fault === "cleanup" ? "running" : "settled");
+            // The actual DO helper crosses RPC with the returned bounded error;
+            // the caller adapter must restore origin/classification without prototypes.
+            return failure;
           } finally {
+            destroy.mockRestore();
+            read.mockRestore();
             logger.mockRestore();
           }
+        }).then(async (received) => {
+          const terminal: object[] = [];
+          const telemetry = new Telemetry(
+            {
+              service: "platform",
+              environment: "local",
+              release: "task455",
+              trace_id: crypto.randomUUID(),
+            },
+            {},
+            {
+              log: () => {},
+              warn: (value) => terminal.push(value),
+              error: (value) => terminal.push(value),
+            },
+          );
+          const adapter = deploymentBuildRuntime({
+            build: async () => {
+              throw received;
+            },
+            inspect: (identity, deadline) => runner.inspect(identity, deadline),
+          });
+          const caller = await adapter
+            .build(identity, source, Date.now() + 10_000, false)
+            .catch((error: unknown) => error);
+          expect(caller).toBeInstanceOf(DeploymentPhaseFailure);
+          expect(getDiagnosticContext(caller)?.origin_error_id).toBe(
+            (received as Error & { nativeOrigin: { error_id: string } })
+              .nativeOrigin.error_id,
+          );
+          telemetry.capture(caller);
+          telemetry.capture(caller);
+          expect(terminal).toHaveLength(1);
+          const graph = JSON.stringify(projectPrivateError(caller).evidence);
+          expect(graph).toContain(
+            fault === "stderr"
+              ? "build_command_rejected"
+              : `build_${profile === "install-failure" ? "install" : "compile"}_rejected`,
+          );
+          expect(graph).not.toContain("-canary");
+          expect(graph).not.toContain("Cannot resolve module fixture");
+          if (fault) {
+            const reason =
+              fault === "cleanup"
+                ? "distinctive cleanup acknowledgement lost"
+                : "distinctive diagnostic stream read refused";
+            expect(graph).toContain(reason);
+            expect(graph).toContain(
+              fault === "cleanup" ? "build.cleanup" : "build.stderr",
+            );
+            expect(JSON.stringify(terminal[0])).toContain(reason);
+          }
+          expect(JSON.stringify(terminal[0])).toContain(
+            getDiagnosticContext(caller)?.origin_error_id,
+          );
+          expect(JSON.stringify(terminal[0])).not.toContain(
+            "Cannot resolve module fixture",
+          );
         });
         expect(await env.DEPLOYMENT_ARTIFACTS.head(artifactKey(id))).toBeNull();
         return;
@@ -350,8 +484,9 @@ ${files[configFile]}`;
         ...identity,
         publicUrl: "https://different.apps.example.com",
       };
-      expect(await runner.inspect(drift, Date.now() + 10_000)).toEqual({
+      expect(await runner.inspect(drift, Date.now() + 10_000)).toMatchObject({
         status: "unknown",
+        failure: { cause: { cause: { message: "build_identity_drift" } } },
       });
       await expect(
         deploymentBuildRuntime(runner).build(
@@ -362,16 +497,23 @@ ${files[configFile]}`;
         ),
       ).rejects.toMatchObject({ outcome: "never" });
       const runtime = deploymentBuildRuntime(runner);
-      await expect(
-        runtime.build(
+      const rejected = await runtime
+        .build(
           { ...identity, checkpointId: crypto.randomUUID() },
           source,
           Date.now() + 10_000,
-        ),
-      ).rejects.toMatchObject({
+        )
+        .catch((error: unknown) => error);
+      expect(rejected).toMatchObject({
         outcome: "never",
         constructor: DeploymentPhaseFailure,
       });
+      expect(getDiagnosticContext(rejected)?.origin_error_id).toMatch(
+        /^[0-9a-f-]{36}$/,
+      );
+      expect(JSON.stringify(projectPrivateError(rejected).evidence)).toContain(
+        "build_identity_drift",
+      );
       await env.DEPLOYMENT_ARTIFACTS.delete(key);
       expect(await runner.inspect(identity, Date.now() + 10_000)).toEqual({
         status: "unknown",
@@ -463,7 +605,13 @@ it.each([
           try {
             expect(
               await instance.inspect(identity, Date.now() + 10_000),
-            ).toEqual({ status: "unknown" });
+            ).toMatchObject({
+              status: "unknown",
+              failure: {
+                outcome: "unknown",
+                cause: { message: "owned cleanup response loss" },
+              },
+            });
             expect(
               (await state.storage.get<{ status: string }>("build"))?.status,
             ).toBe("running");
@@ -538,5 +686,92 @@ it.each(["missing", "corrupt"])(
         await state.container?.destroy();
       });
     }
+  },
+);
+
+it.each(["error", "null"])(
+  "retains %s inspection read rejection at native origin and deployment adapter without settling compute",
+  async (kind) => {
+    const id = crypto.randomUUID();
+    const runner = env.DEPLOYMENT_BUILD_RUNNER.getByName(id);
+    const identity = {
+      deploymentId: id,
+      checkpointId: crypto.randomUUID(),
+      sourceBackupId: crypto.randomUUID(),
+      backupSha256: "a".repeat(64),
+      gitCommitSha: "b".repeat(40),
+      publicUrl: "https://prj-01arz3ndektsv4rrffq69g5fav.apps.example.com",
+    };
+    const received = await runInDurableObject(
+      runner,
+      async (instance, state) => {
+        await state.storage.put("build", { identity, status: "running" });
+        const read = vi
+          .spyOn(state.storage, "get")
+          .mockRejectedValue(
+            kind === "null"
+              ? null
+              : new Error(
+                  "distinctive build receipt read unavailable token=inspection-canary",
+                ),
+          );
+        const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          const observation = await instance.inspect(
+            identity,
+            Date.now() + 10_000,
+          );
+          expect(observation.status).toBe("unknown");
+          const failure =
+            observation.status === "unknown" ? observation.failure : undefined;
+          expect(failure).toMatchObject({
+            outcome: "unknown",
+            diagnostic: { phase: "build.inspection" },
+          });
+          expect(logger).toHaveBeenCalledTimes(1);
+          const origin = logger.mock.calls[0]?.[0];
+          expect(origin.event).toBe("platform.error");
+          expect(JSON.stringify(origin)).toContain(
+            kind === "null"
+              ? "build inspection threw no exception"
+              : "distinctive build receipt read unavailable",
+          );
+          if (kind === "null")
+            expect(JSON.stringify(origin)).toContain("unsupported_message");
+          expect(JSON.stringify(origin)).not.toContain("inspection-canary");
+          expect(origin.error_id).toBe(
+            (failure as Error & { nativeOrigin: { error_id: string } })
+              .nativeOrigin.error_id,
+          );
+          return failure;
+        } finally {
+          read.mockRestore();
+          logger.mockRestore();
+          expect(
+            (await state.storage.get<{ status: string }>("build"))?.status,
+          ).toBe("running");
+          expect(state.container?.running).toBe(false);
+        }
+      },
+    );
+    const adapter = deploymentBuildRuntime({
+      build: (...args) => runner.build(...args),
+      inspect: async () => ({ status: "unknown", failure: received as Error }),
+    });
+    const failure = await adapter
+      .inspect(identity, Date.now() + 10_000)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(DeploymentPhaseFailure);
+    expect(failure).toMatchObject({ outcome: "unknown" });
+    expect(getDiagnosticContext(failure)?.phase).toBe("build.inspection");
+    expect(getDiagnosticContext(failure)?.origin_error_id).toBe(
+      (received as Error & { nativeOrigin: { error_id: string } }).nativeOrigin
+        .error_id,
+    );
+    expect(JSON.stringify(projectPrivateError(failure).evidence)).toContain(
+      kind === "null"
+        ? "build inspection threw no exception"
+        : "distinctive build receipt read unavailable",
+    );
   },
 );

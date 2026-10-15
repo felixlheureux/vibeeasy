@@ -86,3 +86,24 @@ it("bounds JSON escaping/redaction expansion and never propagates a logger failu
     BUILD_DIAGNOSTIC_FRAME_BYTES,
   );
 });
+
+it("distinguishes unavailable, invalid and failed reads from empty diagnostic tails", () => {
+  const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+  for (const status of ["not_read", "invalid", "read_failed"] as const) {
+    logBuildFailure(id, "runner", undefined, status, 7);
+    expect(logger.mock.lastCall?.[0]).toMatchObject({
+      diagnostic_status: status,
+      exit_code: 7,
+      stdout_tail: "",
+      stderr_tail: "",
+    });
+  }
+  logBuildFailure(
+    id,
+    "runner",
+    parseBuildDiagnostic(bytes({ stdout_tail: "", stderr_tail: "" })),
+  );
+  expect(logger.mock.lastCall?.[0]).toMatchObject({
+    diagnostic_status: "available",
+  });
+});

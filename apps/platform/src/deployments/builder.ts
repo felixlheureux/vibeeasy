@@ -23,7 +23,7 @@ export interface DeploymentBuildRuntime {
     deadlineMs: number,
   ): Promise<
     | { status: "ready"; artifact: BuildArtifact }
-    | { status: "retry_safe" | "unknown" }
+    | { status: "retry_safe" | "unknown"; failure?: Error }
   >;
 }
 /** Source selection and durable artifact truth belong to the deployment domain. */

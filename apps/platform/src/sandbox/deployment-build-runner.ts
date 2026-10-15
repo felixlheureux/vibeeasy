@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DirectoryBackup } from "@cloudflare/sandbox";
 import { PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
+import { formatDeploymentId } from "@vibeeasy/contracts";
 import {
   artifactFingerprint,
   artifactKey,
@@ -15,17 +16,20 @@ import {
   MIGRATION_LIMITS,
   migrationBundle,
 } from "../deployments/migration-bundle.js";
+import { DeploymentPhaseFailure } from "../deployments/phase-failure.js";
 import {
   type SourceBackupRecord,
   SourceBackupRecordSchema,
 } from "../development-source-backups/record.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
+import { enrichError, getDiagnosticContext } from "../errors.js";
 import {
   BUILD_DIAGNOSTIC_FRAME_BYTES,
   logBuildFailure,
   parseBuildDiagnostic,
 } from "./build-diagnostic.js";
 import { OperationDeadline } from "./deadlines.js";
+import { captureNativeOrigin } from "./native-error.js";
 import { execNative, waitForNative } from "./native-exec.js";
 import { boundedBytes, GROUP_CLEANUP_MS } from "./native-io.js";
 import { SourceBackupStore } from "./source-backup-store.js";
@@ -62,6 +66,30 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
   }
   private async destroy(deadlineMs: number) {
     await waitForNative(this.container.destroy(), this.signal(deadlineMs));
+  }
+  private report(error: unknown, identity: BuildProvenance, phase: string) {
+    const copy = captureNativeOrigin(
+      enrichError(error, {
+        phase: getDiagnosticContext(error)?.phase ?? phase,
+      }),
+      this.env,
+      { deployment_id: formatDeploymentId(identity.deploymentId) },
+      phase,
+    );
+    // This selected classification is separate from the diagnostic graph.
+    if (error instanceof DeploymentPhaseFailure)
+      Object.assign(copy, { outcome: error.outcome });
+    return copy;
+  }
+  private readDiagnostic(
+    stream: ReadableStream<Uint8Array> | null,
+    deadlineMs: number,
+  ) {
+    return boundedBytes(
+      stream,
+      BUILD_DIAGNOSTIC_FRAME_BYTES,
+      this.signal(deadlineMs),
+    );
   }
   private async stored(
     artifact: BuildArtifact,
@@ -115,7 +143,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
     deadlineMs: number,
   ): Promise<
     | { status: "ready"; artifact: BuildArtifact }
-    | { status: "retry_safe" | "unknown" }
+    | { status: "retry_safe" | "unknown"; failure?: Error }
   > {
     if (this.busy) return { status: "unknown" };
     this.busy = true;
@@ -135,8 +163,22 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
       await this.ctx.storage.put("build", { ...receipt, status: "settled" });
       await this.ctx.storage.sync();
       return { status: "retry_safe" };
-    } catch {
-      return { status: "unknown" };
+    } catch (error) {
+      return {
+        status: "unknown",
+        failure: this.report(
+          new DeploymentPhaseFailure(
+            "unknown",
+            error ??
+              new AggregateError(
+                [error],
+                "build inspection threw no exception",
+              ),
+          ),
+          identity,
+          "build.inspection",
+        ),
+      };
     } finally {
       this.releaseTimers();
       this.busy = false;
@@ -153,9 +195,13 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
     let receipt: Receipt = { identity, databaseRequired, status: "running" };
     let artifact: BuildArtifact | undefined;
     let failure: unknown;
+    let failed = false;
     let admitted = false;
     let stage = "source";
     let diagnostic: ReturnType<typeof parseBuildDiagnostic>;
+    let exitCode: number | undefined;
+    let diagnosticStatus: "not_read" | "read_failed" | "invalid" | "available" =
+      "not_read";
     const workDeadlineMs = deadlineMs - GROUP_CLEANUP_MS;
     try {
       const prior = await this.ctx.storage.get<Receipt>("build");
@@ -242,7 +288,7 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
       );
       await writer.close();
       // Base64 expansion plus bounded migration SQL/JSON; never collect unlimited output.
-      const [output, exit, diagnosticBytes] = await Promise.all([
+      const [output, exit, diagnosticRead] = await Promise.allSettled([
         boundedBytes(
           process.stdout,
           quota.deployments.maxBuildArtifactBytes * 2 +
@@ -250,26 +296,71 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
           this.signal(workDeadlineMs),
         ),
         waitForNative(process.exitCode, this.signal(workDeadlineMs)),
-        boundedBytes(
-          process.stderr,
-          BUILD_DIAGNOSTIC_FRAME_BYTES,
-          this.signal(workDeadlineMs),
-        ).catch(() => undefined),
+        this.readDiagnostic(process.stderr, workDeadlineMs),
       ]);
-      if (exit !== 0) {
-        diagnostic = parseBuildDiagnostic(diagnosticBytes);
+      const diagnosticBytes =
+        diagnosticRead.status === "fulfilled"
+          ? diagnosticRead.value
+          : undefined;
+      if (exit.status === "fulfilled") exitCode = exit.value;
+      diagnostic = parseBuildDiagnostic(diagnosticBytes);
+      diagnosticStatus =
+        diagnosticRead.status === "rejected"
+          ? "read_failed"
+          : diagnostic
+            ? "available"
+            : "invalid";
+      const observations: unknown[] = [];
+      if (output.status === "rejected")
+        observations.push(
+          enrichError(output.reason, { phase: "build.stdout" }),
+        );
+      if (exit.status === "rejected")
+        observations.push(enrichError(exit.reason, { phase: "build.exit" }));
+      if (diagnosticRead.status === "rejected")
+        observations.push(
+          enrichError(diagnosticRead.reason, { phase: "build.stderr" }),
+        );
+      let commandFailure: unknown;
+      if (exit.status === "fulfilled" && exit.value !== 0) {
         const reason =
           diagnostic?.category ??
           new TextDecoder().decode(diagnosticBytes?.subarray(0, 128));
-        throw buildFailure(
-          /^build_(source|materialize|install|compile|collect)_rejected$/.test(
-            reason,
-          )
-            ? reason
-            : "build_command_rejected",
+        commandFailure = Object.assign(
+          buildFailure(
+            /^build_(source|materialize|install|compile|collect)_rejected$/.test(
+              reason,
+            )
+              ? reason
+              : "build_command_rejected",
+          ),
+          { exit_code: exit.value },
         );
       }
-      const result = JSON.parse(new TextDecoder().decode(output));
+      // Tail-read failure alone does not invalidate an otherwise successful build.
+      if (
+        commandFailure ||
+        output.status === "rejected" ||
+        exit.status === "rejected"
+      ) {
+        if (commandFailure) observations.unshift(commandFailure);
+        const evidence =
+          observations.length === 1
+            ? observations[0]
+            : new AggregateError(
+                observations,
+                "build execution and observation failed",
+                {
+                  cause: commandFailure ?? observations[0],
+                },
+              );
+        throw commandFailure && observations.length > 1
+          ? new DeploymentPhaseFailure("never", evidence)
+          : evidence;
+      }
+      if (output.status !== "fulfilled")
+        throw buildFailure("build_output_missing");
+      const result = JSON.parse(new TextDecoder().decode(output.value));
       stage = "artifact";
       const bundle = migrationBundle(result.migrations);
       const payload = new TextEncoder().encode(
@@ -294,28 +385,55 @@ export class DeploymentBuildRunner extends DurableObject<Env> {
       await this.ctx.storage.sync();
       await this.storeArtifact(artifact, payload, workDeadlineMs);
     } catch (error) {
-      failure = error;
+      failed = true;
+      failure = enrichError(error, { phase: `build.${stage}` });
     }
     if (!admitted) {
       this.releaseTimers();
       this.busy = false;
-      throw failure;
+      throw this.report(failure, identity, `build.${stage}`);
     }
     try {
       await this.destroy(deadlineMs);
-      if (!failure || !receipt.artifact) {
+      if (!failed || !receipt.artifact) {
         await this.ctx.storage.put("build", { ...receipt, status: "settled" });
         await this.ctx.storage.sync();
       }
-    } catch {
-      failure = buildFailure("build_cleanup_unknown", "unknown");
+    } catch (error) {
+      const cleanup = enrichError(error, { phase: "build.cleanup" });
+      failure = enrichError(
+        new DeploymentPhaseFailure(
+          "unknown",
+          !failed
+            ? (cleanup ??
+                new AggregateError(
+                  [cleanup],
+                  "build cleanup threw no exception",
+                ))
+            : new AggregateError(
+                [failure, cleanup],
+                "build failed and cleanup is unknown",
+                {
+                  cause: failure,
+                },
+              ),
+        ),
+        { phase: "build.cleanup" },
+      );
+      failed = true;
     } finally {
       this.releaseTimers();
       this.busy = false;
     }
-    if (failure) {
-      logBuildFailure(identity.deploymentId, stage, diagnostic);
-      throw failure;
+    if (failed) {
+      logBuildFailure(
+        identity.deploymentId,
+        stage,
+        diagnostic,
+        diagnosticStatus,
+        exitCode,
+      );
+      throw this.report(failure, identity, `build.${stage}`);
     }
     if (!artifact) throw buildFailure("build_artifact_missing", "unknown");
     return artifact;

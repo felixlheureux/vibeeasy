@@ -1,7 +1,7 @@
 import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, productionApplicationUrl } from "@vibeeasy/contracts";
 import { schema } from "@vibeeasy/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterEach, expect, inject, it, vi } from "vitest";
 import {
   artifactFingerprint,
@@ -10,9 +10,12 @@ import {
   type BuildProvenance,
   digest,
 } from "../../src/deployments/build-artifact.js";
+import { deploymentBuildRuntime } from "../../src/deployments/build-composition.js";
 import { DeploymentBuilder } from "../../src/deployments/builder.js";
 import { migrationBundle } from "../../src/deployments/migration-bundle.js";
 import { DeploymentService } from "../../src/deployments/service.js";
+import { enrichError } from "../../src/errors.js";
+import { Telemetry } from "../../src/observability.js";
 import { fixture as createFixture } from "./support/production-migration-fixture.js";
 
 const fixtures: Awaited<ReturnType<typeof createFixture>>[] = [];
@@ -247,6 +250,90 @@ it("lost-response reconciliation rejects public-origin drift without accepting o
     cause: new Error("build_provenance_drift"),
   });
   expect(f.build).toHaveBeenCalledTimes(1);
+  expect(
+    await f.db
+      .select()
+      .from(schema.deploymentBuildArtifacts)
+      .where(eq(schema.deploymentBuildArtifacts.deploymentId, f.deploymentId)),
+  ).toHaveLength(0);
+});
+
+it("captures a failed build inspection once and keeps PostgreSQL reconciling without replay", async () => {
+  const f = await fixture(false);
+  f.build.mockRejectedValueOnce(new Error("owned build response lost"));
+  expect(await f.service.runPhase(f.deploymentId, "build")).toBe("reconciling");
+  const originId = crypto.randomUUID();
+  // Narrow native port fixture; real native origin/RPC proof lives in the native lane.
+  const failure = Object.assign(
+    new Error("The deployment could not be completed.", {
+      cause: new Error(
+        "distinctive receipt storage unavailable token=integration-canary",
+      ),
+    }),
+    {
+      name: "VibeEasyError",
+      code: "deployment.failed",
+      outcome: "unknown",
+      nativeOrigin: { status: "emitted", error_id: originId },
+      diagnostic: { phase: "build.inspection" },
+    },
+  );
+  const runtime = deploymentBuildRuntime({
+    build: f.build,
+    inspect: async () => ({ status: "unknown", failure }),
+  });
+  const builder = new DeploymentBuilder(
+    f.db,
+    runtime,
+    DEFAULT_RUNTIME_CONFIG.deployments.deploymentTimeoutMs,
+    () => "https://fixture.invalid",
+  );
+  const records: object[] = [];
+  const telemetry = new Telemetry(
+    {
+      service: "platform",
+      environment: "local",
+      release: "task455",
+      trace_id: crypto.randomUUID(),
+    },
+    {},
+    {
+      log: () => {},
+      warn: (value) => records.push(value),
+      error: (value) => records.push(value),
+    },
+  );
+  const service = new DeploymentService(
+    f.db,
+    { build: builder },
+    undefined,
+    undefined,
+    (error, context) => {
+      telemetry.capture(enrichError(error, context));
+    },
+  );
+  expect(await service.runPhase(f.deploymentId, "build")).toBe("reconciling");
+  expect(f.build).toHaveBeenCalledTimes(1);
+  expect(records).toHaveLength(1);
+  const encoded = JSON.stringify(records[0]);
+  expect(encoded).toContain("distinctive receipt storage unavailable");
+  expect(encoded).toContain(originId);
+  expect(encoded).toContain("build.inspect");
+  expect(encoded).not.toContain("integration-canary");
+  const [row] = await f.db
+    .select()
+    .from(schema.deploymentSteps)
+    .where(
+      and(
+        eq(schema.deploymentSteps.deploymentId, f.deploymentId),
+        eq(schema.deploymentSteps.key, "build"),
+      ),
+    );
+  expect(row).toMatchObject({
+    key: "build",
+    status: "reconciling",
+    retrySafe: false,
+  });
   expect(
     await f.db
       .select()
