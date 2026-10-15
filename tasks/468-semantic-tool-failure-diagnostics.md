@@ -1,6 +1,6 @@
 # Task 468 — Preserve Semantic Tool and Language-Server Failures
 
-**Status:** Planned. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 467. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Complete locally (2026-10-15); matching hosted semantic-tool evidence remains with 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 467. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -87,11 +87,11 @@ Use existing native semantic process fixture when claiming real sidecar behavior
 
 ## Acceptance criteria
 
-- [ ] Named JSON-RPC/sidecar/health/parse loss points retain useful protected cause and phase.
-- [ ] Ordinary compiler diagnostics and expected path validation remain quiet normal outcomes.
-- [ ] Real sidecar/native proof connects origin evidence to the authorized semantic operation.
-- [ ] Generation fencing, result bounds, restart/cleanup and public schemas remain unchanged.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] Named JSON-RPC/sidecar/health/parse loss points retain useful protected cause and phase.
+- [x] Ordinary compiler diagnostics and expected path validation remain quiet normal outcomes.
+- [x] Real sidecar/native proof connects origin evidence to the authorized semantic operation.
+- [x] Generation fencing, result bounds, restart/cleanup and public schemas remain unchanged.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -99,3 +99,131 @@ Stop when this outcome and its cases are proven. Do not absorb independent defec
 
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
 
+
+## Pre-implementation record — 2026-10-15
+
+Authoritative path: existing code observation application path → sandbox semantic
+runtime → private5174 sidecar → pinned language-server JSON-RPC. Source generation,
+Project mutation lease/role/process ownership and restart/cleanup policy remain.
+One request failure, no automatic command replay, no new public endpoint/schema.
+Native first failure must survive later child exit and readiness observation. A
+failed health read is an observation failure, not proof that a process died; retain
+it if recovery also fails, without changing a successful recovery into a defect.
+Expected path errors/compiler diagnostics stay ordinary results. Private response
+bounds/deadlines and original primary+cleanup semantics are preserved.
+
+Research: pinned SDK1.0.0 and matching1.0.0 digest shim, language-server6.0.1,
+workspace TypeScript5.9.3 fixture. Current official Sandbox reference/1.0 changes
+https://developers.cloudflare.com/sandbox/reference/ and
+https://developers.cloudflare.com/sandbox/sdk/migrate/changes-in-1-0/ confirm
+DurableObject-owned container plus matched helpers. The skill's older0.x command
+examples are stale here; actual installed stable1.0.0/image/current docs and repo
+native ownership win. No SDK/image/compiler upgrade,0.x bridge or preview port.
+Official LSP ResponseError (https://microsoft.github.io/language-server-protocol/)
+and exact6.0.1 bundled ResponseError source inspected: numeric code, message and
+optional arbitrary data are separate; data/raw message may include source. Exact
+package inspected in owned temporary root then removed. Preserve original response
+locally as cause; only finite code/method/category/owned explanation and selected
+first-party sidecar coordinates cross native HTTP/RPC. Never rely on prototypes.
+
+Sizing: one private semantic error protocol and its two owners, optional small
+pure shared semantic projection/type module, existing native fixture and caller
+proof. No LSP replacement, architecture/framework, sync/generation/deadline change.
+Reuse Auth-session targeted JSON decoder copy to omit raw excerpts while retaining
+native type/source frames. First focused owner proof, then one normal local image
+build and selected actual sidecar fixture with real pinned language server, then
+fresh serial full acceptance. No cloud/deployment. Native resources exact-owned.
+
+
+Costly experiment record: focused20/20 passed. Question: does the actual pinned
+6.0.1 language server return its real JSON-RPC -32601 through this changed image,
+and does startup ENOENT survive native health/runtime plus one scoped MCP terminal
+record? Cheaper pure/HTTP tests cannot establish native process/HTTP crossings.
+Target: normal linux/amd64 Project image and existing semantic-restart fixture,
+selected once, no other costly lane running. Build uses the canonical Dockerfile,
+no overlay/different SDK. Fixture owns random Sandbox identity and global native
+image/container/proxy receipts; finally destroys only owned resources. Normal
+local base image remains the documented reusable prerequisite; no cloud/deploy.
+
+Focused milestone1: three existing owners,23/23 cases passed. New cases retain
+-32601/method/phase through actual runtime → scope-admitted MCP runner → actual
+Telemetry private record/public result, with one terminal capture; real response
+read TypeError/EPIPE remains the original object, malformed JSON keeps SyntaxError
+and frames without the source excerpt. Health transport/parse/unready distinctions
+survive failed role settlement. Existing primary+cleanup, deadlines, generation,
+path and normal compiler diagnostics regressions remain green. Cyclic graphs and
+invalid/oversized private shapes are bounded, unexpected fields/frames/getters
+rejected without execution. Native proof remains pending until executed below.
+
+Native first failure: selected existing io semantic test hit unchanged60000ms;
+image4e0b179d77855ad554cd4a6fea22e6add078e518bf621250cd4e77107661b6ef,
+2026-10-15 01:16:27. Last known boundary is fixture container creation, first
+failing boundary not attributed by old fixture output. Global cleanup verified
+3 owned creations/zero residue; exact8fbd879d4c66 andde87c3c8ad21 no longer exist.
+Hypothesis: source/setup/native startup stalled, or the combined new phases exceed
+the existing budget. No evidence yet supports a timeout/product correction.
+Next selected run adds existing fixed nativePhase receipts at mkdir/source write,
+install/start/query/negative journey, never source/argv/native output. Sameimage,
+selector, serialrunner and60s. Cheaper fake/Node tests cannot locate a native stall.
+Predictions: last receipt localizes an unsettled native operation; completed phases
+would instead establish budget cost. Do not increase timeout or repeat blindly.
+
+## Completion evidence — local candidate
+
+Implemented first-failure retention at JSON-RPC receive/request/startup/child-exit
+and explicit health observation. One shared private semantic projection selects
+finite RPC code/method, native code/type and at most2 first-party frames per node,
+4 nodes/2 aggregate children. Raw LS message/data/source stay local, graph marked
+partial. Decoder rejects extra fields and invalid enum/topology/frame evidence.
+The code-owned image copies this module; public semantic DTOs and all original
+source/coordination/generation/path/result/response/deadline/restart owners remain.
+Diagnostics document-close cleanup retains primary+secondary errors. Existing
+startup cleanup aggregation remains; recovery failures retain failed observations
+without turning successful restart into a defect. No new emitter/service/SDK.
+
+Research: Microsoft current3.18 base protocol and pinned6.0.1 ResponseError code,
+message/data source; SDK1.0.0 native ownership verified. No version/config tuning.
+Actual proof is distinguished from supported protocol/type guarantees below.
+
+| Case | Executed owner / observed result |
+| --- | --- |
+| A | Existing native io semantic fixture uses real pinned TLS6.0.1. Test changes only the owned container's outgoing outline method to an unsupported method; actual LS -32601 survives sidecar HTTP, actual runtime, workspace:read admitted MCP runner, public actionable explanation and actual Telemetry private record. One terminal platform.error; sidecar coordinates retained. No fake LS/prod debug hook. |
+| B | Same real container restores image sidecar, temporarily renames its own fixture TypeScript dependency, observes actual ENOENT/startup in health and runtime outcome_unknown; original dependency restored, owned Sandbox destroyed. |
+| C | Existing runtime owner injects real rejecting response streams and malformed JSON; original TypeError/EPIPE or sanitized SyntaxError+native frames survive. Health transport/parse/unready distinguish failed observation from explicit unavailable; failed recovery retains both. |
+| D | Existing unknown startup+cleanup test retains both actual native uncertainty and owned cleanup refusal; diagnostic request document-close now aggregates primary+secondary rather than masking it. |
+| E | Existing diagnostics/source synchronization/current-generation/path/position/bounds cases plus actual native first→second source generation, process exit and actual runtime restart all pass; successful results/normal TypeScript errors emit no defect. |
+| F | Bounded cyclic/aggregate, extra-field, oversized-shape, invalid frame and accessor rejection tests pass; arbitrary RPC data/source canary excluded from actual terminal record and MCP result. Ordinary native outline/restart success preserved. |
+
+Native command: `corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.sandbox-native.config.ts tests/runtime/native/io.runtime.test.ts -t 'starts the actual image semantic role'`.
+Second selected run passed1/1,24 unrelated tests intentionally not selected;
+54.31s test/59.04s total. All native assertions above executed. First60s timeout
+cause remains unproven; no product/timeouts/concurrency correction was made. Safe
+phase receipts did not provide visible intermediate output in this runner. Removed
+those temporary wrappers; retained the actual negative assertions only in the io
+caller (other lease fixture retains original positive-only path). Cleanup verified
+3 owned creations/zero residue on both runs. Canonical normal image build passed,
+manifest4e0b179d77855ad554cd4a6fea22e6add078e518bf621250cd4e77107661b6ef.
+Reusable documented base image intentionally remains; no debug container/tag/probe.
+
+Clean focused command: three specified unit owners23/23, Platform tsc passed,
+architecture316 files passed, docs passed. Fresh final full gate follows below.
+Costly final gate question: does the coherent clean candidate preserve all local
+repository contracts after focused+actual native proof? Task mandates fresh
+`corepack pnpm check`, no cheaper owner proves the aggregate. Run serially after
+native cleanup with existing32-task/Turbo worker limits, own temporary log; no
+cloud, no deployment. Native evidence is not hosted ingestion.470 owns matching
+synthetic native/tool/private record retrieval on the serving revision. Runbook
+adds stage lookup and partial evidence meaning; no public contract change.
+
+Before→after at actual native output: unavailable generic language_server_request_failed
+now retains JSON-RPC -32601, semantic.sidecar.lsp.response, first-party source
+coordinates and 'Language server does not support the semantic request method'.
+No raw method parameters/LS message/data/Project source enter terminal diagnostics.
+
+
+Final fresh `corepack pnpm check`:32/32 successful,0 cached,3m53.77s.
+Clean focused23/23 passed after temporary probe removal; original native scenario
+and image-source mechanisms unchanged. Debug review found no tracked/untracked
+scratch, bypass, trace or config change outside the declared implementation/docs/
+fixtures. Owned logs removed after recording; reusable local base image retained
+as documented. No cloud work/deployment; no hosted ingestion claim. Next469.

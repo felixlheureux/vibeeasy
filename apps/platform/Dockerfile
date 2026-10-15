@@ -34,6 +34,7 @@ COPY apps/platform/semantic/outline.mjs /opt/vibeeasy-code-intelligence/outline.
 COPY apps/platform/semantic/locations.mjs /opt/vibeeasy-code-intelligence/locations.mjs
 COPY apps/platform/semantic/diagnostics.mjs /opt/vibeeasy-code-intelligence/diagnostics.mjs
 COPY apps/platform/semantic/synchronization.mjs /opt/vibeeasy-code-intelligence/synchronization.mjs
+COPY apps/platform/semantic/failure.mjs /opt/vibeeasy-code-intelligence/failure.mjs
 
 # Only development compute owns the matched upstream library and Chromium.
 # npm ci verifies the committed dependency graph; browser revision is owned by it.

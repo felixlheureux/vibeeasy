@@ -19,6 +19,10 @@ import {
   MAX_OUTLINE_NAME_LENGTH,
   MAX_OUTLINE_SYMBOLS,
 } from "@vibeeasy/contracts";
+import {
+  decodeSemanticFailure,
+  SAFE_SEMANTIC_FAILURES,
+} from "../../semantic/failure.mjs";
 import type { Env } from "../env.js";
 import { VibeEasyError } from "../errors.js";
 import type { CodeIntelligenceRuntime } from "../ide/code-intelligence.js";
@@ -37,23 +41,6 @@ const MAX_SEMANTIC_RESPONSE_BYTES =
     MAX_CODE_LOCATIONS * 2048,
     MAX_CODE_DIAGNOSTICS * (MAX_CODE_DIAGNOSTIC_MESSAGE * 4 + 512),
   ) + 4096;
-const SAFE_SEMANTIC_FAILURES = new Set([
-  "project_load_timeout",
-  "project_not_ready",
-  "tsserver_request_failed",
-  "tsserver_reload_timeout",
-  "tsserver_project_info_timeout",
-  "tsserver_other_timeout",
-  "semantic_request_timeout",
-  "language_server_initialize_timeout",
-  "typescript_version_timeout",
-  "language_server_stopped",
-  "language_server_request_failed",
-  "semantic_sync_failed",
-  "workspace_typescript_changed",
-  "workspace_typescript_version_mismatch",
-  "stale_source_generation",
-]);
 
 async function boundedJson(
   response: Response,
@@ -95,7 +82,17 @@ async function boundedJson(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return JSON.parse(new TextDecoder().decode(bytes));
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    // JSON decoder messages may quote customer source. Keep type and native frames.
+    const error = new SyntaxError("Semantic response is invalid JSON");
+    const prefix = `${cause.name}: ${cause.message}`;
+    if (cause.stack?.startsWith(prefix))
+      error.stack = `${error.name}: ${error.message}${cause.stack.slice(prefix.length)}`;
+    throw Object.assign(error, { phase: "semantic.response.decode" });
+  }
 }
 
 async function semanticQueryFailure(
@@ -103,21 +100,28 @@ async function semanticQueryFailure(
   timeoutMs: number,
 ): Promise<Error> {
   let category = "unknown";
+  let cause: unknown;
   try {
     const payload = await boundedJson(response, timeoutMs);
-    if (
-      payload &&
-      typeof payload === "object" &&
-      "category" in payload &&
-      typeof payload.category === "string" &&
-      SAFE_SEMANTIC_FAILURES.has(payload.category)
-    ) {
-      category = payload.category;
+    if (payload && typeof payload === "object") {
+      if (
+        "category" in payload &&
+        typeof payload.category === "string" &&
+        SAFE_SEMANTIC_FAILURES.has(payload.category)
+      )
+        category = payload.category;
+      if ("failure" in payload)
+        cause =
+          decodeSemanticFailure(payload.failure) ??
+          new Error("semantic_failure_protocol_invalid");
     }
-  } catch {
-    // Provider response is untrusted and may not contain bounded JSON.
+  } catch (error) {
+    cause = error;
   }
-  return new Error(`semantic_query_${category}`);
+  return Object.assign(new Error(`semantic_query_${category}`, { cause }), {
+    phase: "semantic.response.failure",
+    status: response.status,
+  });
 }
 
 /** One semantic sidecar per physical Project Sandbox generation. */
@@ -181,23 +185,39 @@ export class CloudflareCodeIntelligenceRuntime
   private async healthy(
     sandbox: ReturnType<typeof getProjectSandbox>,
     generation: string,
-  ): Promise<boolean> {
+  ): Promise<Error | undefined> {
     try {
       const response = await this.call(sandbox, "/health");
-      if (!response.ok) return false;
+      if (!response.ok)
+        return await semanticQueryFailure(
+          response,
+          this.runtimeConfig.workspace.semanticReadyTimeoutMs,
+        );
       const payload = await boundedJson(
         response,
         this.runtimeConfig.workspace.semanticReadyTimeoutMs,
       );
-      return (
+      const ready =
         typeof payload === "object" &&
         payload !== null &&
         (payload as Record<string, unknown>).generation === generation &&
         (payload as Record<string, unknown>).ready === true &&
-        (payload as Record<string, unknown>).source === "workspace"
+        (payload as Record<string, unknown>).source === "workspace";
+      if (ready) return undefined;
+      const detail =
+        payload && typeof payload === "object" && "failure" in payload
+          ? (decodeSemanticFailure(payload.failure) ??
+            new Error("semantic_failure_protocol_invalid"))
+          : undefined;
+      return Object.assign(
+        new Error("semantic_health_unready", { cause: detail }),
+        { phase: "semantic.health.readiness" },
       );
-    } catch {
-      return false;
+    } catch (cause) {
+      return Object.assign(
+        new Error("semantic_health_observation_failed", { cause }),
+        { phase: "semantic.health.observe" },
+      );
     }
   }
 
@@ -219,15 +239,31 @@ export class CloudflareCodeIntelligenceRuntime
       this.observationPolicy.maxCodeDiagnosticTextBytes,
     ].map(String);
     const process = await this.existing(sandbox);
+    let observation: Error | undefined;
     if (
       process &&
-      process.command.slice(3).join("\0") === settings.join("\0") &&
-      (await this.healthy(sandbox, process.command[2] as string))
-    )
-      return;
+      process.command.slice(3).join("\0") === settings.join("\0")
+    ) {
+      observation = await this.healthy(sandbox, process.command[2] as string);
+      if (!observation) return;
+    }
     const deadlineMs =
       Date.now() + this.runtimeConfig.workspace.semanticReadyTimeoutMs;
-    if (process) await sandbox.stopRole("semantic", deadlineMs, process.id);
+    if (process) {
+      try {
+        await sandbox.stopRole("semantic", deadlineMs, process.id);
+      } catch (error) {
+        if (!observation) throw error;
+        const cause = new AggregateError(
+          [error, observation],
+          "semantic_recovery_stop_failed",
+          { cause: error },
+        );
+        if (error instanceof VibeEasyError)
+          throw new VibeEasyError(error.code, { cause });
+        throw cause;
+      }
+    }
     const generation = crypto.randomUUID();
     let launchedId: string | undefined;
     let launched = false;
@@ -242,9 +278,15 @@ export class CloudflareCodeIntelligenceRuntime
       launchedId = started.id;
       launched = true;
       await waitForRolePort(sandbox, "semantic", SEMANTIC_PORT, deadlineMs);
-      if (!(await this.healthy(sandbox, generation)))
-        throw new Error("semantic_sidecar_unready");
-    } catch (cause) {
+      const healthFailure = await this.healthy(sandbox, generation);
+      if (healthFailure)
+        throw new Error("semantic_sidecar_unready", { cause: healthFailure });
+    } catch (error) {
+      const cause = observation
+        ? new AggregateError([error, observation], "semantic_recovery_failed", {
+            cause: error,
+          })
+        : error;
       // Expired/unknown startup retains ownership for later inspection, never
       // blindly clears a role that may still be alive.
       if (launched && Date.now() < deadlineMs) {

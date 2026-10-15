@@ -489,11 +489,11 @@ describe("generation-owned native roles", () => {
         .toBe("cold");
     }));
   it(
-    "starts the actual image semantic role with workspace TypeScript and restores health after restart",
+    "starts the actual image semantic role, restores health and retains real language-server failures",
     () =>
       owned(async (stub, id) => {
         await stub.mkdir("/workspace/project");
-        await assertSemanticRestart(stub, id);
+        await assertSemanticRestart(stub, id, true);
       }),
     60000,
   );

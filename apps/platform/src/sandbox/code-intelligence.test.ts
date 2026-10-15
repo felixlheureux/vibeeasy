@@ -6,6 +6,14 @@ import {
   MAX_OUTLINE_NAME_LENGTH,
 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
+import {
+  decodeSemanticFailure,
+  languageServerFailure,
+  semanticFailureDiagnostic,
+} from "../../semantic/failure.mjs";
+import { projectPrivateError } from "../errors.js";
+import { createMcpToolRunner } from "../mcp/runner.js";
+import { Telemetry } from "../observability.js";
 
 import { CloudflareCodeIntelligenceRuntime } from "./code-intelligence.js";
 import { WorkspaceManager } from "./workspace.js";
@@ -539,3 +547,231 @@ describe("semantic command uncertainty", () => {
     });
   });
 });
+
+describe("468 semantic origin diagnostics", () => {
+  it("retains actual RPC code through runtime, scoped tool error and one terminal record", async () => {
+    const command = semanticCommand();
+    const original = {
+      code: -32601,
+      message: "SOURCE_CANARY",
+      data: { source: "SOURCE_CANARY" },
+    };
+    const rpc = languageServerFailure(original, "textDocument/documentSymbol");
+    expect(rpc.cause).toBe(original);
+    const failure = semanticFailureDiagnostic(rpc, "request.outline");
+    const runtime = new CloudflareCodeIntelligenceRuntime(
+      {} as never,
+      () =>
+        ({
+          inspectRole: async () => ({
+            id: "semantic",
+            state: "running",
+            command,
+          }),
+          fetchSemantic: async (request: Request) =>
+            new URL(request.url).pathname === "/health"
+              ? Response.json({
+                  generation: command[2],
+                  ready: true,
+                  source: "workspace",
+                })
+              : Response.json(
+                  { category: failure.category, failure },
+                  { status: 503 },
+                ),
+        }) as never,
+      { prepare: async () => {} } as never,
+    );
+    const events: Record<string, unknown>[] = [];
+    const sink = {
+      log: (e: Record<string, unknown>) => events.push(e),
+      warn: (e: Record<string, unknown>) => events.push(e),
+      error: (e: Record<string, unknown>) => events.push(e),
+    };
+    const telemetry = new Telemetry(
+      {
+        service: "platform",
+        environment: "test",
+        release: "468",
+        trace_id: "trace468",
+      },
+      {},
+      sink,
+    );
+    const run = createMcpToolRunner(new Set(["workspace:read"]), telemetry);
+    const error = await runtime
+      .outline("project", source, "src/App.tsx", 0)
+      .catch((e) => e);
+    const tool = await run("workspace:read", async () => {
+      throw error;
+    });
+    telemetry.capture(error);
+    expect(tool).toMatchObject({ isError: true });
+    const text = JSON.stringify(tool);
+    expect(text).toContain("does not support the semantic request method");
+    expect(text).not.toContain("SOURCE_CANARY");
+    expect(events.filter((e) => e.event === "platform.error")).toHaveLength(1);
+    const evidence = JSON.stringify(events);
+    expect(evidence).toContain("-32601");
+    expect(evidence).toContain("semantic.sidecar.lsp.response");
+    expect(evidence).toContain("textDocument/documentSymbol");
+    expect(evidence).not.toContain("SOURCE_CANARY");
+  });
+
+  it.each(["read", "parse"])(
+    "retains failed error-response %s without JSON source excerpts",
+    async (kind) => {
+      const command = semanticCommand();
+      const native = Object.assign(
+        new TypeError("semantic stream interrupted"),
+        { code: "EPIPE" },
+      );
+      const runtime = new CloudflareCodeIntelligenceRuntime(
+        {} as never,
+        () =>
+          ({
+            inspectRole: async () => ({
+              id: "semantic",
+              state: "running",
+              command,
+            }),
+            fetchSemantic: async (request: Request) =>
+              new URL(request.url).pathname === "/health"
+                ? Response.json({
+                    generation: command[2],
+                    ready: true,
+                    source: "workspace",
+                  })
+                : kind === "parse"
+                  ? new Response("SOURCE_CANARY", { status: 503 })
+                  : new Response(
+                      new ReadableStream({
+                        start(c) {
+                          c.error(native);
+                        },
+                      }),
+                      { status: 503 },
+                    ),
+          }) as never,
+        { prepare: async () => {} } as never,
+      );
+      const error = await runtime
+        .outline("project", source, "src/App.tsx", 0)
+        .catch((e) => e);
+      expect(error.code).toBe("workspace.unavailable");
+      expect(error.cause.status).toBe(503);
+      if (kind === "read") expect(error.cause.cause).toBe(native);
+      else expect(error.cause.cause).toBeInstanceOf(SyntaxError);
+      const text = JSON.stringify(projectPrivateError(error));
+      expect(text).toContain(
+        kind === "read"
+          ? "semantic stream interrupted"
+          : "Semantic response is invalid JSON",
+      );
+      expect(text).not.toContain("SOURCE_CANARY");
+    },
+  );
+
+  it("bounds cyclic graphs and rejects injected fields, codes, frames and getters", () => {
+    const error = new AggregateError([], "SOURCE_CANARY");
+    error.cause = error;
+    error.errors.push(
+      error,
+      languageServerFailure(
+        { code: -32602, message: "SOURCE_CANARY", data: "SOURCE_CANARY" },
+        "textDocument/definition",
+      ),
+    );
+    const packet = semanticFailureDiagnostic(error, "request.definition");
+    expect(packet.nodes).toHaveLength(2);
+    expect(JSON.stringify(packet)).not.toContain("SOURCE_CANARY");
+    expect(decodeSemanticFailure(packet)).toBeInstanceOf(Error);
+    expect(
+      decodeSemanticFailure({ ...packet, source: "SOURCE_CANARY" }),
+    ).toBeUndefined();
+    expect(
+      decodeSemanticFailure({
+        ...packet,
+        nodes: Array(5).fill(packet.nodes[0]),
+      }),
+    ).toBeUndefined();
+    expect(
+      decodeSemanticFailure({
+        ...packet,
+        nodes: [
+          {
+            ...packet.nodes[0],
+            frames: [{ file: "customer.mjs", line: 1, column: 1 }],
+          },
+        ],
+      }),
+    ).toBeUndefined();
+    const getter = vi.fn(() => {
+      throw Error("SOURCE_CANARY");
+    });
+    expect(
+      decodeSemanticFailure({
+        ...packet,
+        get nodes() {
+          return getter();
+        },
+      }),
+    ).toBeUndefined();
+    expect(getter).not.toHaveBeenCalled();
+  });
+});
+
+it.each(["transport", "parse", "unready"])(
+  "468 keeps failed health %s as observation when recovery also fails",
+  async (kind) => {
+    const command = semanticCommand();
+    const original = new TypeError("health transport interrupted");
+    const recovery = new Error("semantic role settlement refused");
+    const failure = semanticFailureDiagnostic(
+      Object.assign(new Error("native startup"), { code: "ENOENT" }),
+      "startup",
+    );
+    const runtime = new CloudflareCodeIntelligenceRuntime(
+      {} as never,
+      () =>
+        ({
+          inspectRole: async () => ({
+            id: "semantic",
+            state: "running",
+            command,
+          }),
+          fetchSemantic: async () => {
+            if (kind === "transport") throw original;
+            if (kind === "parse") return new Response("SOURCE_CANARY");
+            return Response.json({ ready: false, failure });
+          },
+          stopRole: async () => {
+            throw recovery;
+          },
+        }) as never,
+      { prepare: async () => {} } as never,
+    );
+    const error = await runtime
+      .outline("project", source, "index.ts", 0)
+      .catch((e) => e);
+    expect(error.code).toBe("workspace.unavailable");
+    expect(error.cause.errors[0]).toBe(recovery);
+    expect(error.cause.errors[1].message).toBe(
+      kind === "unready"
+        ? "semantic_health_unready"
+        : "semantic_health_observation_failed",
+    );
+    if (kind === "transport")
+      expect(error.cause.errors[1].cause).toBe(original);
+    const evidence = JSON.stringify(projectPrivateError(error));
+    expect(evidence).toContain("semantic role settlement refused");
+    expect(evidence).toContain(
+      kind === "transport"
+        ? "health transport interrupted"
+        : kind === "parse"
+          ? "Semantic response is invalid JSON"
+          : "ENOENT",
+    );
+    expect(evidence).not.toContain("SOURCE_CANARY");
+  },
+);

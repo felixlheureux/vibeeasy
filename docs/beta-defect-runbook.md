@@ -456,3 +456,23 @@ responses pass through without a fabricated platform event. Dispatch still makes
 one KV text get/current30s TTL, invokes the exact candidate once, and never depends
 on Platform/Auth/PostgreSQL/Sandbox/Sentry for serving or reporting. There is no
 retry, latest fallback, route mutation or additional route cache.
+
+## Semantic tool failures
+
+Code observations retain the first sidecar failure through later language-server
+exit and health inspection. Search the Platform error's private causal graph for
+`semantic.sidecar.startup`, `semantic.sidecar.lsp.response`, or
+`semantic.sidecar.request.*`. JSON-RPC numeric code and a finite method identify
+protocol rejection; selected sidecar file/line coordinates identify the receiving
+boundary, not an unavailable upstream language-server stack. Native startup codes
+such as ENOENT identify missing tooling. Language-server error text/data can contain
+Project source and are omitted from this explicitly partial private protocol.
+Ordinary TypeScript diagnostic messages remain authorized tool output.
+
+`semantic.health.observe` means readiness could not be observed; it does not prove
+a process crash. If recovery fails, its cause and the failed observation survive
+together. A successful restart stays an ordinary success. Error-response decode
+retains SyntaxError type/native frames with a fixed explanation instead of a JSON
+source excerpt. Existing terminal Platform capture owns reporting; the sidecar
+adds no separate emitter. These are source/local-fixture guarantees; Task 470 owns
+matching hosted retrieval after deployment.

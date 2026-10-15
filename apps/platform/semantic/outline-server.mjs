@@ -1,3 +1,4 @@
+import { semanticFailureCategory as failureCategory, semanticFailureDiagnostic, languageServerFailure } from "./failure.mjs";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { readFile, realpath, stat } from "node:fs/promises";
@@ -42,28 +43,20 @@ let initialized;
 let activeTsserverPath;
 let unavailable;
 let chain = Promise.resolve();
-const SAFE_FAILURES = new Set([
-  "project_load_timeout", "project_not_ready", "tsserver_request_failed",
-  "tsserver_reload_timeout", "tsserver_project_info_timeout", "tsserver_other_timeout",
-  "semantic_request_timeout", "language_server_initialize_timeout", "typescript_version_timeout",
-  "language_server_stopped", "language_server_request_failed",
-  "semantic_sync_failed", "workspace_typescript_changed",
-  "workspace_typescript_version_mismatch", "stale_source_generation",
-]);
-const failureCategory = (error) => SAFE_FAILURES.has(error?.message) ? error.message : "other";
+let unavailablePhase;
 
 async function currentVersionMatches() {
-  try {
     const packageFile = await realpath(resolve(ROOT, "node_modules/typescript/package.json"));
     if (!packageFile.startsWith(`${ROOT}${sep}`)) return false;
     const pkg = JSON.parse(await readFile(packageFile, "utf8"));
     const serverPath = await realpath(resolve(ROOT, "node_modules/typescript/lib/tsserver.js"));
     return pkg.version === initialized?.version && serverPath === activeTsserverPath;
-  } catch { return false; }
 }
 
-function fail(error) {
+function fail(error, phase = "lsp.process") {
+  if (unavailable) return;
   unavailable = error;
+  unavailablePhase = phase;
   projectLoads.fail(error);
   for (const { reject } of pending.values()) reject(error);
   pending.clear();
@@ -81,7 +74,7 @@ function send(message) {
 function request(method, params) {
   const id = nextId++;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    pending.set(id, { resolve, reject, method });
     try { send({ jsonrpc: "2.0", id, method, params }); }
     catch (error) { pending.delete(id); reject(error); }
   });
@@ -92,7 +85,7 @@ function receive(message) {
     const waiter = pending.get(message.id);
     if (!waiter) return;
     pending.delete(message.id);
-    if (message.error) waiter.reject(new Error("language_server_request_failed"));
+    if (message.error) waiter.reject(languageServerFailure(message.error, waiter.method));
     else waiter.resolve(message.result);
     return;
   }
@@ -145,8 +138,8 @@ async function start() {
     stdio: ["pipe", "pipe", "ignore"],
     env: { ...process.env, TSS_LOG: "-level off" },
   });
-  languageServer.stdout.on("data", (chunk) => { try { parseFrames(chunk); } catch (error) { fail(error); languageServer.kill(); } });
-  languageServer.on("error", fail);
+  languageServer.stdout.on("data", (chunk) => { try { parseFrames(chunk); } catch (error) { fail(error, "lsp.frame"); languageServer.kill(); } });
+  languageServer.on("error", (error) => fail(error, "lsp.process"));
   languageServer.on("exit", () => fail(new Error("language_server_stopped")));
   await withTimeout(request("initialize", {
     processId: process.pid,
@@ -239,6 +232,7 @@ async function diagnostics(scope, sourceGeneration, limit) {
     const content = await readDiagnosticSource(actual, MAX_FILE_BYTES);
     if (content === null) { result.truncated = true; continue; }
     const uri = pathToFileURL(actual).href;
+    let primary;
     try {
       await sourceSynchronizer.ensure(sourceGeneration, actual, () => send({ jsonrpc: "2.0", method: "textDocument/didOpen", params: { textDocument: {
         uri, languageId: path.endsWith("tsx") ? "typescriptreact" : path.endsWith("jsx") ? "javascriptreact" : path.endsWith("ts") ? "typescript" : "javascript",
@@ -253,8 +247,13 @@ async function diagnostics(scope, sourceGeneration, limit) {
       result.diagnostics.push(...normalized.diagnostics);
       result.scanned_files++;
       if (normalized.truncated || (result.diagnostics.length >= limit && index < files.length - 1)) { result.truncated = true; break; }
-    } finally {
-      send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } });
+    } catch (error) { primary = error; throw error; }
+    finally {
+      try { send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } }); }
+      catch (cleanup) {
+        if (primary) throw new AggregateError([primary, cleanup], "semantic_request_and_close_failed", { cause: primary });
+        throw cleanup;
+      }
     }
   }
   if (result.scanned_files === 0) return result;
@@ -263,14 +262,25 @@ async function diagnostics(scope, sourceGeneration, limit) {
 }
 
 
-try { await start(); } catch (error) { fail(error); }
+try { await start(); } catch (error) { fail(error, "startup"); }
 
 createServer(async (req, res) => {
   const reply = (status, value) => {
     res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify(value));
   };
-  if (req.method === "GET" && req.url === "/health") return reply(200, { generation, ready: !unavailable && await currentVersionMatches(), ...initialized });
+  if (req.method === "GET" && req.url === "/health") {
+    let error = unavailable, phase = unavailablePhase ?? "health.version";
+    let ready = false;
+    if (!error) {
+      try {
+        ready = await currentVersionMatches();
+        if (!ready) error = new Error("workspace_typescript_changed");
+      } catch (cause) { error = cause; }
+    }
+    return reply(200, { generation, ready, ...initialized,
+      ...(error ? { category: failureCategory(error), failure: semanticFailureDiagnostic(error, phase) } : {}) });
+  }
   if (req.method !== "POST" || !["/outline", "/definition", "/references", "/diagnostics"].includes(req.url)) return reply(404, { error: "not_found" });
   let bytes = 0;
   const chunks = [];
@@ -281,19 +291,21 @@ createServer(async (req, res) => {
   });
   req.on("end", () => {
     chain = chain.catch(() => {}).then(async () => {
-      if (unavailable) return reply(503, { error: "semantic_unavailable", category: failureCategory(unavailable) });
+      if (unavailable) return reply(503, { error: "semantic_unavailable", category: failureCategory(unavailable), failure: semanticFailureDiagnostic(unavailable, unavailablePhase) });
+      let phase = "request.decode";
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        phase = `request.${req.url.slice(1)}`;
         return reply(200, req.url === "/diagnostics"
           ? await diagnostics(body.scope, body.source_generation, body.limit)
           : await query(req.url.slice(1), body.path, body.line, body.character, body.source_generation));
       } catch (error) {
         const code = error?.message;
         if (!["invalid_path", "unsupported_path", "file_too_large", "invalid_position", "invalid_diagnostics_input", "invalid_source_generation", "stale_source_generation"].includes(code)) {
-          fail(new Error("semantic_sync_failed")); languageServer?.kill();
+          fail(error, phase); languageServer?.kill();
         }
         return reply(["invalid_path", "unsupported_path", "file_too_large", "invalid_position", "invalid_diagnostics_input"].includes(code) ? 400 : 503,
-          { error: ["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? code : "semantic_unavailable", category: failureCategory(error) });
+          { error: ["invalid_path", "unsupported_path", "file_too_large", "invalid_position"].includes(code) ? code : "semantic_unavailable", category: failureCategory(error), failure: semanticFailureDiagnostic(error, phase) });
       }
     });
   });

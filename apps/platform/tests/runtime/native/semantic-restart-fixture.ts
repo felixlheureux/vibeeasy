@@ -10,6 +10,9 @@ import {
   MAX_OUTLINE_SYMBOLS,
 } from "@vibeeasy/contracts";
 import { expect, inject } from "vitest";
+import { projectPrivateError } from "../../../src/errors.js";
+import { createMcpToolRunner } from "../../../src/mcp/runner.js";
+import { Telemetry } from "../../../src/observability.js";
 import { CloudflareCodeIntelligenceRuntime } from "../../../src/sandbox/code-intelligence.js";
 import {
   type CommandInput,
@@ -40,7 +43,11 @@ async function command(
   expectCompletedNativeCommand(result);
   return result;
 }
-export async function assertSemanticRestart(stub: Stub, id: string) {
+export async function assertSemanticRestart(
+  stub: Stub,
+  id: string,
+  proveFailures = false,
+) {
   const write = async (path: string, text: string) =>
     stub.writeSource(
       `/workspace/project/${path}`,
@@ -96,7 +103,7 @@ export async function assertSemanticRestart(stub: Stub, id: string) {
     DEFAULT_QUOTA_POLICY.observation.maxCodeOutlineTextBytes,
     DEFAULT_QUOTA_POLICY.observation.maxCodeDiagnosticTextBytes,
   ].map(String);
-  const start = async () => {
+  const start = async (ready = true) => {
     const generation = crypto.randomUUID();
     const role = await stub.startRole(
       "semantic",
@@ -126,7 +133,11 @@ export async function assertSemanticRestart(stub: Stub, id: string) {
         },
         { timeout: 15000, interval: 100 },
       )
-      .toMatchObject({ generation, ready: true, source: "workspace" });
+      .toMatchObject({
+        generation,
+        ready,
+        ...(ready ? { source: "workspace" } : {}),
+      });
     return role;
   };
   const query = async (source_generation: number) => {
@@ -198,4 +209,124 @@ export async function assertSemanticRestart(stub: Stub, id: string) {
   expect((await command(stub, ["cat", "index.ts"])).stdout).toBe(
     "export const second = 2;\n",
   );
+  if (!proveFailures) return;
+  // Negative requests use the actual pinned language server. Only this owned
+  // container's sidecar method is changed; no production hook or fake LS.
+  await stub.stopRole("semantic", Date.now() + 10000, next?.id);
+  const script = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
+  await command(stub, [
+    "node",
+    "-e",
+    `const fs=require('node:fs'); const p=${JSON.stringify(script)}; const text=fs.readFileSync(p,'utf8'); fs.writeFileSync(p+'.fixture-original',text); fs.writeFileSync(p,text.replace('"textDocument/documentSymbol"','"vibeeasyFixtureUnsupportedMethod"'));`,
+  ]);
+  await start();
+  const error = await semantic
+    .outline(
+      id,
+      {
+        template: {
+          versionId: "fixture-version",
+          sourceRef: "fixture-source",
+          bootstrapAllowed: true,
+          continuityBootstrapAllowed: true,
+        },
+        branch: "vibeeasy/dev",
+        databaseEnabled: true,
+        accountsEnabled: false,
+      },
+      "index.ts",
+      3,
+    )
+    .catch((error) => error);
+  expect(error.code).toBe("workspace.unavailable");
+  const evidence = JSON.stringify(projectPrivateError(error).evidence);
+  expect(evidence).toContain("-32601");
+  expect(evidence).toContain("semantic.sidecar.lsp.response");
+  expect(evidence).toContain("outline-server.mjs");
+  const events: Record<string, unknown>[] = [];
+  const sink = {
+    log: (e: Record<string, unknown>) => events.push(e),
+    warn: (e: Record<string, unknown>) => events.push(e),
+    error: (e: Record<string, unknown>) => events.push(e),
+  };
+  const telemetry = new Telemetry(
+    {
+      service: "platform",
+      environment: "test",
+      release: "468-native",
+      trace_id: crypto.randomUUID(),
+    },
+    {},
+    sink,
+  );
+  const run = createMcpToolRunner(new Set(["workspace:read"]), telemetry);
+  const tool = await run("workspace:read", async () => {
+    throw error;
+  });
+  telemetry.capture(error);
+  expect(tool).toMatchObject({ isError: true });
+  expect(JSON.stringify(tool)).toContain(
+    "does not support the semantic request method",
+  );
+  expect(events.filter((e) => e.event === "platform.error")).toHaveLength(1);
+  expect(JSON.stringify(events)).toContain("-32601");
+  // A real child exit must not replace its first RPC failure in later health.
+  await expect
+    .poll(async () => {
+      const response = await stub.fetchSemantic(
+        new Request("http://localhost:5174/health"),
+      );
+      return response.json();
+    })
+    .toMatchObject({
+      ready: false,
+      failure: { nodes: [expect.objectContaining({ rpc_code: -32601 })] },
+    });
+  await stub.stopRole("semantic", Date.now() + 10000);
+  await command(stub, [
+    "node",
+    "-e",
+    `const fs=require('node:fs'); const p=${JSON.stringify(script)}; fs.renameSync(p+'.fixture-original',p); fs.renameSync('/workspace/project/node_modules/typescript','/workspace/project/node_modules/typescript.fixture-original');`,
+  ]);
+  await start(false);
+  const health = await stub.fetchSemantic(
+    new Request("http://localhost:5174/health"),
+  );
+  expect(await health.json()).toMatchObject({
+    ready: false,
+    failure: {
+      phase: "startup",
+      nodes: [expect.objectContaining({ native_code: "ENOENT" })],
+    },
+  });
+  const startup = await semantic
+    .outline(
+      id,
+      {
+        template: {
+          versionId: "fixture-version",
+          sourceRef: "fixture-source",
+          bootstrapAllowed: true,
+          continuityBootstrapAllowed: true,
+        },
+        branch: "vibeeasy/dev",
+        databaseEnabled: true,
+        accountsEnabled: false,
+      },
+      "index.ts",
+      4,
+    )
+    .catch((error) => error);
+  expect(startup.code).toBe("workspace.outcome_unknown");
+  expect(JSON.stringify(projectPrivateError(startup).evidence)).toContain(
+    "ENOENT",
+  );
+  expect(JSON.stringify(projectPrivateError(startup).evidence)).toContain(
+    "semantic.sidecar.startup",
+  );
+  await command(stub, [
+    "node",
+    "-e",
+    "require('node:fs').renameSync('/workspace/project/node_modules/typescript.fixture-original','/workspace/project/node_modules/typescript')",
+  ]);
 }
