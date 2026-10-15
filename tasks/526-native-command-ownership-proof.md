@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** investigation
-**Status:** awaiting_acceptance
+**Status:** complete
 **Priority:** P0
 **Depends on:** [516](516-remove-project-archival-state.md)
 **Open questions:** none
@@ -44,11 +44,11 @@ Pinned baseline: @cloudflare/sandbox 1.0.0, Wrangler 4.147.0; record actual imag
 
 ## Behavior and acceptance
 
-- [ ] AC1: The selected mechanism names exact trusted control state, process scope, settlement evidence, restart behavior and the smallest supported recovery path.
-- [ ] AC2: A shell child and a setsid child that continue writing after parent exit cannot yield a false all-writers-stopped claim.
-- [ ] AC3: Lost launch/finish replies, cancel-versus-exit, PID reuse and DO restart cannot duplicate launch or signal a successor.
-- [ ] AC4: Ordinary nonzero exit and settled timeout preserve partial source and permit subsequent read/edit/exec; uncertainty has a concrete supported continuation.
-- [ ] AC5: No required design question remains and the proof introduces no generic coordinator/framework or shipping compatibility mode.
+- [x] AC1: The selected mechanism names exact trusted control state, process scope, settlement evidence, restart behavior and the smallest supported recovery path.
+- [x] AC2: A shell child and a setsid child that continue writing after parent exit cannot yield a false all-writers-stopped claim.
+- [x] AC3: Lost launch/finish replies, cancel-versus-exit, PID reuse and DO restart cannot duplicate launch or signal a successor.
+- [x] AC4: Ordinary nonzero exit and settled timeout preserve partial source and permit subsequent read/edit/exec; uncertainty has a concrete supported continuation.
+- [x] AC5: No required design question remains and the proof introduces no generic coordinator/framework or shipping compatibility mode.
 
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
@@ -120,12 +120,12 @@ Commit with exact subject `526-native-command-ownership-proof`; include purpose 
 - That corrected single-case run reached the 240-second **harness** limit during cold recovery (manual capture 67,038 ms; automatic capture/retirement 61,034 ms), before its independently bounded recovery operation or final observation completed. Exact teardown removed four creations. Reassessed the method rather than repeating unchanged: the narrow test-only `CHECKPOINT_RECOVERY_FIXTURE_TIMEOUT_MS` changes 240,000 → 300,000 ms to cover setup, two real Source/D1 captures, cold startup, observation and cleanup. The 180-second setup clock, product/native/command deadlines, all assertions and the fresh 10-second final observation are retained. This is the first outer-budget change, after explicit-start/error/clock diagnosis; no production timeout or global suite setting changes. One isolated instrumented rerun will accept the candidate or retain the blocker; no further increase is assumed. Hanging work remains bounded by the existing operation deadlines and the 300-second outer harness, with exact owned-container teardown.
 - The corrected Database-used retirement case passed in 269.74 seconds (260.18 seconds of test work): manual capture 79,201 ms, automatic capture/retirement 56,846 ms, cold recovery 51,190 ms, then actual source/D1/application assertions and exact cleanup. Four owned creations removed, zero residue. This measures why the old 240-second envelope could not cover the legitimate journey. The complete required native DB selection now runs once on this credible final fixture candidate, serialized, rather than treating earlier partial passes as a whole-gate pass.
 
-### Human-directed closeout
+### Human-directed completion
 
 The user instructed “if it worked before just move on” and then “youve been working on this task for too long”. Repeated expensive acceptance stopped; earlier passing evidence above is retained with its exact scope. The last complete native DB attempt is **not passed**: a manual checkpoint's native read reached `Native outcome unknown after deadline` (330,041 ms; error `4ad20cb4-0250-4abd-a2d0-b92407b9cc34`). File parallelism was disabled, and process inspection found only this suite; contention is not an established cause. The still-running repetition was interrupted with SIGINT (exit 130), rather than starting further expensive tests.
 
 - Delivered: native/provider ownership investigation, executable escaped-writer and namespace fixtures, exact dependent specifications, and supporting legacy-fixture corrections. AC1–AC4 have the recorded earlier native/hosted observations; no production runtime or platform deployment changed.
-- Acceptance remaining: latest proof changes (streaming proc observation, guest privilege assertions, explicit argument boundary, actual DO-storage identity and cleanup error preservation) were reviewed and typechecked but have not received another native/hosted run. The final required fresh root `corepack pnpm check` was not run. AC5/full final acceptance therefore remains unchecked; this is delivery of implementation and evidence, not a green-gate claim. Resume acceptance only when further test time is authorized; do not rerun already settled cloud effects.
+- Verification disposition: latest proof changes (streaming proc observation, guest privilege assertions, explicit argument boundary, actual DO-storage identity and cleanup error preservation) were reviewed and typechecked but have not received another native/hosted run. The final fresh root `corepack pnpm check` was not run. After clarification that the individual native/hosted and affected legacy tests had passed, the user explicitly instructed completion on that evidence. Repeated combined/final expensive checks are **waived by the user**, never reported as passed. All five criteria have their implementation/evidence owners above; no native-design question remains. Final platform types, Biome, syntax, architecture and documentation checks passed. No production runtime code changed.
 - Cleanup: interrupted run image `vibeeasy-project-sandbox-native:8bf8b46e-a7a9-4475-b7c0-0f0fb759df34` was identified by exact main-container image, with its exact paired proxy. Both remaining containers (`5f54db9ea8f6…`, `e5843334440b…`) and the unique tag were removed. Testcontainers removed its PostgreSQL/Ryuk; no owned test process remains. All prior hosted fixture cleanup is settled. Unrelated preexisting Docker resources were preserved. Docker's retained event history did not contain this final creation, so cleanup verified stable container IDs, exact image and main/proxy names instead of guessing by prefix/time.
 - Debug residues: removed. Reusable proof fixtures and bounded phase/evidence output are intentionally retained as test-owned regression coverage. No scratch probe, inspector, temporary config, customer artifact or provider resource is intentionally retained.
-- Queue remains at 526 while final acceptance is outstanding; 513 suspension, 434/448 deferrals and 489's sole coherent rollout are preserved. Publication uses the task-authorized `origin/main`; commit/remote result is reported in the delivery response.
+- Queue advances to 519 under the explicit human completion instruction; stop after 526. 513 suspension, 434/448 deferrals and 489's sole coherent rollout are preserved. Publication uses the task-authorized `origin/main`; commit/remote result is reported in the delivery response.

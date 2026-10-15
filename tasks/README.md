@@ -2,9 +2,9 @@
 
 This is the authoritative execution order. Take **one executable task at a time**, following numbered sections and rows from top to bottom; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup. Historical next-task pointers do not override this index.
 
-**Next: [526](526-native-command-ownership-proof.md).** [470](470-remaining-error-visibility-acceptance.md) and parent [449](449-remaining-error-visibility-plan.md) are accepted: expanded inventory/hosted proof, clean serving-byte verification, exact fixture cleanup and fresh uncached full gate passed.
+**Next: [519](519-owned-postgres-connection-primitive.md).** [470](470-remaining-error-visibility-acceptance.md) and parent [449](449-remaining-error-visibility-plan.md) are accepted: expanded inventory/hosted proof, clean serving-byte verification, exact fixture cleanup and fresh uncached full gate passed.
 
-**Current admission — 2026-10-15:** The subsequent “implement next task” assignment admits 526 under 514; stop after that task. Its implementation, native mechanism and earlier hosted proof are recorded there. The user directed an end to expensive repeats; 526 remains awaiting final acceptance, with the interrupted legacy run and unrun full gate explicitly recorded. No later task is admitted. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
+**Current admission — 2026-10-15:** 526 is complete under the user's explicit instruction to use the passing individual native/hosted/legacy proofs and waive repeated combined/final expensive checks; its exact evidence and interrupted rerun remain recorded. Stop after 526; 519 is next but not admitted by this run. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
 ## 1. Backend foundations
 
@@ -12,7 +12,6 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 | Task | Outcome |
 | --- | --- |
-| [526](526-native-command-ownership-proof.md) | Prove native ownership, descendant settlement and recovery |
 | [519](519-owned-postgres-connection-primitive.md) | One supported connected PostgreSQL owner |
 | [520](520-auth-owned-database-lifetimes.md) | Adopt explicit connection ownership in Auth |
 | [521](521-platform-owned-database-lifetimes.md) | Adopt explicit connection ownership in Platform |
