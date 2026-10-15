@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  ArchiveProjectInputSchema,
   ControlPanelCreateProjectInputSchema,
   calculateManifestContextCost,
   decodeProjectsCursor,
@@ -15,7 +14,6 @@ import {
   ProjectCreationCatalogSchema,
   ProjectResourceSchema,
   RenameProjectInputSchema,
-  ReopenProjectInputSchema,
   SearchProjectsInputSchema,
   type WorkspaceEditInput,
   WorkspaceEditInputSchema,
@@ -25,9 +23,9 @@ import {
 } from "../src/index.js";
 
 describe("Public contract manifest and schemas", () => {
-  it("defines the complete set of 29 tools with consequence and annotation metadata", () => {
+  it("defines the complete set of 27 tools with consequence and annotation metadata", () => {
     const manifest = getPublicContractManifest();
-    expect(manifest.length).toBe(29);
+    expect(manifest.length).toBe(27);
 
     const toolNames = manifest.map((t) => t.name).sort();
     expect(toolNames).toEqual([
@@ -40,14 +38,12 @@ describe("Public contract manifest and schemas", () => {
       "deployments.list",
       "deployments.retry",
       "production.inspect",
-      "projects.archive",
       "projects.catalog",
       "projects.create",
       "projects.database.enable",
       "projects.inspect",
       "projects.list",
       "projects.rename",
-      "projects.reopen",
       "projects.search",
       "workspace.checkpoint",
       "workspace.edit",
@@ -89,7 +85,7 @@ describe("Public contract manifest and schemas", () => {
 
   it("calculates deterministic context cost baseline", () => {
     const cost = calculateManifestContextCost();
-    expect(cost.toolCount).toBe(29);
+    expect(cost.toolCount).toBe(27);
     expect(cost.totalCharacters).toBeGreaterThan(500);
     expect(cost.totalCharacters).toBeLessThan(7650);
     expect(cost.totalEstimatedTokens).toBeGreaterThan(100);
@@ -236,6 +232,16 @@ describe("Public contract manifest and schemas", () => {
       false,
     );
 
+    for (const include_archived of [true, false, null, "true"]) {
+      expect(
+        ListProjectsInputSchema.safeParse({ include_archived }).success,
+      ).toBe(false);
+      expect(
+        SearchProjectsInputSchema.safeParse({ query: "CRM", include_archived })
+          .success,
+      ).toBe(false);
+    }
+
     // Natural Search projects query
     expect(SearchProjectsInputSchema.safeParse({ query: "CRM" }).success).toBe(
       true,
@@ -276,21 +282,19 @@ describe("Public contract manifest and schemas", () => {
       }).success,
     ).toBe(false);
 
-    // Archive project
     expect(
-      ArchiveProjectInputSchema.safeParse({ project_id: "prj_012345" }).success,
-    ).toBe(true);
-    expect(
-      ArchiveProjectInputSchema.safeParse({ project_id: "invalid_id" }).success,
-    ).toBe(false);
-
-    // Reopen project
-    expect(
-      ReopenProjectInputSchema.safeParse({ project_id: "prj_012345" }).success,
-    ).toBe(true);
-    expect(
-      ReopenProjectInputSchema.safeParse({ project_id: "invalid_id" }).success,
-    ).toBe(false);
+      ProjectResourceSchema.parse({
+        id: "prj_012345",
+        object: "project",
+        name: "My Project",
+        slug: "my-project",
+        database_enabled: true,
+        created_at: "now",
+        updated_at: "now",
+        last_activity_at: "now",
+        archived_at: "old-server-value",
+      }),
+    ).not.toHaveProperty("archived_at");
 
     // Project resource - verifies no workspace_id required/exposed and last_activity_at required
     expect(
@@ -303,19 +307,6 @@ describe("Public contract manifest and schemas", () => {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         last_activity_at: new Date().toISOString(),
-      }).success,
-    ).toBe(true);
-    expect(
-      ProjectResourceSchema.safeParse({
-        database_enabled: true,
-        id: "prj_012345",
-        object: "project",
-        name: "My Project",
-        slug: "my-project",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        last_activity_at: new Date().toISOString(),
-        archived_at: new Date().toISOString(),
       }).success,
     ).toBe(true);
   });

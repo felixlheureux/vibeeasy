@@ -52,20 +52,16 @@ export async function downloadProjectSource(
 
 export function readProjects(
   query: string,
-  archived: boolean,
   cursor: string | undefined,
   signal: AbortSignal,
 ) {
   const input = query
     ? SearchProjectsInputSchema.parse({
         query,
-        include_archived: archived,
         cursor,
       })
-    : ListProjectsInputSchema.parse({ include_archived: archived, cursor });
-  const params = new URLSearchParams({
-    include_archived: String(input.include_archived),
-  });
+    : ListProjectsInputSchema.parse({ cursor });
+  const params = new URLSearchParams();
   if (query) params.set("q", query);
   if (input.cursor) params.set("cursor", input.cursor);
   return getJson(

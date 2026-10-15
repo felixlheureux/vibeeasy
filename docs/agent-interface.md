@@ -2,7 +2,7 @@
 
 ## Planned backend simplification
 
-515/516 remove Project archive/reopen tools, fields and selectors with no deletion substitute. 493/471 separate command execution, durable source and release status; ordinary command failures must permit supported continuation. Source ZIP archives remain distinct. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+515 removes Project archive/reopen tools, fields and selectors with no deletion substitute. Private archivedAt state, service methods, guards and default discovery exclusion remain pending 516; this intermediate candidate must not be deployed. 493/471 separate command execution, durable source and release status; ordinary command failures must permit supported continuation. Source ZIP archives remain distinct. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
 
 
 VibeEasy is an **agent-first** development platform. This document owns the durable design rules for interfaces consumed by LLMs and coding agents.
@@ -197,7 +197,7 @@ structuredContent:
   authoritative typed machine result validated against outputSchema
 ```
 
-All registered tools must be usable when a host exposes only `content`. Project discovery includes names, stable `project_id`, archived state, `has_more` and the returned `next_cursor`. A cursor advances beyond the entire structured page: if model text omits rows, narrow the search or request a smaller page before advancing. Source reads include the actual returned slice and line metadata; directory listings include paths/types; execution and logs include both bounded streams; process observation includes state, argv and cwd. Lifecycle/mutation summaries retain identity, changed/replacement state and truthful checkpoint status. Workspace observations include source/process state; local checks, durable saves and publication remain separate evidence.
+All registered tools must be usable when a host exposes only `content`. Project discovery includes names, stable `project_id`, `has_more` and the returned `next_cursor`. A cursor advances beyond the entire structured page: if model text omits rows, narrow the search or request a smaller page before advancing. Source reads include the actual returned slice and line metadata; directory listings include paths/types; execution and logs include both bounded streams; process observation includes state, argv and cwd. Lifecycle/mutation summaries retain identity, changed/replacement state and truthful checkpoint status. Workspace observations include source/process state; local checks, durable saves and publication remain separate evidence.
 
 The MCP rendering boundary caps each tool text result at `MAX_MCP_MODEL_TEXT_BYTES` (32 KiB UTF-8). It reserves metadata and explicit omission/continuation guidance, renders whole collection rows, and cuts source/output only at Unicode code-point boundaries. Each output stream receives a fair share so stdout cannot hide stderr. Text truncation is distinct from the domain result's `truncated` flag; structuredContent remains unchanged. When a source slice is shortened in text, its reported returned line range still describes the structured slice, and the text explicitly requires re-reading from its starting line with a smaller range (or bounded region inspection), because the visible prefix may end mid-line. Never replace a whole file from incomplete source. Unknown command outcomes never become completed merely because `exit_code` is zero.
 
@@ -212,7 +212,7 @@ Do not JSON-stringify large structured results again into model-visible text.
 
 A shared result helper may enforce output validation, concise bounded summaries, and canonical error mapping. It must not become a generic templating framework.
 
-Project creation can return `project.quota_exceeded` with `details.limit`, retry class `after_user_action`, and next action `use_existing_project`. The limit counts all retained Projects in the ownership Workspace, including archived and incompletely provisioned Projects. Archiving does not free capacity. Retrying an existing creation intent still recovers the same Project when the Workspace is full; agents do not need a quota-reservation token.
+Project creation can return `project.quota_exceeded` with `details.limit`, retry class `after_user_action`, and next action `use_existing_project`. The limit counts all retained Projects in the ownership Workspace, including all retained and incompletely provisioned Projects. Retrying an existing creation intent still recovers the same Project when the Workspace is full; agents do not need a quota-reservation token.
 
 `projects.create` uses `projects:write`, `DURABLE_DEVELOPMENT_WRITE` and
 `inspect_first` guidance. Shared strict input requires name, catalog starter and
@@ -249,7 +249,7 @@ refresh and navigation; absent descriptions retain the generic prompt.
 Agents discover before creation and pass explicit `project_id` for development.
 An explicit request to build a new application permits catalog-guided included
 creation. Connection, brainstorming, ambiguous requests and continuing a named/ID
-Project never authorize creation or reopen. Clarify ambiguity/access and missing
+Project never authorize creation. Clarify ambiguity/access and missing
 continuation targets. Failures are not empty catalogs. Restricted or unconfirmed
 rights lead to human dashboard action; agents never purchase, upgrade or charge.
 Do not invent success, loop discovery or suggest a REST creation workaround.
@@ -398,7 +398,7 @@ Filesystem atomicity/path/symlink/unknown-write production guarantees are finali
 
 Descriptions, examples, server instructions, and MCP annotations help agents choose correctly. They do not enforce correctness. Canonical input schemas carry concise argument semantics into actual discovery: Project selectors come from returned Project IDs; source paths are relative to `/workspace/project`; Project/event cursors are opaque returned continuation values. Tool descriptions explain prerequisites without requiring server instructions or a skill. `workspace.exec` retains destructive/open-world hints because arbitrary scripts and application actions may write Working data; authorization remains server-side.
 
-`workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs, archived state and pagination metadata needed for a content-only host to continue.
+`workspace.exec` accepts an argument array and runs bounded foreground execution in the Project source root. Shell syntax requires an explicit shell invocation. Unknown outcomes stay unknown in both summaries and structured data; process/status/log observations cannot certify non-execution or checkpoint durability. Per-result canonical retry guidance takes precedence over general tool guidance. `projects.list/search` text includes names, stable IDs and pagination metadata needed for a content-only host to continue.
 
 The development image provides ordinary upstream Playwright/Chromium for finite
 local application verification through `workspace.exec`, with an absolute ESM
@@ -470,7 +470,7 @@ Cross-tool workflow guidance is delivered through the standard modern MCP server
 
 ### Conversational start, save, and handoff
 
-The static server playbook teaches bounded discovery, explicit new-app creation through the catalog and existing-Project continuation. Connecting alone starts no work; brainstorming and continuation never authorize creation/reopen. Lost create responses require discovery/inspection of the same intent, and restricted/unknown rights require human dashboard action without agent purchase. Failed lookup/auth/transport never authorizes a replacement; archived Projects require explicit reopen intent.
+The static server playbook teaches bounded discovery, explicit new-app creation through the catalog and existing-Project continuation. Connecting alone starts no work; brainstorming and continuation never authorize creation. Lost create responses require discovery/inspection of the same intent, and restricted/unknown rights require human dashboard action without agent purchase. Failed lookup/auth/transport never authorizes a replacement.
 
 
 Ask only missing questions material to the first useful version (users, main action, constraints), reusing prior answers. Summarize the increment and distinguish suggested defaults from user decisions. Explicit build intent needs no redundant approval. Agents may checkpoint without separate release confirmation; that saves and queues production. Unrelated costs and lifecycle actions need their own authorization. Authentication stays in the host's connection/OAuth interface, never passwords/tokens/cookies in chat; dashboard login does not establish assistant connection.
@@ -542,12 +542,11 @@ workspace.read         → READ
 workspace.edit         → DEVELOPMENT_WRITE
 workspace.checkpoint   → PRODUCTION_WRITE
 production.inspect     → READ
-projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 
 Approval annotations/UX do not replace authorization.
 
-OAuth scopes and Project ownership authorize server access; host per-tool confirmation and conversational questions are separate controls. Humans create Projects through the dashboard. Once an existing Project is selected for requested work, call routine workspace/code/exec/image tools without redundant conversational approval. This does not authorize unrelated lifecycle changes, production publication, paid resources or secret grants. Recommend host confirmation for rename/archive/reopen; annotations remain truthful regardless of that policy.
+OAuth scopes and Project ownership authorize server access; host per-tool confirmation and conversational questions are separate controls. Humans create Projects through the dashboard. Once an existing Project is selected for requested work, call routine workspace/code/exec/image tools without redundant conversational approval. This does not authorize unrelated lifecycle changes, production publication, paid resources or secret grants. Recommend host confirmation for rename; annotations remain truthful regardless of that policy.
 
 
 `workspace.ensure` prepares source and dependencies without starting or restarting
@@ -618,7 +617,7 @@ Generated application cookies/content remain application terminology; Project se
 and authorization remain Project terminology.
 
 Agents use ordinary finite Playwright/Chromium commands in their existing Project
-workspace through `workspace.exec`. The current MCP inventory has 29 tools; the five
+workspace through `workspace.exec`. The current MCP inventory has 27 tools; the five
 former `browser.open`, `browser.inspect`, `browser.interact`, `browser.screenshot`
 and `browser.close` tools are absent. Cached calls receive the SDK unsupported-tool
 error and cannot execute a hidden fallback; refresh discovery and current guidance.
@@ -689,7 +688,7 @@ Retry resumes the same exact checkpoint release at the server-selected safe step
 
 Cancellation persists intent before execution control and stops future phases at their durable gates. `cancel_requested` is not stopped execution or rollback. A live phase settles cooperatively; terminal uncertain effects remain reconciling until exact inspection succeeds. Already-admitted activation may become succeeded/current despite cancellation. Repeating either control converges on retained intent; observation alone never contacts Workflow/provider control.
 
-The current discovery surface has 29 tools, including ephemeral image reading, database enablement and deployment controls. Exec discovery includes a finite standard Playwright example; regression ceilings remain 7,650 characters / 1,920 estimated tokens. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
+The current discovery surface has 27 tools, including ephemeral image reading, database enablement and deployment controls. Exec discovery includes a finite standard Playwright example; regression ceilings remain 7,650 characters / 1,920 estimated tokens. REST/modern/legacy MCP parity and model-visible cancellation continuation are explicitly tested.
 
 Public deployment state reflects durable VibeEasy truth. Provider orchestration details remain internal.
 

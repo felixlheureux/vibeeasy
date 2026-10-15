@@ -65,11 +65,7 @@ export function ProjectSelection({
                   >
                     {result.data.name}
                   </h1>
-                  <StatusBadge
-                    {...projectLifecycleStates[
-                      result.data.archived_at ? "archived" : "active"
-                    ]}
-                  />
+                  <StatusBadge {...projectLifecycleStates.active} />
                 </div>
                 <p className="[overflow-wrap:anywhere] text-sm text-muted-foreground">
                   {result.data.slug}

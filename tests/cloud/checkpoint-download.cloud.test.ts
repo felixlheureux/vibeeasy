@@ -611,13 +611,7 @@ describe("hosted dashboard checkpoint source download", () => {
         await denied.body?.cancel();
       });
 
-      report("archived owner and corrupt integrity fail closed");
-      await call("projects.archive");
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await browserExpect(button).toBeEnabled();
-      await save(c, "archived");
       report("real checkpoint with nonportable source fails safely");
-      await call("projects.reopen");
       await exec([
         "node",
         "-e",

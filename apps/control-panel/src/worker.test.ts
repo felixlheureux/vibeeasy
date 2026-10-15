@@ -161,13 +161,11 @@ describe("dashboard Projects read adapter", () => {
   it("maps list filters and cursors, rejects malformed selectors and unauthorized creation", async () => {
     const { env, fetch } = environment(() => Response.json({}));
     await handleControlPanel(
-      new Request(
-        `${dashboard}/api/projects?q=literal%25&cursor=opaque&include_archived=true`,
-      ),
+      new Request(`${dashboard}/api/projects?q=literal%25&cursor=opaque`),
       env,
     );
     expect(fetch.mock.calls[0]?.[0].url).toBe(
-      "https://api-dev.vibeeasy.dev/v1/projects?q=literal%25&cursor=opaque&include_archived=true",
+      "https://api-dev.vibeeasy.dev/v1/projects?q=literal%25&cursor=opaque",
     );
     expect(
       (

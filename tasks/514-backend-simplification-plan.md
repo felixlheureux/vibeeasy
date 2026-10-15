@@ -140,3 +140,15 @@ Closure evidence must map removed coordinator/maintenance, generic effect fencin
 No partial development deployment of 515–522 or the runtime/source replacement before the coherent 489 candidate. 490 accepts source/exact release; 504 accepts continued development; 525 later accepts the complete shared-backend refactor. 525 uses actual existing deploy procedures with explicit environment authority and fresh evidence after 517/518/523. Planning grants no cloud execution or new reset permission.
 
 Record comparable preparation/command start/save age/capture bytes/R2 calls/recovery and validation measurements. Also record owner count, blocking transitions, duplicate mechanics removed and direct next-action journeys. No promised speedup or claim that future change will never require redesign: stable contracts and narrow owners make modifications local and verifiable.
+
+### Task 515 removal map
+
+| Old owner | Disposition / retained owner | Retained proof |
+| --- | --- | --- |
+| Archive/Reopen schemas, exports and manifest entries; HTTP/MCP registrations and scoped callbacks | Deleted; existing list/search/inspect/rename/create/database owners remain | Contracts, REST/PostgreSQL and official modern/legacy MCP regression; absent routes/names, rejected selectors, unchanged rows |
+| Public archived_at projection and model text | Deleted; deliberate ProjectsService mapper and ProjectResource decoder retain public identity | Schema strips obsolete server field before caching; real inspect omits it; content-only MCP retains IDs/pagination |
+| Dashboard archived URL/filter, cache dimension, badges and capability disabling | Deleted; existing Query/Router/table/selection/Database/source-download owners remain | Dashboard behavior and compiled responsive/keyboard/loading/error review |
+| Archival-only UI/cloud fixture assertions | Retired; search-empty, cursor reset, quota, download/integrity and identity isolation remain with existing runners | Dashboard/AX/compiled review and migrated future cloud fixtures; no hosted pass claimed |
+| Private archive/reopen, archivedAt/index, mutation guards and default discovery exclusion | Precisely deferred to 516, unchanged here | Existing private PostgreSQL behavior tests remain until 516; no intermediate deployment |
+
+No migration, provider effect, Project/source/production deletion, or Live route change is introduced by 515. 489/490/504/525 retain their rollout/integrated acceptance ownership.

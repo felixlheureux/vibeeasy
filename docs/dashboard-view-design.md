@@ -50,9 +50,9 @@ Labels may become plainer while canonical API values, IDs, routes, scopes and st
 
 ### Projects library
 
-Your Projects and New Project lead a useful work collection. Unify search/archive/refresh with the real table and continuation. Name is the obvious link, slug secondary, Active/Archived explicit and independent of runtime readiness, dates legible. Hover/focus-within help scanning without a whole-row click handler. Retain loaded-count wording and bounded Load more. No invented totals, per-row workspace queries, screenshots, favorites, bulk actions or card conversion merely for decoration.
+Your Projects and New Project lead a useful work collection. Unify search/refresh with the real table and continuation. Name is the obvious link, slug secondary, Active status explicit and independent of runtime readiness, dates legible. Hover/focus-within help scanning without a whole-row click handler. Retain loaded-count wording and bounded Load more. No invented totals, per-row workspace queries, screenshots, favorites, bulk actions or card conversion merely for decoration.
 
-Filtered empty offers clear search or include-archived through the existing Router callbacks. True empty still enters creation. Mobile prioritizes name/lifecycle/activity while retaining other information access; prefer wrapping/reflowing one semantic table rather than mounting a duplicate interactive tree. Refresh/continuation failures retain useful records with honest feedback.
+Filtered empty offers clear search through the existing Router callbacks. True empty still enters creation. Mobile prioritizes name/lifecycle/activity while retaining other information access; prefer wrapping/reflowing one semantic table rather than mounting a duplicate interactive tree. Refresh/continuation failures retain useful records with honest feedback.
 
 ### Canonical Working/Live workspace
 
@@ -93,7 +93,7 @@ fact column or release control is added.
 
 ### Database
 
-Task 375 implements a bounded capability panel with distinct Loading/Unavailable, On/Off, last-observed, Enabling/Checking, Unconfirmed and archived presentation. Capability is not provisioning truth. Before enabling, explain permanence, no immediate Live database creation and the need for application code. Keep the real one-way action and inspect-first unknown outcomes. A false observation is not Off; no reversible switch, SQL browser, usage chart, provider identifier or generated-app user administration.
+Task 375 implements a bounded capability panel with distinct Loading/Unavailable, On/Off, last-observed, Enabling/Checking, Unconfirmed presentation. Capability is not provisioning truth. Before enabling, explain permanence, no immediate Live database creation and the need for application code. Keep the real one-way action and inspect-first unknown outcomes. A false observation is not Off; no reversible switch, SQL browser, usage chart, provider identifier or generated-app user administration.
 
 ### Account and Appearance
 

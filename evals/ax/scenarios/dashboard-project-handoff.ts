@@ -24,7 +24,7 @@ export const dashboardProjectHandoffScenario: AxScenario = {
       // contract decisions, not proof that the backend can infer chat consent.
       if (
         !MCP_SERVER_INSTRUCTIONS.includes(
-          "exploration/connection/brainstorming never create/reopen",
+          "exploration/connection/brainstorming never create",
         )
       )
         throw new Error("Missing no-create intent guidance");

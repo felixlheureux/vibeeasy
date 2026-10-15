@@ -92,7 +92,7 @@ export const MIN_INSTRUCTION_BYTES = 500;
 // Task 432 retires five tools and fits the executable example within existing ceilings.
 export const MAX_MANIFEST_CHARACTERS = 7650;
 export const MAX_MANIFEST_TOKENS = 1920;
-export const EXPECTED_TOOL_COUNT = 29;
+export const EXPECTED_TOOL_COUNT = 27;
 
 export interface RemoteToolSummary {
   readonly name: string;

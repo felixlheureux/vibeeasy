@@ -154,13 +154,7 @@ const presentation = {
   "projects.list": {
     category: "collection",
     fields: ["projects", "next_cursor"],
-    values: [
-      "Project 1",
-      "prj_1",
-      "archived: false",
-      "More results available",
-      "next_cursor",
-    ],
+    values: ["Project 1", "prj_1", "More results available", "next_cursor"],
   },
   "projects.search": {
     category: "collection",
@@ -185,16 +179,6 @@ const presentation = {
     ],
   },
   "projects.rename": {
-    category: "identity",
-    fields: ["id", "name"],
-    values: ["Project 1", "prj_1"],
-  },
-  "projects.archive": {
-    category: "identity",
-    fields: ["id", "name"],
-    values: ["Project 1", "prj_1"],
-  },
-  "projects.reopen": {
     category: "identity",
     fields: ["id", "name"],
     values: ["Project 1", "prj_1"],
@@ -410,8 +394,7 @@ describe("MCP domain adapters", () => {
         get: vi.fn().mockResolvedValue(sampleProject),
         create: vi.fn().mockResolvedValue(sampleProject),
         rename: vi.fn().mockResolvedValue(sampleProject),
-        archive: vi.fn().mockResolvedValue(sampleProject),
-        reopen: vi.fn().mockResolvedValue(sampleProject),
+
         enableDatabase: vi.fn().mockResolvedValue(sampleProject),
       };
       const ide = {
@@ -680,14 +663,12 @@ describe("MCP domain adapters", () => {
           "deployments.list",
           "deployments.retry",
           "production.inspect",
-          "projects.archive",
           "projects.catalog",
           "projects.create",
           "projects.database.enable",
           "projects.inspect",
           "projects.list",
           "projects.rename",
-          "projects.reopen",
           "projects.search",
           "workspace.checkpoint",
           "workspace.edit",
@@ -890,12 +871,12 @@ describe("MCP domain adapters", () => {
         expect(called.content).toEqual([
           {
             type: "text",
-            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; database_enabled: true; archived: false',
+            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; database_enabled: true',
           },
         ]);
         expect(projects.list).toHaveBeenCalledWith(
           { userId: "user-1" },
-          { cursor: undefined, limit: undefined, includeArchived: undefined },
+          { cursor: undefined, limit: undefined },
         );
 
         // Successful zero/one/multiple selections stay data, not server selection.
@@ -948,7 +929,7 @@ describe("MCP domain adapters", () => {
         expect(searchCalled.content).toEqual([
           {
             type: "text",
-            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; database_enabled: true; archived: false',
+            text: 'Found 1 Project(s).\nMore results available: no\nnext_cursor: none\n- "Project 1" — project_id: prj_1; database_enabled: true',
           },
         ]);
         expect(projects.search).toHaveBeenCalledWith(
@@ -957,7 +938,6 @@ describe("MCP domain adapters", () => {
             query: "Project 1",
             cursor: undefined,
             limit: undefined,
-            includeArchived: undefined,
           },
         );
 
@@ -1108,8 +1088,6 @@ describe("MCP domain adapters", () => {
           "projects.search": { query: "Project" },
           "projects.inspect": selection,
           "projects.rename": { ...selection, name: "Renamed" },
-          "projects.archive": selection,
-          "projects.reopen": selection,
           "projects.database.enable": selection,
           "workspace.status": selection,
           "workspace.ensure": selection,
@@ -1435,8 +1413,6 @@ describe("MCP domain adapters", () => {
       get: vi.fn().mockResolvedValue({ id: "prj_1" }),
       create: vi.fn().mockResolvedValue({ id: "prj_1" }),
       rename: vi.fn().mockResolvedValue({ id: "prj_1", name: "Renamed" }),
-      archive: vi.fn().mockResolvedValue({ id: "prj_1", name: "Archived" }),
-      reopen: vi.fn().mockResolvedValue({ id: "prj_1", name: "Reopened" }),
     };
     const ide = {
       state: vi.fn().mockResolvedValue({
@@ -1511,14 +1487,12 @@ describe("MCP domain adapters", () => {
         "code.diagnostics",
         "code.outline",
         "code.references",
-        "projects.archive",
         "projects.catalog",
         "projects.create",
         "projects.database.enable",
         "projects.inspect",
         "projects.list",
         "projects.rename",
-        "projects.reopen",
         "projects.search",
         "workspace.checkpoint",
         "workspace.edit",
@@ -1554,14 +1528,8 @@ describe("MCP domain adapters", () => {
     expect(projects.rename).toHaveBeenCalledWith(expect.anything(), "prj_1", {
       name: "Renamed",
     });
-    await tools.get("projects.archive")?.handler({
-      project_id: "prj_1",
-    } as never);
-    expect(projects.archive).toHaveBeenCalledWith(expect.anything(), "prj_1");
-    await tools.get("projects.reopen")?.handler({
-      project_id: "prj_1",
-    } as never);
-    expect(projects.reopen).toHaveBeenCalledWith(expect.anything(), "prj_1");
+    expect(tools.has("projects.archive")).toBe(false);
+    expect(tools.has("projects.reopen")).toBe(false);
     await tools
       .get("workspace.status")
       ?.handler({ project_id: "prj_1" } as never);
@@ -1602,8 +1570,6 @@ describe("MCP domain adapters", () => {
       "projects:read",
       "projects:read",
       "projects:read",
-      "projects:write",
-      "projects:write",
       "projects:write",
       "workspace:read",
       "workspace:write",
@@ -1751,13 +1717,11 @@ describe("MCP domain adapters", () => {
           name: "Test1",
           id: "prj_first",
           database_enabled: false,
-          archived_at: null,
         },
         {
           name: "Test1 old",
           id: "prj_second",
           database_enabled: true,
-          archived_at: "2026-01-01",
         },
       ],
       has_more: true,
@@ -1776,10 +1740,10 @@ describe("MCP domain adapters", () => {
       structuredContent: unknown;
     };
     expect(result.content[0]?.text).toContain(
-      '"Test1" — project_id: prj_first; database_enabled: false; archived: false',
+      '"Test1" — project_id: prj_first; database_enabled: false',
     );
     expect(result.content[0]?.text).toContain(
-      '"Test1 old" — project_id: prj_second; database_enabled: true; archived: true',
+      '"Test1 old" — project_id: prj_second; database_enabled: true',
     );
     expect(result.content[0]?.text).toContain("next_cursor: opaque-next-page");
     expect(result.structuredContent).toEqual(matches);
@@ -1794,7 +1758,6 @@ describe("MCP domain adapters", () => {
           name: "界".repeat(255),
           id: `prj_${i}`,
           database_enabled: true,
-          archived_at: null,
         })),
         has_more: true,
         next_cursor: "opaque-next-page",

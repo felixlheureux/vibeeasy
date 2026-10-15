@@ -63,7 +63,7 @@ it.each([false, undefined])(
     expect(downloadProjectSource).not.toHaveBeenCalled();
   },
 );
-it("downloads an archived Project once with verified commit filename and releases the URL", async () => {
+it("downloads a Project once with verified commit filename and releases the URL", async () => {
   let finish!: (value: { blob: Blob; commit: string }) => void;
   vi.mocked(downloadProjectSource).mockImplementation(
     () =>
@@ -79,7 +79,7 @@ it("downloads an archived Project once with verified commit filename and release
       expect(this.download).toBe("Long-unsafe-Project-aaaaaaaaaaaa.zip");
       expect(this.isConnected).toBe(true);
     });
-  open({ ...project, archived_at: "2026-10-11" });
+  open(project);
   await userEvent.click(
     screen.getByRole("button", { name: "Download source code" }),
   );

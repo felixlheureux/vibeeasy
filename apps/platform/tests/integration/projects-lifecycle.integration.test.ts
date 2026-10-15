@@ -35,6 +35,14 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
     maxProjectsPerWorkspace: 100,
   });
 
+  async function archivedAt(projectId: string) {
+    const [row] = await db
+      .select({ archivedAt: schema.projects.archivedAt })
+      .from(schema.projects)
+      .where(eq(schema.projects.id, parseProjectId(projectId)));
+    return row?.archivedAt?.toISOString();
+  }
+
   beforeAll(async () => {
     // Primary user and workspace
     await db.insert(schema.user).values({
@@ -225,8 +233,11 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       const archived = await service.archive({ userId: actorId }, p.id);
 
       expect(archived.id).toBe(p.id);
-      expect(archived.archived_at).toBeDefined();
-      expect(new Date(archived.archived_at!).getTime()).toBeGreaterThan(0);
+      const archivedTimestamp = await archivedAt(archived.id);
+      expect(archivedTimestamp).toBeDefined();
+      if (!archivedTimestamp)
+        throw new Error("Private archive timestamp missing");
+      expect(new Date(archivedTimestamp).getTime()).toBeGreaterThan(0);
       expect(new Date(archived.last_activity_at).getTime()).toBeGreaterThan(
         initialActivity,
       );
@@ -248,18 +259,18 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       );
 
       const firstArchive = await service.archive({ userId: actorId }, p.id);
-      const firstArchivedAt = firstArchive.archived_at;
+      const firstArchivedAt = await archivedAt(firstArchive.id);
       const firstActivityAt = firstArchive.last_activity_at;
 
       await new Promise((resolve) => setTimeout(resolve, 15));
 
       const secondArchive = await service.archive({ userId: actorId }, p.id);
 
-      expect(secondArchive.archived_at).toBe(firstArchivedAt);
+      expect(await archivedAt(secondArchive.id)).toBe(firstArchivedAt);
       expect(secondArchive.last_activity_at).toBe(firstActivityAt);
     });
 
-    it("excludes archived projects from default list and search, but allows inspect and include_archived", async () => {
+    it("excludes archived projects from default list and search, but allows inspect and private inclusion pending 516", async () => {
       const p = await service.create(
         { userId: actorId },
         { name: `Searchable Archive ${newUuidV7().slice(-6)}` },
@@ -298,10 +309,10 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
         true,
       );
 
-      // Inspect/get still retrieves the project with archived_at present
+      // Public inspection retains identity and omits private archival state
       const inspected = await service.get({ userId: actorId }, p.id);
       expect(inspected.id).toBe(p.id);
-      expect(inspected.archived_at).toBeDefined();
+      expect(inspected).not.toHaveProperty("archived_at");
     });
 
     it("reopens an archived project logically and restores active status", async () => {
@@ -317,7 +328,7 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       const reopened = await service.reopen({ userId: actorId }, p.id);
 
       expect(reopened.id).toBe(p.id);
-      expect(reopened.archived_at).toBeUndefined();
+      expect(await archivedAt(reopened.id)).toBeUndefined();
       expect(new Date(reopened.last_activity_at).getTime()).toBeGreaterThan(
         archiveActivity,
       );
@@ -351,7 +362,7 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
 
       const secondReopen = await service.reopen({ userId: actorId }, p.id);
 
-      expect(secondReopen.archived_at).toBeUndefined();
+      expect(await archivedAt(secondReopen.id)).toBeUndefined();
       expect(secondReopen.last_activity_at).toBe(firstActivityAt);
       expect(secondReopen.updated_at).toBe(firstUpdatedAt);
     });
@@ -483,52 +494,42 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       expect(body.name).toBe(newName);
     });
 
-    it("POST /v1/projects/:projectId/archive archives project", async () => {
-      const app = createTestApp();
-      const p = await service.create(
-        { userId: actorId },
-        { name: `REST Archive ${newUuidV7().slice(-6)}` },
-      );
-
-      const res = await app.request(
-        `/v1/projects/${p.id}/archive`,
-        {
-          method: "POST",
-        },
-        env,
-      );
-
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as ProjectResource;
-      expect(body.id).toBe(p.id);
-      expect(body.archived_at).toBeDefined();
-    });
-
-    it("POST /v1/projects/:projectId/reopen reopens project", async () => {
-      const app = createTestApp();
-      const p = await service.create(
-        { userId: actorId },
-        { name: `REST Reopen ${newUuidV7().slice(-6)}` },
-      );
-      await service.archive({ userId: actorId }, p.id);
-
-      const res = await app.request(
-        `/v1/projects/${p.id}/reopen`,
-        {
-          method: "POST",
-        },
-        env,
-      );
-
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as ProjectResource;
-      expect(body.id).toBe(p.id);
-      expect(body.archived_at).toBeUndefined();
-    });
+    it.each(["archive", "reopen"])(
+      "retired %s route returns 404 and preserves the Project row",
+      async (action) => {
+        const p = await service.create(
+          { userId: actorId },
+          { name: `Retired ${action} ${newUuidV7().slice(-6)}` },
+        );
+        const before = await db
+          .select()
+          .from(schema.projects)
+          .where(eq(schema.projects.id, parseProjectId(p.id)));
+        const res = await createTestApp().request(
+          `/v1/projects/${p.id}/${action}`,
+          { method: "POST" },
+          env,
+        );
+        expect(res.status).toBe(404);
+        expect(
+          await db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, parseProjectId(p.id))),
+        ).toEqual(before);
+        const read = await createTestApp().request(
+          `/v1/projects/${p.id}`,
+          {},
+          env,
+        );
+        expect(read.status).toBe(200);
+        expect(await read.json()).not.toHaveProperty("archived_at");
+      },
+    );
   });
 
   describe("MCP tool execution parity", () => {
-    it("executes projects.rename, projects.archive, and projects.reopen tools", async () => {
+    it("executes retained rename and omits retired tools", async () => {
       const registeredTools = new Map<
         string,
         {
@@ -565,27 +566,15 @@ describe("Project Rename, Archive, and Reopen Lifecycle (PostgreSQL)", () => {
       // Rename via MCP tool
       const renameTool = registeredTools.get("projects.rename");
       expect(renameTool).toBeDefined();
-      const renameRes = (await renameTool!.handler({
+      if (!renameTool) throw new Error("Rename tool missing");
+      const renameRes = (await renameTool.handler({
         project_id: p.id,
         name: "MCP Renamed",
       })) as { structuredContent: ProjectResource };
       expect(renameRes.structuredContent.name).toBe("MCP Renamed");
 
-      // Archive via MCP tool
-      const archiveTool = registeredTools.get("projects.archive");
-      expect(archiveTool).toBeDefined();
-      const archiveRes = (await archiveTool!.handler({
-        project_id: p.id,
-      })) as { structuredContent: ProjectResource };
-      expect(archiveRes.structuredContent.archived_at).toBeDefined();
-
-      // Reopen via MCP tool
-      const reopenTool = registeredTools.get("projects.reopen");
-      expect(reopenTool).toBeDefined();
-      const reopenRes = (await reopenTool!.handler({
-        project_id: p.id,
-      })) as { structuredContent: ProjectResource };
-      expect(reopenRes.structuredContent.archived_at).toBeUndefined();
+      expect(registeredTools.has("projects.archive")).toBe(false);
+      expect(registeredTools.has("projects.reopen")).toBe(false);
     });
   });
 });

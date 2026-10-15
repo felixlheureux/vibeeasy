@@ -13,28 +13,25 @@ const searchSchema = z.object({
         SearchProjectsInputSchema.shape.query.safeParse(value).success,
     )
     .optional(),
-  archived: z.boolean().optional(),
 });
 
 export const Route = createFileRoute("/_dashboard/")({
-  validateSearch: (search) => searchSchema.parse(search),
+  validateSearch: (search) => {
+    if ("archived" in search)
+      throw new Error("Project archive filtering is unavailable");
+    return searchSchema.parse(search);
+  },
   errorComponent: DashboardPageError,
   component: function Home() {
-    const { q = "", archived = true } = Route.useSearch();
+    const { q = "" } = Route.useSearch();
     const navigate = Route.useNavigate();
     return (
       <ProjectsPage
         query={q}
-        archived={archived}
         onSearch={(value) =>
           void navigate({
-            search: (previous) => ({ ...previous, q: value, archived }),
+            search: () => ({ q: value }),
             replace: true,
-          })
-        }
-        onArchivedChange={(value) =>
-          void navigate({
-            search: (previous) => ({ ...previous, q, archived: value }),
           })
         }
       />

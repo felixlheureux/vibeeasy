@@ -120,7 +120,7 @@ Preserve current route-driven close/focus behavior, Escape return, account-scope
 
 Retain every function delivered by Tasks 299–302. Record a route/state inventory before presentation changes; do not reuse earlier AI-first creation copy or reinstate removed account administration.
 
-Projects: real table order/search/archive/cursor behavior, true-empty versus no-match versus error, preserved rows during refresh, real links and a single clear creation action. No invented totals, metrics, sorting, row actions or card conversion just for appearance.
+Projects: real table order/search/cursor behavior, true-empty versus no-match versus error, preserved rows during refresh, real links and a single clear creation action. No invented totals, metrics, sorting, row actions or card conversion just for appearance.
 
 Project workspace: shared Project identity and local Overview/Deployments/Settings links; Working/Private versus Live/Public remains Router-owned. Preserve scoped workspace observations, optional setup, source navigation, confirmed Live link/copy gating and current-versus-pending release distinction. No style change may initiate compute, alter polling or replace a confirmed Live URL with a pending one.
 

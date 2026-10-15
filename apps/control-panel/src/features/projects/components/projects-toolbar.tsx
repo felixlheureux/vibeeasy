@@ -5,10 +5,8 @@ import { Input } from "@/components/ui/input";
 
 type ProjectsToolbarProps = {
   query: string;
-  archived: boolean;
   refreshing: boolean;
   onSearch: (value: string) => void;
-  onArchivedChange: (value: boolean) => void;
   onRefresh: () => void;
 };
 
@@ -43,15 +41,6 @@ export function ProjectsToolbar(props: ProjectsToolbarProps) {
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-2 md:ml-auto">
-        <Button
-          variant={props.archived ? "secondary" : "outline"}
-          type="button"
-          className="min-h-11"
-          aria-pressed={props.archived}
-          onClick={() => props.onArchivedChange(!props.archived)}
-        >
-          Include archived
-        </Button>
         <Button
           variant="ghost"
           type="button"

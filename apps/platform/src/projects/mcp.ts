@@ -1,6 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
-  ArchiveProjectInputSchema,
   CreateProjectInputSchema,
   EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
@@ -11,7 +10,6 @@ import {
   type ProjectsListResult,
   ProjectsListResultSchema,
   RenameProjectInputSchema,
-  ReopenProjectInputSchema,
   SearchProjectsInputSchema,
 } from "@vibeeasy/contracts";
 import { modelRows, modelValue } from "../mcp/model-text.js";
@@ -25,7 +23,7 @@ function projectsText(result: ProjectsListResult) {
     `Found ${result.projects.length} Project(s).\nMore results available: ${result.has_more ? "yes" : "no"}\nnext_cursor: ${result.next_cursor ?? "none"}`,
     (function* () {
       for (const project of result.projects) {
-        yield `- ${modelValue(project.name)} — project_id: ${project.id}; database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`;
+        yield `- ${modelValue(project.name)} — project_id: ${project.id}; database_enabled: ${project.database_enabled}`;
       }
     })(),
     "Narrow the search or request a smaller limit to inspect omitted Projects in this page; next_cursor advances beyond this page.",
@@ -42,8 +40,6 @@ export function registerProjectsMcpTools(
     | "search"
     | "get"
     | "rename"
-    | "archive"
-    | "reopen"
     | "enableDatabase"
   >,
   actor: Principal,
@@ -120,7 +116,6 @@ export function registerProjectsMcpTools(
       const result = await projects.list(actor, {
         cursor: input.cursor,
         limit: input.limit,
-        includeArchived: input.include_archived,
       });
       return {
         projects: result.projects,
@@ -151,7 +146,6 @@ export function registerProjectsMcpTools(
         query: input.query,
         cursor: input.cursor,
         limit: input.limit,
-        includeArchived: input.include_archived,
       });
       return {
         projects: result.projects,
@@ -181,7 +175,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
+          `Project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}`,
           [],
           "Inspect the Project for full metadata.",
         ),
@@ -232,56 +226,7 @@ export function registerProjectsMcpTools(
     {
       summary: (project) =>
         modelRows(
-          `Renamed project to ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
-          [],
-          "Inspect the Project for full metadata.",
-        ),
-    },
-  );
-
-  registerVibeEasyTool(
-    server,
-    run,
-    {
-      name: "projects.archive",
-      description:
-        "Archive a project logically. Archived projects are protected from accidental mutation and excluded from default listings.",
-      scope: "projects:write",
-      inputSchema: ArchiveProjectInputSchema,
-      outputSchema: ProjectResourceSchema,
-      consequence: "LIFECYCLE_DESTRUCTIVE",
-      retry: "safe",
-      bounded: false,
-    },
-    ({ project_id }) => projects.archive(actor, project_id),
-    {
-      summary: (project) =>
-        modelRows(
-          `Archived project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
-          [],
-          "Inspect the Project for full metadata.",
-        ),
-    },
-  );
-
-  registerVibeEasyTool(
-    server,
-    run,
-    {
-      name: "projects.reopen",
-      description: "Reopen an archived project, restoring it to active status.",
-      scope: "projects:write",
-      inputSchema: ReopenProjectInputSchema,
-      outputSchema: ProjectResourceSchema,
-      consequence: "DEVELOPMENT_WRITE",
-      retry: "safe",
-      bounded: false,
-    },
-    ({ project_id }) => projects.reopen(actor, project_id),
-    {
-      summary: (project) =>
-        modelRows(
-          `Reopened project ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}; archived: ${Boolean(project.archived_at)}`,
+          `Renamed project to ${modelValue(project.name)} (${project.id}); database_enabled: ${project.database_enabled}`,
           [],
           "Inspect the Project for full metadata.",
         ),

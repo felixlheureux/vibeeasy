@@ -333,7 +333,7 @@ it("recovers a child search error inside the private shell without losing naviga
   await screen.findByRole("heading", { name: "Guide" });
 });
 
-it("preserves validated search and archive filters", async () => {
+it("preserves validated search without archive controls", async () => {
   server.use(
     http.get("/api/identity", () =>
       HttpResponse.json({
@@ -342,15 +342,11 @@ it("preserves validated search and archive filters", async () => {
       }),
     ),
   );
-  window.history.replaceState({}, "", "/?q=needle&archived=false");
+  window.history.replaceState({}, "", "/?q=needle");
   render(<App />);
   const input = await screen.findByLabelText("Search Projects");
   expect((input as HTMLInputElement).value).toBe("needle");
-  expect(
-    screen
-      .getByRole("button", { name: "Include archived" })
-      .getAttribute("aria-pressed"),
-  ).toBe("false");
+  expect(screen.queryByRole("button", { name: /archived/i })).toBeNull();
 });
 
 it.each([false, true, "invite"])(

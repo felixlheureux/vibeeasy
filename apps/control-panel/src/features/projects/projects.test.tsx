@@ -91,7 +91,6 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
               {
                 ...project,
                 name: "Updated Project",
-                archived_at: project.created_at,
               },
               second,
             ]),
@@ -129,8 +128,8 @@ it("preserves loaded pages on a partial failure, retries the cursor, and opens a
   expect(
     within(rows[1]).getByRole("link", { name: "Updated Project" }),
   ).toBeTruthy();
-  expect(within(rows[1]).getByText("Archived").getAttribute("data-tone")).toBe(
-    "neutral",
+  expect(within(rows[1]).getByText("Active").getAttribute("data-tone")).toBe(
+    "success",
   );
   expect(within(rows[2]).getByText("Active").getAttribute("data-tone")).toBe(
     "success",
@@ -488,36 +487,25 @@ it("rejects malformed deep-link selectors before requesting product data", async
   await screen.findByRole("heading", { name: "This page could not load" });
 });
 
-it("keeps active-only empty distinct from a genuinely empty account and rejects malformed JSON", async () => {
-  window.history.replaceState({}, "", "/?archived=false");
-  let malformed = false;
+it("rejects malformed Project JSON without claiming an empty account", async () => {
   server.use(
     http.get("/api/projects", () =>
-      HttpResponse.json(
-        malformed
-          ? {
-              object: "list",
-              data: [{ name: "invalid" }],
-              has_more: false,
-              url: "/v1/projects",
-            }
-          : page([]),
-      ),
+      HttpResponse.json({
+        object: "list",
+        data: [{ name: "invalid" }],
+        has_more: false,
+        url: "/v1/projects",
+      }),
     ),
   );
   render(<App />);
-  await screen.findByText(/No active Projects/);
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("link", { name: "invalid" })).toBeNull();
   expect(
     screen.queryByRole("heading", {
       name: "How would you like to get started?",
     }),
   ).toBeNull();
-  malformed = true;
-  await userEvent.click(
-    screen.getByRole("button", { name: "Refresh Projects" }),
-  );
-  await screen.findByRole("alert");
-  expect(screen.queryByRole("link", { name: "invalid" })).toBeNull();
 });
 
 it("renders safe date fallbacks and full Unicode link names in the feature table", async () => {
@@ -559,7 +547,7 @@ it("renders safe date fallbacks and full Unicode link names in the feature table
   expect(document.activeElement).toBe(region);
 });
 
-it("resets cursor continuation on archive changes and keeps focus during a same-scope refresh", async () => {
+it("resets cursor continuation on search changes and keeps focus during a same-scope refresh", async () => {
   const requests: URL[] = [];
   let release: (() => void) | undefined;
   let refresh = false;
@@ -572,10 +560,7 @@ it("resets cursor continuation on archive changes and keeps focus during a same-
           release = resolve;
         });
       return HttpResponse.json(
-        page(
-          [project],
-          url.searchParams.get("include_archived") === "true" ? "next" : null,
-        ),
+        page([project], url.searchParams.has("q") ? null : "next"),
       );
     }),
   );
@@ -588,11 +573,9 @@ it("resets cursor continuation on archive changes and keeps focus during a same-
       requests.some((url) => url.searchParams.get("cursor") === "next"),
     ).toBe(true),
   );
-  await user.click(
-    screen.getByRole("button", { name: "Include archived", exact: true }),
-  );
+  await user.type(screen.getByLabelText("Search Projects"), "updated");
   await waitFor(() =>
-    expect(requests.at(-1)?.searchParams.get("include_archived")).toBe("false"),
+    expect(requests.at(-1)?.searchParams.get("q")).toBe("updated"),
   );
   expect(requests.at(-1)?.searchParams.has("cursor")).toBe(false);
   await screen.findByRole("link", { name: project.name });
@@ -617,31 +600,17 @@ it("resets cursor continuation on archive changes and keeps focus during a same-
   expect(document.activeElement).toBe(search);
 });
 
-it("recovers search-empty and active-only empty through the existing URL filters", async () => {
-  window.history.replaceState({}, "", "/?archived=false");
+it("recovers search-empty through the existing URL filter", async () => {
   server.use(
-    http.get("/api/projects", ({ request }) => {
-      const params = new URL(request.url).searchParams;
-      return HttpResponse.json(
-        page(
-          params.has("q") || params.get("include_archived") === "false"
-            ? []
-            : [{ ...project, archived_at: project.created_at }],
-        ),
-      );
-    }),
+    http.get("/api/projects", ({ request }) =>
+      HttpResponse.json(
+        page(new URL(request.url).searchParams.has("q") ? [] : [project]),
+      ),
+    ),
   );
   render(<App />);
-  await screen.findByRole("heading", { name: "No active Projects" });
-  await userEvent.click(
-    screen.getByRole("button", { name: "Include archived Projects" }),
-  );
   await screen.findByRole("link", { name: project.name });
-  expect(
-    screen
-      .getByRole("button", { name: "Include archived" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
+  expect(screen.queryByRole("button", { name: /archived/i })).toBeNull();
   await userEvent.type(screen.getByLabelText("Search Projects"), "<missing>");
   await screen.findByRole("heading", { name: "No Projects match “<missing>”" });
   await userEvent.click(

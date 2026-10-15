@@ -6,12 +6,11 @@ import {
 import { queryKeys } from "@/lib/query/keys";
 import { readProject, readProjects, readWorkspace } from "./api";
 
-export function projectsQuery(scope: string, query: string, archived: boolean) {
+export function projectsQuery(scope: string, query: string) {
   query = query.trim();
   return infiniteQueryOptions({
-    queryKey: queryKeys.projectsInfinite(scope, query, archived),
-    queryFn: ({ pageParam, signal }) =>
-      readProjects(query, archived, pageParam, signal),
+    queryKey: queryKeys.projectsInfinite(scope, query),
+    queryFn: ({ pageParam, signal }) => readProjects(query, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) =>
       page.has_more ? (page.next_cursor ?? undefined) : undefined,

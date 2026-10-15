@@ -54,7 +54,6 @@ export const ProjectResourceSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   last_activity_at: z.string(),
-  archived_at: z.string().nullable().optional(),
 });
 
 export type ProjectResource = z.infer<typeof ProjectResourceSchema>;
@@ -62,7 +61,7 @@ export type ProjectResource = z.infer<typeof ProjectResourceSchema>;
 export const ProjectSummarySchema = ProjectResourceSchema;
 export type ProjectSummary = ProjectResource;
 
-export const ListProjectsInputSchema = z.object({
+export const ListProjectsInputSchema = z.strictObject({
   cursor: z
     .string()
     .max(512)
@@ -71,15 +70,11 @@ export const ListProjectsInputSchema = z.object({
       "Opaque next_cursor from the previous result; keep filters/query unchanged.",
     ),
   limit: z.number().int().min(1).max(100).optional(),
-  include_archived: z
-    .boolean()
-    .optional()
-    .describe("Include archived Projects; omitted excludes them."),
 });
 
 export type ListProjectsInput = z.infer<typeof ListProjectsInputSchema>;
 
-export const SearchProjectsInputSchema = z.object({
+export const SearchProjectsInputSchema = z.strictObject({
   query: z
     .string()
     .trim()
@@ -93,10 +88,6 @@ export const SearchProjectsInputSchema = z.object({
       "Opaque next_cursor from the previous result; keep filters/query unchanged.",
     ),
   limit: z.number().int().min(1).max(100).optional(),
-  include_archived: z
-    .boolean()
-    .optional()
-    .describe("Include archived Projects; omitted excludes them."),
 });
 
 export type SearchProjectsInput = z.infer<typeof SearchProjectsInputSchema>;
@@ -121,18 +112,6 @@ export const RenameProjectInputSchema = z.object({
 });
 
 export type RenameProjectInput = z.infer<typeof RenameProjectInputSchema>;
-
-export const ArchiveProjectInputSchema = z.object({
-  project_id: ProjectIdSchema,
-});
-
-export type ArchiveProjectInput = z.infer<typeof ArchiveProjectInputSchema>;
-
-export const ReopenProjectInputSchema = z.object({
-  project_id: ProjectIdSchema,
-});
-
-export type ReopenProjectInput = z.infer<typeof ReopenProjectInputSchema>;
 
 export const ProjectsListResultSchema = z.object({
   projects: z.array(ProjectSummarySchema),

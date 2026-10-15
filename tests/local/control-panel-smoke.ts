@@ -1117,9 +1117,7 @@ try {
       fullPage: true,
     });
     await expect(page.getByLabel("Search Projects")).toHaveCount(0);
-    const observation = await page.request.get(
-      `${dashboardUrl}/api/projects?include_archived=true`,
-    );
+    const observation = await page.request.get(`${dashboardUrl}/api/projects`);
     expect(observation.status()).toBe(200);
     expect((await observation.json()).data).toEqual([]);
     for (let visit = 0; visit < 2; visit++) {

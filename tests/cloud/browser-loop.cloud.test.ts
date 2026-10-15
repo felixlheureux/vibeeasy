@@ -53,7 +53,7 @@ describe("real native browser product loop", () => {
         ).toBe(false);
       };
       const tools = await client.listTools();
-      expect(tools).toHaveLength(29);
+      expect(tools).toHaveLength(27);
       expect(tools.some((tool) => tool.name === "workspace.read_image")).toBe(
         true,
       );
@@ -74,7 +74,7 @@ describe("real native browser product loop", () => {
       try {
         for (const transport of [client, legacy]) {
           const inventory = await transport.listTools();
-          expect(inventory).toHaveLength(29);
+          expect(inventory).toHaveLength(27);
           expect(
             inventory.some((tool) => tool.name === "workspace.read_image"),
           ).toBe(true);

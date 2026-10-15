@@ -18,9 +18,7 @@ import { ReadError } from "./read-error";
 
 type ProjectsPageProps = {
   query: string;
-  archived: boolean;
   onSearch: (value: string) => void;
-  onArchivedChange: (value: boolean) => void;
 };
 
 export function ProjectsPage(props: ProjectsPageProps) {
@@ -28,12 +26,12 @@ export function ProjectsPage(props: ProjectsPageProps) {
   const router = useRouter();
   // Identity can refetch to the same value; subscribe to completion without a read.
   const identityFetching = useIsFetching({ queryKey: queryKeys.identity() });
-  const eligible = !props.query.trim() && props.archived;
+  const eligible = !props.query.trim();
   const routeIdle = useRouterState({
     select: (state) => state.status === "idle",
   });
   const result = useInfiniteQuery({
-    ...projectsQuery(scope.accountScope, props.query, props.archived),
+    ...projectsQuery(scope.accountScope, props.query),
     // Empty cache is never navigation evidence: revalidate each eligible entry.
     ...(eligible ? { refetchOnMount: "always" as const } : {}),
   });
@@ -92,10 +90,8 @@ export function ProjectsPage(props: ProjectsPageProps) {
         {!awaitingAccount && (
           <ProjectsToolbar
             query={props.query}
-            archived={props.archived}
             refreshing={result.isFetching}
             onSearch={props.onSearch}
-            onArchivedChange={props.onArchivedChange}
             onRefresh={() => {
               void result.refetch();
             }}
@@ -166,27 +162,6 @@ export function ProjectsPage(props: ProjectsPageProps) {
               onClick={() => props.onSearch("")}
             >
               Clear Project search
-            </Button>
-          </div>
-        )}
-        {empty && !props.query.trim() && !props.archived && (
-          <div
-            className={panelVariants({
-              treatment: "empty",
-              className: "rounded-none border-0 border-t border-solid",
-            })}
-          >
-            <h2 className="text-base font-semibold">No active Projects</h2>
-            <p className="text-sm text-muted-foreground">
-              Archived Projects may still be available.
-            </p>
-            <Button
-              variant="outline"
-              type="button"
-              className="min-h-11"
-              onClick={() => props.onArchivedChange(true)}
-            >
-              Include archived Projects
             </Button>
           </div>
         )}

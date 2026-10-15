@@ -54,9 +54,7 @@ export async function reviewFirstProjectExperience(
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       buildNewProjectPrompt(),
     );
-    const list = await page.request.get(
-      `${origin}/api/projects?include_archived=true`,
-    );
+    const list = await page.request.get(`${origin}/api/projects`);
     expect(list.status()).toBe(200);
     expect((await list.json()).data).toEqual([]);
     await page.reload();

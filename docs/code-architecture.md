@@ -290,7 +290,6 @@ workspace.read         → READ
 workspace.edit         → DEVELOPMENT_WRITE
 workspace.checkpoint   → DURABLE_DEVELOPMENT_WRITE
 workspace.checkpoint   → PRODUCTION_WRITE
-projects.archive/purge → LIFECYCLE_DESTRUCTIVE
 ```
 
 Human approval cannot be represented by an agent-controlled `confirm: true` field.

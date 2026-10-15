@@ -32,7 +32,6 @@ export function ProjectDatabaseSettings({ projectId }: { projectId: string }) {
       if (
         controller.current ||
         !project.data ||
-        project.data.archived_at ||
         (!inspectOnly && (project.isError || project.data.database_enabled))
       )
         return;
@@ -203,7 +202,6 @@ export function ProjectDatabaseSettings({ projectId }: { projectId: string }) {
           disabled={
             action.isPending ||
             !project.data ||
-            Boolean(project.data.archived_at) ||
             (project.isError && !inspectOnly)
           }
           onClick={() => action.mutate()}
@@ -216,13 +214,6 @@ export function ProjectDatabaseSettings({ projectId }: { projectId: string }) {
               ? "Check database status"
               : "Enable database"}
         </Button>
-      )}
-      {project.data?.archived_at && (
-        <p className="text-sm text-muted-foreground">
-          {enabled
-            ? "This Project is archived. Database capability remains enabled; archived Projects are read-only."
-            : "Archived Projects cannot enable a database."}
-        </p>
       )}
       <p
         ref={outcome}

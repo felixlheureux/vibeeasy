@@ -72,14 +72,14 @@ export function NewProjectPage({
   const handoff = useProjectHandoff();
   const scope = useAccountScope();
   const client = useQueryClient();
-  const accountOptions = projectsQuery(scope.accountScope, "", true);
+  const accountOptions = projectsQuery(scope.accountScope, "");
   // Observe the landing's scoped read without fetching again or changing Form identity.
   const account = useInfiniteQuery({ ...accountOptions, enabled: false });
   const accountFresh =
     client
       .getQueryCache()
       .find({
-        queryKey: queryKeys.projectsInfinite(scope.accountScope, "", true),
+        queryKey: queryKeys.projectsInfinite(scope.accountScope, ""),
       })
       ?.isStaleByTime(browserConfig.productStaleMs) === false;
   const firstProject =
@@ -262,7 +262,7 @@ export function NewProjectPage({
       controller.current = request;
       try {
         const name = ProjectNameSchema.parse(form.state.values.name);
-        const page = await readProjects(name, true, undefined, request.signal);
+        const page = await readProjects(name, undefined, request.signal);
         if (request.signal.aborted || !scope.isCurrent()) return;
         const match = page.data.find((project) => project.name === name);
         if (match) {

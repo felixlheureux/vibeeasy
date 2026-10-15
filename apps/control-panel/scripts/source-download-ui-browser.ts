@@ -95,7 +95,6 @@ try {
             created_at: "2026-10-11T00:00:00Z",
             updated_at: "2026-10-11T00:00:00Z",
             last_activity_at: "2026-10-11T00:00:00Z",
-            archived_at: "2026-10-11T00:00:00Z",
           };
           await page.route("**/api/**", async (route) => {
             const path = new URL(route.request().url()).pathname;

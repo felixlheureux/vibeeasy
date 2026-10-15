@@ -36,8 +36,7 @@ export async function createProject(
   }
   if (
     project.name !== input.name ||
-    project.database_enabled !== input.database_enabled ||
-    project.archived_at
+    project.database_enabled !== input.database_enabled
   )
     throw new MutationOutcomeUnknown(
       new ContractFailure(

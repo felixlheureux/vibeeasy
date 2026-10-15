@@ -181,9 +181,6 @@ describe("hosted included agent Project creation", () => {
         expect(row.activeDeploymentId).toBeNull();
         await noEffects(row.id);
       }
-      await client.callTool("projects.archive", {
-        project_id: recovered[0]?.id,
-      });
       await expect(
         client.callTool("projects.create", {
           ...input,

@@ -401,39 +401,6 @@ it("offers no action for an enabled Project", async () => {
   expect(screen.getByText(/released version actually uses it/)).toBeTruthy();
 });
 
-it("does not enable an archived Project", async () => {
-  server.use(
-    http.get(`/api/projects/${project.id}`, () =>
-      HttpResponse.json({ ...project, archived_at: project.created_at }),
-    ),
-  );
-  open();
-  const button = await screen.findByRole("button", { name: "Enable database" });
-  expect(button.hasAttribute("disabled")).toBe(true);
-  expect(
-    screen.getByText("Archived Projects cannot enable a database."),
-  ).toBeTruthy();
-});
-
-it("keeps an archived enabled capability read-only without implying Live storage", async () => {
-  server.use(
-    http.get(`/api/projects/${project.id}`, () =>
-      HttpResponse.json({
-        ...project,
-        database_enabled: true,
-        archived_at: project.created_at,
-      }),
-    ),
-  );
-  open();
-  await screen.findByText("On", { exact: true });
-  expect(screen.getByText(/archived Projects are read-only/)).toBeTruthy();
-  expect(
-    screen.getByText(/Capability alone does not confirm Live storage exists/),
-  ).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /database/i })).toBeNull();
-});
-
 it.each([403, 404])(
   "gates an unavailable Project HTTP %s without mounting Database",
   async (status) => {

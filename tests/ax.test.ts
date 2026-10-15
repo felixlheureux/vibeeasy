@@ -506,7 +506,7 @@ describe("Deterministic AX Evaluation Harness", () => {
       "Existing/manual",
       "verify exact Project ID",
       "brainstorming",
-      "never create/reopen",
+      "never create",
       "no local terminal",
       "inspect source before edits",
       "verify behavior before success claims",

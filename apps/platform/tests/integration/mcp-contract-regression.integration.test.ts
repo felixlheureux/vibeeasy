@@ -1790,6 +1790,79 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
     }
   });
 
+  it.each(["modern", "legacy"] as const)(
+    "rejects retired Project routes/tools/selectors over REST and %s MCP without effects",
+    async (mode) => {
+      const before = await db
+        .select()
+        .from(schema.projects)
+        .where(eq(schema.projects.id, testProjectId));
+      const { client, transport } = createConnectedClient(mode);
+      await client.connect(transport);
+      try {
+        const tools = (await client.listTools()).tools;
+        for (const action of ["archive", "reopen"]) {
+          expect(tools.some((tool) => tool.name === `projects.${action}`)).toBe(
+            false,
+          );
+          await expect(
+            client.callTool({
+              name: `projects.${action}`,
+              arguments: { project_id: projectPublicId },
+            }),
+          ).rejects.toThrow();
+          const response = await app.request(
+            `/v1/projects/${projectPublicId}/${action}`,
+            { method: "POST", headers: { Authorization: `Bearer ${token}` } },
+            env,
+          );
+          expect(response.status).toBe(404);
+        }
+        for (const include_archived of ["true", "false", ""]) {
+          for (const query of ["", "&q=Contract"]) {
+            const response = await app.request(
+              `/v1/projects?include_archived=${include_archived}${query}`,
+              {
+                headers: {
+                  cookie: "better-auth.session_token=task177-fixture",
+                },
+              },
+              env,
+            );
+            expect(response.status).toBe(400);
+            expect(ProblemDetailsSchema.parse(await response.json()).code).toBe(
+              "request.validation_failed",
+            );
+          }
+        }
+        for (const name of ["projects.list", "projects.search"]) {
+          const result = await client.callTool({
+            name,
+            arguments: {
+              include_archived: true,
+              ...(name === "projects.search" ? { query: "Contract" } : {}),
+            },
+          });
+          expect(result.isError).toBe(true);
+        }
+        const read = await client.callTool({
+          name: "projects.inspect",
+          arguments: { project_id: projectPublicId },
+        });
+        expect(read.isError).not.toBe(true);
+        expect(read.structuredContent).not.toHaveProperty("archived_at");
+        expect(
+          await db
+            .select()
+            .from(schema.projects)
+            .where(eq(schema.projects.id, testProjectId)),
+        ).toEqual(before);
+      } finally {
+        await client.close();
+      }
+    },
+  );
+
   it("validates registered tool list matches normalized manifest for schemas, effects, retry, and annotations", async () => {
     const { client, transport } = createConnectedClient();
     await client.connect(transport);
@@ -1799,7 +1872,7 @@ describe("MCP Operating Contract Regression (Task 66)", () => {
       const manifest = getPublicContractManifest();
 
       expect(toolList.tools.length).toBe(manifest.length);
-      expect(toolList.tools.length).toBe(29);
+      expect(toolList.tools.length).toBe(27);
       console.info("Task 283 SDK discovery", {
         tools: toolList.tools.length,
         jsonBytes: new TextEncoder().encode(JSON.stringify(toolList))

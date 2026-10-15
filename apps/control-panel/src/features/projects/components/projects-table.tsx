@@ -87,11 +87,7 @@ export function ProjectsTable({
                 </dl>
               </TableCell>
               <TableCell className="py-4 align-top">
-                <StatusBadge
-                  {...projectLifecycleStates[
-                    project.archived_at ? "archived" : "active"
-                  ]}
-                />
+                <StatusBadge {...projectLifecycleStates.active} />
               </TableCell>
               <TableCell className="hidden py-4 align-top whitespace-normal text-muted-foreground md:table-cell">
                 <ProjectDate value={project.last_activity_at} />

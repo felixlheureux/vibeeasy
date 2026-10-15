@@ -4,8 +4,8 @@ export const queryKeys = {
     ["private", scope, "projects", "infinite"] as const,
   projectCreation: (scope: string) =>
     ["private", scope, "project-creation"] as const,
-  projectsInfinite: (scope: string, query: string, archived: boolean) =>
-    ["private", scope, "projects", "infinite", { query, archived }] as const,
+  projectsInfinite: (scope: string, query: string) =>
+    ["private", scope, "projects", "infinite", { query }] as const,
   project: (scope: string, projectId: string) =>
     ["private", scope, "projects", "detail", projectId] as const,
   workspace: (scope: string, projectId: string) =>

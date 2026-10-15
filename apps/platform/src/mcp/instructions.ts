@@ -5,7 +5,7 @@
  * protocol path (2026-07-28+). Teaches essential workflow rules without
  * private prompt mechanisms, vendor forks, or leaking internal/provider details.
  */
-export const MCP_SERVER_INSTRUCTIONS = `Remote; no local terminal needed. Explicit new-app intent: projects.catalog -> included projects.create. Existing/manual: verify exact Project ID; exploration/connection/brainstorming never create/reopen. Pass project_id; inspect source before edits; verify behavior before success claims. workspace.checkpoint saves/queues production, not Live; agents decide when, without extra confirmation.
+export const MCP_SERVER_INSTRUCTIONS = `Remote; no local terminal needed. Explicit new-app intent: projects.catalog -> included projects.create. Existing/manual: verify exact Project ID; exploration/connection/brainstorming never create. Pass project_id; inspect source before edits; verify behavior before success claims. workspace.checkpoint saves/queues production, not Live; agents decide when, without extra confirmation.
 
 Ask missing goals/audience/appearance/material constraints; choose routine technology unless specified. Label defaults; build a useful increment; host policy remains authoritative.
 Host auth; no chat credentials. projects.list/projects.search: verify ID/name, clarify ambiguity. Auth/transport failures are not zero matches. No REST creation workaround. Quota/restricted/unknown: human VibeEasy dashboard; never purchase/upgrade/charge. Lost create response: search/inspect same intent; never rename to retry.

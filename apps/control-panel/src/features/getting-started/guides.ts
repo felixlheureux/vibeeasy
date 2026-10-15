@@ -143,7 +143,7 @@ export const guideHelp = [
     id: "missing-project",
     title: "I cannot find my Project",
     answer:
-      "Open Projects, clear your search and include archived Projects. Check you signed in with the same account you authorized in your assistant. If you are still unsure, use Find a Project to continue above.",
+      "Open Projects, clear your search. Check you signed in with the same account you authorized in your assistant. If you are still unsure, use Find a Project to continue above.",
   },
   {
     id: "resting",

@@ -99,7 +99,6 @@ function publicProject(
       row.createdAt ??
       new Date()
     ).toISOString(),
-    ...(row.archivedAt ? { archived_at: row.archivedAt.toISOString() } : {}),
   };
 }
 

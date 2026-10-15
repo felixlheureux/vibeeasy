@@ -1,10 +1,8 @@
 import {
-  ArchiveProjectInputSchema,
   EnableProjectDatabaseInputSchema,
   InspectProjectInputSchema,
   ListProjectsInputSchema,
   RenameProjectInputSchema,
-  ReopenProjectInputSchema,
   SearchProjectsInputSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
@@ -27,24 +25,15 @@ export function createProjectsHttp() {
       }
       limit = parsedLimit;
     }
-    const includeArchivedParam = c.req.query("include_archived");
-    const include_archived =
-      includeArchivedParam === "true"
-        ? true
-        : includeArchivedParam === "false"
-          ? false
-          : includeArchivedParam !== undefined
-            ? (() => {
-                throw new VibeEasyError("request.validation_failed");
-              })()
-            : undefined;
+    if (c.req.query("include_archived") !== undefined) {
+      throw new VibeEasyError("request.validation_failed");
+    }
 
     if (q !== undefined) {
       const parsed = SearchProjectsInputSchema.safeParse({
         query: q,
         cursor: cursor || undefined,
         limit,
-        include_archived,
       });
       if (!parsed.success) {
         throw new VibeEasyError("request.validation_failed");
@@ -55,7 +44,6 @@ export function createProjectsHttp() {
           query: parsed.data.query,
           cursor: parsed.data.cursor,
           limit: parsed.data.limit,
-          includeArchived: parsed.data.include_archived,
         }),
       );
       return c.json({
@@ -70,7 +58,6 @@ export function createProjectsHttp() {
     const parsed = ListProjectsInputSchema.safeParse({
       cursor: cursor || undefined,
       limit,
-      include_archived,
     });
     if (!parsed.success) {
       throw new VibeEasyError("request.validation_failed");
@@ -80,7 +67,6 @@ export function createProjectsHttp() {
       service.list(actor, {
         cursor: parsed.data.cursor,
         limit: parsed.data.limit,
-        includeArchived: parsed.data.include_archived,
       }),
     );
     return c.json({
@@ -161,34 +147,6 @@ export function createProjectsHttp() {
 
   app.patch("/:projectId", handleRename);
   app.post("/:projectId/rename", handleRename);
-
-  app.post("/:projectId/archive", async (c) => {
-    const parsed = ArchiveProjectInputSchema.safeParse({
-      project_id: c.req.param("projectId"),
-    });
-    if (!parsed.success) {
-      throw new VibeEasyError("request.validation_failed");
-    }
-
-    const resource = await withActor(c, (_db, service, actor) =>
-      service.archive(actor, parsed.data.project_id),
-    );
-    return c.json(resource);
-  });
-
-  app.post("/:projectId/reopen", async (c) => {
-    const parsed = ReopenProjectInputSchema.safeParse({
-      project_id: c.req.param("projectId"),
-    });
-    if (!parsed.success) {
-      throw new VibeEasyError("request.validation_failed");
-    }
-
-    const resource = await withActor(c, (_db, service, actor) =>
-      service.reopen(actor, parsed.data.project_id),
-    );
-    return c.json(resource);
-  });
 
   return app;
 }

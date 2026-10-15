@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [470](470-remaining-error-visibility-acceptance.md)
 **Open questions:** none
@@ -43,10 +43,10 @@ This is an intentional product-contract removal using current Zod/REST/MCP and Q
 
 ## Behavior and acceptance
 
-- [ ] AC1: REST/MCP discovery and calls expose no archive/reopen feature or archived selectors/fields.
-- [ ] AC2: Dashboard table, selection, settings and creation consumers work without archived filters/actions or stale private cache values.
-- [ ] AC3: No retained source, Project row, quota accounting or Live route is changed by removing presentation/transport entrypoints.
-- [ ] AC4: All public callers and feature-only fixtures/docs are migrated together; private remnants are named for 516.
+- [x] AC1: REST/MCP discovery and calls expose no archive/reopen feature or archived selectors/fields.
+- [x] AC2: Dashboard table, selection, settings and creation consumers work without archived filters/actions or stale private cache values.
+- [x] AC3: No retained source, Project row, quota accounting or Live route is changed by removing presentation/transport entrypoints.
+- [x] AC4: All public callers and feature-only fixtures/docs are migrated together; private remnants are named for 516.
 
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
@@ -101,3 +101,42 @@ Commit with exact subject `515-remove-project-archival-interfaces`; include purp
 ## Completion record
 
 Fill during execution, not before proof exists: branch/base/predecessors; AC → actual behavior/owner; resolved decisions and pin/source/consequence; commands/discovered cases/candidate/results; deleted owners and preserved assertions; docs; **Open questions: none** at completion; owned cleanup/residues; commit/target/verified remote result. If blocked, state completed ACs, first failure, exact remaining question/gate, resolution owner, owned resources and safe next action. Required defects are not optional follow-ups.
+
+### Execution start — 2026-10-15
+
+Branch `main`, established target `origin/main` (`git@github.com:vibeeasy/platform.git`), base `e0ad7fffa8f564fce766f27a17218eeff708467b`; clean initial worktree. Queue and completed 470 admit 515; 513 remains suspended and 434/448 host deferrals are unchanged. No deployment.
+
+Authoritative path: canonical contracts → REST/MCP adapters → existing ProjectsService; dashboard uses its existing Form/Query/Router and verified-identity cache scope. SQL/private lifecycle behavior is unchanged for 516. Removed interface cannot mutate retained rows, source or Live routes; no provider calls or schema migration are added. Existing schema decoding strips obsolete server fields before caching. Strict list/search inputs reject retired selectors; unrelated schemas keep their current unknown-key handling.
+
+First focused failures: expected old tool count/scopes and removed archival schema imports in fixtures; migrated to 27 retained tools with preserved non-archival assertions. Initial PostgreSQL preflight lacked sandbox Docker socket access; rerun with local Docker access executed 51 cases, failing only the obsolete 29-tool count. No failure was treated as a pass.
+
+### Verification checkpoint
+
+Contracts: 54 cases passed. Official modern/legacy MCP plus REST/PostgreSQL selected suites: 53/53 cases passed across lifecycle, discovery and contract regression. MCP adapter unit: 36/36 passed. Dashboard: 395/395 in 24 files passed after fixture migration. AX: 19/19 scenarios passed, 77 calls, no unsafe retries. Repository typecheck: 13 fresh tasks passed with loopback permissions (initial sandbox attempt denied a Vite listen). Architecture: 316 source files checked; documentation checks passed.
+
+Compiled `@vibeeasy/control-panel build` passed; existing `reviewProjectSurfaces` ran against owned loopback port 4179 with actual asset CSP and Chromium. All 1440/800/375/320/640 widths in light/dark passed search/cursor/loading/error, keyboard/focus, Database pending/unknown/enable and retained Project/deployment behavior. Inspected desktop/mobile collection and mobile Database screenshots: controls wrap, names/dates remain readable, archive filter absent. Synthetic public HTTP fixtures prove presentation only; named hosted acceptance remains with 490/504/525. Browser and loopback server closed.
+
+Final gate question: does the complete deterministic repository graph preserve all retained behavior on the cleaned candidate? Focused checks cannot cover cross-package/root/native integration; run fresh `corepack pnpm check` using local Docker and loopback access, no cloud deployment/reset. Existing test-owned containers/processes use their runner cleanup.
+
+Research: no new provider/protocol mechanism or dependency change. Resolved installed source is Zod 4.6.5 (`v4/classic/schemas.js`: strictObject uses catchall never) and official MCP server 2.0.0 (`dist/mcp-DXXb3Vv3.mjs`: registered-tool lookup precedes input validation; absent names raise InvalidParams). Consequence: delete registrations rather than aliasing; canonical strict discovery schemas reject retired arguments, normal object response decoding removes obsolete fields. Real modern/legacy SDK tests prove the installed behavior. No artificial external provider research or dependency upgrade was needed for this contract removal.
+
+Private handoff to 516: `packages/db/src/schema/projects.ts` archivedAt and partial activity index; ProjectsService archive/reopen, list/search includeArchived/default exclusion, creation recovery, rename, Database and active-authorization guards; deployment intent/observation/builder/publisher/service/activation eligibility; IDE automatic-checkpoint/idle-retirement and Sandbox project-maintenance checks; `project.archived` error registry and their private behavior fixtures. Applied SQL migrations remain historical evidence. Public registrations/exports/scoped callbacks are gone; no compatibility route/tool/flag or deletion substitute remains.
+
+First complete gate: 30 tasks passed; root tests failed on the retired `never create/reopen` AX wording and an unchanged admission CLI launcher test exceeding its existing 5-second timeout. Gate duration 4m12s, root 379 passed/2 failed. Correct the owned AX expectation to retain the no-create rule; diagnose the admission launcher unchanged in isolation before any further broad gate. No timeout/coverage change is authorized or made.
+
+Focused diagnosis after the first broad failure: unchanged admission launcher passed alone in 4.308s, then all admission+AX root cases passed 48/48 with launcher 1.211s. This establishes variable local subprocess latency, not a proven product defect; no timeout, concurrency, coverage or admission implementation change. Corrected the retired AX text assertion and removed remaining archival-only MCP fixture fields/redundant archive-resource success case; overview now uses its single retained Active scenario directly. Fresh focused contracts 54/54, MCP adapter 36/36, overview 20/20 passed. New evidence justifies one fresh complete gate on the cleaned corrected candidate; first failed result remains recorded above.
+
+CI inspection: `.github/workflows/ci.yml` is manual `workflow_dispatch` only by operator direction. Push to the established target does not deploy or prove hosted CI.
+
+### Accepted outcome and delivery
+
+- AC1: canonical archive/reopen exports, registrations, manifest entries, archived_at mapping/model text and public include selectors removed. Real REST absent-route and official modern/legacy unsupported-tool/selector tests pass; rename/read and all 27 retained tool schemas remain covered.
+- AC2: dashboard archived filter/URL/search state, cache dimension, badge branching and Database archive disabling/copy removed. Creation consumers use the same updated Query owner. 395 dashboard cases and compiled five-width light/dark keyboard/reflow/loading/error/Database review pass; identity cache isolation remains.
+- AC3: no schema migration, retained-row deletion, source/provider resource or Live route change. Real unchanged-row rejection tests plus retained private lifecycle/quota/authorization/deployment suites pass in the complete gate. Private archived-state semantics deliberately remain for 516.
+- AC4: public consumers, AX/discovery/root guidance fixtures and future local/cloud acceptance callers migrated; source ZIP and integrity tests retained. Authoritative agent-interface/frontend/design/first-Project docs and 514 removal map updated. Exact private handoff recorded above.
+
+Final `corepack pnpm check`: **32/32 tasks passed, 0 cached, 4m22.138s**, including the complete PostgreSQL, Worker/CLI, root, dashboard, starter, build/type and static gates. Root admission launcher passed unchanged in this fresh complete gate. The first failed broad result remains preserved above; no timeout, trust or coverage exemption. Final docs/task/queue updates are checked again before commit.
+
+Debug residues: removed. Exact owned screenshots and four scratch editing scripts deleted; no added probes/bypasses/skips/timeouts, untracked source files or loopback listener at 4179. Chromium/server and runner-owned local fixtures settled normally; no live cloud fixture was created. Bounded first-failure evidence is retained in this task. Normal ignored build/test outputs belong to their existing runners. No unresolved owned cleanup.
+
+Open questions: none. External hosted/rollout assertions remain preassigned to 489/490/504/525; none claimed here. Stop after 515; 516 is next. Delivery target: `origin/main`, exact subject `515-remove-project-archival-interfaces`; final response supplies commit SHA and remotely verified result.

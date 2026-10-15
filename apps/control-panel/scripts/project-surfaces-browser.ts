@@ -41,11 +41,10 @@ export async function reviewProjectSurfaces(
       id: newId("project"),
       name: `Project ${index + 3}`,
       slug: `project-${index + 3}`,
-      ...(index % 3 === 0 ? { archived_at: project.created_at } : {}),
     })),
   ];
   let continuationFailed = true;
-  let observedProject: typeof project & { archived_at?: string } = project;
+  let observedProject: typeof project = project;
   let projectRead: "normal" | "failed" | "denied" | "loading" = "normal";
   let releaseProjectRead = () => {};
   let projectReadWaiting = false;
@@ -316,17 +315,9 @@ export async function reviewProjectSurfaces(
       await page.getByRole("button", { name: "Clear Project search" }).click();
       await expect(name).toBeVisible();
       expect(new URL(page.url()).searchParams.get("q")).toBe("");
-      collection = "empty";
-      await page.goto(`${origin}/?archived=false`);
       await expect(
-        page.getByRole("heading", { name: "No active Projects" }),
-      ).toBeVisible();
-      await capture?.(`active-empty-${width}-${dark ? "dark" : "light"}`);
-      collection = "populated";
-      await page
-        .getByRole("button", { name: "Include archived Projects" })
-        .click();
-      await expect(name).toBeVisible();
+        page.getByRole("button", { name: /archiv|reopen/i }),
+      ).toHaveCount(0);
       collection = "failed";
       await page.goto(`${origin}/?q=unavailable`);
       await expect(page.getByRole("alert")).toContainText(
@@ -426,16 +417,6 @@ export async function reviewProjectSurfaces(
       ).toBeFocused();
       await expect(database.getByRole("button")).toHaveCount(0);
       await capture?.(`database-on-${width}-${dark ? "dark" : "light"}`);
-      observedProject = { ...project, archived_at: project.created_at };
-      await page.reload();
-      await expect(
-        database.getByRole("button", { name: "Enable database" }),
-      ).toBeDisabled();
-      await expect(
-        database.getByText("Archived Projects cannot enable a database."),
-      ).toBeVisible();
-      await reflow();
-      await capture?.(`database-archived-${width}-${dark ? "dark" : "light"}`);
       observedProject = project;
       projectRead = "loading";
       await page.reload();
@@ -983,17 +964,13 @@ export async function reviewProjectSurfaces(
     page.getByRole("heading", { name: "No Projects match “missing”" }),
   ).toBeVisible();
   await reflow();
-  await page.goto(`${origin}/?archived=false`);
-  await expect(
-    page.getByRole("heading", { name: "No active Projects" }),
-  ).toBeVisible();
   collection = "failed";
   await page.goto(origin);
   await expect(page.getByRole("alert")).toContainText(
     "Projects could not be loaded",
   );
   await expect(
-    page.getByRole("heading", { name: "No active Projects" }),
+    page.getByRole("heading", { name: "How would you like to get started?" }),
   ).toHaveCount(0);
   expect(errors).toEqual([]);
 }

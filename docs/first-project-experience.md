@@ -33,7 +33,7 @@ That initial inspection was a code/flow review. [Task 361](../tasks/361-first-pr
 
 ## 3. Empty-account navigation rules
 
-Use server-verified identity and a successful, current-scope, unfiltered, first-page Project observation including archived Projects. Loading, an error, a missing workspace, stale cache, search-no-match, a later empty page and active-only-empty are not proof of zero Projects. Existing archived Projects count as Projects.
+Use server-verified identity and a successful, current-scope, unfiltered, first-page Project observation. Loading, an error, a missing workspace, stale cache, search-no-match and a later empty page are not proof of zero Projects. Private archival exclusion remains pending Task 516; this intermediate candidate is not deployable.
 
 Apply automatic replacement navigation only at the normal default landing. Do not install a global guard that traps every private route in creation. Preserve explicit nondefault search/filter intent, existing Project/deployment/settings/Guide links and valid post-login return routes. A denied Project deep link must remain a safe denial, not start a new Project.
 
@@ -123,7 +123,7 @@ The presentation distinguishes **not started**, **started**, and **unknown** his
 
 Task 362 implements the smallest Project-owned state: one nullable checked PostgreSQL discriminator, initially `not_started` for newly created Projects, legacy null projected as `unknown`, advanced monotonically to `started` at the authoritative admitted IDE boundary. The canonical Project schema also parses missing history from an older server as `unknown`; it rejects invalid supplied values. Activity timestamps, checkpoint presence and current runtime state cannot establish complete history. It is an observation that a development session was entered, not successful edits, a running application, a checkpoint, a connected model or an administrator role.
 
-An explicitly admitted developer operation through `HeadlessIdeService.admitted` counts as starting development, including source inspection/ensure that can enter runtime code. Passive Project/list/status/log/preview observations, selecting an assistant, copying/opening a link, rename/archive/database enablement and catalog/bootstrap publication do not. Record the distinction and verify actual current callers; do not widen a generic activity callback used elsewhere. Failure after admission may leave started plus a real error; it does not become not_started again.
+An explicitly admitted developer operation through `HeadlessIdeService.admitted` counts as starting development, including source inspection/ensure that can enter runtime code. Passive Project/list/status/log/preview observations, selecting an assistant, copying/opening a link, rename/database enablement and catalog/bootstrap publication do not. Record the distinction and verify actual current callers; do not widen a generic activity callback used elsewhere. Failure after admission may leave started plus a real error; it does not become not_started again.
 
 Unknown legacy history gets neutral optional setup help, not You have never worked on this Project. Sleeping/restarted previously used Projects keep started. No browser checkbox or URL can assert the server history. Do not introduce an analytics/onboarding event platform, provider polling, connection detection service, or synchronization dependency on logs. Merely viewing the guide must not wake compute or publish a release.
 

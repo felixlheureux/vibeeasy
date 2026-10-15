@@ -125,8 +125,6 @@ export {
 } from "./production.js";
 export * from "./project-creation.js";
 export {
-  type ArchiveProjectInput,
-  ArchiveProjectInputSchema,
   DEFAULT_PROJECT_TEMPLATE_KEY,
   decodeProjectsCursor,
   type EnableProjectDatabaseInput,
@@ -154,8 +152,6 @@ export {
   ProjectsListResultSchema,
   type RenameProjectInput,
   RenameProjectInputSchema,
-  type ReopenProjectInput,
-  ReopenProjectInputSchema,
   type SearchProjectsInput,
   SearchProjectsInputSchema,
   WorkspaceIdSchema,

@@ -28,7 +28,6 @@ const ISSUE_FIELDS = new Set([
   "next_cursor",
   "url",
   "database_enabled",
-  "archived_at",
   "created_at",
   "updated_at",
   "templates",

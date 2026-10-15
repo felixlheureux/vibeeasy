@@ -79,7 +79,7 @@ it("replaces only the default landing, reuses one read, and Back / Not now exit 
     http.get("/api/projects", ({ request }) => {
       reads++;
       expect(new URL(request.url).searchParams.get("include_archived")).toBe(
-        "true",
+        null,
       );
       return HttpResponse.json(page());
     }),
@@ -106,32 +106,25 @@ it("replaces only the default landing, reuses one read, and Back / Not now exit 
   expect(reads).toBe(1);
 });
 
-it.each([
-  "/?q=missing",
-  "/?archived=false",
-  "/guide",
-  "/account",
-  "/account/security",
-])("preserves explicit destination %s", async (entry) => {
-  const { router } = open(entry);
-  await waitFor(() =>
-    expect(screen.queryByText("Checking your session")).toBeNull(),
-  );
-  await screen.findByRole("main");
-  await waitFor(() => expect(router.state.status).toBe("idle"));
-  expect(router.state.location.pathname).toBe(entry.split("?")[0]);
-  expect(
-    screen.queryByRole("heading", {
-      name: "How would you like to get started?",
-    }),
-  ).toBeNull();
-});
+it.each(["/?q=missing", "/guide", "/account", "/account/security"])(
+  "preserves explicit destination %s",
+  async (entry) => {
+    const { router } = open(entry);
+    await waitFor(() =>
+      expect(screen.queryByText("Checking your session")).toBeNull(),
+    );
+    await screen.findByRole("main");
+    await waitFor(() => expect(router.state.status).toBe("idle"));
+    expect(router.state.location.pathname).toBe(entry.split("?")[0]);
+    expect(
+      screen.queryByRole("heading", {
+        name: "How would you like to get started?",
+      }),
+    ).toBeNull();
+  },
+);
 
-it.each([
-  page([project]),
-  page([{ ...project, archived_at: project.created_at }]),
-  page([], true),
-])(
+it.each([page([project]), page([], true)])(
   "does not infer emptiness from existing or incomplete pages %j",
   async (response) => {
     server.use(http.get("/api/projects", () => HttpResponse.json(response)));
@@ -173,7 +166,7 @@ it("preloading root performs no decision and stale cached emptiness waits for a 
   );
   const { client, router } = open("/guide");
   await screen.findByRole("heading", { name: "Guide", exact: true });
-  client.setQueryData(projectsQuery(scope, "", true).queryKey, {
+  client.setQueryData(projectsQuery(scope, "").queryKey, {
     pages: [page()],
     pageParams: [undefined],
   });
@@ -276,7 +269,7 @@ it("heading updates and list invalidations never reset or eject an active creati
   );
   await userEvent.click(screen.getByRole("button", { name: "Continue" }));
   await userEvent.type(screen.getByLabelText("Project name"), "Keep my input");
-  const options = projectsQuery(scope, "", true);
+  const options = projectsQuery(scope, "");
   act(() => {
     client.setQueryData(options.queryKey, {
       pages: [page()],
@@ -342,8 +335,7 @@ it("finishes landing after delayed same-account identity verification, without a
     releaseRead();
     await waitFor(() =>
       expect(
-        client.getQueryState(projectsQuery(scope, "", true).queryKey)
-          ?.fetchStatus,
+        client.getQueryState(projectsQuery(scope, "").queryKey)?.fetchStatus,
       ).toBe("idle"),
     );
     expect(router.state.location.pathname).toBe("/");
