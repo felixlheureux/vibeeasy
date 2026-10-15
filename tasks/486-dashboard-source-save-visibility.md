@@ -17,7 +17,7 @@ Execute after 502 within parent 471's queue, after 470 and before local-performa
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -94,6 +94,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 **Saved** means the exact captured bytes were published durably; it does not certify application-level consistency or passing checks. **Verified** describes actual checks against an identified revision and their result, never a blanket property inferred from saving. **Release queued** means an admitted deployment intent, and **Live** means the confirmed active release. Background save/retirement creates no deployment intent. A user-requested checkpoint follows the existing explicit release policy, pins exact source and may queue deployment; it does not claim Live until confirmation. Keep verification presentation conditional on real evidence rather than adding a new status subsystem. Test saved-but-invalid code, a pending build and a failed release with previous Live intact.
 
+### One visibility-aware refresh policy
+
+Implement the dashboard row of the [planned request-budget policy](../docs/configuration.md#planned-workspace-request-budgets) in the existing browser-only dashboardQueryPolicy. Use one account/Project-scoped TanStack Query owner shared by current workspace/save consumers, not independent component intervals. Poll only observed progressing/pending states while visible; double delay on unchanged pending evidence up to the cap and reset on material progress. Settled, blocked, unknown/error and cold states have no automatic timer; preserve explicit refresh and normal focus/reconnect freshness. New changes become visible on these fresh reads without waking compute. Abort on unmount/account/Project switch and reject late results. Preserve the existing one transient read retry; no mutation retries or new WebSocket/push service. Test fake-time/visibility transitions and two components sharing the query. 485/498 own payload semantics, not this task; [529](529-workspace-request-budget-acceptance.md) consumes the measured browser-to-DO trace.
+
 ### Implementation choices delegated to the agent
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
@@ -106,6 +110,12 @@ Choose small helper names/file splits and repository-consistent test placement. 
 - [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
 - [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
 - [ ] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
+
+- [ ] AC8: Shared queries obey configured adaptive visible-only refresh; hidden/settled/blocked/error/unmounted views stop timers and scope changes cannot leak or apply stale results.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| Two consumers, unchanged pending state, progress, hide/show, error and Project/account switch | Shared queries obey configured adaptive visible-only refresh; hidden/settled/blocked/error/unmounted views stop timers and scope changes cannot leak or apply stale results. | 486 existing query/component and browser journey tests with injected policy; 529 ledger |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -138,6 +148,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - [docs/control-panel-frontend.md](../docs/control-panel-frontend.md) — reconcile the exact behavior/owner changed in this task in the same implementation change; do not advertise later children as implemented.
 - [docs/dashboard-view-design.md](../docs/dashboard-view-design.md) — reconcile the exact behavior/owner changed in this task in the same implementation change; do not advertise later children as implemented.

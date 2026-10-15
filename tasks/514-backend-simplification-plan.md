@@ -50,6 +50,10 @@ Saved means captured bytes are durable, not that they compile or form a transact
 
 488 retains bounded useful history: latest is unconditional; additional unpinned revisions are sampled across time rather than exhausted by rapid consecutive saves. It remains a GC policy, not a new history UI/restore feature. No raw source export is conditioned on healthy compute. 487 now owns idle retirement and explicit compute replacement only; archive orchestration is deleted from the plan.
 
+## Durable Object request reduction
+
+Implement through existing owners 495/496/498/499, 477/486/487 and 502 using the [typed request-budget policy](../docs/configuration.md#planned-workspace-request-budgets). [529](529-workspace-request-budget-acceptance.md) is one local acceptance gate after 503 and before 492/489; 504-Q observes the real deployed request and duration behavior, and 525 retains that evidence after shared-mechanics integration. Reduce redundant calls and recurring no-op work while preserving exact ownership, source durability and original failure causes. There is no measured billing attribution yet; code-derived opportunities are not claimed savings.
+
 ## Diagnostic correction handoff
 
 [449](449-remaining-error-visibility-plan.md) and 470 own the diagnostic corrections and initial acceptance. The redesign consumes their implemented behavior; it does not repair the same gaps a second time or preserve obsolete code for compatibility.
@@ -107,7 +111,7 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 | [524](524-project-resource-ownership-inventory.md) | Resource/reference inventory for later deletion | Read-only, after current architecture settles |
 | [525](525-backend-simplification-acceptance.md) | Integrated final backend acceptance | Before 324 measures test performance |
 
-Existing sequence remains the core implementation: 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504. No diagnostic task is reopened or moved past its explicit gate. Later 324–337 → 434 → 339/341–345 keep their proof scopes and follow final 525.
+Existing sequence remains the core implementation: 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 529 → 492 → 489 → 490 → 504. No diagnostic task is reopened or moved past its explicit gate. Later 324–337 → 434 → 339/341–345 keep their proof scopes and follow final 525.
 
 ## Removal and assessment coverage
 

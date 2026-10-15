@@ -1,7 +1,7 @@
 # Task 493 — Reliable agent workspace execution and recovery
 
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan; not executable.**
-**Queue:** Preserve the current 451–470 diagnostic work. After 470, run 515/516, 526 and 519–522 under [514](514-backend-simplification-plan.md), then 494–500 before 472. Interleave 501 after 481, 502 after 485, and 503 after 491/before 492. Run 504 after 490; 517/518/523/524 and final 525 follow before 324. [README.md](README.md) owns the complete order.
+**Queue:** Preserve the current 451–470 diagnostic work. After 470, run 515/516, 526 and 519–522 under [514](514-backend-simplification-plan.md), then 494–500 before 472. Interleave 501 after 481, 502 after 485, and 503 after 491, followed by 529 before 492. Run 504 after 490; 517/518/523/524 and final 525 follow before 324. [README.md](README.md) owns the complete order.
 
 
 ## Backend redesign integration
@@ -73,6 +73,10 @@ One active foreground mutation per Project is sufficient initially. A start resp
 
 Hosted preview is absent. Basic file work does not require a local browser or semantic server or a receipt claiming that an agent read instructions. 502 replaces the queued 417–421 receipt-enforcement design with concise maintained guidance and focused contract evidence. It retains requirements clarification, exact Project selection, resumed-conversation inspection, no blind replay and truthful reporting.
 
+## Request-budget integration
+
+The [configuration request-budget contract](../docs/configuration.md#planned-workspace-request-budgets) adds finite wait/observer/refresh limits to 495/499, one-shot admission to 496, one observation projection to 498, and coalesced scheduling/retirement to 477/487. 486 owns adaptive visible-only UI refresh and 502 matching agent guidance. Each child records method counts at its existing proof boundary. [529](529-workspace-request-budget-acceptance.md) accepts their integrated local behavior immediately after 503 and before 492/489; 504-Q owns matched hosted request/duration evidence. No competing implementation task, permanent connection, new telemetry platform or weaker source/ownership guarantee is introduced.
+
 ## Source durability and recovery integration
 
 471 remains source persistence/deployment owner. The following amendments supersede its older coordinator/maintenance implementation assumptions:
@@ -100,6 +104,7 @@ Asynchronous saving has a visible unsaved window. No zero-loss guarantee is clai
 | [501](501-source-preserving-workspace-recovery.md) | Recover development without manual coordinator surgery | 481 and 494–499 |
 | [502](502-simple-agent-development-guidance.md) | Teach the simplified development workflow without admission receipts | 485 and 499–500 |
 | [503](503-retired-workspace-coordination-removal.md) | Remove retired workspace coordination resources and instructions | 487–488 and 491 |
+| [529](529-workspace-request-budget-acceptance.md) | Prove integrated request budgets before reset/cutover | 503; before 492 |
 | [504](504-workspace-reliability-hosted-acceptance.md) | Accept continued development after execution and runtime failures | 490,501–503; before 517 and final 525 |
 
 Each child follows TEMPLATE.md and owns at most three coupled milestones. Re-run sizing before assignment; split an unexpectedly broad caller migration rather than creating a generic execution framework or weakening invariants.

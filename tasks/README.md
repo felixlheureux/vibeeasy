@@ -62,6 +62,7 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [488](488-source-revision-retention-and-cleanup.md) | Bounded safe retention and cleanup |
 | [491](491-remove-development-db-snapshot-capability.md) | Remove DB snapshot code/schema/config and obsolete docs |
 | [503](503-retired-workspace-coordination-removal.md) | Retire old coordination/maintenance resources and instructions |
+| [529](529-workspace-request-budget-acceptance.md) | Prove request budgets, bounded observation and quiet cold Projects before cutover |
 | [492](492-development-db-snapshot-resource-retirement.md) | Clean development reset and snapshot resource removal |
 | [489](489-source-autosave-clean-development-cutover.md) | Clean development cutover and old-code removal |
 | [490](490-source-autosave-hosted-acceptance.md) | Fresh durability and exact-source release acceptance |

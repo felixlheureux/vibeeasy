@@ -18,7 +18,7 @@ This task occupies the exact prerequisite slot above; [README.md](README.md) own
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -71,6 +71,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Authorization, scopes, consequence classification and server validation apply identically through REST/MCP. Execution IDs are Project-scoped; inspect/cancel are usable without source preparation or an instruction receipt.
 - Admission busy replies name the existing execution and next inspection action. Per-request waiting, maximum native lifetime, output bytes and retention each have one explicit canonical owner; no unexplained timeout increases.
 
+### Bounded inspection without polling amplification
+
+Expose 495's bounded wait and output cursor through the one REST/MCP service path using the [planned request-budget policy](../docs/configuration.md#planned-workspace-request-budgets). Distinguish the public wait bound from the lower effective runtime budget; return running/unknown and retry-after guidance when waiting ends. Do not hold a database scope during wait, restart admission, or issue internal DO polling/heartbeat calls. Each VibeEasy-owned caller has at most one outstanding inspection per execution; VibeEasy-owned polling doubles the delay for unchanged observations and stops on terminal/cancelled/error/abort. External agents receive the same explicit guidance; do not claim to enforce their request cadence. Validate non-default config and public-bound rejection/clamping. Record held duration alongside DO calls so a longer wait cannot masquerade as an unqualified cost saving. 502 teaches the flow; [529](529-workspace-request-budget-acceptance.md) and 504 accept it.
+
 ### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
@@ -94,6 +98,12 @@ Run shared-schema rejection and real supported MCP wire/content-only calls. No r
 - [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
 - [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
 - [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+
+- [ ] AC8: Start/inspect use the canonical wait/cursor/retry policy with no hidden DO polling or replay; REST and MCP expose the same effective bounds and meaningful terminal/unknown results.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| A quiet long command exceeds the short response wait; inspect with zero/default/maximum wait, lose a response and resume by cursor | Start/inspect use the canonical wait/cursor/retry policy with no hidden DO polling or replay; REST and MCP expose the same effective bounds and meaningful terminal/unknown results. | 499 shared schema/service/REST/MCP tests over 495 native wait; 529 request counts, 504 hosted |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -125,6 +135,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - docs/agent-interface.md
 - docs/code-architecture.md

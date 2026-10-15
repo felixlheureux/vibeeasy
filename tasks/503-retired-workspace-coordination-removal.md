@@ -37,7 +37,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 
 ### Admission and predecessor evidence
 
-**Recorded admission:** Queued, 2026-10-14. **Priority context:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisite:** 487–488 and 491; execute after 491, before 492. **Final runtime acceptance:** [504](504-workspace-reliability-hosted-acceptance.md).
+**Recorded admission:** Queued, 2026-10-14. **Priority context:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisite:** 487–488 and 491; execute after 491, before 529 local request-budget acceptance and then 492. **Final runtime acceptance:** [504](504-workspace-reliability-hosted-acceptance.md).
 
 ### Required context
 

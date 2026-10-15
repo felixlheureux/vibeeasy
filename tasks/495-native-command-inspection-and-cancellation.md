@@ -18,7 +18,7 @@ This task occupies the exact prerequisite slot above; [README.md](README.md) own
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -69,6 +69,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 Consume [526](526-native-command-ownership-proof.md)'s observed ownership/settlement decision and regression fixtures. A parent exit or empty process group cannot prove an escaped setsid descendant stopped. Record terminal command status separately from remaining writer activity; exact trusted generation/identity and scoped settlement authorize conflicting admission. Preserve read/inspection and the supported 501 recovery route. Lost request responses or DO restarts never authorize blind launch replay or killing a successor. Revalidate the proof if the pinned provider/image or mechanism changes; do not silently substitute an unproven universal barrier.
 
+### Bound waiting observers at the native owner
+
+Implement the execution-wait and simultaneous-observer limits in the [planned request-budget policy](../docs/configuration.md#planned-workspace-request-budgets). One admitted waiting inspection uses one bounded native wait/read operation under one DO request; do not implement it by repeatedly calling a DO stub. A native receipt check loop, if required by the pinned mechanism, stays within that operation, has an explicit typed cadence/deadline and stops on abort; disclose its work separately. Reuse the exact execution/generation and stream/cursor bounds. Release observer capacity on all exits, including disconnect and teardown, without releasing mutation ownership or signalling the running command. Saturation returns immediately with existing bounded evidence/unknown and retry guidance; no durable waiter tickets or new queue. Preserve immediate inspection and cancellation under saturation. Test the default and a non-default injected limit; [529](529-workspace-request-budget-acceptance.md) consumes the evidence.
+
 ### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
@@ -92,6 +96,12 @@ The proposed new command-lifecycle test must use the existing native runner and 
 - [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
 - [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
 - [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+
+- [ ] AC8: Waiting inspections obey the configured duration and per-Project cap; saturation/disconnect cannot accumulate waiters, cancel the command or prevent immediate inspect/cancel.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| Hold a real execution; exceed observer capacity, abort one wait, then inspect/cancel and admit another observer | Waiting inspections obey the configured duration and per-Project cap; saturation/disconnect cannot accumulate waiters, cancel the command or prevent immediate inspect/cancel. | 495 native command-lifecycle fixture plus config validation; 529 integrates, 504 confirms hosted |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -123,6 +133,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - docs/code-architecture.md
 - docs/testing.md
