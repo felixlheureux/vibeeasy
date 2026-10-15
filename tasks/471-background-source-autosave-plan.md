@@ -3,7 +3,7 @@
 **Preview scope update — 2026-10-14:** [505](505-hosted-preview-removal-plan.md)'s 506–512 implementation is published; 513 retired development preview resources but its retained-product acceptance remains suspended. All children here consume the preview-free baseline without claiming that suspended acceptance passed. Retain optional local app/browser writers; no hosted preview or compatibility layer is preserved. Historical audit observations below identify inspected code, not instructions to recreate deleted paths.
 
 **Status:** Planned, 2026-10-14. **Priority:** P0 source durability. **Parent plan; not executable.**
-**Queue:** After [470](470-remaining-error-visibility-acceptance.md), [493](493-agent-workspace-reliability-plan.md) first supplies runtime foundation 494–500. Then execute 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → [490](490-source-autosave-hosted-acceptance.md) → [504](504-workspace-reliability-hosted-acceptance.md), before 324–337. The queue in [README.md](README.md) is authoritative. Do not reopen 448 or resize 450–470; retain their diagnostic evidence and integrate their eventual implementations.
+**Queue:** After [470](470-remaining-error-visibility-acceptance.md), [514](514-backend-simplification-plan.md) supplies 515/516 archival removal, 526 native proof and 519–522 database ownership; [493](493-agent-workspace-reliability-plan.md) then supplies runtime foundation 494–500. Then execute 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → [490](490-source-autosave-hosted-acceptance.md) → [504](504-workspace-reliability-hosted-acceptance.md), then 517/518/523/524/525 before 324–337. The queue in [README.md](README.md) is authoritative. Do not reopen 448 or resize 450–470; retain their diagnostic evidence and integrate their eventual implementations.
 
 
 ## Assignment and completion contract
@@ -48,6 +48,10 @@ Inspected `vibeeasy/platform` main at `81c8699067ec080c54dd80a96a5bf990e3aff4f0`
 | Existing cloud source-integrity, Git recovery, app checkpoint/DB recovery, production release and checkpoint download journeys prove the old contract | Replace only superseded assertions with stronger source-only invariants; retain real provider, isolation and error evidence (490) |
 
 Paths below are repository-relative; unqualified backend paths in this table begin at `apps/platform/src/`. No task may cite this table instead of reading the actual current functions/callers.
+
+## Backend redesign integration
+
+[514](514-backend-simplification-plan.md) owns cross-domain simplification. Consume 526's proven command ownership, 519–522's supported short database scopes, and complete Project archival removal 515/516. 473/476/477 must prove bounded resource pressure and honest save age; 483/485/486 distinguish durable bytes from verification, queued release and Live. 487 no longer implements archival; 488 samples useful history across time. Existing source/production isolation and 492/489 reset limits remain unchanged.
 
 ## Locked architecture
 
@@ -118,7 +122,7 @@ Foundations may land as unselected capabilities with focused proofs, but do not 
 
 For downloads, serve a bounded streaming ZIP of a selected saved revision directly from R2 through the existing authorized endpoint/BFF. Reuse the existing pinned `@zip.js/zip.js` where supported; stream entries with backpressure and no workspace start, full archive buffer, private cache or new archive-rendering service. The old browser tar+zstd conversion is obsolete after this protocol change. This intentionally supersedes the old checkpoint-only/server-ZIP prohibition for this redesigned source export; it is not a general UI rewrite.
 
-Retain the latest saved revision plus at most 19 other unpinned autosaves no older than 24 hours, and every checkpoint/deployment reference. These are initial QuotaPolicy allocations; unsettled attempts/readers can defer reclamation. Task 488 owns safe cleanup: no blob deletion while it is reachable or an unsettled attempt/reader can still need it; no broad bucket expiry on shared referenced blobs. Prefer maintenance on cold Projects with explicit fencing to a new global GC service. Removing a local capture is not evidence that an upload or native process settled.
+For unpinned history, retain latest unconditionally plus at most 19 unpinned historical revisions from distinct earlier UTC-hour buckets within the preceding 24 hours: choose the newest eligible revision in each bucket, exclude latest's bucket, then take the 19 newest nonempty buckets. Break equal publication times by the stable revision ordering. Use committed publication time and one recorded cutoff per sweep; rows exactly 24 hours old are ineligible for this additional set. Protected checkpoint/deployment/attempt/reader references remain unconditional roots. This yields useful time-spread history under rapid saves without promising 24 hours of undo or adding a history UI. These are initial QuotaPolicy allocations; unsettled attempts/readers can defer reclamation. Task 488 owns safe cleanup: no blob deletion while it is reachable or an unsettled attempt/reader can still need it; no broad bucket expiry on shared referenced blobs. Prefer maintenance on cold Projects with explicit fencing to a new global GC service. Removing a local capture is not evidence that an upload or native process settled.
 
 ## Research checked 2026-10-14
 
@@ -157,7 +161,7 @@ These are normative facts/source evidence, design choices, or explicitly stated 
 | [484](484-saved-source-revision-download.md) | Authorized source ZIP from saved revision without compute |
 | [485](485-source-save-status-and-agent-contracts.md) | Truthful shared source-save status and guidance |
 | [486](486-dashboard-source-save-visibility.md) | Dashboard autosave/pending/failure presentation |
-| [487](487-source-flush-before-idle-retirement.md) | Source-aware retirement/archive/destroy boundaries |
+| [487](487-source-flush-before-idle-retirement.md) | Source-aware idle retirement/compute replacement boundaries |
 | [488](488-source-revision-retention-and-cleanup.md) | Bounded safe history/blob cleanup |
 | [491](491-remove-development-db-snapshot-capability.md) | Remove the entire dev DB snapshot capability and obsolete docs |
 | [492](492-development-db-snapshot-resource-retirement.md) | Wipe/recreate development resources and remove snapshot storage |
@@ -170,4 +174,5 @@ Use [TEMPLATE.md](TEMPLATE.md) and [task authoring](../docs/task-authoring.md). 
 
 Each child records `case → entry/function → test command → actual state/cause/correlation → candidate → passed/failed/blocked`, with exact retained/deleted old assertions. 490 closes capture, blob integrity, SQL ambiguity, stale writer, background scheduling, normal edit, command partial/unknown, long command, recovery, optional DB, checkpoint, build, download, UI, lifecycle, GC and authorization rows. Errors preserve 450–470's original cause/phase/sink/correlation behavior, including secondary cleanup errors. No new generic error wrapper, telemetry platform or per-file source logging.
 
-After source acceptance 490, complete runtime-continuation acceptance 504, then start 324 with the new measured baseline. Further independent features remain separately queued. Delete obsolete feature docs/task-history copies at implementation; do not falsify test results or claim the new architecture shipped before it did.
+After source acceptance 490, complete runtime-continuation acceptance 504, then complete 517/518/523/524 and final backend acceptance 525 before 324 measures the new baseline. Further independent features remain separately queued. Delete obsolete feature docs/task-history copies at implementation; do not falsify test results or claim the new architecture shipped before it did.
+

@@ -30,12 +30,12 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 ### Admission and predecessor evidence
 
 **Priority context:** P0 acceptance. **Recorded admission:** Planned. **Parent:** [471](471-background-source-autosave-plan.md).
-**After:** complete interleaved 493/471 implementation, resource reset 492 and rollout 489. **Next:** [504](504-workspace-reliability-hosted-acceptance.md), then 324–337 → 434 → 339–345.
+**After:** complete interleaved 493/471 implementation, resource reset 492 and rollout 489. **Next:** [504](504-workspace-reliability-hosted-acceptance.md), then 517/518/523/524/525 → 324–337 → 434 → 339–345.
 **Type:** Integrated audit/acceptance; no broad implementation or production rollout.
 
 ### Required context
 
-490 certifies source durability and exact-source release; 504 certifies recovery and continued development after command/runtime failures. Reuse exact matching candidate observations with per-case evidence links; neither acceptance is a blanket substitute for the other. Do not start 324 before both close.
+490 certifies source durability and exact-source release; 504 certifies recovery and continued development after command/runtime failures. Reuse exact matching candidate observations with per-case evidence links; neither acceptance is a blanket substitute for the other. Do not start 324 before both and final backend acceptance 525 close.
 
 Read [493](493-agent-workspace-reliability-plan.md) and completed runtime children 494–500. Their single ProjectSandbox owner and resumable command identities replace the audited lease/effect authority; do not reintroduce it while implementing source saves.
 
@@ -121,7 +121,7 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 **Deliverable:** complete flow/case ownership with a fresh deterministic gate on the exact candidate.
 
 1. Enumerate actual write/edit/exec/upload/import/template/bootstrap/semantic/background mutation paths; check that before-effect pending admission and after-effect notification plus active reconciliation cover each. Classify pure observation and local DB-only activity separately.
-2. Trace all paths that select saved source, declare readiness, pin checkpoints, build/read migrations, export files, archive/retire/destroy compute or delete stored bytes. Locate each atomic guard and error owner. Search alone is not proof; inspect call graphs and schema constraints.
+2. Trace all paths that select saved source, declare readiness, pin checkpoints, build/read migrations, export files, retire/replace/destroy compute or delete stored bytes. Locate each atomic guard and error owner. Search alone is not proof; inspect call graphs and schema constraints.
 3. Reconcile each child's cases, removed assertions and original diagnostic fidelity. Explicitly replace Git-history-survival and dev-DB-snapshot-survival assertions; retain production SQL data/migrations, Project isolation, exact edits and unknown-command semantics.
 4. Ensure newly added tests are actually discovered by their intended runner and complete gate. Run focused corrections, affected typechecks/architecture/docs checks, then a fresh complete deterministic gate on the final candidate. Record the real CI triggers; do not equate manual workflow_dispatch with automatic CI.
 5. Record actual package versions, schema baseline, Worker/native image identities, generated/deployed configuration and cloud preflight. Candidate skew blocks acceptance.
@@ -144,10 +144,10 @@ Before paid execution record question, why narrower proof is insufficient, devel
 | 490-H databases | Default App/Accounts source uses D1, with no dev snapshot; retain production test row across another release; test database-free source | Production provisioning/binding/migrations/health run when required and skip correctly when absent. Warm dev row survives normal ensure; fresh dev generation initializes migrations and truthfully reports disposable data reset. No local SQL copied into production |
 | 490-I downloads | Download latest autosave without any checkpoint from a cold Project; race newer save and cancel a failed stream | Exact selected ZIP bytes, bounded stream, no ensure/compute/app start, no mixed revision/partial success; Project/account isolation and cause correlation retained |
 | 490-J dashboard/agent | Observe pending→saved, retained-save+failure, unknown, cold+saved, dev-data-reset and account switch through actual contracts/UI | Useful inline state and cause/reference, no stale account output, no false ensure prerequisite, no misleading INVALID_ARGUMENT. Hosted preview remains absent; human review uses confirmed Live and optional native Chromium remains the agent verification path |
-| 490-K lifecycle | Race edit with idle flush/destroy; archive pending save; restart/resume owned maintenance | Source settles before voluntary discard/archive; later activity prevents retirement; no automatic deployment or dev DB capture; unknown cleanup remains inspect-first |
+| 490-K lifecycle | Race edit with idle flush/destroy; request replacement during pending save; restart/resume the runtime scheduler | Source settles before voluntary discard/replacement; later activity prevents retirement; no automatic deployment or dev DB capture; unknown cleanup remains inspect-first |
 | 490-L retention | Prune older autosaves while retained checkpoint/build/download references exist; race upload/reader admission and cleanup | Referenced files survive, only unreachable owned bytes removed, bounded paginated work and convergent delete receipts. Real SQL and Worker boundary proof required; one actual owned R2 cleanup validates provider path |
 | 490-M diagnostics | Induce one source upload/retrieval failure and one publication/scheduler failure through actual owning boundaries | Public safe cause/phase and request/operation references correlate to retrieved protected records; original cause preserved, no customer contents/secrets. Maintenance terminal failure stays visible without repeating thousands of attempts |
-| 490-O removal | Inspect active code/schema/config/generated images, current docs/task files and deployed development resources after 491/492/489 | No dev DB snapshot capability, table, binding, feature resource, archived guide or dormant stub remains. Old development data need not survive; new source save/recovery/build/DB flows work from fresh fixtures. Remaining unrelated uses of the word snapshot (test tooling/Drizzle/production) are classified, not falsely removed |
+| 490-O removal | Inspect active code/schema/config/generated images, current docs/task files and deployed development resources after 491/492/489 | No dev DB snapshot capability, table, binding, feature resource, obsolete guide, Project archive/reopen surface/state or dormant stub remains. Old development data need not survive; new source save/recovery/build/DB flows work from fresh fixtures. Remaining unrelated uses of the word snapshot (test tooling/Drizzle/production) are classified, not falsely removed |
 | 490-N cost | Record one new file/change, unchanged save and bounded idle interval on the same candidate | Changed file bytes + manifest only; no repeated full archive, no per-file HEAD for all known unchanged files without rationale, no-op produces no blob/revision writes, cold workspace no recurring compute scan. Record retained bytes/R2 call counts/scan duration, not invented monthly savings |
 
 Deterministic failure proofs may cover dangerous/unavailable fault mechanics where the table permits, but normal hosted capture/upload/publication/recovery/build/download and physical compute loss must actually run. Record test boundary honestly. Do not add destructive public fault controls just to claim a hosted case.
@@ -170,7 +170,7 @@ cleanup receipt / unknown settlement / safe next action
 
 ### Documentation impact
 
-Update active docs only for newly verified limits/commands/operations; implementations should already have updated architecture. Parent 471 and child/task evidence retain actual results. Update tasks/README.md next pointer to 324 only after acceptance; README follows that queue. Existing 434/470 host deferrals remain explicit and separate.
+Update active docs only for newly verified limits/commands/operations; implementations should already have updated architecture. Parent 471 and child/task evidence retain actual results. Update tasks/README.md next pointer to 504 only after this acceptance; 517/518/523/524/525 follow before 324; README follows that queue. Existing 434/470 host deferrals remain explicit and separate.
 
 Delete obsolete owned paths and instructions completely; map retained assertions to current owners. Preserve unrelated work and historical evidence. Provider deletion requires this task's exact environment/ownership authority.
 
@@ -209,3 +209,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 Stop after the integrated verdict and exact cleanup, then continue at 324. Do not start performance optimization or mandatory agent-guidance work here.
 
 Report **Implemented/accepted; Engineering evidence; Research; Tests; Failure/recovery evidence; Provider/cloud/AX; Docs impact; Deviations; Follow-ups; Debug residues**. Lead with whether the user incident is prevented for completed saves, the actual remaining unsaved window/limits, and any blocking case. No percentage-complete score substitutes for the matrix.
+

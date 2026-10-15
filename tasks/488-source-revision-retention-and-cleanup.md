@@ -26,7 +26,7 @@ Follow the exact queue position and named prerequisites. This formatting update 
 - apps/platform/src/development-source/retention.ts (new narrow service)
 - apps/platform/src/development-source/ledger.ts and r2-store.ts
 - packages/db/src/schema/source-revisions.ts if reference/cleanup claim is not yet present
-- apps/platform/src/sandbox/project-maintenance.ts / maintenance.ts bounded cleanup wiring
+- apps/platform/src/sandbox/project-sandbox.ts bounded cleanup scheduling after 487 retires ProjectMaintenance
 - packages/config/src/policy.ts
 
 #### May change if required
@@ -66,12 +66,12 @@ Read parent [471](471-background-source-autosave-plan.md)’s locked decisions/r
 ### Current implementation / starting map
 
 - apps/platform/src/development-source/ledger.ts and r2-store.ts — introduced in 474–475
-- apps/platform/src/sandbox/project-maintenance.ts — bounded existing maintenance owner
+- apps/platform/src/sandbox/project-sandbox.ts — 477/487 runtime scheduler; no revived ProjectMaintenance
 - packages/db/src/schema/source-revisions.ts — revision/attempt/reference state
 - packages/config/src/policy.ts — product history/storage allocations
 - apps/platform/src/projects/source-archive.ts and deployments/builder.ts — reader/reference admission
 
-**Known-good pattern:** Reuse Project-scoped transactions, save attempt identity and existing maintenance alarm. Implement bounded mark/delete batches with explicit claims, not an always-on global GC service.
+**Known-good pattern:** Reuse Project-scoped transactions, save attempt identity and existing runtime alarm. Implement bounded mark/delete batches with explicit claims, not an always-on global GC service.
 
 ## Decisions and invariants
 
@@ -88,12 +88,12 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 ### Locked decisions / invariants
 
 - Always retain latest completed source, every checkpoint/deployment reference, and unsettled save/read/materialization references. Retained revision manifests protect every file blob they reference, including unchanged files shared across revisions.
-- Default recent autosave retention is a code-owned bounded count/age policy chosen explicitly before coding; keep it separate from referenced checkpoints. No bucket lifecycle expiration on shared live blobs.
+- Recent autosave retention follows the explicit time-sampled count/age policy below; keep it separate from referenced checkpoints. No bucket lifecycle expiration on shared live blobs.
 - GC cannot race a publication or reader admission through check-then-delete. Prefer cleanup only for a cold/inactive writer under a Project cleanup claim; enforce revision read pins/serialization and drain unsettled attempt ownership before deletion. A time-based grace period alone is not correctness.
 - List only trusted Project prefixes with pagination and bounded work. Mark eligible rows first, delete immutable owned objects, then settle metadata; retries converge after unknown delete. Never delete another Project, credentials, current production artifacts or in-flight objects.
 - Keep pending/orphan uploaded objects until attempts are settled and late writes cannot publish; reconcile late arrivals in a later sweep. Explicit Project reset uses the same ownership safeguards rather than whole-bucket deletion.
 
-**Initial allocation decision:** retain the latest revision unconditionally plus at most 19 other recent unpinned autosave revisions, with a 24-hour maximum age for those other unpinned revisions. Checkpoint/deployment references and unsettled attempts/readers remain protected regardless of age/count. This is a modest starting product allocation in QuotaPolicy, not a hard deletion deadline or provider guarantee; report when protected references prevent reclamation.
+**Initial allocation decision:** retain latest unconditionally plus at most 19 unpinned historical revisions from distinct earlier UTC-hour buckets within the preceding 24 hours: choose the newest eligible revision in each bucket, exclude latest's bucket, then take the 19 newest nonempty buckets. Break equal publication times by the stable revision ordering. Use committed publication time and one recorded cutoff per sweep; rows exactly 24 hours old are ineligible for this additional set. Protected checkpoint/deployment/attempt/reader references remain unconditional roots. This yields useful time-spread history under rapid saves without promising 24 hours of undo or adding a history UI. Checkpoint/deployment references and unsettled attempts/readers remain protected regardless of age/count. This is a modest starting product allocation in QuotaPolicy, not a hard deletion deadline or provider guarantee; report when protected references prevent reclamation.
 
 ### Implementation choices delegated to the agent
 
@@ -127,7 +127,7 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 
 ### Milestone 1 — Define reference and retention admission
 
-**Deliverable and implementation:** List all source readers/writers and durable refs. Choose the minimal Project cleanup claim/reader pin model that atomically excludes unsafe deletion. Set a modest retained-history allocation with rationale in QuotaPolicy; record checkpoint/deployment refs as unconditional roots.
+**Deliverable and implementation:** List all source readers/writers and durable refs. Choose the minimal Project cleanup claim/reader pin model that atomically excludes unsafe deletion. Implement the specified hour-bucket selector in QuotaPolicy with deterministic tie/cutoff behavior; record checkpoint/deployment refs as unconditional roots.
 
 ### Milestone 2 — Delete bounded unreachable data
 
@@ -135,7 +135,7 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 
 ### Milestone 3 — Prove cleanup races and cost bounds
 
-**Deliverable and implementation:** Exercise concurrent save publication, download/build read, checkpoint pin, writer restart, paginated listing and response-lost delete. Verify retained-byte/R2-operation counters and no idle hot loop or bucket-wide scan.
+**Deliverable and implementation:** Exercise concurrent save publication, download/build read, checkpoint pin, writer restart, paginated listing and response-lost delete. Test hundreds of rapid saves, sparse hours, equal timestamps, the exact age cutoff, an old latest revision and protected pins beyond the allocation. Verify retained-byte/R2-operation counters and no idle hot loop or bucket-wide scan.
 
 ## Removal and documentation
 
@@ -177,3 +177,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+

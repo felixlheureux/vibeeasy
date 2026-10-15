@@ -1,0 +1,128 @@
+# Task 514 — Backend simplification and Project lifecycle removal
+
+**Type:** Parent design and acceptance index — not an executable implementation task.
+**Priority:** P0 reliability foundations; P1 shared mechanics.
+**Decision:** Human direction, 2026-10-15 UTC: substantially simplify the backend without reducing reliability; completely remove Project archival/reopen; proper deletion will be a separate future feature. No compatibility layer or alternative archival mode.
+**Evidence baseline:** `1894084b7afe0d99d11530ac0570595b98bcd238`. Tasks 457–469 are complete locally; 470 is next and explicitly stopped before cloud work. This plan does not override that stop, 513 suspension or 434 host deferral. Code/provider observations below are not implementation/deployment passes.
+
+## Outcome and execution ownership
+
+Make ordinary development recoverable through the normal API while reducing independent state owners, blocking transitions and duplicate lifecycle mechanics. Preserve authentication, source integrity, exact production effects and independent Live serving. The [queue](README.md) owns execution order; this parent coordinates existing [471](471-background-source-autosave-plan.md)/[493](493-agent-workspace-reliability-plan.md) and the bounded additions below. Do not implement a second redesign alongside them.
+
+Before closure, every owned child and integrated gate must pass with no open questions. Required failure cannot be renamed an optional follow-up. Each executable child uses [TEMPLATE.md](TEMPLATE.md), exact filename commit subject, push and remote verification. Parent/planning changes use a descriptive commit. Keep blocked continuation records and exact remaining evidence; never certify a plan as deployed behavior.
+
+## Target ownership and dependency direction
+
+| Concern | One authoritative owner | Boundary and extension rule |
+| --- | --- | --- |
+| Identity/session/OAuth | Auth and maintained providers | Keep human identity and delegated resource scopes isolated from customer runtime; no new auth engine |
+| Project membership/capabilities/admission | SQL plus ProjectsService | Existing IDs, Workspace membership, quotas and immutable starter selection; no archive or deletion state |
+| Runtime admission and scheduling | ProjectSandbox | One physical generation and foreground execution owner; cohesive command/source/observation modules share that record; no second coordinator |
+| Command history/output | Platform execution identity plus bounded native evidence | Request wait differs from process lifetime; no argv dedupe or blind replay; untrusted guest files never grant authority |
+| Durable source | Immutable R2 manifests/blobs plus SQL revision/attempt/pin publication | SQL owns latest completed and references; no Git/archive/DB-pair authority or mutable R2 latest pointer |
+| Releases | Deployment domain and SQL phase ledger, orchestrated by Workflow | Exact immutable revision input, short SQL phases, narrow providers; no generic saga engine |
+| Serving | Dispatch and existing strict KV route | Independent of control plane; preserve propagation and unknown-write guarantees |
+| Shared mechanics | Narrow diagnostic/stream modules and packages/db connection ownership | Pure reusable mechanisms, explicit adapter policies; no generic common service layer or global clients |
+
+REST/MCP/dashboard/Workflow adapters invoke existing application services. Services own policy and durable transitions; narrow native/provider ports own mechanism. Do not create transport-local business logic, network-hop MCP-to-REST forwarding, repositories for every table, a service locator, a universal provider client or another operation database.
+
+Every retained abstraction must identify at least one real invariant or remove independently maintained behavior. Every new abstraction must eliminate more lifecycle/maintenance obligations than it introduces. File/line counts alone are not success metrics. Keep public DTOs separate from provider/SQL records; use small plain immutable values when crossing asynchronous ownership boundaries.
+
+## Project lifecycle after archival removal
+
+515 removes public contracts and presentation; 516 removes private state and guards. They form one undeployed transition inside the coherent 489 candidate. Do not deploy the intermediate contract-only commit.
+
+Existing formerly archived rows remain the same Projects and become ordinary discoverable Projects for their existing members. Preserve source, production D1, Live pointers/routes, quotas and names. Removing the flag does not automatically wake, retry, publish or delete anything. Creation/rename/membership/capability rules still apply. A deliberate existing development reset under 492/489 retains its separate prior authority; archival removal itself grants no reset authority.
+
+Drop archived_at with an additive migration and replace its partial activity index. Preserve applied migration history and completed evidence, which are not runtime fallback code. Delete active archive/reopen routes/tools/schema fields, UI actions/filters, private methods, errors and checks. Source ZIP archives and immutable source exports are unrelated and must remain. No hidden archive, soft deletion, tombstone, purge endpoint or Delete placeholder is added.
+
+Future proper deletion must use the resource/reference inventory from 524 and be separately specified. Do not prebuild a generic cleanup platform. In particular, removing archival does not authorize deletion of production data or resources.
+
+## Runtime and source design requirements
+
+526 resolves the native ownership mechanism before 494 implementation. Official process-group termination cannot establish that setsid descendants stopped. Record the exact observed process scope, trusted control identity, generation and supported recovery route; no permanent manual DO-storage repair as normal recovery. Preserve useful read/inspection while conflicting live writers remain unresolved.
+
+494–500 implement bounded command receipts, inspect/cancel, one admission owner, source-only preparation and ordinary Website validation. A failed command ends with an explicit next useful action. 501/504 must demonstrate failure → inspect → read → repair → exec → save; no replacement Project or operator storage edit.
+
+473/476/477 preserve source under realistic resource pressure: bound native logs and staging, serialize capture work, keep pending save evidence, and report the last verified revision/age when memory/disk/provider failure prevents saving. Do not advertise a guaranteed recovery window during outages. Heavy application work cannot be assumed harmless merely because control state is separated. 504 proves CPU/output/disk-pressure journeys; 490 proves saved bytes and costs.
+
+Saved means captured bytes are durable, not that they compile or form a transactional multi-file application change. 473 tests package.json/lockfile races and stable inclusion/byte identity; 483 pins exactly the selected capture. Verified, release-queued and Live remain separate facts. R2 consistency does not make multi-object upload plus SQL publication atomic.
+
+488 retains bounded useful history: latest is unconditional; additional unpinned revisions are sampled across time rather than exhausted by rapid consecutive saves. It remains a GC policy, not a new history UI/restore feature. No raw source export is conditioned on healthy compute. 487 now owns idle retirement and explicit compute replacement only; archive orchestration is deleted from the plan.
+
+## Database and deployment design
+
+519 defines an explicit connected pg.Client/Drizzle owner; 520 adopts it in Auth, 521 in Platform, 522 removes the subclass and remaining tooling/fixture callers. Use one connected-handle factory and one scope built on it, no overriding query/connect/end or private driver field. Preserve completed business results and causal cleanup evidence with small domain adapters. Intermediate migration commits are not separately deployed.
+
+496/497/476 close SQL scopes around native/source work, passing server-constructed authorized plain values and revalidating at later durable mutation points. 523 applies the same admission → provider → settlement separation to deployment phases. Neither an open client nor a Workflow automatically defines a transaction. Retain domain receipts and fresh guards; do not cache membership or authorize a stale callback by carrying a Database object.
+
+Keep the release input established by 479/482/483: Project/deployment/revision/manifest identity, pinned database applicability and existing build provenance. Customer build and credentialed production SQL remain separate execution contexts. Domain eligibility may be pure functions; external-effect admission and reconciliation remain explicit SQL/provider operations.
+
+## Source review and research ledger
+
+Reviewed 2026-10-15; revalidate pins/current official mechanisms in each owning implementation. No runtime benchmark or hosted proof was performed while authoring this plan.
+
+| Evidence | Established fact / implementation consequence |
+| --- | --- |
+| Current ProjectsService, schema, contracts, MCP/REST, dashboard and deployment consumers | Archival spans discovery, authorization, a partial SQL index and phase guards; 515/516 remove these coherently and preserve data |
+| Current HeadlessIdeService and DeploymentWorkflow | DB scopes can include native/provider waits; shorten them through 496/497/476/523 rather than pretending a helper rename changes lifetime |
+| Current RequestScopedClient | Custom lazy connection/query chain/callback overrides and private _connected access exist; 519–522 replace them with supported connected clients and actual adapter proof |
+| Current Auth diagnostics / Platform errors | Equivalent redaction mechanics are duplicated; 517 centralizes mechanics without merging sink/privacy policy |
+| Current BFF and provider readers after 457–469 | Diagnostic fixes already exist; 518 consolidates equivalent byte mechanics while preserving new canonical error/correlation behavior |
+| [Container API](https://developers.cloudflare.com/containers/api/durable-object-container/) and [command descendants](https://developers.cloudflare.com/containers/guides/execute-commands/#stop-the-processes-a-command-starts) | Disconnect does not stop a command; group termination excludes escaped processes. 526 must prove the actual selected ownership/recovery mechanism |
+| [DO alarms](https://developers.cloudflare.com/durable-objects/api/alarms/) | One scheduled alarm and at-least-once execution; 477 uses an idempotent earliest-due dispatcher and bounded retry classification |
+| [Hyperdrive lifecycle](https://developers.cloudflare.com/hyperdrive/concepts/connection-lifecycle/) and [pg Client API](https://node-postgres.com/apis/client) | Provider owns origin pooling; clients belong to invocation/shorter owned scopes. VibeEasy explicitly closes local/short scopes and preserves cleanup outcomes |
+| [Drizzle PostgreSQL](https://orm.drizzle.team/docs/get-started-postgresql) | Driver integration is supported; current web examples can target newer releases. Verify installed adapter behavior, no incidental upgrade |
+| [R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/) | Object operations are strongly consistent; cross-object/SQL publication and deletion races still need VibeEasy ownership/pins |
+| [KV consistency](https://developers.cloudflare.com/kv/concepts/how-kv-works/) | Serving reads may lag writes; retained activation receipts and candidate references remain necessary |
+| [Streams standard](https://streams.spec.whatwg.org/) | Reader/cancellation ownership must be explicit; bounds, schema/privacy and retry policy remain application choices |
+| [PostgreSQL table changes](https://www.postgresql.org/docs/current/ddl-alter.html) | Remove known column/index dependencies with deliberate migration; preserve unrelated constraints and records |
+
+Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Auth 1.7.7, @cloudflare/workers-oauth-provider 1.2.1, @cloudflare/sandbox 1.0.0, Wrangler 4.147.0; pnpm 12.5.1. Record actual image digest/runtime compatibility flags for native proof. Official docs are not evidence of deployed bytes or an available privileged kernel mechanism. Failed exact-tag source retrieval during planning is not source verification; implementation must inspect installed source/types for material adapter decisions.
+
+## Executable additions and placement
+
+| Task | Outcome | Placement / proof owner |
+| --- | --- | --- |
+| [515](515-remove-project-archival-interfaces.md) | Remove archive/reopen public surfaces | After 470; 516 closes the same lifecycle removal |
+| [516](516-remove-project-archival-state.md) | Remove archive state/guards without deleting Projects | Before new runtime/source consumers |
+| [526](526-native-command-ownership-proof.md) | Prove native command ownership/settlement | Before 494; required mechanism evidence cannot be deferred to late acceptance |
+| [519](519-owned-postgres-connection-primitive.md) | Supported explicit connection primitive | Before runtime refactor uses it |
+| [520](520-auth-owned-database-lifetimes.md) | Auth scope adoption | After 519 |
+| [521](521-platform-owned-database-lifetimes.md) | Platform scope adoption | After 520 |
+| [522](522-retire-custom-postgres-client.md) | Delete custom client and remaining callers | Before 494; 489 deploys the coherent candidate |
+| [517](517-shared-backend-diagnostic-primitives.md) | Shared diagnostic mechanics | After 490/504; preserve accepted capture semantics |
+| [518](518-bounded-backend-response-reading.md) | Shared bounded response reading | After 517; preserve adapter trust/retry policies |
+| [523](523-deployment-phase-state-ownership.md) | Explicit deployment policy/short SQL phases | After 518, consuming 522 and accepted revision inputs |
+| [524](524-project-resource-ownership-inventory.md) | Resource/reference inventory for later deletion | Read-only, after current architecture settles |
+| [525](525-backend-simplification-acceptance.md) | Integrated final backend acceptance | Before 324 measures test performance |
+
+Existing sequence remains the core implementation: 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504. No diagnostic task is reopened or moved past its explicit gate. Later 324–337 → 434 → 339/341–345 keep their proof scopes and follow final 525.
+
+## Removal and assessment coverage
+
+| Assessment concern | Decision / owning tasks |
+| --- | --- |
+| W01–W06, command/resource failure continuation | 526 plus 494–499/501/504; one runtime owner, retained strong filesystem boundary |
+| W07, starter validation | 500/502; retain one opinionated runtime and optional native browser tooling |
+| S01–S05, durability/Git/dev DB/export/retention | 472–492/490; delete old authority and snapshot paths at owning cutover |
+| A01, transport parity | Preserve direct shared application-service path; 499/521/525 verify it |
+| A02, metadata duplication | Keep canonical schemas and intentionally independent reviewed manifest; no metaprogramming rewrite without a demonstrated maintenance defect |
+| A03/A04, Auth/BFF | Preserve trust topology; 520/517/518 simplify actual mechanics and 525 verifies boundaries |
+| A05/D03, Project/data ownership | 515/516 remove archival; keep transaction/quota/creation invariants and separate runtime/source/release state |
+| D01/D02, DB lifetimes/custom client | 519–522 and 523; workspace/source short phases owned by 496/497/476 |
+| R01/R02, release policy/provenance | 479/482/483 plus 523; no second immutable revision envelope |
+| R03–R05, migrations/activation/Dispatch | Preserve isolated runner, effect receipts and independent router; 525 verifies retained behavior |
+| O01/O02, diagnostics/I/O | 517/518; delete duplicated mechanics, keep distinct domain policy |
+| O03, config/resources | 491/503/492/489; 516 removes archive state, no new compatibility flags |
+| O04, release resource lifecycle | 524 inventory; future proper deletion remains separately authorized |
+| O05, performance | Existing 324–337/339–345 after 525; no weaker assertions or arbitrary target |
+| O06, maintainability/docs | Every child reconciles its owning docs; this parent links common decisions once |
+
+Closure evidence must map removed coordinator/maintenance, generic effect fencing, dev DB snapshots, archive/Git durability, Project archival and custom DB client to the retained behavior/proof owner. Record any justified independent mechanism that remains. Small pure policy modules are acceptable; relocated duplication and a large mode-driven manager are not completion.
+
+## Acceptance and rollout discipline
+
+No partial development deployment of 515–522 or the runtime/source replacement before the coherent 489 candidate. 490 accepts source/exact release; 504 accepts continued development; 525 later accepts the complete shared-backend refactor. 525 uses actual existing deploy procedures with explicit environment authority and fresh evidence after 517/518/523. Planning grants no cloud execution or new reset permission.
+
+Record comparable preparation/command start/save age/capture bytes/R2 calls/recovery and validation measurements. Also record owner count, blocking transitions, duplicate mechanics removed and direct next-action journeys. No promised speedup or claim that future change will never require redesign: stable contracts and narrow owners make modifications local and verifiable.

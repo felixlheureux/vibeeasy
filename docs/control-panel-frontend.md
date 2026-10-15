@@ -1,5 +1,10 @@
 # Control Panel Frontend Architecture
 
+## Planned backend simplification
+
+515/516 remove Project archival controls, filters and lifecycle presentation while preserving access to existing Projects. The dashboard must keep account-scoped caches and truthful empty/error/loading states. 485/486 distinguish saved bytes, verification evidence and Live releases; no deletion control is added. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+
+
 This document owns the control panel's required frontend conventions. Read it with [testing.md](testing.md), [configuration.md](configuration.md), and [code-architecture.md](code-architecture.md). Implementation runbooks belong in tasks, not duplicated here.
 
 **Adoption status:** Tasks 99, 159, 161, 162 and 160 are completed. Task 159 established the CLI-generated UI, file routes, isolated TypeScript configs, shell fallbacks, and structural/UI tests. The UI now uses the `bIkeymG`/Vega preset. [Task 161](../tasks/161-control-panel-local-and-cloud-development.md) added local/cloud-backed startup and the sign-in Form correction; [local development](local-development.md#control-panel) owns the commands and data targets. Task 162 aligned sign-in validation: the dashboard form and Worker use `ControlPanelSignInSchema`, while the independently reachable Platform facade uses `SessionSignInSchema`, which shares credential rules and retains `rememberMe` and `callbackURL`. [Task 160](../tasks/160-control-panel-data-boundary-and-cache-isolation.md) established canonical HTTP errors, browser-safe shared configuration, query keys, and authenticated cache lifetime before Task 100.
@@ -740,3 +745,4 @@ ownership and all archive integrity/path/allocation guards remain unchanged.
 Local real-Worker/SDK and compiled Chromium/Linux-Firefox proof are separate from
 hosted ingestion:470 must match served Worker asset/release and uploaded source maps;
 a compiled frame alone does not certify hosted symbolication or ingestion.
+

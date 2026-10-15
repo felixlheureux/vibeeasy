@@ -133,7 +133,7 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 
 ### Milestone 3 — Prove actual SQL races
 
-**Deliverable and implementation:** Real PostgreSQL cases: duplicate claim/publication, response lost after commit, concurrent newer publication, old-generation callback, cross-Project FK and archived Project. Verify no provider callback executes inside a transaction.
+**Deliverable and implementation:** Real PostgreSQL cases: duplicate claim/publication, response lost after commit, concurrent newer publication, old-generation callback, cross-Project FK, revoked membership and stale/unauthorized publication. Verify no provider callback executes inside a transaction.
 
 ## Removal and documentation
 
@@ -174,3 +174,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+

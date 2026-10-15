@@ -1,5 +1,10 @@
 # VibeEasy architecture
 
+## Planned backend simplification
+
+515/516 remove Project archival while preserving existing Projects and data; proper deletion is deferred. The coordinated runtime/source and database/deployment redesign has one owner per state domain and preserves exact release effects. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+
+
 ## Automatic production release observation
 
 Manual checkpoint queues an exact release; there is no ordinary public Deploy mutation.
@@ -1223,3 +1228,4 @@ streaming and complete bounded raster validation precede transport. Images have
 no durable artifact identity/store; replacement or owned cleanup makes them
 unavailable. The human preview lifecycle is unaffected by this
 primitive.
+

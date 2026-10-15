@@ -105,6 +105,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
 
+### Additional coherent-cutover prerequisites
+
+Include completed 515/516 and 519–522 in this candidate: archive/reopen contracts, UI, runtime guards and archived_at/index are removed, and no custom pg subclass/overrides/private-field access remains. Preserve all Project rows/IDs/source/Live when applying archival removal; any separate development reset still requires the existing 492 ownership ledger. Fresh and upgraded PostgreSQL schemas, formerly archived retained rows and retained creation/quota/authorization behavior must pass. Reconcile active docs and generated clients; no partial rollout of the earlier staged interface/client migrations.
+
 ## Behavior and acceptance
 
 - [ ] AC1: One coherent authorized development candidate runs the new source/runtime model with old snapshot, coordinator, backup and compatibility paths removed; production remains outside the reset. Every locked decision and named milestone remains required.
@@ -189,3 +193,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+

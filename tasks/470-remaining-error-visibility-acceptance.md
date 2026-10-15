@@ -1,6 +1,6 @@
 # Task 470 — Accept Complete Error Visibility Across the Remaining Flows
 
-**Status:** Planned. **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469. **Next:** [494](494-native-command-receipts.md), beginning parent 493's combined workspace/source sequence with 471; follow [README.md](README.md).
+**Status:** Planned. **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469. **Next:** [515](515-remove-project-archival-interfaces.md), beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). Preserve the current human stop before this cloud task.
 **Type:** Integrated audit/acceptance; no broad implementation authorized here.
 
 ## Why this is separate from 448
@@ -124,7 +124,7 @@ Update the beta-defect runbook and debugging/testing/configuration docs only for
 - [ ] An operator can trace a user-visible reference/background intent to a useful first cause, phase and source location where supported; absent/omitted evidence stays explicit.
 - [ ] Source/lease/unknown mutation, activation/auth, stream/privacy, completed preview retirement and serving independence remain intact; maintenance pending work is retained and safely resumable.
 - [ ] Final fresh deterministic gate passes, implemented docs and actual artifacts are clean, and exact owned cleanup/residues are accounted for.
-- [ ] 448/434 evidence and explicit host deferrals are preserved; queue advances to 324 only after this expanded verdict.
+- [ ] 448/434 evidence and explicit host deferrals are preserved; queue advances to 515 only after this expanded verdict. Backend acceptance 525 precedes later performance Task 324.
 
 ## Stop condition and completion report
 
@@ -152,3 +152,4 @@ frame, release/image identity and unchanged source/lease state. Local console
 acceptance is not hosted ingestion. Use an owned synthetic fixture and existing
 operator procedures; no customer replay, preview recreation, artificial OOM/CPU
 outage or relaxation of recovery fences. 513 remains suspended independently.
+

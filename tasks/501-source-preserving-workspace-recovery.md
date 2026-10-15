@@ -83,6 +83,10 @@ Do not run exploratory cloud benchmarks to decide architecture. Implement the ag
 
 Native evidence must cover files written before failure, continued valid edits and exact R2 revision recovery. Use deterministic injection for lost receipts and real owned compute replacement for physical-stop claims. No customer Project is reset to manufacture evidence.
 
+### Required connected continuation and pressure matrix
+
+For ordinary nonzero exit, settled timeout/cancellation, lost response, optional-role failure, DO restart with surviving compute, confirmed physical loss, and bounded CPU/output/disk exhaustion, record the exact next action and complete **inspect → read → repair → exec → save** where source remains accessible. Known physical loss recovers the last verified saved bytes and reports the unsaved window. Uncertain live writers use 526's supported reconciliation/replacement path; a PID absence, expiry or manual DO-ledger edit is not settlement. Verify no duplicate native/provider effect, no automatic production release and bounded retained output/staging. Include a command that modifies package.json and lockfile across capture: exact saved bytes are not a claim that checks passed. No acceptance row closes solely because an expected error string appeared.
+
 ## Behavior and acceptance
 
 - [ ] AC1: Ordinary supported recovery reconciles exact command/generation state, preserves accessible newer source before intentional replacement and resumes verified source without manual DO edits or Project deletion. Every locked decision and named milestone remains required.
@@ -166,3 +170,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+

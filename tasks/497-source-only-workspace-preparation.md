@@ -67,6 +67,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Explicit ensure/command prerequisites may install dependencies using current fingerprints; a failed install leaves files readable and editable. Runtime configuration/migration errors cannot invalidate already verified source.
 - Keep ensure default start_development_process:false and explicit on-demand local app startup. Hosted preview is removed by 505; do not restore it or remove database capability enforcement.
 
+### Short database lifetimes
+
+Use the connected owner delivered by [519–522](522-retire-custom-postgres-client.md). Perform authorization/claim in a short SQL scope, close it before waiting for runtime admission, native execution, capture or R2 I/O, and open a fresh short scope for reconciliation/publication. Carry only server-constructed immutable IDs/capabilities/epochs; recheck membership where required and generation/intent predicates at the durable mutation. Neither a live Database handle nor a carried authorization result is permission to commit stale work. Prove a held native/provider response retains no SQL client/transaction and a changed membership/generation cannot publish.
+
 ### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
@@ -163,3 +167,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+

@@ -1,8 +1,12 @@
 # Task 493 — Reliable agent workspace execution and recovery
 
 **Status:** Planned, 2026-10-14. **Priority:** P0. **Parent plan; not executable.**
-**Queue:** Preserve the current 451–470 diagnostic work. Run 494–500 immediately after 470, before 472. Interleave 501 after 481, 502 after 485, and 503 after 491/before 492. Run 504 after 490 and before 324. [README.md](README.md) owns the complete order.
+**Queue:** Preserve the current 451–470 diagnostic work. After 470, run 515/516, 526 and 519–522 under [514](514-backend-simplification-plan.md), then 494–500 before 472. Interleave 501 after 481, 502 after 485, and 503 after 491/before 492. Run 504 after 490; 517/518/523/524 and final 525 follow before 324. [README.md](README.md) owns the complete order.
 
+
+## Backend redesign integration
+
+[514](514-backend-simplification-plan.md) is the common target design. [526](526-native-command-ownership-proof.md) must establish the actual native settlement/recovery mechanism before 494: process-group exit is insufficient for escaped descendants. 494–496 consume that decision, and 501/504 prove failure → inspect → read → repair → exec → save using normal tools. Include bounded CPU/output/disk pressure and owner restart with surviving compute; no operator storage edit or replacement Project is normal recovery. 515/516 remove Project archival; 519–522 remove custom database connection mechanics. Domain state and production-effect receipts remain necessary.
 
 ## Assignment and completion contract
 
@@ -86,7 +90,7 @@ Asynchronous saving has a visible unsaved window. No zero-loss guarantee is clai
 
 | Child | Dominant outcome | Prerequisite / execution slot |
 | --- | --- | --- |
-| [494](494-native-command-receipts.md) | Record native command lifecycle independently of application success | 470 |
+| [494](494-native-command-receipts.md) | Record native command lifecycle independently of application success | 522 and accepted 526 proof |
 | [495](495-native-command-inspection-and-cancellation.md) | Inspect, wait for and cancel an exact native command | 494 |
 | [496](496-single-owner-workspace-admission.md) | Replace Project-wide effect fences with runtime-owned mutation admission | 495 |
 | [497](497-source-only-workspace-preparation.md) | Open and edit source without preparing the application runtime | 496 |
@@ -96,7 +100,7 @@ Asynchronous saving has a visible unsaved window. No zero-loss guarantee is clai
 | [501](501-source-preserving-workspace-recovery.md) | Recover development without manual coordinator surgery | 481 and 494–499 |
 | [502](502-simple-agent-development-guidance.md) | Teach the simplified development workflow without admission receipts | 485 and 499–500 |
 | [503](503-retired-workspace-coordination-removal.md) | Remove retired workspace coordination resources and instructions | 487–488 and 491 |
-| [504](504-workspace-reliability-hosted-acceptance.md) | Accept continued development after execution and runtime failures | 490,501–503; before 324 |
+| [504](504-workspace-reliability-hosted-acceptance.md) | Accept continued development after execution and runtime failures | 490,501–503; before 517 and final 525 |
 
 Each child follows TEMPLATE.md and owns at most three coupled milestones. Re-run sizing before assignment; split an unexpectedly broad caller migration rather than creating a generic execution framework or weakening invariants.
 
@@ -121,3 +125,4 @@ Pinned audit baseline: @cloudflare/sandbox 1.0.0, Node 24.21.0 image, Wrangler 4
 Implementation is complete only when the final candidate permits continued source work and saves after ordinary execution failures, removes obsolete authority/resources/docs and passes 490/504. No task may close by adding a repair runbook that still requires manual DO ledger edits.
 
 This planning commit changes tasks/indexes only. Active architecture docs remain current implementation truth until each implementation owner changes code and its contract together. 496 must update AGENTS.md §7 and relevant recovery rules explicitly; do not silently bypass the old invariant.
+

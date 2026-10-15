@@ -1,4 +1,9 @@
 Dashboard exception regressions use the actual isolated BrowserClient 11.6.0 and
+
+## Planned backend simplification
+
+526 proves native ownership before implementation; 490 accepts source durability/exact releases, 504 continued development through failures, and 525 the final shared-backend changes. Include formerly archived row preservation, scoped SQL lifetimes, real descendant/pressure/recovery journeys and retained diagnostic/stream trust boundaries. Task 324 measures the accepted post-525 candidate. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+
 SDK transport envelopes: distinguishable messages/types, repeated-type causes,
 aggregate edges, credential/URL redaction, descriptor/cycle/depth/size bounds,
 capture-once and expected-error exclusions, pending account isolation and
@@ -2122,5 +2127,6 @@ hosted linked-origin retention and retrieval; console emission is not ingestion.
 ## Executable task contract checks
 
 The ordinary root Vitest runner discovers `tests/task-contract.test.ts`. Run the focused boundary with `corepack pnpm exec vitest run --config vitest.root.config.ts tests/task-contract.test.ts`. It checks a filled current template, explicit blocked questions versus false completion, missing metadata/sections, placeholders, criteria/milestone bounds, ID collisions and exact dependency references using in-memory documents. Historical unversioned records are preserved. The `docs:check` CLI invokes the same structural validator alongside existing link checks; this is format evidence, not proof of task implementation or Git delivery.
+
 
 

@@ -1,5 +1,10 @@
 # Project and application vocabulary
 
+## Planned backend simplification
+
+515/516 retire Project archive/reopen terminology and state. Existing Projects remain ordinary owned Projects; proper deletion is deferred. Source ZIP archives and historical SQL migrations are unrelated. Runtime owner terminology changes with the owning 493/471 implementation. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+
+
 This document defines VibeEasy's canonical domain vocabulary for active code, public contracts, runtime state, docs, and unfinished tasks.
 
 ## Core distinction
@@ -138,3 +143,4 @@ There is no pre-beta compatibility requirement for the old Project-as-App contra
 `corepack pnpm check:architecture` rejects high-risk legacy Project-as-App identifiers in active implementation boundaries, including the old workspace root.
 
 The check is intentionally semantic rather than a repository-wide ban on the word `app`; legitimate executable/framework/provider application terminology remains allowed.
+

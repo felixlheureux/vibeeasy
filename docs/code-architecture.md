@@ -1,5 +1,10 @@
 # Code architecture and enforcement guardrails
 
+## Planned backend simplification
+
+519–522 replace the custom PostgreSQL subclass with supported connected scopes. Runtime/source/deployment phases close SQL scopes before native/provider waits; 517/518 share only equivalent diagnostic and bounded-stream mechanics. Domain policy and error capture remain at their accountable owners. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+
+
 ## Deployment observation boundary
 
 `DeploymentService` owns production/inspect/history reads through one deployment-domain mapper. REST and MCP share strict contracts and resource-based Projects authorization. Each operation uses a short read-only repeatable-read PostgreSQL transaction for authorization, pointers, deployment and fixed step state; provider work never participates. Request/tool DB scopes close on settlement. Public selectors/cursors contain canonical public IDs; stored provider/error strings are not copied to resources. The fixed step vocabulary is shared with the database schema, rather than duplicated by transports. Production URL derivation uses the canonical generated-application address contract and the committed environment domain.
@@ -786,3 +791,4 @@ Native messages remain bounded/redacted under the existing public selection rule
 REST and content-only modern/legacy MCP reuse this mapper with actual phase and
 capture correlation. Known durable checkpoint and unresolved work remain distinct;
 no explanation changes authorization, retry, next_action or source/lease fences.
+

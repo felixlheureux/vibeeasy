@@ -96,6 +96,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 Capture is file preservation, not a successful build/test assertion. A failed application command may still have useful files to save.
 
+### Capture consistency and finite resources
+
+An autosave preserves a complete validated byte capture, not a semantic multi-file transaction. Race package.json and lockfile updates, an atomic rename and a continuously changing file: either publish the complete stable capture with honest coverage or leave pending with a bounded retry; never label omitted/truncated inputs complete. Checkpoint 483 pins exactly that revision and separately reports verification/release status. Bound staging disk, open files, scan work and cleanup under simultaneous command output; disk-full/CPU contention must retain the previous good revision and a useful pending/failure state. Do not stop arbitrary commands or fabricate filesystem-wide quiescence.
+
 ### Implementation choices delegated to the agent
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
@@ -176,3 +180,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+
