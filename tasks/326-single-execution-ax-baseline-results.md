@@ -9,7 +9,7 @@
 
 ## Goal
 
-At the original `e636888` audit, the corpus had 16 scenarios and seven repeated detailed metric runs. The 2026-10-13 review at `d0cdfa6` finds 19 baseline scenarios, those seven metric consumers and two newer normal reruns with additional live-state assertions. Reuse only real immutable results that prove the same assertions; keep distinct state/fault evidence. Task 324 refreshes these observations after 448.
+At the original `e636888` audit, the corpus had 16 scenarios and seven repeated detailed metric runs. The 2026-10-13 review at `d0cdfa6` finds 19 baseline scenarios, those seven metric consumers and two newer normal reruns with additional live-state assertions. Reuse only real immutable results that prove the same assertions; keep distinct state/fault evidence. Task 324 refreshes these historical observations against the accepted post-525 candidate.
 
 ## Scope
 

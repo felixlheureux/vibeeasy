@@ -87,7 +87,7 @@ corepack pnpm test:cloud tests/cloud/workspace-cold-ensure.cloud.test.ts
 corepack pnpm test:cloud:production-release
 ```
 
-Verify the actual existing release alias before recommending it. Title selection examples must quote exact supported regex/argument syntax and state that other tests are omitted. Selecting cold-ensure still creates three fresh Projects and executes nine physical resets; a filter must not control its inner loops. The golden journey is not a replacement for D1 recovery, truthful workspace/local-process readiness, native container verification or Live release continuity. Hosted preview and Browser Run are retired; keep native/Live owners and absence proofs, never a compatibility helper.
+Verify the actual existing release alias before recommending it. Title selection examples must quote exact supported regex/argument syntax and state that other tests are omitted. Selecting a retained cold-ensure/recovery journey must preserve the exact independent identities and inner repetitions recorded by 339 on the post-525 suite; a filter must not control those loops or restore a removed snapshot case. The golden journey is not a replacement for D1 recovery, truthful workspace/local-process readiness, native container verification or Live release continuity. Hosted preview and Browser Run are retired; keep native/Live owners and absence proofs, never a compatibility helper.
 
 The review at `6a4284c` finds 26 cloud files. Do not hardcode either 15 or 26 as the coverage test. The full command must include future matching files as well; verify required baseline paths and that a synthetic newly matching file is selected in a small fixture, without contacting cloud. A no-filter discovery operation is inventory evidence, not a hosted pass.
 

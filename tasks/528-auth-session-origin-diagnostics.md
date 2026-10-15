@@ -4,7 +4,7 @@
 **Kind:** implementation
 **Status:** planned
 **Priority:** P0
-**Depends on:** [527](527-retirement-reconciliation-cause-preservation.md)
+**Depends on:** [527](527-retirement-reconciliation-cause-preservation.md), [460](460-auth-infrastructure-failure-diagnostics.md), [461](461-request-database-cleanup-cause-preservation.md), [469](469-oauth-provider-failure-diagnostics.md)
 **Open questions:** none
 
 ## Goal
@@ -19,7 +19,13 @@ Auth-owned composition/adapter boundary in `apps/auth/src/auth.ts`, the existing
 
 Read [AGENTS.md](../AGENTS.md), [docs index](../docs/README.md), [debugging](../docs/debugging.md), [testing](../docs/testing.md), [external research](../docs/external-dependency-research.md), [code architecture](../docs/code-architecture.md), [461](461-request-database-cleanup-cause-preservation.md), [469](469-oauth-provider-failure-diagnostics.md) and 470's failed audit. Trace `createAuth` → pinned Drizzle adapter/session read → Better Auth `get-session` internal catch → direct API or router → request-owned capture. Inspect real page consumers in `apps/auth/src/pages.ts` and request aggregation in `apps/auth/src/index.ts`.
 
-Pinned Better Auth/Drizzle adapter1.7.7 is authoritative implementation evidence: `dist/api/routes/session.mjs` catches non-API errors, invokes its disabled logger, then throws `FAILED_TO_GET_SESSION` without the original cause. Direct calls also bypass router `onAPIError`. Check current official adapter/error documentation and installed types before selecting the smallest supported upstream interception; do not enable arbitrary framework logging.
+Pinned Better Auth/Drizzle adapter 1.7.7 is authoritative implementation evidence: `dist/api/routes/session.mjs` catches non-API errors, invokes its disabled logger, then throws `FAILED_TO_GET_SESSION` without the original cause. Direct calls also bypass router `onAPIError`. Check current official adapter/error documentation and installed types before selecting the smallest supported upstream interception; do not enable arbitrary framework logging.
+
+### Ownership and later redesign
+
+527 is the queue predecessor; the technical baseline is completed 460/461/469. [460](460-auth-infrastructure-failure-diagnostics.md) covers admission/readiness and errors that reach the supported framework callback; 461 preserves action/close causes already delivered to the application; 469 covers the separate OAuth provider/validator boundary. This task intercepts the earlier **Better Auth session database read** whose original exception never reaches those owners. Preserve their proof and reuse request-owned aggregation rather than adding another capture layer.
+
+Keep this interception Auth-owned and compatible with [519](519-owned-postgres-connection-primitive.md)–[522](522-retire-custom-postgres-client.md): no pg subclass, query/connect/end override, private driver field or generic database instrumentation. [520](520-auth-owned-database-lifetimes.md) migrates connection ownership while retaining this regression; [517](517-shared-backend-diagnostic-primitives.md) shares only proven diagnostic mechanics. 470 accepts this correction; [525](525-backend-simplification-acceptance.md) verifies it after the redesign.
 
 ## Decisions and invariants
 

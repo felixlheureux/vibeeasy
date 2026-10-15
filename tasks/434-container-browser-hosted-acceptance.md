@@ -9,7 +9,7 @@
 
 ## Goal
 
-Prove the retained native interaction, local authentication and real host image-consumption cases on the identified post-504 candidate, preserving the explicit host deferral and remaining failed/unrun evidence.
+Prove the retained native interaction, local authentication and real host image-consumption cases on the identified post-525/337 candidate, preserving the explicit host deferral and remaining failed/unrun evidence.
 
 ## Scope
 
@@ -549,4 +549,3 @@ owners. No unresolved owned cleanup; runtime failure causality remains unresolve
 Human handoff: next task will start in a new conversation.442 remains queued;
 only its required context was inspected here, with no442 implementation changes.
 434 changes remain uncommitted for review/resumption.
-

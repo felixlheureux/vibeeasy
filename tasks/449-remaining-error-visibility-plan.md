@@ -1,9 +1,9 @@
 # Task 449 — Close Remaining Error-Visibility Gaps
 
-**Queue/scope update — 2026-10-15:** 453–469 are complete locally; their matching hosted evidence remains with 470. The [current queue](README.md) selects 470 next (this local run stops before its cloud/deployment work). Preview-removal acceptance513 is suspended pending explicit human resume. Continue diagnostics against the preview-free product; do not implement deleted preview operations or reopen completed evidence.
+**Queue/scope update — 2026-10-15:** 450–469 are complete locally; matching hosted evidence remains with 470. Its admitted local audit requires corrections [527](527-retirement-reconciliation-cause-preservation.md) and [528](528-auth-session-origin-diagnostics.md) before acceptance resumes. The prior 470 cloud stop was explicitly lifted; 513 remains suspended. Follow the [current queue](README.md), preserve completed evidence and do not recreate removed preview paths.
 
-**Status:** Planned — 2026-10-14. **Priority:** P0 debugging reliability. **Parent plan; not executable.**
-**Execution:** Tasks 450–469, then [470 fresh acceptance](470-remaining-error-visibility-acceptance.md). The human requested insertion before 448 while it was active; 448 closed concurrently, so its completed record is preserved and 470 validates this expanded scope before performance work. [441](441-actionable-error-diagnostics-plan.md) and 442–448 retain their evidence. No admitted operation or owned cleanup is interrupted.
+**Status:** In progress — 470 acceptance blocked on 527/528 and required fresh proof (2026-10-15). **Priority:** P0 debugging reliability. **Parent plan; not executable.**
+**Execution:** Local Tasks 450–469, corrections 527/528, then [470 fresh acceptance](470-remaining-error-visibility-acceptance.md). The human requested insertion before 448 while it was active; 448 closed concurrently, so its completed record is preserved and 470 validates this expanded scope before performance work. [441](441-actionable-error-diagnostics-plan.md) and 442–448 retain their evidence. No admitted operation or owned cleanup is interrupted.
 
 ## Decision and scope
 
@@ -120,16 +120,16 @@ Refresh the inventory in both directions: every externally registered action/rou
 
 Run 470's expanded boundary cases with synthetic owned fixtures and exact cleanup. Demonstrate that an operator can start from the user-visible occurrence/reference and find the original cause, phase and originating code in the correct protected destination. Do not require Sentry in services intentionally using only protected Worker logs; explicitly prove their configured searchable destination. Document provider-terminated CPU/OOM/boot failures that cannot execute application capture using provider outcome evidence, without weakening existing URL/credential protections or fabricating an application stack.
 
-**Stop:** all 450–469 handoffs accounted for, every inventory row closed with evidence, and 470 accepted with any explicit human deferral still labeled. Only then proceed to 515 under [514](514-backend-simplification-plan.md) and the coordinated 493/471 sequence in [the queue](README.md); final backend acceptance 525 precedes 324–337, 434 and 339–345. Removed guidance receipt-gate tasks 418–421 are not resumed. Further independent gaps require a scoped owner, not an unbounded rewrite inside acceptance.
+**Stop:** all 450–469 and 527/528 handoffs accounted for, every inventory row closed with evidence, and 470 accepted with any explicit human deferral still labeled. Only then proceed to 515 under [514](514-backend-simplification-plan.md) and the coordinated 493/471 sequence in [the queue](README.md); final backend acceptance 525 precedes 324–337, 434 and 339–345. Removed guidance receipt-gate tasks 418–421 are not resumed. Further independent gaps require a scoped owner, not an unbounded rewrite inside acceptance.
 
 ### Additional inspection during 452
 
 `CloudflareWorkspaceComputeControl.retire` in `sandbox/runtime.ts` has a separate
 caller-side catch where `inspectIdleRetirement` can replace a failed `perform`
 exception. Task 452 preserves both causes at the named native retirement owner;
-this additional adapter seam is not covered by that claim. Recheck it during
-470's bidirectional catch/entry inventory and assign a narrow fix before final
-closure; do not infer physical completion or replay destroy. Also verify actual
+this additional adapter seam is not covered by that claim. 470 reproduced it;
+[527](527-retirement-reconciliation-cause-preservation.md) now owns the narrow caller fix before final
+closure. Do not infer physical completion or replay destroy. Also verify actual
 native exception rejection transport: 452's direct stub fixture timed out, while
 the real receiver + handled runInDurableObject RPC projection passed. That fixture
 difference is recorded, not classified as a provider guarantee or product defect.
@@ -153,8 +153,8 @@ api/routes/session.mjs catches getSession database failure and replaces it with
 FAILED_TO_GET_SESSION before onAPIError (and direct api calls bypass the router
 callback). 460 proves admission, framework callback, readiness and Platform decoder
 origins; it does not prove this earlier internal getSession catch. Keep this
-independent upstream-origin gap for a scoped follow-up before claiming exhaustive
-Auth coverage in 470. No trust-policy or raw logger workaround was added to 461;
+independent upstream-origin gap with [528](528-auth-session-origin-diagnostics.md),
+now required before claiming exhaustive Auth coverage in 470. No trust-policy or raw logger workaround was added to 461;
 its helper preserves the action exception actually delivered to the application.
 
 
@@ -170,4 +170,3 @@ loopback HTTP probe, then the entire existing UI suite. Before470 uses
 `tests/cloud/checkpoint-download-browser.ts`, reconcile its pre-launched launcher
 with this verified supported mode; do not repeat cloud acceptance to diagnose a
 known local fixture network failure. No cloud helper was invoked or modified by466.
-

@@ -97,13 +97,13 @@ real PostgreSQL constraints, template selection, ownership and migration rules
 real App password/login/cookie/logout/rate-limit/ownership behavior
 ordinary signup/input validation/same-email uniqueness, session expiry and cookie/CSRF behavior
 retired dashboard/BFF/Platform/internal account route absence (Tasks 347–350)
-real Wrangler persistence/export/import/schema/value/FTS proof
+real retained Wrangler persistence/migration/schema/value proof from 324/334, with 491 removals mapped
 real Vite/D1 process-restart persistence
 current App/Basic/Website/Game compatibility and retired Starter absence
 all independently reachable form/BFF/Platform/generated-App trust boundaries
 native exec/Playwright/read_image verification and failed/missing-image reporting
 source-continuity, completed hosted-preview retirement and non-waking status guarantees
-post 448 cause/aggregate retention, targeted redaction, independent sinks and transport/background proofs
+accepted post-525 cause/aggregate retention, including 527/528, targeted redaction, independent sinks and transport/background proofs
 ```
 
 Compare numerical statement/branch/function/line coverage only where Task 324 established support. Keep the same included product files, thresholds and exclusions; explain changes caused by legitimate source line movement using covered-branch/function mapping rather than averaging away a lost branch. No unsupported Workerd/native coverage claim. If numerical evidence is unavailable, state it and supply the explicit behavior/path ledger and bounded failure probes; do not call an absent report 100% preservation.
@@ -122,7 +122,7 @@ Run representative focused unit, integration, static, App and modern/legacy case
 
 #### 4. Isolation and failure sensitivity
 
-Review actual fixture ownership after setup failure, assertion failure and cancellation. Immutable bundle reuse must not share Miniflare/Workflow/SQL state; Notes fixture reuse must not leak users/sessions/rows; CLI fixtures remain separate source/target directories; global Testcontainers behavior remains invocation-scoped.
+Review actual fixture ownership after setup failure, assertion failure and cancellation. Immutable bundle reuse must not share Miniflare/Workflow/SQL state; Notes fixture reuse must not leak users/sessions/rows; retained CLI fixtures keep their independent state directories; global Testcontainers behavior remains invocation-scoped.
 
 Run bounded temporary fault probes against changed proof owners: missing AX result/wrong tool sequence, repeated Workflow effect or wrong restart step, invalid instruction/serialized response, missing catalog object, malformed CLI result, invalid Notes session and stale-cache perturbation. Use existing narrow seams and restore probes. Do not add a permanent duplicate integration matrix just for this audit. Record which probes were actually exercised versus retained from child evidence.
 

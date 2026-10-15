@@ -117,6 +117,7 @@ Map each AC to the required scenario/ledger and exact test or observation below.
 | Upload fails at idle deadline | Do not voluntarily destroy unsaved work; persist blocker/backoff and useful diagnostics. |
 | New edit arrives after flush before destroy | Activity/generation guard rejects retirement and leaves the new work pending. |
 | Destroy response unknown or owner restarted | Inspect exact generation/retirement intent; never assume destruction or reset surviving source. |
+| Retirement call fails and receipt inspection also fails | Preserve both causes through the replacement caller boundary, carrying [527](527-retirement-reconciliation-cause-preservation.md)'s regression forward. A confirmed receipt returns its exact outcome; absent/unavailable evidence never authorizes replay or destruction. |
 | Provider kills compute despite pending flush | Recover latest saved revision with explicit possible unsaved loss; do not claim graceful retirement. |
 
 Preserve original cause, phase and request/operation correlation; cleanup or telemetry failure must not replace the primary failure. Latest completed source stays usable unless its own integrity verification fails. An observation error is not absence, rollback or proof of non-execution.
@@ -178,4 +179,3 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
-

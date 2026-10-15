@@ -9,7 +9,7 @@
 
 ## Goal
 
-Every Auth database consumer uses the connected scope from 519 while preserving sessions, OAuth, admission and the completed 460/461/469 diagnostic semantics.
+Every Auth database consumer uses the connected scope from 519 while preserving sessions, OAuth, admission and the completed 460/461/469/528 diagnostic semantics.
 
 ## Scope
 
@@ -50,7 +50,7 @@ Use 519 pinned-driver research and installed Better Auth Drizzle adapter source.
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
 | AC1 | Real Auth PostgreSQL integration plus current Auth HTTP/browser boundaries. |
-| AC2 | Existing 460/461/469 fault matrix and capture-once tests. |
+| AC2 | Existing 460/461/469 fault matrix and [528](528-auth-session-origin-diagnostics.md)'s real DB direct/HTTP/page session origin, quiet denial, sink-failure and action-plus-close cases. Preserve Auth-owned interception before library reduction and request capture-once behavior while replacing connection mechanics. |
 | AC3 | Full caller search plus integration/runtime proof. |
 | AC4 | Existing worker OAuth fixtures; 525 owns fresh hosted supported-host observation. |
 
@@ -68,7 +68,7 @@ After each milestone, run its focused checks, compare the actual diff with the o
 
 ## Removal and documentation
 
-Update Auth ownership sections in docs/architecture.md and docs/code-architecture.md. Delete only superseded connection/cleanup mechanics; retain accountable Auth error capture and all meaningful 460/461/469 assertions.
+Update Auth ownership sections in docs/architecture.md and docs/code-architecture.md. Delete only superseded connection/cleanup mechanics; retain accountable Auth error capture and all meaningful 460/461/469/528 assertions.
 
 Parent 514's removal map must name old owner → new owner or explicit deletion → retained assertion → proof. Disabled code, aliases, dormant flags and obsolete feature archives do not satisfy complete removal. Shared resources and historical migration/acceptance evidence are not deleted by a lexical search.
 

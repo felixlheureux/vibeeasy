@@ -56,7 +56,7 @@ Use the pinned versions and official-source consequences recorded by each child;
 | AC1 | Fresh 504 continuation matrix and 490 durability/provenance assertions against final candidate. |
 | AC2 | Real DB migration plus authenticated REST/MCP/dashboard development fixture. |
 | AC3 | Local actual-adapter proof plus hosted Hyperdrive request/Workflow observations. |
-| AC4 | Fresh hosted sink/BFF/provider/source-stream cases from 470 mapped to changed owners. |
+| AC4 | Fresh hosted sink/BFF/provider/source-stream cases from 470 mapped to changed owners. Explicitly rerun [527](527-retirement-reconciliation-cause-preservation.md)'s retirement-plus-inspection failure/no-replay regression and [528](528-auth-session-origin-diagnostics.md)'s real DB direct/HTTP/page session-origin/cleanup cases at their replacement owners; retain matched hosted boundary evidence. |
 | AC5 | Configured real-cloud release and loss/inspection fixtures; no mocked provider pass. |
 | AC6 | Complete removal map, final fresh deterministic/cloud evidence, owned cleanup and Git delivery. |
 

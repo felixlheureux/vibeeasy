@@ -1,6 +1,6 @@
 # Task 470 — Accept Complete Error Visibility Across the Remaining Flows
 
-**Status:** Blocked — local audit reproduced origin loss; 527/528 required before final acceptance (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469. **Next:** [515](515-remove-project-archival-interfaces.md), beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
+**Status:** Blocked — local audit reproduced origin loss; 527/528 required before final acceptance (2026-10-15). **Priority:** P0 acceptance. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 450–469 and corrections [527](527-retirement-reconciliation-cause-preservation.md)/[528](528-auth-session-origin-diagnostics.md). **Next:** [515](515-remove-project-archival-interfaces.md), beginning parent 514's coordinated backend/workspace/source sequence with 493/471; follow [README.md](README.md). The human explicitly resumed this task including development deployment and cloud verification on 2026-10-15. The former cloud stop is lifted; 513 remains suspended.
 **Type:** Integrated audit/acceptance; no broad implementation authorized here.
 
 ## Why this is separate from 448
@@ -40,7 +40,7 @@ Inspect actual registrations, exported Worker/DO/Workflow methods, Query/mutatio
 1. Refresh main. Enumerate current route/tool/native/DO/Workflow/browser/stream/CLI entry points. Expand every family in [449's inventory](449-remaining-error-visibility-plan.md#whole-flow-closure-inventory) into actual operations or demonstrably shared equivalent paths.
 2. Traverse forward from entries to capture owners and backward from catches, unknown results, finally blocks, returned errors and stream callbacks. Classify expected normalization, propagation, accounted secondary failure, source capture, terminal capture and intentional best-effort cleanup. Include pre-context initialization, library-consumed failures, background promises and after-header failure. A lexical scan alone is not closure.
 3. For each row record file/function, failure category, public outcome, protected destination, correlation handoff, local test and hosted case/equivalent proof. Retained good paths use existing positive evidence; do not add tests for unchanged primitives. New gaps require a scoped numbered owner before acceptance.
-4. Inspect every child's emitted before/after example and case ledger. Confirm it repairs the original loss point. Review aggregation, bounds, capture count, cancellation, missing-field truth, useful text and secret exclusions together.
+4. Inspect every child's emitted before/after example and case ledger, including 527's actual caller reconciliation and 528's direct/HTTP/page session paths. Confirm it repairs the original loss point. Review aggregation, bounds, capture count, cancellation, missing-field truth, useful text and secret exclusions together.
 5. Run focused regressions for corrections, affected package/build checks, then the complete fresh deterministic gate on the clean candidate. Record selectors, actual discovery, uncached execution and Docker/PostgreSQL prerequisites.
 
 **Gate:** missing child cases, ownerless flows, unexecuted required native/protocol assertions and uncertain candidate identity cannot hide under an overall pass. Independent fixes do not belong inside acceptance.
@@ -51,7 +51,7 @@ Before any paid/provider execution, record the question, why local proof is insu
 
 | Preflight | Required evidence |
 | --- | --- |
-| Candidate | Commit containing 450–469, child ledgers and fresh gate |
+| Candidate | Commit containing 450–469 plus 527/528, child ledgers and fresh gate |
 | Serving identity | Auth/Platform/dashboard/Dispatch Worker versions and 513's preview resource-retirement receipts; relevant ProjectSandbox/build/migration images; browser/Worker assets and debug IDs; unchanged components |
 | Configuration | Generated versus deployed custom/invocation logging, sampling, Sentry project/environment/release and inference policy; no secret values |
 | Access/query | Actual supported destination/API, query window/retention, event-read access and bounded polling owner |
@@ -63,11 +63,11 @@ Group compatible cases into existing fixtures, but do not replace distinct proce
 
 | Case | Required observation | Evidence and preserved behavior |
 | --- | --- | --- |
-| 470-A | Workspace/lease/checkpoint failure through ProjectSandbox; retained workspace/local-process observation | Actual tool/REST explanation/action/reference; origin/caller record; source/lease fence and no-wake intact. Hosted preview failure rows are retired by 505; retain useful native observation cause |
+| 470-A | Workspace/lease/checkpoint failure through ProjectSandbox; retained workspace/local-process observation | Actual tool/REST explanation/action/reference; origin/caller record; source/lease fence and no-wake intact. Hosted preview failure rows are retired by 505; retain useful native observation cause. Include 527's retirement/receipt-inspection causes through the actual caller, without another retirement attempt |
 | 470-B | Actual maintenance alarm entering permanent-blocked state | Retrieved cause/pending identity/attempt/next action; no repeated checkpoint execution while blocked; 454 proves transient backoff, eviction and safe resume. Lower log count alone fails |
 | 470-C | Native build **and** migration runner failure | Each distinct runner's own origin reaches terminal deployment capture; secondary causes retained; exact-source and uncertain-apply rules preserved |
 | 470-D | Public deployment reconciliation, provider rejection and final health failure | Public construction captures returned reconciling errors; selected HTTP/health evidence; no duplicate KV put/restart/apply and old release retained |
-| 470-E | Better Auth-consumed **and** OAuth provider-consumed failure | Actual useful private Auth events; ordinary credentials/token/client rejection quiet; caller-only validator transport failure has Platform ownership; no raw Auth logs |
+| 470-E | Better Auth-consumed **and** OAuth provider-consumed failure | Actual useful private Auth events; ordinary credentials/token/client rejection quiet; caller-only validator transport failure has Platform ownership; no raw Auth logs. Include 528's session database origin before library reduction, with direct/HTTP/page local proof and matched hosted Auth evidence |
 | 470-F | Saved-source stream failure after headers through BFF | Pre-established reference traces to stream origin; no fake JSON replacement, source buffering/content leakage; reader/abort cleanup |
 | 470-G | Compiled dashboard Query/API-contract failure **and** conversion Worker defect | Retrieved browser event with matching first-party asset and useful safe cause; UI action/reference; expected archive/input rejection and account teardown safe |
 | 470-H | BFF-local **and** Dispatch-local failure | Searchable structured record in each configured Worker destination; safe response/reference; no assumed Sentry coverage or Dispatch control-plane dependency |
@@ -119,7 +119,7 @@ Update the beta-defect runbook and debugging/testing/configuration docs only for
 ## Acceptance criteria
 
 - [ ] Every actual flow/entry and error-reducing boundary has a named disposition, destination and proof; no confirmed gap remains ownerless.
-- [ ] All 450–469 cases have positive cause-retention, negative privacy and unchanged-state evidence at actual native/protocol/stream/browser boundaries where claimed.
+- [ ] All 450–469 and 527/528 cases have positive cause-retention, negative privacy and unchanged-state evidence at actual native/protocol/stream/browser boundaries where claimed.
 - [ ] 470-A–J have matching candidate/serving identity and required retrieved evidence; no local emission is mislabeled ingestion.
 - [ ] An operator can trace a user-visible reference/background intent to a useful first cause, phase and source location where supported; absent/omitted evidence stays explicit.
 - [ ] Source/lease/unknown mutation, activation/auth, stream/privacy, completed preview retirement and serving independence remain intact; maintenance pending work is retained and safely resumable.
@@ -238,4 +238,3 @@ publishes this blocked audit and correction specifications, not a completed470
 or a deployment. Safe continuation: execute527, then528, then resume470's complete
 inventory, clean-candidate gate and hosted matrix. No owned running resource or
 unresolved cleanup remains from this audit.
-

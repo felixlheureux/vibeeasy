@@ -45,7 +45,7 @@ Take one child at a time. The numbered order is the default review sequence; dep
 | [331](331-focused-test-graph-and-complete-gate.md) | Leaf execution stays focused; full gate preserves the full inventory | F09, F12 | 327, 328, 330 |
 | [332](332-content-correct-local-validation-cache.md) | Explicitly audited pure tasks may reuse local results safely | F10 | 331 |
 | [333](333-notes-authenticated-fixture-cost-reduction.md) | Cheaper legitimate authentication setup for non-auth Notes tests | F06 | 324 |
-| [334](334-bounded-wrangler-d1-fixture-invocations.md) | Fewer real Wrangler launches with the same CLI contract coverage | F07 | 324 |
+| [334](334-bounded-wrangler-d1-fixture-invocations.md) | Fewer retained real Wrangler launches where useful; otherwise evidence-backed unchanged outcome | F07 | 324 |
 | [335](335-postgres-migration-proof-query-consolidation.md) | Fewer catalog queries without losing schema/migration evidence | F13 | 324 |
 | [336](336-measured-validation-concurrency-policy.md) | Measure and adopt only a safe bounded concurrency policy | F11 | 325–335 resolved |
 | [337](337-test-performance-and-coverage-preservation-acceptance.md) | Fresh end-to-end validation of coverage, isolation and measured performance | All | 324–336 resolved |
@@ -66,7 +66,7 @@ All fourteen children remain scoped to valid local/deterministic outcomes. Keep 
 | 330 — F08 | Project membership still originates in the first test, and the discovery summary still relies on earlier rows. Preserve current App/Basic/Website/Game selectors, not retired Starter behavior. |
 | 331 / 332 — F09/F10/F12 | Leaf lanes still depend on dependency test aggregates; every Turbo task remains uncached. Existing narrow graph/cache scope is relevant. Full check still owns starter builds, Worker/CLI and Vite/D1 persistence; no blanket cache enablement. |
 | 333 — F06 | Notes has four cases, five cleanup statements and ordinary HTTP signup in beforeEach; it no longer creates credentials through the retired bootstrap path. The old auth-signup-closed fixture is absent. Preserve current auth.runtime.test.ts signup/login/ownership and retired-route rejection. |
-| 334 — F07 | The same real CLI export/import/persistence-root fixture and first-result-only query parser remain. Batching remains conditional on complete pinned CLI result validation. |
+| 334 — F07 | The historical export/import fixture is in 491's removal inventory. Reconcile 324's actual retained local D1 owners first; batch only an independently needed surviving CLI fixture with full result validation, or document no applicable improvement. |
 | 335 — F13 | Migration test now hardcodes 30 and checks App/Basic/Website/Game plus absence of Starter rows. Derive expectations from committed history; never restore retired catalog entries to satisfy the old ledger. |
 | 336 — F11 | Outer Turbo cap 1, ordinary Vitest workers 2 and manual CI overrides 2 remain. Measure only the bounded candidate; retaining current policy is a valid result. |
 | 337 — acceptance | Reconcile the actual post 525 baseline and final source. Preserve newly added diagnostics and native verification evidence; retired feature proofs map to supported replacements/absence. Then resume 434. |
@@ -89,6 +89,12 @@ Before editing any test, re-read its current assertions and amend the child pres
 - **F13:** `migrations.integration.test.ts` reads overlapping schema projections, queries constraints per table, and hardcodes 18 migrations. Preserve catalog seeds, explicit FK definitions and negative constraints.
 
 The F01–F13 descriptions above are historical observations at the original audit SHA; the current-source review supersedes their obsolete counts/feature assumptions. Re-read actual source before implementation. Preserve newer correct work rather than restoring the old shape.
+
+## Post-redesign applicability — mandatory for every child
+
+324 inventories the accepted post-525 implementation and the 515/516/491 removal ledgers before any optimization. Historical filenames, case titles and counts below are starting evidence, not instructions to restore archival, development DB snapshots, old coordination or preview. Preserve every meaningful current assertion and map authorized removals separately; product removal is not a performance improvement.
+
+330 keeps Project creation/name uniqueness, discovery and isolation proof without archived-state filters. 334 only batches a real retained local D1 fixture identified by 324; if snapshot removal leaves no applicable exporter or useful batching candidate, record that evidence and leave current code unchanged. 337 accepts the same current scope and explicit removal map.
 
 ## Coverage-preservation contract — mandatory for every child
 
@@ -152,4 +158,3 @@ Remaining independently scoped follow-ups:
 ## Authentication scope reconciliation — 2026-10-08
 
 Tasks 347–350 remove signed first-user/status/reset and dashboard credential management with their feature. Map exclusive old proofs to removal plus route-absence evidence; retain ordinary App signup/login/logout, invalid-signup and same-email-uniqueness checks, session/cookie/CSRF/rate limits, ownership, source+D1 persistence and release continuity. All unrelated repetitions and boundaries remain required. Task 350's explicitly authorized development-only App v1 replacement/old-Project cleanup is separate from performance work; it does not authorize artifact refreshes or deployments in these tasks. Completed historical evidence stays intact.
-

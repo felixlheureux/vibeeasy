@@ -29,7 +29,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 
 ### Admission and predecessor evidence
 
-**Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
+**Post-redesign baseline:** Use accepted 525, 512's preview assertion map, 515/516's archival removal and 491's snapshot removal. Map every old proof to a current owner or an explicitly removed feature before evaluating 325–336. In particular, reconcile 330's old archive cases and 334's old export/import fixture. Never restore deleted helpers/tests to preserve historical counts; unrelated meaningful proofs and repetitions remain required.
 **Type:** Bounded measurement/audit task; no optimization implementation.
 **Recorded admission:** First executable after [525](525-backend-simplification-acceptance.md); parent 323 owns ordered 324–337.
 **Priority context:** P0
@@ -152,4 +152,3 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Attach the inventory/ledger, raw sample references, actual sample count and coverage-instrumentation limitation under the relevant fields.
-

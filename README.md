@@ -54,15 +54,17 @@ Historical migration/design material is not an implementation contract. The [doc
 ## Current work
 
 The [task queue](tasks/README.md) owns execution order and current status.
-Complete [remaining error-visibility fixes 450–469](tasks/449-remaining-error-visibility-plan.md)
-and [fresh integrated acceptance 470](tasks/470-remaining-error-visibility-acceptance.md).
+The [remaining error-visibility plan](tasks/449-remaining-error-visibility-plan.md) records completed local 450–469 work.
+Correct [retirement reconciliation 527](tasks/527-retirement-reconciliation-cause-preservation.md) and
+[Auth session origins 528](tasks/528-auth-session-origin-diagnostics.md), then resume
+[fresh integrated acceptance 470](tasks/470-remaining-error-visibility-acceptance.md).
 [448](tasks/448-error-diagnostics-hosted-acceptance.md) retains its completed evidence and explicit host deferral.
 After 470, follow [backend simplification 514](tasks/514-backend-simplification-plan.md):
 remove Project archival/reopen, prove native command ownership and establish explicit database lifetimes,
 then implement [reliable agent workspaces](tasks/493-agent-workspace-reliability-plan.md)
 and [background source autosave](tasks/471-background-source-autosave-plan.md) in the queue's combined order.
 Existing Projects and data remain when archival is removed; proper deletion is deferred.
-The current stop before cloud Task 470 and suspended 513 remain in force.
+470's record contains its current development/cloud admission; 513 remains suspended and 434's named-host deferral is unchanged.
 This replaces permanent execution fences with one runtime owner, inspectable commands and source-preserving recovery;
 R2 revisions provide durable source and exact-source builds. Remove development DB snapshots and retired coordination
 resources completely, with one authorized clean development reset and no legacy migration.
@@ -112,4 +114,3 @@ Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEA
 
 
 [Local development](docs/local-development.md) has the `pnpm dev`, local PostgreSQL, and log-viewing setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status.
-

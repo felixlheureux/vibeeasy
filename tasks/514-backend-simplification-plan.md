@@ -3,7 +3,7 @@
 **Type:** Parent design and acceptance index — not an executable implementation task.
 **Priority:** P0 reliability foundations; P1 shared mechanics.
 **Decision:** Human direction, 2026-10-15 UTC: substantially simplify the backend without reducing reliability; completely remove Project archival/reopen; proper deletion will be a separate future feature. No compatibility layer or alternative archival mode.
-**Evidence baseline:** `1894084b7afe0d99d11530ac0570595b98bcd238`. Tasks 457–469 are complete locally; 470 is next and explicitly stopped before cloud work. This plan does not override that stop, 513 suspension or 434 host deferral. Code/provider observations below are not implementation/deployment passes.
+**Evidence baseline:** `1894084b7afe0d99d11530ac0570595b98bcd238`. At plan authoring, 457–469 were complete locally and 470 was stopped before cloud work. The later [470 execution record](470-remaining-error-visibility-acceptance.md#execution-record--2026-10-15-failed-local-closure-gate) records the human lift and failed local audit; [the queue](README.md) now requires 527/528 before 470 resumes. 513 suspension and 434 host deferral remain independent. Code/provider observations below are not implementation/deployment passes.
 
 ## Outcome and execution ownership
 
@@ -49,6 +49,16 @@ Future proper deletion must use the resource/reference inventory from 524 and be
 Saved means captured bytes are durable, not that they compile or form a transactional multi-file application change. 473 tests package.json/lockfile races and stable inclusion/byte identity; 483 pins exactly the selected capture. Verified, release-queued and Live remain separate facts. R2 consistency does not make multi-object upload plus SQL publication atomic.
 
 488 retains bounded useful history: latest is unconditional; additional unpinned revisions are sampled across time rather than exhausted by rapid consecutive saves. It remains a GC policy, not a new history UI/restore feature. No raw source export is conditioned on healthy compute. 487 now owns idle retirement and explicit compute replacement only; archive orchestration is deleted from the plan.
+
+## Diagnostic correction handoff
+
+[449](449-remaining-error-visibility-plan.md) and 470 own the diagnostic corrections and initial acceptance. The redesign consumes their implemented behavior; it does not repair the same gaps a second time or preserve obsolete code for compatibility.
+
+| Existing correction | Later implementation owner | Required retained proof |
+| --- | --- | --- |
+| [527](527-retirement-reconciliation-cause-preservation.md), caller-side retirement reconciliation | [487](487-source-flush-before-idle-retirement.md); any earlier 496/501 change touching this seam follows the same rule | Primary retirement plus failed inspection survive together; exact receipt may settle the outcome; unavailable evidence never authorizes replay/destruction |
+| [528](528-auth-session-origin-diagnostics.md), session origin before library reduction | [520](520-auth-owned-database-lifetimes.md) during 519–522 connection migration | Direct, HTTP and page session infrastructure failures retain their real cause with request-owned capture, quiet expected denials and safe cleanup |
+| Both corrected diagnostic graphs | [517](517-shared-backend-diagnostic-primitives.md), then [525](525-backend-simplification-acceptance.md) | Equivalent bounded/redacted evidence and capture ownership on the final candidate, with explicit mapping to replacement test owners |
 
 ## Database and deployment design
 

@@ -52,7 +52,7 @@ Internal extraction with unchanged pinned Sentry/native protocols; no invented p
 | --- | --- |
 | AC1 | Shared canary corpus plus retained independent Auth/Platform integration assertions. |
 | AC2 | Pure mechanic tests and real SDK-envelope regressions. |
-| AC3 | Existing 450–470 capture and failure-containment tests. |
+| AC3 | Existing 450–470 capture/failure-containment tests, plus [527](527-retirement-reconciliation-cause-preservation.md)'s dual-failure graph and [528](528-auth-session-origin-diagnostics.md)'s pre-reduction session origin through their current owners. Keep collection at the domain boundary; shared projection must not add capture. |
 | AC4 | Source/dependency inventory and architecture checks. |
 
 ## Implementation plan

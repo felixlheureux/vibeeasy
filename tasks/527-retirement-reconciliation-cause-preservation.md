@@ -4,7 +4,7 @@
 **Kind:** implementation
 **Status:** planned
 **Priority:** P0
-**Depends on:** none
+**Depends on:** [452](452-checkpoint-recovery-cause-preservation.md)
 **Open questions:** none
 
 ## Goal
@@ -18,6 +18,12 @@ Change `CloudflareWorkspaceComputeControl.retire` in `apps/platform/src/sandbox/
 ## Starting map and required context
 
 Read [AGENTS.md](../AGENTS.md), [the documentation map](../docs/README.md), [debugging](../docs/debugging.md), [code architecture](../docs/code-architecture.md), [testing](../docs/testing.md), [449](449-remaining-error-visibility-plan.md) and 470's failed audit. Follow `retire` through the initial receipt inspection, one `perform(token, "retireIdleCompute", [intentId])`, then read-only reconciliation. Reuse adjacent reconciliation cause-preservation patterns in `apps/platform/src/sandbox/ide-runtime.ts` and existing private error projection. Preserve completed 452's native-receiver proof.
+
+### Ownership and later redesign
+
+[452](452-checkpoint-recovery-cause-preservation.md)'s 452-G ledger proves the native receiver `ProjectSandbox.retireIdleCompute`, including destruction/inspection/receipt persistence. This task closes the separate **caller** catch in `CloudflareWorkspaceComputeControl.retire`; its regression must exercise that actual control. [451](451-lease-settlement-cause-preservation.md) owns lease/effect settlement and [454](454-maintenance-failure-scheduling.md) owns retry scheduling; neither is reopened here.
+
+[487](487-source-flush-before-idle-retirement.md) carries the retained dual-failure/no-replay invariant into the replacement lifecycle owner; [517](517-shared-backend-diagnostic-primitives.md) preserves its projection and [525](525-backend-simplification-acceptance.md) accepts the final backend. These handoffs do not require retaining obsolete runtime code. 470 is the acceptance consumer, not a prerequisite of this fix.
 
 ## Decisions and invariants
 

@@ -86,6 +86,8 @@ One outcome: every test in the two identified Project suites obtains its own req
 
 ### Exact cases and assertions to preserve
 
+Use 324's post-525 inventory and 515/516's removal ledger. Archive/reopen and archived-filter cases are retired product behavior, not preservation requirements. Keep ordinary Project name uniqueness, discoverability, quotas, authorization and isolation in their current owners; never reintroduce an archived fixture or field.
+
 In `projects.integration.test.ts`, preserve the first journey's service create/get/list and idempotency conflict/membership checks, plus its IDE composition proof: selected immutable App descriptor, database/Accounts capability, authorization before Sandbox contact and no extra Sandbox call for foreign access. Moving identity setup does not authorize dropping those first-test assertions.
 
 Later cases must work independently, including:
@@ -98,19 +100,19 @@ creates a project naturally with only name (no workspace_id, no idempotency_key)
 converges concurrent creation with the same name without idempotency keys
 recovers identical project on repeat/lost-response intent without creating a duplicate Project
 recovers a retained PostgreSQL intent without repository provisioning
-rejects creation when a project with the same slug is archived
+preserves current same-name/slug uniqueness for ordinary retained Projects
 ```
 
 Map any additional current cases too. Preserve exact one-row/idempotency/template checks; do not replace genuine concurrent `Promise.all` with sequential calls.
 
 In `projects-discovery.integration.test.ts`, the test `public summaries omit workspace, provider, and internal identities` must create or explicitly receive a known Project. Its nonempty result and no-leak assertions cannot be bypassed with an empty loop. Keep public-ID/type/timestamp checks and absence of internal/provider identities.
 
-Review the remainder of that file for fixture coupling: equal-timestamp keyset pagination, search escape characters, query/workspace-bound cursors, archive filters, activity ordering and user isolation must seed enough state locally and use scopes/queries that unrelated test rows cannot contaminate. Avoid changing search semantics just to isolate the tests.
+Review the remainder of that file for fixture coupling: equal-timestamp keyset pagination, search escape characters, query/workspace-bound cursors, current discovery filters, activity ordering and user isolation must seed enough state locally and use scopes/queries that unrelated test rows cannot contaminate. Avoid changing search semantics just to isolate the tests.
 
 ## Behavior and acceptance
 
 - [ ] AC1: all tests in both affected files have explicit prerequisites and no prior-`it` dependency;
-- [ ] AC2: every former service/IDE/discovery assertion and in-test race remains;
+- [ ] AC2: every retained service/IDE/discovery assertion and in-test race remains; archived-state-only removals are explicitly mapped to 515/516, without recreating that feature;
 - [ ] AC3: the summary no-leak case always inspects known nonempty data;
 - [ ] AC4: page/search/order cases are stable under unrelated fixture data and reordered execution;
 - [ ] AC5: selected, full and supported shuffled runs pass with no owned row/connection leak;
