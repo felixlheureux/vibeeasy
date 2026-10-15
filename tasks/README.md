@@ -6,7 +6,7 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 513 published the coherent development candidate and retired the exact preview resources. Hosted App acceptance failed again; the human requested suspension, cleanup and normal termination, then explicitly selected 453 next. The separate deleted-Project private-state limitation and 434's host deferral remain explicit in its handoff.
 
-**Order:** **470 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 324–337 → 434 → 339 → 341–345**. Suspended 513 is outside automatic execution until explicitly resumed. Parent 505 retains its incomplete acceptance record. Parents 493/471 own one coordinated runtime/source redesign after 470; 490 and 504 accept different outcomes. Older next-task pointers do not override this index.
+**Order:** **470 → 515 → 516 → 526 → 519–522 → 494–500 → 472–481 → 501 → 482–485 → 502 → 486–488 → 491 → 503 → 492 → 489 → 490 → 504 → 517 → 518 → 523 → 524 → 525 → 324–337 → 434 → 339 → 341–345**. Suspended 513 is outside automatic execution until explicitly resumed. Parent 505 retains its incomplete acceptance record. Parent 514 coordinates backend simplification with 493/471 after 470; 490, 504 and 525 accept distinct source, runtime and integrated-backend outcomes. Older next-task pointers do not override this index.
 
 **Local execution stop — 2026-10-15:** The current human instruction stops this run before 470 because it requires actual cloud work and deployment. 470 has not been started.
 
@@ -37,7 +37,21 @@ The remaining diagnostics resume now:
 | [469](469-oauth-provider-failure-diagnostics.md) | OAuth provider failures |
 | [470](470-remaining-error-visibility-acceptance.md) | Fresh integrated acceptance |
 
-## 2. Reliable workspaces and durable source — after 470
+## 2. Backend foundations — after 470
+
+[514](514-backend-simplification-plan.md) owns the researched target design, complete Project archival removal and shared mechanics. Preserve the stop before 470. Existing Projects and data remain when archival is removed; future proper deletion is out of scope. These foundations and the runtime/source redesign ship together at 489, with no intermediate compatibility deployment.
+
+| Task | Outcome |
+| --- | --- |
+| [515](515-remove-project-archival-interfaces.md) | Remove archive/reopen tools, REST contracts and UI |
+| [516](516-remove-project-archival-state.md) | Remove archival state/guards while preserving Projects |
+| [526](526-native-command-ownership-proof.md) | Prove native ownership, descendant settlement and recovery |
+| [519](519-owned-postgres-connection-primitive.md) | One supported connected PostgreSQL owner |
+| [520](520-auth-owned-database-lifetimes.md) | Adopt explicit connection ownership in Auth |
+| [521](521-platform-owned-database-lifetimes.md) | Adopt explicit connection ownership in Platform |
+| [522](522-retire-custom-postgres-client.md) | Delete custom driver subclass and remaining callers |
+
+## 3. Reliable workspaces and durable source — after 522
 
 Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.
 
@@ -67,7 +81,7 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [485](485-source-save-status-and-agent-contracts.md) | Shared source-save state and agent guidance |
 | [502](502-simple-agent-development-guidance.md) | Concise agent workflow; no guidance admission receipts |
 | [486](486-dashboard-source-save-visibility.md) | Dashboard saved/pending/failure visibility |
-| [487](487-source-flush-before-idle-retirement.md) | Source flush before retirement/archive |
+| [487](487-source-flush-before-idle-retirement.md) | Source flush before idle retirement/compute replacement |
 | [488](488-source-revision-retention-and-cleanup.md) | Bounded safe retention and cleanup |
 | [491](491-remove-development-db-snapshot-capability.md) | Remove DB snapshot code/schema/config and obsolete docs |
 | [503](503-retired-workspace-coordination-removal.md) | Retire old coordination/maintenance resources and instructions |
@@ -76,11 +90,23 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [490](490-source-autosave-hosted-acceptance.md) | Fresh durability and exact-source release acceptance |
 | [504](504-workspace-reliability-hosted-acceptance.md) | Continued development after execution/runtime failures |
 
-## 3. Local/deterministic test performance — after 504
+## 4. Shared backend simplification — after 504
+
+Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 must accept this final candidate before performance work measures it.
+
+| Task | Outcome |
+| --- | --- |
+| [517](517-shared-backend-diagnostic-primitives.md) | Share redaction/cause mechanics without merging sink policies |
+| [518](518-bounded-backend-response-reading.md) | Share bounded response reading with explicit adapter policies |
+| [523](523-deployment-phase-state-ownership.md) | Short SQL phases and one deployment eligibility policy |
+| [524](524-project-resource-ownership-inventory.md) | Read-only resource/reference inventory for future deletion |
+| [525](525-backend-simplification-acceptance.md) | Final integrated backend acceptance |
+
+## 5. Local/deterministic test performance — after 525
 
 Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review, preservation ledger and sequencing. Start with 324; execute 325–336 in numbered order subject to their technical dependencies; 337 owns final local acceptance. Preserve all current assertions, real boundaries, failure detection and complete fresh validation. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence.
 
-- [ ] [324](324-test-performance-baseline-and-proof-inventory.md) — Measure the accepted post 504 baseline and inventory current proof owners.
+- [ ] [324](324-test-performance-baseline-and-proof-inventory.md) — Measure the accepted post 525 baseline and inventory current proof owners.
 - [ ] [325](325-reuse-immutable-workflow-test-bundles.md) — Reuse immutable Workflow fixture bundles; keep mutable state fresh.
 - [ ] [326](326-single-execution-ax-baseline-results.md) — Reuse real AX baseline results while preserving detailed and fault/state assertions.
 - [ ] [327](327-static-checker-positive-fixture-isolation.md) — Use controlled positive checker fixtures; retain one real-checkout scan per gate.
@@ -95,7 +121,7 @@ Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the curren
 - [ ] [336](336-measured-validation-concurrency-policy.md) — Measure one safe concurrency candidate or retain current policy.
 - [ ] [337](337-test-performance-and-coverage-preservation-acceptance.md) — Accept preserved coverage/isolation and measured performance; then resume 434.
 
-## 4. Native browser acceptance — resume after 337
+## 6. Native browser acceptance — resume after 337
 
 [428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.
 
@@ -103,7 +129,7 @@ Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the curren
 
 Hosted preview is removed by 513. Agents verify locally through optional container Playwright/Chromium; humans review confirmed Live releases. A run shared with 513/470/490/504 is usable only for an identical candidate and exact assertion; none substitutes for 434's separate host evidence. Do not restart admitted operations or repeat settled cleanup because the queue moved.
 
-## 5. Cloud E2E performance — immediately after 434
+## 7. Cloud E2E performance — immediately after 434
 
 Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341–344 in order, then 345. Cloud access does not block the earlier local workstream, and 337 does not satisfy 345.
 
@@ -135,5 +161,6 @@ Keep this index short: one entry per unfinished executable, parent links for sco
 Task 340's preview-only optimization is canceled by 505; no executable preservation work remains there. Guidance receipt-gate proposals 417–421 are removed; their useful workflow requirements now belong to 502. Unrelated completed, cancelled and superseded tasks are unchanged. For the source/snapshot redesign, 491/489 explicitly delete obsolete feature docs and task/history files and repair links; no legacy archive is required. Tasks 424–426 remain superseded by 428/434; generic maintenance 34/104–109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.
 
 [Queue snapshot before this cleanup](queue-record-before-2026-10-14-cleanup.md) preserves the removed summaries, exact evidence and prior-history links. Individual task files remain the detailed records; historical “next” pointers are not executable instructions.
+
 
 

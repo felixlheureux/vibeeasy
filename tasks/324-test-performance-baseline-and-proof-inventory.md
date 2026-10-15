@@ -4,7 +4,7 @@
 **Kind:** investigation
 **Status:** planned
 **Priority:** P0
-**Depends on:** [504](504-workspace-reliability-hosted-acceptance.md), [490](490-source-autosave-hosted-acceptance.md)
+**Depends on:** [525](525-backend-simplification-acceptance.md)
 **Open questions:** none
 
 ## Goal
@@ -31,9 +31,9 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 
 **Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
 **Type:** Bounded measurement/audit task; no optimization implementation.
-**Recorded admission:** First executable after [504](504-workspace-reliability-hosted-acceptance.md); parent 323 owns ordered 324–337.
+**Recorded admission:** First executable after [525](525-backend-simplification-acceptance.md); parent 323 owns ordered 324–337.
 **Priority context:** P0
-**Dependency context:** completed source acceptance 490 and runtime acceptance 504 for queue admission. Baseline the actual post 504 checkout, including new native execution/recovery and autosave proof owners; preserve earlier completed evidence and all still-applicable assertions.
+**Dependency context:** completed backend acceptance 525, preserving source acceptance 490 and runtime acceptance 504. Baseline the actual post 525 checkout, including shared diagnostics/streams, database scopes, archival absence, native execution/recovery and autosave proof owners; preserve earlier completed evidence and all still-applicable assertions.
 **Successor:** [325](325-reuse-immutable-workflow-test-bundles.md); this evidence also gates all later children.
 
 ### Required context and starting map
@@ -152,3 +152,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Attach the inventory/ledger, raw sample references, actual sample count and coverage-instrumentation limitation under the relevant fields.
+

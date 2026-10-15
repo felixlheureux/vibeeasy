@@ -30,7 +30,11 @@ The researched [remaining error-visibility plan](../tasks/449-remaining-error-vi
 
 The [hosted-preview removal plan 505](../tasks/505-hosted-preview-removal-plan.md) groups implementation Tasks 506–512 and development rollout/acceptance [513](../tasks/513-preview-removal-development-acceptance.md). Hosted preview APIs, native ingress, template bridges, configuration and development resources are removed without a compatibility layer. Optional local app/Chromium/auth/source workflows and confirmed Live review remain. Auth/API/dashboard domains and Live TLS retain independent ownership; 513 records exact retirement and retained-service evidence. Its remaining acceptance state and the separate 434 host deferral are explicit in the task record. The task queue owns subsequent execution order.
 
-The researched [workspace reliability plan 493](../tasks/493-agent-workspace-reliability-plan.md) and [source autosave plan 471](../tasks/471-background-source-autosave-plan.md) form one interleaved sequence after 470; [the task queue](../tasks/README.md) owns exact order. Runtime foundation precedes autosave, recovery/guidance/resource retirement follow their prerequisites, and 489 deploys one coherent candidate after the authorized development reset. 490 accepts source durability/releases; 504 accepts continued development after runtime failures, before local performance 324. Remove obsolete coordination and development DB snapshot code/docs/resources without legacy migration; future snapshots require a new design. Current architecture descriptions remain implemented truth until each owning child changes code and docs together. This is not a rollout claim.
+## Planned backend simplification
+
+[Plan 514](../tasks/514-backend-simplification-plan.md) owns the approved target and [the queue](../tasks/README.md) owns execution. 515/516 remove Project archival/reopen completely while preserving existing Projects, data, membership and quotas; formerly archived Projects become ordinary discoverable Projects. Proper deletion is deferred, with a read-only ownership inventory in 524. Source ZIP archives and historical SQL migrations are unrelated to archival removal.
+
+526 establishes native command ownership before runtime implementation. 519–522 replace custom PostgreSQL client machinery with explicit short connection scopes; 493/471 deliver one runtime owner and durable source; 517/518/523 simplify shared diagnostics, bounded I/O and deployment phases. 525 accepts the final backend before performance work. Current implementation descriptions below remain true until the owning task changes code and documentation together. This plan does not resume the 470 cloud stop or suspended 513, deploy changes, or grant additional reset authority.
 
 ## Design-system entry point
 
@@ -191,5 +195,6 @@ Temporal information belongs in the task queue or CI results, not in architectur
 `corepack pnpm check:architecture` additionally enforces high-risk Project/application vocabulary invariants in active code, including the canonical `/workspace/project` source root.
 
 Automation can catch broken references and selected architecture/vocabulary drift. It cannot decide whether every numeric literal is a runtime knob, public bound, security invariant, or harmless local implementation detail; agents must apply `configuration.md` before introducing or duplicating meaningful operational values.
+
 
 

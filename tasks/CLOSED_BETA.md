@@ -1,5 +1,7 @@
 # VibeEasy Closed Beta MVP Contract
 
+**Backend/lifecycle amendment — 2026-10-15:** [514](514-backend-simplification-plan.md) adds the required backend redesign and supersedes Project archive/reopen support. 515/516 remove that feature completely; existing Project data remains, and proper deletion is deferred. Retained discovery, create, rename, source, membership, quota and Live behavior must pass 525. Source ZIP archives are retained; no purge/delete placeholder or alternate soft deletion is part of beta. Existing implementation descriptions are reconciled by the owning tasks, not by this planning amendment.
+
 **Hosted-preview removal amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) supersedes every hosted-preview requirement in this older broad specification. The target after 513 has no iframe, preview URL/token/cookie, startup/navigation API, external dev proxy or preview provider resources. Replace app-render/interaction/local-HMR/auth proof with real in-container Playwright; human smoke uses the retained workspace/source summary and confirmed Live release. Preserve source/DB/recovery, App/Platform auth, deployment/previous-Live continuity and all unrelated evidence under their current owning plans. No user-code rewrite, backward compatibility or replacement staging feature is required. Older preview-specific stages below are historical context, not an executable instruction; 512 reconciles the final specification with implemented code.
 
 This document is the release contract for the first controlled VibeEasy closed beta.
@@ -110,7 +112,6 @@ A beta user must be able to say things equivalent to:
 "open the CRM"
 "continue what I was working on yesterday"
 "create a customer tracker"
-"archive this project"
 ```
 
 without knowing or supplying a VibeEasy workspace ID.
@@ -266,7 +267,6 @@ workspace.edit        → DEVELOPMENT_WRITE
 workspace.checkpoint  → PRODUCTION_WRITE once automatic production release is enabled
 internal safety checkpoint → not a public agent operation; recovery-only
 deployment retry/cancel → PRODUCTION_WRITE
-apps.archive/purge    → LIFECYCLE_DESTRUCTIVE
 ```
 
 MCP annotations/host approval metadata may be derived from these semantics where truthful, but server authorization remains deterministic.
@@ -766,7 +766,7 @@ account/plan/region constraints relevant to the test
 client identity/registration path: CIMD | DCR | pre-registered
 OAuth success/failure
 negotiated MCP profile + tool discovery result
-project list/search/create/reopen
+project list/search/create
 workspace development + focused edit loop
 checkpoint/deploy result
 whether unnecessary internal IDs, fake approval fields, or opaque retry tokens were invented/requested
@@ -819,5 +819,6 @@ Custom/developer connector paths are sufficient for the closed beta when they ex
 The beta is ready when every task in the required sequence above—including Tasks 38/40/39's early foundation and Task 37's final audit—is complete with its real-provider/client/evaluation gates, architecture import/normalized-contract checks are green, the named Claude/ChatGPT web interoperability checks pass using eligible environments, and the final product journey works without Félix having to explain VibeEasy's internal architecture, workspace/provider identities, retry/cancellation plumbing, trust boundaries, or editing protocol to the model or manually repair the ordinary path.
 
 The goal of the first cohort is then to discover where real humans and arbitrary agents still get confused or fail—not to continue expanding the architecture before they use it.
+
 
 

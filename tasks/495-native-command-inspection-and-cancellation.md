@@ -65,6 +65,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Cancel only the exact admitted generation/process identity, settle owned process groups and observe termination. Retrying cancellation against a terminal execution returns its existing result; PID reuse must never signal a successor.
 - On-disk spooling is bounded while the caller is absent. Cursor reads cannot allocate the whole log; retention never prunes active or unresolved execution identity. No indefinitely awaited monitor/wait keeps idle compute alive.
 
+### Required native mechanism from 526
+
+Consume [526](526-native-command-ownership-proof.md)'s observed ownership/settlement decision and regression fixtures. A parent exit or empty process group cannot prove an escaped setsid descendant stopped. Record terminal command status separately from remaining writer activity; exact trusted generation/identity and scoped settlement authorize conflicting admission. Preserve read/inspection and the supported 501 recovery route. Lost request responses or DO restarts never authorize blind launch replay or killing a successor. Revalidate the proof if the pinned provider/image or mechanism changes; do not silently substitute an unproven universal barrier.
+
 ### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
@@ -158,3 +162,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+

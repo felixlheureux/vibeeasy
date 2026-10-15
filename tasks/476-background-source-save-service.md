@@ -92,6 +92,14 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - The transfer is independent of the initiating HTTP request and foreground mutation lease. Background reads do not hydrate cold compute or stop local application processes.
 - Cleanup is attributed and secondary. A cleanup or diagnostic sink failure cannot erase a completed save or replace its initiating failure. Save failure remains inspectable without a working container.
 
+### Short database lifetimes
+
+Use the connected owner delivered by [519–522](522-retire-custom-postgres-client.md). Perform authorization/claim in a short SQL scope, close it before waiting for runtime admission, native execution, capture or R2 I/O, and open a fresh short scope for reconciliation/publication. Carry only server-constructed immutable IDs/capabilities/epochs; recheck membership where required and generation/intent predicates at the durable mutation. Neither a live Database handle nor a carried authorization result is permission to commit stale work. Prove a held native/provider response retains no SQL client/transaction and a changed membership/generation cannot publish.
+
+### Resource pressure and honest save age
+
+Use one bounded capture/upload attempt and coalesce dirty notifications; avoid a backlog proportional to edits or an unbounded scan/retry loop. Define disk/staging/log allocations and CPU/time budgets in the existing policy owners. Under resource or provider failure, retain last completed revision/time, pending coverage and classified cause; report growing save age. The normal maximum postponement is not a guaranteed recovery window during outages or continuous instability. Prove a previous completed edit can save during a later long command, and CPU/output/disk pressure yields either progress or an explicit bounded blocker without permanently locking reads/repair.
+
 ### Implementation choices delegated to the agent
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
@@ -173,3 +181,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+

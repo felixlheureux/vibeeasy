@@ -57,16 +57,22 @@ The [task queue](tasks/README.md) owns execution order and current status.
 Complete [remaining error-visibility fixes 450–469](tasks/449-remaining-error-visibility-plan.md)
 and [fresh integrated acceptance 470](tasks/470-remaining-error-visibility-acceptance.md).
 [448](tasks/448-error-diagnostics-hosted-acceptance.md) retains its completed evidence and explicit host deferral.
-Immediately after 470, implement [reliable agent workspaces](tasks/493-agent-workspace-reliability-plan.md)
+After 470, follow [backend simplification 514](tasks/514-backend-simplification-plan.md):
+remove Project archival/reopen, prove native command ownership and establish explicit database lifetimes,
+then implement [reliable agent workspaces](tasks/493-agent-workspace-reliability-plan.md)
 and [background source autosave](tasks/471-background-source-autosave-plan.md) in the queue's combined order.
+Existing Projects and data remain when archival is removed; proper deletion is deferred.
+The current stop before cloud Task 470 and suspended 513 remain in force.
 This replaces permanent execution fences with one runtime owner, inspectable commands and source-preserving recovery;
 R2 revisions provide durable source and exact-source builds. Remove development DB snapshots and retired coordination
 resources completely, with one authorized clean development reset and no legacy migration.
 [490](tasks/490-source-autosave-hosted-acceptance.md) accepts durability/releases;
 [504](tasks/504-workspace-reliability-hosted-acceptance.md) accepts continued development after failures.
+Shared diagnostic/stream and deployment simplifications follow, with final
+[backend acceptance 525](tasks/525-backend-simplification-acceptance.md).
 This is planned work; the architecture above describes the current implementation.
 Then run [local/deterministic test performance 324–337](tasks/323-test-performance-without-coverage-loss-plan.md)
-against the accepted post 504 baseline. Resume [native browser/image acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
+against the accepted post 525 baseline. Resume [native browser/image acceptance 434](tasks/434-container-browser-hosted-acceptance.md),
 then [cloud test performance 339–345](tasks/338-cloud-e2e-performance-plan.md).
 [502](tasks/502-simple-agent-development-guidance.md) replaces the proposed guidance receipt gate within the redesign.
 Cloud evidence remains separate from local acceptance.
@@ -106,3 +112,4 @@ Dispatch config requires `VIBEEASY_DISPATCH_NAMESPACE` from OpenTofu and `VIBEEA
 
 
 [Local development](docs/local-development.md) has the `pnpm dev`, local PostgreSQL, and log-viewing setup details. The current unfinished work is tracked only in the [`tasks/` queue](tasks/README.md); architecture docs intentionally do not duplicate phase/progress status.
+

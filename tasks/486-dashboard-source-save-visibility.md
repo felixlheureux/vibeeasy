@@ -90,6 +90,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Passive Projects/Working/Code rendering and refetch never call ensure/start/checkpoint/deploy. Extend 506's workspace summary and confirmed Live review; no preview button, iframe or session is reintroduced.
 - Errors have inline useful cause/action/correlation and are not toast-only. Account/Project switch cancels and rejects stale results; inaccessible states do not retain private revision or error content from a previous account.
 
+### Separate durability, verification and publication
+
+**Saved** means the exact captured bytes were published durably; it does not certify application-level consistency or passing checks. **Verified** describes actual checks against an identified revision and their result, never a blanket property inferred from saving. **Release queued** means an admitted deployment intent, and **Live** means the confirmed active release. Background save/retirement creates no deployment intent. A user-requested checkpoint follows the existing explicit release policy, pins exact source and may queue deployment; it does not claim Live until confirmation. Keep verification presentation conditional on real evidence rather than adding a new status subsystem. Test saved-but-invalid code, a pending build and a failed release with previous Live intact.
+
 ### Implementation choices delegated to the agent
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
@@ -171,3 +175,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+

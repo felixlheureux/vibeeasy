@@ -110,7 +110,7 @@ Refresh the inventory in both directions: every externally registered action/rou
 
 Run 470's expanded boundary cases with synthetic owned fixtures and exact cleanup. Demonstrate that an operator can start from the user-visible occurrence/reference and find the original cause, phase and originating code in the correct protected destination. Do not require Sentry in services intentionally using only protected Worker logs; explicitly prove their configured searchable destination. Document provider-terminated CPU/OOM/boot failures that cannot execute application capture using provider outcome evidence, without weakening existing URL/credential protections or fabricating an application stack.
 
-**Stop:** all 450–469 handoffs accounted for, every inventory row closed with evidence, and 470 accepted with any explicit human deferral still labeled. Only then proceed to 324–337 → resume 434 → 339–345 → 418–421. Further independent gaps require a scoped owner, not an unbounded rewrite inside acceptance.
+**Stop:** all 450–469 handoffs accounted for, every inventory row closed with evidence, and 470 accepted with any explicit human deferral still labeled. Only then proceed to 515 under [514](514-backend-simplification-plan.md) and the coordinated 493/471 sequence in [the queue](README.md); final backend acceptance 525 precedes 324–337, 434 and 339–345. Removed guidance receipt-gate tasks 418–421 are not resumed. Further independent gaps require a scoped owner, not an unbounded rewrite inside acceptance.
 
 ### Additional inspection during 452
 
@@ -160,3 +160,4 @@ loopback HTTP probe, then the entire existing UI suite. Before470 uses
 `tests/cloud/checkpoint-download-browser.ts`, reconcile its pre-launched launcher
 with this verified supported mode; do not repeat cloud acceptance to diagnose a
 known local fixture network failure. No cloud helper was invoked or modified by466.
+

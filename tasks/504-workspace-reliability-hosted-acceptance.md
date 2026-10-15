@@ -28,7 +28,7 @@ Follow the exact queue position and named prerequisites. This formatting update 
 
 ### Stop condition / non-goals
 
-Stop when evidence, clean resources and all applicable gates certify this candidate. Resume 324; do not silently complete 434 or model-host proof that was not run.
+Stop when evidence, clean resources and all applicable gates certify this candidate. Next is 517, followed by 518/523/524/525 before 324; do not silently complete 434 or model-host proof that was not run.
 All VibeEasy development reset permission is scoped to 492/489's exact inventory; authoring or locally validating this task does not itself reset resources.
 
 ## Starting map and required context
@@ -37,7 +37,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 
 ### Admission and predecessor evidence
 
-**Recorded admission:** Queued, 2026-10-14. **Priority context:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisite:** 490,501–503; execute after 490, before 324.
+**Recorded admission:** Queued, 2026-10-14. **Priority context:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisite:** 490,501–503; execute after 490, then 517/518/523/524/525 before 324.
 
 ### Required context
 
@@ -102,12 +102,18 @@ Every row requires an exact test/observation, candidate, original failure, resul
 | 504-L | Download saved source and deploy its exact checkpoint pin while optional dev/browser checks fail. Retain production health/activation checks and original failure evidence. | Real R2/deployment path; share matching 490 release evidence |
 | 504-M | Resume a conversation using current tool discovery/guidance; inspect an in-progress execution and save state without a guide receipt or mandatory preview. | Protocol content-only/structured proof plus actual supported-host smoke where available; record host deferrals explicitly |
 | 504-N | Inspect running/retired resources, logs and deadlines: bounded retained executions/output, no dormant old coordinator/maintenance/snapshot resource, no autosave cold wake or forever-idle extension. | Actual 492/489 inventory plus alarm/native evidence |
+| 504-O | Bound CPU/output/disk pressure while editing/capturing. Observe save progress or classified bounded failure, retain last save/time and repair through normal tools; no permanent lock or unbounded staging/log growth. | Disposable real native fixtures plus one bounded hosted save-pressure journey; exact owned cleanup |
+| 504-P | Parent exits while a child or setsid descendant writes; exercise cancellation and owner restart using 526's actual mechanism. No false filesystem-wide settlement, duplicate launch or successor signal; demonstrate supported continuation. | Pinned native hard-case proof from 526 repeated against integrated runner; exact provider-dependent observations |
 
 Run destructive/provider-loss cases only on the exact owned development fixture. An unreachable provider can temporarily prevent progress; acceptance must show recovery after the injected cause is removed, not claim availability during every outage.
 
+### Required connected continuation and pressure matrix
+
+For ordinary nonzero exit, settled timeout/cancellation, lost response, optional-role failure, DO restart with surviving compute, confirmed physical loss, and bounded CPU/output/disk exhaustion, record the exact next action and complete **inspect → read → repair → exec → save** where source remains accessible. Known physical loss recovers the last verified saved bytes and reports the unsaved window. Uncertain live writers use 526's supported reconciliation/replacement path; a PID absence, expiry or manual DO-ledger edit is not settlement. Verify no duplicate native/provider effect, no automatic production release and bounded retained output/staging. Include a command that modifies package.json and lockfile across capture: exact saved bytes are not a claim that checks passed. No acceptance row closes solely because an expected error string appeared.
+
 ## Behavior and acceptance
 
-- [ ] AC1: Every row 504-A–N has named candidate-matched evidence at its specified boundary; no required runtime/provider proof remains merely assigned to this same task.
+- [ ] AC1: Every row 504-A–P has named candidate-matched evidence at its specified boundary; no required runtime/provider proof remains merely assigned to this same task.
 - [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
 - [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
 - [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
@@ -186,3 +192,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+

@@ -14,6 +14,10 @@ If instructions disagree, use this precedence unless a human explicitly says oth
 
 Do not create a second architectural pattern because it feels shorter locally. If a requested change conflicts with a hard invariant below, surface the conflict instead of silently bypassing it.
 
+## Approved redesign scope
+
+[514](tasks/514-backend-simplification-plan.md) is the approved future backend design; [tasks/README.md](tasks/README.md) controls admission and existing human holds. Apply its scoped supersessions when implementing the owning task: completely remove Project archival/reopen (515/516), prove native ownership before replacing admission (526/494–496), retire the custom PostgreSQL client (519–522), and use the coordinated source/runtime/shared-mechanics plan. Existing archived Projects retain data and become ordinary Projects; proper deletion is a separate future feature. Do not add compatibility modes or a replacement archive state. Source ZIP archives and applied migration history remain distinct. Each implementation updates the exact hard rule/current doc it supersedes; the planning commit does not certify a rollout or suspend unrelated invariants.
+
 ---
 
 # 1. Canonical vocabulary — mandatory
@@ -825,4 +829,5 @@ classify the cause
 A timeout may increase only when the path is otherwise proven correct and measured/documented legitimate latency shows the existing bound is wrong. Change the narrowest owning clock, record old/new values and evidence, and keep inner stuck/failure bounds effective. If the cause is still unknown, do not increase the timeout. Do not add blanket retries, sleeps, serialization, or worker caps merely to turn an unexplained timeout green. See [`docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy`](docs/testing.md#11-async-behavior-timeout-failures-and-flake-policy).
 
 Never leave an active task/doc teaching an architecture that the code has already replaced.
+
 

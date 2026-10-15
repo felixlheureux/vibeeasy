@@ -72,6 +72,14 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Switch all existing workspace admission consumers together through their shared owner, including checkpoint, maintenance and retirement. Domain-specific source/DB publication receipts remain in their business owners until 471 replaces them; do not drop their commit reconciliation.
 - Delete retired coordinator implementation/exports/tests, active binding/config and generated types when callers switch; never leave a binding pointing to a deleted export. 503 prepares remaining provider namespace/state retirement and 492 executes it. No forwarding ProjectCoordinator class, dual-authority rollout or compatibility lease facade. Update the old AGENTS.md native-fence rule in this same implementation.
 
+### Required native mechanism from 526
+
+Consume [526](526-native-command-ownership-proof.md)'s observed ownership/settlement decision and regression fixtures. A parent exit or empty process group cannot prove an escaped setsid descendant stopped. Record terminal command status separately from remaining writer activity; exact trusted generation/identity and scoped settlement authorize conflicting admission. Preserve read/inspection and the supported 501 recovery route. Lost request responses or DO restarts never authorize blind launch replay or killing a successor. Revalidate the proof if the pinned provider/image or mechanism changes; do not silently substitute an unproven universal barrier.
+
+### Short database lifetimes
+
+Use the connected owner delivered by [519–522](522-retire-custom-postgres-client.md). Perform authorization/claim in a short SQL scope, close it before waiting for runtime admission, native execution, capture or R2 I/O, and open a fresh short scope for reconciliation/publication. Carry only server-constructed immutable IDs/capabilities/epochs; recheck membership where required and generation/intent predicates at the durable mutation. Neither a live Database handle nor a carried authorization result is permission to commit stale work. Prove a held native/provider response retains no SQL client/transaction and a changed membership/generation cannot publish.
+
 ### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
@@ -170,3 +178,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+

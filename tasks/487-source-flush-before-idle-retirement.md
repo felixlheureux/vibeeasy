@@ -1,4 +1,4 @@
-# Task 487 — Protect pending source at retirement and archive boundaries
+# Task 487 — Protect pending source at idle retirement and compute replacement
 
 **Task contract:** 2
 **Kind:** implementation
@@ -25,7 +25,6 @@ Follow the exact queue position and named prerequisites. This formatting update 
 
 - apps/platform/src/ide/idle-retirement.ts and automatic-checkpoint.ts retirement
 - apps/platform/src/sandbox/project-sandbox.ts and its scheduler; retired project-maintenance.ts/maintenance.ts
-- apps/platform/src/projects/service.ts or narrow archive composition
 - apps/platform/src/sandbox/project-sandbox.ts lifecycle boundary
 
 #### May change if required
@@ -70,7 +69,6 @@ Read parent [471](471-background-source-autosave-plan.md)’s locked decisions/r
 - apps/platform/src/sandbox/project-maintenance.ts — last old retirement caller to remove
 - apps/platform/src/sandbox/maintenance.ts — private maintenance entrypoint
 - apps/platform/src/ide/idle-retirement.ts and automatic-checkpoint.ts — lease and heavy save-before-retire
-- apps/platform/src/projects/service.ts — archive/reopen durable admission
 - apps/platform/src/sandbox/project-sandbox.ts — retire/destroy/generation lifecycle
 
 **Known-good pattern:** Reuse the existing Project mutation/activity epoch and Task 454 anti-storm classifier. Use 483 flush semantics without creating a release/deployment intent.
@@ -85,7 +83,7 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 - **External guarantees:** Re-read Cloudflare one-alarm/at-least-once behavior and container termination guarantees in current installed SDK. Shutdown callbacks cannot be the sole save mechanism.
 - **Configuration:** Reuse 477 source scheduling and 454 retry/terminal policy. Idle timeout remains human/runtime activity policy; no new unbounded keepalive or retry-count literal.
-- **Applicable rules → owner → observable proof:** Project archive is business state; runtime effects stay behind narrow capabilities. Preserve diagnostics and scoped ownership through cancellation, cleanup and lost responses.
+- **Applicable rules → owner → observable proof:** Project archival is removed by 515/516; runtime effects stay behind narrow capabilities. Preserve diagnostics and scoped ownership through cancellation, cleanup and lost responses.
 
 ### Locked decisions / invariants
 
@@ -94,7 +92,7 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Idle retirement flushes source-only work, then rechecks activity/writer generation before destroying compute. New work racing the flush prevents retirement; no dev DB export or automatic release is performed.
 - A pending/unknown save prevents voluntary destructive retirement; retain the last good save and original failure. Terminal blocked state stops hot retries and remains visible; transient retries use bounded backoff. Provider-caused termination remains possible and is reported honestly.
 - Autosave itself does not reset the human-idle clock or keep a cold container alive. Retired/cold Projects have no periodic source scan loop; save/retry/retirement share earliest-due alarm ownership.
-- Archive cannot first revoke the active-writer publication predicate then strand pending source. Quiesce new source admission with existing Project coordination, settle/flush admitted work, then atomically commit archive; on unknown outcomes inspect the same intent. Reopen does not wake compute or silently clear save failure evidence.
+- There is no Project archive/reopen boundary after 515/516. Cover idle retirement and existing explicit compute replacement only; no replacement stop/delete feature or hidden soft deletion.
 - Audit explicit stop/destroy/reset routes and cancellation/process cleanup. Only deliberate deletion/reset with scoped authorization may discard pending source; generic error recovery or lease expiry may not.
 
 ### Implementation choices delegated to the agent
@@ -103,8 +101,8 @@ Choose small helper names/file splits and repository-consistent test placement. 
 
 ## Behavior and acceptance
 
-- [ ] AC1: Voluntary retirement/archive flushes pending source, rechecks activity and generation, and refuses destructive retirement on unresolved saving; autosave never creates a release or keeps cold compute awake. Every locked decision and named milestone remains required.
-- [ ] AC2: Milestone 2's concrete deliverable (close archive and lifecycle races) is implemented through the canonical owners and proven.
+- [ ] AC1: Voluntary retirement/replacement flushes pending source, rechecks activity and generation, and refuses destructive retirement on unresolved saving; autosave never creates a release or keeps cold compute awake. Every locked decision and named milestone remains required.
+- [ ] AC2: Milestone 2's concrete deliverable (close activity and lifecycle races) is implemented through the canonical owners and proven.
 - [ ] AC3: Milestone 3's concrete deliverable (prove no loss and no retry storm at lifecycle boundaries) is implemented through the canonical owners and proven.
 - [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
 - [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
@@ -118,7 +116,7 @@ Map each AC to the required scenario/ledger and exact test or observation below.
 | --- | --- |
 | Upload fails at idle deadline | Do not voluntarily destroy unsaved work; persist blocker/backoff and useful diagnostics. |
 | New edit arrives after flush before destroy | Activity/generation guard rejects retirement and leaves the new work pending. |
-| Archive response/commit unknown | Inspect durable archive/flush intent before another effect; preserve existing admission ownership. |
+| Destroy response unknown or owner restarted | Inspect exact generation/retirement intent; never assume destruction or reset surviving source. |
 | Provider kills compute despite pending flush | Recover latest saved revision with explicit possible unsaved loss; do not claim graceful retirement. |
 
 Preserve original cause, phase and request/operation correlation; cleanup or telemetry failure must not replace the primary failure. Latest completed source stays usable unless its own integrity verification fails. An observation error is not absence, rollback or proof of non-execution.
@@ -131,13 +129,13 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 
 **Deliverable and implementation:** Remove automatic-checkpoint/deployment coupling at idle. Capture target and release broad admission for network work, then re-admit and verify unchanged activity/generation before retirement. Keep save work from marking human activity.
 
-### Milestone 2 — Close archive and lifecycle races
+### Milestone 2 — Close activity and lifecycle races
 
-**Deliverable and implementation:** Read current archive/reopen and every retire/destroy caller. Ensure archive settles existing saves before becoming inactive, retaining intent/ownership during unknown response. Do not add a user-visible stop/delete feature that does not already exist.
+**Deliverable and implementation:** Read every retire/destroy/replacement caller. Preserve admitted source and exact generation/activity ownership through unknown responses and owner restart. Reuse 501 recovery rather than adding a second lifecycle owner; do not add a user-visible stop/delete feature.
 
 ### Milestone 3 — Prove no loss and no retry storm at lifecycle boundaries
 
-**Deliverable and implementation:** Hold upload while new edit arrives, archive while a save is pending, fault save transiently/terminally and replay retirement delivery. Assert no unwanted destroy, stale writer promotion, cold wake or automatic deployment.
+**Deliverable and implementation:** Hold upload while new edit arrives, request compute replacement while a save is pending, fault save transiently/terminally and replay retirement delivery. Assert no unwanted destroy, stale writer promotion, cold wake or automatic deployment.
 
 ## Removal and documentation
 
@@ -180,3 +178,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+

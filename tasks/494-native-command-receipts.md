@@ -4,7 +4,7 @@
 **Kind:** implementation
 **Status:** planned
 **Priority:** P0
-**Depends on:** [470](470-remaining-error-visibility-acceptance.md)
+**Depends on:** [522](522-retire-custom-postgres-client.md), [526](526-native-command-ownership-proof.md)
 **Open questions:** none
 
 ## Goal
@@ -37,7 +37,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 
 ### Admission and predecessor evidence
 
-**Recorded admission:** Queued, 2026-10-14. **Priority context:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisite:** 470. **Final runtime acceptance:** [504](504-workspace-reliability-hosted-acceptance.md).
+**Recorded admission:** Queued, 2026-10-14. **Priority context:** P0. **Parent:** [493](493-agent-workspace-reliability-plan.md). **Prerequisites:** 522 and the accepted native mechanism from 526. **Final runtime acceptance:** [504](504-workspace-reliability-hosted-acceptance.md).
 
 ### Required context
 
@@ -64,6 +64,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Represent command exit/timeout/cancellation independently of observed local activity. Do not promote a timeout to success; do not claim that a known exit establishes completion of arbitrary network side effects.
 - Write terminal receipts atomically, with exit/signal/reason and timestamps. Preserve terminal evidence if the response is lost. Missing, malformed or truncated evidence remains explicit unknown; never fabricate success from a missing PID.
 - Keep existing synchronous consumers working through the same runner until 495/499 consume its new capabilities. Do not add a second command executor or change release behavior.
+
+### Required native mechanism from 526
+
+Consume [526](526-native-command-ownership-proof.md)'s observed ownership/settlement decision and regression fixtures. A parent exit or empty process group cannot prove an escaped setsid descendant stopped. Record terminal command status separately from remaining writer activity; exact trusted generation/identity and scoped settlement authorize conflicting admission. Preserve read/inspection and the supported 501 recovery route. Lost request responses or DO restarts never authorize blind launch replay or killing a successor. Revalidate the proof if the pinned provider/image or mechanism changes; do not silently substitute an unproven universal barrier.
 
 ### Implementation choices delegated to the agent
 
@@ -159,3 +163,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+

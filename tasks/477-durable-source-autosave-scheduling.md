@@ -93,6 +93,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - At-least-once alarm delivery reuses the same attempt; claimed/unknown work is reconciled before retry. Recoverable failures get bounded backoff; unsupported path/quota/terminal blockers stop automatic hot-loop retries until relevant change or explicit recovery.
 - Separate user activity/idle timers from internal save activity. Autosave cannot keep the workspace alive forever or postpone retirement by touching last-user-activity.
 
+### Resource pressure and honest save age
+
+Use one bounded capture/upload attempt and coalesce dirty notifications; avoid a backlog proportional to edits or an unbounded scan/retry loop. Define disk/staging/log allocations and CPU/time budgets in the existing policy owners. Under resource or provider failure, retain last completed revision/time, pending coverage and classified cause; report growing save age. The normal maximum postponement is not a guaranteed recovery window during outages or continuous instability. Prove a previous completed edit can save during a later long command, and CPU/output/disk pressure yields either progress or an explicit bounded blocker without permanently locking reads/repair.
+
 ### Implementation choices delegated to the agent
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
@@ -175,3 +179,4 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 471’s case ledger with candidate-matched AC evidence, exact external limitations and cleanup; do not claim pending children as implemented.
+

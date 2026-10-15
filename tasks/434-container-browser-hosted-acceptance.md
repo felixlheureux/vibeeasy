@@ -23,7 +23,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 
 ### Admission and predecessor evidence
 
-**Recorded admission:** Development native replacement deployed; retained hosted/host acceptance queued after 504 and 324–337. **Priority context:** P0. **Parent:** [428](428-container-browser-verification-plan.md). **Next:** 339 then 341–345 under 338.
+**Recorded admission:** Development native replacement deployed; retained hosted/host acceptance queued after 525 and 324–337. **Priority context:** P0. **Parent:** [428](428-container-browser-verification-plan.md). **Next:** 339 then 341–345 under 338.
 **Scope amendment — 2026-10-14:** [505](505-hosted-preview-removal-plan.md) removes hosted human preview through 506–513 after in-flight 452. Its iframe/start/HMR/no-wake-preview obligations are superseded, not passed. Historical execution, failed evidence, cleanup receipts and the named-host human deferral below are preserved verbatim; older next-task pointers do not override [README.md](README.md).
 
 ### Required context and current starting map
@@ -75,7 +75,7 @@ Verification: focused actual native/protocol/auth tests → affected checks/docs
 
 ### Milestone 1 — Reconcile final candidate and retained cases
 
-Refresh current source after 504/337, actual deployed versions and 513/490/504 ledger. Map historical assertions to retained native owners or explicitly removed preview behavior. Inspect old Browser Run/private-DO cleanup receipts; do not repeat settled operations or erase unresolved ones. Run focused corrections and the required fresh final deterministic gate. Any required matching rollout uses the existing owner and exact development scope.
+Refresh current source after 525/337, actual deployed versions and 513/490/504/525 ledger. Map historical assertions to retained native owners or explicitly removed preview behavior. Inspect old Browser Run/private-DO cleanup receipts; do not repeat settled operations or erase unresolved ones. Run focused corrections and the required fresh final deterministic gate. Any required matching rollout uses the existing owner and exact development scope.
 
 ### Milestone 2 — Execute native/host proof and finish cleanup
 
@@ -549,3 +549,4 @@ owners. No unresolved owned cleanup; runtime failure causality remains unresolve
 Human handoff: next task will start in a new conversation.442 remains queued;
 only its required context was inspected here, with no442 implementation changes.
 434 changes remain uncommitted for review/resumption.
+
