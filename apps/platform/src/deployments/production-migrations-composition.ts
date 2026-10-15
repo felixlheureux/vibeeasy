@@ -1,5 +1,6 @@
 import type { Database } from "@vibeeasy/db";
 import { type Env, getRuntimeConfig } from "../env.js";
+import { receiveNativeFailure } from "../sandbox/native-error.js";
 import { migrationFailure } from "./migration-errors.js";
 import { ProductionMigrationService } from "./production-migrations.js";
 
@@ -22,15 +23,22 @@ export function createProductionMigrationService(
     {
       // An uncertain apply can fence its runner until eviction. Source observation
       // uses the independent observer, whose read destroys compute before ledger.
-      read: (record, sha, deadlineMs) => observer.read(record, sha, deadlineMs),
+      read: async (record, sha, deadlineMs) => {
+        try {
+          return await observer.read(record, sha, deadlineMs);
+        } catch (error) {
+          receiveNativeFailure(error);
+        }
+      },
     },
     {
       accountId: env.CLOUDFLARE_ACCOUNT_ID,
       admission: (id, digest, deadlineMs) =>
-        runner.admission(id, digest, deadlineMs),
-      inspect: (id, deadlineMs) => observer.inspect(id, deadlineMs),
+        runner.admission(id, digest, deadlineMs).catch(receiveNativeFailure),
+      inspect: (id, deadlineMs) =>
+        observer.inspect(id, deadlineMs).catch(receiveNativeFailure),
       apply: (id, bundle, deadlineMs) =>
-        runner.apply(id, bundle.files, deadlineMs),
+        runner.apply(id, bundle.files, deadlineMs).catch(receiveNativeFailure),
     },
     getRuntimeConfig(env).deployments.deploymentTimeoutMs,
   );

@@ -17,6 +17,51 @@ import { join } from "node:path";
 import { constants, DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
+// Private protocol: no SQL, result rows, provider bodies or arbitrary stderr text.
+function evidence(error, phase, reason, result) {
+  const code = error?.code;
+  const errno = error?.errcode;
+  const providerBody = /Body: (\{[\s\S]*\})/.exec(result?.stderr ?? "")?.[1];
+  let providerCode = null;
+  try {
+    const body = JSON.parse(providerBody ?? "null");
+    const value = body?.errors?.[0]?.code;
+    if (Number.isSafeInteger(value) && value >= 0) providerCode = value;
+  } catch {
+    /* Unstructured provider text is intentionally omitted. */
+  }
+  const status = /Status code: ([1-5]\d{2})\b/.exec(result?.stderr ?? "");
+  return {
+    phase,
+    reason,
+    code:
+      typeof code === "string" &&
+      /^(?:E[A-Z0-9_]{1,40}|ERR_[A-Z0-9_]{1,40})$/.test(code)
+        ? code
+        : null,
+    sqlite_code: Number.isSafeInteger(errno) ? errno : null,
+    provider_code: providerCode,
+    status: status ? Number(status[1]) : null,
+    exit_code: Number.isInteger(result?.status) ? result.status : null,
+    signal: /^SIG[A-Z0-9]{1,12}$/.test(result?.signal ?? "")
+      ? result.signal
+      : null,
+  };
+}
+function diagnosticError(error, phase, reason, result) {
+  const wrapped = new Error("migration_runner_rejected", { cause: error });
+  wrapped.frames = error?.frames ?? [evidence(error, phase, reason, result)];
+  return wrapped;
+}
+export function diagnosticFrame(error) {
+  return JSON.stringify({
+    version: 1,
+    failures: (error?.frames ?? [evidence(error, "input", "rejected")]).slice(
+      0,
+      4,
+    ),
+  });
+}
 const failure = () => {
   throw new Error("migration_runner_rejected");
 };
@@ -25,6 +70,7 @@ const safeName = (name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name);
 /** SQLite parses and authorizes SQL; no regex SQL parser or customer scripts. */
 export function validateCompatibility(files) {
   const db = new DatabaseSync(":memory:", { allowExtension: false });
+  let primary;
   try {
     for (const file of files) {
       const created = new Set();
@@ -59,11 +105,23 @@ export function validateCompatibility(files) {
       });
       db.exec(file.sql);
     }
-  } catch {
-    failure();
-  } finally {
-    db.close();
+  } catch (error) {
+    primary = diagnosticError(error, "compatibility", "sqlite");
   }
+  try {
+    db.close();
+  } catch (error) {
+    const cleanup = diagnosticError(error, "cleanup", "io");
+    if (!primary) throw cleanup;
+    const combined = new AggregateError(
+      [primary, cleanup],
+      "migration_runner_rejected",
+      { cause: primary },
+    );
+    combined.frames = [...primary.frames, ...cleanup.frames];
+    primary = combined;
+  }
+  if (primary) throw primary;
 }
 
 /** Only restored immutable source; plumbing never runs filters, hooks or package scripts. */
@@ -89,7 +147,13 @@ export function readBundle(root, sha, limits, deadlineMs) {
         timeout: Math.max(1, deadlineMs - Date.now()),
       },
     );
-    if (result.status !== 0) failure();
+    if (result.error || result.status !== 0)
+      throw diagnosticError(
+        result.error,
+        "source",
+        result.error ? "spawn" : "exit",
+        result,
+      );
     return result.stdout;
   };
   if (git("rev-parse", "HEAD").toString().trim() !== sha) failure();
@@ -165,6 +229,8 @@ export function runOfficialCf(cli, credentials, databaseId, args, deadlineMs) {
   )
     failure();
   const directory = mkdtempSync(join(tmpdir(), "vibeeasy-migration-"));
+  let primary;
+  let value;
   try {
     writeFileSync(
       join(directory, "cloudflare.config.ts"),
@@ -184,13 +250,36 @@ export function runOfficialCf(cli, credentials, databaseId, args, deadlineMs) {
       timeout: Math.max(1, deadlineMs - Date.now()),
       encoding: "utf8",
     });
-    if (result.status !== 0) failure();
-    return JSON.parse(result.stdout);
-  } catch {
-    failure();
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+    if (result.error || result.status !== 0)
+      throw diagnosticError(
+        result.error,
+        "cli",
+        result.error ? "spawn" : "exit",
+        result,
+      );
+    try {
+      value = JSON.parse(result.stdout);
+    } catch (error) {
+      throw diagnosticError(error, "cli", "parse", result);
+    }
+  } catch (error) {
+    primary = diagnosticError(error, "cli", "io");
   }
+  try {
+    rmSync(directory, { recursive: true, force: true });
+  } catch (error) {
+    const cleanup = diagnosticError(error, "cleanup", "io");
+    if (!primary) throw cleanup;
+    const combined = new AggregateError(
+      [primary, cleanup],
+      "migration_runner_rejected",
+      { cause: primary },
+    );
+    combined.frames = [...primary.frames, ...cleanup.frames];
+    primary = combined;
+  }
+  if (primary) throw primary;
+  return value;
 }
 export function applyMigrations(
   cli,
@@ -263,8 +352,15 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
+  let phase = "input";
   try {
     const input = JSON.parse(readFileSync(0, "utf8"));
+    phase =
+      input.action === "read"
+        ? "source"
+        : input.action === "apply" || input.action === "ledger"
+          ? "cli"
+          : "input";
     let result;
     if (input.action === "read")
       result = readBundle(
@@ -299,8 +395,10 @@ if (
       } else failure();
     }
     process.stdout.write(JSON.stringify(result));
-  } catch {
-    process.stderr.write("migration_runner_rejected");
+  } catch (error) {
+    process.stderr.write(
+      diagnosticFrame(diagnosticError(error, phase, "rejected")),
+    );
     process.exitCode = 1;
   }
 }

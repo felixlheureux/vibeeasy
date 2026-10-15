@@ -7,7 +7,7 @@ import {
   productionDatabasePhase,
   productionMigrationPhase,
 } from "../../src/deployments/production-phases.js";
-import { publicError } from "../../src/errors.js";
+import { projectPrivateError, publicError } from "../../src/errors.js";
 
 import { fixture as createFixture } from "./support/production-migration-fixture.js";
 
@@ -234,6 +234,38 @@ it("reconciles completed apply after unavailable inspection, without replay", as
   expect((await f.run())?.status).toBe("blocked");
   await f.service().migrate(f.deploymentId);
   expect((await f.run())?.status).toBe("ready");
+  expect(f.apply).toHaveBeenCalledTimes(1);
+});
+it("retains distinct lost apply and rejected observer causes with the durable fence", async () => {
+  const f = await fixture();
+  f.apply.mockRejectedValueOnce(new Error("owned apply reply lost"));
+  f.inspect
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([])
+    .mockRejectedValueOnce(new Error("owned observer unavailable"));
+  const error = await f
+    .service()
+    .migrate(f.deploymentId)
+    .catch((error) => error);
+  expect(error.code).toBe("deployment.failed");
+  const evidence = projectPrivateError(error).evidence;
+  expect(evidence.nodes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        message: "owned apply reply lost",
+        fields: expect.objectContaining({ phase: "migration.apply" }),
+      }),
+      expect.objectContaining({
+        message: "owned observer unavailable",
+        fields: expect.objectContaining({ phase: "migration.observation" }),
+      }),
+    ]),
+  );
+  expect(await f.run()).toMatchObject({ status: "blocked", readyAt: null });
+  expect(await f.service().reconcile(f.deploymentId)).toBe("unknown");
+  await expect(f.service().migrate(f.deploymentId)).rejects.toMatchObject({
+    code: "deployment.failed",
+  });
   expect(f.apply).toHaveBeenCalledTimes(1);
 });
 it("permits only the runner admission winner to apply under concurrent duplicate delivery", async () => {

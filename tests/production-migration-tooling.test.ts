@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -8,14 +8,183 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, expect, it, vi } from "vitest";
 import {
+  diagnosticFrame,
   readBundle,
+  runOfficialCf,
   validateCompatibility,
 } from "../apps/platform/migration-tooling/runner.mjs";
 import { MIGRATION_LIMITS } from "../apps/platform/src/deployments/migration-bundle.js";
+import { projectPrivateError } from "../apps/platform/src/errors.js";
+import {
+  MIGRATION_DIAGNOSTIC_BYTES,
+  migrationDiagnostic,
+} from "../apps/platform/src/sandbox/migration-diagnostic.js";
 
 const directories: string[] = [];
+it("preserves SQLite rejection and helper cleanup as separate framed failures", () => {
+  const close = DatabaseSync.prototype.close;
+  const cleanup = vi
+    .spyOn(DatabaseSync.prototype, "close")
+    .mockImplementation(function (this: DatabaseSync) {
+      close.call(this);
+      throw Object.assign(new Error("owned helper cleanup rejection"), {
+        code: "EIO",
+      });
+    });
+  try {
+    let failure: unknown;
+    try {
+      validateCompatibility([{ name: "0001_bad.sql", sql: "SELECT 1;" }]);
+    } catch (error) {
+      failure = error;
+    }
+    const evidence = projectPrivateError(
+      migrationDiagnostic(new TextEncoder().encode(diagnosticFrame(failure))),
+    ).evidence;
+    expect(evidence.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fields: expect.objectContaining({
+            phase: "migration.compatibility",
+            code: "ERR_SQLITE_ERROR",
+            errno: 23,
+          }),
+        }),
+        expect.objectContaining({
+          fields: expect.objectContaining({
+            phase: "migration.cleanup",
+            code: "EIO",
+          }),
+        }),
+      ]),
+    );
+  } finally {
+    cleanup.mockRestore();
+  }
+});
+const credentials = {
+  accountId: "1".repeat(32),
+  apiToken: "synthetic-token-canary",
+};
+const providerId = "11111111-1111-4111-8111-111111111111";
+function cliFixture(script: string) {
+  const root = mkdtempSync(join(tmpdir(), "vibeeasy-migration-cli-"));
+  directories.push(root);
+  const cli = join(root, "cli.cjs");
+  writeFileSync(cli, script);
+  return cli;
+}
+function cliEvidence(script: string) {
+  try {
+    runOfficialCf(
+      cliFixture(script),
+      credentials,
+      providerId,
+      () => [],
+      Date.now() + 5000,
+    );
+    throw new Error("Expected CLI failure");
+  } catch (error) {
+    return projectPrivateError(
+      migrationDiagnostic(new TextEncoder().encode(diagnosticFrame(error))),
+    ).evidence;
+  }
+}
+it("retains actual spawn deadline category before the fixture can execute SQL", () => {
+  try {
+    runOfficialCf(
+      cliFixture("while (true) {}"),
+      credentials,
+      providerId,
+      () => [],
+      Date.now(),
+    );
+    throw new Error("Expected spawn deadline");
+  } catch (error) {
+    const evidence = projectPrivateError(
+      migrationDiagnostic(new TextEncoder().encode(diagnosticFrame(error))),
+    ).evidence;
+    expect(evidence.nodes[0]).toMatchObject({
+      message: "Migration child process could not complete (SIGTERM)",
+      fields: { phase: "migration.cli", code: "ETIMEDOUT" },
+    });
+  }
+});
+it("retains actual CLI exit/provider code without provider bodies, SQL, data or credentials", () => {
+  const evidence = cliEvidence(
+    `process.stderr.write('Status code: 403\\nBody: '+JSON.stringify({errors:[{code:7500,message:'synthetic-token-canary CREATE TABLE SQL_CANARY(id); RESULT_CANARY'}]})); process.exitCode=7;`,
+  );
+  expect(evidence.nodes[0]).toMatchObject({
+    message: "Official migration CLI exited unsuccessfully",
+    fields: { phase: "migration.cli", code: 7500, status: 403, exit_code: 7 },
+  });
+  expect(JSON.stringify(evidence)).not.toMatch(
+    /synthetic-token-canary|SQL_CANARY|RESULT_CANARY|CREATE TABLE/,
+  );
+});
+it("retains CLI JSON parse phase and actual zero exit without echoing malformed data", () => {
+  const evidence = cliEvidence(
+    "process.stdout.write('SQL_CANARY invalid JSON');",
+  );
+  expect(evidence.nodes[0]).toMatchObject({
+    message: "Official migration CLI returned malformed JSON",
+    fields: { phase: "migration.cli", exit_code: 0 },
+  });
+  expect(JSON.stringify(evidence)).not.toContain("SQL_CANARY");
+});
+it("retains bounded child-process output-limit failure instead of a generic rejection", () => {
+  const evidence = cliEvidence("process.stdout.write('x'.repeat(256*1024));");
+  expect(evidence.nodes[0]?.fields).toMatchObject({
+    phase: "migration.cli",
+    code: "ENOBUFS",
+  });
+});
+it("emits compatibility evidence from the actual runner child before official apply", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--disable-warning=ExperimentalWarning",
+      "apps/platform/migration-tooling/runner.mjs",
+    ],
+    {
+      input: JSON.stringify({
+        action: "apply",
+        files: [{ name: "0001_bad.sql", sql: "SELECT 'SQL_CANARY';" }],
+        deadlineMs: Date.now() + 5000,
+      }),
+      encoding: "utf8",
+      maxBuffer: MIGRATION_DIAGNOSTIC_BYTES,
+    },
+  );
+  expect(result.status).toBe(1);
+  const evidence = projectPrivateError(
+    migrationDiagnostic(new TextEncoder().encode(result.stderr)),
+  ).evidence;
+  expect(evidence.nodes[0]).toMatchObject({
+    message: "SQLite rejected production migration compatibility",
+    fields: { phase: "migration.compatibility", code: "ERR_SQLITE_ERROR" },
+  });
+  expect(result.stdout).toBe("");
+  expect(result.stderr).not.toContain("SQL_CANARY");
+});
+it.each([
+  "{",
+  "x".repeat(MIGRATION_DIAGNOSTIC_BYTES + 1),
+  JSON.stringify({
+    version: 1,
+    failures: [{ phase: "apply_again", reason: "SQL_CANARY" }],
+  }),
+])(
+  "rejects malformed, oversized and untrusted diagnostic framing without echoing it",
+  (value) => {
+    expect(() => migrationDiagnostic(new TextEncoder().encode(value))).toThrow(
+      /Migration diagnostic/,
+    );
+  },
+);
 afterEach(() => {
   for (const directory of directories.splice(0))
     rmSync(directory, { recursive: true, force: true });

@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DirectoryBackup } from "@cloudflare/sandbox";
 import { PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
+import { formatDeploymentId } from "@vibeeasy/contracts";
 import {
   MIGRATION_LIMITS,
   migrationBundle,
@@ -10,7 +11,13 @@ import type { ProductionMigrationExecutor } from "../deployments/production-migr
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import { SourceBackupRecordSchema } from "../development-source-backups/record.js";
 import { type Env, getRuntimeConfig } from "../env.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 import { OperationDeadline } from "./deadlines.js";
+import {
+  MIGRATION_DIAGNOSTIC_BYTES,
+  migrationDiagnostic,
+} from "./migration-diagnostic.js";
+import { captureNativeOrigin } from "./native-error.js";
 import { execNative, waitForNative } from "./native-exec.js";
 import { boundedBytes } from "./native-io.js";
 import { SourceBackupStore } from "./source-backup-store.js";
@@ -34,23 +41,50 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
       throw migrationFailure("migration_runner_busy_or_unknown");
     this.busy = true;
     let value!: T;
-    let failure: ReturnType<typeof migrationFailure> | undefined;
+    let failure: unknown;
+    let failed = false;
     try {
       value = await action();
-    } catch {
-      failure = migrationFailure("migration_runner_unknown");
+    } catch (error) {
+      failed = true;
+      failure =
+        error instanceof VibeEasyError
+          ? error
+          : migrationFailure("migration_runner_unknown", error);
     }
     try {
       await waitForNative(
         this.container.destroy(),
         AbortSignal.timeout(Math.max(1, deadlineMs - Date.now())),
       );
-    } catch {
+    } catch (error) {
       this.uncertain = true;
-      failure ??= migrationFailure("migration_cleanup_unknown");
+      const cleanup = enrichError(error, { phase: "migration.cleanup" });
+      failure = migrationFailure(
+        "migration_cleanup_unknown",
+        failed
+          ? new AggregateError(
+              [failure, cleanup],
+              "Migration failed and native cleanup is unknown",
+              { cause: failure },
+            )
+          : cleanup,
+      );
+      failed = true;
     }
     this.busy = false;
-    if (failure) throw failure;
+    if (failed) {
+      const name = this.ctx.id.name?.split(":")[0];
+      // Test/unnamed runners may have no deployment correlation.
+      throw captureNativeOrigin(
+        failure,
+        this.env,
+        {
+          deployment_id: name ? formatDeploymentId(name) : "unknown",
+        },
+        "production_migrations",
+      );
+    }
     return value;
   }
 
@@ -67,7 +101,11 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
       throw migrationFailure("configuration");
     const process = await execNative(
       this.container,
-      ["node", "/opt/vibeeasy-migrations/runner.mjs"],
+      [
+        "node",
+        "--disable-warning=ExperimentalWarning",
+        "/opt/vibeeasy-migrations/runner.mjs",
+      ],
       {
         cwd: "/opt/vibeeasy-migrations",
         env: {
@@ -81,24 +119,89 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
         },
         signal,
         stdin: "pipe",
-        stderr: "ignore",
+        stderr: "pipe",
       },
     );
+    const observations = Promise.allSettled([
+      boundedBytes(process.stdout, MIGRATION_LIMITS.totalBytes * 2, signal),
+      waitForNative(process.exitCode, signal),
+      boundedBytes(process.stderr, MIGRATION_DIAGNOSTIC_BYTES, signal),
+    ] as const);
+    let inputFailure: unknown;
+    let inputFailed = false;
     try {
       if (!process.stdin) throw migrationFailure("migration_input_missing");
       const writer = process.stdin.getWriter();
-      await writer.write(new TextEncoder().encode(JSON.stringify(input)));
-      await writer.close();
-      const [output, exit] = await Promise.all([
-        boundedBytes(process.stdout, MIGRATION_LIMITS.totalBytes * 2, signal),
-        waitForNative(process.exitCode, signal),
-      ]);
-      if (exit !== 0) throw migrationFailure("migration_runner_rejected");
-      return JSON.parse(new TextDecoder().decode(output));
-    } catch {
+      try {
+        await waitForNative(
+          writer.write(new TextEncoder().encode(JSON.stringify(input))),
+          signal,
+        );
+        await waitForNative(writer.close(), signal);
+      } finally {
+        writer.releaseLock();
+      }
+    } catch (error) {
+      inputFailed = true;
+      inputFailure = enrichError(error, { phase: "migration.input" });
+    }
+    const [output, exit, diagnostic] = await observations;
+    const failures: unknown[] = inputFailed ? [inputFailure] : [];
+    for (const [result, phase] of [
+      [output, "output_read"],
+      [exit, "exit"],
+      [diagnostic, "diagnostic_read"],
+    ] as const)
+      if (result.status === "rejected")
+        failures.push(
+          enrichError(result.reason, { phase: `migration.${phase}` }),
+        );
+    if (exit.status === "fulfilled" && exit.value !== 0) {
+      let cause: unknown;
+      try {
+        if (diagnostic.status !== "fulfilled")
+          throw new Error("Migration diagnostic frame could not be read");
+        cause = migrationDiagnostic(diagnostic.value);
+      } catch (error) {
+        cause = enrichError(error, { phase: "migration.diagnostic_parse" });
+      }
+      failures.unshift(
+        Object.assign(
+          new Error("Migration runner exited unsuccessfully", { cause }),
+          { exit_code: exit.value, phase: "migration.process" },
+        ),
+      );
+    }
+    if (failures.length) {
       // No stale continuation may use this instance after uncertain supervision.
       this.uncertain = true;
-      throw migrationFailure("migration_runner_unknown");
+      throw migrationFailure(
+        "migration_runner_unknown",
+        failures.length === 1
+          ? failures[0]
+          : new AggregateError(
+              failures,
+              "Migration process observations failed",
+              { cause: failures[0] },
+            ),
+      );
+    }
+    if (output.status !== "fulfilled")
+      throw migrationFailure("migration_output_missing");
+    try {
+      return JSON.parse(
+        new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+          output.value,
+        ),
+      );
+    } catch {
+      this.uncertain = true;
+      throw migrationFailure(
+        "migration_runner_unknown",
+        Object.assign(new Error("Migration result JSON is malformed"), {
+          phase: "migration.output_parse",
+        }),
+      );
     }
   }
 
@@ -141,7 +244,7 @@ export class ProductionMigrationRunner extends DurableObject<Env> {
       );
       // No customer process has ever run; restore atomically verifies archive bytes.
       await backups.restore(record, {
-        signal: AbortSignal.timeout(deadline.remainingMs()),
+        signal: AbortSignal.timeout(Math.max(1, deadlineMs - Date.now())),
       });
       return this.command(
         { action: "read", sha, deadlineMs, limits: MIGRATION_LIMITS },

@@ -3,7 +3,7 @@ import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, sql } from "drizzle-orm";
 import type { SourceBackupRecord } from "../development-source-backups/record.js";
 import { SourceBackupRecordSchema } from "../development-source-backups/record.js";
-import { VibeEasyError } from "../errors.js";
+import { enrichError, VibeEasyError } from "../errors.js";
 import {
   MIGRATION_LIMITS,
   type MigrationBundle,
@@ -55,7 +55,7 @@ export class ProductionMigrationService {
       return typeof result === "string" ? result : "succeeded";
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;
-      throw migrationFailure("migration_persistence_or_outcome_unknown");
+      throw migrationFailure("migration_persistence_or_outcome_unknown", error);
     }
   }
 
@@ -68,7 +68,7 @@ export class ProductionMigrationService {
       return result;
     } catch (error) {
       if (error instanceof VibeEasyError) throw error;
-      throw migrationFailure("migration_persistence_or_outcome_unknown");
+      throw migrationFailure("migration_persistence_or_outcome_unknown", error);
     }
   }
 
@@ -278,75 +278,126 @@ export class ProductionMigrationService {
     try {
       await loadKnown();
       appliedNames = await inspect();
-    } catch {
-      await this.db
-        .update(schema.productionMigrationRuns)
-        .set({ status: "blocked" })
-        .where(
-          and(
-            eq(schema.productionMigrationRuns.deploymentId, deploymentId),
-            eq(schema.productionMigrationRuns.status, "applying"),
+    } catch (error) {
+      try {
+        await this.db
+          .update(schema.productionMigrationRuns)
+          .set({ status: "blocked" })
+          .where(
+            and(
+              eq(schema.productionMigrationRuns.deploymentId, deploymentId),
+              eq(schema.productionMigrationRuns.status, "applying"),
+            ),
+          );
+      } catch (persistence) {
+        throw migrationFailure(
+          "migration_admitted_provenance_drift",
+          new AggregateError(
+            [
+              error,
+              enrichError(persistence, { phase: "migration.persistence" }),
+            ],
+            "Migration provenance inspection and fence persistence failed",
+            { cause: error },
           ),
         );
-      throw migrationFailure("migration_admitted_provenance_drift");
+      }
+      throw migrationFailure("migration_admitted_provenance_drift", error);
     }
     for (const entry of bundle.manifest) known.set(entry.name, entry.sha256);
     let applyRejected = false;
+    let applyFailure: unknown;
     if (appliedNames.length < bundle.files.length) {
       try {
         await this.executor.apply(providerId, bundle, deadlineMs);
-      } catch {
+      } catch (error) {
         applyRejected = true;
+        applyFailure = enrichError(error, { phase: "migration.apply" });
       }
     }
     // Even exit zero is evidence only: official ledger must prove every file.
     try {
       appliedNames = await inspect();
-    } catch {
-      await this.db
-        .update(schema.productionMigrationRuns)
-        .set({ status: "blocked" })
-        .where(
-          and(
-            eq(schema.productionMigrationRuns.deploymentId, deploymentId),
-            eq(schema.productionMigrationRuns.status, "applying"),
-          ),
+    } catch (error) {
+      const observation = enrichError(error, {
+        phase: "migration.observation",
+      });
+      let cause: unknown = applyRejected
+        ? new AggregateError(
+            [applyFailure, observation],
+            "Migration apply response and independent observation failed",
+            { cause: applyFailure },
+          )
+        : observation;
+      try {
+        await this.db
+          .update(schema.productionMigrationRuns)
+          .set({ status: "blocked" })
+          .where(
+            and(
+              eq(schema.productionMigrationRuns.deploymentId, deploymentId),
+              eq(schema.productionMigrationRuns.status, "applying"),
+            ),
+          );
+      } catch (persistence) {
+        cause = new AggregateError(
+          [cause, enrichError(persistence, { phase: "migration.persistence" })],
+          "Migration observation and fence persistence failed",
+          { cause },
         );
-      throw migrationFailure("migration_inspection_unknown");
+      }
+      throw migrationFailure("migration_inspection_unknown", cause);
     }
     const ready = appliedNames.length === bundle.files.length;
-    // A duplicate read cannot downgrade a completed winner.
-    await this.db
-      .update(schema.productionMigrationRuns)
-      .set({
-        appliedNames,
-        status: ready ? "ready" : "blocked",
-        readyAt: ready ? new Date() : null,
-      })
-      .where(
-        and(
-          eq(schema.productionMigrationRuns.deploymentId, deploymentId),
-          eq(
-            schema.productionMigrationRuns.status,
-            ready ? "blocked" : "applying",
-          ),
-        ),
-      );
-    if (ready)
+    try {
+      // A duplicate read cannot downgrade a completed winner.
       await this.db
         .update(schema.productionMigrationRuns)
-        .set({ appliedNames, status: "ready", readyAt: new Date() })
+        .set({
+          appliedNames,
+          status: ready ? "ready" : "blocked",
+          readyAt: ready ? new Date() : null,
+        })
         .where(
           and(
             eq(schema.productionMigrationRuns.deploymentId, deploymentId),
-            eq(schema.productionMigrationRuns.status, "applying"),
+            eq(
+              schema.productionMigrationRuns.status,
+              ready ? "blocked" : "applying",
+            ),
           ),
         );
+      if (ready)
+        await this.db
+          .update(schema.productionMigrationRuns)
+          .set({ appliedNames, status: "ready", readyAt: new Date() })
+          .where(
+            and(
+              eq(schema.productionMigrationRuns.deploymentId, deploymentId),
+              eq(schema.productionMigrationRuns.status, "applying"),
+            ),
+          );
+    } catch (error) {
+      const persistence = enrichError(error, {
+        phase: "migration.persistence",
+      });
+      throw migrationFailure(
+        "migration_persistence_or_outcome_unknown",
+        applyRejected
+          ? new AggregateError(
+              [applyFailure, persistence],
+              "Migration apply response and persistence failed",
+              { cause: applyFailure },
+            )
+          : persistence,
+      );
+    }
     if (!ready)
       throw migrationFailure(
         applyRejected
           ? "migration_partial_or_unknown"
           : "migration_apply_requires_inspection",
+        applyRejected ? applyFailure : undefined,
       );
     return { projectId: deployment.projectId as ProjectInternalId };
   }

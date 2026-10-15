@@ -552,8 +552,10 @@ deployment bundle module: 256 files, 256 KiB per file, 1 MiB total. They are pas
 into the immutable reader rather than duplicated in image tooling. The existing
 deployment timeout owns one absolute source/apply/inspection budget; child waits
 and CLI requests cannot extend it. Provider output has a fixed 128 KiB CLI cap;
-ledger SQL uses LIMIT before collection. PostgreSQL checksum observations use a
-bounded distinct query independent of the number of historical releases.
+ledger SQL uses LIMIT before collection. The private migration diagnostic frame
+has a fixed 4 KiB/four-failure cap owned by the native parser; it contains only
+selected codes/status and fixed phase/reason fields, never SQL or raw CLI text.
+PostgreSQL checksum observations use a bounded distinct query independent of the number of historical releases.
 
 The migration image locks `cf@1.0.0-beta.12` and its dependency graph with npm ci,
 and pins the same Node/shim generation as Project compute. This is control-plane

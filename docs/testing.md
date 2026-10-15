@@ -96,6 +96,11 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:migrations
 
 Image construction needs registry access. The proof uses real local native compute,
 DirectoryBackup and R2 with internet disabled; it requires no provider credential.
+Synthetic offline D1 credentials select the production command path without
+network access. The same lane proves compatibility process evidence across RPC,
+receipt retention, cleanup precedence and explicit malformed/oversized output
+evidence. Tooling process tests and PostgreSQL migration integration tests retain
+CLI status/code privacy and apply-plus-observer causes without reapplying SQL.
 Official remote migration semantics use the separate `corepack pnpm test:provider:d1`
 command and the existing test-config credential preflight.
 

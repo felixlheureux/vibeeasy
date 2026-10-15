@@ -1,9 +1,12 @@
 import { VibeEasyError } from "../errors.js";
 
-/** Safe deployment-owned classification; never retains SQL/provider output. */
-export function migrationFailure(reason: string): VibeEasyError {
+/** Deployment classification; native SQL/provider output is projected before RPC. */
+export function migrationFailure(
+  reason: string,
+  cause?: unknown,
+): VibeEasyError {
   return new VibeEasyError("deployment.failed", {
-    cause: new Error(`production_${reason}`),
+    cause: cause ?? new Error(`production_${reason}`),
     diagnostic: {
       phase: "production_migrations",
       provider_failure_kind: reason,

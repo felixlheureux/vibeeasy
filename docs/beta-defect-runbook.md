@@ -259,3 +259,16 @@ intent blocked and escalate with its references; do not invent a reset command.
 Normal busy and proven pre-effect recovery remain automatic. Task470 owns hosted
 retrieval/observation-window acceptance of this policy; local workerd proof alone
 does not certify that deployment.
+
+## Production migration failures
+
+Follow the deployment summary's `origin_error_id` to the native `platform.error`
+record with the existing diagnose command. Migration evidence distinguishes
+`migration.compatibility`, `migration.cli`, process output/diagnostic reads,
+result parsing, independent observation and cleanup. Selected process codes,
+SQLite errno, provider status and exit survive without SQL/data or raw stderr.
+Missing/invalid framing is explicit evidence loss, never a provider success.
+Apply and observer/cleanup failures retain separate causal roles. Inspect the
+exact PostgreSQL provenance and synced apply-started receipt before recovery;
+clearer diagnostics never permit replay of admitted or uncertain SQL. Matching
+hosted retrieval for this protocol remains Task 470's acceptance obligation.

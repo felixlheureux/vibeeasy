@@ -2,17 +2,219 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { DirectoryBackup } from "@cloudflare/sandbox";
 import { PROJECT_SANDBOX_POLICY } from "@vibeeasy/config";
+import { newUuidV7 } from "@vibeeasy/contracts";
 import { expect, it, vi } from "vitest";
 import { migrationBundle } from "../../../src/deployments/migration-bundle.js";
 import {
   type SourceBackupRecord,
   SourceBackupRecordSchema,
 } from "../../../src/development-source-backups/record.js";
+import {
+  getDiagnosticContext,
+  projectPrivateError,
+} from "../../../src/errors.js";
+import { receiveNativeFailure } from "../../../src/sandbox/native-error.js";
 import { SOURCE_BACKUP_STORAGE } from "../../../src/sandbox/source-backups.js";
 
 const files = [
   { name: "0001_notes.sql", sql: "CREATE TABLE notes(id integer);" },
 ];
+
+it("carries real compatibility process evidence across RPC and keeps admitted SQL fenced", async () => {
+  const name = newUuidV7();
+  const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(name);
+  const providerId = crypto.randomUUID();
+  const invalid = [{ name: "0001_bad.sql", sql: "SELECT 'SQL_CANARY';" }];
+  const error = await runner
+    .apply(providerId, invalid, Date.now() + 20000)
+    .catch((error) => {
+      try {
+        receiveNativeFailure(error);
+      } catch (restored) {
+        return restored;
+      }
+    });
+  const evidence = projectPrivateError(error).evidence;
+  expect(getDiagnosticContext(error)?.origin_error_id).toMatch(
+    /^[0-9a-f-]{36}$/,
+  );
+  expect(evidence.nodes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        message: "SQLite rejected production migration compatibility",
+        fields: expect.objectContaining({
+          phase: "migration.compatibility",
+          code: "ERR_SQLITE_ERROR",
+        }),
+      }),
+      expect.objectContaining({
+        fields: expect.objectContaining({ exit_code: 1 }),
+      }),
+    ]),
+  );
+  expect(JSON.stringify(evidence)).not.toMatch(
+    /SQL_CANARY|owned-offline-migration-canary/,
+  );
+  expect(
+    await runner.admission(
+      providerId,
+      migrationBundle(invalid).sha256,
+      Date.now() + 10000,
+    ),
+  ).toBe("admitted");
+  await expect(
+    runInDurableObject(runner, async (_instance, state) => {
+      expect(state.container?.running).toBe(false);
+      state.abort("owned migration receipt restart");
+    }),
+  ).rejects.toThrow("owned migration receipt restart");
+  const restarted = env.PRODUCTION_MIGRATION_RUNNER.getByName(name);
+  expect(await restarted.apply(providerId, invalid, Date.now() + 10000)).toBe(
+    "already_admitted",
+  );
+});
+
+it("carries the selected CLI provider failure across actual native process and RPC without raw stderr", async () => {
+  const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(newUuidV7());
+  try {
+    await runInDurableObject(runner, async (instance, state) => {
+      await (instance as unknown as ComputeSeams).start(Date.now() + 20000);
+      if (!state.container) throw new Error("Missing fixture container");
+      // Substitute only upstream CLI/provider output; framing, pipes and RPC are real.
+      const script = `process.stderr.write('Status code: 403\\nBody: '+JSON.stringify({ errors: [{ code: 7500, message: process.env.CLOUDFLARE_API_TOKEN+' CREATE TABLE SQL_CANARY(id); RESULT_CANARY' }] })); process.exitCode=7;`;
+      const write = await state.container.exec([
+        "node",
+        "-e",
+        "require('node:fs').writeFileSync('/opt/vibeeasy-migrations/node_modules/cf/bin/cf', process.argv[1])",
+        script,
+      ]);
+      expect(await write.exitCode).toBe(0);
+    });
+    const error = await runner
+      .inspect(crypto.randomUUID(), Date.now() + 20000)
+      .catch((error) => error);
+    const evidence = projectPrivateError(error).evidence;
+    expect(evidence.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message: "Official migration CLI exited unsuccessfully",
+          fields: expect.objectContaining({
+            phase: "migration.cli",
+            code: 7500,
+            status: 403,
+            exit_code: 7,
+          }),
+        }),
+      ]),
+    );
+    expect(JSON.stringify(evidence)).not.toMatch(
+      /SQL_CANARY|RESULT_CANARY|owned-offline-migration-canary|CREATE TABLE/,
+    );
+  } finally {
+    await runInDurableObject(runner, async (_instance, state) => {
+      await state.container?.destroy();
+    });
+  }
+});
+
+it("preserves primary process and native cleanup failures separately and leaves compute uncertain", async () => {
+  const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(newUuidV7());
+  try {
+    const evidence = await runInDurableObject(
+      runner,
+      async (instance, state) => {
+        if (!state.container) throw new Error("Missing fixture container");
+        const destroy = vi
+          .spyOn(state.container, "destroy")
+          .mockRejectedValueOnce(new Error("owned native destroy rejection"));
+        try {
+          const error = await instance
+            .apply(
+              crypto.randomUUID(),
+              [{ name: "0001_bad.sql", sql: "SELECT 1;" }],
+              Date.now() + 20000,
+            )
+            .catch((error) => error);
+          expect(Reflect.get(instance, "uncertain")).toBe(true);
+          await expect(
+            instance.inspect(crypto.randomUUID(), Date.now() + 10000),
+          ).rejects.toMatchObject({ code: "deployment.failed" });
+          return projectPrivateError(error).evidence;
+        } finally {
+          destroy.mockRestore();
+        }
+      },
+    );
+    expect(evidence.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message: "SQLite rejected production migration compatibility",
+        }),
+        expect.objectContaining({
+          message: "owned native destroy rejection",
+          fields: expect.objectContaining({ phase: "migration.cleanup" }),
+        }),
+      ]),
+    );
+  } finally {
+    await runInDurableObject(runner, async (_instance, state) => {
+      await state.container?.destroy();
+    });
+  }
+});
+
+it.each(["malformed", "oversized", "result"])(
+  "preserves explicit partial evidence for actual %s process output",
+  async (kind) => {
+    const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(newUuidV7());
+    try {
+      await runInDurableObject(runner, async (instance, state) => {
+        await (instance as unknown as ComputeSeams).start(Date.now() + 20000);
+        if (!state.container) throw new Error("Missing fixture container");
+        const script =
+          kind === "result"
+            ? "process.stdout.write('SQL_CANARY malformed');"
+            : `process.stderr.write(${JSON.stringify(kind === "oversized" ? "x".repeat(5000) : "SQL_CANARY malformed")}); process.exitCode=3;`;
+        const write = await state.container.exec([
+          "node",
+          "-e",
+          "require('node:fs').writeFileSync('/opt/vibeeasy-migrations/runner.mjs', process.argv[1])",
+          script,
+        ]);
+        expect(await write.exitCode).toBe(0);
+      });
+      const error = await runner
+        .inspect(crypto.randomUUID(), Date.now() + 20000)
+        .catch((error) => error);
+      const evidence = projectPrivateError(error).evidence;
+      expect(JSON.stringify(evidence)).not.toContain("SQL_CANARY");
+      expect(evidence.nodes).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            message:
+              kind === "result"
+                ? "Migration result JSON is malformed"
+                : kind === "oversized"
+                  ? "Native byte limit exceeded"
+                  : "Migration diagnostic frame is malformed or missing",
+          }),
+        ]),
+      );
+      if (kind !== "result")
+        expect(evidence.nodes).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              fields: expect.objectContaining({ exit_code: 3 }),
+            }),
+          ]),
+        );
+    } finally {
+      await runInDurableObject(runner, async (_instance, state) => {
+        await state.container?.destroy();
+      });
+    }
+  },
+);
 
 it("observes admission absence and exact receipt without starting compute or changing storage", async () => {
   const runner = env.PRODUCTION_MIGRATION_RUNNER.getByName(crypto.randomUUID());

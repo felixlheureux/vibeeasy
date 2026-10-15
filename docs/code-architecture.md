@@ -469,6 +469,18 @@ Clean build compute may use Sandbox behind a deployment-owned port, but it is no
 
 The build composition boundary reconstructs `DeploymentPhaseFailure` from the trusted build runner's serialized error code and validated outcome. Workers RPC preserves error properties with the pinned compatibility date but does not preserve custom prototypes. Known terminal failures therefore remain failed; transport or malformed errors remain inspect-first. Exact receipt inspection never repeats build effects.
 
+Production migration tooling emits a private version-1 diagnostic frame separately
+from migration SQL/results. The native adapter accepts at most 4 KiB and four
+strictly validated failures: owned phase/reason, Node code, SQLite errno, numeric
+provider code/status, exit and signal. It excludes arbitrary CLI messages, SQL,
+rows and provider bodies. Bounded stdout, exit and stderr observations settle
+independently; failed/missing/malformed diagnostics retain explicit partial
+evidence and known exit status. The runner captures the existing native origin
+record before RPC; composition restores canonical errors/origin correlation.
+Apply, independent observation and cleanup/persistence failures remain separate
+causes. Neither process evidence nor diagnostic delivery changes synced apply
+admission or PostgreSQL provenance, and no uncertain SQL is replayed.
+
 Production serving projection is the dedicated eventually-consistent Workers KV Project route. PostgreSQL retains durable activation intent and `projects.active_deployment_id` as confirmed active business state. Dispatch reads only the canonical route metadata contract and WfP namespace, independently of the control plane. No provider “active version” or latest-candidate heuristic participates.
 
 Production database provisioning lives under `deployments/`, behind a narrow control-plane provider port. Development domains cannot import or construct that capability; the architecture checker enforces this direction. The service returns a provider-neutral internal Project reference, while PostgreSQL retains exact account/resource ownership. Its dedicated credential is constructed only at the lazy deployment composition boundary.

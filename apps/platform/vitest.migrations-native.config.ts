@@ -10,6 +10,10 @@ export default defineConfig({
     cloudflareTest({
       main: "./tests/runtime/migration-runner-worker.ts",
       miniflare: {
+        bindings: {
+          CLOUDFLARE_ACCOUNT_ID: "1".repeat(32),
+          PRODUCTION_D1_API_TOKEN: "owned-offline-migration-canary",
+        },
         compatibilityDate: "2026-09-21",
         compatibilityFlags: [
           "nodejs_compat",

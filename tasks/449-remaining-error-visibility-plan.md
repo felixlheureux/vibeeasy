@@ -1,6 +1,6 @@
 # Task 449 — Close Remaining Error-Visibility Gaps
 
-**Queue/scope update — 2026-10-14:** 453–454 are complete locally; their matching hosted evidence remains with 470. The [current queue](README.md) selects 455 next. Preview-removal acceptance513 is suspended pending explicit human resume. Continue diagnostics against the preview-free product; do not implement deleted preview operations or reopen completed evidence.
+**Queue/scope update — 2026-10-14:** 453–456 are complete locally; their matching hosted evidence remains with 470. The [current queue](README.md) selects 457 next. Preview-removal acceptance513 is suspended pending explicit human resume. Continue diagnostics against the preview-free product; do not implement deleted preview operations or reopen completed evidence.
 
 **Status:** Planned — 2026-10-14. **Priority:** P0 debugging reliability. **Parent plan; not executable.**
 **Execution:** Tasks 450–469, then [470 fresh acceptance](470-remaining-error-visibility-acceptance.md). The human requested insertion before 448 while it was active; 448 closed concurrently, so its completed record is preserved and 470 validates this expanded scope before performance work. [441](441-actionable-error-diagnostics-plan.md) and 442–448 retain their evidence. No admitted operation or owned cleanup is interrupted.
@@ -53,7 +53,7 @@ Paths below are repository-relative starting points; inspect newer contents befo
 | [453](453-workspace-preview-observation-diagnostics.md)   | Workspace/local-role inspection loses cause or returns cold-shaped failure                                                              | Implemented locally in 453; matching hosted delivery remains with 470                           |
 | [454](454-maintenance-failure-scheduling.md)              | Alarm setup precedes capture; fixed catch/reschedule has no durable permanent-blocker policy                                            | Implemented locally in [454’s case ledger](454-maintenance-failure-scheduling.md#case-ledger--local-implementation-candidate); matching hosted blocked/backoff evidence remains with 470                       |
 | [455](455-native-build-failure-diagnostics.md)            | Build inspection and cleanup erase errors before deployment capture                                                                     | Implemented locally in [455](455-native-build-failure-diagnostics.md#case-ledger); matching hosted build-origin/caller retrieval remains with 470                                |
-| [456](456-migration-runner-cause-preservation.md)         | CLI, native runner and migration orchestration collapse distinct failures into generic labels                                           | Preserve migration process/RPC evidence without replaying an uncertain apply              |
+| [456](456-migration-runner-cause-preservation.md)         | CLI, native runner and migration orchestration collapse distinct failures into generic labels                                           | Implemented locally in [456](456-migration-runner-cause-preservation.md#case-ledger--final-local-candidate); matching hosted retrieval remains with 470 |
 | [457](457-cloudflare-api-failure-evidence.md)             | Publisher/D1 discard transport/parse/provider error details                                                                             | Keep bounded Cloudflare HTTP evidence through existing classifications                    |
 | [458](458-candidate-health-failure-diagnostics.md)        | Health probe drops transport/parse/status reason while retrying                                                                         | Explain final candidate-health failure without per-probe event storms                     |
 | [459](459-deployment-reconciliation-capture-ownership.md) | Public scoped deployment service lacks the Workflow capture callback; activation/control inspections swallow causes                     | Capture reconciliation failures for every invocation owner                                |
@@ -123,3 +123,16 @@ closure; do not infer physical completion or replay destroy. Also verify actual
 native exception rejection transport: 452's direct stub fixture timed out, while
 the real receiver + handled runInDurableObject RPC projection passed. That fixture
 difference is recorded, not classified as a provider guarantee or product defect.
+
+### Local migration fixture handoff from 456
+
+The added actual-process/RPC receipt test uses exact receiver `state.abort` after
+verified compute destruction and a fresh same-identity stub, preserving admitted
+SQL across abrupt restart. Pinned local graceful eviction of a native-participating
+migration runner stalled after a confirmed 1.230 s reply and 3 ms storage inspection,
+including when closing WebSockets; no timeout/namespace fence was weakened.
+Speculative deadline-timer changes were removed. Existing graceful-eviction tests
+remain unchanged. Treat that local graceful-eviction limitation as unresolved
+harness/runtime evidence if later acceptance specifically needs it, not as a
+hosted failure or permission to replay SQL. Every diagnostic fixture teardown
+verified exact owned container/image/sidecar cleanup.
