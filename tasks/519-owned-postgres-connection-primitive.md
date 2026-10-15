@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [526](526-native-command-ownership-proof.md)
 **Open questions:** none
@@ -44,10 +44,10 @@ Reviewed [Hyperdrive lifecycle](https://developers.cloudflare.com/hyperdrive/con
 
 ## Behavior and acceptance
 
-- [ ] AC1: Real pg/Drizzle queries and transactions use a connected ordinary client and close exactly once, including no-query and connect-failure cases.
-- [ ] AC2: Primary/cleanup failure combinations preserve truthful outcomes and causal relationships.
-- [ ] AC3: Concurrent queries, rollback, callback shapes actually used and a later independent scope work without custom scheduling or private driver fields.
-- [ ] AC4: The new primitive introduces no global connection, transport policy, retry engine or backwards-compatible facade; all remaining old callers are inventoried for 520–522.
+- [x] AC1: Real pg/Drizzle queries and transactions use a connected ordinary client and close exactly once, including no-query and connect-failure cases.
+- [x] AC2: Primary/cleanup failure combinations preserve truthful outcomes and causal relationships.
+- [x] AC3: Concurrent queries, rollback, callback shapes actually used and a later independent scope work without custom scheduling or private driver fields.
+- [x] AC4: The new primitive introduces no global connection, transport policy, retry engine or backwards-compatible facade; all remaining old callers are inventoried for 520–522.
 
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
@@ -99,4 +99,12 @@ Commit with exact subject `519-owned-postgres-connection-primitive`; include pur
 
 ## Completion record
 
-Fill during execution, not before proof exists: branch/base/predecessors; AC → actual behavior/owner; resolved decisions and pin/source/consequence; commands/discovered cases/candidate/results; deleted owners and preserved assertions; docs; **Open questions: none** at completion; owned cleanup/residues; commit/target/verified remote result. If blocked, state completed ACs, first failure, exact remaining question/gate, resolution owner, owned resources and safe next action. Required defects are not optional follow-ups.
+Starting state: clean `main` at `2388ff23cea2e6b22209e596cf97a75ed852ef70`, tracking `origin/main`. Predecessor 526 is complete under its recorded human waiver. Suspended 513 and 434's separate host proof were untouched.
+
+- AC1/AC3: `packages/db/src/owned-client.ts` owns a connected ordinary `pg.Client`/Drizzle handle and callback scope. It attempts one close after failed connect, makes handle close idempotent, and never reconnects or replays. Real PostgreSQL 18 tests cover parameterized Promise/config/callback queries, concurrent dispatch on pinned pg, Drizzle commit/rollback, separate later scopes and failed-connect recovery. A package unit test covers no-query and close counts.
+- AC2: Failed action or connect plus failed close retains both errors in an `AggregateError` with the primary cause. Completed action plus failed close reports through the required injected sink without changing the result, even if that sink throws. Unit tests assert error identity, order and exact close.
+- AC4: No global client, pool, retry, transport policy, new dependency or compatibility facade was added. Production `createDb`/`RequestScopedClient` callers remain in Auth `apps/auth/src/database-scope.ts` (520), Platform `apps/platform/src/database-scope.ts` (521), `scripts/admission/cli.ts` and `scripts/dashboard-dev.ts` (522). Test/fixture callers remain under `apps/auth/tests`, `apps/platform/src` tests, `apps/platform/tests`, `tests/cloud/providers`, `tests/llm-mcp`, `tests/local`, `tests/provider` and root architecture tests; 520–522 migrate their respective fixtures. Exact searchable inventory: `rg -l 'createDb|createDatabaseClient|RequestScopedClient|DatabaseClient' --glob '*.ts' apps packages scripts tests`.
+- Research: lockfile pg 8.23.0, @types/pg 8.23.1 and Drizzle 0.45.3; inspected installed Drizzle node-postgres driver/session source and types. Current [pg Client API](https://node-postgres.com/apis/client), [Drizzle PostgreSQL integration](https://orm.drizzle.team/docs/get-started-postgresql) and [Hyperdrive lifecycle](https://developers.cloudflare.com/hyperdrive/concepts/connection-lifecycle/) support explicit connection/close. Current Drizzle examples target a later release, so implementation used pinned adapter behavior. No upgrade.
+- Verification: db test (10 selected), db typecheck, focused real PostgreSQL owned-client integration (2 selected), required migrations integration (1 selected), Platform typecheck, architecture check and docs check passed. Fresh root `corepack pnpm check` passed 32/32 tasks, zero cached, including 45 Platform integration files/522 tests and local Worker lanes. Initial focused run selected zero cases due to an invalid direct `pg` test import in Platform; removing it restored discovery. A test formatting failure was corrected before the full gate.
+- Removal/docs: no legacy caller removed before 520–522; original assertions remain. Updated `docs/code-architecture.md` and 514's removal/proof map. No public schema, configuration, infrastructure, resource naming or starter behavior changed.
+- External acceptance: 525 owns hosted Hyperdrive/Auth/Platform integration on the coherent candidate; it was not run here. Open questions: none. Debug residue: none; Testcontainers containers stopped. Delivery SHA and verified `origin/main` result are reported in the final response.

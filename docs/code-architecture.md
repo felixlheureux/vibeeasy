@@ -2,7 +2,7 @@
 
 ## Planned backend simplification
 
-519–522 replace the custom PostgreSQL subclass with supported connected scopes. Runtime/source/deployment phases close SQL scopes before native/provider waits; 517/518 share only equivalent diagnostic and bounded-stream mechanics. Domain policy and error capture remain at their accountable owners. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+519 has introduced `createConnectedDatabase` and `withConnectedDatabase` in `packages/db`. Each creates a fresh ordinary `pg.Client`, awaits connection before giving it to Drizzle, and closes it once after its owned action. A failed connection is closed and discarded. Action plus close failure retains the action as cause and both errors; close failure after a completed action goes to the caller's required diagnostic sink without changing the result. No query retry or driver scheduling is added. Long-lived local fixtures can own a connected handle and close it explicitly. Existing `createDb`/`RequestScopedClient` callers remain until Auth (520), Platform (521), and tooling/fixtures (522) migrate; those intermediate commits are not separately deployed. Runtime/source/deployment phases close SQL scopes before native/provider waits through their owning tasks. Domain policy and error capture remain at their accountable owners. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md).
 
 
 ## Deployment observation boundary

@@ -68,6 +68,13 @@ Implement through existing owners 495/496/498/499, 477/486/487 and 502 using the
 
 519 defines an explicit connected pg.Client/Drizzle owner; 520 adopts it in Auth, 521 in Platform, 522 removes the subclass and remaining tooling/fixture callers. Use one connected-handle factory and one scope built on it, no overriding query/connect/end or private driver field. Preserve completed business results and causal cleanup evidence with small domain adapters. Intermediate migration commits are not separately deployed.
 
+| Old owner | Replacement or deletion owner | Retained assertion and proof |
+| --- | --- | --- |
+| `RequestScopedClient` lazy connect, query chain, callback overrides and private `_connected` read | 519 connected handle/scope; 522 deletes the old subclass after 520/521 move callers | Ordinary pg query/callback/Drizzle transaction, failed connect, independent later scope and exact close: 519 package unit and real PostgreSQL integration |
+| Auth `withAuthDatabase` connection/close mechanics | 520 adopts the 519 scope while retaining Auth-specific framework-consumed error accumulation and diagnostic capture | 520 Auth lifecycle/integration proof; 525 final hosted Auth proof |
+| Platform `createDatabaseScope` connection/close mechanics | 521 adopts the 519 scope while retaining Platform phase/error policy | 521 Platform scope/integration proof; 525 final hosted Platform proof |
+| CLI, Workflow, local/cloud fixture and launcher `createDb` / `createDatabaseClient` callers | 522 migrates or removes each after the service consumers move | 522 focused fixture/CLI/Workflow proof and full deterministic gate; no duplicate legacy factory remains |
+
 496/497/476 close SQL scopes around native/source work, passing server-constructed authorized plain values and revalidating at later durable mutation points. 523 applies the same admission → provider → settlement separation to deployment phases. Neither an open client nor a Workflow automatically defines a transaction. Retain domain receipts and fresh guards; do not cache membership or authorize a stale callback by carrying a Database object.
 
 Keep the release input established by 479/482/483: Project/deployment/revision/manifest identity, pinned database applicability and existing build provenance. Customer build and credentialed production SQL remain separate execution contexts. Domain eligibility may be pure functions; external-effect admission and reconciliation remain explicit SQL/provider operations.
