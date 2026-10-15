@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""Sequential VibeEasy task runner. Run as the normal user on the dedicated VM.
+
+Examples:
+  vibeeasy-run --max-tasks 1
+  vibeeasy-run --max-tasks 20
+  vibeeasy-run --task tasks/526-native-command-ownership-proof.md
+  vibeeasy-run --watch
+
+Uses the current checkout/branch and saved Codex login. Each task gets a new
+codex exec process. No resume, automatic retries, deployments, or task reviews.
+Defaults to GPT-6 Sol with high reasoning and automatic approval review
+(Approve for me). Use --model to select a different model for a run.
+Cloud-operation restrictions are agent instructions, not an OS security boundary.
+"""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections import deque
+
+
+SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "status": {"type": "string", "enum": ["complete", "blocked", "needs_cloud", "no_work"]},
+        "task_file": {"type": "string"},
+        "summary": {"type": "string"},
+        "commit_sha": {"type": "string"},
+        "local_checks_passed": {"type": "boolean"},
+        "checks": {"type": "array", "items": {"type": "string"}},
+        "next_action": {"type": "string"},
+    },
+    "required": ["status", "task_file", "summary", "commit_sha", "local_checks_passed", "checks", "next_action"],
+}
+
+INSTRUCTIONS = """You are executing ONE VibeEasy repository task on a dedicated Ubuntu VM.
+
+Assignment: {assignment}
+This is a fresh execution run. Read current files, not prior conversations.
+Read AGENTS.md, docs/README.md, docs/task-authoring.md, tasks/TEMPLATE.md,
+tasks/README.md, the selected task, and relevant active domain documentation.
+The queue's section/row order and dependencies determine eligibility. Parent
+plans are indexes. Do not skip a blocked predecessor to do unrelated work.
+Explicitly previous-run stop markers are historical; honor actual suspended
+tasks, human holds, acceptance ownership and current product constraints.
+
+Work on the existing branch: {branch}. Do not switch branches, reset, force-push,
+discard changes, or merge a PR. If protected-branch policy requires a different
+delivery path, preserve the candidate and report blocked with the exact next step.
+Implement the assigned outcome, use meaningful local verification, update accurate
+task/queue evidence, commit and push to the established upstream according to the
+repository's delivery procedure. Verify remote delivery. Do not start another task.
+The runner will create a new conversation if this task finishes successfully.
+Before implementation, emit an agent progress message on its own line:
+TASK_SELECTED: tasks/<the-exact-selected-task-filename>.md
+Then give short progress messages at meaningful milestones and before long checks.
+Report what you are doing and what the last check established. Do not expose secrets.
+
+You may edit source/docs/tests, install repository dependencies, research public
+official documentation, build local Docker images, run local PostgreSQL, Chromium,
+workerd/native tests and required local validation, and commit/push task-owned work.
+Do not change VM administration, sudo policy, the runner, or credentials.
+Do not launch subagents or other coding agents.
+
+STOP before any cloud deployment, hosted acceptance/provider fixture, remote
+database migration/reset, infrastructure apply, shared-resource mutation/deletion,
+or merge. Git commits/push and relevant read-only GitHub inspection are allowed.
+Do not run cloud tests, Doppler secret injection, or cloud operations merely to
+complete a task. If an owned criterion requires them, status is needs_cloud;
+preserve useful local work and record the exact remaining proof. Do not mark
+incomplete cloud proof complete or invent a waiver. Do not dump secrets into logs.
+
+Resolve routine implementation decisions autonomously. If access, a required fact,
+product choice, check, or predecessor blocks this outcome, report blocked honestly.
+No blind mutation retries or timeout increases to conceal unexplained failures.
+At completion leave no owned foreground/background processes or temporary probes;
+preserve unrelated data and shared development services. Required local checks must
+actually pass on the final candidate. Update task evidence before committing.
+
+Return JSON matching the supplied schema. Complete means all task-owned criteria
+are met, required local checks passed, task evidence is accurate, the completion
+commit is pushed, and the checkout is clean. commit_sha must be the full completion
+commit SHA. Report actual checks. For blocked/needs_cloud/no_work, provide the exact
+next action and never claim successful completion. Do not modify these rules.
+"""
+
+
+class Progress:
+    """Display only observed events; task references are not task selection."""
+    def __init__(self, task="", model="not recorded"):
+        self.task = task or "Selecting task (not announced yet)"
+        self.model = model
+        self.phase = "Waiting for agent events"
+        self.reference = ""
+        self.active = {}
+        self.entries = deque(maxlen=5)
+        self.plan = []
+        self.started = time.monotonic()
+
+    def add(self, title, content, style="blue"):
+        self.entries.append((time.strftime("%H:%M:%S") + "  " + title, content, style))
+
+    def consume(self, event):
+        kind = event.get("type", "")
+        item = event.get("item") or {}
+        item_kind = item.get("type", "")
+        if kind == "thread.started":
+            self.phase = "Agent started"
+        elif kind == "turn.failed" or kind == "error":
+            self.phase = "Agent error"
+            self.add("Error", str(event.get("message") or event.get("error") or event), "red")
+        elif kind == "turn.completed":
+            self.phase = "Agent finished; outcome not yet verified"
+        elif item_kind == "agent_message" and kind == "item.completed":
+            message = item.get("text", "")
+            marker = re.search(r"TASK_SELECTED:\s*`?(tasks/[A-Za-z0-9_.-]+\.md)", message)
+            if marker:
+                self.task = marker.group(1)
+            self.add("Agent", message, "blue")
+            if not self.active:
+                self.phase = "Agent working"
+        elif item_kind == "command_execution":
+            command = item.get("command", "")
+            references = re.findall(r"tasks/[0-9]+-[A-Za-z0-9_-]+\.md", command)
+            if references:
+                self.reference = references[-1]
+            key = item.get("id", command)
+            if kind == "item.started":
+                self.active[key] = command
+                self.phase = "Running command"
+                self.add("Command started", command, "yellow")
+            elif kind == "item.completed":
+                self.active.pop(key, None)
+                code = item.get("exit_code")
+                output = item.get("aggregated_output", "") or "(no output)"
+                lines = output.splitlines()
+                if len(lines) > 12:
+                    output = f"... {len(lines) - 12} earlier lines in events.jsonl ...\n" + "\n".join(lines[-12:])
+                self.add(f"Command exited {code}", command + "\n\n" + output,
+                         "green" if code == 0 else "red")
+                self.phase = "Running command" if self.active else "Agent working"
+        elif item_kind == "file_change" and kind == "item.completed":
+            paths = [str(c.get("path", "")) for c in item.get("changes", [])]
+            self.add("Files changed", "\n".join(paths) or str(item.get("status", "")), "cyan")
+        elif item_kind == "todo_list":
+            self.plan = item.get("items", [])
+        elif item_kind == "mcp_tool_call" and kind == "item.started":
+            self.phase = "Calling tool"
+            self.add("Tool", f"{item.get('server', '')} / {item.get('tool', '')}", "yellow")
+
+    def render(self, path):
+        from rich.console import Group
+        from rich.console import Console
+        from rich.markdown import Markdown
+        from rich.panel import Panel
+        from rich.table import Table
+        from rich.text import Text
+        elapsed = int(time.monotonic() - self.started)
+        info = Table.grid(padding=(0, 2), expand=True)
+        info.add_column(style="bold", width=10)
+        info.add_column()
+        info.add_row("Task", Text(self.task, style="bold cyan"))
+        info.add_row("Status", Text(self.phase))
+        info.add_row("Model", Text(self.model))
+        info.add_row("Watching", Text(f"{elapsed // 60:02d}:{elapsed % 60:02d} (viewer time)"))
+        if self.reference and self.task.startswith("Selecting"):
+            info.add_row("Reference", Text(self.reference + " (read by agent; not confirmed as selected)"))
+        for command in list(self.active.values())[-2:]:
+            info.add_row("Running", Text(command[:600], style="yellow"))
+        if self.plan:
+            info.add_row("Plan", Text("\n".join(
+                ("✓ " if row.get("completed") else "• ") + str(row.get("text", ""))
+                for row in self.plan[:5])))
+        panels = [Panel(info, title="VibeEasy • live task progress", border_style="cyan")]
+        # Keep dashboard height bounded; complete output stays in the raw log.
+        panel_count = max(1, min(3, (Console().size.height - 14) // 10))
+        for title, content, style in list(self.entries)[-panel_count:]:
+            content = content[-2200:]
+            body = Markdown(content) if title.endswith("Agent") else Text.from_ansi(content)
+            panels.append(Panel(body, title=title, border_style=style, height=8))
+        panels.append(Text(f"Log: {path}\nCommand output appears when its completion event arrives.", style="dim"))
+        return Group(*panels)
+
+
+def watch_events(stop, fixed_file=None, root=None, task="", model="not recorded"):
+    from rich.live import Live
+    state = Progress(task, model)
+    current = None
+    handle = None
+    try:
+        with Live(state.render(fixed_file or root), refresh_per_second=3, vertical_overflow="crop") as live:
+            while True:
+                path = fixed_file
+                if path is None:
+                    candidates = list(root.glob("*/task-*/events.jsonl")) if root.exists() else []
+                    path = max(candidates, key=lambda p: p.stat().st_mtime_ns, default=None)
+                if path is not None and path != current and path.exists():
+                    if handle:
+                        handle.close()
+                    current = path
+                    handle = path.open(errors="replace")
+                    state = Progress(task, model)
+                    metadata = path.parent / "display.json"
+                    if metadata.exists():
+                        try:
+                            meta = json.loads(metadata.read_text())
+                            state.task = meta.get("task") or state.task
+                            state.model = meta.get("model") or state.model
+                        except (ValueError, OSError):
+                            pass
+                if handle:
+                    while True:
+                        offset = handle.tell()
+                        line = handle.readline()
+                        if not line:
+                            break
+                        if not line.endswith("\n"):
+                            handle.seek(offset)
+                            break
+                        try:
+                            state.consume(json.loads(line))
+                        except (ValueError, TypeError, AttributeError):
+                            state.add("Unrecognized event", line[:1000], "red")
+                    result_file = current.parent / "result.json"
+                    if result_file.exists():
+                        try:
+                            result = json.loads(result_file.read_text())
+                            state.task = result.get("task_file") or state.task
+                            state.phase = "Agent reported " + str(result.get("status", "finished"))
+                        except (ValueError, OSError):
+                            pass
+                live.update(state.render(current or "Waiting for a task log"))
+                if stop.is_set():
+                    break
+                stop.wait(0.3)
+    finally:
+        if handle:
+            handle.close()
+
+
+def show_result(result):
+    try:
+        from rich.console import Console
+        from rich.panel import Panel
+        from rich.text import Text
+        message = f"Task: {result['task_file']}\nAgent outcome: {result['status']}\n\n{result['summary']}"
+        if result.get("checks"):
+            message += "\n\nChecks:\n" + "\n".join("• " + check for check in result["checks"])
+        if result.get("next_action"):
+            message += "\n\nNext action: " + result["next_action"]
+        Console().print(Panel(Text(message), title="Task result", border_style="green" if result["status"] == "complete" else "yellow"))
+    except ImportError:
+        print(json.dumps(result, indent=2, ensure_ascii=False), flush=True)
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+
+def preflight(repo):
+    if git(repo, "status", "--porcelain"):
+        raise RuntimeError("Checkout has changes. Inspect/preserve them before starting a fresh task.")
+    branch = git(repo, "symbolic-ref", "--short", "HEAD")
+    upstream = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+    return branch, upstream
+
+
+def verify_delivery(repo, result, branch, upstream, previous_head):
+    if result.get("local_checks_passed") is not True:
+        raise RuntimeError("Agent did not report successful required local checks.")
+    sha = result.get("commit_sha", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", sha) or sha == previous_head:
+        raise RuntimeError("Missing/invalid new completion commit.")
+    after_branch, after_upstream = preflight(repo)
+    if (after_branch, after_upstream) != (branch, upstream):
+        raise RuntimeError("Branch/upstream changed; inspect delivery before continuing.")
+    if git(repo, "rev-parse", "HEAD") != sha:
+        raise RuntimeError("Reported completion commit is not the checkout HEAD.")
+    remote = git(repo, "config", "--get", f"branch.{branch}.remote")
+    if remote == ".":
+        raise RuntimeError("Upstream is local; remote publication is not established.")
+    git(repo, "fetch", remote)
+    subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", sha, upstream], check=True)
+    print(f"Remote contains completion commit {sha}", flush=True)
+
+
+def execute(repo, folder, prompt, model):
+    (folder / "prompt.txt").write_text(prompt)
+    (folder / "schema.json").write_text(json.dumps(SCHEMA, indent=2))
+    command = ["codex", "exec", "--approve-for-me",
+               "--model", model,
+               "-c", 'model_reasoning_effort="high"',
+               "--cd", str(repo), "--json",
+               "--output-schema", str(folder / "schema.json"),
+               "--output-last-message", str(folder / "result.json")]
+    command.append("-")
+    print(f"Run logs: {folder}", flush=True)
+    with (folder / "events.jsonl").open("w") as events, (folder / "stderr.log").open("w") as errors:
+        stop_display = threading.Event()
+        display = None
+        if sys.stdout.isatty():
+            try:
+                import rich
+                display = threading.Thread(target=watch_events,
+                    args=(stop_display, folder / "events.jsonl"), kwargs={"model": model}, daemon=True)
+                display.start()
+            except ImportError:
+                print("For formatted live progress: sudo apt install python3-rich", flush=True)
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=events,
+                                   stderr=errors, text=True, start_new_session=True)
+        try:
+            process.communicate(prompt)
+        except KeyboardInterrupt:
+            print("Stopping this run; preserving checkout and logs.", flush=True)
+            for sig, wait_seconds in [(signal.SIGINT, 30), (signal.SIGTERM, 10), (signal.SIGKILL, 10)]:
+                if process.poll() is not None:
+                    break
+                try:
+                    os.killpg(process.pid, sig)
+                except ProcessLookupError:
+                    break
+                try:
+                    process.wait(timeout=wait_seconds)
+                except subprocess.TimeoutExpired:
+                    continue
+            (folder / "interrupted.txt").write_text("Interrupted. Inspect source, owned processes and resources before resuming.\n")
+            raise
+        finally:
+            stop_display.set()
+            if display:
+                display.join(timeout=3)
+    if process.returncode:
+        raise RuntimeError(f"Codex exited {process.returncode}; inspect stderr.log/events.jsonl. No retry performed.")
+    result = json.loads((folder / "result.json").read_text())
+    if not isinstance(result, dict) or set(result) != set(SCHEMA["required"]):
+        raise RuntimeError("Unexpected/missing structured result fields.")
+    if result["status"] not in SCHEMA["properties"]["status"]["enum"]:
+        raise RuntimeError("Unknown task outcome.")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repo", type=Path, default=Path.home() / "work/vibeeasy")
+    parser.add_argument("--max-tasks", type=int, default=1)
+    parser.add_argument("--task", help="One exact task path, relative to the repository")
+    parser.add_argument("--model", default="gpt-6-sol", help="Codex model (default: gpt-6-sol; reasoning: high)")
+    parser.add_argument("--watch", action="store_true", help="Watch existing logs only; never start or interrupt an agent")
+    parser.add_argument("--log", type=Path, help="With --watch, follow one exact events.jsonl file")
+    args = parser.parse_args()
+    if args.watch:
+        try:
+            import rich
+        except ImportError:
+            parser.error("Install the display dependency: sudo apt install python3-rich")
+        root = Path.home() / ".local/state/vibeeasy-run"
+        try:
+            watch_events(threading.Event(), args.log, root, args.task or "")
+        except KeyboardInterrupt:
+            pass
+        return 0
+    if args.log:
+        parser.error("--log is for --watch only")
+    if os.geteuid() == 0:
+        parser.error("Run as felix/your normal user, never root.")
+    if args.max_tasks < 1 or (args.task and args.max_tasks != 1):
+        parser.error("Use a positive max-tasks; an explicit task is a single-task run.")
+    for program in ["codex", "git", "docker", "corepack"]:
+        if not shutil.which(program):
+            raise RuntimeError(f"Missing command: {program}")
+    repo = args.repo.resolve(strict=True)
+    for required in ["AGENTS.md", "tasks/README.md", "docs/task-authoring.md"]:
+        if not (repo / required).is_file():
+            raise RuntimeError(f"Missing repository prerequisite: {required}")
+    if args.task:
+        task = (repo / args.task).resolve(strict=True)
+        task.relative_to(repo / "tasks")
+        if task.suffix != ".md":
+            parser.error("Task must be a Markdown file under tasks/.")
+    subprocess.run(["codex", "login", "status"], check=True)
+    subprocess.run(["docker", "info"], check=True, stdout=subprocess.DEVNULL)
+    # One automatic OS lock per checkout; released on process exit, no stale lease.
+    state = Path.home() / ".local/state/vibeeasy-run" / hashlib.sha256(str(repo).encode()).hexdigest()[:12]
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(state, 0o700)
+    with (state / "runner.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError("Another runner is already active for this checkout.")
+        branch, upstream = preflight(repo)
+        print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
+        print(f"Codex: model={args.model}; reasoning=high; approval=Approve for me", flush=True)
+        print("Required-check results are agent reports; Git publication is also checked by this runner.", flush=True)
+        completed = set()
+        for number in range(1, args.max_tasks + 1):
+            current_branch, current_upstream = preflight(repo)
+            if (current_branch, current_upstream) != (branch, upstream):
+                raise RuntimeError("Checkout target changed between tasks.")
+            folder = Path(tempfile.mkdtemp(prefix=f"task-{number:03d}-", dir=state))
+            previous_head = git(repo, "rev-parse", "HEAD")
+            (folder / "display.json").write_text(json.dumps({"model": args.model, "task": args.task or ""}))
+            assignment = (f"Execute {args.task} if it is eligible; otherwise report the blocker."
+                          if args.task else "Select the next eligible executable task from the current tasks/README.md.")
+            result = execute(repo, folder, INSTRUCTIONS.format(assignment=assignment, branch=branch), args.model)
+            show_result(result)
+            if result["status"] != "complete":
+                print("Queue stopped. Inspect this outcome before starting another run.", flush=True)
+                return 0 if result["status"] == "no_work" else 2
+            selected = result["task_file"]
+            if not isinstance(selected, str) or not re.fullmatch(r"tasks/[0-9]+-[A-Za-z0-9_-]+\.md", selected):
+                raise RuntimeError("Invalid completed task path.")
+            if selected in completed:
+                raise RuntimeError("Agent repeated a completed task; stopped.")
+            if args.task and selected != str(task.relative_to(repo)):
+                raise RuntimeError("Agent reported a different task than assigned.")
+            verify_delivery(repo, result, branch, upstream, previous_head)
+            completed.add(selected)
+        print(f"Finished {len(completed)} task(s). Task limit reached.", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (RuntimeError, subprocess.CalledProcessError, OSError, ValueError) as error:
+        print(f"STOPPED: {error}", file=sys.stderr)
+        sys.exit(1)

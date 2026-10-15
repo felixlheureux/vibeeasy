@@ -803,3 +803,10 @@ confirmed releases in Live. Local verification is optional and does not block sa
 Remote REST/provider acquisition is retired; 434 owns matching native/host evidence
 and 513 records preview removal publication and acceptance.
 
+
+## Dedicated VM task runner
+
+Use the [VibeEasy task runner guide](vibeeasy-task-runner.md) to install
+`scripts/vibeeasy-run.py`, run one task or a bounded queue in tmux, watch live
+progress, inspect logs and recover interrupted work. It uses fresh Codex sessions
+and stops before cloud operations; it does not replace the authoritative task queue.
