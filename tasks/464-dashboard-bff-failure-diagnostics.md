@@ -1,6 +1,6 @@
 # Task 464 — Capture Dashboard BFF Failures with Usable Correlation
 
-**Status:** Planned. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 463. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Complete locally (2026-10-14); matching hosted BFF-log retrieval remains with 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 463. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -87,12 +87,12 @@ Test the exported Worker with the real BFF routing/mapper. Narrow upstream bindi
 
 ## Acceptance criteria
 
-- [ ] Every BFF catch/returned error has explicit expected-versus-owned-failure handling.
-- [ ] Upstream canonical problems retain identity; BFF-local failures gain usable protected cause/phase/reference.
-- [ ] Mutation uncertainty and public classification remain correct for the actual operation.
-- [ ] Source streaming, auth/cookie trust, no-store and non-waking observation and completed preview-retirement invariants remain intact.
-- [ ] Actual emitted log evidence is useful and bounded without new monitoring infrastructure.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] Every BFF catch/returned error has explicit expected-versus-owned-failure handling.
+- [x] Upstream canonical problems retain identity; BFF-local failures gain usable protected cause/phase/reference.
+- [x] Mutation uncertainty and public classification remain correct for the actual operation.
+- [x] Source streaming, auth/cookie trust, no-store and non-waking observation and completed preview-retirement invariants remain intact.
+- [x] Actual emitted log evidence is useful and bounded without new monitoring infrastructure.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -101,3 +101,112 @@ Stop when this outcome and its cases are proven. Do not absorb independent defec
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
 
 
+
+## Pre-implementation record — 2026-10-14
+
+Authoritative path: exported control-panel Worker → exact Platform service-binding
+requests → canonical ProblemDetails or pass-through stream. Worker-only change;
+read dashboard contract/frontend/design/testing boundaries, preserve UI and browser
+state owners. Existing custom Worker logs are the protected destination; no SDK,
+browser reporter/backend import, DSN, service, schema or deployment change.
+
+Inventory: archive acquisition/problem/stream, credential/security mutation fetch,
+status/cookie/cleanup, Project creation, Project/catalog/database-enable proxy,
+identity/account fetch/decode/status, and asset/CSP response. Expected ingress
+validation/denial stays quiet. Valid upstream canonical problems retain their own
+identity without another local occurrence. Local defects get bounded selected
+cause/phase and generated request/operation/error correlation. Forward one safe
+Operation-Id to join uncertain upstream effects; preserve valid upstream IDs in
+permitted headers/body. Archive body stays pass-through with Task462 references,
+no tee/buffer/restart or JSON after headers.
+
+Classification: existing auth.outcome_unknown means account security specifically;
+it is wrong for Project creation/database permission reply loss. The existing
+canonical internal.unexpected is inspect_first and makes no rollback/failure claim;
+use it for these Project-boundary faults rather than adding another taxonomy/code.
+Browser creation already treats any canonical inspect_first as unknown. No retry,
+new auth flow, cookie authority or workspace wake is introduced.
+
+Research: current generated dashboard config enables custom logs at sampling 1
+with invocation logs false; base config is not deployed proof. Pinned Workers
+bindings/types and official [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+and [HTTP service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/)
+support custom console records and Response/ReadableStream handoff. A lost fetch
+reply does not prove a mutation failed; keep inspect-first. Known headers/body
+values never become telemetry; select/redact exception evidence only. Actual
+hosted config/log retrieval remains 470, not queried or deployed here.
+
+Proof: exported Worker tests with narrow binding/read/cleanup faults, actual custom
+console records and canonical response/reference, valid upstream problem quiet,
+late archive stream consumed, sink failure, bounds/privacy and preserved CSP/cache/
+cookie/header assertions. Focused first; final fresh full serial local gate then
+owned log cleanup and focused regression. No real cloud mutation/deployment.
+
+Focused record: existing strict header fixtures rejected the deliberate safe
+Operation-Id before reaching their mocked upstream response. Updated only that
+explicit allowlist; credential/provider exclusions remain exact. Corrected proven
+Project fallback expectations from auth.outcome_unknown/503 to shared
+internal.unexpected/inspect_first/500. No business or trust assertion was weakened.
+New expected-success fixture used authenticated:false without the canonical
+identity contract; correct the fixture, not the schema. All experiments remain the
+cheap exported Worker owner; no full-gate/provider retries or timeout changes.
+
+## Completion evidence — local candidate
+
+Implemented one Worker-owned bounded selected exception/correlation logger at the
+existing custom console destination, without browser/SDK/backend imports. Every
+route family distinguishes expected framing/denial, valid upstream problem and
+local defect. Local original transport/read/decode/cookie/asset failures have fixed
+phase, canonical code and emitted public references. A valid incoming Operation-Id
+joins one upstream request; invalid values are replaced and never logged. This is
+not idempotency. Success/expected paths stay quiet; log sink failure preserves result.
+
+Canonical upstream problems (bounded 32 KiB reader) retain body/code/retry/action/
+reference and safe headers without a second local event. Private-profile reading
+retains 2 KiB, preserves primary plus cancel/release failures and excludes invalid
+JSON excerpts. Graph work/text are bounded (32 nodes, depth 8, fanout 8, selected
+text budget with UTF-8 clipping; emitted test record <=32 KiB); getters/provider
+payloads are never traversed. Cookie policy is unchanged; static private reasons
+identify malformed pair/attribute, Domain, HttpOnly, Path, Secure, SameSite or missing
+required cookie. No credential/cookie/request URL/body/private profile/archive data
+is added to logs. Source frames and original causal reasons remain useful.
+
+Classification: Project create/database-enable unknown transport outcomes now use
+shared internal.unexpected/inspect_first rather than account security. Other
+Project-boundary local failures use the same shared classification. Canonical
+upstream semantics remain authoritative. Security uncertainty still uses
+auth.outcome_unknown. No replay, wake, provider mutation, auth/admission/cookie
+policy, public schema, monitoring infrastructure or deployment configuration change.
+
+| Case | Exported Worker owner / actual evidence | Invariant/result |
+| --- | --- | --- |
+| 464-A | canonical upstream problems through Project read/create/enable, identity, security and archive; actual response and console count | original code/action/reference and permitted headers preserved, zero unrelated local event |
+| 464-B | actual binding rejection at identity/Project/archive routes with nested native Error/type/code/stack | original reason and fixed phase in actual protected console record; problem and headers match real references |
+| 464-C | lost create/enable/security reply with actual one-call counters and body canaries | inspect_first, correct canonical classification, no automatic repeat/wake; credential/intent values absent |
+| 464-D | invalid/oversized private JSON/problem body, partial reader reset, independent cancel rejection and known HTTP status | bounded reads, owned validation/native causes and secondary/status evidence survive; no raw body |
+| 464-E | actual binary response first chunk then late failure, existing cancellation passthrough and header exclusion tests | no eager read/buffer/tee, upstream transfer reference survives, no fake JSON/duplicate local defect |
+| 464-F | valid identity/normal CSP/cookie success, expected input/auth denial, hostile getters, graph/text bounds, asset failure and throwing log sink | quiet expected paths, no raw getter/payload/credentials; sink cannot change product/auth result |
+
+Focused command: corepack pnpm --filter @vibeeasy/control-panel exec vitest run
+--config vitest.config.ts src/worker.test.ts — 84/84 passed. Both Worker and browser
+tsc targets pass, architecture (313 source files) and docs (15 active/466 task docs)
+pass. No visual/DOM state change; existing UI/CSP/cache/cookie assertions remain.
+Local binding fixtures prove BFF behavior, not hosted backend or physical disconnect.
+
+Synthetic actual output: a binding rejection now returns a canonical safe problem
+with request/operation/emitted error ID whose log contains `distinct binding
+connection refused` → `underlying channel disconnected`, native ECONNRESET and
+source frames, with URL/token/cookie values removed. An upstream canonical problem
+retains its own IDs and logs nothing locally. A lost Project create result is
+inspect-first internal.unexpected, never a password-security diagnosis.
+
+Docs: frontend boundary/transport/correlation and runbook lookup reconciled. Generated
+custom-log configuration already enables sampling 1 and disables invocation logs;
+it was read, not changed or deployed. Actual cloud log retrieval/config proof remains
+470. No actual cloud resource, debug endpoint, probe, browser reporter or bypass.
+
+Final full-gate question: does this coherent BFF candidate preserve all repository contracts? Focused 84-case Worker, both type targets, architecture and docs are green; only the required fresh full serial gate proves cross-domain acceptance. Target: local repository, existing concurrency unchanged. No cloud/deploy. Owned output: /tmp/vibeeasy-task464-check.log, removed after recording the result.
+
+Fresh final corepack pnpm check passed: 32/32 tasks, zero cached, 3m58.294s. Dashboard owner discovered 384 tests, including 84 BFF tests. Existing warning/fault fixtures are intentional; no failing suite. Owned focused/lint/full logs removed after this record; no debug residue or cloud mutation. Normal reusable local Docker prerequisites remain unchanged. Clean-candidate focused regression and docs check are recorded with delivery.
+
+Clean-candidate rerun: BFF 84/84, docs 15 active/466 task documents and diff whitespace passed; exact clean-rerun log removed.

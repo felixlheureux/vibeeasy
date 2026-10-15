@@ -38,7 +38,7 @@ Selected Account settings use an underline as well as `aria-current` and the sel
 
 Projects use one feature-local read-only Table with fully wrapping Project links, secondary slugs, Active or Archived lifecycle, last activity and creation dates. The toolbar, records, inline failures and loaded-count continuation share a single restrained surface. Visible search/archive/refresh controls have 44px targets; filtered-empty recovery uses the existing Router callbacks. The controlled toolbar navigates validated Router search/archive state; `projectsQuery` and the common client retain scoped cancellable server reads. The footer reports only loaded unique Projects and continues the server cursor. Duplicate IDs retain first-seen order with later authoritative metadata; failed continuation retains rows and offers one cursor retry. The generated Table container owns labelled, keyboard-focusable horizontal scrolling on narrow screens; desktop keeps four columns; phones show lifecycle beside the full name/slug and labelled activity/creation dates within the identity cell. CSS hides the desktop date cells on phones; there is still one table and one link per Project, with no duplicate interactive tree. No local sorting, totals, row actions or per-row workspace/preview requests are implied.
 
-`/account/security` provides password change and sign-out-other-sessions only. TanStack Form owns transient current/new/confirmation values and canonical security validation; confirmation remains UI-only. Password requests bypass Query mutations so credentials never enter mutation history. One submission blocks duplicate and overlapping security actions. Success clears fields and inspects identity/account; failure clears fields with safe inline feedback. Unknown password outcomes stay explicitly unknown and block blind resubmission; identity inspection cannot establish password truth. Other-session revocation inspects identity after an unknown result and permits a later explicit attempt. Route/logout/account teardown aborts requests and discards values/feedback; late results cannot update a departed account. The BFF maps exact security operations, forwards only necessary cookies and replaces upstream bodies/errors with safe responses. No session inventory, 2FA, email change or reset flow exists.
+`/account/security` provides password change and sign-out-other-sessions only. TanStack Form owns transient current/new/confirmation values and canonical security validation; confirmation remains UI-only. Password requests bypass Query mutations so credentials never enter mutation history. One submission blocks duplicate and overlapping security actions. Success clears fields and inspects identity/account; failure clears fields with safe inline feedback. Unknown password outcomes stay explicitly unknown and block blind resubmission; identity inspection cannot establish password truth. Other-session revocation inspects identity after an unknown result and permits a later explicit attempt. Route/logout/account teardown aborts requests and discards values/feedback; late results cannot update a departed account. The BFF maps exact security operations, forwards necessary cookies and safe operation correlation, preserves canonical upstream problems/references and otherwise returns safe responses. No session inventory, 2FA, email change or reset flow exists.
 
 ## Project workspace and deployment observation
 
@@ -627,12 +627,14 @@ and expired sessions use the existing identity recheck.
 
 The exact `/api/projects/:projectId/source-archive` BFF mapping validates canonical
 IDs, query absence and same-origin read framing. Cookie is required; any
-Authorization header is rejected. Only Cookie/Accept reach Platform, which
+Authorization header is rejected. Only Cookie/Accept and validated/generated Operation-Id correlation reach Platform, which
 independently verifies the human session and Project ownership. Successful bytes
 pass through without collecting the archive in Worker memory; only type, length,
-SHA and the selected checkpoint commit survive, with private/no-store/nosniff.
-Upstream error bodies/cookies/provider headers are discarded and replaced by
-bounded canonical problems. The client validates metadata before allocation and
+SHA, the selected checkpoint commit and safe Request-Id/Operation-Id survive,
+with private/no-store/nosniff. Canonical upstream problems within the bounded
+problem reader retain their code/action/reference without a second local event.
+Other error bodies/cookies/provider headers are discarded and replaced by safe
+canonical problems. The client validates metadata before allocation and
 uses the existing verified converter. A completed ZIP gets a portable Project
 basename and twelve-character source commit from that exact response. The save
 owner releases its Blob URL after the download task starts or during teardown;
@@ -660,3 +662,28 @@ additional secret-like filenames. Any failure discards the partial result and
 uses fixed local errors, without archive names/content in telemetry.
 Cancellation terminates the Worker even during synchronous decode and releases
 the source reader/listeners. No object URL is created by conversion.
+
+
+## BFF failure ownership
+
+The Worker owns bounded private custom-log evidence for its service-binding,
+response/decode/cookie and asset failures. It imports no browser reporting SDK or
+backend implementation. Expected ingress validation/auth denial and normal success
+stay quiet; valid upstream problems retain upstream identity. Local problems carry
+request/operation and emitted error references. A valid caller Operation-Id joins
+the upstream request; otherwise the Worker generates one. This is correlation,
+not mutation idempotency or authorization. Lost Project create/database-enable
+responses use the existing canonical internal.unexpected inspect-first policy,
+rather than account-security classification. Security uncertainty remains
+`auth.outcome_unknown`; no path automatically resubmits.
+
+Exception selection preserves bounded type/message/native fields, source frames,
+causes and aggregates without provider/request dumps, credentials, URLs, private
+profile bodies or archive bytes. Private profiles retain their 2 KiB reader;
+canonical problem decoding has a 32 KiB transport ceiling and releases readers.
+Primary/independent cleanup reasons stay together. A failed console sink cannot
+change the safe result. Cookie validation keeps the existing policy while naming
+the rejected contract privately. Archive bytes remain pass-through and late
+failure keeps Task462's upstream headers/reference, with no replacement JSON or
+second unrelated local capture. Generated custom-log configuration is unchanged;
+actual deployed lookup/ingestion remains Task470 acceptance.

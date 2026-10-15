@@ -1,7 +1,10 @@
 import {
+  type ErrorCode,
+  errors,
   MAX_PROJECT_CREATION_REQUEST_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
   newId,
+  ProblemDetailsSchema,
 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { handleControlPanel } from "./worker.js";
@@ -445,7 +448,7 @@ describe("dashboard deployment observation adapter", () => {
       forwarded?.headers.forEach((_, name) => {
         names.push(name);
       });
-      expect(names.sort()).toEqual(["accept", "cookie"]);
+      expect(names.sort()).toEqual(["accept", "cookie", "operation-id"]);
     }
   });
   it("rejects malformed selectors and exposes no deployment mutations", async () => {
@@ -532,7 +535,7 @@ describe("dashboard account read adapter", () => {
     forwarded?.headers.forEach((_value, key) => {
       headerNames.push(key);
     });
-    expect(headerNames).toEqual(["cookie"]);
+    expect(headerNames).toEqual(["cookie", "operation-id"]);
     for (const path of ["/api/account/other", "/api/account"]) {
       expect(
         (
@@ -789,9 +792,9 @@ it("preserves inspection-first uncertainty when the enable service response is l
     ),
     env,
   );
-  expect(response.status).toBe(503);
+  expect(response.status).toBe(500);
   expect(await response.json()).toMatchObject({
-    code: "auth.outcome_unknown",
+    code: "internal.unexpected",
     retry: "inspect_first",
   });
 });
@@ -885,6 +888,7 @@ describe("dashboard Project creation BFF", () => {
         cookie: "valid",
         origin: "https://api-dev.vibeeasy.dev",
         "sec-fetch-site": "same-origin",
+        "operation-id": expect.stringMatching(/^[a-f0-9-]{36}$/),
       });
       return Response.json(
         { id: "project-result" },
@@ -1021,7 +1025,7 @@ describe("dashboard creation catalog BFF", () => {
       request.headers.forEach((_, name) => {
         headerNames.push(name);
       });
-      expect(headerNames.sort()).toEqual(["accept", "cookie"]);
+      expect(headerNames.sort()).toEqual(["accept", "cookie", "operation-id"]);
       expect(request.headers.get("Cookie")).toBe("human-session");
       return Response.json(
         { templates: [] },
@@ -1079,7 +1083,7 @@ describe("dashboard creation catalog BFF", () => {
       }),
       env,
     );
-    expect(result.status).toBe(503);
+    expect(result.status).toBe(500);
     expect(await result.text()).not.toContain("private provider failure");
   });
 });
@@ -1097,7 +1101,7 @@ describe("private source archive BFF", () => {
       request.headers.forEach((_value, name) => {
         names.push(name);
       });
-      expect(names.sort()).toEqual(["accept", "cookie"]);
+      expect(names.sort()).toEqual(["accept", "cookie", "operation-id"]);
       return new Response(new ReadableStream({ cancel: cancelled }), {
         headers: {
           "Content-Type": "application/octet-stream",
@@ -1189,4 +1193,601 @@ describe("private source archive BFF", () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("BFF accountable failure diagnostics", () => {
+  const project = newId("project");
+  const input = {
+    name: "private-project-intent",
+    template: "basic",
+    database_enabled: false,
+  };
+  function request(path: string, body?: unknown) {
+    return new Request(`${dashboard}${path}`, {
+      ...(body === undefined
+        ? {}
+        : { method: "POST", body: JSON.stringify(body) }),
+      headers: {
+        Origin: dashboard,
+        Cookie: "session=private-cookie",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+    });
+  }
+  function canonical(code: ErrorCode) {
+    const definition = errors[code];
+    return {
+      type: `https://vibeeasy.dev/problems/${code}`,
+      status: definition.status,
+      code,
+      title: definition.title,
+      detail: definition.detail,
+      retry: definition.retry,
+      ...("next_action" in definition
+        ? { next_action: definition.next_action }
+        : {}),
+      error_id: crypto.randomUUID(),
+      operation_id: crypto.randomUUID(),
+      request_id: newId("request"),
+    };
+  }
+  it.each([
+    "/api/identity",
+    "/api/projects",
+    `/api/projects/${project}/source-archive`,
+  ])(
+    "retains actual read transport cause and emitted reference at %s",
+    async (path) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { env, fetch } = environment(() => {
+        throw Object.assign(
+          new Error(
+            "distinct binding connection refused at https://private.example/path?sig=private-query token=private-token",
+            { cause: new TypeError("underlying channel disconnected") },
+          ),
+          { code: "ECONNRESET", status: 503 },
+        );
+      });
+      try {
+        const response = await handleControlPanel(request(path), env);
+        const body = ProblemDetailsSchema.parse(await response.json());
+        expect(log).toHaveBeenCalledOnce();
+        expect(fetch).toHaveBeenCalledOnce();
+        const record = log.mock.calls[0]?.[0] as Record<string, unknown>;
+        expect(record).toMatchObject({
+          event: "dashboard.bff_failure",
+          error_id: body.error_id,
+          request_id: body.request_id,
+          operation_id: body.operation_id,
+        });
+        expect(body.error_id).toBeTruthy();
+        expect(response.headers.get("Request-Id")).toBe(body.request_id);
+        expect(response.headers.get("Operation-Id")).toBe(body.operation_id);
+        expect(fetch.mock.calls[0]?.[0].headers.get("Operation-Id")).toBe(
+          body.operation_id,
+        );
+        const graph = JSON.stringify(record.exception);
+        expect(graph).toContain("distinct binding connection refused");
+        expect(graph).toContain("underlying channel disconnected");
+        expect(graph).toContain("ECONNRESET");
+        expect(graph).toContain("worker.test.ts");
+        expect(graph).not.toMatch(
+          /private-query|private-token|private-cookie|private.example/,
+        );
+        expect(JSON.stringify(body)).not.toContain("distinct binding");
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+  it.each([
+    "/api/projects",
+    "/api/identity",
+    `/api/projects/${project}/source-archive`,
+    "/api/account/change-password",
+  ])(
+    "preserves canonical upstream identity without a second local event at %s",
+    async (path) => {
+      const upstream = canonical(
+        path.includes("change-password")
+          ? "auth.outcome_unknown"
+          : "source.unavailable",
+      );
+      const { env } = environment(() =>
+        Response.json(upstream, {
+          status: upstream.status,
+          headers: {
+            "Content-Type": "application/problem+json",
+            "Request-Id": upstream.request_id,
+            "Operation-Id": upstream.operation_id,
+            "X-Provider": "private-provider",
+            "Set-Cookie": "private-cookie",
+          },
+        }),
+      );
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const response = await handleControlPanel(
+          request(
+            path,
+            path.includes("change-password")
+              ? {
+                  current_password: "old-password",
+                  new_password: "new-password",
+                }
+              : undefined,
+          ),
+          env,
+        );
+        expect(await response.json()).toEqual(upstream);
+        expect(log).not.toHaveBeenCalled();
+        expect(response.headers.get("Request-Id")).toBe(upstream.request_id);
+        expect(response.headers.get("Operation-Id")).toBe(
+          upstream.operation_id,
+        );
+        expect(response.headers.has("Set-Cookie")).toBe(false);
+        expect(response.headers.has("X-Provider")).toBe(false);
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+  it.each(["create", "enable", "security"] as const)(
+    "keeps lost %s mutation inspect-first with one attempt and a credential-free original cause",
+    async (mode) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { env, fetch } = environment(() => {
+        throw new Error(
+          "distinct mutation response lost private-project-intent old-password new-password token=private-token",
+          { cause: new Error("underlying transport outcome unavailable") },
+        );
+      });
+      try {
+        const path =
+          mode === "create"
+            ? "/api/projects"
+            : mode === "enable"
+              ? `/api/projects/${project}/database/enable`
+              : "/api/account/change-password";
+        const data =
+          mode === "create"
+            ? input
+            : mode === "enable"
+              ? {}
+              : {
+                  current_password: "old-password",
+                  new_password: "new-password",
+                };
+        const response = await handleControlPanel(request(path, data), env);
+        const body = ProblemDetailsSchema.parse(await response.json());
+        expect(body).toMatchObject({
+          code:
+            mode === "security"
+              ? "auth.outcome_unknown"
+              : "internal.unexpected",
+          retry: "inspect_first",
+        });
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(log).toHaveBeenCalledOnce();
+        expect(log.mock.calls[0]?.[0]).toMatchObject({
+          phase:
+            mode === "create"
+              ? "projects.create.transport"
+              : mode === "enable"
+                ? "projects.database_enable.transport"
+                : "session.transport",
+        });
+        const graph = JSON.stringify(
+          (log.mock.calls[0]?.[0] as Record<string, unknown> | undefined)
+            ?.exception,
+        );
+        expect(graph).toContain("distinct mutation response lost");
+        expect(graph).toContain("underlying transport outcome unavailable");
+        expect(graph).not.toContain("private-token");
+        if (mode === "create") expect(graph).not.toContain(input.name);
+        if (mode === "security")
+          expect(graph).not.toMatch(/old-password|new-password/);
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+  it.each(["json", "oversize", "read_cleanup", "status_cleanup"] as const)(
+    "retains owned %s response evidence without collecting or logging private bodies",
+    async (mode) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const cancel = vi.fn(async () => {
+        if (mode.includes("cleanup"))
+          throw new Error(
+            "distinct upstream cleanup rejected password=private-cleanup",
+          );
+      });
+      const { env, fetch } = environment(() => {
+        if (mode === "json")
+          return new Response("private-profile-body-invalid-json", {
+            headers: { "Content-Type": "application/json" },
+          });
+        if (mode === "read_cleanup")
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new Uint8Array(2049));
+              },
+              cancel,
+            }),
+            { headers: { "Content-Type": "application/json" } },
+          );
+        if (mode === "status_cleanup")
+          return new Response(new ReadableStream({ cancel }), { status: 503 });
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new Uint8Array(2049));
+            },
+            cancel,
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      });
+      try {
+        const response = await handleControlPanel(
+          request(
+            mode === "status_cleanup"
+              ? "/api/account/change-password"
+              : "/api/identity",
+            mode === "status_cleanup"
+              ? {
+                  current_password: "old-password",
+                  new_password: "new-password",
+                }
+              : undefined,
+          ),
+          env,
+        );
+        const body = ProblemDetailsSchema.parse(await response.json());
+        expect(body.error_id).toBeTruthy();
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(log).toHaveBeenCalledOnce();
+        const graph = JSON.stringify(
+          (log.mock.calls[0]?.[0] as Record<string, unknown> | undefined)
+            ?.exception,
+        );
+        expect(graph).toContain(
+          mode === "json"
+            ? "contains invalid JSON"
+            : mode === "status_cleanup"
+              ? "Upstream HTTP response could not be processed"
+              : "exceeds its byte limit",
+        );
+        if (mode.includes("cleanup"))
+          expect(graph).toContain("distinct upstream cleanup rejected");
+        if (mode === "status_cleanup") expect(graph).toContain("503");
+        expect(graph).not.toMatch(
+          /private-profile-body-invalid-json|private-cleanup/,
+        );
+        if (mode !== "json") expect(cancel).toHaveBeenCalledOnce();
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+  it("preserves archive correlation and backpressure through late failure and cancellation without a duplicate local defect", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let pulls = 0;
+    const upstream = canonical("source.unavailable");
+    const { env, fetch } = environment(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                if (pulls++ === 0) controller.enqueue(new Uint8Array([1, 2]));
+                else
+                  controller.error(new Error("owned upstream transfer failed"));
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+          {
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "Request-Id": upstream.request_id,
+              "Operation-Id": upstream.operation_id,
+            },
+          },
+        ),
+    );
+    try {
+      const response = await handleControlPanel(
+        request(`/api/projects/${project}/source-archive`),
+        env,
+      );
+      expect(pulls).toBe(0);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Request-Id")).toBe(upstream.request_id);
+      expect(response.headers.get("Operation-Id")).toBe(upstream.operation_id);
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("Missing binary response");
+      expect((await reader.read()).value?.byteLength).toBe(2);
+      await expect(reader.read()).rejects.toThrow(
+        "owned upstream transfer failed",
+      );
+      expect(log).not.toHaveBeenCalled();
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it("keeps expected framing/auth and success quiet, and contains a failed log sink", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { env } = environment(() =>
+      Response.json({ authenticated: true, accountScope: "a".repeat(64) }),
+    );
+    try {
+      expect(
+        (await handleControlPanel(request("/api/identity"), env)).status,
+      ).toBe(200);
+      expect(
+        (
+          await handleControlPanel(
+            new Request(`${dashboard}/api/projects`, { method: "POST" }),
+            env,
+          )
+        ).status,
+      ).toBe(403);
+      expect(log).not.toHaveBeenCalled();
+      log.mockImplementation(() => {
+        throw new Error("owned log sink unavailable");
+      });
+      const failed = environment(() => {
+        throw new Error("actual binding unavailable");
+      });
+      const response = await handleControlPanel(
+        request("/api/identity"),
+        failed.env,
+      );
+      expect(response.status).toBe(503);
+      expect(ProblemDetailsSchema.parse(await response.json()).code).toBe(
+        "auth.unavailable",
+      );
+      expect(failed.fetch).toHaveBeenCalledOnce();
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it.each(["malformed", "oversized"] as const)(
+    "bounds and diagnoses %s upstream problem data without echoing it",
+    async (mode) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {}),
+        cancel = vi.fn();
+      const { env, fetch } = environment(() =>
+        mode === "malformed"
+          ? new Response("private-problem-body", {
+              status: 503,
+              headers: { "Content-Type": "application/problem+json" },
+            })
+          : new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(new Uint8Array(32769));
+                },
+                cancel,
+              }),
+              {
+                status: 503,
+                headers: { "Content-Type": "application/problem+json" },
+              },
+            ),
+      );
+      try {
+        const response = await handleControlPanel(
+          request("/api/projects"),
+          env,
+        );
+        const body = ProblemDetailsSchema.parse(await response.json());
+        expect(body).toMatchObject({
+          code: "internal.unexpected",
+          retry: "inspect_first",
+        });
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(log).toHaveBeenCalledOnce();
+        const graph = JSON.stringify(
+          (log.mock.calls[0]?.[0] as Record<string, unknown> | undefined)
+            ?.exception,
+        );
+        expect(graph).toContain(
+          mode === "malformed"
+            ? "contains invalid JSON"
+            : "exceeds its byte limit",
+        );
+        expect(graph).not.toContain("private-problem-body");
+        if (mode === "oversized") expect(cancel).toHaveBeenCalledOnce();
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+  it("retains a real upstream reader failure after partial JSON without logging its bytes", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let reads = 0;
+    const original = new Error("distinct upstream profile stream reset", {
+      cause: Object.assign(new Error("underlying socket closed"), {
+        code: "EPIPE",
+      }),
+    });
+    const upstream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (reads++ === 0)
+            controller.enqueue(
+              new TextEncoder().encode('{"private":"private-partial-profile"'),
+            );
+          else controller.error(original);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const { env } = environment(
+      () =>
+        new Response(upstream, {
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    try {
+      expect(
+        (await handleControlPanel(request("/api/identity"), env)).status,
+      ).toBe(503);
+      expect(upstream.locked).toBe(false);
+      expect(log).toHaveBeenCalledOnce();
+      const graph = JSON.stringify(
+        (log.mock.calls[0]?.[0] as Record<string, unknown> | undefined)
+          ?.exception,
+      );
+      expect(graph).toContain("distinct upstream profile stream reset");
+      expect(graph).toContain("underlying socket closed");
+      expect(graph).toContain("EPIPE");
+      expect(graph).not.toContain("private-partial-profile");
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it("bounds actual logged graph/text and ignores hostile data getters and provider payload objects", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {}),
+      getter = vi.fn(() => {
+        throw new Error("getter executed");
+      });
+    const data = Object.defineProperty(
+      { body: "private-provider-body" },
+      "message",
+      { get: getter },
+    );
+    const cause = new AggregateError(
+      [
+        new Error(
+          `distinct huge transport reason password=private-huge ${"界".repeat(32000)}`,
+        ),
+        data,
+        ...Array.from(
+          { length: 12 },
+          (_, index) => new Error(`distinct bounded child ${index}`),
+        ),
+      ],
+      "distinct aggregate transport failure",
+    );
+    const { env } = environment(() => {
+      throw cause;
+    });
+    try {
+      const response = await handleControlPanel(request("/api/identity"), env);
+      expect(response.status).toBe(503);
+      expect(log).toHaveBeenCalledOnce();
+      expect(getter).not.toHaveBeenCalled();
+      const record = log.mock.calls[0]?.[0] as Record<string, unknown>;
+      const graph = JSON.stringify(record);
+      expect(graph).toContain("distinct aggregate transport failure");
+      expect(graph).toContain("distinct huge transport reason");
+      expect(graph).not.toMatch(
+        /private-provider-body|private-huge|getter executed/,
+      );
+      expect(new TextEncoder().encode(graph).byteLength).toBeLessThanOrEqual(
+        32768,
+      );
+      expect(record.exception).toMatchObject({ incomplete: true });
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it.each(["create", "enable"] as const)(
+    "preserves authoritative %s denial and its reference without local recapture",
+    async (mode) => {
+      const upstream = canonical(
+        mode === "create" ? "project.quota_exceeded" : "project.archived",
+      );
+      const { env, fetch } = environment(() =>
+        Response.json(upstream, {
+          status: upstream.status,
+          headers: {
+            "Content-Type": "application/problem+json",
+            "Request-Id": upstream.request_id,
+            "Operation-Id": upstream.operation_id,
+          },
+        }),
+      );
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const response = await handleControlPanel(
+          request(
+            mode === "create"
+              ? "/api/projects"
+              : `/api/projects/${project}/database/enable`,
+            mode === "create" ? input : {},
+          ),
+          env,
+        );
+        expect(await response.json()).toEqual(upstream);
+        expect(response.status).toBe(upstream.status);
+        expect(log).not.toHaveBeenCalled();
+        expect(fetch).toHaveBeenCalledOnce();
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+  it("captures a real asset transport failure without contacting Platform or losing safe response headers", async () => {
+    const { env, fetch } = environment(() => {
+      throw new Error("unexpected Platform call");
+    });
+    env.ASSETS.fetch.mockRejectedValueOnce(
+      new Error("distinct asset service unavailable token=private-asset"),
+    );
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await handleControlPanel(request("/"), env);
+      const body = ProblemDetailsSchema.parse(await response.json());
+      expect(response.status).toBe(500);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledOnce();
+      expect(log.mock.calls[0]?.[0]).toMatchObject({
+        phase: "assets.fetch",
+        error_id: body.error_id,
+      });
+      const graph = JSON.stringify(log.mock.calls[0]?.[0]);
+      expect(graph).toContain("distinct asset service unavailable");
+      expect(graph).not.toContain("private-asset");
+      expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it("joins a valid caller operation reference without treating it as mutation idempotency or logging an invalid value", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const operation of [
+        crypto.randomUUID(),
+        "private-invalid-operation",
+      ]) {
+        const { env, fetch } = environment(() => {
+          throw new Error("distinct referenced binding failure");
+        });
+        const incoming = request("/api/projects", input);
+        incoming.headers.set("Operation-Id", operation);
+        const response = await handleControlPanel(incoming, env);
+        const body = ProblemDetailsSchema.parse(await response.json());
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(fetch.mock.calls[0]?.[0].headers.get("Operation-Id")).toBe(
+          body.operation_id,
+        );
+        if (operation === "private-invalid-operation")
+          expect(body.operation_id).not.toBe(operation);
+        else expect(body.operation_id).toBe(operation);
+      }
+      expect(log).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(
+        "private-invalid-operation",
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
 });

@@ -8,14 +8,20 @@ import {
   ControlPanelSignUpSchema,
   DeploymentIdSchema,
   EnableProjectDatabaseInputSchema,
+  type ErrorCode,
   errors,
   MAX_PROJECT_CREATION_REQUEST_BYTES,
   MAX_SIGN_IN_REQUEST_BYTES,
+  ProblemDetailsSchema,
   parseProjectId,
   SessionSignOutSchema,
 } from "@vibeeasy/contracts";
-
 import { dashboardAssetContentSecurityPolicy } from "./asset-policy.js";
+import {
+  type BffDiagnostics,
+  createBffDiagnostics,
+  responseCorrelation,
+} from "./worker-diagnostics.js";
 
 const noStore = {
   "Cache-Control": "no-store",
@@ -25,18 +31,8 @@ const noStore = {
 const MAX_PRIVATE_PROFILE_RESPONSE_BYTES = 2048;
 
 function problem(
-  code:
-    | "auth.required"
-    | "auth.insufficient_scope"
-    | "auth.unavailable"
-    | "auth.outcome_unknown"
-    | "request.validation_failed"
-    | "workspace.outcome_unknown"
-    | "workspace.not_found"
-    | "project.archived"
-    | "source.checkpoint_not_available"
-    | "source.archive_too_large"
-    | "source.unavailable",
+  code: ErrorCode,
+  references?: { request_id: string; operation_id: string; error_id?: string },
 ): Response {
   const definition = errors[code];
   return Response.json(
@@ -47,13 +43,23 @@ function problem(
       title: definition.title,
       detail: definition.detail,
       retry: definition.retry,
+      ...references,
       ...("next_action" in definition
         ? { next_action: definition.next_action }
         : {}),
     },
     {
       status: definition.status,
-      headers: { ...noStore, "Content-Type": "application/problem+json" },
+      headers: {
+        ...noStore,
+        "Content-Type": "application/problem+json",
+        ...(references
+          ? {
+              "Request-Id": references.request_id,
+              "Operation-Id": references.operation_id,
+            }
+          : {}),
+      },
     },
   );
 }
@@ -62,29 +68,105 @@ async function privateProfileBody(
   response: Response,
   maxBytes = MAX_PRIVATE_PROFILE_RESPONSE_BYTES,
 ): Promise<unknown> {
-  if (!response.headers.get("content-type")?.startsWith("application/json"))
-    throw new Error("Invalid private profile content type");
   const reader = response.body?.getReader();
-  if (!reader) throw new Error("Missing private profile body");
   const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBytes) {
-      await reader.cancel();
-      throw new Error("Private profile response too large");
+  let size = 0,
+    failed = false,
+    failure: unknown;
+  const secondary = (cause: unknown, role: string) => {
+    if (cause === failure) return;
+    const cleanup = new Error(`Upstream response ${role} failed`, { cause });
+    failure = failed
+      ? new AggregateError(
+          [failure, cleanup],
+          "Upstream body and cleanup failed",
+          { cause: failure },
+        )
+      : cleanup;
+    failed = true;
+  };
+  try {
+    if (
+      !/^application\/(?:json|problem\+json)(?:\s*;|$)/i.test(
+        response.headers.get("content-type") ?? "",
+      )
+    )
+      throw new Error("Invalid upstream JSON content type");
+    if (!reader) throw new Error("Missing upstream JSON body");
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes)
+        throw new Error("Upstream JSON response exceeds its byte limit");
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch (cause) {
+    failed = true;
+    failure = cause;
   }
+  if (reader) {
+    try {
+      await reader.cancel();
+    } catch (cause) {
+      secondary(cause, "cancel");
+    }
+    try {
+      reader.releaseLock();
+    } catch (cause) {
+      secondary(cause, "release");
+    }
+  }
+  if (failed) throw failure;
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  try {
+    return JSON.parse(decoded);
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    const safe = new SyntaxError("Upstream response contains invalid JSON");
+    safe.stack =
+      "SyntaxError: Upstream response contains invalid JSON\n" +
+      (cause.stack ?? "")
+        .split("\n")
+        .filter((line) => /^\s+at /.test(line))
+        .join("\n");
+    throw safe;
+  }
+}
+
+const MAX_UPSTREAM_PROBLEM_BYTES = 32_768;
+function forwardedHeaders(response: Response): Headers {
+  const headers = new Headers(noStore);
+  const contentType = response.headers.get("Content-Type");
+  if (contentType) headers.set("Content-Type", contentType);
+  for (const [field, value] of Object.entries(responseCorrelation(response)))
+    headers.set(field === "request_id" ? "Request-Id" : "Operation-Id", value);
+  return headers;
+}
+async function upstreamProblem(response: Response): Promise<Response | null> {
+  if (
+    !/^application\/problem\+json(?:\s*;|$)/i.test(
+      response.headers.get("content-type") ?? "",
+    )
+  )
+    return null;
+  const parsed = ProblemDetailsSchema.safeParse(
+    await privateProfileBody(response, MAX_UPSTREAM_PROBLEM_BYTES),
+  );
+  if (!parsed.success || parsed.data.status !== response.status)
+    throw new Error(
+      "Upstream problem details failed canonical response validation",
+    );
+  return Response.json(parsed.data, {
+    status: response.status,
+    headers: forwardedHeaders(response),
+  });
 }
 
 type ControlPanelRuntime = Pick<Env, "DASHBOARD_URL" | "PLATFORM_URL"> & {
@@ -136,10 +218,7 @@ async function credentialBody(
   }
 }
 
-function copyHostOnlyCookies(
-  source: Response,
-  secure: boolean,
-): Headers | null {
+function copyHostOnlyCookies(source: Response, secure: boolean): Headers {
   const headers = new Headers(noStore);
   const cookies = source.headers.getSetCookie();
   for (const cookie of cookies) {
@@ -150,7 +229,7 @@ function copyHostOnlyCookies(
         pair,
       )
     )
-      return null;
+      throw new Error("Session response contains a malformed cookie pair");
     const attributes = new Map<string, string>();
     for (const raw of rawAttributes) {
       const attribute = raw.trim();
@@ -159,19 +238,28 @@ function copyHostOnlyCookies(
         separator < 0 ? attribute : attribute.slice(0, separator)
       ).toLowerCase();
       const value = separator < 0 ? "" : attribute.slice(separator + 1);
-      if (!name || attributes.has(name)) return null;
+      if (!name || attributes.has(name))
+        throw new Error(
+          "Session response contains a malformed or duplicate cookie attribute",
+        );
       attributes.set(name, value);
     }
+    if (attributes.has("domain"))
+      throw new Error("Session response cookie must be host-only");
+    if (attributes.get("httponly") !== "")
+      throw new Error("Session response cookie requires HttpOnly");
+    if (attributes.get("path") !== "/")
+      throw new Error("Session response cookie requires root Path");
+    if (secure && attributes.get("secure") !== "")
+      throw new Error("Session response cookie requires Secure on HTTPS");
     if (
-      attributes.has("domain") ||
-      attributes.get("httponly") !== "" ||
-      attributes.get("path") !== "/" ||
-      (secure && attributes.get("secure") !== "") ||
       !["lax", "strict"].includes(
         attributes.get("samesite")?.toLowerCase() ?? "",
       )
     )
-      return null;
+      throw new Error(
+        "Session response cookie requires an allowed SameSite value",
+      );
     headers.append("Set-Cookie", cookie);
   }
   return headers;
@@ -189,6 +277,48 @@ export async function handleControlPanel(
   request: Request,
   env: ControlPanelRuntime,
 ): Promise<Response> {
+  const diagnostics = createBffDiagnostics(request);
+  try {
+    return await routeControlPanel(request, env, diagnostics);
+  } catch (cause) {
+    return problem(
+      "internal.unexpected",
+      diagnostics.capture(cause, "bff.route", "internal.unexpected"),
+    );
+  }
+}
+
+async function routeControlPanel(
+  request: Request,
+  env: ControlPanelRuntime,
+  diagnostics: BffDiagnostics,
+): Promise<Response> {
+  const fetchPlatform = (upstream: Request) => {
+    upstream.headers.set("Operation-Id", diagnostics.references.operation_id);
+    return env.PLATFORM.fetch(upstream);
+  };
+  const localFailure = (
+    code: ErrorCode,
+    cause: unknown,
+    phase: string,
+    response?: Response,
+  ) => {
+    const failure =
+      response && !response.ok && !phase.endsWith(".status")
+        ? new AggregateError(
+            [
+              Object.assign(
+                new Error("Upstream HTTP response could not be processed"),
+                { status: response.status },
+              ),
+              cause,
+            ],
+            "Upstream status and response processing failed",
+            { cause },
+          )
+        : cause;
+    return problem(code, diagnostics.capture(failure, phase, code, response));
+  };
   const dashboard = new URL(env.DASHBOARD_URL);
   const incoming = new URL(request.url);
   if (incoming.origin !== dashboard.origin)
@@ -220,8 +350,10 @@ export async function handleControlPanel(
       return archiveProblem("request.validation_failed");
     }
     if (incoming.search) return archiveProblem("request.validation_failed");
+    let archiveResponse: Response | undefined;
+    let archivePhase = "archive.transport";
     try {
-      const result = await env.PLATFORM.fetch(
+      const result = await fetchPlatform(
         upstreamRequest(
           env,
           `/v1/control-panel/projects/${archiveMatch[1]}/source-archive`,
@@ -234,8 +366,29 @@ export async function handleControlPanel(
           },
         ),
       );
+      archiveResponse = result;
       if (result.status !== 200) {
+        archivePhase = "archive.problem";
+        const canonical = await upstreamProblem(result);
+        if (canonical) {
+          canonical.headers.set("Cache-Control", "private, no-store");
+          return canonical;
+        }
+        archivePhase = "archive.cleanup";
         await result.body?.cancel();
+        if (result.status >= 500 || result.status < 400) {
+          const response = localFailure(
+            "source.unavailable",
+            Object.assign(
+              new Error("Archive upstream returned an unavailable status"),
+              { status: result.status },
+            ),
+            "archive.status",
+            result,
+          );
+          response.headers.set("Cache-Control", "private, no-store");
+          return response;
+        }
         return archiveProblem(
           result.status === 401
             ? "auth.required"
@@ -262,9 +415,22 @@ export async function handleControlPanel(
         const value = result.headers.get(name);
         if (value) headers.set(name, value);
       }
+      for (const [field, value] of Object.entries(responseCorrelation(result)))
+        headers.set(
+          field === "request_id" ? "Request-Id" : "Operation-Id",
+          value,
+        );
       return new Response(result.body, { headers });
-    } catch {
-      return archiveProblem("source.unavailable");
+    } catch (cause) {
+      if (request.signal.aborted) return archiveProblem("source.unavailable");
+      const response = localFailure(
+        "source.unavailable",
+        cause,
+        archivePhase,
+        archiveResponse,
+      );
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
     }
   }
   if (
@@ -295,13 +461,16 @@ export async function handleControlPanel(
     );
     if (!parsed.success) return problem("request.validation_failed");
     const input = parsed.data;
+    diagnostics.protect(Object.values(input));
     const headers = new Headers({ "Content-Type": "application/json" });
     headers.set("Origin", new URL(env.PLATFORM_URL).origin);
     headers.set("Sec-Fetch-Site", "same-origin");
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
+    let sessionResponse: Response | undefined;
+    let sessionPhase = "session.transport";
     try {
-      const result = await env.PLATFORM.fetch(
+      const result = await fetchPlatform(
         upstreamRequest(
           env,
           `/session/${operation.replace(/^account\//, "")}`,
@@ -312,13 +481,51 @@ export async function handleControlPanel(
           },
         ),
       );
+      sessionResponse = result;
+      if (!result.ok) {
+        sessionPhase = "session.problem";
+        const canonical = await upstreamProblem(result);
+        if (canonical) return canonical;
+      }
+      sessionPhase = "session.cleanup";
       await result.body?.cancel();
       if (
         operation.startsWith("account/") &&
         result.ok &&
         result.status !== 204
       )
-        return problem("auth.outcome_unknown");
+        return localFailure(
+          "auth.outcome_unknown",
+          new Error("Unexpected account security success status"),
+          "session.security_status",
+          result,
+        );
+      if (!result.ok && result.status >= 500)
+        return localFailure(
+          operation.startsWith("account/")
+            ? "auth.outcome_unknown"
+            : "auth.unavailable",
+          Object.assign(
+            new Error("Session upstream returned an unavailable status"),
+            { status: result.status },
+          ),
+          "session.status",
+          result,
+        );
+      if (
+        !result.ok &&
+        operation.startsWith("account/") &&
+        ![400, 401, 403].includes(result.status)
+      )
+        return localFailure(
+          "auth.outcome_unknown",
+          Object.assign(
+            new Error("Unexpected account security response status"),
+            { status: result.status },
+          ),
+          "session.status",
+          result,
+        );
       if (!result.ok)
         return problem(
           operation.startsWith("account/") && result.status === 400
@@ -331,26 +538,27 @@ export async function handleControlPanel(
                 : "auth.unavailable"
               : "auth.required",
         );
+      sessionPhase = "session.cookies";
       const responseHeaders = copyHostOnlyCookies(
         result,
         dashboard.protocol === "https:",
       );
       if (
-        !responseHeaders ||
-        (operation !== "account/revoke-other-sessions" &&
-          !responseHeaders.has("Set-Cookie"))
+        operation !== "account/revoke-other-sessions" &&
+        !responseHeaders.has("Set-Cookie")
       )
-        return problem(
-          operation.startsWith("account/")
-            ? "auth.outcome_unknown"
-            : "auth.unavailable",
+        throw new Error(
+          "Session mutation response omitted its required cookie",
         );
       return new Response(null, { status: 204, headers: responseHeaders });
-    } catch {
-      return problem(
+    } catch (cause) {
+      return localFailure(
         operation.startsWith("account/")
           ? "auth.outcome_unknown"
           : "auth.unavailable",
+        cause,
+        sessionPhase,
+        sessionResponse,
       );
     }
   }
@@ -366,6 +574,7 @@ export async function handleControlPanel(
     );
     if (!parsed.success || incoming.search)
       return problem("request.validation_failed");
+    diagnostics.protect(Object.values(parsed.data));
     const headers = new Headers({
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -373,8 +582,10 @@ export async function handleControlPanel(
       Origin: new URL(env.PLATFORM_URL).origin,
       "Sec-Fetch-Site": "same-origin",
     });
+    let creationResponse: Response | undefined;
+    let creationPhase = "projects.create.transport";
     try {
-      const result = await env.PLATFORM.fetch(
+      const result = await fetchPlatform(
         upstreamRequest(env, "/v1/control-panel/projects", {
           method: "POST",
           headers,
@@ -382,16 +593,26 @@ export async function handleControlPanel(
           signal: request.signal,
         }),
       );
-      const responseHeaders = new Headers(noStore);
-      const contentType = result.headers.get("Content-Type");
-      if (contentType) responseHeaders.set("Content-Type", contentType);
+      creationResponse = result;
+      if (!result.ok) {
+        creationPhase = "projects.create.problem";
+        const canonical = await upstreamProblem(result);
+        if (canonical) return canonical;
+      }
+      creationPhase = "projects.create.response";
+      const responseHeaders = forwardedHeaders(result);
       return new Response(result.body, {
         status: result.status,
         headers: responseHeaders,
       });
-    } catch {
-      // The admission may have committed. Inspect Project list/name before retrying.
-      return problem("auth.outcome_unknown");
+    } catch (cause) {
+      // Admission may have committed; shared inspect-first semantics require inspection.
+      return localFailure(
+        "internal.unexpected",
+        cause,
+        creationPhase,
+        creationResponse,
+      );
     }
   }
   const projectMatch =
@@ -438,8 +659,13 @@ export async function handleControlPanel(
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
     if (enableDatabase) headers.set("Content-Type", "application/json");
+    let productResponse: Response | undefined;
+    const productFamily = enableDatabase
+      ? "projects.database_enable"
+      : "projects.read";
+    let productPhase = `${productFamily}.transport`;
     try {
-      const result = await env.PLATFORM.fetch(
+      const result = await fetchPlatform(
         upstreamRequest(
           env,
           creationCatalog
@@ -453,17 +679,27 @@ export async function handleControlPanel(
           },
         ),
       );
-      const responseHeaders = new Headers(noStore);
-      const contentType = result.headers.get("Content-Type");
-      if (contentType) responseHeaders.set("Content-Type", contentType);
+      productResponse = result;
+      if (!result.ok) {
+        productPhase = `${productFamily}.problem`;
+        const canonical = await upstreamProblem(result);
+        if (canonical) return canonical;
+      }
+      productPhase = `${productFamily}.response`;
+      const responseHeaders = forwardedHeaders(result);
       // Stream bounded Platform results; do not forward cookies, redirects or provider headers.
       return new Response(result.body, {
         status: result.status,
         headers: responseHeaders,
       });
-    } catch {
-      return problem(
-        enableDatabase ? "auth.outcome_unknown" : "auth.unavailable",
+    } catch (cause) {
+      if (request.signal.aborted && !enableDatabase)
+        return problem("internal.unexpected");
+      return localFailure(
+        "internal.unexpected",
+        cause,
+        productPhase,
+        productResponse,
       );
     }
   }
@@ -475,8 +711,10 @@ export async function handleControlPanel(
     const headers = new Headers();
     const cookie = request.headers.get("Cookie");
     if (cookie) headers.set("Cookie", cookie);
+    let profileResponse: Response | undefined;
+    let profilePhase = "profile.transport";
     try {
-      const result = await env.PLATFORM.fetch(
+      const result = await fetchPlatform(
         upstreamRequest(
           env,
           accountRead
@@ -485,28 +723,70 @@ export async function handleControlPanel(
           { headers, signal: request.signal },
         ),
       );
+      profileResponse = result;
+      if (!result.ok) {
+        profilePhase = "profile.problem";
+        const canonical = await upstreamProblem(result);
+        if (canonical) return canonical;
+      }
       if (result.status === 200) {
+        profilePhase = "profile.decode";
+        const decoded = await privateProfileBody(result);
+        profilePhase = "profile.schema";
         const identity = (
           accountRead ? ControlPanelAccountSchema : ControlPanelIdentitySchema
-        ).safeParse(await privateProfileBody(result));
-        if (!identity.success) throw new Error("Invalid identity response");
+        ).safeParse(decoded);
+        if (!identity.success) {
+          const issue = identity.error.issues[0];
+          const field = issue?.path.find((part) =>
+            ["authenticated", "accountScope", "email"].includes(String(part)),
+          );
+          throw new Error(
+            `Invalid private profile contract${field ? ` at ${String(field)}` : ""}${issue ? ` (${issue.code})` : ""}`,
+          );
+        }
         return Response.json(identity.data, { headers: noStore });
       }
+      await result.body?.cancel();
       if (result.status === 401) return problem("auth.required");
       if (result.status === 403) return problem("auth.insufficient_scope");
-      return problem("auth.unavailable");
-    } catch {
-      return problem("auth.unavailable");
+      return localFailure(
+        "auth.unavailable",
+        Object.assign(
+          new Error("Private profile upstream returned an unavailable status"),
+          { status: result.status },
+        ),
+        "profile.status",
+        result,
+      );
+    } catch (cause) {
+      if (request.signal.aborted) return problem("auth.unavailable");
+      return localFailure(
+        "auth.unavailable",
+        cause,
+        profilePhase,
+        profileResponse,
+      );
     }
   }
   if (incoming.pathname.startsWith("/api/"))
     return new Response("Not Found", { status: 404, headers: noStore });
-  const asset = await env.ASSETS.fetch(request);
-  const headers = new Headers(asset.headers);
-  headers.set("Content-Security-Policy", dashboardAssetContentSecurityPolicy());
-  headers.set("Referrer-Policy", "same-origin");
-  headers.set("X-Content-Type-Options", "nosniff");
-  return new Response(asset.body, { status: asset.status, headers });
+  let assetPhase = "assets.fetch";
+  try {
+    const asset = await env.ASSETS.fetch(request);
+    assetPhase = "assets.response";
+    const headers = new Headers(asset.headers);
+    headers.set(
+      "Content-Security-Policy",
+      dashboardAssetContentSecurityPolicy(),
+    );
+    headers.set("Referrer-Policy", "same-origin");
+    headers.set("X-Content-Type-Options", "nosniff");
+    return new Response(asset.body, { status: asset.status, headers });
+  } catch (cause) {
+    if (request.signal.aborted) return problem("internal.unexpected");
+    return localFailure("internal.unexpected", cause, assetPhase);
+  }
 }
 
 export default { fetch: handleControlPanel };

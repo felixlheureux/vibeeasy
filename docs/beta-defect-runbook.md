@@ -374,3 +374,26 @@ actual phase/request/operation/error references to inspect the original graph.
 The same text is present in REST and both MCP protocol content paths. It does not
 change inspect-first or authorize another edit, save, reset or release. Supported
 host wrappers remain outside server control; 470 retains the explicit host deferral.
+
+
+## Dashboard BFF local failures
+
+The existing dashboard Worker custom-log destination receives
+`dashboard.bff_failure` with service control-panel, a fixed route/boundary phase,
+canonical error code and request/operation/error references. Look up the reference
+returned in the local problem; Operation-Id is also forwarded to Platform and may
+be supplied as a validated UUID before the request. It never makes a mutation
+idempotent. A valid upstream problem retains its original reference and creates
+no unrelated BFF occurrence. Binary archive responses retain Task462 request/
+operation headers across late transfer failure; inspect the upstream stream owner.
+
+The BFF record contains a bounded selected private exception graph and safe upstream
+status/correlation, without request URL/body/credentials, private profile or archive
+content. profile.decode/schema, archive.transport/problem/cleanup/status,
+session.transport/problem/cleanup/cookies/status and projects.* transport/problem/
+response phases identify the boundary. Read-only asset failures use assets.fetch/
+response. Independent response cleanup failures remain beside the primary. Missing
+local error_id can mean the log sink failed; no reference proves searchable
+hosted ingestion. Generated dashboard logging enables custom logs and disables
+invocation URLs; base config alone is not deployed proof. Task470 owns actual
+lookup under the existing destination, without replaying uncertain mutations.
