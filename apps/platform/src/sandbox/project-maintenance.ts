@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { type Env, getRuntimeConfig } from "../env.js";
-import { enrichError } from "../errors.js";
+import { enrichError, projectPrivateError, VibeEasyError } from "../errors.js";
 import { requestTelemetry } from "../observability.js";
 import { receiveNativeFailure } from "./native-error.js";
 import { assertInternalProjectId } from "./runtime.js";
@@ -17,7 +17,19 @@ type PendingCheckpoint = {
   /** No quiescence on this delivery; preserve identity in case an earlier return was lost. */
   deferred?: boolean;
 };
+type Scheduling = {
+  intentId: string;
+  status: "waiting" | "in_flight" | "backoff" | "blocked";
+  attempts: number;
+  failures: number;
+  reason?: string;
+  nextAction?: "retry_pre_effect" | "inspect_exact_intent";
+  firstFailure?: { errorId?: string; at: number; phase: string };
+  lastFailure?: { errorId?: string; at: number; phase: string };
+};
 export type MaintenanceState = {
+  scheduling?: Scheduling;
+
   activityEpoch: number;
   checkpointedEpoch: number;
   firstUncheckpointedAt: number | null;
@@ -45,6 +57,7 @@ export class ProjectMaintenance extends DurableObject<Env> {
   }
 
   private due(state: MaintenanceState): number | null {
+    if (state.scheduling?.status === "blocked") return null;
     if (state.pendingCheckpoint)
       return Math.max(
         state.pendingCheckpoint.retryAt,
@@ -89,6 +102,7 @@ export class ProjectMaintenance extends DurableObject<Env> {
       await tx.put(STATE_KEY, state);
       const due = this.due(state);
       if (due !== null) await tx.setAlarm(due);
+      else await tx.deleteAlarm();
     });
   }
 
@@ -158,6 +172,7 @@ export class ProjectMaintenance extends DurableObject<Env> {
     const pending = state?.pendingRetirement;
     return (
       !!state &&
+      state.scheduling?.status !== "blocked" &&
       !!pending &&
       pending.intentId === intentId &&
       state.activityEpoch === pending.targetEpoch &&
@@ -168,60 +183,144 @@ export class ProjectMaintenance extends DurableObject<Env> {
     );
   }
 
+  private admit(
+    previous: Scheduling | undefined,
+    intentId: string,
+  ): Scheduling {
+    return {
+      intentId,
+      failures: previous?.failures ?? 0,
+      ...previous,
+      status: "in_flight",
+      attempts: (previous?.attempts ?? 0) + 1,
+    };
+  }
+
   async alarm(): Promise<void> {
-    const projectId = this.projectId();
-    const policy = getRuntimeConfig(this.env);
-    const now = Date.now();
-    const pending = await this.ctx.storage.transaction(async (tx) => {
-      const state = await tx.get<MaintenanceState>(STATE_KEY);
-      if (!state) return null;
-      const due = this.due(state);
-      if (due === null) return null;
-      if (due > now) {
-        await tx.setAlarm(due);
-        return null;
-      }
-      if (
-        !state.pendingCheckpoint &&
-        (state.pendingRetirement || state.firstUncheckpointedAt === null)
-      ) {
-        state.pendingRetirement ??= {
+    // Initialization is accountable too. No RPC may run before this transaction
+    // durably records admission and its watchdog.
+    const initialize = async () => {
+      const projectId = this.projectId();
+      const policy = getRuntimeConfig(this.env);
+      const now = Date.now();
+      const pending = await this.ctx.storage.transaction(async (tx) => {
+        const state = await tx.get<MaintenanceState>(STATE_KEY);
+        if (!state) return null;
+        const due = this.due(state);
+        if (due === null) {
+          await tx.deleteAlarm();
+          return null;
+        }
+        if (due > now) {
+          await tx.setAlarm(due);
+          return null;
+        }
+        const retained = state.pendingCheckpoint ?? state.pendingRetirement;
+        if (
+          retained &&
+          (!state.scheduling || state.scheduling.status === "in_flight")
+        ) {
+          // Old state or an expired in-flight watchdog cannot prove non-execution.
+          const reason = state.scheduling
+            ? "response_unknown"
+            : "legacy_pending_unknown";
+          state.scheduling = {
+            intentId: retained.intentId,
+            attempts: state.scheduling?.attempts ?? 0,
+            failures: state.scheduling?.failures ?? 0,
+            ...state.scheduling,
+            status: "blocked",
+            reason,
+            nextAction: "inspect_exact_intent",
+          };
+          await tx.put(STATE_KEY, state);
+          await tx.deleteAlarm();
+          return {
+            kind: "blocked" as const,
+            intentId: retained.intentId,
+            reason,
+          };
+        }
+        if (
+          !state.pendingCheckpoint &&
+          (state.pendingRetirement || state.firstUncheckpointedAt === null)
+        ) {
+          state.pendingRetirement ??= {
+            intentId: newUuidV7(),
+            targetEpoch: state.activityEpoch,
+            retryAt: now,
+          };
+          state.pendingRetirement.retryAt =
+            now +
+            policy.coordinator.admissionWaitMs +
+            policy.operations.defaultOperationTimeoutMs +
+            policy.maintenance.alarmRetryDelayMs;
+          state.scheduling = this.admit(
+            state.scheduling,
+            state.pendingRetirement.intentId,
+          );
+          await tx.put(STATE_KEY, state);
+          await tx.setAlarm(state.pendingRetirement.retryAt);
+          return {
+            kind: "retire" as const,
+            intentId: state.pendingRetirement.intentId,
+          };
+        }
+        state.pendingCheckpoint ??= {
           intentId: newUuidV7(),
           targetEpoch: state.activityEpoch,
+          reason: "retirement",
           retryAt: now,
+          newerActivityAt: null,
+          retire: true,
         };
-        state.pendingRetirement.retryAt =
+        // A crash/lost RPC leaves in-flight admission. The watchdog blocks for
+        // inspection instead of authorizing another checkpoint mutation.
+        state.pendingCheckpoint.deferred = false;
+        state.pendingCheckpoint.retryAt =
           now +
           policy.coordinator.admissionWaitMs +
-          policy.operations.defaultOperationTimeoutMs +
+          policy.operations.checkpointTimeoutMs +
           policy.maintenance.alarmRetryDelayMs;
+        state.scheduling = this.admit(
+          state.scheduling,
+          state.pendingCheckpoint.intentId,
+        );
         await tx.put(STATE_KEY, state);
-        await tx.setAlarm(state.pendingRetirement.retryAt);
-        return {
-          kind: "retire" as const,
-          intentId: state.pendingRetirement.intentId,
-        };
+        await tx.setAlarm(state.pendingCheckpoint.retryAt);
+        return { kind: "checkpoint" as const, ...state.pendingCheckpoint };
+      });
+      return { projectId, policy, pending };
+    };
+    const initialized = await initialize().catch((cause: unknown) => {
+      try {
+        const telemetry = requestTelemetry(
+          this.env,
+          undefined,
+          undefined,
+          undefined,
+          this.ctx,
+        );
+        let projectId: string | undefined;
+        try {
+          projectId = formatProjectId(this.projectId());
+        } catch {
+          /* Invalid identity is the primary initialization failure. */
+        }
+        telemetry
+          .child(projectId ? { project_id: projectId } : {})
+          .capture(enrichError(cause, { phase: "maintenance.initialize" }));
+      } catch {
+        // Last-resort pre-context evidence must never replace the primary.
+        try {
+          console.error(projectPrivateError(cause).evidence);
+        } catch {
+          /* Original is rethrown below. */
+        }
       }
-      state.pendingCheckpoint ??= {
-        intentId: newUuidV7(),
-        targetEpoch: state.activityEpoch,
-        reason: "retirement",
-        retryAt: now,
-        newerActivityAt: null,
-        retire: true,
-      };
-      // A crash/lost RPC cannot consume the last scheduled retry. Admission and
-      // checkpoint clocks remain bounded independently of the alarm schedule.
-      state.pendingCheckpoint.deferred = false;
-      state.pendingCheckpoint.retryAt =
-        now +
-        policy.coordinator.admissionWaitMs +
-        policy.operations.checkpointTimeoutMs +
-        policy.maintenance.alarmRetryDelayMs;
-      await tx.put(STATE_KEY, state);
-      await tx.setAlarm(state.pendingCheckpoint.retryAt);
-      return { kind: "checkpoint" as const, ...state.pendingCheckpoint };
+      throw cause;
     });
+    const { projectId, policy, pending } = initialized;
     if (!pending) return;
     const telemetry = requestTelemetry(
       this.env,
@@ -231,19 +330,29 @@ export class ProjectMaintenance extends DurableObject<Env> {
       this.ctx,
     ).child({ project_id: formatProjectId(projectId) });
     let stage = `maintenance.${pending.kind}`;
+    let retryable = false;
     try {
+      if (pending.kind === "blocked")
+        throw new VibeEasyError("workspace.outcome_unknown", {
+          cause: new Error(pending.reason),
+        });
       if (pending.kind === "retire") {
         const outcome = await this.env.WORKSPACE_MAINTENANCE.retire(
           projectId,
           pending.intentId,
         );
+        if (outcome === "unknown")
+          throw new VibeEasyError("workspace.outcome_unknown", {
+            cause: new Error("idle_retirement_unknown"),
+          });
         stage = "maintenance.retirement_persist";
         await this.ctx.storage.transaction(async (tx) => {
           const state = await tx.get<MaintenanceState>(STATE_KEY);
           if (!state || state.pendingRetirement?.intentId !== pending.intentId)
             return;
           state.lastRetirement = outcome;
-          if (outcome !== "unknown") state.pendingRetirement = undefined;
+          state.pendingRetirement = undefined;
+          state.scheduling = undefined;
           state.retirementRetryAt =
             Date.now() + policy.maintenance.alarmRetryDelayMs;
           await tx.put(STATE_KEY, state);
@@ -264,14 +373,20 @@ export class ProjectMaintenance extends DurableObject<Env> {
         pending.intentId,
         pending.retire ?? false,
       );
+      if (result.outcome === "retryable") {
+        retryable = true;
+        stage = "maintenance.checkpoint_pre_effect";
+        throw result.failure;
+      }
       stage = "maintenance.checkpoint_persist";
       await this.ctx.storage.transaction(async (tx) => {
         const state = await tx.get<MaintenanceState>(STATE_KEY);
         if (!state || state.pendingCheckpoint?.intentId !== pending.intentId)
           return;
         if (result.outcome === "deferred") {
-          // This delivery did not checkpoint. An earlier response may have
-          // been lost, so retain its exact intent and coverage for inspection.
+          // This delivery settled without checkpointing. Retain exact intent
+          // and coverage; only this proven no-effect outcome may defer quietly.
+          if (state.scheduling) state.scheduling.status = "waiting";
           state.pendingCheckpoint.deferred = true;
           state.pendingCheckpoint.retryAt =
             Date.now() + policy.maintenance.alarmRetryDelayMs;
@@ -291,6 +406,7 @@ export class ProjectMaintenance extends DurableObject<Env> {
         state.firstUncheckpointedAt = state.pendingCheckpoint.newerActivityAt;
         state.pendingCheckpoint = null;
         state.pendingRetirement = undefined;
+        state.scheduling = undefined;
         if (!result.backgroundActive && state.lastRetirement !== "retired")
           state.lastRetirement = "cold";
         // Resumed writers can mutate after the saved pair. Retain dirty truth
@@ -316,21 +432,59 @@ export class ProjectMaintenance extends DurableObject<Env> {
       } catch (received) {
         primary = received;
       }
-      telemetry.capture(enrichError(primary, { phase: stage }));
-      // Retain even terminal/unknown intents; only verified completion advances
-      // durability. Explicit rescheduling outlives Cloudflare's six retries.
+      // A lifecycle denial with retained source intent needs operator attention,
+      // unlike a routine public not-found/archived response.
+      const report =
+        primary instanceof VibeEasyError &&
+        (primary.code === "project.archived" ||
+          primary.code === "project.not_found")
+          ? new VibeEasyError("workspace.outcome_unknown", { cause: primary })
+          : primary;
+      const errorId = telemetry.capture(enrichError(report, { phase: stage }));
       try {
         await this.ctx.storage.transaction(async (tx) => {
           const state = await tx.get<MaintenanceState>(STATE_KEY);
           if (!state) return;
-          const retained =
-            pending.kind === "checkpoint"
-              ? state.pendingCheckpoint
-              : state.pendingRetirement;
+          const retained = state.pendingCheckpoint ?? state.pendingRetirement;
           if (retained?.intentId !== pending.intentId) return;
-          retained.retryAt = Date.now() + policy.maintenance.alarmRetryDelayMs;
+          const scheduling =
+            state.scheduling ?? this.admit(undefined, pending.intentId);
+          scheduling.failures++;
+          const reference = {
+            at: Date.now(),
+            phase: stage,
+            ...(errorId ? { errorId } : {}),
+          };
+          scheduling.firstFailure ??= reference;
+          scheduling.lastFailure = reference;
+          const canRetry =
+            retryable &&
+            scheduling.failures < policy.maintenance.transientFailureLimit;
+          scheduling.status = canRetry ? "backoff" : "blocked";
+          // Only canonical owned codes are retained, never provider prose.
+          scheduling.reason = retryable
+            ? canRetry
+              ? "pre_effect_failure"
+              : "transient_budget_exhausted"
+            : primary instanceof VibeEasyError
+              ? primary.code
+              : "unclassified_outcome";
+          if (pending.kind === "blocked") scheduling.reason = pending.reason;
+          scheduling.nextAction = canRetry
+            ? "retry_pre_effect"
+            : "inspect_exact_intent";
+          state.scheduling = scheduling;
+          if (canRetry)
+            retained.retryAt =
+              Date.now() +
+              Math.min(
+                policy.maintenance.failureBackoffMaxMs,
+                policy.maintenance.alarmRetryDelayMs *
+                  2 ** (scheduling.failures - 1),
+              );
           await tx.put(STATE_KEY, state);
-          await tx.setAlarm(retained.retryAt);
+          if (canRetry) await tx.setAlarm(retained.retryAt);
+          else await tx.deleteAlarm();
         });
       } catch (reschedule) {
         telemetry.capture(

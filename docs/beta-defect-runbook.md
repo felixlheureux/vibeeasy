@@ -206,3 +206,43 @@ and diagnostic correlation in Task 113; never commit conversation contents or to
 Remove probes locally and from served bytes, close owned processes/browser
 contexts and inspect the final worktree before claiming completion. Synthetic
 Sentry evidence can remain under normal provider retention with an explicit note.
+
+## Blocked Project maintenance
+
+ProjectMaintenance's private `maintenance` record owns alarm scheduling, not source
+truth. Inspect the exact Project's record with existing authorized DO/Explorer
+operator tooling where available. `pendingCheckpoint`/`pendingRetirement` retain
+the original intent and target epoch; `scheduling` retains status, attempts,
+failures, firstFailure/lastFailure (time, phase, optional errorId), reason and
+nextAction. Use those error IDs or the exact intent as operation_id with the
+existing `diagnose` commands above. References identify capture occurrences, not
+proof of searchable ingestion. Missing references mean capture was unavailable or
+the previous response never reached this Worker; inspect origin/provider evidence.
+
+`backoff` with `retry_pre_effect` permits only the trusted pre-checkpoint failure
+path. It retries automatically with the same intent and finite budget.
+`waiting` means a settled busy veto; it can resume when normal idle eligibility
+returns. `blocked` with `inspect_exact_intent` performs no further checkpoint or
+retirement RPC, even after new activity, eviction or duplicate alarm delivery.
+The pending dirty generation is deliberately retained. Do not clear it to stop
+alerts or use manual checkpoint/ensure/destroy as a retry mechanism.
+
+For a blocked source/recovery fence, inspect the exact PostgreSQL checkpoint and
+current source/D1 pair, retained immutable backup integrity, coordinator admission
+and native capture/retirement receipts without waking compute. A ready checkpoint
+alone cannot prove retirement, writer settlement or newer dirty coverage. For
+archived/missing Projects preserve the unexplained pending source intent; lifecycle
+changes do not settle effects. Unknown clean retirement is also blocked and must
+not repeat destruction. An old intent without scheduling evidence is
+`legacy_pending_unknown`; an expired admitted watchdog is `response_unknown`.
+
+There is no generic supported blocked-resume RPC or public reset. An explicit
+operator repair needs exact Project/intent authority, validated effect settlement
+and source-continuity evidence, then a reviewed intent/epoch-guarded atomic state
+transition retaining first/last evidence and newer activity. Neither changing an
+alarm nor resetting the attempt budget is a validated resolution. If current
+hosted operator tooling cannot establish and apply such a repair, leave the
+intent blocked and escalate with its references; do not invent a reset command.
+Normal busy and proven pre-effect recovery remain automatic. Task470 owns hosted
+retrieval/observation-window acceptance of this policy; local workerd proof alone
+does not certify that deployment.

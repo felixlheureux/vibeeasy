@@ -49,6 +49,8 @@ export const RuntimeConfigSchema = z
     maintenance: z.object({
       idleRetirementDelayMs: positive,
       alarmRetryDelayMs: positive,
+      failureBackoffMaxMs: positive,
+      transientFailureLimit: positive.max(100),
     }),
     workspace: z.object({
       commandTimeoutMs: positive,
@@ -78,6 +80,15 @@ export const RuntimeConfigSchema = z
     }),
   })
   .superRefine((config, ctx) => {
+    if (
+      config.maintenance.failureBackoffMaxMs <
+      config.maintenance.alarmRetryDelayMs
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["maintenance", "failureBackoffMaxMs"],
+        message: "Maintenance backoff cap must cover the base delay",
+      });
     if (
       config.deployments.healthTimeoutMs >
         config.deployments.deploymentTimeoutMs ||
@@ -205,6 +216,8 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     // Automatic durability occurs only before eligible idle retirement.
     idleRetirementDelayMs: 90_000,
     alarmRetryDelayMs: 30_000,
+    failureBackoffMaxMs: 300_000,
+    transientFailureLimit: 5,
   }),
   workspace: Object.freeze({
     commandTimeoutMs: 120_000,

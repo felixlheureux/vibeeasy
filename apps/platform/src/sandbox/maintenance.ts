@@ -31,11 +31,24 @@ export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
     assertInternalProjectId(projectId);
     SourceBackupOperationIdSchema.parse(intentId);
     try {
-      return await createAutomaticCheckpointService(this.env).checkpoint(
-        projectId,
-        intentId,
-        retire,
-      );
+      const result = await createAutomaticCheckpointService(
+        this.env,
+      ).checkpoint(projectId, intentId, retire);
+      if (result.outcome === "retryable")
+        return {
+          ...result,
+          failure: captureNativeOrigin(
+            enrichError(result.failure, {
+              phase: "maintenance.checkpoint_pre_effect",
+            }),
+            this.env,
+            formatProjectId(projectId),
+            "maintenance.checkpoint",
+            undefined,
+            intentId,
+          ),
+        };
+      return result;
     } catch (cause) {
       throw captureNativeOrigin(
         enrichError(cause, { phase: "maintenance.checkpoint" }),

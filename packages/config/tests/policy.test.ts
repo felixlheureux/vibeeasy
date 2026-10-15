@@ -15,6 +15,8 @@ describe("typed policy ownership", () => {
     expect(DEFAULT_RUNTIME_CONFIG.maintenance).toEqual({
       idleRetirementDelayMs: 90_000,
       alarmRetryDelayMs: 30_000,
+      failureBackoffMaxMs: 300_000,
+      transientFailureLimit: 5,
     });
     for (const idleRetirementDelayMs of [
       0,
@@ -29,6 +31,13 @@ describe("typed policy ownership", () => {
     expect(() =>
       resolveRuntimeConfig({ maintenance: { alarmRetryDelayMs: -1 } }),
     ).toThrow();
+    for (const maintenance of [
+      { transientFailureLimit: 0 },
+      { transientFailureLimit: 101 },
+      { failureBackoffMaxMs: 0 },
+      { failureBackoffMaxMs: 1 },
+    ])
+      expect(() => resolveRuntimeConfig({ maintenance })).toThrow();
     expect(
       resolveRuntimeConfig({
         maintenance: { idleRetirementDelayMs: 1000, alarmRetryDelayMs: 500 },

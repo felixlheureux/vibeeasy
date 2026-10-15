@@ -1040,6 +1040,41 @@ describe("DirectoryBackup checkpoint persistence boundary", () => {
     expect(retire).not.toHaveBeenCalled();
   });
 
+  it("automatic pre-effect database failure is retryable without entering checkpoint capture", async () => {
+    const failure = new Error("distinct_automatic_database_open_failure");
+    const service = new AutomaticDevelopmentCheckpointService(
+      async () => {
+        throw failure;
+      },
+      coordinator,
+      () => {
+        throw new Error("checkpoint must not be constructed");
+      },
+      async () => {
+        throw new Error("runtime must not be observed");
+      },
+    );
+    expect(await service.checkpoint(projectId, newUuidV7())).toEqual({
+      outcome: "retryable",
+      failure,
+    });
+    expect(runtime.prepareLocalCheckpoint).not.toHaveBeenCalled();
+    expect(await current()).toBeNull();
+  });
+
+  it("automatic capture failure cannot be classified as pre-effect retryable", async () => {
+    const failure = new VibeEasyError("workspace.source_continuity_unknown", {
+      cause: new Error("distinct_automatic_source_fence"),
+    });
+    runtime.prepareLocalCheckpoint.mockRejectedValueOnce(failure);
+    await expect(automatic().checkpoint(projectId, newUuidV7())).rejects.toBe(
+      failure,
+    );
+    expect(runtime.prepareLocalCheckpoint).toHaveBeenCalledOnce();
+    expect(runtime.captureSource).not.toHaveBeenCalled();
+    expect(await current()).toBeNull();
+  });
+
   it("automatic checkpoint checks fresh active Project truth before touching runtime", async () => {
     await db
       .update(schema.projects)
