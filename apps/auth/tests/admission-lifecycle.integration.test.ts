@@ -6,7 +6,9 @@ import * as dbModule from "@vibeeasy/db";
 import {
   checkUserAdmission,
   createBetaAdmission,
-  createDb,
+  createConnectedDatabase,
+  type ConnectedDatabase,
+  type ConnectedDatabaseHandle,
   ensureUserWorkspace,
   resolveUserWorkspace,
   revokeBetaAdmission,
@@ -15,6 +17,7 @@ import {
 } from "@vibeeasy/db";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { eq, inArray } from "drizzle-orm";
+import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { createAuthFailureCapture } from "../src/failure-capture.js";
 import { createAdmissionLifecycleHooks } from "../src/lifecycle.js";
@@ -29,9 +32,8 @@ const env = {
   BETTER_AUTH_SECRET: "test-secret-at-least-thirty-two-characters",
   MCP_RESOURCE_URL: resource,
 } as never;
-const db = createDb({
-  HYPERDRIVE: { connectionString: inject("databaseUrl") },
-});
+let db: ConnectedDatabase;
+let dbHandle: ConnectedDatabaseHandle;
 
 const cleanupEmails: string[] = [];
 const cleanupAdmissionIds: string[] = [];
@@ -48,6 +50,8 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
   let artifactDirectory: string;
   let compiledCreateAuth: typeof createAuth;
   beforeAll(async () => {
+    dbHandle = await createConnectedDatabase(inject("databaseUrl"));
+    db = dbHandle.db;
     // Match the private SDK's deployed filename allowlist without admitting
     // local filesystem paths or fabricating Error.stack coordinates.
     artifactDirectory = await mkdtemp(join(import.meta.dirname, "../node_modules/.session-origin-"));
@@ -95,7 +99,7 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
         await db.delete(schema.user).where(inArray(schema.user.id, userIds));
       }
     }
-    await db.$client.end();
+    await dbHandle.close();
   });
 
   it("redeems a token-only invite once and recovers the admitted session", async () => {
@@ -544,11 +548,10 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
 
   it("captures the actual admission DB rejection before classification and framework-consumed DB failure before Response conversion", async () => {
     await authEvidence(async (captureFailure, events, settle) => {
-      const broken = createDb({
-        HYPERDRIVE: { connectionString: inject("databaseUrl") },
-      });
+      const brokenHandle = await createConnectedDatabase(inject("databaseUrl"));
+      const broken = brokenHandle.db;
       await broken.$client.query("SELECT 1");
-      await broken.$client.end();
+      await brokenHandle.close();
       const queries = vi.spyOn(broken.$client, "query");
       const hooks = createAdmissionLifecycleHooks(broken, { captureFailure });
       await expect(
@@ -607,11 +610,10 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       const cookie = sessionCookie(signup);
       expect(cookie).toContain("session_token");
       await authEvidence(async (captureFailure, events, settle) => {
-        const broken = createDb({
-          HYPERDRIVE: { connectionString: inject("databaseUrl") },
-        });
+        const brokenHandle = await createConnectedDatabase(inject("databaseUrl"));
+        const broken = brokenHandle.db;
         await broken.$client.query("SELECT 1");
-        await broken.$client.end();
+        await brokenHandle.close();
         const auth = compiledCreateAuth(env, broken, { captureFailure });
         if (entry !== "http") {
           await expect(auth.api.getSession({
@@ -654,11 +656,14 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       });
       expect(signup.status).toBe(200);
       const cookie = sessionCookie(signup);
-      const broken = createDb({ HYPERDRIVE: { connectionString: inject("databaseUrl") } });
-      await broken.$client.query("SELECT 1");
-      await broken.$client.end();
-      const close = vi.spyOn(broken.$client, "end").mockRejectedValue(new Error("distinct session cleanup failure password=private-session-cleanup"));
-      const database = vi.spyOn(dbModule, "createDb").mockReturnValue(broken);
+      const originalConnect = Client.prototype.connect;
+      const originalEnd = Client.prototype.end;
+      const connect = vi.spyOn(Client.prototype, "connect").mockImplementation(async function (this: Client) {
+        await (originalConnect as () => Promise<Client>).call(this);
+        await (originalEnd as () => Promise<void>).call(this);
+        return this;
+      } as never);
+      const close = vi.spyOn(Client.prototype, "end").mockRejectedValue(new Error("distinct session cleanup failure password=private-session-cleanup"));
       try {
         await authEvidence(async (_capture, events, settle, waitUntil) => {
           const response = await createAuthApp().request(`${base}${path}`, {
@@ -682,7 +687,7 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
           expect(events[0]).not.toContain(cookie);
         });
       } finally {
-        database.mockRestore();
+        connect.mockRestore();
         close.mockRestore();
       }
     },
@@ -856,23 +861,22 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
           return new Response("", { status: 200 });
         });
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      const originalCreate = dbModule.createDb;
+      const originalScope = dbModule.withConnectedDatabase;
       const database = vi
-        .spyOn(dbModule, "createDb")
-        .mockImplementation((input) => {
-          const owned = originalCreate(input);
-          const end = owned.$client.end.bind(owned.$client);
-          const close = vi
-            .spyOn(owned.$client, "end")
-            .mockImplementation(async () => {
+        .spyOn(dbModule, "withConnectedDatabase")
+        .mockImplementation((input, action, report) =>
+          originalScope(input, action, report, (connectionString) => {
+            const client = new Client({ connectionString });
+            const end = client.end.bind(client);
+            const close = vi.fn(async () => {
               await end();
-              throw new Error(
-                "distinct owned Auth database close rejected password=private-close-password",
-              );
+              throw new Error("distinct owned Auth database close rejected password=private-close-password");
             });
-          closes.push(close);
-          return owned;
-        });
+            vi.spyOn(client, "end").mockImplementation(close);
+            closes.push(close);
+            return client;
+          }),
+        );
       const workspace =
         mode === "both"
           ? vi

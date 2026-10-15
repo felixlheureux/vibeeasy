@@ -280,6 +280,9 @@ importers:
       '@types/node':
         specifier: ^24.5.2
         version: 24.13.6
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
       '@types/react':
         specifier: ^19.0.2
         version: 19.3.0
@@ -295,6 +298,9 @@ importers:
       miniflare:
         specifier: 5.20260921.0-alpha
         version: 5.20260921.0-alpha(@types/node@24.13.6)
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
       typescript:
         specifier: ^5.7.2
         version: 5.9.3

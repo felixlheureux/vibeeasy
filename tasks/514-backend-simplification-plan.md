@@ -71,7 +71,7 @@ Implement through existing owners 495/496/498/499, 477/486/487 and 502 using the
 | Old owner | Replacement or deletion owner | Retained assertion and proof |
 | --- | --- | --- |
 | `RequestScopedClient` lazy connect, query chain, callback overrides and private `_connected` read | 519 connected handle/scope; 522 deletes the old subclass after 520/521 move callers | Ordinary pg query/callback/Drizzle transaction, failed connect, independent later scope and exact close: 519 package unit and real PostgreSQL integration |
-| Auth `withAuthDatabase` connection/close mechanics | 520 adopts the 519 scope while retaining Auth-specific framework-consumed error accumulation and diagnostic capture | 520 Auth lifecycle/integration proof; 525 final hosted Auth proof |
+| Auth `withAuthDatabase` connection/close mechanics and lazy `createDb` fixtures | 520 moves production actions to `withConnectedDatabase`; Auth keeps framework-consumed evidence and capture, while integration fixtures own connected handles | 520 real Auth PostgreSQL, Worker and browser proof; 525 final hosted Auth proof |
 | Platform `createDatabaseScope` connection/close mechanics | 521 adopts the 519 scope while retaining Platform phase/error policy | 521 Platform scope/integration proof; 525 final hosted Platform proof |
 | CLI, Workflow, local/cloud fixture and launcher `createDb` / `createDatabaseClient` callers | 522 migrates or removes each after the service consumers move | 522 focused fixture/CLI/Workflow proof and full deterministic gate; no duplicate legacy factory remains |
 

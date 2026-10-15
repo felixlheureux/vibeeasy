@@ -107,6 +107,10 @@ retirement. Live hosts route directly to `apps/dispatch`, the tiny
 KV-to-candidate router, without Platform/Auth or development compute.
 
 Auth admission distinguishes owned typed denial from infrastructure failure.
+Each Auth database action opens a connected invocation-owned PostgreSQL client,
+constructs Better Auth/Drizzle inside that scope, and closes before returning the
+completed response. Auth retains framework-consumed failure evidence until close
+settles; a cleanup/reporting failure cannot erase an established cookie or redirect.
 Only `admission.not_found` enters the existing session recovery branch; expected
 missing/expired/revoked/consumed admission stays non-enumerating and quiet. Owned
 hooks capture infrastructure causes before Better Auth can convert them, including

@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [519](519-owned-postgres-connection-primitive.md)
 **Open questions:** none
@@ -42,10 +42,10 @@ Use 519 pinned-driver research and installed Better Auth Drizzle adapter source.
 
 ## Behavior and acceptance
 
-- [ ] AC1: Successful signup/sign-in/session and admission paths preserve cookies, identity and Workspace convergence using one owned connected scope.
-- [ ] AC2: Connection/action/close and framework-consumed failures preserve original diagnostics without changing successful redirects or admitting denied users.
-- [ ] AC3: Every Auth createDb/direct client cleanup site is migrated; clients are absent from module/global state and unused Auth cleanup duplication is removed.
-- [ ] AC4: OAuth validation, token isolation and revocation behavior remain unchanged.
+- [x] AC1: Successful signup/sign-in/session and admission paths preserve cookies, identity and Workspace convergence using one owned connected scope.
+- [x] AC2: Connection/action/close and framework-consumed failures preserve original diagnostics without changing successful redirects or admitting denied users.
+- [x] AC3: Every Auth createDb/direct client cleanup site is migrated; clients are absent from module/global state and unused Auth cleanup duplication is removed.
+- [x] AC4: OAuth validation, token isolation and revocation behavior remain unchanged.
 
 | Criterion | Required scenario / proof boundary |
 | --- | --- |
@@ -98,4 +98,12 @@ Commit with exact subject `520-auth-owned-database-lifetimes`; include purpose a
 
 ## Completion record
 
-Fill during execution, not before proof exists: branch/base/predecessors; AC → actual behavior/owner; resolved decisions and pin/source/consequence; commands/discovered cases/candidate/results; deleted owners and preserved assertions; docs; **Open questions: none** at completion; owned cleanup/residues; commit/target/verified remote result. If blocked, state completed ACs, first failure, exact remaining question/gate, resolution owner, owned resources and safe next action. Required defects are not optional follow-ups.
+Starting state: clean `main` at `41fd421b61ab5018322ea406a41dc72ea8e3b862`, tracking `origin/main`. Predecessor 519 was complete with its connected PostgreSQL/Drizzle proof. Suspended 513, 434's separate named-host deferral and accepted 470 evidence were untouched.
+
+- AC1/AC3: Auth `withAuthDatabase` now invokes the 519 connected scope; Better Auth/Drizzle is constructed only inside the awaited action. The shared `Database` query type accepts the ordinary `pg.Client` while staged Platform callers still use the old subtype until 521/522. Auth migration and OAuth integration fixtures own explicit connected handles. Search `rg -n 'createDb|createDatabaseClient|RequestScopedClient|\$client\.end' apps/auth --glob '*.ts'` found no remaining Auth caller or direct close.
+- AC2: The Auth adapter retains distinct framework-consumed failures until the shared scope settles close, then captures the combined cause once. A completed Response and its cookies/redirect survive close or capture-sink failure. Real PostgreSQL integration covers session origin through direct, HTTP and page paths, quiet denials, committed after-hook failure and action-plus-close evidence; the unit suite covers connection/readiness denial and safe reporting. No query or mutation retry was added.
+- AC4: Local Worker OAuth suites retain discovery, resource/scope, token isolation and revocation assertions; real OAuth pages integration and the local Chromium Auth journey passed. Hosted supported-host/Hyperdrive acceptance remains owned by 525, not reported as a pass here.
+- Research: retained lockfile Better Auth/Drizzle adapter 1.7.7 and Drizzle 0.45.3; inspected installed Better Auth `auth/base.mjs` and `api/dispatch.mjs` plus the installed adapter and 519's pinned-driver evidence. The handler awaits the action, so client close follows its completed Response. Test-only `pg` 8.23.0 and `@types/pg` 8.23.1 let the real-client close fault remain an owned fixture. No provider, protocol or package upgrade.
+- Verification: `corepack pnpm --filter @vibeeasy/auth test:integration` (2 files/36 tests), `test:unit` (4/30), `test:worker` (26 + 1), root `test:auth:browser` (1/2), Auth and db typechecks, architecture and docs checks passed. Fresh root `corepack pnpm check` passed 32/32 tasks, zero cached, including 45 Platform integration files/522 tests, on the code/domain-doc candidate. The first unit attempt used a factory spy that could not intercept the shared scope's lexical factory; the first integration attempt exposed a page-module spy gap. The corrected scope fake and real pg closed-client injection passed focused then full suites. No timeout or assertion was weakened.
+- Removal/docs: removed Auth's direct `createDb`/`$client.end` connection and cleanup branches, retaining its diagnostic accumulation and all meaningful 460/461/469/528 assertions. Updated `docs/architecture.md`, `docs/code-architecture.md` and 514's removal map. No public schema, environment, resource naming, starter or deployment contract changed.
+- Open questions: none. Debug residues: none; fixture containers and browser processes exited. Delivery SHA and verified `origin/main` result are reported in the final response.

@@ -163,5 +163,6 @@ export function createDb(input: DatabaseBindingInput) {
   return drizzle(client, { schema });
 }
 
-export type Database = ReturnType<typeof createDb>;
+// The shared query contract accepts both staged callers and owned pg.Client scopes.
+export type Database = ReturnType<typeof drizzle<typeof schema, Client>>;
 export type DatabaseClient = RequestScopedClient;

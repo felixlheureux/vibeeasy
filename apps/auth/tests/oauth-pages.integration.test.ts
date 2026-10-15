@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import {
+  type ConnectedDatabase,
+  type ConnectedDatabaseHandle,
   createBetaAdmission,
-  createDb,
+  createConnectedDatabase,
   resolveUserWorkspace,
   schema,
 } from "@vibeeasy/db";
@@ -13,9 +15,8 @@ import { startOAuthWorker } from "./support/oauth-worker.js";
 const base = "http://localhost:8788";
 const resource = "http://localhost:8787/mcp";
 const callback = "https://chatgpt.com/connector_platform_oauth_redirect";
-const db = createDb({
-  HYPERDRIVE: { connectionString: inject("databaseUrl") },
-});
+let db: ConnectedDatabase;
+let dbHandle: ConnectedDatabaseHandle;
 const email = `oauth-${newUuidV7()}@example.invalid`;
 const otherEmail = `oauth-switch-${newUuidV7()}@example.invalid`;
 let otherSession: string;
@@ -83,6 +84,8 @@ async function consent(clientId: string, sessionCookies = session) {
 }
 
 beforeAll(async () => {
+  dbHandle = await createConnectedDatabase(inject("databaseUrl"));
+  db = dbHandle.db;
   worker = await startOAuthWorker(inject("databaseUrl"));
   await createBetaAdmission(db, { email });
   const response = await post("/sign-up", { email, password }, "");
@@ -116,7 +119,7 @@ afterAll(async () => {
       .delete(schema.betaAdmissions)
       .where(eq(schema.betaAdmissions.email, actorEmail));
   }
-  await db.$client.end();
+  await dbHandle.close();
 });
 
 it("mounts provider discovery without a Better Auth JWKS endpoint", async () => {

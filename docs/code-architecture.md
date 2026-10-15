@@ -723,8 +723,11 @@ credentials. These checks prohibit removed owners rather than exempting old path
 Platform withPrincipal and readiness reuse createDatabaseScope's primary-plus-close
 precedence. Request owners supply completed-action cleanup reporting: a close-only
 failure is captured and returns the completed action value. Other domain scopes
-retain their existing throw behavior. Auth owns a small local request scope for
-its handler, readiness, credential dispatch and pages; it does not import Platform.
+retain their existing throw behavior. Auth owns a small adapter around the shared
+connected database scope for its handler, readiness, credential dispatch and
+pages; it does not import Platform. Better Auth is constructed within the
+invocation from the connected Drizzle handle; no client enters module state.
+Auth integration fixtures own explicit connected handles for their test lifetimes.
 It collects originating framework-consumed failures before response conversion,
 then captures after close so a secondary close joins the same occurrence. Nested
 credential dispatch forwards evidence to its outer scope. An escaping action-plus-

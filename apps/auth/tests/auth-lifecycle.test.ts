@@ -18,21 +18,37 @@ describe("Database client request lifecycle (auth)", () => {
     VIBEEASY_RELEASE: "test",
   } as never;
 
+  function mockScope(db: unknown, close: () => Promise<void>) {
+    vi.spyOn(dbModule, "withConnectedDatabase").mockImplementation(async (_input, action, report) => {
+      let result: unknown;
+      let primary: unknown;
+      let failed = false;
+      try { result = await action(db as never); }
+      catch (error) { primary = error; failed = true; }
+      try { await close(); }
+      catch (error) {
+        if (failed) throw new AggregateError([primary, error], "Database action and connection cleanup failed", { cause: primary });
+        report(error);
+        return result as never;
+      }
+      if (failed) throw primary;
+      return result as never;
+    });
+  }
+
   it("3. auth handler closes/releases handle on request completion", async () => {
     let closed = false;
     const endSpy = vi.fn(async () => {
       closed = true;
     });
 
-    vi.spyOn(dbModule, "createDb").mockImplementation(() => {
-      return {
-        $client: { end: endSpy },
-        select: vi.fn().mockReturnThis(),
-        from: vi.fn().mockReturnThis(),
-        where: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockResolvedValue([]),
-      } as never;
-    });
+    mockScope(
+      {
+          select: vi.fn().mockReturnThis(),
+          from: vi.fn().mockReturnThis(),
+          where: vi.fn().mockReturnThis(),
+          limit: vi.fn().mockResolvedValue([]),
+      }, endSpy);
 
     const app = createAuthApp();
 
@@ -54,12 +70,7 @@ describe("Database client request lifecycle (auth)", () => {
       closed = true;
     });
 
-    vi.spyOn(dbModule, "createDb").mockImplementation(() => {
-      return {
-        $client: { end: endSpy },
-        execute: vi.fn(async () => ({ rows: [{ val: 1 }] })),
-      } as never;
-    });
+    mockScope({ execute: vi.fn(async () => ({ rows: [{ val: 1 }] })) }, endSpy);
 
     const app = createAuthApp();
     const res = await app.request("/ready", {}, dummyEnv);
@@ -67,6 +78,16 @@ describe("Database client request lifecycle (auth)", () => {
     expect(res.status).toBe(200);
     expect(endSpy).toHaveBeenCalledTimes(1);
     expect(closed).toBe(true);
+  });
+
+  it("failed connection denies readiness without a success response", async () => {
+    vi.spyOn(dbModule, "withConnectedDatabase").mockImplementation(async () => {
+      throw new Error("connection refused password=private-connect-password");
+    });
+    const response = await createAuthApp().request("/ready", {}, dummyEnv);
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private-connect-password");
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
   it.each(["action", "cleanup", "both"] as const)(
@@ -78,18 +99,13 @@ describe("Database client request lifecycle (auth)", () => {
             "distinct readiness close rejected password=private-close-password",
           );
       });
-      vi.spyOn(dbModule, "createDb").mockImplementation(
-        () =>
-          ({
-            $client: { end: close },
-            execute: async () => {
-              if (mode !== "cleanup")
-                throw new Error(
-                  "distinct readiness database disconnected password=private-db-password",
-                );
-            },
-          }) as never,
-      );
+      mockScope(
+        { execute: async () => {
+                if (mode !== "cleanup")
+                  throw new Error(
+                    "distinct readiness database disconnected password=private-db-password",
+                  );
+              } }, close);
       const pending: Promise<unknown>[] = [],
         events: string[] = [];
       const fetch = vi
@@ -149,14 +165,10 @@ describe("Database client request lifecycle (auth)", () => {
     const sensitiveError =
       "FATAL: password authentication failed for user postgres_secret";
 
-    vi.spyOn(dbModule, "createDb").mockImplementation(() => {
-      return {
-        $client: { end: endSpy },
-        execute: vi.fn(async () => {
+    mockScope(
+      { execute: vi.fn(async () => {
           throw new Error(sensitiveError);
-        }),
-      } as never;
-    });
+        }) }, endSpy);
 
     const app = createAuthApp();
     const res = await app.request("/ready", {}, dummyEnv);

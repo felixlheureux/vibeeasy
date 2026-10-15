@@ -3,7 +3,7 @@ import {
   PostgreSqlContainer,
   type StartedPostgreSqlContainer,
 } from "@testcontainers/postgresql";
-import { createDb } from "@vibeeasy/db";
+import { withConnectedDatabase } from "@vibeeasy/db";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 declare module "vitest" {
@@ -27,16 +27,13 @@ export default async function setup(context: {
 
   try {
     const databaseUrl = container.getConnectionUri();
-    const db = createDb({ HYPERDRIVE: { connectionString: databaseUrl } });
-    try {
+    await withConnectedDatabase(databaseUrl, async (db) => {
       await migrate(db, {
         migrationsFolder: fileURLToPath(
           new URL("../../../packages/db/migrations", import.meta.url).href,
         ),
       });
-    } finally {
-      await db.$client.end();
-    }
+    }, (error) => { throw error; });
     context.provide("databaseUrl", databaseUrl);
   } catch (error) {
     await container.stop();
