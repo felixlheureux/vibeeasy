@@ -15,6 +15,7 @@ import {
   LOCAL_D1_PERSIST_PATH,
   VERIFICATION_DIR,
 } from "../../../src/sandbox/native-io.js";
+import { escapedWriterProof } from "../../support/command-ownership.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
@@ -87,6 +88,21 @@ async function command(...args: Parameters<typeof observeCommand>) {
 }
 
 describe("native bounded Linux I/O", () => {
+  it("does not equate completed group supervision with stopped escaped writers that close their pipes", () =>
+    owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
+      const result = await command(
+        stub,
+        ["node", "-e", escapedWriterProof],
+        20000,
+      );
+      expect(result.exit_code, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        command: "completed",
+        escapedWriterAfterExit: true,
+        allWritersStopped: false,
+      });
+    }));
   it("separates nonzero/124 from launch failure, with explicit cwd/env and no late timer", () =>
     owned(async (stub) => {
       expect(

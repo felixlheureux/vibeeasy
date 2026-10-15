@@ -54,6 +54,8 @@ Paths are starting owners, not permission to overwrite newer correct code. New f
 
 ## Decisions and invariants
 
+Consume [493's 526 decision](493-agent-workspace-reliability-plan.md#native-ownership-decision-from-526). Inspect/cancel the exact root-protected execution/generation and pinned PID namespace; do not reconstruct authority from guest output, a reused numeric PID or a request-local ExecProcess handle. Cancellation publishes the immutable native admission decision/control request, then observes namespace shutdown. Lost replies re-inspect that identity. A stale cancellation cannot enter a successor's namespace. A cold observation checks physical state without starting compute or creating a namespace. Preserve the atomic root-only receipt/privilege boundary introduced by 494.
+
 **No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
 
 Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.

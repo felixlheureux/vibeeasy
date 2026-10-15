@@ -2112,6 +2112,10 @@ receipts own cleanup; local tests do not claim hosted session drain.
 
 ## Native error fidelity
 
+Task 526's reusable `namespace-ownership.mjs` proof is supplied through the existing native fixture context and discovered by the foundation runner's `command-ownership.runtime.test.ts`. It is test code, absent from shipping Dockerfiles. The existing I/O fixture adds the closed-pipe `setsid` counterexample: completed group supervision can coexist with a later source write. The namespace fixture instead protects control state from an unprivileged guest, pins exact namespace identity/procfs, observes dead-namespace plus empty-proc settlement, and retains partial source across nonzero exit, timeout, cancellation, lost replies and actual workerd DO eviction. Old cancellation cannot reach a new namespace reusing PID 1. Exact fixture cleanup unmounts only its own paths and the existing native creation ledger removes its compute.
+
+The explicit `tests/cloud/native-command-ownership.cloud.test.ts` runs the same scripts through ordinary OAuth/MCP on one newly owned Basic development Project and records the actual provider image/kernel/tool observations. Its existing CloudAcceptanceWorld owns exact identity/Project/compute cleanup; no release, checkpoint, shared namespace reset or production change is part of this proof. Local/native results do not substitute for this hosted kernel check. The selected future mechanism and its implementation consumers live in [493](../tasks/493-agent-workspace-reliability-plan.md#native-ownership-decision-from-526); shipping execution remains unchanged until 494–496.
+
 Focused native-exec, native-error and processes-bounds tests prove retained
 supervisor reasons/status/phases, parser/launch/read causes, targeted canary
 masking, independent failed log observation, primary/secondary startup causes

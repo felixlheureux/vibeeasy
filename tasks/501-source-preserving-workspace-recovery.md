@@ -56,6 +56,8 @@ Paths are starting owners, not permission to overwrite newer correct code. New f
 
 ## Decisions and invariants
 
+Consume [493's 526 decision](493-agent-workspace-reliability-plan.md#native-ownership-decision-from-526). First reconcile/cancel the original protected native execution and observe its pinned namespace barrier without destroying compute. This retains partial source even after nonzero exit, timeout, caller loss or owner restart. Do not replay a command, use a host PID to kill a successor, or require manual DO edits. Known descendant settlement permits continued source work while external effects remain unknown. Missing/corrupt protected evidence or an unavailable provider stays a precise inspect/export blocker; it never authorizes destruction or restore-over-existing. Only confirmed physical replacement selects latest-save hydration. Preserve the separate source-preservation-before-intentional-replacement contract and its explicit loss-risk fallback requirement.
+
 **No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
 
 Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.

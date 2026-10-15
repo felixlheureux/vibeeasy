@@ -4,7 +4,7 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 **Next: [526](526-native-command-ownership-proof.md).** [470](470-remaining-error-visibility-acceptance.md) and parent [449](449-remaining-error-visibility-plan.md) are accepted: expanded inventory/hosted proof, clean serving-byte verification, exact fixture cleanup and fresh uncached full gate passed.
 
-**Current admission — 2026-10-15:** Stop at completed 516 in this run. 526 is the next executable task under 514. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged. No temporary probe or live owned acceptance fixture remains.
+**Current admission — 2026-10-15:** The subsequent “implement next task” assignment admits 526 under 514; stop after that task. Its implementation, native mechanism and earlier hosted proof are recorded there. The user directed an end to expensive repeats; 526 remains awaiting final acceptance, with the interrupted legacy run and unrun full gate explicitly recorded. No later task is admitted. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
 ## 1. Backend foundations
 

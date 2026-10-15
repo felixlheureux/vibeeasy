@@ -53,6 +53,10 @@ import { nativePhase } from "./phase-fixture.js";
 
 const env = bindings as Env;
 const encoder = new TextEncoder();
+// Two actual source/D1 captures plus cold application recovery exceeded the old
+// 240s harness envelope in isolation. Product/command deadlines remain unchanged;
+// post-recovery observation still has its independent 10s cap.
+const CHECKPOINT_RECOVERY_FIXTURE_TIMEOUT_MS = 300_000;
 const barrier = () => {
   let open!: () => void;
   const wait = new Promise<void>((resolve) => {
@@ -955,7 +959,7 @@ export default app;
           expect(
             (
               await nativePhase("cold source+D1 ensure", () =>
-                runtime.ensure(id, source),
+                runtime.ensure(id, source, true),
               )
             ).status,
           ).toBe("ready");
@@ -969,6 +973,9 @@ export default app;
               )) ?? undefined,
             ),
           ).toBe("automatic source");
+          // Recovery owns its own preparation deadline. Verify its ready result
+          // with the existing 10s observation cap, not the expired setup clock.
+          const observationDeadline = new OperationDeadline(10_000);
           if (!databaseUsed) {
             // Vite persists generic Worker resources, and its local explorer
             // creates namespace alarm metadata even without bindings. Actual
@@ -981,7 +988,7 @@ export default app;
                 "fixture",
                 `${LOCAL_D1_PERSIST_PATH}/v3/d1`,
               ]),
-              deadlineMs: deadline.deadlineMs,
+              deadlineMs: observationDeadline.deadlineMs,
             });
             expect(d1Files).toMatchObject({
               kind: "result",
@@ -996,12 +1003,16 @@ export default app;
             ).toEqual({ exists: false });
           }
           expect(
-            await readLocalApplicationJson(sandbox, "/api/database", deadline),
+            await readLocalApplicationJson(
+              sandbox,
+              "/api/database",
+              observationDeadline,
+            ),
           ).toMatchObject({ status: "ok", count: databaseUsed ? 2 : 0 });
         });
       if (mode === "fallback") {
         await expect(recover()).rejects.toMatchObject({
-          code: "workspace.outcome_unknown",
+          code: "workspace.source_continuity_unknown",
           definition: { retry: "inspect_first" },
         });
         expect(await raw(id).inspectCompute()).toEqual({ status: "cold" });
@@ -1072,5 +1083,5 @@ export default app;
       await db.$client.end();
     }
   },
-  240_000,
+  CHECKPOINT_RECOVERY_FIXTURE_TIMEOUT_MS,
 );

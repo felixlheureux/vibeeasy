@@ -137,6 +137,17 @@ Closure evidence must map removed coordinator/maintenance, generic effect fencin
 
 ## Acceptance and rollout discipline
 
+### 526 native ownership removal map
+
+| Old owner / assumption | Replacement owner | Retained assertion / proof |
+| --- | --- | --- |
+| Foreground process-group exit as possible successor evidence | Same native runner, with an execution-scoped PID namespace and protected kernel barrier (494/495); sole ProjectSandbox admission (496) | Existing ordinary group/held-pipe/cancellation bounds plus 526's closed-pipe escaped writer and namespace lifecycle fixtures |
+| Customer code and helper/control files sharing root authority | Unprivileged Project UID for all generated-code paths; privileged image helpers and root-only execution evidence (494) | Guest denial for intent, decision, record, terminal and cancellation files; source remains writable; no guest JSON grants authority |
+| Request-local process handle or numeric PID as later cancellation identity | Root-protected execution/generation + still-pinned namespace; immutable native admission decision (494/495) | Lost launch/finish response, cancellation before delayed launch, DO eviction with surviving compute, reused namespace PID 1 and old-cancel/new-owner protection |
+| Permanent no-native-only fence after ordinary failure | Non-destructive exact-namespace settlement (496/501), with partial source retained | Nonzero/timeout/cancel → inspect/read/edit/exec, separate real DirectoryBackup/R2 physical-loss hydration proof; external effect uncertainty remains on the old execution |
+
+These are implementation obligations consumed from [493's 526 decision](493-agent-workspace-reliability-plan.md#native-ownership-decision-from-526), not code removal or rollout claims in 526. No root/group fallback or shipping compatibility mode is admitted. 494 must migrate every customer-code path together before trusting the protected native evidence; 489 remains the sole coherent deployment.
+
 No partial development deployment of 515–522 or the runtime/source replacement before the coherent 489 candidate. 490 accepts source/exact release; 504 accepts continued development; 525 later accepts the complete shared-backend refactor. 525 uses actual existing deploy procedures with explicit environment authority and fresh evidence after 517/518/523. Planning grants no cloud execution or new reset permission.
 
 Record comparable preparation/command start/save age/capture bytes/R2 calls/recovery and validation measurements. Also record owner count, blocking transitions, duplicate mechanics removed and direct next-action journeys. No promised speedup or claim that future change will never require redesign: stable contracts and narrow owners make modifications local and verifiable.

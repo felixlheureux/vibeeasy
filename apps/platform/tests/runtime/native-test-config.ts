@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { buildSync } from "esbuild";
 import type { ViteUserConfig } from "vitest/config";
 import {
@@ -11,6 +12,7 @@ declare module "vitest" {
     testApplication: Record<string, string>;
     dependencyFiles: Record<string, string>;
     workingAuthWorker: string;
+    namespaceOwnershipProof: string;
   }
 }
 
@@ -45,6 +47,11 @@ export function nativeTestConfig(imageBase?: string): ViteUserConfig {
     test: {
       globalSetup: ["./tests/runtime/native-container-setup.ts"],
       provide: {
+        namespaceOwnershipProof: readFileSync(
+          new URL("../support/namespace-ownership.mjs", import.meta.url)
+            .pathname,
+          "utf8",
+        ),
         nativeImage,
         workingAuthWorker,
         testApplication: basicTestApplication,

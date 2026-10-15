@@ -59,6 +59,8 @@ Paths are starting owners, not permission to overwrite newer correct code. New f
 
 ## Decisions and invariants
 
+Consume [493's 526 decision](493-agent-workspace-reliability-plan.md#native-ownership-decision-from-526). The ProjectSandbox execution/generation is the single admission owner; root native records are its protected execution evidence, not a second business coordinator. Release conflicting foreground admission only after cancellation won before customer launch, or the matching pinned namespace is dead with an empty protected proc view, or physical replacement is authoritatively confirmed. Preserve pending native-launch cancellation tombstones. DO eviction reattaches existing evidence and leaves files/processes intact. Background/managed-role writers remain explicitly separate: command-descendant settlement never promises filesystem-wide quiescence. Delete the old no-native-only fence only when these replacement assertions pass through the shared owner.
+
 **No open questions at completion.** Resolve routine choices autonomously with evidence. Unavailable facts, new product/authorization decisions or failed required gates remain explicit blockers with an owner and next action. Never weaken acceptance or move required work to optional follow-ups.
 
 Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-contracts); routine helper/file/test choices are delegated within this contract.
