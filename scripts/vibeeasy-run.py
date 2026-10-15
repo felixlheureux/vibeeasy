@@ -49,6 +49,15 @@ INSTRUCTIONS = """You are executing ONE VibeEasy repository task on a dedicated 
 
 Assignment: {assignment}
 This is a fresh execution run. Read current files, not prior conversations.
+Before starting or choosing new work, inspect git status, git diff --cached,
+git diff, untracked files, local commits and prior task evidence. If unfinished
+task work exists, continue that outcome before selecting the next queue task.
+The current diff and task criteria are authoritative; prior logs explain intent,
+not correctness. Inspect surviving owned processes/results before repeating tests
+or uncertain effects. Never reset, stash, discard, or bulk-commit changes merely
+to make the checkout clean. Preserve unrelated work and report an actual ownership
+conflict if one prevents safe continuation. If the completion commit already
+exists, finish verification/publication without making an empty commit.
 Read AGENTS.md, docs/README.md, docs/task-authoring.md, tasks/TEMPLATE.md,
 tasks/README.md, the selected task, and relevant active domain documentation.
 The queue's section/row order and dependencies determine eligibility. Parent
@@ -67,6 +76,8 @@ Before implementation, emit an agent progress message on its own line:
 TASK_SELECTED: tasks/<the-exact-selected-task-filename>.md
 Then give short progress messages at meaningful milestones and before long checks.
 Report what you are doing and what the last check established. Do not expose secrets.
+During long checks, inspect the owned command session/log and report its current
+stage when possible. Do not start a duplicate check just to obtain more output.
 
 You may edit source/docs/tests, install repository dependencies, research public
 official documentation, build local Docker images, run local PostgreSQL, Chromium,
@@ -100,7 +111,7 @@ next action and never claim successful completion. Do not modify these rules.
 class Progress:
     """Display only observed events; task references are not task selection."""
     def __init__(self, task="", model="not recorded"):
-        self.task = task or "Selecting task (not announced yet)"
+        self.task = task or "Task not announced yet"
         self.model = model
         self.phase = "Waiting for agent events"
         self.reference = ""
@@ -175,7 +186,7 @@ class Progress:
         info.add_row("Status", Text(self.phase))
         info.add_row("Model", Text(self.model))
         info.add_row("Watching", Text(f"{elapsed // 60:02d}:{elapsed % 60:02d} (viewer time)"))
-        if self.reference and self.task.startswith("Selecting"):
+        if self.reference and self.task in ("Task not announced yet", "Task not recorded by this older run"):
             info.add_row("Reference", Text(self.reference + " (read by agent; not confirmed as selected)"))
         for command in list(self.active.values())[-2:]:
             info.add_row("Running", Text(command[:600], style="yellow"))
@@ -220,6 +231,8 @@ def watch_events(stop, fixed_file=None, root=None, task="", model="not recorded"
                             state.model = meta.get("model") or state.model
                         except (ValueError, OSError):
                             pass
+                    elif not task:
+                        state.task = "Task not recorded by this older run"
                 if handle:
                     while True:
                         offset = handle.tell()
@@ -269,21 +282,21 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
 
 
-def preflight(repo):
-    if git(repo, "status", "--porcelain"):
-        raise RuntimeError("Checkout has changes. Inspect/preserve them before starting a fresh task.")
+def preflight(repo, require_clean=False):
+    if require_clean and git(repo, "status", "--porcelain"):
+        raise RuntimeError("Task left uncommitted changes. Rerun to let the agent inspect and finish the work.")
     branch = git(repo, "symbolic-ref", "--short", "HEAD")
     upstream = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
     return branch, upstream
 
 
-def verify_delivery(repo, result, branch, upstream, previous_head):
+def verify_delivery(repo, result, branch, upstream):
     if result.get("local_checks_passed") is not True:
         raise RuntimeError("Agent did not report successful required local checks.")
     sha = result.get("commit_sha", "")
-    if not re.fullmatch(r"[0-9a-f]{40}", sha) or sha == previous_head:
-        raise RuntimeError("Missing/invalid new completion commit.")
-    after_branch, after_upstream = preflight(repo)
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise RuntimeError("Missing/invalid completion commit.")
+    after_branch, after_upstream = preflight(repo, require_clean=True)
     if (after_branch, after_upstream) != (branch, upstream):
         raise RuntimeError("Branch/upstream changed; inspect delivery before continuing.")
     if git(repo, "rev-parse", "HEAD") != sha:
@@ -296,7 +309,7 @@ def verify_delivery(repo, result, branch, upstream, previous_head):
     print(f"Remote contains completion commit {sha}", flush=True)
 
 
-def execute(repo, folder, prompt, model):
+def execute(repo, folder, prompt, model, lock_fd=None):
     (folder / "prompt.txt").write_text(prompt)
     (folder / "schema.json").write_text(json.dumps(SCHEMA, indent=2))
     command = ["codex", "exec", "--approve-for-me",
@@ -319,7 +332,8 @@ def execute(repo, folder, prompt, model):
             except ImportError:
                 print("For formatted live progress: sudo apt install python3-rich", flush=True)
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=events,
-                                   stderr=errors, text=True, start_new_session=True)
+                                   stderr=errors, text=True, start_new_session=True,
+                                   pass_fds=(lock_fd,) if lock_fd is not None else ())
         try:
             process.communicate(prompt)
         except KeyboardInterrupt:
@@ -399,8 +413,10 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise RuntimeError("Another runner is already active for this checkout.")
+            raise RuntimeError("A runner is already active for this checkout. Use --watch to view it.")
         branch, upstream = preflight(repo)
+        if git(repo, "status", "--porcelain"):
+            print("Existing changes found. The agent will inspect Git diff and continue unfinished work first.", flush=True)
         print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
         print(f"Codex: model={args.model}; reasoning=high; approval=Approve for me", flush=True)
         print("Required-check results are agent reports; Git publication is also checked by this runner.", flush=True)
@@ -410,14 +426,15 @@ def main():
             if (current_branch, current_upstream) != (branch, upstream):
                 raise RuntimeError("Checkout target changed between tasks.")
             folder = Path(tempfile.mkdtemp(prefix=f"task-{number:03d}-", dir=state))
-            previous_head = git(repo, "rev-parse", "HEAD")
             (folder / "display.json").write_text(json.dumps({"model": args.model, "task": args.task or ""}))
             assignment = (f"Execute {args.task} if it is eligible; otherwise report the blocker."
                           if args.task else "Select the next eligible executable task from the current tasks/README.md.")
-            result = execute(repo, folder, INSTRUCTIONS.format(assignment=assignment, branch=branch), args.model)
+            prompt = INSTRUCTIONS.format(assignment=assignment, branch=branch)
+            prompt += f"\nPrior run logs, if needed to understand intent: {state}. Inspect actual Git changes first.\n"
+            result = execute(repo, folder, prompt, args.model, lock.fileno())
             show_result(result)
             if result["status"] != "complete":
-                print("Queue stopped. Inspect this outcome before starting another run.", flush=True)
+                print("Queue stopped. Rerun the same command to inspect and continue; see the result for any blocker.", flush=True)
                 return 0 if result["status"] == "no_work" else 2
             selected = result["task_file"]
             if not isinstance(selected, str) or not re.fullmatch(r"tasks/[0-9]+-[A-Za-z0-9_-]+\.md", selected):
@@ -426,7 +443,7 @@ def main():
                 raise RuntimeError("Agent repeated a completed task; stopped.")
             if args.task and selected != str(task.relative_to(repo)):
                 raise RuntimeError("Agent reported a different task than assigned.")
-            verify_delivery(repo, result, branch, upstream, previous_head)
+            verify_delivery(repo, result, branch, upstream)
             completed.add(selected)
         print(f"Finished {len(completed)} task(s). Task limit reached.", flush=True)
     return 0
@@ -440,3 +457,4 @@ if __name__ == "__main__":
     except (RuntimeError, subprocess.CalledProcessError, OSError, ValueError) as error:
         print(f"STOPPED: {error}", file=sys.stderr)
         sys.exit(1)
+

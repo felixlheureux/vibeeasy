@@ -42,9 +42,10 @@ git remote -v
 git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}'
 ```
 
-Resolve pre-existing changes or missing upstream configuration before starting.
-The runner preserves the current branch; it does not select a different branch
-or reset source for you.
+Configure a missing upstream before starting. Existing changes are allowed: the
+agent inspects staged/unstaged diffs, untracked files, local commits and task
+evidence, then continues unfinished task work before selecting a new task. The
+runner preserves your branch and never resets source for you.
 
 ## Install or update the command
 
@@ -213,8 +214,20 @@ Press **Ctrl+C in the runner terminal** to interrupt the current run.
 Source changes and logs are preserved. The runner signals its owned Codex process
 group; forced termination cannot establish that every Docker fixture was cleaned up.
 
-After interruption or failure, inspect the result, Git changes and owned running
-resources before restarting:
+After interruption or failure, rerun the same command:
+
+```bash
+~/.local/bin/vibeeasy-run --max-tasks 20
+```
+
+A fresh agent receives the same instructions and inspects the actual Git state
+before continuing. Git diff and task criteria establish remaining work; previous
+logs only explain intent. No separate recovery mode or saved-conversation command
+is required. The agent is instructed to inspect surviving owned processes/results
+before repeating tests or uncertain effects, preserve unrelated edits, and never
+reset, stash or bulk-commit changes merely to clear the checkout.
+
+You can inspect the state yourself at any time:
 
 ```bash
 cd ~/work/vibeeasy
@@ -222,10 +235,15 @@ git status --short --branch
 docker ps
 ```
 
-Preserve useful work; do not reset or delete resources blindly. The runner does
-not automatically retry failed tasks. A dirty checkout blocks a new fresh run
-until the work is deliberately settled. The OS runner lock is released when its
-process exits and requires no stale-lock deletion.
+A failed run stops rather than retrying automatically. Rerunning requests inspection
+and continuation, not blind replay of the previous commands. Completion still
+requires passed checks, a clean checkout and verified remote publication. An
+already-created completion commit can finish publication without an empty commit.
+Real ownership conflicts or required cloud work still stop the queue honestly.
+
+The runner passes its OS lock to the launched CLI, so that CLI can retain it if
+the supervising runner dies. An active-run message points to `--watch`; do not
+start a second agent or delete the lock file. It requires no stale-lock deletion.
 
 Keep this checkout dedicated to one active coding process at a time.
 
@@ -241,8 +259,15 @@ boundary. Do not wrap the runner in `doppler run`.
 
 ## Validation scope
 
-The standalone runner has Python syntax, event/rendering and local Git delivery
-checks. A fake Codex process verifies structured-result/log handling without
-running a model. These checks do not prove a real account's model/approval access,
-VM startup behavior or hosted acceptance. Run one actual task before enabling a
+Run the focused offline regression suite:
+
+```bash
+python3 -B scripts/test-vibeeasy-run.py
+```
+
+Its five regressions cover dirty-start preservation, clean completion, publication
+of an existing commit, failed checks/wrong commits, and a real child retaining the
+OS lock after its supervisor dies. The child is a fake CLI; no model/API is called.
+These tests are an explicit Python command, separate from `pnpm check`. They do not
+prove a real account's model/approval access, VM startup behavior or hosted acceptance. Run one actual task before enabling a
 long queue.
