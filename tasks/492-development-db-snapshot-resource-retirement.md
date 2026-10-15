@@ -4,7 +4,7 @@
 **Kind:** implementation
 **Status:** planned
 **Priority:** P0
-**Depends on:** [503](503-retired-workspace-coordination-removal.md)
+**Depends on:** [529](529-workspace-request-budget-acceptance.md)
 **Open questions:** none
 
 ## Goal
@@ -28,7 +28,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 ### Admission and predecessor evidence
 
 **Priority context:** P0 clean removal. **Recorded admission:** Planned; executable.
-**Parent:** [471](471-background-source-autosave-plan.md). **After:** [503](503-retired-workspace-coordination-removal.md), following 491. **Before:** [489](489-source-autosave-clean-development-cutover.md), then [490](490-source-autosave-hosted-acceptance.md).
+**Parent:** [471](471-background-source-autosave-plan.md). **After:** [529](529-workspace-request-budget-acceptance.md), following 491/503. Its local request-budget gate must pass before this reset; hosted confirmation remains with 504. **Before:** [489](489-source-autosave-clean-development-cutover.md), then [490](490-source-autosave-hosted-acceptance.md).
 
 ### Required context
 

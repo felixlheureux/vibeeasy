@@ -104,8 +104,13 @@ Every row requires an exact test/observation, candidate, original failure, resul
 | 504-N | Inspect running/retired resources, logs and deadlines: bounded retained executions/output, no dormant old coordinator/maintenance/snapshot resource, no autosave cold wake or forever-idle extension. | Actual 492/489 inventory plus alarm/native evidence |
 | 504-O | Bound CPU/output/disk pressure while editing/capturing. Observe save progress or classified bounded failure, retain last save/time and repair through normal tools; no permanent lock or unbounded staging/log growth. | Disposable real native fixtures plus one bounded hosted save-pressure journey; exact owned cleanup |
 | 504-P | Parent exits while a child or setsid descendant writes; exercise cancellation and owner restart using 526's actual mechanism. No false filesystem-wide settlement, duplicate launch or successor signal; demonstrate supported continuation. | Pinned native hard-case proof from 526 repeated against integrated runner; exact provider-dependent observations |
+| 504-Q | After 529 local acceptance and 489 rollout, execute one bounded edit → held command → busy submission → cursor inspection → save → idle retirement journey on the owned development Project. Record namespace/class/method request counts, effective wait/observer/refresh policy, active duration and SDK/alarm attribution; verify zero retired-owner traffic and no recurring application requests after cold settlement. Compare against the causal ledger, not a fabricated invoice baseline. Preserve all source/unknown/cause guarantees. | Existing hosted journey and Cloudflare namespace metrics plus bounded application evidence; exact candidate/image/config, time window, sampling/lag limitations and cleanup. |
 
 Run destructive/provider-loss cases only on the exact owned development fixture. An unreachable provider can temporarily prevent progress; acceptance must show recovery after the injected cause is removed, not claim availability during every outage.
+
+### Hosted request-budget evidence
+
+504-Q is a preassigned gate from [529](529-workspace-request-budget-acceptance.md), using the same authorized development fixture rather than a load campaign. First inspect current namespace metrics and exact serving configuration. Bound the observation window in the harness using the largest applicable effective deadline and analytics availability; never infer idle from a missing/sampled event. Use exact call-boundary evidence for method attribution when aggregate analytics cannot provide it. Record platform redelivery separately from application retries. No current billing credentials, old deployed baseline or guaranteed savings are assumed; unavailable required provider evidence keeps this gate unpassed. Reconcile failures at the owning task without weakening bounds or resetting unrelated resources.
 
 ### Required connected continuation and pressure matrix
 
@@ -113,7 +118,7 @@ For ordinary nonzero exit, settled timeout/cancellation, lost response, optional
 
 ## Behavior and acceptance
 
-- [ ] AC1: Every row 504-A–P has named candidate-matched evidence at its specified boundary; no required runtime/provider proof remains merely assigned to this same task.
+- [ ] AC1: Every row 504-A–Q has named candidate-matched evidence at its specified boundary; no required runtime/provider proof remains merely assigned to this same task.
 - [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
 - [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
 - [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.

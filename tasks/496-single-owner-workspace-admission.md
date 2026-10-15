@@ -18,7 +18,7 @@ This task occupies the exact prerequisite slot above; [README.md](README.md) own
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -65,7 +65,7 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 ### Locked decisions / invariants
 
-- One runtime-owned admission state orders foreground source mutations. Its identity includes physical generation and exact owner; queued work receives concrete busy/current-execution evidence. No client heartbeat decides whether a native command still owns work.
+- One runtime-owned admission state orders foreground source mutations. Its identity includes physical generation and exact owner; competing submissions receive concrete busy/current-execution evidence. No client heartbeat decides whether a native command still owns work.
 - Read-only observation and 473's future capture lane do not acquire foreground mutation ownership. Validation failures before effects release immediately; completed failed commands release when scoped local settlement is known.
 - Remove the generic admitted-effects, receiverSettled and no-native-only recovery mechanism from normal workspace execution. External command-effect uncertainty is retained on execution history and never authorizes replay; it is not a Project-wide permanent lock.
 - Use a short claim/transition in the owning DO, not a DB transaction across native/provider work or blockConcurrencyWhile around a whole build. Eviction must reconcile native execution evidence before granting a conflicting writer.
@@ -79,6 +79,10 @@ Consume [526](526-native-command-ownership-proof.md)'s observed ownership/settle
 ### Short database lifetimes
 
 Use the connected owner delivered by [519–522](522-retire-custom-postgres-client.md). Perform authorization/claim in a short SQL scope, close it before waiting for runtime admission, native execution, capture or R2 I/O, and open a fresh short scope for reconciliation/publication. Carry only server-constructed immutable IDs/capabilities/epochs; recheck membership where required and generation/intent predicates at the durable mutation. Neither a live Database handle nor a carried authorization result is permission to commit stale work. Prove a held native/provider response retains no SQL client/transaction and a changed membership/generation cannot publish.
+
+### One admission decision per submission
+
+Each submitted foreground mutation makes one runtime-owned admission decision: start it or return current busy/execution evidence. Remove queueEpoch/acquire/cancelWaiter polling and lease heartbeat/effect RPC traffic with the old coordinator; do not replace the 500 ms loop with another automatic mutation retry loop. A caller may separately inspect/wait under 495/499; unknown start results require inspection, never resubmission. Reuse the [planned request-budget policy](../docs/configuration.md#planned-workspace-request-budgets) for retry-after guidance. Activity/dirty intent needed by an operation is recorded by its ProjectSandbox owner within that admitted path, not a new remote preflight; 477/487 remove the separate maintenance hop. Preserve authorization and source-publication reconciliation. Record before/after DO method counts for an uncontended edit and a busy submission, including failure cleanup, for [529](529-workspace-request-budget-acceptance.md).
 
 ### Implementation choices delegated to the agent
 
@@ -103,6 +107,12 @@ Replace the retired coordinator runtime suite with owner-level transition proof,
 - [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
 - [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
 - [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+
+- [ ] AC8: A busy submission has one admission attempt, zero automatic retries, and useful execution evidence; normal workspace traffic has zero retired coordinator or client heartbeat calls.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| Submit another mutation while a command is held; advance time beyond the former 60-second admission window | A busy submission has one admission attempt, zero automatic retries, and useful execution evidence; normal workspace traffic has zero retired coordinator or client heartbeat calls. | 496 real DO admission and call-boundary counters; 529 checks integrated paths |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -135,6 +145,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - AGENTS.md
 - docs/architecture.md

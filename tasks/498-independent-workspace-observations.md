@@ -18,7 +18,7 @@ This task occupies the exact prerequisite slot above; [README.md](README.md) own
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -68,6 +68,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - An optional dev/semantic error cannot set the source-write recovery fence. A genuine source-integrity error remains separately actionable.
 - Update actual dashboard consumers of the changed shared status shape with existing query keys and unknown states; retain the current visual design and 506's preview-free workspace summary.
 
+### One coherent observation read
+
+Build the bounded workspace status projection inside the existing runtime owner, using at most one application-initiated ProjectSandbox observation RPC per authorized status request. Combine only fields already needed together (compute/source availability, current execution and optional-role state); logs keep their independent cursor reads. Do not fetch the same roles again through separate DO preflight/status calls. Preserve partial failure/unknown evidence and freshness, and never cache authorization, admission or generation truth. Explicit observation may wake the DO but must not start cold compute or mark human development activity. Document the causal method count, including SDK work, and pass evidence to [529](529-workspace-request-budget-acceptance.md); 486 owns dashboard timers, 485 owns its later durable-source projection.
+
 ### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
@@ -91,6 +95,12 @@ Use lease-settlement.runtime.test.ts for its semantic-restart fixture; the fixtu
 - [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
 - [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
 - [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+
+- [ ] AC8: One workspace status request uses at most one application-initiated sandbox observation RPC, preserves partial unknown states and neither starts compute nor renews idle activity.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| Read status with a failed optional role and cold compute; compare fresh authorized requests from two Projects | One workspace status request uses at most one application-initiated sandbox observation RPC, preserves partial unknown states and neither starts compute nor renews idle activity. | 498 status service/runtime and existing dashboard contract tests; 529 integrates |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -122,6 +132,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - docs/agent-interface.md
 - docs/debugging.md

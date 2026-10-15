@@ -9,6 +9,8 @@
 
 ## Goal
 
+Required local predecessor: [529](529-workspace-request-budget-acceptance.md) must pass before 492/this cutover. Preserve its request-count/config evidence in the deployed candidate; [504](504-workspace-reliability-hosted-acceptance.md) owns hosted confirmation.
+
 Leave one implemented source-autosave architecture with no legacy fallback or misleading documentation.
 
 ### Why now / dependency

@@ -9,6 +9,8 @@
 
 ## Goal
 
+Preserve [529](529-workspace-request-budget-acceptance.md) and 504-Q request/duration acceptance through the final shared-backend changes. Rerun affected count/config/idle assertions where call paths or scheduling changed; reuse hosted evidence only for an identical relevant candidate/config and assertion. No new baseline may silently normalize a request regression.
+
 Verify that the final combined backend is simpler in ownership and lifecycle while preserving source, authorization, command continuation, exact release and independent Live serving. This acceptance precedes the test-performance baseline so measurements use the final architecture.
 
 ## Scope

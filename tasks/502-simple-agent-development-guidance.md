@@ -18,7 +18,7 @@ This task occupies the exact prerequisite slot above; [README.md](README.md) own
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -71,6 +71,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - Do not require a valid guide token, transcript, user-confirmed Boolean, guide-fetch retry or extra user confirmation before already authorized operations. Preserve auth, Project ownership, scopes, entitlements and destructive-action policy.
 - Refresh tool discovery/versioned client examples so stale browser.open is not taught. Keep ChatGPT/Claude official support; no hosted compatibility claim without actual evidence.
 
+### Teach bounded follow-up inspection
+
+Use the canonical values/results from 499 and the [planned request-budget policy](../docs/configuration.md#planned-workspace-request-budgets), never copied numeric instructions that drift from config. Guidance says: submit once; retain execution ID; inspect using optional bounded wait and output cursor; obey returned retry-after guidance when unchanged; stop after terminal evidence. Busy means inspect the named existing execution rather than repeatedly submit another command. A request timeout/lost response does not cancel or relaunch work. Distinguish waiting budget, command lifetime, save progress and Live publication. Update existing AX/wire/content-only examples to catch rapid polling and replay advice, without adding a receipt gate, provider-specific workflow or a new prompt framework. [529](529-workspace-request-budget-acceptance.md) links these exact cases.
+
 ### Implementation choices delegated to the agent
 
 Choose narrow helper names, exact local file extraction and test placement after inspecting current code. These choices cannot change the locked product semantics, revive retired APIs, retain legacy modes or create a second authority. No speculative provider/platform migration.
@@ -94,6 +98,12 @@ Use the existing instruction/discovery owners and one realistic resumed-conversa
 - [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
 - [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
 - [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+
+- [ ] AC8: Structured and content-only guidance teaches one submission and bounded cursor inspection using canonical retry evidence, with no busy-loop, automatic replay or stale hard-coded limits.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| Running, unchanged, busy, lost start response and terminal failure examples | Structured and content-only guidance teaches one submission and bounded cursor inspection using canonical retry evidence, with no busy-loop, automatic replay or stale hard-coded limits. | 502 existing AX/REST/MCP guidance cases; 529 traces the same workflow |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -125,6 +135,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - docs/agent-interface.md
 - docs/README.md

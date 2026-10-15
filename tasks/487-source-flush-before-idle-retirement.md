@@ -17,7 +17,7 @@ Execute after 486 within parent 471's queue, after 470 and before local-performa
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -95,6 +95,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 - There is no Project archive/reopen boundary after 515/516. Cover idle retirement and existing explicit compute replacement only; no replacement stop/delete feature or hidden soft deletion.
 - Audit explicit stop/destroy/reset routes and cancellation/process cleanup. Only deliberate deletion/reset with scoped authorization may discard pending source; generic error recovery or lease expiry may not.
 
+### Retirement scheduling without endless busy retries
+
+Apply the [planned request-budget policy](../docs/configuration.md#planned-workspace-request-budgets) without raising existing retirement/retry defaults. Fold activity recording into the runtime-owned operation and remove the standalone markMutableActivity callback/service hop when its final caller transfers. A busy retirement waits on the existing execution/save transition or its finite owning deadline; do not self-reschedule every 30 seconds indefinitely while nothing can progress. If ownership/settlement is unavailable, retain an explicit blocker and bounded classified reconciliation; never interpret a request budget as permission to destroy unsaved compute. On exact cold/retired settlement with no pending work, disarm application alarms. Internal status/save traffic does not extend human idle. Preserve 527's primary plus receipt-inspection causes. Supply finite-busy, terminal failure and cold-zero evidence to [529](529-workspace-request-budget-acceptance.md).
+
 ### Implementation choices delegated to the agent
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
@@ -107,6 +111,12 @@ Choose small helper names/file splits and repository-consistent test placement. 
 - [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
 - [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
 - [ ] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
+
+- [ ] AC8: Retirement has no periodic no-progress busy loop or separate maintenance RPC; cold settled Projects stop scheduling while pending/unknown source remains protected.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| Hold a writer through the idle deadline, then settle; repeat with failed save and unknown retirement receipt | Retirement has no periodic no-progress busy loop or separate maintenance RPC; cold settled Projects stop scheduling while pending/unknown source remains protected. | 487 real DO/native lifecycle fixtures, 527 cause assertions; 529 integrates |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -141,6 +151,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - [docs/architecture.md](../docs/architecture.md) — reconcile the exact behavior/owner changed in this task in the same implementation change; do not advertise later children as implemented.
 - [docs/configuration.md](../docs/configuration.md) — reconcile the exact behavior/owner changed in this task in the same implementation change; do not advertise later children as implemented.

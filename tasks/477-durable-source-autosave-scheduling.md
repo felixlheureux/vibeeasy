@@ -17,7 +17,7 @@ Execute after 476 within parent 471's queue, after 470 and before local-performa
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow the exact queue position and named prerequisites. The request-budget requirements are planned implementation scope; this specification update does not execute or advance the task.
 
 ### Scope
 
@@ -97,6 +97,10 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 Use one bounded capture/upload attempt and coalesce dirty notifications; avoid a backlog proportional to edits or an unbounded scan/retry loop. Define disk/staging/log allocations and CPU/time budgets in the existing policy owners. Under resource or provider failure, retain last completed revision/time, pending coverage and classified cause; report growing save age. The normal maximum postponement is not a guaranteed recovery window during outages or continuous instability. Prove a previous completed edit can save during a later long command, and CPU/output/disk pressure yields either progress or an explicit bounded blocker without permanently locking reads/repair.
 
+### Request-bounded scheduling and explicit policy
+
+Implement the save timing/retry rows in the [planned request-budget policy](../docs/configuration.md#planned-workspace-request-budgets); retain the existing defaults and 454's failure classification. Coalesce dirty/activity updates within the owning ProjectSandbox operation; a timer callback must not round-trip through the old maintenance DO. Maintain one earliest-due alarm for real save/reconciliation/retirement/native-work deadlines. A warm but clean workspace without active writers does not justify scanning. When all work settles, remove application scheduling; retain required finite native-work/SDK deadlines and identify their distinct owner. Unchanged retry/blocked state and duplicate delivery cannot reset failure budgets, create another save attempt or multiply self-scheduled alarms. Count logical scheduling and actual deliveries separately, including platform retries; do not suppress the original failure merely to avoid a retry. Use controlled time and default/non-default config; [529](529-workspace-request-budget-acceptance.md) owns combined request proof.
+
 ### Implementation choices delegated to the agent
 
 Choose small helper names/file splits and repository-consistent test placement. Revalidate supported pinned APIs. These choices may not change the parent architecture, source semantics, failure rules or scope. No distributed filesystem, Git service, generic job framework or provider migration.
@@ -109,6 +113,12 @@ Choose small helper names/file splits and repository-consistent test placement. 
 - [ ] AC4: Every locked invariant and failure-table row has a named assertion/observation, actual result and candidate in the parent acceptance ledger; no unknown/unrun result is called success.
 - [ ] AC5: Configuration/trust ownership, original error fidelity and all unaffected behavior are preserved; removed assertions have explicit replacement or authorized supersession evidence.
 - [ ] AC6: Required focused/final checks and documentation are current, with exact commands, remaining external limitations and owned cleanup reported.
+
+- [ ] AC8: Coalesced dirty work, bounded transient retries and terminal/cold settlement follow typed policy; no redundant maintenance RPC or recurring clean/cold scan remains.
+
+| Request-budget scenario / AC8 | Required result | Proof boundary |
+| --- | --- | --- |
+| Burst edits, clean warm state, active writer, repeated transient failure, duplicate alarm and cold settlement | Coalesced dirty work, bounded transient retries and terminal/cold settlement follow typed policy; no redundant maintenance RPC or recurring clean/cold scan remains. | 477 real DO alarm fixture plus pure due-policy tests; 529 integrates and 504 observes hosted |
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -142,6 +152,8 @@ After each milestone, run its relevant focused cases, record AC evidence and rev
 ## Removal and documentation
 
 ### Documentation impact
+
+Update [configuration.md](../docs/configuration.md#planned-workspace-request-budgets) with the implemented field names, defaults, units, validation and consumers for this task. The section is a planned contract until its owners implement it.
 
 - [docs/architecture.md](../docs/architecture.md) — reconcile the exact behavior/owner changed in this task in the same implementation change; do not advertise later children as implemented.
 - [docs/configuration.md](../docs/configuration.md) — reconcile the exact behavior/owner changed in this task in the same implementation change; do not advertise later children as implemented.
