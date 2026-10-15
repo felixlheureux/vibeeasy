@@ -1,6 +1,6 @@
 # Task 462 — Diagnose Saved-Source Stream Failures at Their Origin
 
-**Status:** Planned. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 461. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Complete locally (2026-10-14); matching hosted transfer evidence remains with 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 461. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -89,12 +89,12 @@ A mocked rejected route call does not cover post-header failure; the actual stre
 
 ## Acceptance criteria
 
-- [ ] Checkpoint/R2/late-read failures preserve original cause and correct phase.
-- [ ] Late stream failure has retrievable correlation without invalid HTTP response replacement.
-- [ ] Cancellation, partial read and cleanup races settle once without masking the primary.
-- [ ] Source bytes and private archive identity remain outside diagnostic output.
-- [ ] Archive authorization, integrity, backpressure, limits and no-wake behavior remain intact.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] Checkpoint/R2/late-read failures preserve original cause and correct phase.
+- [x] Late stream failure has retrievable correlation without invalid HTTP response replacement.
+- [x] Cancellation, partial read and cleanup races settle once without masking the primary.
+- [x] Source bytes and private archive identity remain outside diagnostic output.
+- [x] Archive authorization, integrity, backpressure, limits and no-wake behavior remain intact.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -102,3 +102,111 @@ Stop when this outcome and its cases are proven. Do not absorb independent defec
 
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
 
+
+## Pre-implementation record — 2026-10-14
+
+Authoritative path: ProjectSourceArchiveService immutable selection → existing
+SourceBackupStore.open → actual HTTP response stream. Preserve authorization,
+record ownership, exact-size/backpressure policy and zero compute/provider mutation.
+Retain checkpoint/get/read causes under source.unavailable with fixed phases.
+A private typed cancellation marker keeps the same public code while allowing
+normal cancellation to remain quiet at this owning HTTP boundary. No new taxonomy.
+
+The stream owner captures a real late failure immediately through request-family
+Telemetry, before erroring the body; cleanup cannot delay/drop that primary.
+A distinct cancel/release failure is a separate linked diagnostic with the primary
+origin_error_id, not another capture of the same primary. Normal cancellation stays
+quiet. Retain asynchronous cleanup using the existing Worker context, without
+keeping archive bytes alive or buffering/teeing/restarting the transfer. Existing
+Request-Id/Operation-Id headers correlate the transfer before a late error exists.
+
+Research: existing pinned Wrangler 4.147.0/generated Workers types and current
+[R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/),
+[R2 release notes](https://developers.cloudflare.com/r2/platform/release-notes/) and
+[context waitUntil](https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil).
+Documented: get returns metadata plus ReadableStream (null when absent), not proof
+of complete transfer. Active response streaming retains invocation lifetime;
+post-response/disconnect work needs waitUntil, shared limit 30 seconds afterward.
+Consequently report the primary synchronously, retain cleanup separately, and reuse
+existing SDK lifetime for delivery. No ingestion guarantee or new timeout assumed.
+Native get has no abort argument; abort during acquisition cancels returned body,
+not another get. Actual local workerd/real-PG owners prove repository behavior.
+
+Tests: extend existing unit/runtime/integration owners with real consumed streams,
+post-first-chunk fault, cancellation/read race and cleanup rejection. Real sink
+records/correlation and known artifact/secret canaries, not capture spies alone.
+Costly owners run serially, then static and one fresh full gate; remove exact owned
+log and rerun focused clean candidate. Hosted evidence remains 470; no cloud work.
+
+Focused first-failure record: the initial new integration harness had a newline
+following return, so ASI made its onError return undefined; fixed that test-only
+statement. The real post-header test also proved c.header before returning a raw
+Response did not retain correlation headers at the isolated route boundary.
+Set existing Request-Id/Operation-Id directly on the produced response instead;
+this is the planned correlation seam, with no new DTO/header vocabulary. Retain
+request-family telemetry IDs. No provider/timeout/concurrency change, no lost
+transfer replay, and all isolated DB fixtures disposed.
+
+## Completion evidence — local candidate
+
+Implemented original checkpoint/get/open/read cause preservation, explicit owned
+absence/record/size reasons, private cancellation identity and immediate stream-owner
+capture. Existing stable source.unavailable code remains. Provider error copies
+use the canonical bounded/redacted projection and known key/ID/root masking;
+selected native root code/status survives. No archive chunk ever enters diagnostics.
+
+HTTP composition supplies request-family actor/Project correlation and SDK lifetime,
+sets Request-Id/Operation-Id directly on the produced response and reports late
+failure before interrupting its body. It never sends replacement JSON afterward.
+Cleanup is independently retained using existing waitUntil; its distinct failure
+links to an emitted primary console receipt only. Primary reporting never waits
+for cleanup, including unresolved cancellation. The same already-errored reader
+reason is not captured twice. All normal cancellation paths remain quiet; independent
+cleanup defects remain visible. Readers release and abort listeners detach when
+settlement is admitted. No tee, buffering, automatic get/restart, new timeout,
+provider mutation, wake, archive format/storage/size or authorization change.
+
+| Case | Actual owner / executed evidence | Result / recovery invariant |
+| --- | --- | --- |
+| 462-A | real PostgreSQL scoped checkpoint query after native connection fault; actual HTTP R2 get rejection with root native code | original reasons and source.archive_checkpoint/get phase retained, one occurrence, no R2 for failed DB lookup/no compute |
+| 462-B | existing real DB incomplete/staged/oversize cases; real local R2 absent/metadata mismatch and unit short/long stream | owned reasons distinct, fail closed with existing limits/current-source semantics |
+| 462-C | actual HTTP binary Response consumed for first chunk then failed; actual workerd stream after real local R2 bytes | one primary protected record, phase read, exact matching response request/operation IDs, status stays 200/binary, no JSON replacement |
+| 462-D | native stream abort-first/read-first races; already-aborted HTTP request, object/null acquisition aborted, downstream cancellation | one settlement, quiet normal cancel, no read/get replay, owned reader released |
+| 462-E | deferred actual native stream cancellation rejection after size failure; narrow reader port read+cancel+release faults, real downstream stream consumption | primary immediately available while cleanup pending, each independent cleanup reason linked; no same-error recapture or unhandled promise |
+| 462-F | native on-demand 1 MiB exact stream; existing exact 4-byte local R2/HTTP checkpoint bytes and archived/cold owner | highWaterMark 0/no eager read, exact count, one get, no diagnostic copy or mutation |
+
+Focused commands: platform vitest.config.ts src/sandbox/source-archive.test.ts —
+12/12 passed; vitest.integration.config.ts tests/integration/source-archive.integration.test.ts
+— 8/8 passed; vitest.runtime.config.ts tests/runtime/source-archive.runtime.test.ts
+— 3/3 passed. Runtime uses actual local workerd/R2 only and deletes its exact owned
+object. PostgreSQL fixture teardown and native readers settle. Platform tsc,
+architecture (312 files), docs (15 active/466 task docs), formatting and diff checks
+passed. Unit fault readers supplement native runtime/actual HTTP proof, not replace it.
+
+Synthetic before/after: actual late binary download previously lost its provider
+reason after headers; now its private record retains `distinct late archive read
+failed`, source.archive_read and response-correlated request/operation IDs, with
+backup ID/password removed. Client still observes a failed binary transfer, never
+a second problem body. A separate cleanup event identifies its own reason and
+origin_error_id where the primary emitted, without postponing primary capture.
+
+Docs: code-architecture describes stream/cancellation/capture ownership; runbook
+explains late transfer IDs and linked cleanup. BFF/browser children consume the
+existing correlation headers; no new public DTO. Research source/guarantee and
+local observation are separated above. Hosted ingestion/BFF transfer retrieval
+is intentionally unrun and remains 470. No customer or actual cloud resource was
+used. No debug probe, bypass or temporary archive artifact remains.
+
+Fresh full gate rationale: focused real HTTP/state/runtime and bounded stream proof
+passes on the candidate; only the required full repository gate can establish all
+other callers/runtime/type/static acceptance. Run corepack pnpm check once with
+existing serial local Docker/workerd configuration; exact owned log
+/tmp/vibeeasy-task462-check.log is recorded then removed before focused clean
+regression. No hosted target, deployment, retry or resource reset is admitted.
+
+Fresh final corepack pnpm check: 32/32 successful, 0 cached, 3m51.825s.
+All lanes passed. Removed the exact owned gate log after recording results.
+Local workerd/R2 object, isolated PostgreSQL fixture and all readers/spies settled;
+no owned cloud resource, debug artifact, bypass or unresolved residue remains.
+Post-cleanup focused stream regression and docs check pass before commit.
+CI is manual-only; push does not deploy or prove hosted ingestion.

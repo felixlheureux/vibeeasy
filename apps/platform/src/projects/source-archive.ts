@@ -5,6 +5,7 @@ import { VibeEasyError } from "../errors.js";
 import { WorkspaceSourceService } from "../ide/workspace-source.js";
 import type { Principal } from "../principal.js";
 import { ProjectsService } from "./service.js";
+import { SourceArchiveCancelled } from "./source-archive-cancelled.js";
 
 export interface SourceArchiveReader {
   open(
@@ -22,6 +23,7 @@ export class ProjectSourceArchiveService {
   ) {}
 
   async read(actor: Principal, projectId: string, signal: AbortSignal) {
+    if (signal.aborted) throw new SourceArchiveCancelled();
     const checkpoint = await this.withDatabase(async (db) => {
       const project = await new ProjectsService(
         db,
@@ -31,9 +33,10 @@ export class ProjectSourceArchiveService {
         return await new WorkspaceSourceService(db).currentCheckpoint(
           project.id,
         );
-      } catch {
+      } catch (cause) {
         throw new VibeEasyError("source.unavailable", {
-          cause: new Error("source_archive_checkpoint_invalid"),
+          cause,
+          diagnostic: { phase: "source.archive_checkpoint" },
         });
       }
     });

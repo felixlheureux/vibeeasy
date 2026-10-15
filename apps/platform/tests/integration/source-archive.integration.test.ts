@@ -1,13 +1,27 @@
 import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
-import { newUuidV7, parseProjectId } from "@vibeeasy/contracts";
+import { newId, newUuidV7, parseProjectId } from "@vibeeasy/contracts";
 import { createDb, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { Hono } from "hono";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from "vitest";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
+import type { AppBindings } from "../../src/http/context.js";
 import { createControlPanelSourceArchive } from "../../src/http/control-panel-source-archive.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
+import { WorkspaceSourceService } from "../../src/ide/workspace-source.js";
+import { Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import { createIsolatedDatabase } from "./support/isolated-database.js";
 
@@ -48,13 +62,44 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
           : null,
     ),
   );
-  const app = createControlPanelSourceArchive();
-  app.onError((error) =>
-    Response.json(
+  const records: Record<string, unknown>[] = [],
+    pending: Promise<unknown>[] = [];
+  const emit = (record: Record<string, unknown>) => {
+    records.push(record);
+  };
+  const app = new Hono<AppBindings>();
+  app.use("*", async (c, next) => {
+    c.set(
+      "telemetry",
+      new Telemetry(
+        {
+          service: "platform",
+          environment: "test",
+          release: "462-fixture",
+          trace_id: crypto.randomUUID(),
+          request_id: newId("request"),
+        },
+        { operation_id: crypto.randomUUID() },
+        { log: emit, warn: emit, error: emit },
+      ),
+    );
+    await next();
+  });
+  app.route("/", createControlPanelSourceArchive());
+  app.onError((error, c) => {
+    c.get("telemetry").capture(error);
+    return Response.json(
       { code: error instanceof VibeEasyError ? error.code : "unexpected" },
       { status: error instanceof VibeEasyError ? error.status : 500 },
-    ),
-  );
+    );
+  });
+  beforeEach(() => {
+    records.length = 0;
+  });
+  afterEach(async () => {
+    await Promise.all(pending);
+    pending.length = 0;
+  });
   beforeAll(async () => {
     fixture = await createIsolatedDatabase(inject("databaseUrl"));
     db = createDb(fixture.databaseUrl);
@@ -100,6 +145,13 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
       `https://api.example/projects/${id}/source-archive${suffix}`,
       { headers: { Cookie: "valid", ...headers } },
       env,
+      {
+        props: {},
+        waitUntil: (work) => {
+          pending.push(work);
+        },
+        passThroughOnException: () => {},
+      },
     );
   async function project() {
     return projects.create(actor, {
@@ -255,6 +307,142 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
     const calls = get.mock.calls.length;
     expect((await request(large.id)).status).toBe(413);
     expect(get.mock.calls.length).toBe(calls);
+    expect(unexpected).not.toHaveBeenCalled();
+  });
+  it("retains the actual checkpoint database failure before source.unavailable mapping without contacting R2", async () => {
+    const p = await project();
+    const staged = await stage(p.id);
+    await finalize(p.id, staged.checkpoint.id);
+    const current = WorkspaceSourceService.prototype.currentCheckpoint;
+    const fault = vi
+      .spyOn(WorkspaceSourceService.prototype, "currentCheckpoint")
+      .mockImplementationOnce(async function (
+        this: WorkspaceSourceService,
+        projectId,
+      ) {
+        // Native client fault after actual Project authorization, before the real checkpoint query.
+        await (
+          this as unknown as { db: ReturnType<typeof createDb> }
+        ).db.$client.end();
+        return current.call(this, projectId);
+      });
+    try {
+      expect((await request(p.id)).status).toBe(503);
+      expect(get).not.toHaveBeenCalled();
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({
+        phase: "source.archive_checkpoint",
+        project_id: p.id,
+        actor_id: actor.userId,
+      });
+      expect(JSON.stringify(records[0]?.["exception.evidence"])).toContain(
+        "Client was closed and is not queryable",
+      );
+      expect(unexpected).not.toHaveBeenCalled();
+    } finally {
+      fault.mockRestore();
+    }
+  });
+  it("retains R2 acquisition failure with authorized correlation and no archive identity or wake", async () => {
+    const p = await project();
+    const staged = await stage(p.id);
+    await finalize(p.id, staged.checkpoint.id);
+    get.mockRejectedValueOnce(
+      Object.assign(
+        new Error(
+          `distinct archive R2 unavailable development-source/v1/${staged.record.id}.tar.zst password=private-r2-password`,
+        ),
+        { code: "R2_UNAVAILABLE" },
+      ),
+    );
+    const response = await request(p.id);
+    expect(response.status).toBe(503);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      phase: "source.archive_get",
+      project_id: p.id,
+      actor_id: actor.userId,
+    });
+    const graph = JSON.stringify(records[0]?.["exception.evidence"]);
+    expect(graph).toContain("distinct archive R2 unavailable");
+    expect(graph).toContain("R2_UNAVAILABLE");
+    expect(graph).not.toMatch(
+      new RegExp(`${staged.record.id}|private-r2-password`),
+    );
+    expect(unexpected).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledOnce();
+  });
+  it("captures an actual post-header transfer failure using the response correlation without replacing binary status/body", async () => {
+    const p = await project();
+    const staged = await stage(p.id);
+    await finalize(p.id, staged.checkpoint.id);
+    let reads = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (reads++ === 0) controller.enqueue(new TextEncoder().encode("da"));
+          else
+            controller.error(
+              new Error(
+                `distinct late archive read failed ${staged.record.id} password=private-late`,
+              ),
+            );
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    get.mockImplementationOnce(async () => ({ size: 4, body }));
+    const response = await request(p.id);
+    expect(response.status).toBe(200);
+    expect(reads).toBe(0);
+    if (!response.body) throw new Error("Missing archive response body");
+    const reader = response.body.getReader();
+    expect((await reader.read()).value).toEqual(new TextEncoder().encode("da"));
+    await expect(reader.read()).rejects.toMatchObject({
+      code: "source.unavailable",
+    });
+    await Promise.all(pending);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe(
+      "application/octet-stream",
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      phase: "source.archive_read",
+      project_id: p.id,
+      actor_id: actor.userId,
+      request_id: response.headers.get("Request-Id"),
+      operation_id: response.headers.get("Operation-Id"),
+    });
+    expect(response.headers.get("Request-Id")).toMatch(/^req_/);
+    expect(response.headers.get("Operation-Id")).toMatch(/^[a-f0-9-]{36}$/);
+    const graph = JSON.stringify(records[0]?.["exception.evidence"]);
+    expect(graph).toContain("distinct late archive read failed");
+    expect(graph).not.toMatch(new RegExp(`${staged.record.id}|private-late`));
+    expect(body.locked).toBe(false);
+    expect(get).toHaveBeenCalledOnce();
+    expect(unexpected).not.toHaveBeenCalled();
+  });
+  it("keeps already-aborted and downstream-cancelled archive requests quiet without wake or repeated get", async () => {
+    const p = await project();
+    const staged = await stage(p.id);
+    await finalize(p.id, staged.checkpoint.id);
+    const signal = new AbortController();
+    signal.abort();
+    const response = await app.request(
+      `https://api.example/projects/${p.id}/source-archive`,
+      { headers: { Cookie: "valid" }, signal: signal.signal },
+      env,
+    );
+    expect(response.status).toBe(503);
+    expect(get).not.toHaveBeenCalled();
+    expect(records).toHaveLength(0);
+    const active = await request(p.id);
+    await active.body?.cancel();
+    await Promise.all(pending);
+    expect(get).toHaveBeenCalledOnce();
+    expect(canceled).toHaveBeenCalledOnce();
+    expect(records).toHaveLength(0);
     expect(unexpected).not.toHaveBeenCalled();
   });
 });

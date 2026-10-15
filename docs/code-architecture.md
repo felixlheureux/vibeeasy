@@ -750,3 +750,25 @@ close aggregate retains the original primary and shares identity with Hono captu
 Each independently created client closes once; completed response headers, session
 cookies and OAuth redirects are returned exactly. Cleanup is not rollback proof,
 and no cleanup diagnostic authorizes another mutation.
+
+
+## Saved-source transfer diagnostics
+
+The archive service retains checkpoint lookup failures under source.unavailable;
+SourceBackupStore preserves selected R2 acquisition/read/open causes with fixed
+source.archive_* phases and redacts known artifact key/ID/root before projection.
+Immutable metadata absence, invalid record and size mismatch have distinct owned
+reasons. Authorization, current checkpoint selection and exact-size streaming stay
+read-only with no workspace wake or alternate source. The transfer never buffers,
+tees or restarts archive bytes for diagnostics.
+
+The HTTP composition supplies the existing request-family Telemetry and lifetime.
+Request-Id/Operation-Id are set directly on the binary response before streaming;
+these identify the transfer before a late failure has an error ID. The stream
+captures its primary immediately, then fails the body without replacing HTTP
+status/body with JSON. Independent cleanup failure is a distinct linked diagnostic;
+origin_error_id is supplied only for an emitted primary console receipt. Cleanup
+uses waitUntil after disconnect, under the existing shared Worker lifetime limit,
+without delaying primary capture or keeping archive bytes alive. A private typed
+cancellation marker retains the existing public source.unavailable shape while
+normal abort/downstream cancellation stays quiet at its owning archive boundary.

@@ -345,3 +345,19 @@ framework evidence after the owned DB close, including nested credential dispatc
 request cookies and redirects retain their original meaning. Readiness action
 failure remains a safe unavailable response; close-only failure does not fabricate
 a database-query failure. Task 470 owns matching hosted retrieval where feasible.
+
+
+## Saved-source archive transfer
+
+Use the binary response's Request-Id/Operation-Id to locate a late transfer failure;
+there may be no error ID before headers. source.archive_checkpoint/get/open/read
+identify the failed boundary; record/missing/metadata/integrity phases distinguish
+owned validation/absence/size failures. A 200 header alone does not prove a complete
+archive. Late failure interrupts the body, without a replacement JSON response.
+A distinct source.archive_cleanup occurrence links to the emitted primary with
+origin_error_id where available; the primary is recorded before waiting for
+cleanup. Normal cancellation is quiet. These events omit archive bytes, object
+keys, backup identity/root and credential values; source stacks remain protected.
+No failure authorizes restarting the stream, waking compute or changing saved
+source. Worker waitUntil is bounded delivery/cleanup lifetime, not searchable
+Sentry proof; 470 owns fresh retrieval across the BFF/browser boundaries.
