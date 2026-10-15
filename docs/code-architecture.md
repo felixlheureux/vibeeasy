@@ -426,7 +426,12 @@ retains shared duplicate identity through children/retries. Contracts own operat
 reporting independently of public error classification; Telemetry applies it and
 keeps recognized customer compiler failures in their restricted startup sink.
 Auth captures original unexpected failures at its HTTP/RPC boundaries and redacts
-its native console copy. Each SDK adapter receives a bounded selected exception
+its native console copy. Its supported Better Auth database factory decorates only
+the joined session/user `findOne` read: `auth.session_read` retains the original
+exception before upstream session normalization discards its cause. It rethrows
+the same exception and reuses request-owned capture/cleanup aggregation for direct
+API, HTTP and page consumers; no driver instrumentation or framework logging is
+introduced. Each SDK adapter receives a bounded selected exception
 copy and a credential-free diagnostic invocation, never a product Request.
 LinkedErrors retains cause/aggregate IDs, parents and source relations; outbound
 allowlists preserve meaningful redacted types/messages and first-party frame and

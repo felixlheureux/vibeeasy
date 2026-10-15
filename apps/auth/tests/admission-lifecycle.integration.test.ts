@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import * as dbModule from "@vibeeasy/db";
 import {
   checkUserAdmission,
@@ -11,7 +15,7 @@ import {
 } from "@vibeeasy/db";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { eq, inArray } from "drizzle-orm";
-import { afterAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { createAuthFailureCapture } from "../src/failure-capture.js";
 import { createAdmissionLifecycleHooks } from "../src/lifecycle.js";
 import { createAuth } from "../src/auth.js";
@@ -41,6 +45,28 @@ function sessionCookie(response: Response): string {
 }
 
 describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
+  let artifactDirectory: string;
+  let compiledCreateAuth: typeof createAuth;
+  beforeAll(async () => {
+    // Match the private SDK's deployed filename allowlist without admitting
+    // local filesystem paths or fabricating Error.stack coordinates.
+    artifactDirectory = await mkdtemp(join(import.meta.dirname, "../node_modules/.session-origin-"));
+    const artifact = join(artifactDirectory, "entrypoint.js");
+    await build({
+      entryPoints: [join(import.meta.dirname, "../src/auth.ts")],
+      outfile: artifact,
+      bundle: true,
+      external: ["node:*", "better-auth", "better-auth/*", "@better-auth/*", "drizzle-orm", "drizzle-orm/*", "@sentry/*"],
+      banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
+      format: "esm",
+      platform: "node",
+      target: "es2022",
+    });
+    compiledCreateAuth = (await import(pathToFileURL(artifact).href)).createAuth;
+  });
+  afterAll(async () => {
+    if (artifactDirectory) await rm(artifactDirectory, { recursive: true, force: true });
+  });
   afterAll(async () => {
     if (cleanupAdmissionIds.length > 0) {
       await db
@@ -472,7 +498,9 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       captureFailure: ReturnType<typeof createAuthFailureCapture>,
       events: string[],
       settle: () => Promise<void>,
+      waitUntil: (work: Promise<unknown>) => void,
     ) => Promise<void>,
+    failSinks = false,
   ) {
     const events: string[] = [],
       pending: Promise<unknown>[] = [];
@@ -480,9 +508,13 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (_url, init) => {
         events.push(String(init?.body ?? ""));
+        if (failSinks) throw new Error("owned SDK transport rejected");
         return new Response("", { status: 200 });
       });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {
+      if (failSinks) throw new Error("owned console sink rejected");
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const capture = createAuthFailureCapture(
       {
         SENTRY_AUTH_DSN:
@@ -499,12 +531,14 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
     try {
       await action(capture, events, async () => {
         await Promise.all(pending);
-      });
+      }, (work) => { pending.push(work); });
+      if (failSinks) expect(warn).toHaveBeenCalledWith(expect.objectContaining({ event: "telemetry.delivery_failed" }));
       expect(log).toHaveBeenCalledTimes(events.length);
     } finally {
       await Promise.all(pending);
       fetch.mockRestore();
       log.mockRestore();
+      warn.mockRestore();
     }
   }
 
@@ -555,6 +589,128 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       expect(events[2]).not.toMatch(
         /private-password|private@example|SELECT|params:/,
       );
+    });
+  });
+
+  it.each(["direct", "http", "sink-failure"] as const)(
+    "retains the real session database origin once through %s lookup",
+    async (entry) => {
+      const email = `session-origin-${newUuidV7()}@example.invalid`;
+      cleanupEmails.push(email);
+      const { admission } = await createBetaAdmission(db, { email });
+      cleanupAdmissionIds.push(admission.id);
+      const signup = await createAuth(env, db).api.signUpEmail({
+        body: { name: "Session origin", email, password: "PrivatePassword123!" },
+        asResponse: true,
+      });
+      expect(signup.status).toBe(200);
+      const cookie = sessionCookie(signup);
+      expect(cookie).toContain("session_token");
+      await authEvidence(async (captureFailure, events, settle) => {
+        const broken = createDb({
+          HYPERDRIVE: { connectionString: inject("databaseUrl") },
+        });
+        await broken.$client.query("SELECT 1");
+        await broken.$client.end();
+        const auth = compiledCreateAuth(env, broken, { captureFailure });
+        if (entry !== "http") {
+          await expect(auth.api.getSession({
+            headers: new Headers({ Cookie: cookie }),
+            query: { disableCookieCache: true },
+          })).rejects.toThrow("Failed to get session");
+        } else {
+          const response = await auth.handler(new Request(
+            `${base}/api/auth/get-session?disableCookieCache=true`,
+            { headers: { Cookie: cookie } },
+          ));
+          expect(response.status).toBe(500);
+          expect(await response.text()).not.toContain("Client was closed");
+        }
+        await settle();
+        expect(events).toHaveLength(1);
+        expect(events[0]).toContain("auth.session_read");
+        expect(events[0]).toContain("Client was closed and is not queryable");
+        const event = JSON.parse(events[0]!.split("\n")[2]!);
+        expect(event.exception.values.some((value: { stacktrace?: { frames?: { filename: string; lineno: number; colno: number }[] } }) =>
+          value.stacktrace?.frames?.some((frame) => frame.filename === "entrypoint.js" && frame.lineno > 0 && frame.colno > 0),
+        )).toBe(true);
+        expect(events[0]).not.toMatch(/SELECT|select |params:|PrivatePassword123/);
+        expect(events[0]).not.toContain(email);
+        expect(events[0]).not.toContain(cookie);
+      }, entry === "sink-failure");
+    },
+  );
+
+  it.each(["/sign-in", "/sign-up", "/api/auth/get-session"])(
+    "page/request scope retains session origin and cleanup once at %s",
+    async (path) => {
+      const email = `page-origin-${newUuidV7()}@example.invalid`;
+      cleanupEmails.push(email);
+      const { admission } = await createBetaAdmission(db, { email });
+      cleanupAdmissionIds.push(admission.id);
+      const signup = await createAuth(env, db).api.signUpEmail({
+        body: { name: "Page origin", email, password: "PrivatePassword123!" },
+        asResponse: true,
+      });
+      expect(signup.status).toBe(200);
+      const cookie = sessionCookie(signup);
+      const broken = createDb({ HYPERDRIVE: { connectionString: inject("databaseUrl") } });
+      await broken.$client.query("SELECT 1");
+      await broken.$client.end();
+      const close = vi.spyOn(broken.$client, "end").mockRejectedValue(new Error("distinct session cleanup failure password=private-session-cleanup"));
+      const database = vi.spyOn(dbModule, "createDb").mockReturnValue(broken);
+      try {
+        await authEvidence(async (_capture, events, settle, waitUntil) => {
+          const response = await createAuthApp().request(`${base}${path}`, {
+            headers: { Cookie: cookie },
+          }, {
+            ...(env as object),
+            SENTRY_AUTH_DSN: "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
+          } as never, { props: {}, waitUntil, passThroughOnException: () => {} });
+          expect(response.status).toBe(path.startsWith("/api/") ? 500 : 503);
+          expect(response.headers.get("set-cookie")).toBeNull();
+          const body = await response.text();
+          expect(body).not.toMatch(/Client was closed|distinct session cleanup|session_token/);
+          await settle();
+          expect(close).toHaveBeenCalledOnce();
+          expect(events).toHaveLength(1);
+          expect(events[0]).toContain("auth.session_read");
+          expect(events[0]).toContain("Client was closed and is not queryable");
+          expect(events[0]).toContain("distinct session cleanup failure");
+          expect(events[0]).not.toMatch(/SELECT|select |params:|private-session-cleanup|PrivatePassword123/);
+          expect(events[0]).not.toContain(email);
+          expect(events[0]).not.toContain(cookie);
+        });
+      } finally {
+        database.mockRestore();
+        close.mockRestore();
+      }
+    },
+  );
+
+  it("keeps absent, invalid and expired session reads quiet", async () => {
+    const email = `quiet-session-${newUuidV7()}@example.invalid`;
+    cleanupEmails.push(email);
+    const { admission } = await createBetaAdmission(db, { email });
+    cleanupAdmissionIds.push(admission.id);
+    const signup = await createAuth(env, db).api.signUpEmail({
+      body: { name: "Quiet session", email, password: "PrivatePassword123!" },
+      asResponse: true,
+    });
+    expect(signup.status).toBe(200);
+    const { user } = await signup.json() as { user: { id: string } };
+    await db.update(schema.session).set({ expiresAt: new Date(0) }).where(eq(schema.session.userId, user.id));
+    await authEvidence(async (captureFailure, events, settle) => {
+      const auth = createAuth(env, db, { captureFailure });
+      for (const cookie of ["", "better-auth.session_token=invalid-signature", sessionCookie(signup)]) {
+        const headers = new Headers({ Cookie: cookie });
+        expect(await auth.api.getSession({ headers, query: { disableCookieCache: true } })).toBeNull();
+        const response = await auth.handler(new Request(`${base}/api/auth/get-session?disableCookieCache=true`, { headers }));
+        expect(response.status).toBe(200);
+        expect(await response.json()).toBeNull();
+      }
+      await settle();
+      expect(events).toHaveLength(0);
     });
   });
 

@@ -23,6 +23,7 @@ export function createAuth(
     captureFailure,
   });
   const isProd = env.VIBEEASY_ENVIRONMENT === "production";
+  const database = drizzleAdapter(db, { provider: "pg", schema });
   return betterAuth({
     ...authOptions(env.BETTER_AUTH_URL, {
       rateLimitEnabled: overrides?.rateLimitEnabled ?? isProd,
@@ -42,6 +43,29 @@ export function createAuth(
       },
     },
     secret: env.BETTER_AUTH_SECRET,
-    database: drizzleAdapter(db, { provider: "pg", schema }),
+    database: (
+      options: Parameters<typeof database>[0],
+    ): ReturnType<typeof database> => {
+      const adapter = database(options);
+      return {
+        ...adapter,
+        async findOne(input) {
+          try {
+            return await adapter.findOne(input);
+          } catch (error) {
+            // get-session replaces this joined read's error without its cause,
+            // for both HTTP and direct API calls. Retain it before that catch.
+            if (input.model === "session") {
+              try {
+                captureFailure(error, { phase: "auth.session_read" });
+              } catch {
+                /* Capture failure must not replace the database exception. */
+              }
+            }
+            throw error;
+          }
+        },
+      };
+    },
   });
 }

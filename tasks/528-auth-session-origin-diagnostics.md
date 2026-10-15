@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [527](527-retirement-reconciliation-cause-preservation.md), [460](460-auth-infrastructure-failure-diagnostics.md), [461](461-request-database-cleanup-cause-preservation.md), [469](469-oauth-provider-failure-diagnostics.md)
 **Open questions:** none
@@ -33,10 +33,10 @@ Capture the original infrastructure exception at an Auth-owned supported boundar
 
 ## Behavior and acceptance
 
-- [ ] AC1: Real signed session plus actual database infrastructure rejection retains its original useful cause and source frame in the private SDK envelope through direct `auth.api.getSession` and HTTP `auth.handler`.
-- [ ] AC2: Page session consumers share that diagnostic path; HTTP/direct/page response and auth semantics remain fail-closed, with no fabricated successful session or rollback claim.
-- [ ] AC3: Absent/invalid/expired sessions and ordinary invalid credentials remain quiet; database exceptions remain observable without duplicate defects for one occurrence.
-- [ ] AC4: SQL/parameter/session/credential canaries are absent beside positive retained-cause assertions, including combined action/cleanup failure and capture-sink failure.
+- [x] AC1: Real signed session plus actual database infrastructure rejection retains its original useful cause and source frame in the private SDK envelope through direct `auth.api.getSession` and HTTP `auth.handler`.
+- [x] AC2: Page session consumers share that diagnostic path; HTTP/direct/page response and auth semantics remain fail-closed, with no fabricated successful session or rollback claim.
+- [x] AC3: Absent/invalid/expired sessions and ordinary invalid credentials remain quiet; database exceptions remain observable without duplicate defects for one occurrence.
+- [x] AC4: SQL/parameter/session/credential canaries are absent beside positive retained-cause assertions, including combined action/cleanup failure and capture-sink failure.
 
 | Scenario | Proof owner |
 | --- | --- |
@@ -75,4 +75,89 @@ Follow [task delivery](../docs/task-authoring.md#completion-and-git-delivery). C
 
 ## Completion record
 
-Planned from 470's 2026-10-15 audit at `74e94991723dfe57070553e43a2d30e344aa5d2c`, Node24.19.0/pnpm12.5.1, Better Auth1.7.7 and real PostgreSQL18-alpine Testcontainers. Ordinary admitted signup returned200. A separately created real client completed `SELECT 1`, then closed. Using the real session cookie and `disableCookieCache: true`, direct `getSession` threw `Failed to get session`; HTTP returned500. The existing `authEvidence` helper observed zero SDK events for either entry and no `Client was closed and is not queryable` cause. The temporary positive-retention assertion failed (1 selected,21 excluded,8.56s), then the probe was removed. Fixture afterAll and Testcontainers teardown completed. Implementation and required task gates remain pending.
+Planning baseline (preserved): 470's 2026-10-15 audit at `74e94991723dfe57070553e43a2d30e344aa5d2c`, Node24.19.0/pnpm12.5.1, Better Auth1.7.7 and real PostgreSQL18-alpine Testcontainers. Ordinary admitted signup returned200. A separately created real client completed `SELECT 1`, then closed. Using the real session cookie and `disableCookieCache: true`, direct `getSession` threw `Failed to get session`; HTTP returned500. The existing `authEvidence` helper observed zero SDK events for either entry and no `Client was closed and is not queryable` cause. The temporary positive-retention assertion failed (1 selected,21 excluded,8.56s), then the probe was removed. Fixture afterAll and Testcontainers teardown completed. Implementation and required task gates were pending at that baseline.
+
+
+### Execution — 2026-10-15
+
+Starting state: clean `main` at `91c7f93d` (527), established `origin/main`.
+Node24.19.0/pnpm12.5.1. No unrelated changes.
+
+Research: official [adapter guide](https://better-auth.com/docs/guides/create-a-db-adapter),
+[options](https://better-auth.com/docs/reference/options),
+[hooks](https://better-auth.com/docs/concepts/hooks) and
+[1.7.7 release](https://github.com/better-auth/better-auth/releases/tag/v1.7.7)
+checked against installed Better Auth/Drizzle adapter1.7.7 types/source.
+The supported database factory returns a typed DBAdapter. Pinned `findSession`
+uses its `findOne(model: session, join: user)`; `get-session` replaces non-API
+errors without cause. Wrap only this read at Auth composition, preserving the
+original exception, no query/driver override or raw framework logger.
+
+Diagnostic hypothesis: capturing the session adapter rejection before upstream
+normalization will retain the source for direct and HTTP callers; existing request
+aggregation owns cleanup and final delivery. Real signed signup and separately
+opened/closed PostgreSQL is the smallest meaningful reproducer; mocks cannot
+prove the actual library reduction. Initial sandbox run failed Docker socket
+preflight (zero tests); rerun with socket access selected two real cases, both
+failed with zero SDK events (5.96s). Fixture cleanup and Testcontainers teardown
+completed. The adapter interception is the one coherent correction.
+
+The first corrected run retained one event and the real cause per entry but
+failed the source-frame assertion: the existing SDK allowlist correctly drops
+local TypeScript filenames. No privacy rule changed. The retained regression
+now builds the actual Auth factory as `entrypoint.js`, keeping Better Auth,
+Drizzle and Sentry package identities shared with the runner. Initial artifact
+imports exposed workspace TS resolution and pg CommonJS/ESM resolution; the
+established Node build banner plus bundled workspace/pg source resolved the
+harness without product changes. Temporary artifact directories were removed by
+teardown after each run. Focused seven-case proof passed (7.30s).
+
+Affected real PostgreSQL/workerd suite: admission lifecycle28/28 and OAuth pages8/8
+passed (20.86s); Auth unit29/29, architecture316 source files and docs checks passed.
+Initial tsc found missing contextual parameter types on the union database option;
+explicit pinned factory parameter/return types corrected that; tsc then passed.
+
+Pre-final gate question: does this candidate preserve all deterministic repository
+boundaries beyond Auth? New evidence is the full affected pass plus unit/type/static
+proof. Only the required fresh root gate answers integrated acceptance. Target is
+local Node24/Docker, no cloud/provider mutation or deployment. Existing runner
+owns its temporary PostgreSQL/workerd fixtures; owned bounded log stays in /tmp
+until the result is recorded, then is removed. No timeout/retry/concurrency change.
+
+
+Final fresh `corepack pnpm check`:32/32 successful,0 cached,7m8.823s.
+All normal local build/type/Worker/PostgreSQL/SDK/UI/static owners passed.
+No hosted or CI claim; 470-E owns development rollout, matched ingestion and
+source-map retrieval. 513 remains suspended; no deployment performed here.
+
+AC1: retained actual closed-client cause plus real compiled `entrypoint.js`
+coordinates through direct and HTTP Better Auth session lookup in SDK envelopes.
+AC2: real sign-in/sign-up page and API request scopes retain the same origin plus
+injected close failure in one occurrence; pages503/API500, no successful session,
+new cookie or private cause in public responses. Existing OAuth pages8/8 retain
+valid authorization/account-switch and invalid/absent-identity behavior through
+real workerd/PostgreSQL. Authorize uses the same direct getSession/capture scope.
+AC3: absent/invalid/expired sessions and existing invalid credentials/admissions
+remain quiet; prior after-hook and close assertions retained.
+AC4: source/cleanup causes survive while SQL, binds, exact email/cookie and password
+canaries are absent; rejected console plus SDK transport preserves auth failure,
+attempts the private envelope and reports the existing delivery-failure marker.
+
+Docs impact: Auth runbook and implemented code architecture describe the supported
+adapter interception, phase and request aggregation. Queue/parent/index now hand
+back to 470 without certifying hosted acceptance. No auth/driver dependency,
+configuration, retry, trust or connection-ownership change. No obsolete alternate
+path remains. Open questions: none.
+
+Debug residues: removed. Retained tests are permanent regressions, not probes.
+Compiled artifacts are owned temporary directories with independent teardown;
+scoped spies restored, Testcontainers/workerd fixtures closed by their owners.
+Owned full-gate log removed after recording; no unresolved owned resources.
+Remote refresh confirmed origin/main unchanged at the starting revision; completion
+commit/push follows final docs/diff and post-cleanup focused checks. Delivery SHA
+and verified remote result are reported in the final response.
+
+Post-cleanup focused regression7/7 passed (8.26s;21 unrelated cases excluded).
+Final documentation and diff checks passed. Final worktree audit contains only
+nine declared task-owned source/test/doc/queue files; no temporary compiled
+artifact, probe, log or unresolved cleanup remains.

@@ -2,9 +2,9 @@
 
 This is the authoritative execution order. Take **one executable task at a time**, following numbered sections and rows from top to bottom; parent plans are indexes. Read [AGENTS.md](../AGENTS.md), the [documentation contract](../docs/README.md), [task-authoring rules](../docs/task-authoring.md), [TEMPLATE.md](TEMPLATE.md) and the selected task. Preserve already-admitted work and owned cleanup. Historical next-task pointers do not override this index.
 
-**Next: [528](528-auth-session-origin-diagnostics.md) → resume [470](470-remaining-error-visibility-acceptance.md).** [527](527-retirement-reconciliation-cause-preservation.md) passed its local correction gates; 528 must pass before 470 resumes final-candidate and hosted acceptance.
+**Next: resume [470](470-remaining-error-visibility-acceptance.md).** [527](527-retirement-reconciliation-cause-preservation.md) and [528](528-auth-session-origin-diagnostics.md) passed their local correction gates; 470 owns fresh final-candidate and hosted acceptance.
 
-**Current admission — 2026-10-15:** The human lifted the prior stop before 470's development deployment/cloud verification. Its local audit then reproduced the two defects below; 470 remains blocked on their fixes and required acceptance. This does not resume suspended 513 or waive 434's named-host proof.
+**Current admission — 2026-10-15:** The human lifted the prior stop before 470's development deployment/cloud verification. Its local audit reproduced two defects, now corrected locally by 527/528; 470 resumes its required final-candidate and hosted acceptance. This does not resume suspended 513 or waive 434's named-host proof.
 
 ## 1. Diagnostic corrections and acceptance
 
@@ -12,7 +12,6 @@ This is the authoritative execution order. Take **one executable task at a time*
 
 | Task | Outcome |
 | --- | --- |
-| [528](528-auth-session-origin-diagnostics.md) | Retain Auth session database origins before library reduction |
 | [470](470-remaining-error-visibility-acceptance.md) | Accept the corrected final candidate locally and at hosted boundaries |
 
 ## 2. Backend foundations — after 470

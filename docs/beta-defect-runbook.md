@@ -323,14 +323,21 @@ Local sink assertions prove the emitted graph, not searchable hosted ingestion;
 ## Auth infrastructure and expected denial
 
 Auth private events use `admission.validation`, `admission.user_after`,
-`admission.session_before`, `admission.session_after`, `auth.api`, `auth.http` or
+`admission.session_before`, `admission.session_after`, `auth.session_read`, `auth.api`, `auth.http` or
 `auth.readiness` phase with a request identity. An infrastructure exception is
 captured before framework response conversion; ordinary bad credentials or typed
 missing/expired/revoked/consumed admission produce no defect. After-hook failure
 can follow committed identity/session state: inspect that state and use the
 established sign-in/workspace convergence path, never assume signup rolled back.
 Drizzle query text and bind parameters are excluded while the native database
-reason and source frames remain. Framework invocation logs remain disabled.
+reason and source frames remain. Framework invocation logs remain disabled. Auth intercepts the supported adapter's
+joined session/user `findOne` rejection at `auth.session_read` before Better Auth
+1.7.7 replaces it with `FAILED_TO_GET_SESSION` without cause. Direct session API
+calls and page consumers share this path; absent/invalid/expired sessions remain
+quiet. The original exception is rethrown unchanged. Request scopes aggregate it
+with close failures into one occurrence without changing denial/unavailability
+responses. Compiled local SDK envelopes prove origin retention; matching hosted
+retrieval and source-map resolution remain with 470-E.
 Platform security errors retain selected, credential-redacted causes/status and
 transport/cleanup phase under `auth.outcome_unknown`; session read/decode errors
 remain `auth.unavailable`. These diagnostics never authorize resubmission or

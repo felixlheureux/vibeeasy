@@ -1,8 +1,8 @@
 # Task 449 — Close Remaining Error-Visibility Gaps
 
-**Queue/scope update — 2026-10-15:** 450–469 are complete locally; matching hosted evidence remains with 470. Its admitted local audit requires corrections [527](527-retirement-reconciliation-cause-preservation.md) and [528](528-auth-session-origin-diagnostics.md) before acceptance resumes. The prior 470 cloud stop was explicitly lifted; 513 remains suspended. Follow the [current queue](README.md), preserve completed evidence and do not recreate removed preview paths.
+**Queue/scope update — 2026-10-15:** 450–469 are complete locally; matching hosted evidence remains with 470. Its admitted local audit corrections [527](527-retirement-reconciliation-cause-preservation.md) and [528](528-auth-session-origin-diagnostics.md) now passed local gates; 470 resumes final-candidate and hosted acceptance. The prior 470 cloud stop was explicitly lifted; 513 remains suspended. Follow the [current queue](README.md), preserve completed evidence and do not recreate removed preview paths.
 
-**Status:** In progress — 470 acceptance blocked on 527/528 and required fresh proof (2026-10-15). **Priority:** P0 debugging reliability. **Parent plan; not executable.**
+**Status:** In progress — corrections 527/528 accepted locally; 470 final-candidate and hosted proof pending (2026-10-15). **Priority:** P0 debugging reliability. **Parent plan; not executable.**
 **Execution:** Local Tasks 450–469, corrections 527/528, then [470 fresh acceptance](470-remaining-error-visibility-acceptance.md). The human requested insertion before 448 while it was active; 448 closed concurrently, so its completed record is preserved and 470 validates this expanded scope before performance work. [441](441-actionable-error-diagnostics-plan.md) and 442–448 retain their evidence. No admitted operation or owned cleanup is interrupted.
 
 ## Decision and scope
@@ -76,7 +76,7 @@ caller retirement failure masked by failed receipt inspection;
 [528](528-auth-session-origin-diagnostics.md) owns Better Auth session database
 origin loss through both direct and HTTP entries. The latter was reproduced with
 real PostgreSQL and the actual SDK-envelope owner, with zero private events.
-470 remains blocked on these corrections and its full fresh/hosted proof; prior
+527/528 passed their local correction gates; 470 resumes its full fresh/hosted proof. Prior
 child and 448 acceptance evidence is unchanged. The human lifted the stop before
 470, while 513 remains suspended. See [470's execution record](470-remaining-error-visibility-acceptance.md#execution-record--2026-10-15-failed-local-closure-gate).
 
