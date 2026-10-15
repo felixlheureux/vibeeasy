@@ -19,6 +19,7 @@ import {
   verifyConsentAccount,
 } from "./consent-account.js";
 import type { Env } from "./env.js";
+import type { AuthFailureCapture } from "./failure-capture.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
   consentMarkup,
@@ -36,6 +37,7 @@ export {
 
 export type AuthBindings = {
   Bindings: Env;
+  Variables: { captureAuthFailure: AuthFailureCapture };
 };
 
 export type AuthContext = Context<AuthBindings>;
@@ -112,11 +114,12 @@ export async function dispatchAuth(
   path: string,
   body: object,
   env: AuthBindings["Bindings"],
+  captureFailure?: AuthFailureCapture,
 ): Promise<Response> {
   const db = createDb(env);
   try {
     const url = new URL(path, env.BETTER_AUTH_URL);
-    return await createAuth(env, db).handler(
+    return await createAuth(env, db, { captureFailure }).handler(
       new Request(url, {
         method: "POST",
         headers: {
@@ -231,7 +234,9 @@ export function createAuthPages() {
       if (!query && !c.req.header("Cookie")) return credentialPage({ signup });
       const db = createDb(c.env);
       try {
-        const auth = createAuth(c.env, db);
+        const auth = createAuth(c.env, db, {
+          captureFailure: c.get("captureAuthFailure"),
+        });
         if (query) await requireValidAuthorization(c.env, query);
         const session = await auth.api.getSession({
           headers: c.req.raw.headers,
@@ -252,7 +257,9 @@ export function createAuthPages() {
       const query = String(form.get("oauth_query") ?? "");
       const db = createDb(c.env);
       try {
-        const auth = createAuth(c.env, db);
+        const auth = createAuth(c.env, db, {
+          captureFailure: c.get("captureAuthFailure"),
+        });
         if (query) await requireValidAuthorization(c.env, query);
         const provider = form.get("provider");
         if (!signup && (provider === "Apple" || provider === "Google"))
@@ -277,6 +284,7 @@ export function createAuthPages() {
             signup ? "/api/auth/sign-up/email" : "/api/auth/sign-in/email",
             credentials,
             c.env,
+            c.get("captureAuthFailure"),
           );
         }
         if (!response.ok && response.status !== 302)
@@ -304,7 +312,7 @@ export function createAuthPages() {
     try {
       return await signOutForAccountSwitch(
         c.req.raw,
-        createAuth(c.env, db),
+        createAuth(c.env, db, { captureFailure: c.get("captureAuthFailure") }),
         query,
       );
     } finally {
@@ -330,7 +338,9 @@ export function createAuthPages() {
       );
     const db = createDb(c.env);
     try {
-      const auth = createAuth(c.env, db);
+      const auth = createAuth(c.env, db, {
+        captureFailure: c.get("captureAuthFailure"),
+      });
       const session = await auth.api.getSession({
         headers: c.req.raw.headers,
         query: { disableCookieCache: true },
@@ -377,7 +387,9 @@ export function createAuthPages() {
       return c.text("Invalid decision", 400, pageHeaders);
     const db = createDb(c.env);
     try {
-      const auth = createAuth(c.env, db);
+      const auth = createAuth(c.env, db, {
+        captureFailure: c.get("captureAuthFailure"),
+      });
       const session = await auth.api.getSession({
         headers: c.req.raw.headers,
         query: { disableCookieCache: true },

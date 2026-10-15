@@ -4,38 +4,35 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { createAuth } from "./auth.js";
-import { authDiagnosticException } from "./diagnostics.js";
+import { createAuthFailureCapture } from "./failure-capture.js";
 import { createOAuthAuthorizationServer } from "./oauth.js";
 import {
   type AuthBindings,
   type AuthContext,
   createAuthPages,
 } from "./pages.js";
-import { authDefectCapture } from "./sentry.js";
 import { uiAssets } from "./ui-assets.gen.js";
 
 export function createAuthApp() {
   const app = new Hono<AuthBindings>();
+  app.use("*", async (c, next) => {
+    let lifetime: Pick<ExecutionContext, "waitUntil"> | undefined;
+    try {
+      lifetime = c.executionCtx;
+    } catch {
+      /* Non-Worker local callers have no delivery lifetime. */
+    }
+    c.set("captureAuthFailure", createAuthFailureCapture(c.env, lifetime));
+    await next();
+  });
   app.onError((error, c) => {
     // Hono's existing HTTPException behavior is preserved; expected auth/validation responses stay quiet.
     if (!(error instanceof HTTPException && error.status < 500)) {
-      try {
-        authDefectCapture(c.env, c.executionCtx)(error, {
-          error_code: "internal.unexpected",
-          request_id: crypto.randomUUID(),
-        });
-      } catch {
-        /* Diagnostic failure never changes the product result. */
-      }
+      c.get("captureAuthFailure")(error, { phase: "auth.http" });
     }
     if (error instanceof HTTPException) {
       const response = error.getResponse();
       return c.newResponse(response.body, response);
-    }
-    try {
-      console.error(authDiagnosticException(error));
-    } catch {
-      /* Preserve the HTTP failure if its independent console sink fails. */
     }
     return c.text("Internal Server Error", 500);
   });
@@ -70,7 +67,8 @@ export function createAuthApp() {
         release: c.env.VIBEEASY_RELEASE || "local",
         contract_version: CONTROL_PLANE_CONTRACT_VERSION,
       });
-    } catch {
+    } catch (error) {
+      c.get("captureAuthFailure")(error, { phase: "auth.readiness" });
       return c.json(
         {
           status: "unhealthy",
@@ -112,7 +110,9 @@ async function oauthHandler(c: AuthContext) {
 async function authHandler(c: AuthContext) {
   const db = createDb(c.env);
   try {
-    return await createAuth(c.env, db).handler(c.req.raw);
+    return await createAuth(c.env, db, {
+      captureFailure: c.get("captureAuthFailure"),
+    }).handler(c.req.raw);
   } finally {
     await db.$client.end();
   }

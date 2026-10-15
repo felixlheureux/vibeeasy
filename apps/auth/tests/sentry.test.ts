@@ -1,10 +1,56 @@
 import type { CloudflareOptions, ErrorEvent } from "@sentry/cloudflare";
 import { HTTPException } from "hono/http-exception";
 import { describe, expect, it, vi } from "vitest";
+import { createAuthFailureCapture } from "../src/failure-capture.js";
 import { createAuthApp } from "../src/index.js";
 import { authDefectCapture } from "../src/sentry.js";
 
 describe("Auth Sentry boundary", () => {
+  it("still delivers the owned SDK occurrence when console fails and does not duplicate the same hook/framework error", async () => {
+    const pending: Promise<unknown>[] = [],
+      events: string[] = [];
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_url, init) => {
+        events.push(String(init?.body ?? ""));
+        return new Response("", { status: 200 });
+      });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {
+      throw new Error("owned console sink rejected");
+    });
+    try {
+      const capture = createAuthFailureCapture(
+        {
+          SENTRY_AUTH_DSN:
+            "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
+          VIBEEASY_ENVIRONMENT: "test",
+        },
+        {
+          waitUntil: (work) => {
+            pending.push(work);
+          },
+        },
+      );
+      const error = new Error(
+        "distinct admission infrastructure unavailable opaque-private-invite",
+      );
+      capture(error, { phase: "admission.validation" }, [
+        "opaque-private-invite",
+      ]);
+      capture(error, { phase: "auth.api" });
+      await Promise.all(pending);
+      expect(events).toHaveLength(1);
+      expect(log).toHaveBeenCalledOnce();
+      expect(events[0]).toContain(
+        "distinct admission infrastructure unavailable",
+      );
+      expect(events[0]).not.toContain("opaque-private-invite");
+    } finally {
+      await Promise.all(pending);
+      fetch.mockRestore();
+      log.mockRestore();
+    }
+  });
   it("captures one unexpected Hono failure while expected auth responses remain quiet", async () => {
     const pending: Promise<unknown>[] = [];
     const requests: string[] = [];

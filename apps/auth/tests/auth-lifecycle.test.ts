@@ -8,7 +8,9 @@ describe("Database client request lifecycle (auth)", () => {
   });
 
   const dummyEnv = {
-    HYPERDRIVE: { connectionString: "postgres://fake:fake@127.0.0.1:5432/fake" },
+    HYPERDRIVE: {
+      connectionString: "postgres://fake:fake@127.0.0.1:5432/fake",
+    },
     BETTER_AUTH_URL: "http://localhost:8788",
     BETTER_AUTH_SECRET: "test-secret-at-least-thirty-two-characters",
     MCP_RESOURCE_URL: "http://localhost:8787/mcp",
@@ -67,12 +69,65 @@ describe("Database client request lifecycle (auth)", () => {
     expect(closed).toBe(true);
   });
 
+  it("readiness captures the actual dependency reason in the SDK envelope while returning safe 503", async () => {
+    vi.spyOn(dbModule, "createDb").mockImplementation(
+      () =>
+        ({
+          $client: { end: vi.fn(async () => {}) },
+          execute: async () => {
+            throw new Error(
+              "distinct readiness database disconnected password=private-db-password",
+            );
+          },
+        }) as never,
+    );
+    const pending: Promise<unknown>[] = [],
+      events: string[] = [];
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_url, init) => {
+        events.push(String(init?.body ?? ""));
+        return new Response("", { status: 200 });
+      });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await createAuthApp().request(
+        "/ready",
+        {},
+        {
+          ...(dummyEnv as object),
+          SENTRY_AUTH_DSN:
+            "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
+        },
+        {
+          props: {},
+          waitUntil: (work) => {
+            pending.push(work);
+          },
+          passThroughOnException: () => {},
+        },
+      );
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toMatch(/disconnected|password/);
+      await Promise.all(pending);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toContain("distinct readiness database disconnected");
+      expect(events[0]).toContain("auth.readiness");
+      expect(events[0]).not.toContain("private-db-password");
+    } finally {
+      await Promise.all(pending);
+      fetch.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it("auth ready endpoint redacts database errors without leaking internal message", async () => {
     let closed = false;
     const endSpy = vi.fn(async () => {
       closed = true;
     });
-    const sensitiveError = "FATAL: password authentication failed for user postgres_secret";
+    const sensitiveError =
+      "FATAL: password authentication failed for user postgres_secret";
 
     vi.spyOn(dbModule, "createDb").mockImplementation(() => {
       return {

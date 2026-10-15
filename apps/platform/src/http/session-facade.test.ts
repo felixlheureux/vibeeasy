@@ -4,6 +4,7 @@ import {
   SessionSignInSchema,
 } from "@vibeeasy/contracts";
 import { describe, expect, it, vi } from "vitest";
+import { Telemetry } from "../observability.js";
 import { createSessionFacade } from "./session-facade.js";
 
 describe("session facade unit logic", () => {
@@ -369,6 +370,76 @@ describe("account security facade", () => {
       expect(await response.text()).not.toContain("secret");
     }
   });
+  it.each(["transport", "cleanup", "status_cleanup"] as const)(
+    "retains security %s evidence in the actual terminal sink without resubmit or credentials",
+    async (mode) => {
+      const records: object[] = [];
+      const emit = (record: object) => {
+        records.push(record);
+      };
+      const telemetry = new Telemetry(
+        {
+          service: "platform",
+          environment: "test",
+          release: "460-fixture",
+          trace_id: crypto.randomUUID(),
+        },
+        {},
+        { log: emit, warn: emit, error: emit },
+      );
+      const fetch = vi.fn(async () => {
+        if (mode === "transport")
+          throw new Error(
+            `distinct credential transport failed ${body.current_password}`,
+            { cause: new Error("underlying binding disconnected") },
+          );
+        return new Response(
+          new ReadableStream({
+            cancel() {
+              throw new Error(
+                `distinct response cleanup failed ${body.new_password}`,
+              );
+            },
+          }),
+          { status: mode === "status_cleanup" ? 503 : 200 },
+        );
+      });
+      const app = createSessionFacade();
+      app.onError((error) => {
+        telemetry.capture(error);
+        expect(error).toMatchObject({ code: "auth.outcome_unknown" });
+        return new Response(null, { status: 503 });
+      });
+      expect(
+        (
+          await app.request("/change-password", request("change-password"), {
+            AUTH: { fetch },
+          })
+        ).status,
+      ).toBe(503);
+      expect(fetch).toHaveBeenCalledOnce();
+      const record = records.find(
+        (record) =>
+          (record as Record<string, unknown>).event === "platform.error",
+      ) as Record<string, unknown>;
+      expect(record).toBeDefined();
+      const graph = JSON.stringify(record["exception.evidence"]);
+      expect(graph).toContain(
+        mode === "transport"
+          ? "distinct credential transport failed"
+          : "distinct response cleanup failed",
+      );
+      if (mode === "transport")
+        expect(graph).toContain("underlying binding disconnected");
+      if (mode === "status_cleanup") {
+        expect(graph).toContain("unconfirmed response");
+        expect(graph).toContain("503");
+      }
+      expect(graph).not.toContain(body.current_password);
+      expect(graph).not.toContain(body.new_password);
+      expect(graph).not.toContain("session=private");
+    },
+  );
   it("makes a lost response/missing rotated cookie unknown without retaining credential-bearing causes or replay", async () => {
     for (const fetch of [
       vi.fn(async () => {

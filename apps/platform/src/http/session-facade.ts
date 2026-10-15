@@ -7,9 +7,35 @@ import {
   SessionSignOutSchema,
 } from "@vibeeasy/contracts";
 import { Hono } from "hono";
-import { VibeEasyError } from "../errors.js";
+import { projectPrivateError, VibeEasyError } from "../errors.js";
 import { boundedJson } from "./bounded-json.js";
 import type { AppBindings } from "./context.js";
+
+function securityCause(
+  error: unknown,
+  secrets: readonly string[],
+  response?: Response,
+): Error {
+  const projected = projectPrivateError(error, secrets);
+  const copies = new Map<number, Error>([[0, projected.exception]]);
+  for (const node of projected.evidence.nodes) {
+    const parent =
+      node.parent === undefined ? undefined : copies.get(node.parent);
+    const copy =
+      node.id === 0
+        ? projected.exception
+        : node.relation === "cause"
+          ? parent?.cause
+          : parent instanceof AggregateError
+            ? parent.errors[node.index ?? 0]
+            : undefined;
+    if (!(copy instanceof Error)) continue;
+    copies.set(node.id, copy);
+    if (node.fields) Object.assign(copy, node.fields);
+  }
+  if (response) Object.assign(projected.exception, { status: response.status });
+  return projected.exception;
+}
 
 function copySetCookieHeaders(source: Response, target: Headers): void {
   if (
@@ -73,16 +99,48 @@ export function createSessionFacade() {
         },
         body: JSON.stringify(parsed.data),
       });
-      let result: Response;
+      let result: Response | undefined;
+      let phase = "auth.security_transport";
       try {
         result = c.env.AUTH
           ? await c.env.AUTH.fetch(request)
           : await fetch(request);
+        phase = "auth.security_response_cleanup";
         await result.body?.cancel();
-      } catch {
-        // Credential transports can throw errors containing request values.
+      } catch (cause) {
+        // Select the useful graph and mask known credential bytes before handoff.
+        const failure =
+          result && ![200, 400, 401, 403].includes(result.status)
+            ? new AggregateError(
+                [
+                  Object.assign(
+                    new Error(
+                      "Auth security mutation returned an unconfirmed response",
+                    ),
+                    { status: result.status },
+                  ),
+                  cause,
+                ],
+                "Auth security response and cleanup failed",
+                { cause },
+              )
+            : cause;
         throw new VibeEasyError("auth.outcome_unknown", {
-          cause: new Error("auth_security_mutation_unconfirmed"),
+          cause: securityCause(
+            failure,
+            [
+              cookie,
+              ...Object.values(parsed.data).filter(
+                (value): value is string => typeof value === "string",
+              ),
+            ],
+            result,
+          ),
+          diagnostic: {
+            provider: "better_auth",
+            provider_operation: operation,
+            phase,
+          },
         });
       }
       if (result.status === 400)
@@ -97,7 +155,17 @@ export function createSessionFacade() {
         return c.json({ error: "Session required" }, 401);
       if (result.status !== 200)
         throw new VibeEasyError("auth.outcome_unknown", {
-          cause: new Error("auth_security_mutation_unconfirmed"),
+          cause: Object.assign(
+            new Error(
+              "Auth security mutation returned an unconfirmed response",
+            ),
+            { status: result.status },
+          ),
+          diagnostic: {
+            provider: "better_auth",
+            provider_operation: operation,
+            phase: "auth.security_status",
+          },
         });
       const headers = new Headers({ "Cache-Control": "no-store" });
       copySetCookieHeaders(result, headers);

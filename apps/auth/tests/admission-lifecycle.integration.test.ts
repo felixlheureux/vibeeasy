@@ -10,7 +10,9 @@ import {
 } from "@vibeeasy/db";
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { eq, inArray } from "drizzle-orm";
-import { afterAll, describe, expect, inject, it } from "vitest";
+import { afterAll, describe, expect, inject, it, vi } from "vitest";
+import { createAuthFailureCapture } from "../src/failure-capture.js";
+import { createAdmissionLifecycleHooks } from "../src/lifecycle.js";
 import { createAuth } from "../src/auth.js";
 import app from "../src/index.js";
 
@@ -461,5 +463,214 @@ describe("Auth Worker Beta Admission Lifecycle (integration)", () => {
       .from(schema.workspaceMembers)
       .where(eq(schema.workspaceMembers.userId, user!.id));
     expect(member?.role).toBe("owner");
+  });
+
+
+  async function authEvidence(
+    action: (
+      captureFailure: ReturnType<typeof createAuthFailureCapture>,
+      events: string[],
+      settle: () => Promise<void>,
+    ) => Promise<void>,
+  ) {
+    const events: string[] = [],
+      pending: Promise<unknown>[] = [];
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (_url, init) => {
+        events.push(String(init?.body ?? ""));
+        return new Response("", { status: 200 });
+      });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const capture = createAuthFailureCapture(
+      {
+        SENTRY_AUTH_DSN:
+          "https://abcdef0123456789abcdef0123456789@o1.ingest.sentry.io/2",
+        VIBEEASY_ENVIRONMENT: "test",
+        VIBEEASY_RELEASE: "460-fixture",
+      },
+      {
+        waitUntil: (work) => {
+          pending.push(work);
+        },
+      },
+    );
+    try {
+      await action(capture, events, async () => {
+        await Promise.all(pending);
+      });
+      expect(log).toHaveBeenCalledTimes(events.length);
+    } finally {
+      await Promise.all(pending);
+      fetch.mockRestore();
+      log.mockRestore();
+    }
+  }
+
+  it("captures the actual admission DB rejection before classification and framework-consumed DB failure before Response conversion", async () => {
+    await authEvidence(async (captureFailure, events, settle) => {
+      const broken = createDb({
+        HYPERDRIVE: { connectionString: inject("databaseUrl") },
+      });
+      await broken.$client.query("SELECT 1");
+      await broken.$client.end();
+      const queries = vi.spyOn(broken.$client, "query");
+      const hooks = createAdmissionLifecycleHooks(broken, { captureFailure });
+      await expect(
+        hooks.user.validateUserInfo({
+          user: { id: newUuidV7(), email: "private@example.invalid" },
+          source: { action: "sign-in" },
+        }),
+      ).rejects.toThrow();
+      await settle();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toContain("admission.validation");
+      expect(events[0]).toContain("Client was closed and is not queryable");
+      expect(events[0]).not.toMatch(/SELECT|select |private@example|params:/);
+      expect(queries).toHaveBeenCalledOnce();
+      await expect(
+        hooks.databaseHooks.session.create.before({ userId: newUuidV7() }),
+      ).rejects.toThrow("query");
+      await settle();
+      expect(events).toHaveLength(2);
+      expect(events[1]).toContain("admission.session_before");
+      expect(queries).toHaveBeenCalledTimes(2); // No missing-admission recovery query.
+      const auth = createAuth(env, broken, { captureFailure });
+      const response = await auth.handler(
+        new Request(`${base}/api/auth/sign-in/email`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: base },
+          body: JSON.stringify({
+            email: "private@example.invalid",
+            password: "private-password",
+          }),
+        }),
+      );
+      expect(response.status).toBe(500);
+      await settle();
+      expect(events).toHaveLength(3);
+      expect(events[2]).toContain("auth.api");
+      expect(events[2]).toContain("Client was closed and is not queryable");
+      expect(events[2]).not.toMatch(
+        /private-password|private@example|SELECT|params:/,
+      );
+    });
+  });
+
+  it.each(["user", "session"] as const)(
+    "captures a committed %s after-hook failure once through the real framework and later converges the workspace",
+    async (target) => {
+      await authEvidence(async (captureFailure, events, settle) => {
+        const email = `evidence-${newUuidV7()}@example.invalid`,
+          password = "PrivatePassword123!";
+        cleanupEmails.push(email);
+        const { admission } = await createBetaAdmission(db, { email });
+        cleanupAdmissionIds.push(admission.id);
+        let fail = true,
+          calls = 0;
+        const ensureWorkspace: typeof ensureUserWorkspace = async (...args) => {
+          calls++;
+          if (fail && calls === (target === "user" ? 1 : 2))
+            throw new Error(
+              `distinct post-commit workspace connection refused password=${password}`,
+            );
+          return ensureUserWorkspace(...args);
+        };
+        const auth = createAuth(env, db, { ensureWorkspace, captureFailure });
+        const response = await auth.handler(
+          new Request(`${base}/api/auth/sign-up/email`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Origin: base },
+            body: JSON.stringify({ name: "Evidence", email, password }),
+          }),
+        );
+        expect(response.status).toBeGreaterThanOrEqual(400);
+        await settle();
+        expect(events).toHaveLength(1);
+        expect(events[0]).toContain(
+          "distinct post-commit workspace connection refused",
+        );
+        expect(events[0]).toContain(`admission.${target}_after`);
+        expect(events[0]).not.toContain(password);
+        const [user] = await db
+          .select()
+          .from(schema.user)
+          .where(eq(schema.user.email, email));
+        expect(user).toBeDefined();
+        if (target === "user")
+          expect(await resolveUserWorkspace(db, user!.id)).toBeNull();
+        else {
+          expect(await resolveUserWorkspace(db, user!.id)).toBeTruthy();
+          expect(
+            await db
+              .select()
+              .from(schema.session)
+              .where(eq(schema.session.userId, user!.id)),
+          ).toHaveLength(1);
+        }
+        fail = false;
+        // Deliberate independent sign-in is the established recovery, not automatic signup replay.
+        await auth.api.signInEmail({ body: { email, password } });
+        expect(await resolveUserWorkspace(db, user!.id)).toBeTruthy();
+        await settle();
+        expect(events).toHaveLength(1);
+      });
+    },
+  );
+
+  it("keeps missing, expired, revoked, consumed admissions and invalid credentials quiet through Better Auth", async () => {
+    await authEvidence(async (captureFailure, events, settle) => {
+      const auth = createAuth(env, db, { captureFailure });
+      for (const state of [
+        "missing",
+        "expired",
+        "revoked",
+        "consumed",
+      ] as const) {
+        const email = `quiet-${state}-${newUuidV7()}@example.invalid`;
+        cleanupEmails.push(email);
+        if (state !== "missing") {
+          const { admission } = await createBetaAdmission(db, { email });
+          cleanupAdmissionIds.push(admission.id);
+          if (state === "expired")
+            await db
+              .update(schema.betaAdmissions)
+              .set({ expiresAt: new Date(0) })
+              .where(eq(schema.betaAdmissions.id, admission.id));
+          if (state === "revoked") await revokeBetaAdmission(db, admission.id);
+          if (state === "consumed")
+            await db
+              .update(schema.betaAdmissions)
+              .set({ consumedAt: new Date() })
+              .where(eq(schema.betaAdmissions.id, admission.id));
+        }
+        const response = await auth.handler(
+          new Request(`${base}/api/auth/sign-up/email`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Origin: base },
+            body: JSON.stringify({
+              name: "Quiet",
+              email,
+              password: "PrivatePassword123!",
+            }),
+          }),
+        );
+        expect(response.status).toBe(403);
+        expect(await response.text()).not.toContain(email);
+      }
+      const response = await auth.handler(
+        new Request(`${base}/api/auth/sign-in/email`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: base },
+          body: JSON.stringify({
+            email: "absent@example.invalid",
+            password: "PrivatePassword123!",
+          }),
+        }),
+      );
+      expect(response.status).toBe(401);
+      await settle();
+      expect(events).toHaveLength(0);
+    });
   });
 });

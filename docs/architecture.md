@@ -82,6 +82,17 @@ deployment and configuration are removed; Task 513 records development resource
 retirement. Live hosts route directly to `apps/dispatch`, the tiny
 KV-to-candidate router, without Platform/Auth or development compute.
 
+Auth admission distinguishes owned typed denial from infrastructure failure.
+Only `admission.not_found` enters the existing session recovery branch; expected
+missing/expired/revoked/consumed admission stays non-enumerating and quiet. Owned
+hooks capture infrastructure causes before Better Auth can convert them, including
+after-commit workspace failure. Request-scoped Auth reporting shares identity
+between pages, lifecycle, framework and Hono; unexpected framework failures become
+a safe 500 after private capture, avoiding raw fallback logs. Readiness retains its
+safe 503 response with an infrastructure occurrence. Platform security mutations
+stay inspect-first unknown on lost response/cleanup and never automatically replay;
+session read/decode failures stay unavailable, rather than anonymous.
+
 Durable VibeEasy business state lives in PostgreSQL. Provider/runtime state may live natively in Cloudflare, but VibeEasy persists the ownership/identity needed to authorize, resume, and reconcile it.
 
 

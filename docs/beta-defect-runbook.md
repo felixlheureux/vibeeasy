@@ -315,3 +315,21 @@ both reasons. Old/null route observations remain quiet; failed route inspection
 has a reason. None authorizes another KV put, Workflow restart or termination.
 Local sink assertions prove the emitted graph, not searchable hosted ingestion;
 470 owns the matching hosted lookup without replaying uncertain effects.
+
+
+## Auth infrastructure and expected denial
+
+Auth private events use `admission.validation`, `admission.user_after`,
+`admission.session_before`, `admission.session_after`, `auth.api`, `auth.http` or
+`auth.readiness` phase with a request identity. An infrastructure exception is
+captured before framework response conversion; ordinary bad credentials or typed
+missing/expired/revoked/consumed admission produce no defect. After-hook failure
+can follow committed identity/session state: inspect that state and use the
+established sign-in/workspace convergence path, never assume signup rolled back.
+Drizzle query text and bind parameters are excluded while the native database
+reason and source frames remain. Framework invocation logs remain disabled.
+Platform security errors retain selected, credential-redacted causes/status and
+transport/cleanup phase under `auth.outcome_unknown`; session read/decode errors
+remain `auth.unavailable`. These diagnostics never authorize resubmission or
+anonymous fallback. Local SDK envelopes are evidence of enqueue/output only;
+Task 470 owns matching hosted retrieval and quiet-denial proof.

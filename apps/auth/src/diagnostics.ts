@@ -1,3 +1,5 @@
+import { DrizzleQueryError } from "drizzle-orm";
+
 /** Auth-local output boundary. Keep credentials out without losing failure reasons. */
 export function redactDiagnosticString(raw: string): string {
   if (typeof raw !== "string") return "";
@@ -190,13 +192,19 @@ function diagnosticName(error: unknown): string {
 }
 
 /** Copy selected exception evidence only; never enumerate provider/request objects. */
-export function authDiagnosticException(value: unknown): Error {
+export function authDiagnosticException(
+  value: unknown,
+  secrets: readonly string[] = [],
+): Error {
   const seen = new Set<object>();
   let nodes = 0;
   let remaining = LIMITS.totalBytes - LIMITS.nodes * 768;
   const text = (raw: unknown, fallback: string): string => {
     if (typeof raw !== "string") return fallback;
-    const safe = authDiagnosticText(raw, remaining);
+    let selected = raw;
+    for (const secret of secrets)
+      if (secret) selected = selected.split(secret).join("[REDACTED]");
+    const safe = authDiagnosticText(selected, remaining);
     remaining = Math.max(0, remaining - safe.bytes);
     return safe.text + (safe.truncation ? ` [${safe.truncation}]` : "");
   };
@@ -212,6 +220,21 @@ export function authDiagnosticException(value: unknown): Error {
       return marker;
     }
     if (typeof error === "object" && error !== null) seen.add(error);
+    // Drizzle's wrapper message contains SQL and bind parameters. Its native
+    // cause retains the actual PostgreSQL reason without copying query/data.
+    if (error instanceof DrizzleQueryError) {
+      const copy = new Error("PostgreSQL query failed");
+      const stack = diagnosticStack(error);
+      if (typeof stack === "string")
+        copy.stack =
+          "Error: PostgreSQL query failed\n" +
+          stack
+            .split("\n")
+            .filter((line) => /^\s+at /.test(line))
+            .join("\n");
+      copy.cause = visit(diagnosticData(error, "cause"), depth + 1);
+      return copy;
+    }
     const name = diagnosticName(error);
     const children = diagnosticData(error, "errors");
     const copy = Array.isArray(children)

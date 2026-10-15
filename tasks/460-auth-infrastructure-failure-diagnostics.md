@@ -1,6 +1,6 @@
 # Task 460 — Distinguish Auth Infrastructure Failure from Expected Denial
 
-**Status:** Planned. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 459. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
+**Status:** Complete locally (2026-10-14); matching hosted Auth evidence remains with 470. **Priority:** P0. **Parent:** [449](449-remaining-error-visibility-plan.md). **After:** 459. **Final acceptance:** [470](470-remaining-error-visibility-acceptance.md), a fresh follow-up to completed 448.
 
 ## Task-size and engineering-quality gate
 
@@ -91,12 +91,12 @@ Use real PostgreSQL/framework execution for admission and after-commit behavior.
 
 ## Acceptance criteria
 
-- [ ] Infrastructure failure cannot masquerade internally as ordinary missing admission or enter its recovery branch.
-- [ ] Expected denials retain current non-enumeration/security semantics and remain quiet.
-- [ ] Pinned framework-consumed failures have one accountable capture with original cause/phase.
-- [ ] After-commit failures retain truthful state/unknown semantics.
-- [ ] Readiness and security facade failures preserve useful evidence without credential data.
-- [ ] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
+- [x] Infrastructure failure cannot masquerade internally as ordinary missing admission or enter its recovery branch.
+- [x] Expected denials retain current non-enumeration/security semantics and remain quiet.
+- [x] Pinned framework-consumed failures have one accountable capture with original cause/phase.
+- [x] After-commit failures retain truthful state/unknown semantics.
+- [x] Readiness and security facade failures preserve useful evidence without credential data.
+- [x] Every case above has the parent ledger's exact boundary/command/output evidence; focused checks and fresh deterministic gate pass, documentation is reconciled, hosted handoff is explicit and debug residues are removed or safely accounted for.
 
 ## Stop condition and completion report
 
@@ -104,3 +104,116 @@ Stop when this outcome and its cases are proven. Do not absorb independent defec
 
 Use TEMPLATE.md's completion report: Implemented; Engineering evidence (authoritative path, invariants/races, configuration owner, applicable rule/proof, shortcuts avoided); Research (exact source and consequence); Tests; Failure/recovery evidence; Provider/cloud/AX evidence; Docs impact; Deviations; Follow-ups intentionally not done; Debug residues. Attach the case ledger and one bounded synthetic before/after example from the actual changed output boundary.
 
+
+## Pre-implementation record — 2026-10-14
+
+Authoritative path: owned admission hooks and createAuth → existing Auth private
+projection/Sentry request lifetime; Platform session facade/verifier → existing
+VibeEasy error/Telemetry boundary. Keep genuine typed admission denial quiet and
+fail closed. Only owned admission.not_found can enter session recovery. Reuse a
+request-scoped reporting function through Hono/pages/createAuth; no second logger
+or global request state. Hook failures report before Better Auth can replace them;
+framework onAPIError covers remaining converted exceptions. Shared error identity
+prevents a second terminal capture. Original causes survive selected, redacted
+output copies; raw SQL/credential values are excluded. No provider/config change.
+
+Research: installed Better Auth 1.7.7 and @better-auth/core 1.7.7, current official
+[options](https://better-auth.com/docs/reference/options) and
+[v1.7.7 release](https://github.com/better-auth/better-auth/releases/tag/v1.7.7),
+pinned api/index.mjs, routes/sign-up.mjs and db/with-hooks.mjs. Pinned implementation
+calls onAPIError before default response conversion, but signup may replace a
+non-API create failure with FAILED_TO_CREATE_USER first; after hooks queue after
+transaction commit. Consequently origin capture is necessary and a failed response
+cannot prove rollback. Current owned VibeEasyDbError codes establish expected
+admission outcomes; arbitrary provider-shaped code strings do not.
+
+Proof plan: real PostgreSQL/framework sign-up/sign-in/after-hook owners with narrow
+owned workspace failure port and actual database connection fault; actual SDK
+outbound envelope, expected denial quiet, committed state/convergence, readiness
+503, and security/session response fault ports. Run costly suites serially with
+unchanged settings. Focused diagnosis first, one fresh full gate on final candidate,
+owned log cleanup and focused regression. No cloud/provider mutation or deployment.
+
+Focused first-failure record: the initial real-PG owner found the complete owned
+admission code inventory also includes admission.already_consumed; treating it as
+infrastructure changed concurrent redemption from 403 to 500. Added that exact
+typed expected code, preserving denial. The proposed ended-client fault had not
+connected first, so RequestScopedClient.end correctly did nothing and the test
+received genuine not-found. Corrected the fixture to connect then close its own
+client; no production client behavior change. Corrected the new revoke test to
+use the existing string selector signature. These are focused, falsifiable fixes;
+no timeout/concurrency/full-gate retry or provider mutation. All fixtures torn down.
+
+Additional pinned finding: better-call 1.4.0 router.mjs prints non-API exceptions
+through raw console after onError returns void. Better Auth's callback is called
+before that fallback. The owned callback now captures then throws a safe internal
+APIError for unexpected 5xx/non-API exceptions; Better Call returns its safe 500
+without raw output. Expected 4xx remain unchanged. Actual SDK+console count asserts
+one sanitized occurrence, including after-commit failure. Logger stays disabled.
+Focused facade evidence initially lacked HTTP status because native exception
+copies omit evidence fields when reprojected. The security boundary now restores
+only selected safe fields from the canonical private graph, including numeric
+status, while masking known credential bytes. The status+cleanup case passes
+without weakening its status/cause assertion; no generic serializer refactor.
+
+## Completion evidence — local candidate
+
+Implemented typed admission discrimination, guarded lifecycle origin reporting,
+shared request-scoped capture across Auth pages/framework/Hono, safe unexpected
+framework conversion and readiness capture. Pure expected denials remain quiet.
+Only not_found enters session recovery; DB failure does not attempt that query.
+After-commit user/session failure retains real state and subsequent deliberate
+sign-in converges workspace. The existing private projection excludes Drizzle SQL/
+parameters, retains native cause/frames and masks known invitation/password values.
+No new auth mechanism, admission bypass, raw logging, IP collection, cloud resource,
+configuration or provider dependency was introduced. New reporter is covered by
+existing Biome gate; existing Auth file scope remains unchanged.
+
+Platform security facade preserves selected original transport/cleanup cause,
+secondary status failure and numeric status under auth.outcome_unknown; credential
+values are redacted before copying. Session bounded read/decode keeps actual stream,
+UTF-8, JSON validation and size/cleanup causes under auth.unavailable. JSON parse
+explanation is owned text with original type/frames, never response excerpts.
+No automatic resubmission, anonymous fallback, cookie policy or byte-limit change.
+
+| Case | Actual owner / evidence | Product result / recovery |
+| --- | --- | --- |
+| 460-A | real PostgreSQL connected-then-closed client → actual admission validation + session before hook → actual SDK envelope/native cause; one query per operation, no recovery query | infrastructure rejection, never ordinary not-found |
+| 460-B | real Better Auth handler → missing/expired/revoked/consumed signup and invalid-credential sign-in; zero SDK/console events, existing concurrent invite redemption remains 200/403 | non-enumerating 403/401, no admission bypass |
+| 460-C | real framework user/session after-hook failures via owned ensureWorkspace port; real committed user/session and workspace queried; actual SDK and sanitized console each once | committed state retained; independent sign-in converges successfully |
+| 460-D | closed real DB → actual framework handler → onAPIError → SDK envelope includes native connection cause, auth.api phase | safe 500, no raw Better Call fallback |
+| 460-E | actual readiness Hono route → dependency rejection → real SDK envelope and cause/phase | unchanged safe 503, closed handle |
+| 460-F | actual security facade → AUTH fault transport/cleanup/status+cleanup → real Telemetry terminal graph, original and secondary reasons/status, known password/cookie bytes absent | inspect-first unknown, exactly one fetch; no replay |
+| 460-G | actual session verifier → read reset/invalid UTF-8/JSON/oversize+cancel failure → real terminal graph | auth.unavailable 503, bounded read, original+secondary evidence, no body or anonymous result |
+
+Focused commands: Auth unit owner `tests/auth-lifecycle.test.ts tests/sentry.test.ts`
+16/16 passed (4 lifecycle, 12 Sentry); real Auth admission integration owner
+17/17 passed; Platform unit session-facade/verifier 24/24 passed (16 facade, 8
+verifier). Auth/Platform tsc, architecture (311 files) and docs (15 active/466 task
+docs) passed. Capture sink failure additionally proves Sentry is attempted when
+console throws, without duplicate hook/framework capture.
+
+Synthetic before/after: actual admission DB failure previously became an ordinary
+missing-admission result; now its SDK envelope carries `Client was closed and is
+not queryable`, phase admission.validation, and a request ID, while actual missing
+admission stays a quiet denial. Post-commit occurrence retains `distinct post-commit
+workspace connection refused` without its password, preserving committed identity.
+
+Docs: architecture records denial/infrastructure boundaries; runbook records phases,
+post-commit state and lookup. Hosted matching ingestion/quiet denial is intentionally
+unrun and handed to 470. Task 461 owns primary/DB cleanup precedence; no cleanup
+refactor was absorbed. No external SaaS call beyond official docs/GitHub was made.
+
+Fresh full gate rationale: focused real-framework/state/sink proof now passes on
+the final candidate. A full `corepack pnpm check` is required to establish runtime,
+other auth/transport owners and repository acceptance; focused tests cannot replace
+it. Execute once with existing serial configuration against local Docker/workerd;
+owned log /tmp/vibeeasy-task460-check.log is removed after recording results and
+clean-candidate focused regression. No hosted target or cloud deployment.
+
+Fresh final `corepack pnpm check`: 32/32 successful, 0 cached, 3m50.771s.
+All lanes passed. Removed the exact owned /tmp gate log after recording results.
+Real PG fixtures and workerd owners tore down; no owned cloud state, temporary
+probe, bypass, debug configuration or unresolved residue remains. Post-cleanup
+focused unit regression (Auth lifecycle/Sentry and Platform session owners) and
+docs checks pass before commit. CI is manual-only; pushing does not deploy.
