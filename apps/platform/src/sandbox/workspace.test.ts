@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VibeEasyError } from "../errors.js";
 import { observeWorkspaceState } from "../ide/workspace-state.js";
 import { OperationDeadline } from "./deadlines.js";
-import { GitManager, type WorkspaceSpec } from "./git.js";
+import {
+  GitManager,
+  SOURCE_INITIALIZATION_MARKER,
+  type WorkspaceSpec,
+} from "./git.js";
 import type { CommandInput, CommandReply, RoleRecord } from "./native-io.js";
 import { DEV_SERVER_ARGV, PROJECT_DIR } from "./processes.js";
 import {
@@ -78,7 +82,7 @@ function sandbox(prepared?: object) {
     ),
     readSource: vi.fn(async () => null),
     removeFile: vi.fn(async () => {}),
-    writeFile: vi.fn(async () => {
+    writeFile: vi.fn(async (_path: string, _value: Uint8Array) => {
       events.push("marker");
     }),
     inspectRole: vi.fn(async () => role),
@@ -235,7 +239,12 @@ describe("native prepared Project workspace", () => {
           definition: { retry: "after_user_action" },
         });
         expect(restore).not.toHaveBeenCalled();
-        expect(runtime.writeFile).not.toHaveBeenCalled();
+        expect(runtime.writeFile).toHaveBeenCalledOnce();
+        expect(
+          JSON.parse(
+            new TextDecoder().decode(runtime.writeFile.mock.calls[0]?.[1]),
+          ),
+        ).toMatchObject({ dependencies: false });
       } else {
         await expect(preparation).resolves.toMatchObject({
           databaseUsed: used,
@@ -264,7 +273,7 @@ describe("native prepared Project workspace", () => {
       dev_process_port: null,
       timings_ms: { dev_server_ready_ms: 0 },
     });
-    expect(runtime.writeFile).toHaveBeenCalledOnce();
+    expect(runtime.writeFile).toHaveBeenCalledTimes(2);
     expect(runtime.startRole).not.toHaveBeenCalled();
     expect(
       runtime.runCommand.mock.calls.some(([input]) => input.argv[0] === "curl"),
@@ -589,32 +598,185 @@ describe("native prepared Project workspace", () => {
     expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
-  it("restores the observed exact source before marking preparation", async () => {
+  it.each(["missing", "corrupt"])(
+    "does not publish source or try a template after %s checkpoint source",
+    async (failure) => {
+      const runtime = sandbox();
+      const cause = new Error(`${failure} checkpoint archive`);
+      const hydrate = vi
+        .spyOn(GitManager.prototype, "hydrateWorkspace")
+        .mockRejectedValue(cause);
+      const restore = vi.fn();
+      await expect(
+        new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
+          dependencies: true,
+          restoreDevelopmentDb: restore,
+        }),
+      ).rejects.toBe(cause);
+      expect(hydrate).toHaveBeenCalledExactlyOnceWith(
+        runtime,
+        checkpointSpec,
+        undefined,
+      );
+      expect(runtime.writeFile).not.toHaveBeenCalled();
+      expect(runtime.runCommand).not.toHaveBeenCalled();
+      expect(restore).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps prepared source usable when the application role cannot be inspected", async () => {
+    const runtime = sandbox(marker({ dependencies: false }));
+    runtime.inspectRole.mockRejectedValue(new Error("dev role failed"));
+    await expect(
+      new WorkspaceManager().prepare(runtime as never, checkpointSpec),
+    ).resolves.toMatchObject({ warm: true });
+    expect(runtime.inspectRole).not.toHaveBeenCalled();
+    expect(runtime.runCommand).not.toHaveBeenCalled();
+  });
+
+  it("marks exact source ready before restoring development data", async () => {
     const runtime = sandbox();
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
     const restore = vi.fn(async (sha) => {
       expect(sha).toBe("a".repeat(40));
-      expect(runtime.writeFile).not.toHaveBeenCalled();
+      expect(runtime.writeFile).toHaveBeenCalledTimes(2);
       runtime.events.push("restore");
     });
     await new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
+      dependencies: true,
       restoreDevelopmentDb: restore,
     });
-    expect(runtime.events).toEqual(["admission", "restore", "marker"]);
+    expect(runtime.events).toEqual([
+      "admission",
+      "marker",
+      "marker",
+      "restore",
+      "marker",
+      "marker",
+    ]);
   });
 
-  it("leaves a failed restore unprepared", async () => {
+  it("leaves source ready but runtime unprepared after failed restore", async () => {
     const runtime = sandbox();
     vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
     await expect(
       new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
+        dependencies: true,
         restoreDevelopmentDb: async () => {
           throw new Error("import failed");
         },
       }),
     ).rejects.toThrow("import failed");
-    expect(runtime.writeFile).not.toHaveBeenCalled();
+    expect(runtime.writeFile).toHaveBeenCalledTimes(2);
+    expect(
+      JSON.parse(
+        new TextDecoder().decode(runtime.writeFile.mock.calls[1]?.[1]),
+      ),
+    ).toMatchObject({
+      dependencies: false,
+      development_db_restored: false,
+      development_db_restore_pending: true,
+    });
     expect(runtime.startRole).not.toHaveBeenCalled();
+  });
+
+  it("resumes exact checkpoint DB restore after source-only preparation", async () => {
+    const runtime = sandbox();
+    let state: Uint8Array | null = null;
+    runtime.readFile.mockImplementation(async (path: string) =>
+      path.endsWith(SOURCE_INITIALIZATION_MARKER)
+        ? bytes({ commitSha: "a".repeat(40) })
+        : state,
+    );
+    runtime.writeFile.mockImplementation(
+      async (_path: string, value: Uint8Array) => {
+        state = value;
+        runtime.events.push("marker");
+      },
+    );
+    const readMarker = () => {
+      if (!state) throw new Error("source marker was not written");
+      return JSON.parse(new TextDecoder().decode(state));
+    };
+    const hydrate = vi
+      .spyOn(GitManager.prototype, "hydrateWorkspace")
+      .mockResolvedValue();
+    const manager = new WorkspaceManager();
+    await manager.prepare(runtime as never, checkpointSpec);
+    expect(readMarker()).toMatchObject({
+      dependencies: false,
+      development_db_restored: false,
+    });
+    expect(runtime.runCommand).not.toHaveBeenCalled();
+    const restore = vi.fn(async () => {});
+    await manager.prepare(runtime as never, checkpointSpec, {
+      dependencies: true,
+      restoreDevelopmentDb: restore,
+    });
+    expect(hydrate).toHaveBeenCalledOnce();
+    expect(restore).toHaveBeenCalledExactlyOnceWith("a".repeat(40), undefined);
+    expect(readMarker()).toMatchObject({
+      dependencies: true,
+      development_db_restored: true,
+    });
+  });
+
+  it("does not restore DB again from a pre-split marker invalidated by an edit", async () => {
+    const runtime = sandbox(marker({ dependencies: false }));
+    const restore = vi.fn();
+    await new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
+      dependencies: true,
+      restoreDevelopmentDb: restore,
+    });
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it("keeps source available but refuses automatic replay of an uncertain DB restore", async () => {
+    const runtime = sandbox();
+    let state: Uint8Array | null = null;
+    runtime.readFile.mockImplementation(async (path: string) =>
+      path.endsWith(SOURCE_INITIALIZATION_MARKER)
+        ? bytes({ commitSha: "a".repeat(40) })
+        : state,
+    );
+    runtime.writeFile.mockImplementation(
+      async (_path: string, value: Uint8Array) => {
+        state = value;
+      },
+    );
+    vi.spyOn(GitManager.prototype, "hydrateWorkspace").mockResolvedValue();
+    const manager = new WorkspaceManager();
+    const restore = vi.fn(async () => {
+      throw new Error("lost DB restore reply");
+    });
+    await expect(
+      manager.prepare(runtime as never, checkpointSpec, {
+        dependencies: true,
+        restoreDevelopmentDb: restore,
+      }),
+    ).rejects.toThrow("lost DB restore reply");
+    await expect(
+      manager.prepare(runtime as never, checkpointSpec),
+    ).resolves.toMatchObject({
+      warm: true,
+    });
+    await expect(
+      manager.prepare(runtime as never, checkpointSpec, {
+        dependencies: true,
+        restoreDevelopmentDb: restore,
+      }),
+    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
+    expect(restore).toHaveBeenCalledOnce();
+  });
+
+  it("rejects contradictory source and runtime marker facts", async () => {
+    const runtime = sandbox(
+      marker({ dependencies: true, development_db_restored: false }),
+    );
+    await expect(
+      new WorkspaceManager().prepare(runtime as never, checkpointSpec),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
+    expect(runtime.runCommand).not.toHaveBeenCalled();
   });
 
   it.each(["template", "version", "malformed", "permission"])(
@@ -675,11 +837,12 @@ describe("native prepared Project workspace", () => {
     const restore = vi.fn();
     await expect(
       new WorkspaceManager().prepare(runtime as never, checkpointSpec, {
+        dependencies: true,
         restoreDevelopmentDb: restore,
       }),
     ).rejects.toMatchObject({ code: "workspace.unavailable" });
     expect(restore).not.toHaveBeenCalled();
-    expect(runtime.writeFile).not.toHaveBeenCalled();
+    expect(runtime.writeFile).toHaveBeenCalledOnce();
   });
 
   it("rejects a generation change during fresh readiness observation", async () => {
@@ -755,7 +918,7 @@ describe("native prepared Project workspace", () => {
         dependencies: true,
       }),
     ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    expect(runtime.writeFile).not.toHaveBeenCalled();
+    expect(runtime.writeFile).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -796,7 +959,7 @@ describe("native prepared Project workspace", () => {
         startDevelopmentProcess: true,
       }),
     ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    expect(runtime.writeFile).not.toHaveBeenCalled();
+    expect(runtime.writeFile).toHaveBeenCalledOnce();
     expect(runtime.startRole).not.toHaveBeenCalled();
     if (["package", "modules"].includes(phase))
       expect(

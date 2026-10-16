@@ -490,6 +490,13 @@ describe("sandbox hydration semantics", () => {
           }),
           expect.anything(),
         );
+        const options = vi.mocked(workspace.prepare).mock.calls[0]?.[2];
+        if (operation === "exec") {
+          expect(options?.dependencies).toBe(true);
+        } else {
+          expect(options?.dependencies).toBeUndefined();
+          expect(options?.restoreDevelopmentDb).toBeUndefined();
+        }
       }
       if (operation === "readFile")
         expect(mockSandbox.readSource).toHaveBeenCalled();

@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [496](496-single-owner-workspace-admission.md)
 **Open questions:** none
@@ -87,13 +87,13 @@ Assert absence of package install, DB mutation and role startup at the actual so
 
 ## Behavior and acceptance
 
-- [ ] AC1: Cold source read/list/write/edit works without dependencies, D1 migration or application-role readiness; failed preparation leaves verified files available for repair without template fallback. Every locked decision and named milestone remains required.
-- [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
-- [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
-- [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
-- [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
-- [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
-- [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+- [x] AC1: Cold source read/list/write/edit works without dependencies, D1 migration or application-role readiness; failed preparation leaves verified files available for repair without template fallback. Every locked decision and named milestone remains required.
+- [x] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
+- [x] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
+- [x] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
+- [x] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
+- [x] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
+- [x] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -167,4 +167,16 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+
+### Accepted local implementation — 2026-10-16
+
+- Starting state: clean `main` at `d377156d30d6bc55db9c991a0dca8a331742798a`, matching `origin/main` (`git@github.com:vibeeasy/platform.git`); no staged, unstaged or untracked changes. Predecessor 496 was complete and published. No prior 497 implementation or owned process survived.
+- AC1/AC2: `WorkspaceManager.prepare` publishes a generation/template-bound source marker immediately after the existing exact checkpoint restore or template materialization. Its dependency, D1-restore and application-role facts remain separate. `CloudflareWorkspaceRuntime` read/list/write (and edit through read/write) request source only; exec, ensure, checkpoint and semantic consumers explicitly request runtime prerequisites. The native Basic fixture proves the source marker has `dependencies:false`, no `node_modules`, no local D1 root and no dev/semantic role; an actual invalid `package.json` makes `pnpm install` fail, then real native file I/O reads and repairs it. Unit cases prove failed restore leaves source ready, a warm failed role is irrelevant to file preparation, and missing/corrupt selected source never publishes readiness or falls back to a template. Existing `source-backups.runtime.test.ts` assertions for exact R2 restore, integrity, interrupted staging and lost promotion remain in their owner; 496's accepted full 27/27 native proof on this same pinned image covers their unchanged provider path. Three current selected interrupted-materialization cases also passed.
+- AC2 retry boundary: a persisted `development_db_restore_pending` fact is written before the restore callback. A lost/failed reply leaves file work possible and refuses automatic import replay on a later runtime preparation; the returned outcome is unknown, not success. Successful restore settles its own fact before migration. Existing schema-3 markers without the new field were produced only after restore; an invalidated dependency fingerprint does not trigger a second import. Contradictory marker facts fail closed. Atomic native marker writes, `admitSourceContinuity`, source verification and existing ProjectSandbox admission/generation guards remain the authorities. A marker RPC failure does not authorize hydration over an uncertain tree.
+- AC3/AC4: The PostgreSQL `sandbox-hydration.integration.test.ts` 22/22 verifies service authorization/admission and the distinct source versus exec preparation calls. Exact source selection remains in `WorkspaceSourceService`; file bounds, exact edits, source continuity, targeted error projection and configuration owners are unchanged. Old expectations that no marker existed after a failed install/restore are replaced by assertions that only the source-ready marker exists; old restore-before-marker ordering is replaced by source → pending restore → restored → runtime-ready assertions. All other workspace, runtime, Git, source-backup and admission assertions remain. No mock is claimed as native provider proof.
+- AC5/AC7: Removed the implicit cold-read recovery-callback coupling; no compatibility alias, new configuration knob, provider resource, reset, preview route or runtime architecture was added. Updated `docs/architecture.md`, `docs/agent-interface.md` and `docs/local-development.md`; registered the native test in the existing foundation lane. No change was needed to configuration or resource-naming owners. Candidate native image: `sha256:7d1e6e1b3bf054b90010f60be34c36d3bb3e77d989495a07648739f9773b8e34`.
+- Research: installed `@cloudflare/sandbox` 1.0.0, Wrangler 4.147.0, workerd 1.20261001.1 and Node image 24.21.0. The current [Container API](https://developers.cloudflare.com/containers/api/durable-object-container/) documents argv `exec`, process completion and that request cancellation does not stop a process; [Sandbox lifetime](https://developers.cloudflare.com/sandbox/concepts/lifetime/) documents separate DO/container lifetimes and ephemeral instance files; [1.0 command migration](https://developers.cloudflare.com/sandbox/sdk/migrate/commands/) removes persistent 0.x sessions. This change uses the existing native file and restore capabilities. A completed atomic marker write plus native file read proves local source availability, while a lost restore/marker reply remains ambiguous across a request or DO instance; no request-local handle is reused.
+- Required local evidence on this candidate: focused workspace/runtime unit 91/91; PostgreSQL hydration integration 22/22; source-only native foundation 1/1 with three owned creations and zero residue; Platform typecheck passed; root `corepack pnpm check` passed uncached, 32/32 tasks, including Platform integration 524/524, Platform unit 656/656, architecture/docs/lint/config and local D1. The final post-evidence root run is recorded by the delivery report. No cloud, hosted provider or deployment proof was attempted; 490 owns source/release acceptance and 504 owns hosted continued-development/recovery.
+- Supplemental diagnostic, not an assigned gate: a selected native DirectoryBackup R2 corruption case failed at initial fixture `backupSource` with `BACKUP_TRANSFER` / `gateway connection failed: Connection reset by peer` before any corrupt object was introduced. A single-case repeat and a two-case order probe reproduced the same gateway failure; the order hypothesis was rejected. Three selected source staging/promotion cases passed, root Workerd source-backup gateway 2/2 passed, and 496's full native R2 proof remains valid for unchanged provider code. Native fixtures reported zero owned residue. No blind retry, timeout change or cloud fallback was used. This separate local gateway failure is retained for its provider/test owner; it does not turn the required source-only native selector into a pass by skip.
+- Debug residues: removed; owned native fixtures settled with zero residue. Unrelated older Docker containers were preserved. Open questions: none within 497's source/runtime separation. No follow-up is required for its correctness; 490/504 retain their preassigned external acceptance.
 

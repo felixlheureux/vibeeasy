@@ -122,6 +122,8 @@ export class WorkspaceManager {
     dependencies: boolean;
     fingerprint?: string;
     localD1Fingerprint?: string;
+    developmentDbRestored: boolean;
+    developmentDbRestorePending: boolean;
   } | null> {
     try {
       const result = await sandbox.readFile(
@@ -140,6 +142,8 @@ export class WorkspaceManager {
         dependencies?: unknown;
         dependency_fingerprint?: unknown;
         local_d1_fingerprint?: unknown;
+        development_db_restored?: unknown;
+        development_db_restore_pending?: unknown;
       };
       if (
         parsed.runtime_generation !==
@@ -149,7 +153,15 @@ export class WorkspaceManager {
           RUNTIME_COMPATIBILITY_VERSION ||
         parsed.template_source_ref !== spec.template?.sourceRef ||
         parsed.template_version_id !== spec.template?.versionId ||
-        parsed.branch !== spec.branch
+        parsed.branch !== spec.branch ||
+        (parsed.development_db_restored !== undefined &&
+          typeof parsed.development_db_restored !== "boolean") ||
+        (parsed.development_db_restore_pending !== undefined &&
+          typeof parsed.development_db_restore_pending !== "boolean") ||
+        (parsed.development_db_restore_pending === true &&
+          parsed.development_db_restored !== false) ||
+        (parsed.dependencies === true &&
+          parsed.development_db_restored === false)
       ) {
         throw new VibeEasyError("workspace.unavailable", {
           cause: new Error("prepared_state_incompatible"),
@@ -166,6 +178,13 @@ export class WorkspaceManager {
           parsed.local_d1_fingerprint.length > 0
             ? parsed.local_d1_fingerprint
             : undefined,
+        // Existing version 3 markers were written only after restore. A
+        // dependency-file edit may have since set dependencies to false.
+        developmentDbRestored:
+          parsed.development_db_restored === true ||
+          parsed.development_db_restored === undefined,
+        developmentDbRestorePending:
+          parsed.development_db_restore_pending === true,
       };
     } catch (error) {
       if (error instanceof SyntaxError)
@@ -182,7 +201,9 @@ export class WorkspaceManager {
     dependencies: boolean,
     dependencyFingerprint: string | undefined,
     localD1Fingerprint: string | undefined,
+    developmentDbRestored: boolean,
     deadlineMs: number,
+    developmentDbRestorePending = false,
   ): Promise<void> {
     await sandbox.writeFile(
       WorkspaceManager.preparedMarker,
@@ -197,13 +218,15 @@ export class WorkspaceManager {
           dependencies,
           dependency_fingerprint: dependencyFingerprint ?? "",
           local_d1_fingerprint: localD1Fingerprint ?? "",
+          development_db_restored: developmentDbRestored,
+          development_db_restore_pending: developmentDbRestorePending,
         }),
       ),
       deadlineMs,
     );
   }
 
-  /** Prepare durable source once per physical generation, with a cheap warm path. */
+  /** Prepare source and, only when requested, application inputs. */
   async prepare(
     sandbox: WorkspaceSandbox,
     spec: WorkspaceSpec,
@@ -260,9 +283,11 @@ export class WorkspaceManager {
         deadlineMs,
         true,
       );
-    const needsDependencies =
-      options.dependencies === true ||
-      (!prepared && Boolean(options.restoreDevelopmentDb));
+    const needsDependencies = options.dependencies === true;
+    if (needsDependencies && prepared?.developmentDbRestorePending)
+      throw new VibeEasyError("workspace.outcome_unknown", {
+        cause: new Error("development_db_restore_requires_inspection"),
+      });
 
     let currentFingerprint: string | undefined;
     let fingerprintMatch = false;
@@ -295,6 +320,27 @@ export class WorkspaceManager {
       options.onPhase?.("source_hydration");
       await this.git.hydrateWorkspace(sandbox, spec, options.deadline);
       sourceHydrateMs = Date.now() - hydrateStarted;
+      // Publish source readiness before install, D1 restore or migration. A
+      // failure in any later phase must leave this exact checkout repairable.
+      await this.writePreparedState(
+        sandbox,
+        spec,
+        false,
+        undefined,
+        undefined,
+        !spec.checkpoint,
+        deadlineMs,
+      );
+      await sandbox.establishSourceContinuity(deadlineMs);
+      if (!needsDependencies)
+        return {
+          warm: false,
+          databaseUsed: false,
+          devServerRestartRequired: false,
+          container_ready_ms: containerReadyMs,
+          source_hydrate_ms: sourceHydrateMs,
+          dependency_install_ms: 0,
+        };
     }
 
     let devServerRestartRequired = false;
@@ -378,7 +424,22 @@ export class WorkspaceManager {
     if (d1Fingerprint && !spec.databaseEnabled)
       throw new VibeEasyError("project.database_not_enabled");
 
-    if (!prepared && options.restoreDevelopmentDb && spec.checkpoint) {
+    let developmentDbRestored =
+      prepared?.developmentDbRestored ?? !spec.checkpoint;
+    if (
+      needsDependencies &&
+      !developmentDbRestored &&
+      !options.restoreDevelopmentDb
+    )
+      throw new VibeEasyError("workspace.unavailable", {
+        cause: new Error("development_db_recovery_missing"),
+      });
+    if (
+      needsDependencies &&
+      !developmentDbRestored &&
+      options.restoreDevelopmentDb &&
+      spec.checkpoint
+    ) {
       const initialization = await sandbox.readFile(
         `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
         MAX_FILE_BYTES,
@@ -392,10 +453,30 @@ export class WorkspaceManager {
         throw new VibeEasyError("workspace.unavailable", {
           cause: new Error("source_initialization_identity_mismatch"),
         });
+      await this.writePreparedState(
+        sandbox,
+        spec,
+        false,
+        undefined,
+        undefined,
+        false,
+        deadlineMs,
+        true,
+      );
       options.onPhase?.("development_db_restore");
       await options.restoreDevelopmentDb(
         spec.checkpoint.commitSha,
         options.deadline,
+      );
+      developmentDbRestored = true;
+      await this.writePreparedState(
+        sandbox,
+        spec,
+        false,
+        undefined,
+        undefined,
+        true,
+        deadlineMs,
       );
     }
 
@@ -426,7 +507,8 @@ export class WorkspaceManager {
     if (
       prepared?.dependencies &&
       fingerprintMatch &&
-      prepared.localD1Fingerprint === (d1Fingerprint ?? undefined)
+      prepared.localD1Fingerprint === (d1Fingerprint ?? undefined) &&
+      developmentDbRestored
     ) {
       return {
         warm: true,
@@ -444,9 +526,10 @@ export class WorkspaceManager {
       needsDependencies || prepared?.dependencies === true,
       finalFingerprint,
       d1Fingerprint ?? undefined,
+      developmentDbRestored,
       deadlineMs,
     );
-    if (!prepared)
+    if (developmentDbRestored && spec.checkpoint)
       await sandbox.removeFile(
         `${PROJECT_DIR}/.git/${SOURCE_INITIALIZATION_MARKER}`,
         deadlineMs,

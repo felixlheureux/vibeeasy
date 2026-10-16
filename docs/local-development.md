@@ -798,8 +798,11 @@ example and image-reading sequence. The five former browser MCP tools are retire
 refresh cached discovery after rollout. See [agent verification semantics](agent-interface.md#17-project-local-verification-semantics).
 Ordinary `workspace.ensure` prepares source/dependencies without launching the app.
 Use `start_development_process: true` for intentional managed local app startup;
-source reads need no ensure preflight. Working is a workspace summary; humans review
-confirmed releases in Live. Local verification is optional and does not block saving.
+source reads need no ensure preflight. File read, list, write and edit prepare
+verified source only; a broken package or local migration can be corrected
+through these operations before retrying an explicit ensure or command. Working
+is a workspace summary; humans review confirmed releases in Live. Local
+verification is optional and does not block saving.
 Remote REST/provider acquisition is retired; 434 owns matching native/host evidence
 and 513 records preview removal publication and acceptance.
 

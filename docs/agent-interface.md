@@ -565,8 +565,12 @@ Preparation preserves a healthy running role; changed dependencies/local D1
 quiesce invalidated roles without implicit restart. Ensure reports workspace/process
 state without a navigation URL or external preview probe. Unobserved HTTP remains
 unknown for a running app. REST accepts an empty body or a JSON object with this
-flag; unsupported fields and non-Boolean values fail validation. Source/code operations prepare cold
-source themselves. Working is viewed in the human dashboard; agents test the local
+flag; unsupported fields and non-Boolean values fail validation. File read,
+list, write and edit prepare verified cold source without installing packages,
+restoring or migrating D1, or starting application and semantic roles. A failed
+install or local runtime preparation leaves that source available for repair.
+Commands and semantic operations prepare their own runtime prerequisites.
+Working is viewed in the human dashboard; agents test the local
 application using Playwright through `workspace.exec`, then `workspace.read_image`.
 Share only a confirmed current Live `production.inspect.production_url`. Ensure
 and exec advertise open-world execution; arbitrary scripts can affect Working data

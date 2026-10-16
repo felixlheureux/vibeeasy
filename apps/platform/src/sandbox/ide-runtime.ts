@@ -396,6 +396,7 @@ export class CloudflareWorkspaceRuntime
       : this.deadline();
     try {
       await this.workspace.prepare(sandbox, source, {
+        dependencies: true,
         deadline,
         restoreDevelopmentDb: this.restore(projectId),
       });
@@ -448,10 +449,7 @@ export class CloudflareWorkspaceRuntime
   async readFile(projectId: string, source: WorkspaceSource, path: string) {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
-    await this.workspace.prepare(sandbox, source, {
-      deadline,
-      restoreDevelopmentDb: this.restore(projectId),
-    });
+    await this.workspace.prepare(sandbox, source, { deadline });
     return readWorkspaceFile(sandbox, path, deadline);
   }
 
@@ -463,20 +461,14 @@ export class CloudflareWorkspaceRuntime
   ) {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
-    await this.workspace.prepare(sandbox, source, {
-      deadline,
-      restoreDevelopmentDb: this.restore(projectId),
-    });
+    await this.workspace.prepare(sandbox, source, { deadline });
     await writeWorkspaceFile(sandbox, path, bytes, deadline);
   }
 
   async listFiles(projectId: string, source: WorkspaceSource, path?: string) {
     const sandbox = this.sandbox(projectId);
     const deadline = this.deadline();
-    await this.workspace.prepare(sandbox, source, {
-      deadline,
-      restoreDevelopmentDb: this.restore(projectId),
-    });
+    await this.workspace.prepare(sandbox, source, { deadline });
     deadline.ensureHeadroom(
       this.runtimeConfig.operations.minOperationHeadroomMs + 1,
     );
