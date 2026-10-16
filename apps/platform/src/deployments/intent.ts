@@ -5,6 +5,7 @@ import {
 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq, isNull, ne } from "drizzle-orm";
+import type { DatabaseScope } from "../database-scope.js";
 import type { WorkflowControl } from "../workflows/control.js";
 import { publicDeploymentStatus } from "./public-status.js";
 
@@ -54,24 +55,32 @@ export async function declareCheckpointDeployment(
 /** Domain eligibility is PostgreSQL truth; Workflow control/status cannot authorize release. */
 export class DeploymentIntentService {
   constructor(
-    private readonly db: Database,
+    private readonly database: Database | DatabaseScope,
     private readonly workflow?: Pick<WorkflowControl, "start">,
   ) {}
+
+  private sql<T>(action: (db: Database) => Promise<T>): Promise<T> {
+    return typeof this.database === "function"
+      ? this.database(action)
+      : action(this.database);
+  }
 
   async inspectCheckpoint(
     projectId: string,
     checkpointId: string,
   ): Promise<CheckpointDeployment | undefined> {
-    const [row] = await this.db
-      .select()
-      .from(schema.deployments)
-      .where(
-        and(
-          eq(schema.deployments.projectId, projectId),
-          eq(schema.deployments.sourceCheckpointId, checkpointId),
-        ),
-      )
-      .limit(1);
+    const [row] = await this.sql((db) =>
+      db
+        .select()
+        .from(schema.deployments)
+        .where(
+          and(
+            eq(schema.deployments.projectId, projectId),
+            eq(schema.deployments.sourceCheckpointId, checkpointId),
+          ),
+        )
+        .limit(1),
+    );
     return row
       ? {
           deployment_id: `dep_${encodeId(row.id)}`,
@@ -83,53 +92,57 @@ export class DeploymentIntentService {
 
   /** Post-commit delivery. An outage never invalidates the durable checkpoint/release. */
   async handoff(projectId: string, checkpointId: string): Promise<boolean> {
-    const [eligible] = await this.db
-      .select({ deployment: schema.deployments })
-      .from(schema.deployments)
-      .innerJoin(
-        schema.projects,
-        and(
-          eq(schema.projects.id, schema.deployments.projectId),
-          eq(schema.projects.desiredDeploymentId, schema.deployments.id),
-        ),
-      )
-      .innerJoin(
-        schema.developmentCheckpoints,
-        and(
-          eq(
-            schema.developmentCheckpoints.id,
-            schema.deployments.sourceCheckpointId,
+    const [eligible] = await this.sql((db) =>
+      db
+        .select({ deployment: schema.deployments })
+        .from(schema.deployments)
+        .innerJoin(
+          schema.projects,
+          and(
+            eq(schema.projects.id, schema.deployments.projectId),
+            eq(schema.projects.desiredDeploymentId, schema.deployments.id),
           ),
-          eq(schema.developmentCheckpoints.projectId, projectId),
-        ),
-      )
-      .where(
-        and(
-          eq(schema.deployments.projectId, projectId),
-          eq(schema.deployments.sourceCheckpointId, checkpointId),
-          eq(schema.deployments.status, "queued"),
-          isNull(schema.deployments.startedAt),
-          isNull(schema.deployments.workflowStartedAt),
-          eq(schema.developmentCheckpoints.status, "ready"),
-          eq(schema.developmentCheckpoints.reason, "manual"),
-        ),
-      )
-      .limit(1);
+        )
+        .innerJoin(
+          schema.developmentCheckpoints,
+          and(
+            eq(
+              schema.developmentCheckpoints.id,
+              schema.deployments.sourceCheckpointId,
+            ),
+            eq(schema.developmentCheckpoints.projectId, projectId),
+          ),
+        )
+        .where(
+          and(
+            eq(schema.deployments.projectId, projectId),
+            eq(schema.deployments.sourceCheckpointId, checkpointId),
+            eq(schema.deployments.status, "queued"),
+            isNull(schema.deployments.startedAt),
+            isNull(schema.deployments.workflowStartedAt),
+            eq(schema.developmentCheckpoints.status, "ready"),
+            eq(schema.developmentCheckpoints.reason, "manual"),
+          ),
+        )
+        .limit(1),
+    );
     if (!eligible || !this.workflow) return false;
     await this.workflow.start({
       operationId: eligible.deployment.id,
       version: 1,
     });
     // A concurrent supersession may have happened during create. Record execution evidence only.
-    await this.db
-      .update(schema.deployments)
-      .set({ workflowStartedAt: new Date() })
-      .where(
-        and(
-          eq(schema.deployments.id, eligible.deployment.id),
-          isNull(schema.deployments.workflowStartedAt),
+    await this.sql((db) =>
+      db
+        .update(schema.deployments)
+        .set({ workflowStartedAt: new Date() })
+        .where(
+          and(
+            eq(schema.deployments.id, eligible.deployment.id),
+            isNull(schema.deployments.workflowStartedAt),
+          ),
         ),
-      );
+    );
     return true;
   }
 }

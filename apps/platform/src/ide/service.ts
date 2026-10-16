@@ -14,10 +14,7 @@ export type {
 
 /** The factory must create and close an independent DB scope for each call. */
 export type IdeDatabaseScope = <T>(
-  action: (scope: {
-    projects: ProjectsService;
-    operations: (coordinator: WorkspaceCoordinator) => AdmittedIdeOperations;
-  }) => Promise<T>,
+  action: (scope: { projects: ProjectsService }) => Promise<T>,
 ) => Promise<T>;
 
 /** Authoritative admission boundary: no DB-backed object crosses the queue wait. */
@@ -26,6 +23,9 @@ export class HeadlessIdeService {
     private readonly withDatabase: IdeDatabaseScope,
     private readonly coordinator: WorkspaceCoordinator,
     private readonly markMutableActivity: (projectId: string) => Promise<void>,
+    private readonly createOperations: (
+      coordinator: WorkspaceCoordinator,
+    ) => AdmittedIdeOperations,
   ) {}
 
   private async admitted<T>(
@@ -39,8 +39,8 @@ export class HeadlessIdeService {
       async ({ projects }) =>
         (await projects.getAuthorizedProject(identity, publicId)).id,
     );
-    return this.coordinator.withProjectLease(expectedId, (lease) =>
-      this.withDatabase(async ({ projects, operations }) => {
+    return this.coordinator.withProjectLease(expectedId, async (lease) => {
+      await this.withDatabase(async ({ projects }) => {
         const current = await projects.getAuthorizedProject(identity, publicId);
         if (current.id !== expectedId)
           throw new VibeEasyError("project.not_found");
@@ -48,28 +48,39 @@ export class HeadlessIdeService {
         // entering it, after the fresh authorization check and lease admission.
         if (markDevelopment) {
           await projects.markDevelopmentStarted(identity, current);
-          await this.markMutableActivity(expectedId);
         }
-        // The admitted operation reuses this exact lease; it cannot queue again.
-        return action(
-          operations({
-            withProjectLease: async (projectId, run) => {
-              if (projectId !== expectedId)
-                throw new VibeEasyError("project.not_found");
-              return run(lease);
-            },
-          }),
-        );
-      }),
-    );
+      });
+      if (markDevelopment) await this.markMutableActivity(expectedId);
+      const admittedOperations = this.createOperations({
+        withProjectLease: async (projectId, run) => {
+          if (projectId !== expectedId)
+            throw new VibeEasyError("project.not_found");
+          return run(lease);
+        },
+      });
+      const result = await action(admittedOperations);
+      await this.withDatabase(async ({ projects }) => {
+        const current = await projects.getAuthorizedProject(identity, publicId);
+        if (current.id !== expectedId)
+          throw new VibeEasyError("project.not_found");
+      });
+      return result;
+    });
   }
 
-  private observed<T>(
+  private async observed<T>(
+    principal: Principal,
+    publicId: string,
     action: (operations: AdmittedIdeOperations) => Promise<T>,
   ) {
-    return this.withDatabase(({ operations }) =>
-      action(operations(this.coordinator)),
-    );
+    const result = await action(this.createOperations(this.coordinator));
+    await this.withDatabase(async ({ projects }) => {
+      await projects.getAuthorizedProject(
+        { userId: principal.userId },
+        publicId,
+      );
+    });
+    return result;
   }
 
   outline(...args: Parameters<AdmittedIdeOperations["outline"]>) {
@@ -170,16 +181,22 @@ export class HeadlessIdeService {
 
   state(...args: Parameters<AdmittedIdeOperations["state"]>) {
     args[0] = { userId: args[0].userId };
-    return this.observed((operations) => operations.state(...args));
+    return this.observed(args[0], args[1], (operations) =>
+      operations.state(...args),
+    );
   }
 
   logs(...args: Parameters<AdmittedIdeOperations["logs"]>) {
     args[0] = { userId: args[0].userId };
-    return this.observed((operations) => operations.logs(...args));
+    return this.observed(args[0], args[1], (operations) =>
+      operations.logs(...args),
+    );
   }
 
   processes(...args: Parameters<AdmittedIdeOperations["processes"]>) {
     args[0] = { userId: args[0].userId };
-    return this.observed((operations) => operations.processes(...args));
+    return this.observed(args[0], args[1], (operations) =>
+      operations.processes(...args),
+    );
   }
 }

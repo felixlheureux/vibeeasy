@@ -2,10 +2,10 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** blocked
+**Status:** planned
 **Priority:** P0
 **Depends on:** [495](495-native-command-inspection-and-cancellation.md), [530](530-short-workspace-database-phases.md)
-**Open questions:** Complete prerequisite 530 and verify its short SQL phases before the admission cutover.
+**Open questions:** none
 
 ## Goal
 
@@ -204,4 +204,12 @@ Update parent 493’s case ledger and queue only after the owned criteria and re
 
 - The authenticated operator approved the bounded split described above. [530](530-short-workspace-database-phases.md) now owns short workspace SQL phases before 496; 496 remains the one coordinated ProjectSandbox admission replacement, including checkpoint, maintenance and retirement consumers, old coordinator/binding removal and checkpoint reconciliation. [497](497-source-only-workspace-preparation.md) consumes the resulting DB boundary for its source/runtime separation. Parent [493](493-agent-workspace-reliability-plan.md) and [514](514-backend-simplification-plan.md) now assign those owners explicitly.
 - This fresh run began on `main` at `8969b85d` matching `origin/main`, with only the prior-run unstaged blocker record in this task and generated `tasks/README.md`; no staged or untracked files. No task implementation, AC, local executable gate, hosted proof or deployment is claimed. The remaining work is to complete and verify 530, then resume 496 against the actual checkout and complete its unchanged admission/removal/final gates. This record supersedes the historical authorization question without erasing it.
+
+### Prerequisite reconciliation — 2026-10-16
+
+Task 530 completed its owned local acceptance, including the final PostgreSQL,
+native and fresh root gates, and records its evidence in its own completion
+record. This removes the dependency blocker and returns 496 to planned status.
+No 496 implementation or acceptance is claimed here. Its admission cutover,
+removal requirements and focused/final gates remain for its own assignment.
 

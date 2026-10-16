@@ -420,7 +420,9 @@ it.each([
           await runInDurableObject(compute, async (_instance, state) => {
             if (!state.container)
               throw Error("Missing preserved native instance");
-            const files = nativeFiles(state.container);
+            // This operator inspection is finite. Use the same bounded drain
+            // as admitted reads so local Docker cannot deadlock on stderr.
+            const files = nativeFiles(state.container, 1024);
             await withNativeDeadline(Date.now() + 10_000, async (signal) => {
               expect(
                 new TextDecoder().decode(

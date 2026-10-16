@@ -50,6 +50,7 @@ import {
   type CommandReply,
   DEV_SERVER_PORT,
   decodeBytes,
+  executionEnvironment,
   fromBase64,
   GROUP_CLEANUP_MS,
   type IdleRetirementOutcome,
@@ -61,6 +62,7 @@ import {
   type RoleLogs,
   type RoleRecord,
   SEMANTIC_PORT,
+  TEMPLATE_STAGING_DIR,
   VERIFICATION_DIR,
   validateCommand,
 } from "./native-io.js";
@@ -1370,7 +1372,9 @@ export class ProjectSandbox extends DurableObject<Env> {
     )
       throw new TypeError("Invalid artifact bound");
     await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
-    const files = nativeFiles(this.container);
+    // This artifact is capped by the snapshot quota. Drain its finite stdout
+    // while the pinned SDK opens stderr control, as for other bounded reads.
+    const files = nativeFiles(this.container, maxBytes);
     const stat = await withNativeDeadline(deadlineMs, (signal) =>
       files.lstat(path, { signal }),
     );
@@ -1470,6 +1474,50 @@ export class ProjectSandbox extends DurableObject<Env> {
     await withNativeDeadline(deadlineMs, (signal) =>
       nativeFiles(this.container).mkdir(path, { recursive: true, signal }),
     );
+  }
+
+  /** Only the reserved staging tree is disposable on an inspected template retry. */
+  async clearTemplateStaging(deadlineMs: number): Promise<void> {
+    this.requireOperation();
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    await withNativeDeadline(deadlineMs, (signal) =>
+      nativeFiles(this.container).remove(TEMPLATE_STAGING_DIR, {
+        recursive: true,
+        force: true,
+        signal,
+      }),
+    );
+  }
+
+  /** Promote only the verified template staging tree without granting guest writes to /workspace. */
+  async promoteTemplateStaging(
+    deadlineMs: number,
+  ): Promise<{ exitCode: number }> {
+    this.requireOperation();
+    await withNativeDeadline(deadlineMs, () => this.ensureCompute(deadlineMs));
+    return withNativeDeadline(deadlineMs, async (signal) => {
+      const process = await execNative(
+        this.container,
+        [
+          "/usr/bin/mv",
+          "--no-clobber",
+          "-T",
+          "--",
+          TEMPLATE_STAGING_DIR,
+          PROJECT_DIR,
+        ],
+        {
+          cwd: "/workspace",
+          env: executionEnvironment(),
+          stdout: "ignore",
+          stderr: "ignore",
+          signal,
+        },
+      );
+      // A timed-out caller never releases the admitted effect before exit settles.
+      const exit = trackNativeWork(process.exitCode);
+      return { exitCode: await waitForNative(exit, signal) };
+    });
   }
 
   async exists(

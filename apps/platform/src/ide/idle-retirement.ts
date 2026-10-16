@@ -18,16 +18,16 @@ export class IdleRetirementService {
   ) {}
 
   retire(projectId: string, intentId: string): Promise<IdleRetirementOutcome> {
-    return this.coordinator.withProjectLease(projectId, () =>
-      this.withDatabase(async (db) => {
+    return this.coordinator.withProjectLease(projectId, async () => {
+      await this.withDatabase(async (db) => {
         const [project] = await db
           .select({ id: schema.projects.id })
           .from(schema.projects)
           .where(eq(schema.projects.id, projectId))
           .limit(1);
         if (!project) throw new VibeEasyError("project.not_found");
-        return this.retireCompute(projectId, intentId);
-      }),
-    );
+      });
+      return this.retireCompute(projectId, intentId);
+    });
   }
 }

@@ -849,4 +849,25 @@ export class ProjectsService {
       .set({ lastActivityAt: timestamp ?? new Date() })
       .where(eq(schema.projects.id, projectId));
   }
+
+  /** User-facing runtime settlement must still belong to a current member. */
+  async touchAuthorizedActivity(
+    actor: Actor,
+    project: AuthorizedProject,
+    timestamp?: Date,
+  ): Promise<void> {
+    const [updated] = await this.db
+      .update(schema.projects)
+      .set({ lastActivityAt: timestamp ?? new Date() })
+      .where(
+        and(
+          eq(schema.projects.id, project.id),
+          sql`exists (select 1 from ${schema.workspaceMembers} where
+          ${schema.workspaceMembers.workspaceId} = ${schema.projects.workspaceId}
+          and ${schema.workspaceMembers.userId} = ${actor.userId})`,
+        ),
+      )
+      .returning({ id: schema.projects.id });
+    if (!updated) await this.getAuthorizedProject(actor, project.publicId);
+  }
 }

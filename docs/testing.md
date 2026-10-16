@@ -747,6 +747,15 @@ Development uses the native Sandbox runtime; Task 193 retains final recovery acc
 
 On Linux, use local **rootless Docker** with `/dev/fuse` available. The pinned Miniflare grants `SYS_ADMIN`, FUSE and `apparmor:unconfined` on macOS/WSL and supported rootless Linux engines; it deliberately omits them for rootful Linux Docker. Native command namespace mounts and DirectoryBackup therefore cannot be validated on a rootful Linux engine. Check `docker info` for the `rootless` security option and follow [Docker's rootless setup](https://docs.docker.com/engine/security/rootless/) for prerequisites, including `uidmap` and subordinate UID/GID ranges. Switching engines requires building or loading the fixture images into the selected engine. The shared fixture forwards the Docker CLI's selected local Unix endpoint to Miniflare; the pinned Vitest plugin patch preserves that supported `containerEngine` option through parsing and construction. An existing rootful PostgreSQL service can remain running; do not stop or delete it to configure the test engine.
 
+On the configured Linux VM, the host and rootless Docker network namespaces each have a `172.17.0.1` bridge address. The native Worker must run in the rootless engine's existing user and network namespaces so its local container egress gateway is reachable from the sidecar. Prefix a native test command with `nsenter` using the rootlesskit child PID; this enters the configured namespaces without changing Docker or host networking:
+
+```bash
+rootless_child_pid=$(cat "$XDG_RUNTIME_DIR/dockerd-rootless/child_pid")
+nsenter --target "$rootless_child_pid" --user --net -- corepack pnpm test:native:db --summarize
+```
+
+Use the same prefix for the foundation or full native command below. A container-side gateway request returning a connection reset, with the sidecar reporting `dial tcp 172.17.0.1:<port>: connect: connection refused`, indicates the test Worker is outside that namespace. Do not count that as a DirectoryBackup or checkpoint result.
+
 ```bash
 docker build --platform linux/amd64 -f apps/platform/tests/runtime/egress-proxy.Dockerfile -t vibeeasy-native-egress:local apps/platform/tests/runtime
 docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .

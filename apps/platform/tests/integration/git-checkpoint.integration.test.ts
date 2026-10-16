@@ -53,6 +53,7 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
   const projectId = newUuidV7(),
     workspaceId = newUuidV7(),
     snapshotId = newUuidV7();
+  const manualUserId = `checkpoint-${newUuidV7()}`;
   const projectPublicId = "prj_01m39z16jyecrtbqaa3803s7gj",
     sha = "a".repeat(40);
   const record = {
@@ -159,7 +160,7 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
   const replay = (intentId: string) =>
     reusable.checkpoint({ projectId, intentId, reason: "automatic" });
   const checkpoint = () =>
-    service.checkpoint({ userId: "test" } as never, projectPublicId);
+    service.checkpoint({ userId: manualUserId } as never, projectPublicId);
   const current = async () =>
     (
       await db
@@ -204,6 +205,11 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
     });
   }
   beforeEach(async () => {
+    await db.insert(schema.user).values({
+      id: manualUserId,
+      name: "Checkpoint",
+      email: `${manualUserId}@example.invalid`,
+    });
     await db.insert(schema.workspaces).values({
       id: workspaceId,
       name: "Checkpoint test",
@@ -216,6 +222,11 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
       name: "Checkpoint",
       slug: "checkpoint",
     });
+    await db.insert(schema.workspaceMembers).values({
+      workspaceId,
+      userId: manualUserId,
+      role: "owner",
+    });
     await snapshot();
   });
   afterAll(async () => {
@@ -225,6 +236,7 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
     await db
       .delete(schema.workspaces)
       .where(eq(schema.workspaces.id, workspaceId));
+    await db.delete(schema.user).where(eq(schema.user.id, manualUserId));
   });
 
   const deployments = () =>
@@ -252,6 +264,44 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
       undefined,
       handoff,
     );
+
+  it("rejects a captured manual source after membership revocation before metadata publication", async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    runtime.captureSource.mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+      return {
+        record: { ...record, id: crypto.randomUUID() },
+        commit_sha: sha,
+      };
+    });
+    const intentId = newUuidV7();
+    const pending = reusable.checkpoint({
+      projectId,
+      intentId,
+      reason: "manual",
+      userId: manualUserId,
+    });
+    void pending.catch(() => {});
+    try {
+      await entered.promise;
+      await db
+        .delete(schema.workspaceMembers)
+        .where(eq(schema.workspaceMembers.userId, manualUserId));
+      release.resolve();
+      await expect(pending).rejects.toMatchObject({
+        code: "workspace.not_found",
+      });
+      expect(await backups.get(projectId, intentId)).toBeNull();
+      expect(await rows()).toHaveLength(0);
+      expect(await current()).toBeNull();
+      expect(await deployments()).toHaveLength(0);
+    } finally {
+      release.resolve();
+      await Promise.allSettled([pending]);
+    }
+  });
 
   it.each([false, true])(
     "resolves current recovery source under checkpoint admission (DB=$databaseUsed)",
@@ -886,20 +936,65 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
         HYPERDRIVE: { connectionString: inject("databaseUrl") },
       }),
       coordinator,
-      (scopedDb, admitted) =>
+      (admitted) =>
         new DevelopmentCheckpointService(
           runtime,
           admitted,
-          new DevelopmentCheckpointLedger(scopedDb),
-          new WorkspaceSourceService(scopedDb),
+          new DevelopmentCheckpointLedger(db),
+          new WorkspaceSourceService(db),
           snapshots,
           {
             runtime,
-            backups: new DevelopmentSourceBackupService(scopedDb, verifyObject),
+            backups: new DevelopmentSourceBackupService(db, verifyObject),
           },
         ),
       async () => true,
     );
+
+  it("closes the automatic checkpoint SQL client during a held runtime response", async () => {
+    const clients: Array<{ _ending: boolean }> = [];
+    let live = 0;
+    const withDatabase = createDatabaseScope(inject("databaseUrl"));
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const service = new AutomaticDevelopmentCheckpointService(
+      (action) =>
+        withDatabase(async (connected) => {
+          clients.push(connected.$client as unknown as { _ending: boolean });
+          live++;
+          try {
+            return await action(connected);
+          } finally {
+            live--;
+          }
+        }),
+      coordinator,
+      () =>
+        ({
+          checkpoint: async () => {
+            expect(live).toBe(0);
+            expect(clients).toHaveLength(1);
+            expect(clients[0]?._ending).toBe(true);
+            entered.resolve();
+            await release.promise;
+          },
+        }) as unknown as DevelopmentCheckpointService,
+      async () => false,
+    );
+    const pending = service.checkpoint(projectId, newUuidV7());
+    void pending.catch(() => {});
+    try {
+      await entered.promise;
+      release.resolve();
+      await expect(pending).resolves.toEqual({
+        outcome: "checkpointed",
+        backgroundActive: false,
+      });
+    } finally {
+      release.resolve();
+      await Promise.allSettled([pending]);
+    }
+  });
 
   it("automatic system caller finalizes one current pair and reconciles a lost response with the same intent", async () => {
     const intent = newUuidV7();
@@ -988,16 +1083,16 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
         HYPERDRIVE: { connectionString: inject("databaseUrl") },
       }),
       coordinator,
-      (scopedDb, admitted) =>
+      (admitted) =>
         new DevelopmentCheckpointService(
           runtime,
           admitted,
-          new DevelopmentCheckpointLedger(scopedDb),
-          new WorkspaceSourceService(scopedDb),
+          new DevelopmentCheckpointLedger(db),
+          new WorkspaceSourceService(db),
           snapshots,
           {
             runtime,
-            backups: new DevelopmentSourceBackupService(scopedDb, verifyObject),
+            backups: new DevelopmentSourceBackupService(db, verifyObject),
           },
         ),
       async () => true,
@@ -1048,6 +1143,38 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
       code: "project.not_found",
     });
     expect(retire).not.toHaveBeenCalled();
+  });
+
+  it("closes the retirement SQL client before a held compute response", async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const clients: Array<{ _ending: boolean }> = [];
+    const withDatabase = createDatabaseScope(inject("databaseUrl"));
+    const service = new IdleRetirementService(
+      (action) =>
+        withDatabase(async (connected) => {
+          clients.push(connected.$client as unknown as { _ending: boolean });
+          return action(connected);
+        }),
+      coordinator,
+      async () => {
+        expect(clients).toHaveLength(1);
+        expect(clients[0]?._ending).toBe(true);
+        entered.resolve();
+        await release.promise;
+        return "retired";
+      },
+    );
+    const pending = service.retire(projectId, newUuidV7());
+    void pending.catch(() => {});
+    try {
+      await entered.promise;
+      release.resolve();
+      await expect(pending).resolves.toBe("retired");
+    } finally {
+      release.resolve();
+      await Promise.allSettled([pending]);
+    }
   });
 
   it("automatic pre-effect database failure is retryable without entering checkpoint capture", async () => {

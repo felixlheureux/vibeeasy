@@ -2,7 +2,10 @@ import { runInDurableObject } from "cloudflare:test";
 import type { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { execNative, waitForNative } from "../../../src/sandbox/native-exec.js";
-import { nativeFiles } from "../../../src/sandbox/native-files.js";
+import {
+  nativeFiles,
+  readNativeFile,
+} from "../../../src/sandbox/native-files.js";
 import {
   boundedBytes,
   executionEnvironment,
@@ -96,15 +99,22 @@ export async function assertNativeCancellation(
       release();
     }
     // Another native exchange on the same DO must remain usable.
-    const files = nativeFiles(container);
+    const files = nativeFiles(container, 16);
     await withNativeDeadline(Date.now() + 5000, (signal) =>
       files.writeFile("/workspace/project/after-exit", "usable", {
         signal,
       }),
     );
-    expect(
-      await (await files.readFile("/workspace/project/after-exit")).text(),
-    ).toBe("usable");
+    await withNativeDeadline(Date.now() + 5000, async (signal) => {
+      const bytes = await readNativeFile(
+        files,
+        "/workspace/project/after-exit",
+        16,
+        signal,
+        false,
+      );
+      expect(new TextDecoder().decode(bytes ?? undefined)).toBe("usable");
+    });
     // Inspect actual termination after a live timeout; never replay it.
     let live: ExecProcess | undefined;
     await expect(

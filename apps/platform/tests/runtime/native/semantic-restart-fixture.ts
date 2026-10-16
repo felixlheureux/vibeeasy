@@ -49,6 +49,9 @@ export async function assertSemanticRestart(
   stub: Stub,
   id: string,
   proveFailures = false,
+  // Project admission wrappers are valid for app calls; privileged fixture
+  // inspection must use the original Durable Object stub.
+  privilegedStub: Stub = stub,
 ) {
   const write = async (path: string, text: string) =>
     stub.writeSource(
@@ -172,7 +175,7 @@ export async function assertSemanticRestart(
   });
   // Simulate an application-side exit without retiring the role metadata.
   expect(
-    (await fixtureCommand(stub, ["kill", "-TERM", String(first.pid)]))
+    (await fixtureCommand(privilegedStub, ["kill", "-TERM", String(first.pid)]))
       .exit_code,
   ).toBe(0);
   await expect
@@ -217,7 +220,7 @@ export async function assertSemanticRestart(
   // container's sidecar method is changed; no production hook or fake LS.
   await stub.stopRole("semantic", Date.now() + 10000, next?.id);
   const script = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
-  await fixtureCommand(stub, [
+  await fixtureCommand(privilegedStub, [
     "node",
     "-e",
     `const fs=require('node:fs'); const p=${JSON.stringify(script)}; const text=fs.readFileSync(p,'utf8'); fs.writeFileSync(p+'.fixture-original',text); fs.writeFileSync(p,text.replace('"textDocument/documentSymbol"','"vibeeasyFixtureUnsupportedMethod"'));`,
@@ -286,7 +289,7 @@ export async function assertSemanticRestart(
       failure: { nodes: [expect.objectContaining({ rpc_code: -32601 })] },
     });
   await stub.stopRole("semantic", Date.now() + 10000);
-  await fixtureCommand(stub, [
+  await fixtureCommand(privilegedStub, [
     "node",
     "-e",
     `const fs=require('node:fs'); const p=${JSON.stringify(script)}; fs.renameSync(p+'.fixture-original',p); fs.renameSync('/workspace/project/node_modules/typescript','/workspace/project/node_modules/typescript.fixture-original');`,

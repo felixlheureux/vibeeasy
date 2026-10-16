@@ -3,6 +3,10 @@ import { newUuidV7 } from "@vibeeasy/contracts";
 import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import {
+  createDatabaseScope,
+  type DatabaseScope,
+} from "../../src/database-scope.js";
 import { DevelopmentDbSnapshotService } from "../../src/development-db-snapshots/service.js";
 import type {
   DevelopmentDbSnapshotRuntime,
@@ -102,6 +106,69 @@ describe("development DB snapshot durable transitions", async () => {
     },
   };
   const service = new DevelopmentDbSnapshotService(db, runtime, store);
+
+  it("closes the snapshot metadata client while an R2 upload is held", async () => {
+    const projectId = newUuidV7();
+    await db.insert(schema.projects).values({
+      id: projectId,
+      workspaceId,
+      name: "Held upload",
+      slug: projectId,
+      databaseEnabled: true,
+    });
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const clients: Array<{ _ending: boolean }> = [];
+    let live = 0;
+    const scoped: DatabaseScope = (action) =>
+      createDatabaseScope(inject("databaseUrl"))(async (connected) => {
+        clients.push(connected.$client as unknown as { _ending: boolean });
+        live++;
+        try {
+          return await action(connected);
+        } finally {
+          live--;
+        }
+      });
+    const heldStore: DevelopmentDbSnapshotStore = {
+      ...store,
+      head: async (key) => objects.get(key)?.info ?? null,
+      putIfAbsent: async (key, input, expected) => {
+        entered.resolve();
+        await release.promise;
+        objects.set(key, {
+          info: expected,
+          data: new Uint8Array(await new Response(input).arrayBuffer()),
+        });
+      },
+    };
+    const pending = new DevelopmentDbSnapshotService(
+      scoped,
+      runtime,
+      heldStore,
+    ).create(projectId);
+    void pending.catch(() => {});
+    try {
+      await entered.promise;
+      expect(live).toBe(0);
+      expect(clients).toHaveLength(1);
+      expect(clients[0]?._ending).toBe(true);
+      const [intent] = await db
+        .select()
+        .from(schema.developmentDbSnapshots)
+        .where(eq(schema.developmentDbSnapshots.projectId, projectId));
+      expect(intent?.status).toBe("staging");
+      release.resolve();
+      await expect(pending).resolves.toMatchObject({ status: "ready" });
+      expect(clients.length).toBeGreaterThan(1);
+      expect(clients.every((client) => client._ending)).toBe(true);
+    } finally {
+      release.resolve();
+      await Promise.allSettled([pending]);
+      await db.delete(schema.projects).where(eq(schema.projects.id, projectId));
+      objects.delete(`development-db/v1/${projectId}/${sha256}.sql`);
+    }
+  });
 
   beforeAll(async () => {
     await db.insert(schema.workspaces).values({

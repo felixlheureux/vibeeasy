@@ -80,11 +80,10 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
     async (action) =>
       action({
         projects,
-        operations: (lease) =>
-          new AdmittedIdeOperations(db, projects, runtime as never, lease),
       }),
     coordinator,
     mark,
+    (lease) => new AdmittedIdeOperations(db, projects, runtime as never, lease),
   );
   const authenticate = vi.fn(async () =>
     Response.json({ user: { id: actor } }),

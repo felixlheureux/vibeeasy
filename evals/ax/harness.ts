@@ -98,6 +98,7 @@ export class AxHarness {
         };
       },
       markDevelopmentStarted: async () => {}, // AX fixture; real PostgreSQL admission owns history proof.
+      touchAuthorizedActivity: async () => {}, // Real PostgreSQL tests own the fresh membership guard.
       getAuthorizedProject: async (
         _principal: Principal,
         projectPublicId: string,
@@ -210,85 +211,82 @@ export class AxHarness {
       Awaited<ReturnType<DevelopmentSourceBackupService["register"]>>
     >();
     const ide = new HeadlessIdeService(
-      async (action) =>
-        action({
-          projects: mockProjects as never,
-          operations: (lease) =>
-            new AdmittedIdeOperations(
-              undefined as never, // Durable selection/checkpoint capabilities below are explicit AX fixtures.
-              mockProjects as never,
-              runtime,
-              lease,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              {
-                create: async () => ({
-                  id: "01933f7b-687e-7c59-a29d-54188078f333",
-                }),
-                verify: async () => {},
-              },
-              {
-                stage: async (_projectId, sourceBackupId) =>
-                  ({
-                    id: "01933f7b-687e-7c59-a29d-54188078f444",
-                    sourceBackupId,
-                  }) as never,
-                finalize: async () => {
-                  runtime.recordFinalizedCheckpoint();
-                  return {} as never;
-                },
-                inspectStaged: async () => null,
-                inspectFinalized: async () => null,
-                // Public manual calls always supply a fresh intent. Durable
-                // replay is proven by the real PostgreSQL integration lane.
-                inspectIntent: async () => null,
-                inspectDeployment: async () => ({
-                  deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
-                  status: "queued",
-                  handoff: "pending",
-                }),
-              },
-              {
-                runtime,
-                backups: {
-                  register: async (projectId, id, gitCommitSha, record) => {
-                    const row = {
-                      id,
-                      projectId,
-                      gitCommitSha,
-                      providerBackupId: record.id,
-                      dir: record.dir,
-                      sizeBytes: record.size,
-                      sha256: record.sha256,
-                      format: record.format,
-                      createdAt: new Date(),
-                    };
-                    sourceBackups.set(id, row);
-                    return row;
-                  },
-                  get: async (_projectId, id) => sourceBackups.get(id) ?? null,
-                  verify: async () => {},
-                },
-              },
-              {
-                template: async () => ({
-                  branch: "vibeeasy/dev",
-                  databaseEnabled: true,
-                  template: {
-                    versionId: BASIC_VERSION_ID,
-                    sourceRef: BASIC_SOURCE_REF,
-                    bootstrapAllowed: false,
-                  },
-                }),
-                currentCheckpoint: async () => null,
-              },
-              undefined,
-            ),
-        }),
+      async (action) => action({ projects: mockProjects as never }),
       coordinator,
       async () => {}, // AX uses explicit runtime fixtures; DO scheduling has its own proof.
+      (lease) =>
+        new AdmittedIdeOperations(
+          undefined as never, // Durable selection/checkpoint capabilities below are explicit AX fixtures.
+          mockProjects as never,
+          runtime,
+          lease,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            create: async () => ({
+              id: "01933f7b-687e-7c59-a29d-54188078f333",
+            }),
+            verify: async () => {},
+          },
+          {
+            stage: async (_projectId, sourceBackupId) =>
+              ({
+                id: "01933f7b-687e-7c59-a29d-54188078f444",
+                sourceBackupId,
+              }) as never,
+            finalize: async () => {
+              runtime.recordFinalizedCheckpoint();
+              return {} as never;
+            },
+            inspectStaged: async () => null,
+            inspectFinalized: async () => null,
+            // Public manual calls always supply a fresh intent. Durable
+            // replay is proven by the real PostgreSQL integration lane.
+            inspectIntent: async () => null,
+            inspectDeployment: async () => ({
+              deployment_id: "dep_01m39z16jyecrtbqaa3803s7gj",
+              status: "queued",
+              handoff: "pending",
+            }),
+          },
+          {
+            runtime,
+            backups: {
+              register: async (projectId, id, gitCommitSha, record) => {
+                const row = {
+                  id,
+                  projectId,
+                  gitCommitSha,
+                  providerBackupId: record.id,
+                  dir: record.dir,
+                  sizeBytes: record.size,
+                  sha256: record.sha256,
+                  format: record.format,
+                  createdAt: new Date(),
+                };
+                sourceBackups.set(id, row);
+                return row;
+              },
+              get: async (_projectId, id) => sourceBackups.get(id) ?? null,
+              verify: async () => {},
+            },
+          },
+          {
+            template: async () => ({
+              branch: "vibeeasy/dev",
+              databaseEnabled: true,
+              template: {
+                versionId: BASIC_VERSION_ID,
+                sourceRef: BASIC_SOURCE_REF,
+                bootstrapAllowed: false,
+              },
+            }),
+            currentCheckpoint: async () => null,
+          },
+          undefined,
+        ),
     );
 
     const runner = createMcpToolRunner(

@@ -6,6 +6,7 @@ import { waitForNative } from "./native-exec.js";
 export { DEV_SERVER_PORT } from "@vibeeasy/config";
 export const SEMANTIC_PORT = 5174;
 export const PROJECT_DIR = "/workspace/project";
+export const TEMPLATE_STAGING_DIR = "/workspace/.vibeeasy-template-staging";
 export const LOCAL_D1_PERSIST_PATH = "/workspace/.vibeeasy/d1";
 // Ephemeral verification evidence is never part of Project source or local D1.
 export const VERIFICATION_DIR = "/workspace/.vibeeasy/verification";
@@ -136,6 +137,8 @@ export interface SandboxIo {
   ): Promise<void>;
   removeFile(path: string, deadlineMs: number): Promise<void>;
   mkdir(path: string, deadlineMs?: number): Promise<void>;
+  clearTemplateStaging(deadlineMs: number): Promise<void>;
+  promoteTemplateStaging(deadlineMs: number): Promise<{ exitCode: number }>;
   exists(path: string, deadlineMs?: number): Promise<{ exists: boolean }>;
   inspectRole(
     role: ManagedRole,
@@ -248,6 +251,8 @@ export const NATIVE_OPERATIONS = [
   "writeArtifact",
   "removeFile",
   "mkdir",
+  "clearTemplateStaging",
+  "promoteTemplateStaging",
   "exists",
   "startRole",
   "stopRole",
@@ -271,6 +276,7 @@ export type NativeOperationResult =
   | ReadableStream<Uint8Array>
   | Uint8Array
   | { exists: boolean }
+  | { exitCode: number }
   | { status: "available" }
   | { retirement: IdleRetirementOutcome }
   | { kind: "ownership_revoked" }

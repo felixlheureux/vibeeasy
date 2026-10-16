@@ -64,11 +64,19 @@ export interface CheckpointSnapshotCapability {
   ): Promise<void>;
 }
 
-/** DB-scoped workspace algorithms. Production composition creates these only after admission. */
+function requireDatabase(db: Database | null): Database {
+  if (!db) throw new Error("scoped_ide_capability_missing");
+  return db;
+}
+
+/** Workspace algorithms. Production injects short SQL phase capabilities. */
 export class AdmittedIdeOperations {
   constructor(
-    db: Database,
-    private readonly projects: ProjectsService,
+    db: Database | null,
+    private readonly projects: Pick<
+      ProjectsService,
+      "getAuthorizedProject" | "touchAuthorizedActivity"
+    >,
     private readonly runtime: WorkspaceRuntime,
     private readonly coordinator: WorkspaceCoordinator,
     private readonly telemetry?: Telemetry,
@@ -83,13 +91,13 @@ export class AdmittedIdeOperations {
     private readonly codeIntelligence?: CodeIntelligenceRuntime,
     private readonly checkpointSnapshots?: CheckpointSnapshotCapability,
     private readonly checkpointLedger: CheckpointLedgerCapability = new DevelopmentCheckpointLedger(
-      db,
+      requireDatabase(db),
     ),
     private readonly checkpointSource?: CheckpointSourceCapability,
     private readonly sources: Pick<
       WorkspaceSourceService,
       "template" | "currentCheckpoint"
-    > = new WorkspaceSourceService(db),
+    > = new WorkspaceSourceService(requireDatabase(db)),
     private readonly deploymentIntents?: Pick<
       DeploymentIntentService,
       "handoff"
@@ -236,6 +244,7 @@ export class AdmittedIdeOperations {
     const project = await this.authorizedProject(principal, projectPublicId);
     const source = await this.sources.template(project.id);
     return {
+      project,
       projectId: project.id,
       projectPublicId: project.publicId,
       workspaceId: project.workspaceId,
@@ -273,10 +282,8 @@ export class AdmittedIdeOperations {
     projectPublicId: string,
     startDevelopmentProcess = false,
   ) {
-    const { projectId, workspaceId, source } = await this.authorizedWorkspace(
-      principal,
-      projectPublicId,
-    );
+    const { project, projectId, workspaceId, source } =
+      await this.authorizedWorkspace(principal, projectPublicId);
     const telemetry = this.telemetry?.child({
       project_id: projectPublicId,
       workspace_id: formatWorkspaceId(workspaceId),
@@ -326,7 +333,7 @@ export class AdmittedIdeOperations {
     telemetry?.info("workspace.ready", {
       duration_ms: state.timings_ms?.ensure_total_ms,
     });
-    await this.projects.touchActivity(projectId, new Date());
+    await this.projects.touchAuthorizedActivity(principal, project, new Date());
     return WorkspaceEnsureResultSchema.parse(observeWorkspaceState(state));
   }
 
@@ -357,6 +364,7 @@ export class AdmittedIdeOperations {
         projectId,
         intentId: newUuidV7(),
         reason: "manual",
+        userId: principal.userId,
         message,
       });
     const telemetry = this.telemetry?.child({

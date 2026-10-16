@@ -12,6 +12,8 @@ export type ScopedProjects = Pick<
   | "enableDatabase"
   | "rename"
   | "getAuthorizedProject"
+  | "touchActivity"
+  | "touchAuthorizedActivity"
 >;
 
 export function createScopedProjects(
@@ -40,6 +42,14 @@ export function createScopedProjects(
     getAuthorizedProject: (...args) =>
       withDatabase((db) =>
         new ProjectsService(db, policy).getAuthorizedProject(...args),
+      ),
+    touchActivity: (...args) =>
+      withDatabase((db) =>
+        new ProjectsService(db, policy).touchActivity(...args),
+      ),
+    touchAuthorizedActivity: (...args) =>
+      withDatabase((db) =>
+        new ProjectsService(db, policy).touchAuthorizedActivity(...args),
       ),
   };
 }

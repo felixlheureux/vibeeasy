@@ -1,4 +1,3 @@
-import type { Database } from "@vibeeasy/db";
 import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import type { DatabaseScope } from "../database-scope.js";
@@ -22,7 +21,6 @@ export class AutomaticDevelopmentCheckpointService {
     private readonly withDatabase: DatabaseScope,
     private readonly coordinator: WorkspaceCoordinator,
     private readonly createCheckpoint: (
-      db: Database,
       coordinator: WorkspaceCoordinator,
     ) => DevelopmentCheckpointService,
     private readonly backgroundActive: (projectId: string) => Promise<boolean>,
@@ -36,14 +34,17 @@ export class AutomaticDevelopmentCheckpointService {
   ): Promise<AutomaticCheckpointResult> {
     let checkpointStarted = false;
     try {
-      return await this.coordinator.withProjectLease(projectId, (lease) =>
-        this.withDatabase(async (db) => {
-          const [project] = await db
-            .select({ id: schema.projects.id })
-            .from(schema.projects)
-            .where(eq(schema.projects.id, projectId))
-            .limit(1);
-          if (!project) throw new VibeEasyError("project.not_found");
+      return await this.coordinator.withProjectLease(
+        projectId,
+        async (lease) => {
+          await this.withDatabase(async (db) => {
+            const [project] = await db
+              .select({ id: schema.projects.id })
+              .from(schema.projects)
+              .where(eq(schema.projects.id, projectId))
+              .limit(1);
+            if (!project) throw new VibeEasyError("project.not_found");
+          });
           // Capture the active native-work veto before checkpoint quiescence can
           // close a socket or finish a request. A veto applies to this whole intent.
           const retireEligible =
@@ -51,7 +52,7 @@ export class AutomaticDevelopmentCheckpointService {
           if (retire && !retireEligible)
             return { outcome: "deferred" as const };
           checkpointStarted = true;
-          await this.createCheckpoint(db, {
+          await this.createCheckpoint({
             withProjectLease: async (id, run) => {
               if (id !== projectId)
                 throw new VibeEasyError("project.not_found");
@@ -75,7 +76,7 @@ export class AutomaticDevelopmentCheckpointService {
             outcome: "checkpointed" as const,
             backgroundActive: await this.backgroundActive(projectId),
           };
-        }),
+        },
       );
     } catch (failure) {
       // This callback has not entered checkpoint capture/retirement. Admission

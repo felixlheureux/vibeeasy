@@ -10,12 +10,14 @@ import {
 } from "../ide/automatic-checkpoint.js";
 import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { DevelopmentCheckpointService } from "../ide/development-checkpoint-service.js";
-import { DevelopmentCheckpointLedger } from "../ide/development-checkpoints.js";
 import { IdleRetirementService } from "../ide/idle-retirement.js";
 import { projectOperations } from "../ide/project-operation.js";
-import { WorkspaceSourceService } from "../ide/workspace-source.js";
+import {
+  createScopedCheckpointLedger,
+  createScopedWorkspaceSource,
+} from "../ide/scoped-persistence.js";
 import { createDevelopmentDbSnapshotService } from "./development-db-snapshot-service.js";
-import { createCheckpointSourceCapability } from "./development-source-backup-service.js";
+import { createScopedCheckpointSourceCapability } from "./development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
 import { captureNativeOrigin, receiveNativeFailure } from "./native-error.js";
 import type { IdleRetirementOutcome } from "./native-io.js";
@@ -106,7 +108,7 @@ export function createAutomaticCheckpointService(
       undefined,
       env,
     ),
-    (db, coordinator) =>
+    (coordinator) =>
       new DevelopmentCheckpointService(
         {
           prepareLocalCheckpoint: async (...args) => {
@@ -122,10 +124,10 @@ export function createAutomaticCheckpointService(
             runtime.resumeAfterCheckpoint(...args),
         },
         coordinator,
-        new DevelopmentCheckpointLedger(db),
-        new WorkspaceSourceService(db),
-        createDevelopmentDbSnapshotService(db, env),
-        createCheckpointSourceCapability(db, env),
+        createScopedCheckpointLedger(withDatabase),
+        createScopedWorkspaceSource(withDatabase),
+        createDevelopmentDbSnapshotService(withDatabase, env),
+        createScopedCheckpointSourceCapability(withDatabase, env),
         getRuntimeConfig(env),
       ),
     async (id) => getProjectSandbox(env, id).mutableRuntimeActive(),

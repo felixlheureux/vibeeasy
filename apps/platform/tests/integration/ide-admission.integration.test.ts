@@ -1,3 +1,4 @@
+import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createConnectedDatabase, type Database, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -10,15 +11,23 @@ import {
   it,
   vi,
 } from "vitest";
-import { createDatabaseScope } from "../../src/database-scope.js";
+import {
+  createDatabaseScope,
+  type DatabaseScope,
+} from "../../src/database-scope.js";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import {
+  createScopedCheckpointLedger,
+  createScopedWorkspaceSource,
+} from "../../src/ide/scoped-persistence.js";
+import {
   HeadlessIdeService,
   type IdeDatabaseScope,
 } from "../../src/ide/service.js";
+import { createScopedProjects } from "../../src/projects/scoped-service.js";
 import { ProjectsService } from "../../src/projects/service.js";
 
 const databaseUrl = inject("databaseUrl");
@@ -90,6 +99,16 @@ function fixture(
   releaseAdmissions.push(() => admit.resolve());
   const scopes: Database[] = [];
   let live = 0;
+  const operationSql: DatabaseScope = (action) =>
+    createDatabaseScope(databaseUrl)(async (db) => {
+      scopes.push(db);
+      live++;
+      try {
+        return await action(db);
+      } finally {
+        live--;
+      }
+    });
   let admitted = false;
   const runtime = {
     listFiles: vi.fn(async () => [] as string[]),
@@ -170,25 +189,7 @@ function fixture(
       try {
         if (index > 0 && !options.observations) expect(admitted).toBe(true);
         const projects = new ProjectsService(db);
-        const result = await action({
-          projects,
-          operations: (lease) =>
-            new AdmittedIdeOperations(
-              db,
-              projects,
-              runtime as never,
-              lease,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-            ),
-        });
+        const result = await action({ projects });
         if (index === 0 && options.breakPre) {
           const { rows } = await db.$client.query<{ pid: number }>(
             "SELECT pg_backend_pid() AS pid",
@@ -238,7 +239,27 @@ function fixture(
     expect(mark).toHaveBeenCalledWith(projectId);
     return { exit_code: 0, execution_outcome: "completed" as const };
   });
-  const service = new HeadlessIdeService(withScope, coordinator, mark);
+  const service = new HeadlessIdeService(
+    withScope,
+    coordinator,
+    mark,
+    (lease) =>
+      new AdmittedIdeOperations(
+        null,
+        createScopedProjects(operationSql, DEFAULT_QUOTA_POLICY.projects),
+        runtime as never,
+        lease,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        createScopedCheckpointLedger(operationSql),
+        undefined,
+        createScopedWorkspaceSource(operationSql),
+        undefined,
+      ),
+  );
   const read = () =>
     track(
       service.readText({ userId }, formatProjectId(projectId), "README.md"),
@@ -278,8 +299,9 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     f.admit.resolve();
     expect(await pending).toMatchObject({ content: "fresh" });
     expect(await developmentState()).toBe("started");
-    expect(f.scopes).toHaveLength(2);
+    expect(f.scopes.length).toBeGreaterThan(2);
     expect(f.scopes[0]?.$client).not.toBe(f.scopes[1]?.$client);
+    expect(f.scopes.every((db) => db.$client._ending)).toBe(true);
     expect(f.live()).toBe(0);
     expect(f.release).toHaveBeenCalledOnce();
   });
@@ -298,6 +320,38 @@ describe("Project admission PostgreSQL and authorization lifetime", () => {
     await rejected;
     expect(await developmentState()).toBe("not_started");
     expect(f.runtime.readFile).not.toHaveBeenCalled();
+    expect(f.release).toHaveBeenCalledOnce();
+    expect(f.live()).toBe(0);
+  });
+
+  it("closes every SQL client during a held native read and rejects revoked publication", async () => {
+    const f = fixture();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    releaseAdmissions.push(() => release.resolve());
+    f.runtime.readFile.mockImplementationOnce(async () => {
+      expect(f.live()).toBe(0);
+      expect(
+        f.scopes.every(
+          (db) => (db.$client as unknown as { _ending: boolean })._ending,
+        ),
+      ).toBe(true);
+      entered.resolve();
+      await release.promise;
+      return new TextEncoder().encode("unpublished");
+    });
+    const pending = f.read();
+    const rejected = expect(pending).rejects.toMatchObject({
+      code: "workspace.not_found",
+    });
+    await f.queued.promise;
+    f.admit.resolve();
+    await entered.promise;
+    await admin
+      .delete(schema.workspaceMembers)
+      .where(eq(schema.workspaceMembers.workspaceId, workspaceId));
+    release.resolve();
+    await rejected;
     expect(f.release).toHaveBeenCalledOnce();
     expect(f.live()).toBe(0);
   });

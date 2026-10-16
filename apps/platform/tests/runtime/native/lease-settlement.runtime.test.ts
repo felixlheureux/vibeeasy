@@ -1,6 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
+import { DEFAULT_QUOTA_POLICY, DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { formatProjectId, newUuidV7 } from "@vibeeasy/contracts";
 import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -12,7 +12,12 @@ import {
   withProjectLease,
 } from "../../../src/ide/coordinator-client.js";
 import type { WorkspaceRuntime } from "../../../src/ide/runtime.js";
+import {
+  createScopedCheckpointLedger,
+  createScopedWorkspaceSource,
+} from "../../../src/ide/scoped-persistence.js";
 import { HeadlessIdeService } from "../../../src/ide/service.js";
+import { createScopedProjects } from "../../../src/projects/scoped-service.js";
 import { ProjectsService } from "../../../src/projects/service.js";
 import type { LeaseState } from "../../../src/sandbox/coordinator-lease.js";
 import {
@@ -164,19 +169,25 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
       (action) =>
         withDatabase(async (fresh) => {
           const projects = new ProjectsService(fresh);
-          return action({
-            projects,
-            operations: (lease) =>
-              new AdmittedIdeOperations(
-                fresh,
-                projects,
-                runtime as WorkspaceRuntime,
-                lease,
-              ),
-          });
+          return action({ projects });
         }),
       createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
       async () => {}, // This fixture isolates lease settlement; scheduler proof is separate.
+      (lease) =>
+        new AdmittedIdeOperations(
+          null,
+          createScopedProjects(withDatabase, DEFAULT_QUOTA_POLICY.projects),
+          runtime as WorkspaceRuntime,
+          lease,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          createScopedCheckpointLedger(withDatabase),
+          undefined,
+          createScopedWorkspaceSource(withDatabase),
+        ),
     );
     // A confirmed absent file is settled observation, not lost runtime work.
     await expect(
@@ -292,7 +303,12 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     // F4: actual offline semantic installation, exited role and adapter restart.
     await withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
       await nativePhase("lease.semantic_restart", () =>
-        assertSemanticRestart(getProjectSandbox(env, id) as never, id),
+        assertSemanticRestart(
+          getProjectSandbox(env, id) as never,
+          id,
+          false,
+          compute,
+        ),
       );
     });
     // F5: held real output, deadline and guarded cleanup on the same native DO.
@@ -308,8 +324,10 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
     // F2: obtain a genuine exit-zero unknown receipt from the native supervisor.
     // Feed that observation into the production preparation consumer, never
     // rerun the command to infer success. Git hydration alone is out of scope.
-    await expect(
-      withProjectLease(env.PROJECT_COORDINATOR, id, async () => {
+    const unknown = await withProjectLease(
+      env.PROJECT_COORDINATOR,
+      id,
+      async () => {
         const owned = getProjectSandbox(env, id);
         const result = await owned.runCommand({
           argv: [
@@ -389,7 +407,7 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
               argv: [
                 "node",
                 "-e",
-                "const f=require('node:fs');process.kill(Number(f.readFileSync('escaped-pid','utf8')),'SIGKILL')",
+                "const f=require('node:fs');const pid=Number(f.readFileSync('escaped-pid','utf8'));try{process.kill(pid,'SIGKILL')}catch(e){if(e.code!=='ESRCH')throw e}",
               ],
               cwd: "/workspace/project",
               env: executionEnvironment(),
@@ -403,25 +421,24 @@ it("combines F1–F5 on one owned Project with native compute and PostgreSQL", a
             execution_outcome: "completed",
           });
         }
-      }),
-    ).rejects.toMatchObject({ code: "workspace.outcome_unknown" });
-    // Arbitrary unknown commands intentionally keep durable effects fenced.
-    // Even physical destruction cannot prove their remote side effects settled.
-    let retainedToken!: string;
-    await runInDurableObject(coordinator, async (_instance, state) => {
-      const retained = await state.storage.get<LeaseState>("lease-queue");
-      if (!retained?.active) throw Error("Unknown lease was not retained");
-      retainedToken = retained.active.token;
+        return result;
+      },
+    );
+    // Native settlement releases local admission while the command result
+    // remains unknown. External effects still require receipt inspection.
+    expect(unknown).toMatchObject({
+      execution_outcome: "unknown",
+      local_activity: "settled",
     });
-    expect(await coordinator.revoke(retainedToken)).toBe(true);
-    expect(
-      await coordinator.acquire(
-        crypto.randomUUID(),
-        0,
-        Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
-      ),
-    ).toEqual({
-      status: "effects_pending",
+    await runInDurableObject(coordinator, async (_instance, state) => {
+      expect(await state.storage.get<LeaseState>("lease-queue")).toMatchObject({
+        active: null,
+        needsRecycle: false,
+      });
+      expect(await state.storage.get("admitted-effects")).toBeUndefined();
+    });
+    await withProjectLease(env.PROJECT_COORDINATOR, id, async (next) => {
+      expect(await next.current()).toBeGreaterThanOrEqual(0);
     });
   } finally {
     try {

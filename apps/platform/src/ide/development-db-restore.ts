@@ -28,7 +28,7 @@ export class DevelopmentDbRestoreService {
   constructor(
     private readonly ledger: Pick<
       DevelopmentCheckpointLedger,
-      "resolveForRestore"
+      "selectForRestore"
     >,
     private readonly snapshots: DevelopmentDbRestoreSnapshot,
     private readonly importer: DevelopmentDbImporter,
@@ -40,12 +40,9 @@ export class DevelopmentDbRestoreService {
     deadline?: IOperationDeadline,
   ): Promise<void> {
     deadline?.ensureHeadroom();
-    const checkpoint = await this.ledger.resolveForRestore(
-      projectId,
-      sourceSha,
-      (snapshotId) => this.snapshots.verify(projectId, snapshotId, deadline),
-    );
+    const checkpoint = await this.ledger.selectForRestore(projectId, sourceSha);
     if (!checkpoint || checkpoint.snapshotId === null) return;
+    await this.snapshots.verify(projectId, checkpoint.snapshotId, deadline);
     deadline?.ensureHeadroom();
     const staged = await this.snapshots.stageForImport(
       projectId,

@@ -8,14 +8,14 @@ import {
   GIT_COMMAND_HEADROOM_MS,
   SOURCE_INITIALIZATION_MARKER,
 } from "./local-git.js";
-import type { SandboxIo } from "./native-io.js";
+import { type SandboxIo, TEMPLATE_STAGING_DIR } from "./native-io.js";
 import {
   PROJECT_DIR,
   requireCommandCompletion,
   runCommand,
 } from "./processes.js";
 
-const STAGING = "/workspace/.vibeeasy-template-staging";
+const STAGING = TEMPLATE_STAGING_DIR;
 // Fixed source identity, not runtime tuning. Never inherit container/user Git dates.
 const INITIAL_DATE = "2000-01-01T00:00:00Z";
 
@@ -97,7 +97,9 @@ export async function bootstrapTemplate(
     throw new VibeEasyError("workspace.unavailable", {
       cause: new Error("checkpoint_source_recovery_required"),
     });
-  await command(["rm", "-rf", "--", STAGING], "/workspace");
+  // Native Files owns the root-owned parent. A guest command cannot unlink an
+  // interrupted staging directory there, even after it owns the tree itself.
+  await sandbox.clearTemplateStaging(end());
   await sandbox.mkdir(STAGING, end());
   for (const [path, content] of Object.entries(files)) {
     const parent = path.slice(0, path.lastIndexOf("/"));
@@ -161,11 +163,18 @@ export async function bootstrapTemplate(
     new TextEncoder().encode(JSON.stringify({ versionId, sourceRef })),
     end(),
   );
-  // GNU no-clobber protects even an empty target appearing after the absence check.
-  await command(
-    ["mv", "--no-clobber", "-T", "--", STAGING, PROJECT_DIR],
-    "/workspace",
-  );
+  // The parent is root-owned. Promotion is an exact trusted native operation;
+  // a lost response is inspected through the existing target marker on retry.
+  let promotion: { exitCode: number };
+  try {
+    promotion = await sandbox.promoteTemplateStaging(end());
+  } catch (cause) {
+    throw new VibeEasyError("execution.outcome_unknown", { cause });
+  }
+  if (promotion.exitCode !== 0)
+    throw new VibeEasyError("workspace.unavailable", {
+      cause: new Error(`template_promotion_exit_${promotion.exitCode}`),
+    });
   if ((await sandbox.exists(STAGING, end())).exists)
     throw new VibeEasyError("workspace.unavailable", {
       cause: new Error("template_bootstrap_target_appeared"),

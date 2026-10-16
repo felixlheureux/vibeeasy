@@ -149,6 +149,17 @@ export class DevelopmentCheckpointLedger {
     sourceSha: string,
     verifySnapshot: (snapshotId: string) => Promise<void>,
   ): Promise<Checkpoint | null> {
+    const current = await this.selectForRestore(projectId, sourceSha);
+    if (current?.snapshotId !== null && current?.snapshotId !== undefined)
+      await verifySnapshot(current.snapshotId);
+    return current;
+  }
+
+  /** Select exact SQL identity before any provider snapshot verification. */
+  async selectForRestore(
+    projectId: string,
+    sourceSha: string,
+  ): Promise<Checkpoint | null> {
     if (!/^[a-f0-9]{40}$/.test(sourceSha))
       throw conflict("checkpoint_source_sha_invalid");
     const current = await this.currentForHydration(projectId);
@@ -166,7 +177,6 @@ export class DevelopmentCheckpointLedger {
       .limit(1);
     if (!backup || backup.gitCommitSha !== sourceSha)
       throw conflict("checkpoint_source_mismatch");
-    if (current.snapshotId !== null) await verifySnapshot(current.snapshotId);
     return current;
   }
 
@@ -175,6 +185,7 @@ export class DevelopmentCheckpointLedger {
     sourceBackupId: string,
     snapshotId: string | null,
     reason: "manual" | "automatic" = "automatic",
+    userId?: string,
   ): Promise<Checkpoint> {
     return this.db.transaction(async (tx) => {
       const [project] = await tx
@@ -184,6 +195,20 @@ export class DevelopmentCheckpointLedger {
         .for("update")
         .limit(1);
       if (!project) throw conflict("checkpoint_project_missing");
+      if (userId) {
+        const [member] = await tx
+          .select({ userId: schema.workspaceMembers.userId })
+          .from(schema.workspaceMembers)
+          .where(
+            and(
+              eq(schema.workspaceMembers.workspaceId, project.workspaceId),
+              eq(schema.workspaceMembers.userId, userId),
+            ),
+          )
+          .for("share")
+          .limit(1);
+        if (!member) throw new VibeEasyError("workspace.not_found");
+      }
       const [backup] = await tx
         .select()
         .from(schema.developmentSourceBackups)
@@ -268,7 +293,11 @@ export class DevelopmentCheckpointLedger {
     );
   }
 
-  async finalize(projectId: string, checkpointId: string): Promise<Checkpoint> {
+  async finalize(
+    projectId: string,
+    checkpointId: string,
+    userId?: string,
+  ): Promise<Checkpoint> {
     return this.db.transaction(async (tx) => {
       const [project] = await tx
         .select()
@@ -276,6 +305,21 @@ export class DevelopmentCheckpointLedger {
         .where(eq(schema.projects.id, projectId))
         .for("update")
         .limit(1);
+      if (userId) {
+        if (!project) throw conflict("checkpoint_project_missing");
+        const [member] = await tx
+          .select({ userId: schema.workspaceMembers.userId })
+          .from(schema.workspaceMembers)
+          .where(
+            and(
+              eq(schema.workspaceMembers.workspaceId, project.workspaceId),
+              eq(schema.workspaceMembers.userId, userId),
+            ),
+          )
+          .for("share")
+          .limit(1);
+        if (!member) throw new VibeEasyError("workspace.not_found");
+      }
       const [checkpoint] = await tx
         .select()
         .from(schema.developmentCheckpoints)

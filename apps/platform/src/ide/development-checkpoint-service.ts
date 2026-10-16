@@ -84,6 +84,7 @@ export class DevelopmentCheckpointService {
     projectId: string;
     intentId: string;
     reason: DevelopmentCheckpointReason;
+    userId?: string;
     message?: string;
     /** Trusted lifecycle continuation under this same lease; true skips restart. */
     retireAfterVerified?: () => Promise<boolean>;
@@ -258,8 +259,15 @@ export class DevelopmentCheckpointService {
                   operationId,
                   captured.commit_sha,
                   captured.record,
+                  input.userId,
                 );
               } catch (cause) {
+                if (
+                  cause instanceof VibeEasyError &&
+                  (cause.code === "workspace.not_found" ||
+                    cause.code === "project.not_found")
+                )
+                  throw cause;
                 throw new VibeEasyError("workspace.outcome_unknown", {
                   cause,
                 });
@@ -312,7 +320,13 @@ export class DevelopmentCheckpointService {
           (await lease.effect(
             "durable",
             () =>
-              this.ledger.stage(projectId, backup.id, snapshotId, input.reason),
+              this.ledger.stage(
+                projectId,
+                backup.id,
+                snapshotId,
+                input.reason,
+                input.userId,
+              ),
             () => this.ledger.inspectStaged(projectId, backup.id, snapshotId),
           ));
         await checkpointSource.backups.verify(
@@ -338,7 +352,7 @@ export class DevelopmentCheckpointService {
           deadline.ensureHeadroom();
           await lease.effect(
             "durable",
-            () => this.ledger.finalize(projectId, staged.id),
+            () => this.ledger.finalize(projectId, staged.id, input.userId),
             () => this.ledger.inspectFinalized(projectId, staged.id),
           );
           finalized = true;

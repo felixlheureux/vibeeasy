@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [530](530-short-workspace-database-phases.md).**
+**Next: [496](496-single-owner-workspace-admission.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -16,7 +16,6 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [530](530-short-workspace-database-phases.md) | Close workspace SQL scopes before runtime and provider waits | — |
 | [496](496-single-owner-workspace-admission.md) | Replace Project-wide effect fences with runtime-owned mutation admission | — |
 | [497](497-source-only-workspace-preparation.md) | Open and edit source without preparing the application runtime | — |
 | [498](498-independent-workspace-observations.md) | Keep workspace diagnostics usable when optional roles fail | — |

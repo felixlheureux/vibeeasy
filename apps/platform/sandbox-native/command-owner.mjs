@@ -229,7 +229,11 @@ export function launchGuest(config) {
 export function prepareGuest(deadlineMs) {
   // Source is materialized by root-owned native file/backup helpers. GNU chown
   // operates on the exact image-owned roots and does not follow symlinks.
-  for (const directory of ["/workspace/project", "/workspace/.vibeeasy"]) {
+  for (const directory of [
+    "/workspace/project",
+    "/workspace/.vibeeasy",
+    "/workspace/.vibeeasy-template-staging",
+  ]) {
     if (fs.existsSync(directory))
       command(
         [

@@ -1,4 +1,5 @@
 import type { Database } from "@vibeeasy/db";
+import type { DatabaseScope } from "../database-scope.js";
 import { R2DevelopmentDbSnapshotStore } from "../development-db-snapshots/r2-store.js";
 import { DevelopmentDbSnapshotService } from "../development-db-snapshots/service.js";
 import type { Env } from "../env.js";
@@ -11,9 +12,12 @@ import { SandboxDevelopmentDbSnapshotRuntime } from "./development-db-snapshots.
 import { getProjectSandbox } from "./runtime.js";
 
 /** Provider composition for Task-86 checkpoint and Task-87 restore callers. */
-export function createDevelopmentDbSnapshotService(db: Database, env: Env) {
+export function createDevelopmentDbSnapshotService(
+  database: Database | DatabaseScope,
+  env: Env,
+) {
   return new DevelopmentDbSnapshotService(
-    db,
+    database,
     new SandboxDevelopmentDbSnapshotRuntime(
       (projectId) => getProjectSandbox(env, projectId),
       getRuntimeConfig(env),
@@ -24,19 +28,25 @@ export function createDevelopmentDbSnapshotService(db: Database, env: Env) {
   );
 }
 
-export function createDevelopmentDbRecovery(db: Database, env: Env) {
+export function createDevelopmentDbRecovery(
+  database: Database | DatabaseScope,
+  env: Env,
+) {
+  const withSql = <T>(action: (db: Database) => Promise<T>) =>
+    typeof database === "function" ? database(action) : action(database);
   return new DevelopmentDbRestoreService(
     {
-      resolveForRestore: (projectId, sha, verify) =>
+      selectForRestore: (projectId, sha) =>
         requireProjectOperation(projectId).effect("durable", () =>
-          new DevelopmentCheckpointLedger(db).resolveForRestore(
-            projectId,
-            sha,
-            verify,
+          withSql((db) =>
+            new DevelopmentCheckpointLedger(db).selectForRestore(
+              projectId,
+              sha,
+            ),
           ),
         ),
     },
-    createDevelopmentDbSnapshotService(db, env),
+    createDevelopmentDbSnapshotService(database, env),
     new SandboxDevelopmentDbImporter(
       (projectId) => getProjectSandbox(env, projectId),
       getRuntimeConfig(env),

@@ -37,6 +37,7 @@ import {
 } from "./lease-fixture.js";
 
 import { nativePhase, traceSourceExec } from "./phase-fixture.js";
+import { fixtureCommand } from "./privileged-fixture.js";
 
 // Vitest cancellation stops the wait, not the DO callback. Retain the whole
 // fixture (including object cleanup and destruction) before releasing its lease.
@@ -103,10 +104,11 @@ function owned(
       await nativePhase("source fixture hold", () =>
         stub.holdWork(nativeLeaseToken(id), Date.now() + 90_000),
       );
+      await stub.mkdir("/workspace/project");
       await command(stub, [
         "sh",
         "-c",
-        "mkdir -p /workspace/project; git -C /workspace/project init -b vibeeasy/dev; git -C /workspace/project -c user.name=Proof -c user.email=proof@example.com commit --allow-empty -m initial",
+        "git -C /workspace/project init -b vibeeasy/dev; git -C /workspace/project -c user.name=Proof -c user.email=proof@example.com commit --allow-empty -m initial",
       ]);
       await nativePhase("source fixture body", () => work(stub, id, signal));
     } finally {
@@ -1223,7 +1225,7 @@ describe("immutable template bootstrap with real native Git", () => {
       continuityBootstrapAllowed: true,
     },
   };
-  function fresh(work: (stub: Stub) => Promise<void>) {
+  function fresh(work: (stub: Stub, nativeStub: Stub) => Promise<void>) {
     const signal = fixtureSignal;
     return trackSourceFixture(async () => {
       const id = crypto.randomUUID();
@@ -1267,7 +1269,7 @@ describe("immutable template bootstrap with real native Git", () => {
             untrace = traceSourceExec(state.container);
           },
         );
-        await nativePhase("template fixture body", () => work(observed));
+        await nativePhase("template fixture body", () => work(observed, stub));
       } finally {
         untrace();
         try {
@@ -1417,7 +1419,7 @@ describe("immutable template bootstrap with real native Git", () => {
     it(
       `produces deterministic exact template Git across rematerialization: ${versionId}`,
       async () =>
-        fresh(async (stub) => {
+        fresh(async (stub, nativeStub) => {
           const selectedSource = {
             ...source,
             template: { ...source.template, versionId, sourceRef },
@@ -1449,7 +1451,7 @@ describe("immutable template bootstrap with real native Git", () => {
           expect(first).toMatchObject({
             stdout: `${templateSource(versionId, sourceRef).initialSha}\n`,
           });
-          await command(stub, [
+          await fixtureCommand(nativeStub, [
             "mv",
             "-T",
             "/workspace/project",
@@ -1479,7 +1481,7 @@ describe("immutable template bootstrap with real native Git", () => {
   }
 
   it("preserves an existing unprepared workspace and a target appearing at promotion", async () =>
-    fresh(async (stub) => {
+    fresh(async (stub, nativeStub) => {
       await stub.mkdir("/workspace/project");
       await stub.writeFile(
         "/workspace/project/unsaved",
@@ -1503,7 +1505,7 @@ describe("immutable template bootstrap with real native Git", () => {
           )) ?? undefined,
         ),
       ).toBe("keep");
-      await command(stub, [
+      await fixtureCommand(nativeStub, [
         "mv",
         "-T",
         "/workspace/project",
@@ -1511,11 +1513,12 @@ describe("immutable template bootstrap with real native Git", () => {
       ]);
       const raced = new Proxy(stub, {
         get(target, property) {
-          if (property === "runCommand")
-            return async (input: Parameters<Stub["runCommand"]>[0]) => {
-              if (input.argv[0] === "mv")
-                await target.mkdir("/workspace/project");
-              return target.runCommand(input);
+          if (property === "promoteTemplateStaging")
+            return async (
+              ...args: Parameters<Stub["promoteTemplateStaging"]>
+            ) => {
+              await target.mkdir("/workspace/project");
+              return target.promoteTemplateStaging(...args);
             };
           const value = Reflect.get(target, property);
           return typeof value === "function" ? value.bind(target) : value;
@@ -1547,6 +1550,13 @@ describe("immutable template bootstrap with real native Git", () => {
       let loseCommit = true;
       const uncertain = new Proxy(stub, {
         get(target, property) {
+          if (property === "promoteTemplateStaging")
+            return async (
+              ...args: Parameters<Stub["promoteTemplateStaging"]>
+            ) => {
+              promoteCalls++;
+              return target.promoteTemplateStaging(...args);
+            };
           if (property === "runCommand")
             return async (input: Parameters<Stub["runCommand"]>[0]) => {
               const result = await target.runCommand(input);
@@ -1555,7 +1565,6 @@ describe("immutable template bootstrap with real native Git", () => {
                 if (loseCommit && result.kind === "result")
                   return { ...result, execution_outcome: "unknown" as const };
               }
-              if (input.argv[0] === "mv") promoteCalls++;
               return result;
             };
           const value = Reflect.get(target, property);
@@ -1616,14 +1625,18 @@ describe("immutable template bootstrap with real native Git", () => {
       let promoteCalls = 0;
       const uncertain = new Proxy(stub, {
         get(target, property) {
+          if (property === "promoteTemplateStaging")
+            return async (
+              ...args: Parameters<Stub["promoteTemplateStaging"]>
+            ) => {
+              await target.promoteTemplateStaging(...args);
+              promoteCalls++;
+              throw new Error("promotion response lost");
+            };
           if (property === "runCommand")
             return async (input: Parameters<Stub["runCommand"]>[0]) => {
               const result = await target.runCommand(input);
               if (input.argv.includes("commit")) commitCalls++;
-              if (input.argv[0] === "mv") {
-                promoteCalls++;
-                throw new Error("promotion response lost");
-              }
               return result;
             };
           const value = Reflect.get(target, property);

@@ -7,6 +7,7 @@ import {
 import { newUuidV7 } from "@vibeeasy/contracts";
 import { type Database, schema } from "@vibeeasy/db";
 import { and, eq } from "drizzle-orm";
+import type { DatabaseScope } from "../database-scope.js";
 import { VibeEasyError } from "../errors.js";
 import type { IOperationDeadline } from "../ide/operation-deadline.js";
 import { sameObject } from "./r2-store.js";
@@ -37,7 +38,7 @@ function expectedObject(row: Snapshot): SnapshotObject {
 /** Internal checkpoint/restore capability; callers hold Project authorization and mutation lease. */
 export class DevelopmentDbSnapshotService {
   constructor(
-    private readonly db: Database,
+    private readonly database: Database | DatabaseScope,
     private readonly runtime: DevelopmentDbSnapshotRuntime,
     private readonly store: DevelopmentDbSnapshotStore,
     private readonly quota: Pick<
@@ -50,20 +51,28 @@ export class DevelopmentDbSnapshotService {
     > = DEFAULT_RUNTIME_CONFIG,
   ) {}
 
+  private sql<T>(action: (db: Database) => Promise<T>): Promise<T> {
+    return typeof this.database === "function"
+      ? this.database(action)
+      : action(this.database);
+  }
+
   private async row(
     projectId: string,
     snapshotId: string,
   ): Promise<Snapshot | undefined> {
-    const [row] = await this.db
-      .select()
-      .from(schema.developmentDbSnapshots)
-      .where(
-        and(
-          eq(schema.developmentDbSnapshots.id, snapshotId),
-          eq(schema.developmentDbSnapshots.projectId, projectId),
-        ),
-      )
-      .limit(1);
+    const [row] = await this.sql((db) =>
+      db
+        .select()
+        .from(schema.developmentDbSnapshots)
+        .where(
+          and(
+            eq(schema.developmentDbSnapshots.id, snapshotId),
+            eq(schema.developmentDbSnapshots.projectId, projectId),
+          ),
+        )
+        .limit(1),
+    );
     return row;
   }
 
@@ -105,33 +114,39 @@ export class DevelopmentDbSnapshotService {
         throw unavailable("snapshot_export_invalid");
       const key = `development-db/v1/${projectId}/${artifact.sha256}.sql`;
       deadline?.ensureHeadroom();
-      const [inserted] = await this.db
-        .insert(schema.developmentDbSnapshots)
-        .values({
-          id: newUuidV7(),
-          projectId,
-          objectKey: key,
-          sha256: artifact.sha256,
-          sizeBytes: artifact.sizeBytes,
-          formatVersion: FORMAT_VERSION,
-        })
-        .onConflictDoNothing()
-        .returning();
-      const row =
-        inserted ??
-        (
-          await this.db
-            .select()
-            .from(schema.developmentDbSnapshots)
-            .where(
-              and(
-                eq(schema.developmentDbSnapshots.projectId, projectId),
-                eq(schema.developmentDbSnapshots.sha256, artifact.sha256),
-                eq(schema.developmentDbSnapshots.formatVersion, FORMAT_VERSION),
-              ),
-            )
-            .limit(1)
-        )[0];
+      const row = await this.sql(async (db) => {
+        const [inserted] = await db
+          .insert(schema.developmentDbSnapshots)
+          .values({
+            id: newUuidV7(),
+            projectId,
+            objectKey: key,
+            sha256: artifact.sha256,
+            sizeBytes: artifact.sizeBytes,
+            formatVersion: FORMAT_VERSION,
+          })
+          .onConflictDoNothing()
+          .returning();
+        const row =
+          inserted ??
+          (
+            await db
+              .select()
+              .from(schema.developmentDbSnapshots)
+              .where(
+                and(
+                  eq(schema.developmentDbSnapshots.projectId, projectId),
+                  eq(schema.developmentDbSnapshots.sha256, artifact.sha256),
+                  eq(
+                    schema.developmentDbSnapshots.formatVersion,
+                    FORMAT_VERSION,
+                  ),
+                ),
+              )
+              .limit(1)
+          )[0];
+        return row;
+      });
       if (!row || row.sizeBytes !== artifact.sizeBytes || row.objectKey !== key)
         throw unavailable("snapshot_metadata_conflict");
 
@@ -181,19 +196,21 @@ export class DevelopmentDbSnapshotService {
         throw unavailable("snapshot_object_unverified");
 
       deadline?.ensureHeadroom();
-      const [ready] = await this.db
-        .update(schema.developmentDbSnapshots)
-        .set({
-          status: "ready",
-          readyAt: row.readyAt ?? new Date(),
-        })
-        .where(
-          and(
-            eq(schema.developmentDbSnapshots.id, row.id),
-            eq(schema.developmentDbSnapshots.projectId, projectId),
-          ),
-        )
-        .returning();
+      const [ready] = await this.sql((db) =>
+        db
+          .update(schema.developmentDbSnapshots)
+          .set({
+            status: "ready",
+            readyAt: row.readyAt ?? new Date(),
+          })
+          .where(
+            and(
+              eq(schema.developmentDbSnapshots.id, row.id),
+              eq(schema.developmentDbSnapshots.projectId, projectId),
+            ),
+          )
+          .returning(),
+      );
       if (!ready) throw unavailable("snapshot_metadata_finalization_failed");
       return ready;
     } catch (error) {
