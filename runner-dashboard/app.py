@@ -193,7 +193,7 @@ def create_app(config=None, systemd=None):
         latest = controller.current()
         current = latest if latest.get('id') == ident else controller.run_state(controller.journal.run(ident))
         return {"run": current, "notes": '', "current": latest,
-                "live_attempt": controller.live_attempt(ident) if current["live"] and not current["stop_requested"] else {},
+                "live_attempt": controller.live_attempt(ident) if current["live"] and not current["interrupting"] else {},
                 "work_items": controller.journal.attempts(100, ident), "selected_task": task,
                 "resume_attempt": controller.resumable_attempt(ident),
                 "conversation_source": controller.journal.attempt(current['resume_attempt_id']) if current['resume_attempt_id'] else {},

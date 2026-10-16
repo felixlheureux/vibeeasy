@@ -145,7 +145,13 @@ try {
   await page.getByRole('button', { name: 'Stop after task', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Undo stop', exact: true })).toBeEnabled();
   await expect(page.locator('#run-summary')).toContainText('Will stop after this task.');
-  await expect(page.getByRole('button', { name: 'Send to active agent' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send to active agent' })).toBeEnabled();
+  await page.locator('textarea[name="message"]').fill('Finish carefully, then stop after this task.');
+  await page.getByRole('button', { name: 'Send to active agent' }).click();
+  await expect(page.locator('#run-summary')).toContainText('Queued');
+  await expect(page.locator('#run-summary')).toContainText('Will stop after this task.');
+  await expect(page.getByRole('button', { name: 'Undo stop', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Send to active agent' })).toBeEnabled();
   await page.getByRole('button', { name: 'Undo stop', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stop after task', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Send to active agent' })).toBeEnabled();

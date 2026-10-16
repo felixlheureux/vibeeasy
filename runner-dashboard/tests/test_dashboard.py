@@ -1098,13 +1098,16 @@ def test_live_message_http_guards_deduplication_and_bounds(environment):
     assert post(env, f'/runs/{ident}/message', **{**fields, 'message_id': uuid.uuid4().hex}).status_code == 400
 
 
+@pytest.mark.parametrize('stop_pending', [False, True])
 @pytest.mark.parametrize('delivery,outcome', [('accept', 'accepted'), ('reject', 'rejected'), ('disconnect', 'unknown'), ('mismatch', 'unknown')])
-def test_shipping_app_server_message_acknowledgement_is_not_replayed(environment, tmp_path, monkeypatch, delivery, outcome):
+def test_shipping_app_server_message_acknowledgement_is_not_replayed(environment, tmp_path, monkeypatch, delivery, outcome, stop_pending):
     import uuid
     from concurrent.futures import ThreadPoolExecutor
     env = environment
     ident, aid, folder = active_session(env)
     peer = session_peer(tmp_path, monkeypatch, delivery=delivery)
+    if stop_pending:
+        assert post(env, f'/runs/{ident}/stop').status_code == 303
     message_id = uuid.uuid4().hex
     assert post(env, f'/runs/{ident}/message', attempt_id=aid, turn_id='active-turn', message_id=message_id, message='Steer this exact turn').status_code == 303
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -1115,6 +1118,7 @@ def test_shipping_app_server_message_acknowledgement_is_not_replayed(environment
         else:
             assert future.result(timeout=8)['status'] == 'blocked'
     assert env.controller.journal.messages(ident)[0]['status'] == outcome
+    assert env.controller.journal.run(ident)['stop_requested'] == int(stop_pending)
     # A lost HTTP response/repeated POST is the same submission, never a second steer.
     assert post(env, f'/runs/{ident}/message', attempt_id=aid, turn_id='active-turn', message_id=message_id, message='Steer this exact turn').status_code == 303
     requests = [json.loads(line) for line in (peer / 'requests.jsonl').read_text().splitlines()]
@@ -1584,7 +1588,7 @@ def test_recent_agent_messages_outlast_command_bursts_and_preserve_text_bounds(e
     assert env.client.get(f'/runs/{ident}/agent-messages?task=task-unowned').status_code == 400
 
 
-def test_undo_stop_restores_live_messages_without_starting_another_run(environment):
+def test_pending_stop_keeps_live_messages_and_undo_does_not_start_another_run(environment):
     import uuid
     env = environment
     ident, aid, folder = active_session(env)
@@ -1593,7 +1597,9 @@ def test_undo_stop_restores_live_messages_without_starting_another_run(environme
     page = env.client.get('/runs/' + ident).text
     assert 'Undo stop' in page and f'action="/runs/{ident}/cancel-stop"' in page
     fields = dict(attempt_id=aid, turn_id='active-turn', message_id=uuid.uuid4().hex, message='Keep working')
-    assert post(env, f'/runs/{ident}/message', **fields).status_code == 400
+    assert f'data-active-turn="active-turn"' in page
+    assert post(env, f'/runs/{ident}/message', **fields).status_code == 303
+    assert env.controller.journal.run(ident)['stop_requested'] == 1
     for _ in range(2):
         assert post(env, f'/runs/{ident}/cancel-stop').status_code == 303
     assert 'Undo stop' not in env.client.get('/runs/' + ident).text
@@ -1807,3 +1813,45 @@ def test_blocked_continuation_does_not_advance_or_reset_progress(environment, mo
     assert len(journal.attempts(100, ident)) == 1
     journal.update_run(ident, status='no_work')
     assert journal.pending()['task'] == 'tasks/9-first.md'
+
+
+@pytest.mark.parametrize('ending', ['interrupt', 'checkpoint', 'finished', 'new-turn'])
+def test_stop_pending_messages_reject_interruptions_ended_and_stale_turns(environment, ending):
+    import uuid
+    env = environment
+    ident, aid, folder = active_session(env)
+    assert post(env, f'/runs/{ident}/stop').status_code == 303
+    if ending == 'interrupt':
+        assert post(env, f'/runs/{ident}/interrupt').status_code == 303
+    elif ending == 'checkpoint':
+        assert env.controller.journal.stop_if_requested(ident)
+    elif ending == 'finished':
+        env.controller.journal.finish_attempt(aid, 'complete')
+    else:
+        env.controller.journal.bind_session(aid, 'recorded-thread', 'new-turn')
+    response = post(env, f'/runs/{ident}/message', attempt_id=aid, turn_id='active-turn',
+                    message_id=uuid.uuid4().hex, message='Do not send to an ended turn')
+    assert response.status_code == 400
+    assert not env.controller.journal.messages(ident)
+    assert env.controller.journal.run(ident)['stop_requested'] == (2 if ending == 'interrupt' else 1)
+    if ending == 'interrupt':
+        summary = env.client.get(f'/runs/{ident}/summary').text
+        assert 'data-active-turn=""' in summary
+
+
+def test_prompt_during_pending_stop_does_not_admit_another_task(environment):
+    import uuid
+    env = environment
+    ident, aid, folder = active_session(env)
+    assert post(env, f'/runs/{ident}/stop').status_code == 303
+    response = post(env, f'/runs/{ident}/message', attempt_id=aid, turn_id='active-turn',
+                    message_id=uuid.uuid4().hex, message='Finish the current task carefully')
+    assert response.status_code == 303
+    queued = env.controller.journal.claim_message(aid)
+    assert queued['turn_id'] == 'active-turn' and queued['thread_id'] == 'recorded-thread'
+    env.controller.journal.settle_message(queued['id'], 'accepted')
+    env.controller.journal.finish_attempt(aid, 'complete')
+    assert env.controller.journal.begin_attempt(ident, 'task-not-admitted', 2, 'tasks/2-second.md') is None
+    assert env.controller.journal.run(ident)['status'] == 'stopped'
+    assert len(env.controller.journal.attempts(100, ident)) == 1
+    assert len(env.systemd.launches) == 1

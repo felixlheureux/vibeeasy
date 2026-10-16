@@ -253,7 +253,9 @@ The CLI supports fresh runs and pending notes; session selection/live messages u
 - **Close the browser / disconnect SSH:** work continues in its own user systemd
   unit, independently of the web service. No tmux session is needed for web runs.
 - **Stop after task:** commits a stop request checked atomically before admitting another task. The
-  current task finishes normally. If the next invocation has already started,
+  current task finishes normally, and **Send to active agent** stays available
+  for that active turn. Sending direction does not cancel the stop request or
+  allow another task to start. If the next invocation has already started,
   that invocation is the current task. **Undo stop** cancels the pending request
   while the run is active. Undo and the runner’s stop checkpoint use the same
   SQLite transaction guard: if stopping wins first, Undo reports that it is too

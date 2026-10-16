@@ -266,7 +266,7 @@ class Journal:
                     raise ValueError('Submission ID already belongs to another message.')
                 return dict(prior)
             attempt = db.execute("""SELECT a.* FROM attempts a JOIN runs r ON r.id=a.run_id
-                WHERE a.id=? AND r.id=? AND a.status='running' AND r.status='running' AND r.stop_requested=0""", (attempt_id, ident)).fetchone()
+                WHERE a.id=? AND r.id=? AND a.status='running' AND r.status='running' AND r.stop_requested IN (0,?)""", (attempt_id, ident, STOP_AFTER_TASK)).fetchone()
             if not attempt or not attempt['thread_id'] or not turn_id or attempt['turn_id'] != turn_id:
                 raise ValueError('That turn is no longer accepting messages. Refresh the run.')
             count = db.execute("SELECT count(*) FROM live_messages WHERE attempt_id=? AND status IN ('queued','sending')", (attempt_id,)).fetchone()[0]
