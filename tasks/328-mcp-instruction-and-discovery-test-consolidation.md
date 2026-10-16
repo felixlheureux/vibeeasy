@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [327](327-static-checker-positive-fixture-isolation.md), [324](324-test-performance-baseline-and-proof-inventory.md), [326](326-single-execution-ax-baseline-results.md)
 **Open questions:** none
@@ -130,12 +130,12 @@ Keep `2025-06-18` stateless legacy initialize separate: POST framing, Accept hea
 
 ## Behavior and acceptance
 
-- [ ] AC1: complete union of former instruction terms/bounds and negative drift proofs retained in one pure owner;
-- [ ] AC2: one modern SDK journey retains discovery, repeat discovery, tool listing and actual serialized footprint checks;
-- [ ] AC3: distinct legacy initialize/SSE proof retained unchanged in fidelity;
-- [ ] AC4: no cross-test client/result dependence and reliable close-on-failure;
-- [ ] AC5: static-only selection works without an integration fixture;
-- [ ] AC6: targeted/AX/type/fresh full gate passes and actual connection-count evidence is recorded.
+- [x] AC1: complete union of former instruction terms/bounds and negative drift proofs retained in one pure owner;
+- [x] AC2: one modern SDK journey retains discovery, repeat discovery, tool listing and actual serialized footprint checks;
+- [x] AC3: distinct legacy initialize/SSE proof retained unchanged in fidelity;
+- [x] AC4: no cross-test client/result dependence and reliable close-on-failure;
+- [x] AC5: static-only selection works without an integration fixture;
+- [x] AC6: targeted/AX/type/fresh full gate passes and actual connection-count evidence is recorded.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -198,3 +198,15 @@ Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh t
 Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
 ### Task-specific evidence and stopping boundary
+
+### Local completion evidence — 2026-10-16
+
+**Starting state and prerequisites.** Clean `main` at `57841509b8c5c37a4c8273a3d80a85d5e257a4c7`, equal to `origin/main` (upstream and established push target); no staged, unstaged or untracked work. Tasks 324, 326 and 327 are complete. The earlier Task 497 run pointer was historical and owned no current diff. No task-owned process or container was running before this work. The existing three local native development containers are unrelated and preserved.
+
+**Assertion and execution map (AC1–AC5).** Former AX `advertises concise MCP server instructions within AX context budget` and integration `ensures instructions are static, bounded, and satisfy required AX guidance rules` now map to `tests/mcp-instructions.test.ts` / `advertises concise MCP server instructions within AX context budget`. It checks the independent union of required names including `workspace.write`, the 2048/500 UTF-8 byte limits, the original first-512-character workflow/release phrases, full-string product/recovery phrases and all seven forbidden substrings. The constant remains the trusted production export. Former AX `detects and flags deliberate contract drift fixtures` maps to the same pure file and retains all seven negative cases: internal field, retry, annotation, byte bloat, forbidden term, missing tool and missing concept. Its pure positive guard case checks the canonical manifest/instructions without a client. The AX `verifies operating contract passes deterministic AX contract guard without errors` stays in AX because it compares actual listed tool metadata with the guard. AX scenarios and fault cases are unchanged. Selecting the new pure file alone passed three cases without Docker or integration setup; guard negative fixtures separately detect missing guidance and forbidden vocabulary.
+
+Former integration `serves standard instructions via server/discover to official v2 client pinned to 2026-07-28` and `records baseline tool inventory footprint and discovery context delta` now map to the first title only. It retains real Platform request composition, pinned modern era/version, supported versions/capabilities, initial and repeated actual `discover`, `getInstructions`, real `listTools` count >=14, description bytes >500, exact returned instruction bytes and serialized actual discover delta <2048. The Client and transport are created in that case; `connect` is inside `try` and `close` is in `finally`, including connection/assertion failure. A temporary response-rewrite probe changed only the returned discover instruction to an incorrect value; the selected wire case failed at exact equality before metrics, establishing failure detection independent of static content. The probe was removed. The separate legacy title keeps actual `2025-06-18` POST, Accept header, status 200, SSE `data:` extraction and instruction/serverInfo equality; it passed when selected alone. No legacy connection depends on modern test state. The integration fixture retains its Auth substitute and PostgreSQL request composition.
+
+**Execution count and focused proof (AC6).** A temporary diagnostic instrumented the original two modern titles and observed **two** actual Client constructions across two selected cases. Instrumenting the consolidated modern title observed **one** Client construction across one selected case; each diagnostic passed on real local PostgreSQL and was removed. Their single-run elapsed Vitest durations were 7.36 s and 6.85 s respectively, with different selected-case counts; these are observations, not a portable speedup claim. Before/after integration titles are 4/2; AX titles are 19/17; the new pure file has 3. One duplicated static execution and one modern connection were removed, with the separate legacy protocol and all meaningful assertions retained. The selected modern and legacy cases passed independently (1 passed/1 skipped each); the full integration file passed 2/2. Combined AX and pure root selection passed 20/20. Platform typecheck and `check:architecture` passed (315 source files). The fresh final `corepack pnpm check --summarize` passed **32/32 Turbo tasks, zero cached**, in **8m11.737s** on the completed executable candidate; root selected 37 files/375 cases and Platform integration selected 45 files/522 cases. Summary: `.turbo/runs/3KnThXdVEtYCtE3tzDckRvLgbeB.json` (ignored local evidence). No provider, hosted, cloud or deployment proof was run or claimed.
+
+**Research, docs and cleanup.** Pinned installed `@modelcontextprotocol/client@2.0.0` types/source confirm modern `getProtocolEra`, `getNegotiatedProtocolVersion`, `getDiscoverResult`, `getInstructions`, `listTools` and `discover()`; the latter sends `server/discover` and updates the per-connection result. No protocol pin, product instruction, schema, Auth path, budget, package, runtime or configuration changed. `docs/testing.md` now routes pure content/guard, SDK modern/legacy delivery and AX live-manifest proof to their current owners. The three temporary diagnostic test files were removed before the final gate; no owned process/container or probe remains. Completion evidence and queue edits received separate docs/queue validation after the code gate. **Open questions: none.** Delivery SHA and verified target are reported in the final response.

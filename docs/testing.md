@@ -628,6 +628,13 @@ Maintainer admission tooling must require explicit target environment and produc
 
 ## Agent Experience evaluation
 
+`tests/mcp-instructions.test.ts` owns pure MCP instruction text, byte budget and
+contract-drift checks; it can be selected without PostgreSQL. The Platform
+`mcp-instructions.integration.test.ts` file owns modern SDK discovery, actual
+serialized footprint and separate legacy initialize/SSE delivery through the
+Platform request path. `tests/ax.test.ts` retains the live tool-manifest parity
+check and scripted workflow outcomes.
+
 VibeEasy's normal AX harness is deterministic and does **not** require local/provider LLM credentials.
 
 Use the current `eval:ax` scripts to exercise the public MCP path with scripted/reference clients and stable fixtures.
