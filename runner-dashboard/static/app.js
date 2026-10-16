@@ -89,9 +89,9 @@ function syncRunMode() {
   const mode = document.querySelector('select[name="mode"]');
   if (!mode) return;
   const form = mode.form;
-  const resuming = mode.value === 'continue' && !!form.elements.resume_attempt_id.value;
+  const resuming = !!form.elements.resume_attempt_id.value;
+  if (resuming) mode.value = 'continue';
   form.elements.task.disabled = mode.value !== 'continue' || resuming;
-  form.elements.resume_attempt_id.disabled = mode.value !== 'continue';
   form.elements.limit.disabled = mode.value === 'instruction' || resuming;
   form.elements.notes.required = mode.value === 'instruction';
   form.querySelector('[data-note-requirement]').textContent = mode.value === 'instruction' ? 'required' : 'optional';
@@ -103,6 +103,9 @@ function syncRunMode() {
     ? 'Instruction runs execute once.' : 'Sequential, up to this many. An exact assignment runs one task.';
 }
 document.addEventListener('change', (event) => {
+  if (event.target.matches('select[name="mode"]') && event.target.value !== 'continue') {
+    event.target.form.elements.resume_attempt_id.value = '';
+  }
   if (event.target.matches('select[name="mode"],select[name="resume_attempt_id"]')) syncRunMode();
 });
 document.addEventListener('DOMContentLoaded', () => {

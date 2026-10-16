@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { chromium, expect } from '@playwright/test';
+
+const [origin, attemptId] = process.argv.slice(2);
+const browser = await chromium.launch({ headless: true });
+try {
+  const context = await browser.newContext({ extraHTTPHeaders: { 'Tailscale-User-Login': 'felix@example.com' } });
+  const page = await context.newPage();
+  await page.goto(origin);
+  const mode = page.getByRole('combobox', { name: 'Run mode' });
+  const session = page.getByRole('combobox', { name: 'Session to continue' });
+  const notes = page.locator('textarea[name="notes"]');
+  await expect(mode).toHaveValue('queue');
+  await expect(session).toBeEnabled();
+  await expect(session).toHaveValue('');
+  await session.selectOption(attemptId);
+  await expect(mode).toHaveValue('continue');
+  await expect(page.locator('input[name="task"]')).toBeDisabled();
+  await expect(page.locator('input[name="limit"]')).toBeDisabled();
+  await expect(notes).not.toHaveAttribute('required');
+  await mode.selectOption('queue');
+  await expect(session).toBeEnabled();
+  await expect(session).toHaveValue('');
+  await session.selectOption(attemptId);
+  await mode.selectOption('instruction');
+  await expect(session).toBeEnabled();
+  await expect(session).toHaveValue('');
+  await expect(notes).toHaveAttribute('required', '');
+  await session.selectOption(attemptId);
+  await expect(mode).toHaveValue('continue');
+  await expect(notes).not.toHaveAttribute('required');
+  await notes.fill('Continue this selected conversation, preserving its context.');
+  const model = page.locator('input[name="model"]');
+  await model.fill('invalid model!');
+  await page.locator('[data-start]').click();
+  await expect(page.getByRole('alert')).toContainText('Enter a model ID');
+  await page.reload();
+  await expect(session).toHaveValue(attemptId);
+  await expect(mode).toHaveValue('continue');
+  await expect(notes).toHaveValue('Continue this selected conversation, preserving its context.');
+  await model.fill('fixture-model');
+  let starts = 0;
+  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/start')) starts++; });
+  await page.locator('[data-start]').click();
+  await page.waitForURL(url => url.pathname.startsWith('/runs/'));
+  await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
+  await page.reload();
+  assert.equal(starts, 1, 'A resumed start redirects to GET and is not repeated on refresh');
+} finally {
+  await browser.close();
+}

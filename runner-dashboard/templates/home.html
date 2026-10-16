@@ -34,7 +34,7 @@
               <option value="{{ session.id }}" {{ 'selected' if session.id == defaults.resume_attempt_id }}>{{ session.started_at|date }} · {{ session.run_id[:8] }} · {{ session.task or 'Instruction run' }} · {{ session.status }}</option>
             {% endfor %}
           </select>
-          <span class="hint">A new conversation is selected by default. Choose a saved session to reuse its history.</span>
+          <span class="hint">Starts a new conversation by default. Choosing a saved session switches to Resume work and reuses its history.</span>
         </label>
         <label>
           Assignment

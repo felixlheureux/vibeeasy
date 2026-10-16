@@ -69,6 +69,11 @@ The form defaults to **Next task**, a new conversation and a blank prompt, even
 when the previous run used a different mode. Model, reasoning and limit can carry
 forward. Configuring an explicit task selects Resume work so that assignment is
 used. Rejected submissions retain the operator’s explicit choices and prompt.
+The session selector stays available in every mode. Choosing a saved session switches
+to **Resume work** and runs once in that conversation. Explicitly choosing **Next
+task** or **Run my instructions** clears the session choice to start fresh. The server
+honors an explicitly submitted saved session regardless of the posted mode; it never
+silently replaces the selected conversation with a fresh one.
 
 **Run history** lists runs. Every entry opens the same run page, which contains
 activity, results, instruction snapshots and private log downloads. There is no
@@ -177,7 +182,7 @@ the latest 40. They use the same private identity, Origin and CSRF controls as s
 
 To resume after stopping, type instructions on the latest run page and press
 **Continue with instructions**. Its saved session is selected automatically. To choose
-a different session, open **Start a run → Resume work** and select it explicitly.
+a different session, open **Start a run** and choose it under **Session to continue**.
 A continuation creates a new one-invocation instruction-run receipt, preserves
 earlier outcomes, and does not complete or advance the task queue. Current
 direction and actual Git state take priority over historical conversation.

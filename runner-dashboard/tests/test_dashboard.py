@@ -1127,7 +1127,8 @@ def test_turn_completion_closes_queued_and_unacknowledged_messages(environment):
     assert not env.controller.live_attempt(ident)
 
 
-def test_continue_selects_and_resumes_owned_previous_conversation(environment, tmp_path, monkeypatch):
+@pytest.mark.parametrize('mode', ['continue', 'queue', 'instruction'])
+def test_continue_selects_and_resumes_owned_previous_conversation(environment, tmp_path, monkeypatch, mode):
     env = environment
     ident, aid, folder = active_session(env)
     # Exercise adoption of a real old exec receipt without inventing a session.
@@ -1137,7 +1138,7 @@ def test_continue_selects_and_resumes_owned_previous_conversation(environment, t
     env.controller.journal.finish_attempt(aid, 'interrupted')
     env.controller.journal.update_run(ident, status='interrupted')
     env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
-    response = post(env, '/start', mode='continue', resume_attempt_id=aid, notes='Continue with my updated direction')
+    response = post(env, '/start', mode=mode, resume_attempt_id=aid, notes='Continue with my updated direction')
     next_id = response.headers['location'].split('/')[-1]
     new = env.controller.journal.run(next_id)
     assert new['resume_attempt_id'] == aid and new['kind'] == 'instruction' and new['limit'] == 1
@@ -1474,3 +1475,49 @@ def test_reported_task_backfill_is_bounded_and_handles_log_rotation(environment)
     path.write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Working on task 2.'))) + '\n')
     (env.config.repo / 'tasks/2-ambiguous.md').write_text('# Ambiguous')
     assert not env.controller.attempt(folder)['task_info']
+
+
+@pytest.mark.parametrize('mode', ['queue', 'instruction'])
+def test_start_never_discards_an_unavailable_selected_session(environment, mode):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident, status='interrupted')
+    aid = '~'.join(folder.relative_to(env.config.state).parts)
+    env.controller.journal.update_run(ident, status='interrupted')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    response = post(env, mode=mode, resume_attempt_id=aid, notes='Keep my selected conversation')
+    assert response.status_code == 400 and 'no recorded session' in response.text
+    assert 'Keep my selected conversation' in response.text
+    assert env.controller.journal.latest()['id'] == ident and len(env.systemd.launches) == 1
+
+
+def test_browser_session_choice_from_default_mode_survives_rejection_and_starts_selected_thread(environment):
+    import socket
+    import threading
+    import uvicorn
+    env = environment
+    ident, aid, folder = active_session(env)
+    env.controller.journal.finish_attempt(aid, 'interrupted')
+    env.controller.journal.update_run(ident, status='interrupted')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    task = env.config.repo / 'tasks/9-first.md'
+    (env.config.repo / 'tasks/8-prerequisite.md').write_text('# Task 8\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+    task.write_text(task.read_text().replace('**Depends on:** none', '**Depends on:** [8](8-prerequisite.md)'))
+    assert 'planned' in env.controller.next_task()['reason']
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        env.config.origin = f'http://127.0.0.1:{listener.getsockname()[1]}'
+        server = uvicorn.Server(uvicorn.Config(env.app, log_level='error'))
+        thread = threading.Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
+        thread.start()
+        try:
+            subprocess.run(['node', str(Path(__file__).with_name('session-check.mjs')), env.config.origin, aid], check=True, timeout=30)
+            resumed = env.controller.journal.latest()
+            assert resumed['id'] != ident and resumed['resume_attempt_id'] == aid
+            assert resumed['kind'] == 'instruction' and resumed['task'] == '' and resumed['limit'] == 1
+            assert resumed['notes'] == 'Continue this selected conversation, preserving its context.'
+            assert len(env.systemd.launches) == 2
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+            assert not thread.is_alive()

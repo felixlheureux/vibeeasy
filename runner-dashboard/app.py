@@ -168,7 +168,7 @@ def create_app(config=None, systemd=None):
         try:
             ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
                                             int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''), form.get('mode', 'continue'),
-                                            form.get('resume_attempt_id', '') if form.get('mode', 'continue') == 'continue' else '')
+                                            form.get('resume_attempt_id', ''))
         except (ValueError, RuntimeError, OSError) as error:
             draft = controller.journal.save_form('/', form, error)
             return RedirectResponse('/?draft=' + draft, status_code=303)
