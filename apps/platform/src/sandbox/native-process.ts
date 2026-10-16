@@ -76,6 +76,7 @@ export async function supervisedJson(
     // Auth material never enters command lines or durable role records. Only
     // the managed dev child receives it as env; launch helpers use bounded pipes.
     const launch = input as { env?: Record<string, string>; role?: string };
+    const foregroundInput = mode === "foreground";
     const secret =
       mode === "start" && launch.role === "dev"
         ? launch.env?.BETTER_AUTH_SECRET
@@ -88,22 +89,29 @@ export async function supervisedJson(
     try {
       const process = await execNative(
         container,
-        ["node", SUPERVISOR, mode, JSON.stringify(serialized)],
+        [
+          "node",
+          SUPERVISOR,
+          mode,
+          ...(foregroundInput ? [] : [JSON.stringify(serialized)]),
+        ],
         {
           cwd: "/workspace",
           env: executionEnvironment(),
-          ...(secret ? { stdin: "pipe" as const } : {}),
+          ...(secret || foregroundInput ? { stdin: "pipe" as const } : {}),
           signal: operation,
         },
       );
       try {
         phase = "native.supervisor.read";
-        if (secret) {
+        if (secret || foregroundInput) {
           if (!process.stdin) throw new Error("Native auth pipe missing");
           const writer = process.stdin.getWriter();
           try {
             await waitForNative(
-              writer.write(new TextEncoder().encode(secret)),
+              writer.write(
+                new TextEncoder().encode(secret ?? JSON.stringify(serialized)),
+              ),
               operation,
             );
             await waitForNative(writer.close(), operation);

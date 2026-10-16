@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "context": "**Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.",
+  "context": "**Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.",
   "sections": [
     {
       "title": "1. Backend foundations",
@@ -11,11 +11,6 @@
       "title": "2. Reliable workspaces and durable source \u2014 after 522",
       "context": "Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.",
       "tasks": [
-        {
-          "file": "tasks/494-native-command-receipts.md",
-          "summary": "Record native command lifecycle independently of application success",
-          "hold": null
-        },
         {
           "file": "tasks/495-native-command-inspection-and-cancellation.md",
           "summary": "Inspect, wait for and cancel an exact native command",

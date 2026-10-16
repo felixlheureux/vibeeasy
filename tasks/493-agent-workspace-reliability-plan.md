@@ -140,6 +140,8 @@ Pinned audit baseline: @cloudflare/sandbox 1.0.0, Node 24.21.0 image, Wrangler 4
 
 ## Proof ledger and final stop
 
+[494’s completion record](494-native-command-receipts.md#accepted-completion--2026-10-15) now supplies local evidence for protected execution identity/receipts, the atomic guest UID boundary, separate command outcome/scoped local activity, lost replies, escaped descendants, bounded output and late-launch cancellation. This is implementation/local native evidence; 495/496/499 retain inspection/cancellation/admission/public-API ownership and 490/504 retain their integrated source/recovery acceptance. No hosted rollout is certified by this child.
+
 504 maintains one case ledger with assertion owner, candidate/image/config revision, local/native/hosted result, evidence reference and exact owned cleanup. Required journeys: ordinary nonzero exit; fully settled timeout; lost start/finish response; cancellation; invalid path; broken package/config; role identity mismatch; dev/semantic death; DO eviction with live compute; physical replacement; autosave while a long command runs; independent saved-source access; deployment from a pin; stale writer rejection; no duplicate command/provider side effect; isolation and bounded output. Preserve already-valid assertions and explicitly replace tests whose only purpose was permanent fencing.
 
 Implementation is complete only when the final candidate permits continued source work and saves after ordinary execution failures, removes obsolete authority/resources/docs and passes 490/504. No task may close by adding a repair runbook that still requires manual DO ledger edits.

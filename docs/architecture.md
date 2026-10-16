@@ -591,6 +591,8 @@ acquires a mutation lease or touches durable activity. Ready prepared source can
 have no dev role. Original observation errors propagate; incomplete generation
 evidence fails unavailable rather than fabricating cold source.
 
+Foreground execution identity, protected native receipts and execution-scoped descendant settlement follow the [native ownership contract](code-architecture.md#native-sandbox-boundary). Command outcome and observed local activity remain distinct; public asynchronous inspection/cancellation and the broader admission replacement retain their separate task owners.
+
 Managed local startup uses ordinary explicit ensure under Project admission.
 The old human-only native active-start receiver/guard and supervisor mode are
 removed. Existing role-generation validation, source continuity, descriptor-pinned

@@ -20,6 +20,8 @@ import {
 } from "../../../src/sandbox/native-io.js";
 import { expectCompletedNativeCommand } from "../native-command-result.js";
 
+import { fixtureCommand } from "./privileged-fixture.js";
+
 type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
 const encoder = new TextEncoder();
 function input(argv: [string, ...string[]]): CommandInput {
@@ -170,7 +172,8 @@ export async function assertSemanticRestart(
   });
   // Simulate an application-side exit without retiring the role metadata.
   expect(
-    (await command(stub, ["kill", "-TERM", String(first.pid)])).exit_code,
+    (await fixtureCommand(stub, ["kill", "-TERM", String(first.pid)]))
+      .exit_code,
   ).toBe(0);
   await expect
     .poll(async () => (await stub.inspectRole("semantic"))?.state)
@@ -214,7 +217,7 @@ export async function assertSemanticRestart(
   // container's sidecar method is changed; no production hook or fake LS.
   await stub.stopRole("semantic", Date.now() + 10000, next?.id);
   const script = "/opt/vibeeasy-code-intelligence/outline-server.mjs";
-  await command(stub, [
+  await fixtureCommand(stub, [
     "node",
     "-e",
     `const fs=require('node:fs'); const p=${JSON.stringify(script)}; const text=fs.readFileSync(p,'utf8'); fs.writeFileSync(p+'.fixture-original',text); fs.writeFileSync(p,text.replace('"textDocument/documentSymbol"','"vibeeasyFixtureUnsupportedMethod"'));`,
@@ -283,7 +286,7 @@ export async function assertSemanticRestart(
       failure: { nodes: [expect.objectContaining({ rpc_code: -32601 })] },
     });
   await stub.stopRole("semantic", Date.now() + 10000);
-  await command(stub, [
+  await fixtureCommand(stub, [
     "node",
     "-e",
     `const fs=require('node:fs'); const p=${JSON.stringify(script)}; fs.renameSync(p+'.fixture-original',p); fs.renameSync('/workspace/project/node_modules/typescript','/workspace/project/node_modules/typescript.fixture-original');`,

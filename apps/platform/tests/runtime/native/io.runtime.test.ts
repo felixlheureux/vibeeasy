@@ -15,7 +15,7 @@ import {
   LOCAL_D1_PERSIST_PATH,
   VERIFICATION_DIR,
 } from "../../../src/sandbox/native-io.js";
-import { escapedWriterProof } from "../../support/command-ownership.js";
+import { supervisedJson } from "../../../src/sandbox/native-process.js";
 import {
   currentNativeSandbox,
   leasedNativeSandbox,
@@ -23,6 +23,7 @@ import {
   rawNativeSandbox,
 } from "./lease-fixture.js";
 import { nativePhase, traceSourceExec } from "./phase-fixture.js";
+import { fixtureCommand } from "./privileged-fixture.js";
 import { assertSemanticRestart } from "./semantic-restart-fixture.js";
 
 type Stub = ReturnType<typeof env.PROJECT_SANDBOX.getByName>;
@@ -88,20 +89,180 @@ async function command(...args: Parameters<typeof observeCommand>) {
 }
 
 describe("native bounded Linux I/O", () => {
-  it("does not equate completed group supervision with stopped escaped writers that close their pipes", () =>
+  it("retains a nonzero terminal receipt and partial source after a lost reply, then rejects corruption", () =>
+    owned(async (stub, id) => {
+      await stub.mkdir("/workspace/project");
+      await runInDurableObject(
+        rawNativeSandbox(stub),
+        async (_instance, state) => {
+          if (!state.container) throw Error("Container missing");
+          const generation = (await supervisedJson(
+            state.container,
+            "generation",
+            { token: crypto.randomUUID() },
+            Date.now() + 10_000,
+            4096,
+          )) as { generation: string };
+          const token = crypto.randomUUID();
+          const config = {
+            ...input(
+              [
+                "node",
+                "-e",
+                "const fs=require('fs');fs.writeFileSync('starts',String(Number(fs.existsSync('starts')?fs.readFileSync('starts','utf8'):0)+1));fs.writeFileSync('partial','changed bytes');process.stdout.write('partial out');process.stderr.write('partial err');process.exit(7)",
+              ],
+              20_000,
+            ),
+            token,
+            generation: generation.generation,
+            projectId: id,
+            ownerToken: crypto.randomUUID(),
+            effectId: crypto.randomUUID(),
+            cleanupMs: 1000,
+          };
+          const first = await supervisedJson(
+            state.container,
+            "foreground",
+            config,
+            config.deadlineMs,
+            16384,
+          );
+          expect(first).toMatchObject({
+            kind: "result",
+            execution_id: token,
+            exit_code: 7,
+            command_status: "exited",
+            local_activity: "settled",
+          });
+          // Simulate a transport that drops its reply after receipt publication.
+          await expect(
+            Promise.resolve(first).then(() => {
+              throw Error("synthetic_lost_reply");
+            }),
+          ).rejects.toThrow("synthetic_lost_reply");
+          const repeated = await supervisedJson(
+            state.container,
+            "foreground",
+            config,
+            config.deadlineMs,
+            16384,
+          );
+          expect(repeated).toEqual(first);
+          expect(repeated).toMatchObject({
+            stdout: btoa("partial out"),
+            stderr: btoa("partial err"),
+          });
+          const corrupt = await state.container.exec([
+            "node",
+            "-e",
+            "require('fs').writeFileSync(process.argv[1],'x'.repeat(20000))",
+            `/run/vibeeasy-commands/${token}/terminal.json`,
+          ]);
+          expect(await corrupt.exitCode).toBe(0);
+          expect(
+            await supervisedJson(
+              state.container,
+              "foreground",
+              config,
+              config.deadlineMs,
+              16384,
+            ),
+          ).toMatchObject({
+            command_status: "unknown",
+            local_activity: "settled",
+            phase: "receipt_invalid",
+            execution_outcome: "unknown",
+          });
+          for (const bytes of ["{", ""]) {
+            const corrupt = await state.container.exec([
+              "node",
+              "-e",
+              "require('fs').writeFileSync(process.argv[1],process.argv[2])",
+              `/run/vibeeasy-commands/${token}/terminal.json`,
+              bytes,
+            ]);
+            expect(await corrupt.exitCode).toBe(0);
+            expect(
+              await supervisedJson(
+                state.container,
+                "foreground",
+                config,
+                config.deadlineMs,
+                16384,
+              ),
+            ).toMatchObject({
+              command_status: "unknown",
+              local_activity: "settled",
+              phase: "receipt_invalid",
+            });
+          }
+          const missing = await state.container.exec([
+            "unlink",
+            `/run/vibeeasy-commands/${token}/terminal.json`,
+          ]);
+          expect(await missing.exitCode).toBe(0);
+          expect(
+            await supervisedJson(
+              state.container,
+              "foreground",
+              config,
+              config.deadlineMs,
+              16384,
+            ),
+          ).toMatchObject({
+            command_status: "unknown",
+            local_activity: "settled",
+            execution_outcome: "unknown",
+          });
+          const late = {
+            ...config,
+            token: crypto.randomUUID(),
+            deadlineMs: Date.now() - 1,
+          };
+          for (let attempt = 0; attempt < 2; attempt++)
+            expect(
+              await supervisedJson(
+                state.container,
+                "foreground",
+                late,
+                Date.now() + 10_000,
+                16384,
+              ),
+            ).toMatchObject({
+              kind: "not_started",
+              reason: "cancelled_before_admission",
+            });
+        },
+      );
+      // A subsequent real command verifies both preserved bytes and no replay.
+      // Source Files protocol coverage remains in its independent cases below.
+      expect((await command(stub, ["cat", "starts", "partial"])).stdout).toBe(
+        "1changed bytes",
+      );
+    }));
+  it("settles an escaped setsid writer before another source command observes it", () =>
     owned(async (stub) => {
       await stub.mkdir("/workspace/project");
       const result = await command(
         stub,
-        ["node", "-e", escapedWriterProof],
+        [
+          "node",
+          "-e",
+          "const fs=require('fs');const {spawn}=require('child_process');const child=spawn('setsid',['node','-e',\"const fs=require('fs');fs.writeFileSync('escaped-ready','1');setInterval(()=>{if(fs.existsSync('continue'))fs.writeFileSync('escaped-after','bad')},10)\"],{stdio:'ignore'});child.unref();const timer=setInterval(()=>{if(fs.existsSync('escaped-ready')){clearInterval(timer);process.exit(7)}},10)",
+        ],
         20000,
       );
-      expect(result.exit_code, result.stderr).toBe(0);
-      expect(JSON.parse(result.stdout)).toEqual({
-        command: "completed",
-        escapedWriterAfterExit: true,
-        allWritersStopped: false,
+      expect(result).toMatchObject({
+        exit_code: 7,
+        command_status: "exited",
+        local_activity: "settled",
       });
+      const observed = await command(stub, [
+        "node",
+        "-e",
+        "const fs=require('fs');fs.writeFileSync('continue','1');setTimeout(()=>process.stdout.write(String(fs.existsSync('escaped-after'))),250)",
+      ]);
+      expect(observed.stdout).toBe("false");
     }));
   it("separates nonzero/124 from launch failure, with explicit cwd/env and no late timer", () =>
     owned(async (stub) => {
@@ -115,7 +276,10 @@ describe("native bounded Linux I/O", () => {
       await stub.mkdir("/workspace/project");
       expect(
         await stub.runCommand(input(["absent-vibeeasy-executable"])),
-      ).toEqual({ kind: "not_started" });
+      ).toMatchObject({ kind: "not_started", reason: "ENOENT" });
+      expect(
+        await stub.runCommand(input(["/run/vibeeasy-commands"])),
+      ).toMatchObject({ kind: "not_started", reason: "EACCES" });
       expect(
         await command(stub, [
           "node",
@@ -124,7 +288,8 @@ describe("native bounded Linux I/O", () => {
         ]),
       ).toMatchObject({
         exit_code: 124,
-        stdout: "/workspace/project|/root|/workspace/.vibeeasy/d1|undefined",
+        stdout:
+          "/workspace/project|/home/vibeeasy|/workspace/.vibeeasy/d1|undefined",
         timed_out: false,
         execution_outcome: "completed",
       });
@@ -169,12 +334,7 @@ describe("native bounded Linux I/O", () => {
         execution_outcome: "completed",
         timed_out: false,
       });
-      const observed = await command(stub, [
-        "node",
-        "-e",
-        "const fs=require('node:fs'),pid=fs.readFileSync('child-pid','utf8');try {const s=fs.readFileSync('/proc/'+pid+'/stat','utf8');if(s.slice(s.lastIndexOf(')')+2)[0]!=='Z')process.exit(2)}catch(e){if(e.code!=='ENOENT')throw e}",
-      ]);
-      expect(observed.exit_code).toBe(0);
+      expect(result.local_activity).toBe("settled");
     }));
   it("enforces the original remote deadline and records trustworthy timeout evidence", () =>
     owned(async (stub) => {
@@ -202,28 +362,57 @@ describe("native bounded Linux I/O", () => {
     owned(async (stub) => {
       await stub.mkdir("/workspace/project");
       await stub.ensureCompute();
-      try {
-        const result = await observeCommand(
-          stub,
-          [
-            "node",
-            "-e",
-            "const {spawn}=require('node:child_process');const child=spawn('node',['-e','setInterval(()=>{},100)'],{detached:true,stdio:['ignore',1,2]});require('node:fs').writeFileSync('escaped-pid',String(child.pid));child.unref();process.exit(0)",
-          ],
-          5000,
-        );
-        expect(result).toMatchObject({
-          exit_code: 0,
-          timed_out: false,
-          execution_outcome: "unknown",
-        });
-      } finally {
-        await command(stub, [
+      const result = await observeCommand(
+        stub,
+        [
           "node",
           "-e",
-          "const fs=require('node:fs');try{process.kill(Number(fs.readFileSync('escaped-pid','utf8')),'SIGKILL')}catch(e){if(!['ENOENT','ESRCH'].includes(e.code))throw e}",
-        ]);
-      }
+          "const {spawn}=require('node:child_process');const child=spawn('node',['-e','setInterval(()=>{},100)'],{detached:true,stdio:['ignore',1,2]});require('node:fs').writeFileSync('escaped-pid',String(child.pid));child.unref();process.exit(0)",
+        ],
+        5000,
+      );
+      expect(result).toMatchObject({
+        exit_code: 0,
+        timed_out: false,
+        execution_outcome: "unknown",
+        local_activity: "settled",
+      });
+    }));
+  it("runs the guest without root capabilities or access to protected receipts", () =>
+    owned(async (stub) => {
+      await stub.mkdir("/workspace/project");
+      const result = await command(stub, [
+        "node",
+        "-e",
+        "const fs=require('fs');const s=fs.readFileSync('/proc/self/status','utf8');if(process.geteuid()!==10001||!/^CapEff:\\s+0+$/m.test(s)||!/^NoNewPrivs:\\s+1$/m.test(s))process.exit(2);try{fs.writeFileSync('/run/vibeeasy-commands/forged','bad');process.exit(3)}catch(e){if(e.code!=='EACCES')throw e}process.stdout.write('guest denied')",
+      ]);
+      expect(result).toMatchObject({
+        stdout: "guest denied",
+        local_activity: "settled",
+      });
+      await command(stub, [
+        "node",
+        "-e",
+        "require('fs').writeFileSync('inject.cjs',\"const fs=require('fs');try{fs.writeFileSync('/run/vibeeasy-commands/environment-injected','bad');process.exit(3)}catch(e){if(e.code!=='EACCES')throw e}\")",
+      ]);
+      expect(
+        await stub.runCommand({
+          ...input([
+            "node",
+            "-e",
+            "process.stdout.write(String(process.getuid()))",
+          ]),
+          env: {
+            ...executionEnvironment(),
+            NODE_OPTIONS: "--require=/workspace/project/inject.cjs",
+          },
+        }),
+      ).toMatchObject({
+        kind: "result",
+        exit_code: 0,
+        stdout: "10001",
+        local_activity: "settled",
+      });
     }));
   it("distinguishes zombie-only descendants from live descendants and nonzero parents", () =>
     owned(async (stub) => {
@@ -330,7 +519,7 @@ describe("native bounded Linux I/O", () => {
         rawNativeSandbox(stub),
         async (_instance, state) => {
           if (!state.container) throw new Error("container missing");
-          const files = nativeFiles(state.container);
+          const files = nativeFiles(state.container, 4096);
           const restoreTrace = traceSourceExec(state.container);
           const controller = new AbortController();
           const path = "/workspace/project/atomic";
@@ -467,7 +656,7 @@ describe("generation-owned native roles", () => {
       expect(JSON.stringify(await stub.inspectRole("dev"))).not.toContain(
         secret,
       );
-      const scan = await command(stub, [
+      const scan = await fixtureCommand(stub, [
         "node",
         "-e",
         "const fs=require('fs');const secret=Buffer.from('577562314b6c517a6b36564e566c304b6e39354c6445326a5f63475078666f6f4430506a474966416e6234','hex');for(const pid of fs.readdirSync('/proc').filter(p=>/^\\d+$/.test(p))){try{const cmd=fs.readFileSync('/proc/'+pid+'/cmdline');if(cmd.includes(secret))process.exit(2);if(cmd.includes('process-supervisor.mjs')&&fs.readFileSync('/proc/'+pid+'/environ').includes('BETTER_AUTH_SECRET='))process.exit(4)}catch(e){if(!['ENOENT','ESRCH'].includes(e.code))throw e}}function scan(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){const path=dir+'/'+f.name;if(f.isDirectory())scan(path);else if(f.isFile()&&fs.readFileSync(path).includes(secret))process.exit(3)}}scan('/workspace/.vibeeasy-runtime');process.stdout.write(String(process.env.BETTER_AUTH_SECRET)+'|'+String(process.env.VIBEEASY_APP_ORIGIN));",
@@ -532,7 +721,8 @@ describe("generation-owned native roles", () => {
       ]);
       const first = await stub.startRole("dev", intent);
       expect(
-        (await command(stub, ["kill", "-TERM", String(first.pid)])).exit_code,
+        (await fixtureCommand(stub, ["kill", "-TERM", String(first.pid)]))
+          .exit_code,
       ).toBe(0);
       await expect
         .poll(async () => (await stub.inspectRole("dev"))?.state)
@@ -602,7 +792,7 @@ describe("generation-owned native roles", () => {
       // A reused child identity and a missing record are not retirement proof.
       expect(
         (
-          await command(stub, [
+          await fixtureCommand(stub, [
             "node",
             "-e",
             `const fs=require('fs');const p=${JSON.stringify(dir)}+'/record.json';const r=JSON.parse(fs.readFileSync(p));r.birth='0';fs.writeFileSync(p,JSON.stringify(r));`,
@@ -613,11 +803,12 @@ describe("generation-owned native roles", () => {
         stub.startRole("dev", input(["sleep", "100"])),
       ).rejects.toThrow();
       expect(
-        (await command(stub, ["kill", "-0", String(next.pid)])).exit_code,
+        (await fixtureCommand(stub, ["kill", "-0", String(next.pid)]))
+          .exit_code,
       ).toBe(0);
       expect(
         (
-          await command(stub, [
+          await fixtureCommand(stub, [
             "node",
             "-e",
             `require('fs').writeFileSync(${JSON.stringify(dir)}+'/record.json','{');`,
@@ -628,16 +819,18 @@ describe("generation-owned native roles", () => {
         stub.startRole("dev", input(["sleep", "100"])),
       ).rejects.toThrow();
       expect(
-        (await command(stub, ["kill", "-0", String(next.pid)])).exit_code,
+        (await fixtureCommand(stub, ["kill", "-0", String(next.pid)]))
+          .exit_code,
       ).toBe(0);
       expect(
-        (await command(stub, ["rm", `${dir}/record.json`])).exit_code,
+        (await fixtureCommand(stub, ["rm", `${dir}/record.json`])).exit_code,
       ).toBe(0);
       await expect(
         stub.startRole("dev", input(["sleep", "100"])),
       ).rejects.toThrow();
       expect(
-        (await command(stub, ["kill", "-0", String(next.pid)])).exit_code,
+        (await fixtureCommand(stub, ["kill", "-0", String(next.pid)]))
+          .exit_code,
       ).toBe(0);
     }));
 
@@ -647,7 +840,7 @@ describe("generation-owned native roles", () => {
       const role = await stub.startRole("dev", input(["sleep", "100"]));
       const path = `/workspace/.vibeeasy-runtime/${role.generation}/dev/record.json`;
       const mutate = (body: string) =>
-        command(stub, [
+        fixtureCommand(stub, [
           "node",
           "-e",
           `const fs=require('fs');const p=${JSON.stringify(path)};const r=JSON.parse(fs.readFileSync(p));${body}`,
@@ -663,7 +856,8 @@ describe("generation-owned native roles", () => {
         stub.startRole("dev", input(["sleep", "100"])),
       ).rejects.toThrow();
       expect(
-        (await command(stub, ["kill", "-0", String(role.pid)])).exit_code,
+        (await fixtureCommand(stub, ["kill", "-0", String(role.pid)]))
+          .exit_code,
       ).toBe(0);
       expect(
         (
@@ -676,7 +870,8 @@ describe("generation-owned native roles", () => {
         stub.startRole("dev", input(["sleep", "100"])),
       ).rejects.toThrow();
       expect(
-        (await command(stub, ["kill", "-0", String(role.pid)])).exit_code,
+        (await fixtureCommand(stub, ["kill", "-0", String(role.pid)]))
+          .exit_code,
       ).toBe(0);
       expect((await command(stub, ["test", "-f", path])).exit_code).toBe(0);
     }));
@@ -773,6 +968,7 @@ describe("verification-root native image containment", () => {
               expect(await child.exitCode).toBe(0);
               return readNativeFile(files, pin.path, 100, signal, false);
             },
+            100,
           );
           if (!result) throw Error("Pinned observation missing");
           expect(new TextDecoder().decode(result)).toBe("original");
@@ -793,6 +989,7 @@ describe("verification-root native image containment", () => {
                 await files.writeFile(pin.path, "concurrent", { signal });
                 return bytes;
               },
+              100,
             ),
           ).rejects.toThrow("cleanup uncertain");
         },

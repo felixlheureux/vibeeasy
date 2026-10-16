@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   atomicNativeWrite,
   missingFile,
+  nativeFiles,
   readNativeFile,
 } from "./native-files.js";
 
@@ -15,6 +16,82 @@ function errno(code: string) {
   });
 }
 describe("native Files safety", () => {
+  it("drains bounded stdout before SDK opening control when the transport serializes channels", async () => {
+    let consumed!: () => void;
+    const drained = new Promise<void>((resolve) => {
+      consumed = resolve;
+    });
+    const stdout = new ReadableStream<Uint8Array>(
+      {
+        pull(control) {
+          control.enqueue(new TextEncoder().encode("abc"));
+          control.close();
+          consumed();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const stderr = new ReadableStream<Uint8Array>(
+      {
+        async pull(control) {
+          await drained;
+          // Two success frames from the pinned shim: open, then terminal.
+          control.enqueue(
+            new Uint8Array([
+              83, 66, 88, 70, 1, 0, 0, 0, 0, 0, 83, 66, 88, 70, 1, 0, 0, 0, 0,
+              0,
+            ]),
+          );
+          control.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const kill = vi.fn();
+    const container = {
+      exec: async () => ({
+        stdout,
+        stderr,
+        exitCode: Promise.resolve(0),
+        kill,
+      }),
+    };
+    expect(
+      new TextDecoder().decode(
+        (await readNativeFile(
+          nativeFiles(container as never, 4),
+          "/source",
+          4,
+          AbortSignal.timeout(1000),
+        )) ?? undefined,
+      ),
+    ).toBe("abc");
+    expect(kill).not.toHaveBeenCalled();
+  });
+  it("retains the originating byte-limit failure while opening control is blocked", async () => {
+    const kill = vi.fn();
+    const container = {
+      exec: async () => ({
+        stdout: new ReadableStream<Uint8Array>({
+          start(control) {
+            control.enqueue(new Uint8Array(5));
+          },
+        }),
+        stderr: new ReadableStream<Uint8Array>(),
+        exitCode: new Promise<number>(() => {}),
+        kill,
+      }),
+    };
+    await expect(
+      readNativeFile(
+        nativeFiles(container as never, 4),
+        "/source",
+        4,
+        AbortSignal.timeout(1000),
+      ),
+    ).rejects.toThrow("Native byte limit exceeded");
+    expect(kill).toHaveBeenCalledWith(9);
+  });
   it.each(["ENOENT", "EACCES", "ENOTDIR"])(
     "recognizes only proven missing-file errno: %s",
     async (code) => {

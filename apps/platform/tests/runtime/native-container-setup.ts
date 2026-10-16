@@ -23,9 +23,34 @@ function docker(args: string[]): string {
   });
 }
 
+export function nativeDockerHost(): string {
+  // Match the CLI engine used for image preparation and owned cleanup. Direct
+  // Miniflare otherwise defaults to /var/run/docker.sock even with rootless
+  // selected. Docker's explicit context takes precedence over DOCKER_HOST.
+  const endpoint =
+    (!process.env.DOCKER_CONTEXT && process.env.DOCKER_HOST) ||
+    docker([
+      "context",
+      "inspect",
+      "--format",
+      "{{.Endpoints.docker.Host}}",
+    ]).trim();
+  const address = new URL(endpoint);
+  if (address.protocol !== "unix:" || address.hostname)
+    throw new Error("Native fixtures require a local Unix Docker socket");
+  return endpoint;
+}
+
 export function prepareNativeImage(
   base = "vibeeasy-project-sandbox-native:local",
 ): string {
+  // Upstream marks ordinary ingress sockets too, hanging workerd's /ca and
+  // /egress requests. Use the same pin with transparent-only socket matching.
+  const egressImage =
+    process.env.MINIFLARE_CONTAINER_EGRESS_IMAGE ??
+    "vibeeasy-native-egress:local";
+  docker(["image", "inspect", egressImage]);
+  process.env.MINIFLARE_CONTAINER_EGRESS_IMAGE = egressImage;
   docker(["image", "inspect", base]);
   const image = `vibeeasy-project-sandbox-native:${randomUUID()}`;
   docker(["tag", base, image]);

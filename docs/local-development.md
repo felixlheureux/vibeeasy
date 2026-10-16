@@ -23,6 +23,7 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:migrations
 
 Image construction needs registry access. The proof uses real local native compute,
 DirectoryBackup and R2 with internet disabled; it requires no provider credential.
+Build the shared local egress sidecar using the [native fixture setup](testing.md#native-sandbox-foundation-fixture) before running any native lane.
 Official remote migration semantics use the separate `corepack pnpm test:provider:d1`
 command and the existing test-config credential preflight.
 

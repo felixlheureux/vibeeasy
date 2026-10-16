@@ -2,6 +2,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { GUEST_GID, GUEST_UID } from "./guest-identity.mjs";
 
 const [mode, relative, deadline, token, maxBytes] = process.argv.slice(2);
 const PROJECT_DIR = "/workspace/project";
@@ -57,9 +58,11 @@ try {
       }
     }
     const next = fs.openSync(path, flags);
+    if (mode === "write") fs.fchownSync(next, GUEST_UID, GUEST_GID);
     fs.closeSync(parent);
     parent = next;
   }
+  if (mode === "write") fs.fchownSync(parent, GUEST_UID, GUEST_GID);
   const destination = `/proc/self/fd/${parent}/${name}`;
   if (mode === "read" || mode === "verification") {
     file = fs.openSync(
@@ -86,6 +89,7 @@ try {
     }
     temporary = `.vibeeasy-write-${crypto.randomUUID()}`;
     file = fs.openSync(`/proc/self/fd/${parent}/${temporary}`, "wx", 0o644);
+    fs.fchownSync(file, GUEST_UID, GUEST_GID);
     inode = fs.fstatSync(file).ino;
   } else throw Error("invalid_mode");
   process.stdout.write(

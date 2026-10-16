@@ -44,8 +44,18 @@ RUN npm ci --prefix /opt/vibeeasy-playwright --ignore-scripts --no-audit --no-fu
     && node /opt/vibeeasy-playwright/node_modules/playwright/cli.js install --with-deps --no-shell chromium \
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /workspace/.vibeeasy/verification
+# Store blobs stay image-owned and readable. Guest owns the store directories
+# so pnpm can add content without copying the prefetched gigabyte.
+RUN groupadd --gid 10001 vibeeasy \
+    && useradd --uid 10001 --gid 10001 --home-dir /home/vibeeasy --create-home vibeeasy \
+    && mkdir -p /home/vibeeasy/.cache/node /home/vibeeasy/.npm \
+    && cp -a /root/.cache/node/corepack /home/vibeeasy/.cache/node/corepack \
+    && cp -a /root/.cache/pnpm /home/vibeeasy/.cache/pnpm \
+    && chown -R 10001:10001 /home/vibeeasy /workspace/.vibeeasy \
+    && find /pnpm/store -type d -exec chown 10001:10001 {} +
 
 COPY apps/platform/sandbox-native/ /opt/vibeeasy-runtime/
+RUN chmod -R go-w /opt/vibeeasy-runtime
 
 # Project root must be runtime-created: DirectoryBackup restore under local Docker
 # cannot atomically replace a directory from the image layer (EXDEV).

@@ -2,15 +2,33 @@
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  commandInit,
+  foreground,
+  launchGuest,
+  prepareGuest,
+} from "./command-owner.mjs";
 import { supervisorAlive as observeSupervisor } from "./process-identity.mjs";
 
 const [mode, encoded] = process.argv.slice(2);
-const input = JSON.parse(encoded);
+let input =
+  mode === "foreground" || mode === "command-init" ? null : JSON.parse(encoded);
+if (input === null) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of process.stdin) {
+    length += chunk.length;
+    if (length > 1_048_576) throw Error("command_input_too_large");
+    chunks.push(chunk);
+  }
+  input = JSON.parse(Buffer.concat(chunks, length).toString("utf8"));
+}
 // Only the managed child receives auth env. Finite launch helpers carry exactly
 // one derived key through private pipes, never argv, env or durable records.
 let authSecret;
+if (mode === "foreground" || mode === "command-init")
+  authSecret = input.env?.BETTER_AUTH_SECRET;
 async function readAuthSecret() {
   if (!input.authSecretFromStdin) return;
   if (
@@ -169,6 +187,7 @@ function emit(value) {
   process.stdout.write(JSON.stringify(value));
 }
 async function supervise(config, dir) {
+  prepareGuest(config.preparationDeadlineMs ?? config.deadlineMs);
   let retained = 0,
     truncated = false,
     timedOut = false,
@@ -190,12 +209,7 @@ async function supervise(config, dir) {
     fs.renameSync(`${dir}/launch.tmp`, `${dir}/launch.json`);
   };
   if (dir) saveLaunch();
-  const child = spawn(config.argv[0], config.argv.slice(1), {
-    cwd: config.cwd,
-    env: config.env,
-    detached: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const { child, launched } = launchGuest(config);
   child.on("error", () => {
     childError = true;
   });
@@ -294,6 +308,8 @@ async function supervise(config, dir) {
     child.once("spawn", resolve);
     child.once("error", resolve);
   });
+  const launchResult = await launched;
+  if (launchResult.kind === "not_started") childError = true;
   if (childError) {
     if (dir) {
       launch.phase = "failed";
@@ -430,9 +446,17 @@ try {
     const generation = readRecord(path);
     if (!/^[0-9a-f-]{36}$/.test(generation)) throw Error("invalid_generation");
     emit({ generation });
-  } else if (mode === "foreground") await supervise(input, null);
+  } else if (mode === "foreground") emit(await foreground(input));
+  else if (mode === "command-init") await commandInit(input);
   else if (mode === "role-run")
-    await supervise({ ...input, deadlineMs: input.roleDeadlineMs }, rolePath());
+    await supervise(
+      {
+        ...input,
+        preparationDeadlineMs: input.deadlineMs,
+        deadlineMs: input.roleDeadlineMs,
+      },
+      rolePath(),
+    );
   else {
     const dir = rolePath();
     if (mode === "locked-start") {
@@ -464,14 +488,12 @@ try {
       }
       if (Date.now() >= input.deadlineMs)
         throw Error("role_deadline_exhausted");
-      const supervisorEnv = { ...input.env };
-      delete supervisorEnv.BETTER_AUTH_SECRET;
       const child = spawn(
         process.execPath,
         [fileURLToPath(import.meta.url), "role-run", encoded],
         {
           cwd: "/workspace",
-          env: supervisorEnv,
+          env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
           detached: true,
           stdio: [authSecret ? "pipe" : "ignore", "ignore", "ignore", "ipc"],
         },

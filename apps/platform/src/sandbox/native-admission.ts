@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 export type NativeAdmission = {
   token: string;
+  effectId?: string;
   pending: Set<Promise<unknown>>;
 };
 export const nativeAdmissions = new AsyncLocalStorage<NativeAdmission>();

@@ -745,7 +745,10 @@ and [storage configuration](https://github.com/modelcontextprotocol/inspector/bl
 
 Development uses the native Sandbox runtime; Task 193 retains final recovery acceptance. Build the local native fixture explicitly from the repository root:
 
+On Linux, use local **rootless Docker** with `/dev/fuse` available. The pinned Miniflare grants `SYS_ADMIN`, FUSE and `apparmor:unconfined` on macOS/WSL and supported rootless Linux engines; it deliberately omits them for rootful Linux Docker. Native command namespace mounts and DirectoryBackup therefore cannot be validated on a rootful Linux engine. Check `docker info` for the `rootless` security option and follow [Docker's rootless setup](https://docs.docker.com/engine/security/rootless/) for prerequisites, including `uidmap` and subordinate UID/GID ranges. Switching engines requires building or loading the fixture images into the selected engine. The shared fixture forwards the Docker CLI's selected local Unix endpoint to Miniflare; the pinned Vitest plugin patch preserves that supported `containerEngine` option through parsing and construction. An existing rootful PostgreSQL service can remain running; do not stop or delete it to configure the test engine.
+
 ```bash
+docker build --platform linux/amd64 -f apps/platform/tests/runtime/egress-proxy.Dockerfile -t vibeeasy-native-egress:local apps/platform/tests/runtime
 docker build --platform linux/amd64 -f apps/platform/Dockerfile -t vibeeasy-project-sandbox-native:local .
 corepack pnpm test:native:foundation --summarize
 corepack pnpm test:native:db --summarize
@@ -756,9 +759,11 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:egress
 
 The image creates `/workspace`, but never `/workspace/project`. Project source is created or restored at runtime; DirectoryBackup cannot atomically replace an image-layer directory under local Docker (EXDEV). Rebuild the image after Dockerfile changes before running native acceptance.
 
-The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter and exact retained App dependencies using frozen lockfiles from the image cache. Build/prefetch the image and cache Miniflare’s pinned egress-proxy and PostgreSQL fixture images before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
+The deterministic suite starts native containers with `enableInternet:false`, verifies rejected public HTTPS, and installs the canonical starter and exact retained App dependencies using frozen lockfiles from the image cache. Build/prefetch both images and cache the PostgreSQL fixture image before disconnecting; missing local prerequisites fail rather than become a skipped pass. The egress command composes only the native container fixture and registry probe, with no PostgreSQL or starter setup. Foundation, DB/fencing and egress are uncached Turbo tasks and remain outside `check`. Foundation owns native Docker only; DB/fencing additionally starts real PostgreSQL for the two service/fencing files. The full native aggregate admits one lane at a time. Package `test:runtime:sandbox` runs both lanes sequentially with the same selectors. Fixed phase receipts attribute lifecycle and source-I/O stalls without recording customer output; product deadlines and retry zero remain unchanged.
 
-The suite fails preflight if Docker or the prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
+The local sidecar rebuilds Miniflare's exact `proxy-everything` source pin with a narrow patch: its socket match selects only transparent sockets, as in the [kernel TPROXY example](https://docs.kernel.org/networking/tproxy.html). The upstream broad match can hang ordinary host-to-sidecar `/ca` and `/egress` connections on Linux even when the same suite works with Docker Desktop on macOS. The patch changes both rule installation and cleanup, preserving DNS/TLS interception and internet policy. Its source archive, builder and final base are pinned by digest. This is local fixture tooling, absent from production images. The existing Miniflare `MINIFLARE_CONTAINER_EGRESS_IMAGE` override is honored; otherwise the fixture selects `vibeeasy-native-egress:local`. Remove the patch only after the pinned upstream implementation passes the same native startup and egress assertions.
+
+The suite fails preflight if Docker or either prebuilt image is absent. It creates a unique image tag per run, tests the permanent `ProjectSandbox` class locally, and removes owned main/proxy containers by stable creation identity before removing that tag. It does not deploy a Worker or prove cloud-account scheduling support.
 
 `playwright.runtime.test.ts` belongs to that offline foundation lane. Its
 Project-local ESM script imports the image-owned upstream library, launches the
@@ -779,8 +784,8 @@ corepack pnpm --filter @vibeeasy/platform test:runtime:sandbox:foundation tests/
 Rebuild the image first. This is local native evidence, with internet disabled;
 Task 434 separately owns hosted image and native application-auth
 acceptance. The standard-2 allocation, command clocks, source fences, Tini and
-Docker security settings remain unchanged. The pinned local workerd runner
-requests SYS_ADMIN, FUSE and apparmor:unconfined for its native container support;
+Docker security settings remain unchanged. On the supported engines above, the
+pinned local workerd runner requests SYS_ADMIN, FUSE and apparmor:unconfined;
 these are existing harness settings, not Chromium launch workarounds. This local
 proof cannot certify hosted microVM privileges/isolation.
 

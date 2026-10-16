@@ -7,6 +7,7 @@ import {
   nativeLeaseToken,
   rawNativeSandbox,
 } from "./lease-fixture.js";
+import { fixtureCommand } from "./privileged-fixture.js";
 
 it.each(["nonzero", "timeout", "cancel", "late_launch"])(
   "preserves source and settles escaped writers after %s, without replay across caller loss",
@@ -24,27 +25,17 @@ it.each(["nonzero", "timeout", "cancel", "late_launch"])(
       fixture,
     };
     const invoke = async (action: string, selected = config) => {
-      const result = await stub.runCommand({
-        argv: [
-          "node",
-          "--input-type=module",
-          "-e",
-          script,
-          "--",
-          `proof:${action}`,
-          JSON.stringify(selected),
-        ],
-        cwd: "/workspace/project",
-        env: executionEnvironment(),
-        deadlineMs: Date.now() + 10000,
-        maxOutputBytes: 4096,
-      });
-      expect(result).toMatchObject({
-        kind: "result",
-        exit_code: 0,
-        execution_outcome: "completed",
-      });
-      if (result.kind !== "result") throw Error("Proof helper did not start");
+      // This standalone 526 controller needs root mounts. Only the fixture
+      // controller may run it; the production customer executor drops privilege.
+      const result = await fixtureCommand(stub, [
+        "node",
+        "--input-type=module",
+        "-e",
+        script,
+        "--",
+        `proof:${action}`,
+        JSON.stringify(selected),
+      ]);
       expect(result.exit_code, result.stderr).toBe(0);
       return JSON.parse(result.stdout);
     };
