@@ -74,6 +74,22 @@ try {
   await commandReader.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(commandReader).not.toBeVisible();
   await expect(commandLog).toBeFocused();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await commandLog.click();
+    await expect(commandReader).toBeVisible();
+    const bounds = await commandReader.boundingBox();
+    await page.mouse.click(bounds.x + 2, bounds.y + 2);  // Inside dialog padding.
+    await expect(commandReader).toBeVisible();
+    await page.mouse.move(bounds.x + 20, bounds.y + 120);
+    await page.mouse.down();
+    await page.mouse.move(2, 2);  // A drag that starts inside must not dismiss it.
+    await page.mouse.up();
+    await expect(commandReader).toBeVisible();
+    await page.mouse.click(2, 2);
+    await expect(commandReader).not.toBeVisible();
+    await expect(commandLog).toBeFocused();
+  }
   const message = page.locator('textarea[name="message"]');
   const send = page.getByRole('button', { name: 'Send to active agent' });
   await expect(send).toBeEnabled();

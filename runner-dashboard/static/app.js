@@ -110,6 +110,17 @@ document.addEventListener('DOMContentLoaded', () => {
   syncRunMode();
   const reader = document.querySelector('#log-reader');
   if (reader) {
+    let pressedBackdrop = false;
+    const onBackdrop = event => {
+      const bounds = reader.getBoundingClientRect();
+      return event.target === reader && (event.clientX < bounds.left || event.clientX > bounds.right
+        || event.clientY < bounds.top || event.clientY > bounds.bottom);
+    };
+    reader.addEventListener('pointerdown', event => { pressedBackdrop = onBackdrop(event); });
+    reader.addEventListener('click', event => {
+      if (pressedBackdrop && onBackdrop(event)) reader.close();
+      pressedBackdrop = false;
+    });
     reader.querySelector('[data-close-log]').addEventListener('click', () => reader.close());
     reader.addEventListener('close', () => {
       const source = [...document.querySelectorAll('[data-log-entry]')].find(entry => entry.dataset.logEntry === reader.dataset.source);

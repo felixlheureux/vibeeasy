@@ -138,8 +138,9 @@ stays attached to the same event as the window advances. Malformed event/result
 fields cannot establish success or break the activity view. Click a log message or
 its **Open** button to read a snapshot in a dialog with its own scroll area. New
 activity continues behind it without replacing its text or moving its scroll position,
-even when the original entry leaves the recent window. Close or Escape returns to
-the feed. The snapshot has the same 12,000-character bound and truncation notice;
+even when the original entry leaves the recent window. Click the backdrop, press
+Escape or use Close to return to the feed. Clicking inside or dragging text out of
+the window keeps it open. The snapshot has the same 12,000-character bound and truncation notice;
 the raw log download preserves the full emitted record. Log text is displayed as
 text, never interpreted as HTML. History lists up to
 100 recent runs, including startup failures and imported CLI history.
