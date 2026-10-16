@@ -23,6 +23,33 @@ type Fault =
   | "cancel"
   | "supersede-migration"
   | "cancel-migration";
+
+let productionWorkerSource: Promise<string> | undefined;
+
+function getProductionWorkerSource(): Promise<string> {
+  if (productionWorkerSource) return productionWorkerSource;
+  productionWorkerSource = build({
+    entryPoints: [
+      new URL("./support/production-workflow-worker.ts", import.meta.url)
+        .pathname,
+    ],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "node",
+    conditions: ["workerd", "worker", "browser"],
+    external: ["node:*", "cloudflare:*"],
+    banner: {
+      js: 'import { createRequire } from "node:module"; const require = createRequire("/index.js");',
+    },
+  }).then((bundle) => {
+    const output = bundle.outputFiles[0];
+    if (!output) throw new Error("Missing Workflow bundle");
+    return output.text;
+  });
+  return productionWorkerSource;
+}
+
 async function setup(
   fault?: Fault,
   publication?: "success" | "lost",
@@ -43,23 +70,7 @@ async function setup(
     await f.db
       .delete(schema.productionDatabases)
       .where(eq(schema.productionDatabases.projectId, f.projectId));
-    const bundle = await build({
-      entryPoints: [
-        new URL("./support/production-workflow-worker.ts", import.meta.url)
-          .pathname,
-      ],
-      bundle: true,
-      write: false,
-      format: "esm",
-      platform: "node",
-      conditions: ["workerd", "worker", "browser"],
-      external: ["node:*", "cloudflare:*"],
-      banner: {
-        js: 'import { createRequire } from "node:module"; const require = createRequire("/index.js");',
-      },
-    });
-    const output = bundle.outputFiles[0];
-    if (!output) throw new Error("Missing Workflow bundle");
+    const workerSource = await getProductionWorkerSource();
     const calls: string[] = [];
     let database:
       | {
@@ -96,7 +107,7 @@ async function setup(
             },
             manifest: {
               mainModule: "index.js",
-              modules: { "index.js": { type: "esm", contents: output.text } },
+              modules: { "index.js": { type: "esm", contents: workerSource } },
             },
             env: {
               VIBEEASY_ENVIRONMENT: { type: "text", value: "test" },
@@ -369,15 +380,27 @@ async function setup(
       },
     };
   } catch (error) {
+    const cleanupErrors: unknown[] = [];
     try {
       await instance?.delete();
-    } finally {
-      try {
-        await worker?.dispose();
-      } finally {
-        await f.cleanup();
-      }
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
     }
+    try {
+      await worker?.dispose();
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
+    }
+    try {
+      await f.cleanup();
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
+    }
+    if (cleanupErrors.length)
+      throw new AggregateError(
+        [error, ...cleanupErrors],
+        "Production Workflow setup and cleanup failed",
+      );
     throw error;
   }
 }

@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -85,12 +85,12 @@ No test title, assertion, production path, fixture fault, timeout or retry chang
 
 ## Behavior and acceptance
 
-- [ ] AC1: unchanged bundle specification and one build per entry/file run proven;
-- [ ] AC2: every original scenario/parameter/assertion still executes;
-- [ ] AC3: each test retains fresh PostgreSQL/Miniflare/Workflow mutable state;
-- [ ] AC4: build and test failures preserve cleanup and never reuse stale/empty output;
-- [ ] AC5: independent selected/full-file runs pass and measured setup cost is recorded;
-- [ ] AC6: focused/type/architecture/fresh full gate pass without policy changes.
+- [x] AC1: unchanged bundle specification and one build per entry/file run proven;
+- [x] AC2: every original scenario/parameter/assertion still executes;
+- [x] AC3: each test retains fresh PostgreSQL/Miniflare/Workflow mutable state;
+- [x] AC4: build and test failures preserve cleanup and never reuse stale/empty output;
+- [x] AC5: independent selected/full-file runs pass and measured setup cost is recorded;
+- [x] AC6: focused/type/architecture/fresh full gate pass without policy changes.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -154,3 +154,19 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Include baseline/new esbuild counts and same-scope timings under Tests; never convert nine-to-one compilation into an unmeasured wall-clock percentage.
+
+### Completion evidence — 2026-10-16
+
+**Starting state and owner (AC1–AC3).** Clean `main` at `0da197a7` = `origin/main`, no staged, unstaged or untracked edits and no owned test process. Task 324 was complete, with 16 deployment and 13 production cases and an observed 16 + 13 esbuild calls. The only executable changes are the two named integration files. Each has a file-local lazy `Promise<string>` assigned before await. Entry path, bundling, `write:false`, ESM, Node platform, conditions, externals and `createRequire` banner are identical to the previous invocation. The first build's output text is reused within that file module; no result object, fault, ID, binding, URL or runtime handle is cached. The unchanged `setup` creates fresh SQL rows, per-case effect/call/barrier state, Miniflare, Workflow and cleanup on each call. No scenario, title, parameter, assertion, fixture support or production path changed. The old-to-new map is identity: every title and assertion remains in the same file and location, including deployment safe/unknown retry (direct and public), supersession, contention, cancellation and four admission/phase fault variants, and production pre/post-admission, SQL replay, supersede/cancel, migration and publication success/lost with/without D1. The two file selectors executed the unchanged **16 + 13 = 29** cases. This is the Task 324 [F02/F03 ledger](324-test-performance-baseline-and-proof-inventory.md#accepted-local-baseline--2026-10-16), with no execution removed.
+
+**Dependency and failure semantics (AC1, AC4).** Pinned esbuild is `0.28.2`; its [official API](https://esbuild.github.io/api/#write) returns `outputFiles` and `.text` for `write:false`. The pinned implementation rejects a failed build (`esbuild/lib/main.js` build response and `build` Promise), observed directly by temporarily substituting a missing entry in the deployment getter. The selected test failed with esbuild's `Could not resolve` error, **0 green cases**. The setup catch still attempts `instance.delete`, `worker.dispose` and SQL cleanup in order. It now aggregates any cleanup rejection with the original setup error instead of replacing it. A paired temporary probe injected both a missing build entry and a cleanup throw after fixture SQL cleanup; Vitest reported both errors for its one failed selected case. The same handling is present in production setup. A missing output still throws the preexisting file-specific error; a rejected promise cannot yield empty or previous bytes, and no automatic retry was added. The injected paths/throw and count probes were removed before final testing. The three preexisting native/proxy containers remained; no PostgreSQL test container or owned process survived the failing or passing invocations. Pinned Vitest `4.1.11` uses `forks` and `isolate:true` in `vitest.shared.ts`; its [file-isolation contract](https://vitest.dev/guide/improving-performance.html#test-isolation) reevaluates the file module in a fresh environment. Separate cold invocations after the temporary entry edit rebuilt successfully; no disk cache or incremental esbuild context exists. The promise assignment is synchronous before any await, so overlapping callers of one module receive the same pending build while still creating separate setup state.
+
+**Local measurements and verification (AC1, AC2, AC5, AC6).** Task 324's same selector measured 27.74 seconds wall, 29/29, with temporary markers proving **16 deployment + 13 production builds**. This task's separate diagnostic run printed exactly **one deployment + one production build** and passed 29/29 in 24.61 seconds wall (Vitest 23.89s; tests phase 35.22s). After removing probes, separate cold-process selected runs passed deployment 1/1 in 8.46 seconds and production 1/1 in 7.77 seconds. The probe-free full selector passed **29/29** in **24.12 seconds wall** (Vitest 23.38s; tests phase 35.21s). These are single baseline and candidate samples on the same VM, not a stable wall-time speedup estimate; Vitest's summed test phases overlap across files. All focused selections had nonzero executed cases. `corepack pnpm --filter @vibeeasy/platform typecheck`, `corepack pnpm check:architecture`, `corepack pnpm docs:check` and `git diff --check` passed. The first fresh `corepack pnpm check --summarize` reached 31/32 Turbo tasks, with Platform integration 45/45 files and 524/524 cases; `check:repo` then failed Biome's assignment-in-expression and formatting rules in the new getters. The getters were changed to explicit assignment before await. Focused `corepack pnpm exec biome check` on both files and `corepack pnpm check:static` then passed.
+
+**Docs, cleanup and limits.** Docs impact is this completion record only: test-local preparation changed, with no runtime, public, setup, configuration, CI or test-policy contract change. No obsolete owner or assertion was removed. Temporary failure entry and count markers are absent from the diff. No cloud/provider/host acceptance was run or required by this task. Existing numerical coverage instrumentation remains unavailable as documented by Task 324; real PostgreSQL/Miniflare cases and the failure probe are the relevant proof. Open questions: none.
+
+**Second gate interruption.** The corrected candidate's next `check --summarize` stopped in Platform integration global setup, before case discovery: RootlessKit could not bind Testcontainers' chosen local PostgreSQL port `33418` because it was already in use. This was a Docker networking startup error, not a failing test assertion. The failed run's `kind_dewdney` PostgreSQL container and Ryuk helper were visible briefly as its own resources and then disappeared via Testcontainers cleanup; an elevated listener inspection found no remaining listener on that port. No unrelated preexisting native containers were touched. A new-process selected deployment Workflow case then started a fresh PostgreSQL fixture and passed 1/1. No timeout, retry, port policy, Docker setting or test source was changed to hide the collision.
+
+**Cleanup proof completion.** A subsequent fresh root gate passed 32/32 tasks with zero cached, including both changed files and `check:static`, but it preceded the setup-catch correction above and is therefore retained only as intermediate evidence. After the paired build/cleanup failure probe was removed, cold-process selected deployment and production cases passed independently, 1/1 each (Vitest 7.88s and 7.59s). Focused Biome, `git diff --check`, Platform typecheck and `check:static` passed on the final executable candidate.
+
+**Final local acceptance.** Fresh `corepack pnpm check --summarize` on the final executable candidate passed **32/32 Turbo tasks, zero cached**, wall **493.64 seconds**, summary `.turbo/runs/3KnMuwotZDQr2pmjYxpGL13OtNA.json`. Platform integration passed **45/45 files and 524/524 cases**, including deployment Workflow **16/16** and production Workflow **13/13**; `check:repo` passed docs, lint, architecture, configuration and Sandbox checks. No hosted, cloud, provider, CI or deployment proof is claimed. After the run, no owned process, PostgreSQL fixture or Ryuk container remained; the three preexisting native/proxy containers were preserved. Only completion evidence changed after this passing code gate; `docs:check` and `git diff --check` passed after the evidence-only edit.

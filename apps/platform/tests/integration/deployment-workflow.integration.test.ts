@@ -16,6 +16,32 @@ import {
 } from "../../src/workflows/control.js";
 import { fixture } from "./support/production-migration-fixture.js";
 
+let deploymentWorkerSource: Promise<string> | undefined;
+
+function getDeploymentWorkerSource(): Promise<string> {
+  if (deploymentWorkerSource) return deploymentWorkerSource;
+  deploymentWorkerSource = build({
+    entryPoints: [
+      new URL("./support/deployment-workflow-worker.ts", import.meta.url)
+        .pathname,
+    ],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "node",
+    conditions: ["workerd", "worker", "browser"],
+    external: ["node:*", "cloudflare:*"],
+    banner: {
+      js: 'import { createRequire } from "node:module"; const require = createRequire("/index.js");',
+    },
+  }).then((bundle) => {
+    const output = bundle.outputFiles[0];
+    if (!output) throw new Error("Missing deployment proof bundle");
+    return output.text;
+  });
+  return deploymentWorkerSource;
+}
+
 async function setup(
   options: {
     failure?: "safe" | "unknown";
@@ -91,23 +117,7 @@ async function setup(
     const calls: string[] = [];
     const effects = new Set<string>();
     let fail = options.failure;
-    const bundle = await build({
-      entryPoints: [
-        new URL("./support/deployment-workflow-worker.ts", import.meta.url)
-          .pathname,
-      ],
-      bundle: true,
-      write: false,
-      format: "esm",
-      platform: "node",
-      conditions: ["workerd", "worker", "browser"],
-      external: ["node:*", "cloudflare:*"],
-      banner: {
-        js: 'import { createRequire } from "node:module"; const require = createRequire("/index.js");',
-      },
-    });
-    const output = bundle.outputFiles[0];
-    if (!output) throw new Error("Missing deployment proof bundle");
+    const workerSource = await getDeploymentWorkerSource();
     worker = new Miniflare({
       workers: [
         {
@@ -127,7 +137,7 @@ async function setup(
             },
             manifest: {
               mainModule: "index.js",
-              modules: { "index.js": { type: "esm", contents: output.text } },
+              modules: { "index.js": { type: "esm", contents: workerSource } },
             },
             env: {
               VIBEEASY_ENVIRONMENT: { type: "text", value: "local" },
@@ -270,15 +280,27 @@ async function setup(
     };
   } catch (error) {
     release.resolve();
+    const cleanupErrors: unknown[] = [];
     try {
       await instance?.delete();
-    } finally {
-      try {
-        await worker?.dispose();
-      } finally {
-        await cleanupDomain();
-      }
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
     }
+    try {
+      await worker?.dispose();
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
+    }
+    try {
+      await cleanupDomain();
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
+    }
+    if (cleanupErrors.length)
+      throw new AggregateError(
+        [error, ...cleanupErrors],
+        "Deployment Workflow setup and cleanup failed",
+      );
     throw error;
   }
 }
