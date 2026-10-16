@@ -20,6 +20,10 @@ function syncContinue() {
   const current = document.querySelector('[data-run-live]');
   const liveForm = document.querySelector('#live-message');
   if (current && liveForm) liveForm.hidden = current.dataset.runLive !== 'true' && !liveForm.querySelector('textarea').value.trim() && !liveForm.querySelector('[role="alert"]');
+  if (liveForm) {
+    liveForm.parentElement.hidden = liveForm.hidden;
+    liveForm.closest('.run-grid').classList.toggle('single', liveForm.hidden);
+  }
   const active = document.querySelector('[data-active-turn]');
   if (active) {
     document.querySelectorAll('[data-steer]').forEach(button => {
@@ -82,7 +86,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const timeline = document.querySelector('[data-stream]');
   if (!timeline) return;
   const status = document.querySelector('.stream-state');
-  const url = timeline.dataset.stream + '?cursor=' + encodeURIComponent(timeline.dataset.cursor || '');
+  const url = new URL(timeline.dataset.stream, window.location.href);
+  url.searchParams.set('cursor', timeline.dataset.cursor || '');
   const source = new EventSource(url);
   source.onopen = () => { status.textContent = '● Connected'; };
   source.onerror = () => { status.textContent = 'Reconnecting…'; };

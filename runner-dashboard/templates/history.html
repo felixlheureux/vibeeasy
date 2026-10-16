@@ -1,37 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
   <div class="page-heading">
-    <div class="eyebrow">EXECUTION RECORD</div>
     <h1>Run history</h1>
-    <p>The most recent 100 task attempts, including existing CLI logs. A verified completion is separate from the agent’s reported outcome.</p>
+    <p>Open a run to see its activity and results.</p>
+    <div class="inline-actions">
+      <a class="button primary" href="/">{{ icon("play") }} Start a run</a>
+      {% if current.id %}<a class="button secondary" href="/runs/{{ current.id }}">{{ 'Current run' if current.live else 'Latest run' }}</a>{% endif %}
+    </div>
   </div>
-  <h2 class="history-heading">Runs</h2>
-  <section class="card">
-    {% for batch in batches %}
-      <a class="attempt-row" href="/runs/{{ batch.id }}">
-        <span class="attempt-icon">{{ icon("play") }}</span>
-        <div>
-          <strong>{{ 'Instruction run' if batch.kind == 'instruction' else batch.task or 'Queue run' }} · {{ batch.limit }} invocation{{ 's' if batch.limit != 1 }}</strong>
-          <small>{{ batch.created_at|date }} · {{ batch.id[:8] }}</small>
-        </div>
-      {{ badge(batch.status) }}</a>
-    {% else %}
-      <p class="empty-copy">Web runs will appear here, including startup failures.</p>
-    {% endfor %}
-  </section>
-  <h2 class="history-heading">Task attempts</h2>
-  <section class="card">
-    {% for attempt in attempts %}
-      <a class="attempt-row" href="/attempts/{{ attempt.id }}">
-        <span class="attempt-icon">{{ icon("git-commit-horizontal") }}</span>
-        <div>
-          <strong>{{ attempt.task }}</strong>
-          <small>{{ attempt.started_at|date }} · {{ attempt.model }} · {{ attempt.reasoning }}</small>
-        </div>
-      {{ badge(attempt.status) }}</a>
-    {% else %}
-      <p class="empty-copy">No attempts yet. Your first run will appear here.</p>
-    {% endfor %}
-  </section>
+  <section class="card">{% include "run_rows.html" %}</section>
 {% endblock %}
-

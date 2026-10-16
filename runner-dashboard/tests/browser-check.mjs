@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
 const [origin, runId] = process.argv.slice(2);
@@ -13,16 +14,11 @@ try {
   page.on('request', request => { if (request.method() === 'POST') controlPosts++; });
   await page.goto(`${origin}/runs/${runId}`);
   const instructions = page.locator('textarea[name="notes"]');
-  const continueButton = page.getByRole("button", {
-    name: "Continue", exact: true,
-  });
-  await expect(continueButton).toBeDisabled();
+  await expect(page.locator('#operator-note')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Full attempt', exact: true })).toHaveCount(0);
   for (const width of [390, 820, 1100, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Run page fits at ${width}px`);
-    const button = await continueButton.boundingBox();
-    const card = await page.locator("#operator-note").boundingBox();
-    assert.ok(button.x + button.width <= card.x + card.width, `Continue button fits at ${width}px`);
   }
   const message = page.locator('textarea[name="message"]');
   const send = page.getByRole('button', { name: 'Send to active agent' });
@@ -42,30 +38,19 @@ try {
   await message.fill('Preserve my typed message while polling.');
   await expect(page.locator('#run-summary')).toContainText('Accepted', { timeout: 10000 });
   await expect(message).toHaveValue('Preserve my typed message while polling.');
-  const session = page.getByRole('combobox', { name: 'Session to continue' });
-  assert.ok(await session.inputValue(), 'Continue defaults to the recorded session');
-  await expect(page.getByRole('button', { name: 'Save instructions', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Resume this conversation', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Start next queued task', exact: true })).not.toBeVisible();
-  // Prove the live stream unlocks Continue even with periodic summary polling disabled.
+  // The stream updates stopped controls with periodic summary polling disabled.
   await page.evaluate(() => {
     const summary = document.querySelector('#run-summary');
     summary.setAttribute('hx-trigger', 'run-state-changed');
     htmx.process(summary);
   });
-  const prompt = "Resolve this blocker, preserving the unfinished diff.";
-  await instructions.fill(prompt);
   const stopped = await context.request.post(`${origin}/fixture/finish`, {
-    headers: { Origin: origin },
-    form: { csrf: "test-csrf-token" },
+    headers: { Origin: origin }, form: { csrf: 'test-csrf-token' },
   });
   assert.equal(stopped.status(), 200);
-  // The polling summary must unlock recovery without replacing a typed prompt.
-  await expect(continueButton).toBeEnabled({ timeout: 4000 });
-  await expect(instructions).toHaveValue(prompt);
+  await expect(page.getByRole('button', { name: 'Stop now', exact: true })).toHaveCount(0, { timeout: 4000 });
   await expect(send).toBeDisabled();
   await expect(message).toHaveValue('Preserve my typed message while polling.');
-  await expect(continueButton).toHaveCount(1);
   await expect(page.locator('#run-summary')).not.toContainText('Stopping');
   const runDetails = page.locator('details[data-key^="run-details:"]');
   const diagnostics = page.locator('details[data-key^="runner-diagnostics:"]');
@@ -86,18 +71,37 @@ try {
   await expect(runDetails).not.toHaveAttribute('open', '');
   await expect(diagnostics).toHaveAttribute('open', '');
 
-  await page.screenshot({ path: "/tmp/runner-recovery-form.png", fullPage: true });
-  await continueButton.click();
-  // Ordinary Continue must launch recovery directly, even for a held task.
-  await page.waitForURL((url) => url.pathname.startsWith("/runs/") && !url.pathname.endsWith(runId));
-  await expect(instructions).toHaveValue('');
-  await expect(continueButton).toBeDisabled();
+  await page.locator('.page-heading').getByRole('link', { name: 'Run history', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Run history', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Task attempts', exact: true })).toHaveCount(0);
+  await page.locator(`.attempt-row[href="/runs/${runId}"]`).click();
+  await expect(page.getByRole('heading', { name: 'Run activity', exact: true })).toBeVisible();
+  await expect(page.locator('#timeline')).toContainText('Instructions');
+  await expect(page.locator('.run-grid')).toHaveClass(/single/);
+  const gridWidth = (await page.locator('.run-grid').boundingBox()).width;
+  const activityWidth = (await page.locator('#timeline').boundingBox()).width;
+  assert.ok(Math.abs(gridWidth - activityWidth) < 2, 'Stopped run activity uses the available width');
+  await page.getByText('Files and diagnostics', { exact: true }).click();
+  const pendingDownload = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'prompt.txt', exact: true }).click();
+  const download = await pendingDownload;
+  assert.equal(await readFile(await download.path(), 'utf8'), 'Disposable browser prompt');
+  await expect(page.getByRole('link', { name: 'Start a run', exact: true })).toHaveCount(0);
+  await page.locator('nav').getByRole('link', { name: 'Overview' }).click();
+  const firstMode = page.getByRole('combobox', { name: 'Run mode' });
+  const firstSession = page.getByRole('combobox', { name: 'Session to continue' });
+  await expect(firstMode).toHaveValue('queue');
+  await expect(firstMode.locator('option:checked')).toHaveText('Next task');
+  await expect(firstSession).toHaveValue('');
+  await firstMode.selectOption('continue');
+  const saved = await firstSession.locator('option').nth(1).getAttribute('value');
+  await firstSession.selectOption(saved);
+  await instructions.fill('Resolve this blocker, preserving the unfinished diff.');
+  await page.locator('[data-start]').click();
+  await page.waitForURL((url) => url.pathname.startsWith('/runs/') && !url.pathname.endsWith(runId));
   await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
-  await expect(page.locator('#run-summary details')).toContainText('Earlier conversation');
-  await expect(page.locator('#run-summary details')).not.toHaveAttribute('open', '');
   let previousPosts = controlPosts;
   await page.reload();
-  await expect(instructions).toHaveValue('');
   assert.equal(controlPosts, previousPosts, 'Refreshing a started run only sends GET');
   const instructionId = new URL(page.url()).pathname.split('/').at(-1);
   await page.goto(`${origin}/`);
@@ -105,7 +109,7 @@ try {
   await expect(instructions).toHaveValue('');
   await expect(page.getByRole('combobox', { name: 'Session to continue' })).toHaveValue('');
   await page.goto(`${origin}/runs/${runId}`);
-  for (const button of await page.locator('[data-continue]').all()) await expect(button).toBeDisabled();
+  await expect(page.locator('#operator-note')).toHaveCount(0);
   const replanned = await context.request.post(`${origin}/fixture/replan`, {
     headers: { Origin: origin }, form: { csrf: "test-csrf-token" },
   });
@@ -115,6 +119,7 @@ try {
   const assignment = page.getByRole('textbox', { name: /^Assignment\b/ });
   const limit = page.getByRole('spinbutton', { name: 'Task limit' });
   await expect(page.getByRole('combobox', { name: 'Session to continue' })).toHaveValue('');
+  await expect(mode).toHaveValue('queue');
   await mode.selectOption('continue');
   await expect(assignment).toBeEnabled();
   await expect(limit).toBeEnabled();

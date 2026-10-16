@@ -40,15 +40,21 @@
     </div>
     <div>
       <span>PERMISSIONS</span>
-      <strong>Approve for me <small>· workspace write</small>
-      </strong>
+      <strong>{{ 'Not recorded' if run.legacy else 'Approve for me' }}{% if not run.legacy %} <small>· workspace write</small>{% endif %}</strong>
     </div>
   </div>
   <details data-key="run-details:{{ ident }}">
     <summary>Run details</summary>
     <p class="hint">Started {{ run.created_at|date }} · Run {{ ident[:8] }}</p>
-    {% if run.resume_attempt_id %}<p class="hint"><a href="/attempts/{{ run.resume_attempt_id }}">Earlier conversation</a></p>{% endif %}
-    {% if run.parent_run_id %}<p class="hint"><a href="/runs/{{ run.parent_run_id }}">Previous run in history</a></p>{% endif %}
+    {% if work_items|length > 1 %}
+      <p class="hint">Tasks in this run</p>
+      {% for item in work_items|reverse %}
+        <a class="attempt-row" href="/runs/{{ ident }}?task={{ item.id }}#timeline">
+          <span>{{ item.task or 'Instructions' }} · {{ item.started_at|date }}</span>{{ badge(item.status) }}
+        </a>
+      {% endfor %}
+      {% if selected_task %}<a class="text-link" href="/runs/{{ ident }}">Show latest activity</a>{% endif %}
+    {% endif %}
   </details>
   {% if run.message %}
     <p class="error-note">{{ run.message }}</p>

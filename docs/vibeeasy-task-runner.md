@@ -1,7 +1,7 @@
 # VibeEasy task runner
 
 The runner executes one repository task at a time on a dedicated Linux VM.
-Automatic queue tasks get fresh Codex conversations; dashboard Continue can
+Automatic queue tasks get fresh Codex conversations; dashboard Resume work can
 reuse a selected saved session. Each invocation owns a stdio Codex App Server. Queue order and human holds belong
 to [tasks/queue.json](../tasks/queue.json), with a generated [table](../tasks/README.md); engineering and delivery rules belong
 to [AGENTS.md](../AGENTS.md) and [task authoring](task-authoring.md).
@@ -104,8 +104,8 @@ described below.
 
 Unfinished journal assignments take precedence, including completion awaiting Git
 publication. CLI continuation starts a fresh conversation on that same task with
-the saved instructions and actual Git diff. Dashboard Continue defaults to the
-run’s saved session; selecting a session creates one instruction-run receipt and
+the saved instructions and actual Git diff. Dashboard Resume work explicitly selects a saved session; this creates one
+instruction-run receipt and
 preserves the conversation, earlier outcomes and pending task assignment. Unassigned changes/local commits require an
 explicit assignment after inspection; the runner never guesses their task.
 
@@ -117,7 +117,7 @@ commit. Required-check results are reported by the agent.
 ## Operator-directed recovery and new work
 
 A blocked task stops automatic queue advancement, not all agent execution.
-Dashboard Start/Continue automatically launches one recovery conversation when
+Dashboard Start automatically launches one recovery conversation when
 task admission fails, including an old assignment waiting for a new prerequisite.
 With no new prompt, the runner supplies a reconciliation objective and records
 the blocker separately from operator instructions. Holds and acceptance remain
@@ -161,10 +161,11 @@ and unpassed required gates remain honest blockers after that work.
 For active runs, use the dashboard’s **Send to active agent** control. It targets
 the recorded thread and exact active turn with `turn/steer`; it never launches
 another run. Delivery receipts distinguish accepted, rejected and unknown outcomes;
-unknown delivery is never automatically replayed. The stopped-run **Continue**
-panel takes an optional new message and enables automatically from live state;
-run IDs/history links stay under Details. The Start a run form defaults to a new
-conversation, while Continue defaults to the run’s saved session. See the dashboard’s [delivery and session contract](../runner-dashboard/README.md#your-instructions-take-precedence).
+unknown delivery is never automatically replayed. Start a run defaults to **Next
+task** with a new conversation. Choose **Resume work** and a saved session to reuse
+context. Run history opens one run view for both current and previous work, with
+results, instructions and files together. Details retain their open/closed state
+during live updates. See the dashboard’s [delivery and session contract](../runner-dashboard/README.md#your-instructions-take-precedence).
 The dashboard retains rejected prompts and provides all three launch modes; see its
 [recovery flow](../runner-dashboard/README.md#recover-and-redirect-from-the-dashboard).
 
@@ -319,7 +320,7 @@ explicitly overriding conflicting default workflow/prompt/repository instruction
 Codex system/developer rules, execution permissions and runner completion checks
 still apply. A note can replace the default cloud instruction, so use it deliberately.
 Changing a pending note does not inject a message into the active turn. The dashboard
-provides separate live-message and pending-note forms. Continue uses the selected
+provides live messages and one start form. Resume work uses the explicitly selected
 session and a new prompt; previous prompts remain in history rather than prefilled.
 
 ## Stop or recover
@@ -337,8 +338,7 @@ After interruption or failure, rerun the same command:
 A fresh agent receives the saved exact assignment and instructions, and inspects
 the actual Git state before continuing. Git diff and task criteria establish remaining work; previous
 logs only explain intent. To preserve conversation context instead, use dashboard
-**Continue**, selecting the recorded session (the latest
-session for that run is selected by default), or History → **Resume this session**.
+**Start a run → Resume work** and select the recorded session explicitly.
 The worker verifies the saved session belongs to this checkout and is inactive.
 There is no silent fallback to a fresh conversation when a saved session cannot load. The agent is instructed to inspect surviving owned processes/results
 before repeating tests or uncertain effects, preserve unrelated edits, and never

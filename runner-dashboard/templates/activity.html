@@ -1,11 +1,10 @@
 {% from 'base.html' import icon, badge %}
 {% if attempt %}
   <div class="card activity-task">
-    <div class="eyebrow">CURRENT TASK</div>
+    <div class="eyebrow">TASK</div>
     <h3>{{ attempt.task }}</h3>
     <div class="inline-actions">
       {{ badge(attempt.status) }}<span class="hint">{{ activity.phase }}</span>
-      <a class="text-link" href="/attempts/{{ attempt.id }}">Full attempt {{ icon("arrow-up-right") }}</a>
     </div>
     {% if attempt.result %}
       <div class="result">
@@ -26,6 +25,19 @@
     {% if attempt.message %}
       <p class="error-note">{{ attempt.message }}</p>
     {% endif %}
+    <details data-key="instructions:{{ attempt.id }}">
+      <summary>Instructions</summary>
+      <pre class="note-copy">{{ attempt.instructions or 'No additional instructions.' }}</pre>
+    </details>
+    <details data-key="files:{{ attempt.id }}">
+      <summary>Files and diagnostics</summary>
+      <div class="download-list">
+        {% for filename in ['prompt.txt','operator-instructions.txt','events.jsonl','stderr.log','result.json'] %}
+          <a href="/attempts/{{ attempt.id }}/files/{{ filename }}">{{ icon("download") }} {{ filename }}</a>
+        {% endfor %}
+      </div>
+      {% if stderr %}<pre>{{ stderr }}</pre><p class="hint">Recent 16 KiB.</p>{% endif %}
+    </details>
   </div>
   {% if activity.truncated %}
     <p class="hint">Showing a bounded recent window. Download events.jsonl for the full emitted history.</p>

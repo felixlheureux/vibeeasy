@@ -112,7 +112,9 @@ footer { color: #b2b6c2; font-size: 10px; margin-top: 38px; }
 .settings-strip strong { display: block; font-size: 12px; font-weight: 500; margin-top: 3px; }
 .settings-strip small { color: #989eae; font-size: 10px; }
 .run-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 25px; margin-top: 30px; align-items: start; }
+.run-grid.single { grid-template-columns: minmax(0, 1fr); }
 .run-grid > aside { display: grid; gap: 20px; }
+.run-grid > aside[hidden] { display: none; }
 .run-grid aside h2 { margin-bottom: 16px; }
 .run-grid aside h2 > svg { margin-right: 5px; color: #9d8fc9; }
 .run-grid aside .stack { margin-top: 18px; }

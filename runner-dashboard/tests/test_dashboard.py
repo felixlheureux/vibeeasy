@@ -187,7 +187,8 @@ def test_notes_are_pending_and_history_retains_exact_snapshot(environment):
     env.systemd.units[env.systemd.launches[0]['unit']] = 'inactive'
     response = env.client.get('/?resume=' + ident)
     assert 'Second note' not in response.text
-    assert 'Second note' in env.client.get(f'/runs/{ident}?saved=1').text
+    assert 'First note' in env.client.get('/runs/' + ident).text
+    assert 'Second note' not in env.client.get('/runs/' + ident).text
     assert env.controller.current()['status'] == 'interrupted'
     assert len(env.systemd.launches) == 1  # Read/reboot never replays a task.
 
@@ -222,7 +223,7 @@ def test_activity_is_escaped_bounded_and_result_is_not_verification(environment)
     data = env.controller.activity(folder)
     assert data['entries'][-1]['truncated']
     assert len(data['entries'][-1]['content']) == 12000
-    response = env.client.get('/attempts/' + env.controller.attempt(folder)['id'])
+    response = env.client.get('/runs/' + ident + '?task=' + env.controller.attempt(folder)['id'])
     assert response.status_code == 200
     assert '<img src=x' not in response.text
     assert 'Publication verified' not in response.text
@@ -230,7 +231,7 @@ def test_activity_is_escaped_bounded_and_result_is_not_verification(environment)
     assert "script-src 'self'" in response.headers['content-security-policy']
     assert response.headers['cache-control'] == 'no-store'
     (folder / 'result.json').write_text('{"status":')
-    response = env.client.get('/attempts/' + env.controller.attempt(folder)['id'])
+    response = env.client.get('/runs/' + ident + '?task=' + env.controller.attempt(folder)['id'])
     assert response.status_code == 200
     assert 'Structured result is incomplete' in response.text
     (folder / 'events.jsonl').write_bytes(b'z' * (128 * 1024 + 1))
@@ -243,9 +244,15 @@ def test_legacy_logs_stay_unverified(environment):
     folder.mkdir()
     write(folder / 'result.json', dict(task_file='tasks/9-first.md', status='complete'))
     env.controller.journal.import_legacy()
-    item = env.controller.attempts()[0]
+    row = env.controller.journal.attempts()[0]
+    item = env.controller.attempt(env.controller.attempt_path(row['id']))
     assert item['status'] == 'unverified'
     assert item['model'] == item['reasoning'] == item['permissions'] == 'not recorded'
+    run_id = env.controller.journal.attempt(item['id'])['run_id']
+    assert '/runs/' + run_id in env.client.get('/history').text
+    page = env.client.get('/runs/' + run_id)
+    assert page.status_code == 200 and 'unverified' in page.text
+    assert 'Not recorded' in page.text and 'Publication verified' not in page.text
 
 
 @pytest.mark.asyncio
@@ -376,7 +383,7 @@ def test_startup_failures_remain_in_run_history(environment):
     unit = env.systemd.launches[0]['unit']
     env.systemd.units[unit] = 'inactive'
     env.controller.journal.update_run(ident, status='failed', message='Preflight failed')
-    assert env.controller.attempts() == []
+    assert env.controller.journal.attempts() == []
     assert env.controller.batches()[0]['status'] == 'failed'
     response = env.client.get('/history')
     assert response.status_code == 200 and ident[:8] in response.text
@@ -432,19 +439,19 @@ def test_preview_reads_refuse_symlinks_and_nonregular_files(environment, tmp_pat
         path = folder / filename
         path.unlink(missing_ok=True)
         path.symlink_to(secret)
-        response = env.client.get('/attempts/' + attempt_id)
+        response = env.client.get('/runs/' + ident + '?task=' + attempt_id)
         assert response.status_code == 400
         assert 'MUST_NOT_RENDER' not in response.text
         path.unlink()
     os.mkfifo(folder / 'events.jsonl')
-    assert env.client.get('/attempts/' + attempt_id).status_code == 400
+    assert env.client.get('/runs/' + ident + '?task=' + attempt_id).status_code == 400
     (folder / 'operator-instructions.txt').symlink_to(secret)
     assert env.client.get(f'/attempts/{attempt_id}/files/operator-instructions.txt').status_code == 400
     alias = 'a' * 32
     (env.config.state / 'batches' / alias).symlink_to(folder, target_is_directory=True)
     assert env.client.get('/runs/' + alias).status_code == 400
     (env.config.state / 'task-alias').symlink_to(folder, target_is_directory=True)
-    assert env.client.get('/attempts/task-alias').status_code == 400
+    assert env.client.get('/attempts/task-alias/files/events.jsonl').status_code == 400
 
 
 def test_malformed_event_fields_and_result_fields_keep_the_view_available(environment):
@@ -460,7 +467,7 @@ def test_malformed_event_fields_and_result_fields_keep_the_view_available(enviro
     (folder / 'events.jsonl').write_text('\n'.join(map(json.dumps, events)) + '\n')
     for result in [{'checks': 123}, {'summary': []}, {'commit_sha': None}]:
         write(folder / 'result.json', result)
-        response = env.client.get('/attempts/' + env.controller.attempt(folder)['id'])
+        response = env.client.get('/runs/' + ident + '?task=' + env.controller.attempt(folder)['id'])
         assert response.status_code == 200
         assert 'Still readable' in response.text
         assert 'Structured result is incomplete' in response.text
@@ -635,6 +642,7 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
 
     env = environment
     ident, active_aid, active_folder = active_session(env)
+    (active_folder / 'prompt.txt').write_text('Disposable browser prompt')
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
         env.config.origin = f'http://127.0.0.1:{listener.getsockname()[1]}'
@@ -924,7 +932,7 @@ def test_home_retains_instruction_settings_but_starts_with_a_fresh_prompt(enviro
     response = env.client.get('/')
     assert response.status_code == 200
     assert 'value="selected-model"' in response.text
-    assert 'value="instruction" selected' in response.text
+    assert 'value="queue" selected' in response.text
     assert 'Inspect this checkout' not in response.text
     assert 'Inspect this checkout' not in env.client.get('/?resume=' + ident).text
     assert 'Inspect this checkout' not in env.client.get('/runs/' + ident).text
@@ -1108,9 +1116,7 @@ def test_continue_selects_and_resumes_owned_previous_conversation(environment, t
     env.controller.journal.finish_attempt(aid, 'interrupted')
     env.controller.journal.update_run(ident, status='interrupted')
     env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
-    html = env.client.get('/runs/' + ident).text
-    assert f'value="{aid}" selected' in html
-    response = post(env, f'/runs/{ident}/resume', notes='Continue with my updated direction')
+    response = post(env, '/start', mode='continue', resume_attempt_id=aid, notes='Continue with my updated direction')
     next_id = response.headers['location'].split('/')[-1]
     new = env.controller.journal.run(next_id)
     assert new['resume_attempt_id'] == aid and new['kind'] == 'instruction' and new['limit'] == 1
@@ -1246,3 +1252,67 @@ async def test_live_stream_reports_stopped_run_before_an_attempt_exists(environm
     event = await anext(response.body_iterator)
     assert '"run_live": false' in event
     await response.body_iterator.aclose()
+
+
+def test_history_and_home_link_only_to_the_single_run_view(environment):
+    env = environment
+    old = launch(env)
+    folder = attempt(env, old, status='blocked')
+    aid = env.controller.attempt(folder)['id']
+    env.controller.journal.update_run(old, status='blocked')
+    env.systemd.units[env.controller.journal.run(old)['unit']] = 'inactive'
+    current = launch(env)
+    history = env.client.get('/history')
+    assert history.status_code == 200
+    assert f'href="/runs/{old}"' in history.text and f'href="/runs/{current}"' in history.text
+    assert 'Task attempts' not in history.text and '/attempts/' not in history.text
+    home = env.client.get('/').text
+    assert 'Recent runs' in home and '/attempts/' not in home
+    page = env.client.get('/runs/' + old).text
+    assert 'Run history' in page and f'href="/runs/{current}"' in page
+    assert 'Continue a conversation' not in page and 'Full attempt' not in page
+    assert 'Start a run</a>' not in page
+    assert env.client.get('/attempts/' + aid).status_code == 404
+    assert env.client.get('/attempts/' + aid + '/events').status_code == 404
+    assert post(env, '/attempts/' + aid + '/resume').status_code == 404
+
+
+def test_previous_tasks_are_readable_inside_their_own_run_only(environment):
+    env = environment
+    ident = launch(env)
+    first = attempt(env, ident, status='complete')
+    first_id = env.controller.attempt(first)['id']
+    (first / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='First task output'))) + '\n')
+    second = attempt(env, ident, number=2)
+    (second / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Second task output'))) + '\n')
+    current_page = env.client.get('/runs/' + ident)
+    assert 'Second task output' in current_page.text
+    assert f'/runs/{ident}?task={first_id}' in current_page.text
+    previous_page = env.client.get(f'/runs/{ident}?task={first_id}')
+    assert previous_page.status_code == 200 and 'First task output' in previous_page.text
+    assert 'Second task output' not in previous_page.text
+    assert f'data-stream="/runs/{ident}/events?task={first_id}"' in previous_page.text
+    env.controller.journal.finish_attempt(env.controller.attempt(second)['id'], 'interrupted')
+    env.controller.journal.update_run(ident, status='interrupted')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    other = launch(env)
+    assert env.client.get(f'/runs/{other}?task={first_id}').status_code == 400
+    assert env.client.get(f'/runs/{other}/events?task={first_id}').status_code == 400
+
+
+def test_next_task_preview_and_default_follow_the_current_queue(environment):
+    env = environment
+    ident = launch(env)
+    attempt(env, ident, status='blocked')
+    env.controller.journal.update_run(ident, status='blocked')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    (env.config.repo / 'tasks/8-prerequisite.md').write_text('# Prerequisite\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+    manifest = json.loads((env.config.repo / 'tasks/queue.json').read_text())
+    manifest['sections'][0]['tasks'].insert(0, dict(file='tasks/8-prerequisite.md', summary='Prerequisite', hold=None))
+    (env.config.repo / 'tasks/queue.json').write_text(json.dumps(manifest))
+    assert env.controller.next_task()['task'] == 'tasks/8-prerequisite.md'
+    for path in ['/', '/?resume=' + ident]:
+        assert 'value="queue" selected' in env.client.get(path).text
+    response = post(env, mode='queue', notes='Implement the prerequisite and preserve unfinished work.')
+    assert response.status_code == 303
+    assert env.controller.journal.latest()['task'] == 'tasks/8-prerequisite.md'

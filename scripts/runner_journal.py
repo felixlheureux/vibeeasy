@@ -104,9 +104,9 @@ class Journal:
         with self.connect() as db:
             return self.row(db.execute('SELECT * FROM runs WHERE legacy=0 ORDER BY created_at DESC, id DESC LIMIT 1').fetchone())
 
-    def runs(self, limit=30):
+    def runs(self, limit=30, include_legacy=False):
         with self.connect() as db:
-            return [self.row(row) for row in db.execute('SELECT * FROM runs WHERE legacy=0 ORDER BY created_at DESC LIMIT ?', (limit,))]
+            return [self.row(row) for row in db.execute('SELECT * FROM runs' + ('' if include_legacy else ' WHERE legacy=0') + ' ORDER BY created_at DESC LIMIT ?', (limit,))]
 
     def create_run(self, model, reasoning, limit, task, notes, explicit_task='', unit=False, kind='task', parent_run_id='', recovery_reason='', resume_attempt_id=''):
         if kind not in {'task', 'instruction'} or (kind == 'instruction' and (limit != 1 or not (notes.strip() or recovery_reason or resume_attempt_id))):

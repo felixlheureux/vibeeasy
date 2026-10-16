@@ -57,28 +57,28 @@ prints the allowed login so you can verify it.
 
 Run outcome and checkout ownership are separate. A stopped `blocked`/`failed` attempt
 is history, not a permanent checkout lock. Keep one process writing the checkout at
-a time; after it stops, choose the next action from the run's instruction form:
+a time. Use **Start a run** to choose the next action:
 
-| Control | Outcome |
+| Run mode | Outcome |
 | --- | --- |
-| Continue | Reuses the selected saved session, defaulting to this run’s latest session. Runs once with its conversation context and your new direction. Choosing a fresh conversation uses normal task admission with automatic recovery. |
-| Start a new run | Opens the start form with a new conversation selected and an empty prompt. Choose Run mode → Run my instructions for directed work independent of queue eligibility. |
-| More options → Start next queued task | Re-evaluate the first eligible queue task, preserving previous work and history. If admission fails, launches recovery. |
-| More options → Change model or run settings | Choose the mode/session and change model, reasoning, task and limit. |
-| Send to active agent | Delivers a message to this exact active conversation/turn without starting a run. |
+| Next task (default) | Starts the next task in the current queue, with a new conversation. Admission failures launch recovery automatically. |
+| Resume work | Select a saved session to reuse its context, or start a fresh conversation on the unfinished assignment. |
+| Run my instructions | Starts one directed conversation independently of task eligibility. Requires a prompt. |
 
-Assignment applies only to continuation mode. Switching to current queue mode
-discards the previous explicit assignment and selects from the current manifest.
-Instruction mode disables task/limit fields, requires a prompt and runs once.
-New conversation forms retain execution settings but start with an empty prompt.
-The Start a run form always defaults to a new conversation, including when opened
-from a previous run’s settings. A saved session must be chosen explicitly there;
-a rejected submission retains that choice. The run page’s Continue panel still
-defaults to its latest saved session. Previous prompts remain in history; only
-rejected submissions retain their text in the form.
+The form defaults to **Next task**, a new conversation and a blank prompt, even
+when the previous run used a different mode. Model, reasoning and limit can carry
+forward. Configuring an explicit task selects Resume work so that assignment is
+used. Rejected submissions retain the operator’s explicit choices and prompt.
+
+**Run history** lists runs. Every entry opens the same run page, which contains
+activity, results, instruction snapshots and private log downloads. There is no
+separate attempt page or continuation panel. A run that contains several tasks
+has links under Run details to inspect each task on that same page. Current/latest
+run and History links make navigation explicit. Historical CLI logs use this view
+with their original unverified status and unrecorded settings intact.
 
 For example, if saved task 496 waits for planned prerequisite 530, ordinary Start
-or Continue launches one recovery conversation instead of rejecting the request.
+launches one recovery conversation instead of rejecting the request.
 It receives the dependency failure separately from operator instructions and
 reconciles the current queue and unfinished work. A blank prompt is allowed for
 this automatic recovery; its objective is supplied by the runner. The previous
@@ -91,9 +91,10 @@ its scope. Both task and instruction changes use the same Git publication checks
 inspection-only `no_work` results are informational, not verified code delivery.
 
 While a task is active, use **Message the active agent** to add direction. To restart
-with saved context, use **Stop now**, then **Continue** once it settles. The form survives polling, and a rejected launch
+with saved context, use **Stop now**, then Start a run → Resume work once it settles.
+A rejected launch
 keeps your typed prompt with an inline reason. Successful and rejected forms
-redirect to GET pages, so refresh never resubmits Start/Continue. Rejected forms
+redirect to GET pages, so refresh never resubmits a start or message. Rejected forms
 use opaque draft IDs; prompts and tokens never go in URLs. No task-file status edit, journal
 reset, lock-file deletion, stash or SSH intervention is needed for these controls.
 Unavailable Codex authentication, host permissions or user systemd remain genuine
@@ -105,16 +106,15 @@ completion evidence remain in each task Markdown file. `tasks/README.md` is gene
 with `python3 scripts/runner_queue.py --write`; `pnpm docs:check` rejects drift.
 The CLI and dashboard share one selector: the first incomplete task must have
 unambiguous metadata, completed prerequisites and no hold. A blocked predecessor
-stops automatic advancement. A manual Start or Continue permits a fresh attempt on
+stops automatic advancement. A manual start permits a fresh invocation on
 that first blocked task to resolve its blocker. Human holds,
 suspended tasks, dependencies and unfinished-assignment ownership still apply.
 Parent plans and historical links never become assignments.
 The overview shows **Next task** and **why it is waiting** before launch.
 
 Unfinished work retains its exact journal assignment and saved instructions.
-Continue defaults to the run’s recorded conversation and inspects the actual diff.
-The session selector can choose another recorded conversation or start fresh.
-Continue cannot skip it or an earlier queued task. Current queue mode explicitly
+Resume work can reuse a recorded conversation or start fresh on that assignment,
+with the actual Git diff still authoritative. Next task explicitly
 hands off the assignment while retaining its history, and still checks order,
 dependencies and holds. Unassigned Git changes/local commits require an explicit
 task or an instruction run to inspect/reconcile them before automatic admission.
@@ -129,8 +129,8 @@ file changes, plans and errors are normalized into this format; text deltas and
 internal protocol notifications are not retained. Reconnecting refreshes the
 current snapshot, including changes to runner verification. Expanded command output
 stays attached to the same event as the window advances. Malformed event/result
-fields cannot establish success or break the activity view. History lists the 100 most recent attempts, including older CLI
-logs; History also lists the 30 most recent web runs, including startup failures.
+fields cannot establish success or break the activity view. History lists up to
+100 recent runs, including startup failures and imported CLI history.
 Older records without runner verification/settings say **unverified** or
 **not recorded**; an agent's success message alone never becomes verified success.
 
@@ -153,27 +153,23 @@ payload return the same receipt. Review unknown outcomes before resubmitting.
 Messages are at most 16 KiB UTF-8, with at most 20 pending per attempt; the view shows
 the latest 40. They use the same private identity, Origin and CSRF controls as starts.
 
-To resume after stopping, choose **Session to continue**, optionally add new
-instructions, and press **Continue**. There is no separate save step.
-The default is that run’s latest recorded session. History → an attempt also offers
-**Resume this session**. A continuation creates a new one-invocation instruction-run
-receipt, preserves earlier outcomes, and does not complete or advance the task queue.
-Current direction and actual Git state take priority over historical conversation.
+To resume after stopping, open **Start a run**, choose **Resume work**, select
+**Session to continue**, and optionally add instructions. Press **Start run**.
+A continuation creates a new one-invocation instruction-run receipt, preserves
+earlier outcomes, and does not complete or advance the task queue. Current
+direction and actual Git state take priority over historical conversation.
 Only non-legacy journal-owned sessions can be selected; old `codex exec` thread
-receipts are adopted from bounded private logs. The worker reads the saved thread’s
-checkout and status before `thread/resume`, refusing a different checkout or an active
-conversation. A missing/deleted session fails visibly; it never silently starts fresh.
-The Continue panel has one primary action, with **Start a new run** separate. Queue
-selection and settings are under **More options**; run IDs and history links are
-under **Run details**. The summary has no second resume/continue control. Live
-events refresh its stopped state and enable Continue without reloading the page.
-Run details, diagnostics and timeline accordions retain their open/closed state
-during live updates.
-The live-message form hides after stopping unless it contains unsent text or an error.
-**Change model or run settings** opens the full configuration form. The form retains the last run's model, reasoning,
-assignment and limit, with a fresh prompt box. Each attempt preserves its exact
-`operator-instructions.txt` and full `prompt.txt`, even if you later change the note.
-Notes are limited to 16 KiB of UTF-8 text and stay outside Git. Avoid secrets.
+receipts are adopted from bounded private logs. The worker checks the saved
+thread’s checkout and status before `thread/resume`, refusing another checkout
+or an active conversation. A missing/deleted session fails visibly and never
+silently starts fresh.
+
+Live events update the run’s stopped state without reloading. Details, diagnostics
+and command-output accordions retain their open/closed state during updates. The
+live-message form hides after stopping unless it contains unsent text or an error.
+Each task keeps its exact instructions and full prompt in private files, available
+under **Files and diagnostics** within its activity. Instructions remain limited
+to 16 KiB of UTF-8 text outside Git. Avoid secrets.
 
 The CLI supports fresh runs and pending notes; session selection/live messages use the dashboard:
 
@@ -204,19 +200,15 @@ The CLI supports fresh runs and pending notes; session selection/live messages u
   unit. The runner requests `turn/interrupt` before bounded process-group cleanup.
   Source changes and private logs are preserved. Forced termination cannot prove
   every external fixture or command was cleaned up.
-- **Continue:** reuses the selected session with an optional new message and a
-  new receipt. It enables automatically after the process stops.
-  Select a fresh conversation explicitly to use normal task admission/recovery. The agent inspects staged/unstaged diffs, untracked files,
-  local commits, task evidence and surviving owned processes before continuing.
-  No Git reset, stash or automatic replay is used. Instruction runs provide a
-  separate explicit outcome when queue admission itself needs repair.
-  A stale run page cannot restart or change instructions on a newer run.
+- **Resume work:** use the start form and explicitly select the saved session.
+  The agent inspects actual Git changes and surviving owned processes before
+  continuing. No Git reset, stash or automatic effect replay is used.
 - **VM reboot:** the dashboard returns at boot with lingering enabled. Interrupted
-  work is not restarted automatically. Open the run and choose Continue.
+  work is not restarted automatically. Use Start a run → Resume work to continue.
 
 An OS lock is shared with the CLI. Launch controls are disabled while the checkout
 is busy, including on old run pages, and the server rejects every second launch.
-If a CLI still owns the lock, web starts are refused and its attempt remains visible
+If a CLI still owns the lock, web starts are refused and its run remains visible
 in History. Never delete lock files or run another coding agent in this checkout.
 A lost launch acknowledgement keeps the systemd unit identity, so refresh and
 inspect its state before starting again. Terminal/unknown outcomes never become
@@ -342,8 +334,9 @@ exercise accepted/rejected/unknown messages, duplicate delivery prevention, term
 races, historical exec receipt adoption and resume checkout/liveness guards.
 The Chromium regression checks stopped-run continuation with a newly typed prompt,
 live-message submission/acknowledgement and safe refresh, saved-session defaults,
-live-to-stopped event updates with periodic polling disabled, fresh defaults on
-the start form, retained explicit choices on errors, task filtering, full-width list headers
+live-to-stopped event updates with periodic polling disabled, Next task/new-session
+defaults, History → Run navigation and downloads, retained explicit choices on
+errors, task filtering, full-width list headers
 and layouts at phone, tablet and desktop widths. It uses a temporary loopback server
 and fake process adapter, never the installed service or an actual Codex run.
 
@@ -362,7 +355,7 @@ only Codex replaced by a fixture CLI. It proves malformed-queue recovery, immuta
 prompt snapshots, live-run exclusion, verified instruction delivery, preserved human
 holds/history and subsequent prerequisite assignment/delivery. Its exact units and
 private state directory are removed afterward. The same journey proves live-message
-acknowledgement, App Server turn interruption, lock release and Continue resuming
+acknowledgement, App Server turn interruption, lock release and the resume API reusing
 the same thread without changing task admission. The host tests never contact a model
 or change Serve routes; missing user systemd fails the gate.
 Neither suite proves Tailscale HTTPS/identity routing, boot/logout

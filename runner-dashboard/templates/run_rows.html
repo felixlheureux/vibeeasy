@@ -1,0 +1,13 @@
+{% from 'base.html' import icon, badge %}
+{% for batch in batches %}
+  <a class="attempt-row" href="/runs/{{ batch.id }}">
+    <span class="attempt-icon">{{ icon("play") }}</span>
+    <div>
+      <strong>{{ 'Instruction run' if batch.kind == 'instruction' else batch.task or 'Queue run' }}</strong>
+      <small>{{ batch.created_at|date }} · {{ batch.model }}</small>
+    </div>
+    {{ badge('running' if batch.live else batch.status) }}
+  </a>
+{% else %}
+  <p class="empty-copy">No runs yet.</p>
+{% endfor %}

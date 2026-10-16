@@ -2,29 +2,36 @@
 {% block content %}
   <div class="page-heading compact">
     <div class="eyebrow">LIVE WORKSPACE</div>
-    <h1>Follow the work.</h1>
+    <h1>Run activity</h1>
+    <div class="inline-actions">
+      <a class="text-link" href="/history">{{ icon("arrow-left") }} Run history</a>
+      {% if current is defined and current.id and current.id != ident %}<a class="text-link" href="/runs/{{ current.id }}">{{ 'Current run' if current.live else 'Latest run' }}</a>{% endif %}
+    </div>
     <p>Started {{ run.created_at|date }}</p>
   </div>
   <div id="run-summary"
-       hx-get="/runs/{{ ident }}/summary"
+       hx-get="/runs/{{ ident }}/summary{{ '?task=' + selected_task if selected_task else '' }}"
        hx-trigger="every 5s, run-state-changed"
        hx-swap="innerHTML">{% include "run_summary.html" %}</div>
-  <div class="run-grid">
+  {% if error and not message_error %}<p class="error-note" role="alert">{{ error }}</p>{% if notes %}<pre class="note-copy">{{ notes }}</pre>{% endif %}{% endif %}
+  {% set show_message = run.live or message or message_error %}
+  <div class="run-grid {{ 'single' if not show_message }}">
     <section>
       <div class="section-title">
         <h2>Task activity</h2>
         <span class="stream-state" role="status">Connecting…</span>
       </div>
       <div id="timeline"
-           data-stream="/runs/{{ ident }}/events"
+           data-stream="/runs/{{ ident }}/events{{ '?task=' + selected_task if selected_task else '' }}"
+           data-cursor="{{ token }}"
            aria-live="polite">
-        <div class="card empty-copy">Waiting for the runner to announce a task…</div>
+        {% include "activity.html" %}
       </div>
     </section>
-    <aside>
+    <aside {{ 'hidden' if not show_message }}>
       <section class="card" id="live-message" {{ 'hidden' if not run.live and not message and not message_error }}>
         <h2>{{ icon("message-square-plus") }} Message the active agent</h2>
-        <p class="hint">Send direction into the current conversation while it works. This does not launch another run.</p>
+        <p class="hint">Add direction while this run is working.</p>
         {% if message_error %}<p class="error-note" role="alert">{{ message_error }}</p>{% endif %}
         <form action="/runs/{{ ident }}/message" method="post" class="stack">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -36,46 +43,8 @@
             <textarea name="message" rows="4" required placeholder="Add context or change direction…">{{ message or '' }}</textarea>
           </label>
           <button class="button primary full" type="submit" data-steer {{ 'disabled' if not live_attempt }}>Send to active agent</button>
-          <p class="hint" data-steer-hint>{{ 'Messages target this active turn only.' if live_attempt else 'Available when the agent has an active turn. Resume a session below or from history after it stops.' }}</p>
+          <p class="hint" data-steer-hint>{{ 'Messages target this active turn only.' if live_attempt else 'Available when the agent has an active turn. Choose a saved session in Start a run to resume after it stops.' }}</p>
         </form>
-      </section>
-      <section class="card" id="operator-note">
-        <h2>{{ icon("play") }} Continue a conversation</h2>
-        <p class="hint">Pick up where you left off. Add instructions only if you want to change direction.</p>
-        {% if error and not message_error %}<p class="error-note" role="alert">{{ error }}</p>{% endif %}
-        <form action="/runs/{{ ident }}/resume" method="post" class="stack">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <label>Session to continue
-            <select name="resume_attempt_id">
-              <option value="">Start a new conversation</option>
-              {% for session in sessions %}
-                <option value="{{ session.id }}" {{ 'selected' if session.id == selected_session }}>{{ session.started_at|date }} · {{ session.run_id[:8] }} · {{ session.task or 'Instruction run' }} · {{ session.status }}</option>
-              {% endfor %}
-            </select>
-            <span class="hint">A saved session keeps its conversation history.</span>
-          </label>
-          <label>New instructions (optional)
-            <textarea name="notes" rows="4" placeholder="Leave blank to carry on, or add new direction…">{{ notes }}</textarea>
-          </label>
-          <button class="button primary full" type="submit"
-                  data-continue {{ 'disabled' if checkout_busy }}>{{ icon("play") }} Continue</button>
-          <a class="button secondary full" href="/">Start a new run {{ icon("arrow-right") }}</a>
-          <details>
-            <summary>More options</summary>
-            <div class="stack">
-              <p class="hint">Choose different work or change the run settings.</p>
-              <button class="button secondary full" type="submit" formaction="/runs/{{ ident }}/queue"
-                      data-continue {{ 'disabled' if checkout_busy }}>Start next queued task</button>
-              <a class="text-link" href="/?resume={{ ident }}">Change model or run settings {{ icon("arrow-right") }}</a>
-            </div>
-          </details>
-        </form>
-      </section>
-      <section class="card subtle">
-        <h3>What you’re seeing</h3>
-        <p>Agent messages and commands as Codex emits them. Command output appears when its completion event arrives.</p>
-        <p>The runner verifies Git publication after the agent reports success.</p>
-        <a class="text-link" href="/workspace">{{ icon("git-branch") }} Inspect checkout</a>
       </section>
     </aside>
   </div>

@@ -163,6 +163,15 @@ class Controller:
             raise FileNotFoundError("Run not found.")
         return folder
 
+    def run_folder(self, ident):
+        record = self.journal.run(ident)
+        if record.get('legacy'):
+            rows = self.journal.attempts(1, ident)
+            if not rows:
+                raise FileNotFoundError('Run history is unavailable.')
+            return self.attempt_path(rows[0]['id'])
+        return self.batch(ident)
+
     def run_state(self, record):
         if not record:
             return {"live": False, "external": self.runner_busy(), "status": "idle"}
@@ -185,16 +194,15 @@ class Controller:
     def current(self):
         return self.run_state(self.journal.latest())
 
-    def batches(self):
-        return [self.run_state(record) for record in self.journal.runs() if not record['legacy']]
+    def batches(self, limit=30):
+        return [self.run_state(record) for record in self.journal.runs(limit, include_legacy=True)]
 
     def next_task(self):
-        pending = self.journal.pending()
         try:
-            name = runner_queue.select(self.config.repo, resume=pending.get('task', ''), retry_blocked=True)
-            return {'task': name, 'reason': 'Continue unfinished assignment' if pending else ('Ready' if name else 'No eligible work remains.'), 'ready': bool(name)}
+            name = runner_queue.select(self.config.repo, retry_blocked=True)
+            return {'task': name, 'reason': 'Ready' if name else 'No eligible work remains.', 'ready': bool(name)}
         except (ValueError, OSError) as error:
-            return {'task': pending.get('task', '') or runner_queue.preview(self.config.repo)['task'], 'reason': str(error), 'ready': False}
+            return {'task': runner_queue.preview(self.config.repo)['task'], 'reason': str(error), 'ready': False}
 
     def start(self, model, reasoning, limit, task, notes, resume='', mode='continue', resume_attempt_id=''):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,99}", model):
@@ -310,9 +318,6 @@ class Controller:
         rows = self.journal.attempts(1, ident)
         record = rows[0] if rows else {}
         return record if record.get('status') == 'running' and record.get('turn_id') else {}
-
-    def attempts(self):
-        return [self.attempt(self.attempt_path(row['id'])) for row in self.journal.attempts()]
 
     def attempt_path(self, ident):
         parts = ident.split("~")
