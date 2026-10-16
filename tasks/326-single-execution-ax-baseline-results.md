@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [325](325-reuse-immutable-workflow-test-bundles.md), [324](324-test-performance-baseline-and-proof-inventory.md)
 **Open questions:** none
@@ -105,12 +105,12 @@ Native verification unknown, missing ephemeral image, entitlement denial/unknown
 
 ## Behavior and acceptance
 
-- [ ] AC1: current complete corpus executes once, with all aggregate assertions;
-- [ ] AC2: all seven detailed assertion sets are preserved on real returned results;
-- [ ] AC3: fault-injected variants and independent contract guards remain separate;
-- [ ] AC4: missing/duplicate/mutated result and deliberate behavior drift cannot pass;
-- [ ] AC5: individual selection has no cross-`it` dependency and cleanup remains reliable;
-- [ ] AC6: targeted AX, standalone AX and fresh full gate pass with measured counts.
+- [x] AC1: current complete corpus executes once, with all aggregate assertions;
+- [x] AC2: all seven detailed assertion sets are preserved on real returned results;
+- [x] AC3: fault-injected variants and independent contract guards remain separate;
+- [x] AC4: missing/duplicate/mutated result and deliberate behavior drift cannot pass;
+- [x] AC5: individual selection has no cross-`it` dependency and cleanup remains reliable;
+- [x] AC6: targeted AX, standalone AX and fresh full gate pass with measured counts.
 
 Map each AC to the required scenario/ledger and exact test or observation below. Record candidate/result before checking it; compilation alone does not prove behavior.
 
@@ -163,3 +163,17 @@ Complete every owned AC/gate, reconcile docs/removal and review scope. Refresh t
 Record branch/base/remote and unrelated work; AC → owner/scenario/result; resolved decisions/research; commands/candidate; removal/docs; cleanup; **Open questions: none** only when resolved. If blocked, record exact question/failure, owner, remaining work and safe next action. Report commit/remote verification in the final response. Existing evidence below remains dated; this format update claims no new test or implementation result.
 
 ### Task-specific evidence and stopping boundary
+
+### Local implementation evidence — 2026-10-16
+
+**Starting state.** Clean `main` at `d9b743a1` = `origin/main`, upstream `origin/main`; no staged, unstaged or untracked files and no owned test process. Tasks 324 and 325 are complete. The unchanged pre-edit AX selector passed 26/26 in Vitest 4.1.11 (2.36 s runner duration, 654 ms tests). Its 19 corpus runs plus 12 direct calls matched Task 324's measured 31 scenario executions. The previous-run pointer to Task 497 is historical; its current task record says complete and it owned no current diff.
+
+**AC1–AC3, assertion transfer.** `tests/ax.test.ts` now calls the unchanged `runAllScenarios(harness)` once in one independently selected test. It checks all 19 names with exact result inventory, uniqueness and success, plus the unchanged aggregate pass/fail, tool-call, payload, conflict/recovery and unsafe-retry assertions. Old title `runs entire baseline scenario corpus deterministically with 100% pass rate` and these seven detailed titles all map to `runs entire baseline scenario corpus once with aggregate and detailed assertions`: `accurately tracks payload bytes and tool selections for read-edit`; `develops a selected existing Project without an ensure preflight or approval inputs`; `captures conflict error and successful recovery for stale edit`; `captures conflict error and successful recovery for ambiguous edit`; `identifies invalid arguments and records recovery`; `validates old_text === new_text no-op write avoidance`; `preserves exact literal syntax in multiline edits without $ substitution traps`. Each detailed metric, tool order, exact Project ID, absence of approval fields, recovery detail and literal/no-op result remains asserted on its named real result. The current invalid-argument expectations are four calls, one invalid, 0.75 validity, useful cause and inspected unknown outcome, final `workspace.status`; the older two-call/0.5 map was stale. Only these seven metric-only `runScenario` calls and their imports were removed. The two normal live-state cases and three native/image/build fault calls remain direct runs, as do all entitlement, unsafe-retry, brief-failure and contract-drift cases. Full file selection is now 19 tests; actual scenario execution is 19 corpus + five independent direct calls = **24**, down from 31. The standalone runner, still using the same `runAllScenarios` and scenario implementations, reported 19/19, **77 tool calls, 56,396 payload bytes, three conflicts/three recoveries and zero unsafe retries**. No metric calculation or budget changed; only the test's consumption of those results changed.
+
+**AC4–AC5, failure detection and lifetime.** A bounded temporary probe spied on each registered `scenario.run` during selected baseline execution; each of the 19 spies observed exactly one call. Missing and duplicate lookup probes both threw `exactly one baseline result`. A temporary mutation of `read-edit`'s first selected tool made the selected baseline fail with `read-edit: tool order`; the probe was removed and the unmodified candidate passed again. The retained contract-drift fixtures still assert all seven forbidden changes. Detailed assertions use scenario-and-assertion labels, without logging raw call arguments. `MetricCollector.finalizeScenario` copies its call array and computed metric values; the baseline test resets the collector and verifies the earlier read/edit metrics and call records remain intact. One `it` owns the summary, so no later test reads another test's state. Existing suite `afterAll` closes the harness and fault spies restore in `finally`. Actual `-t` selection on pinned Vitest 4.1.11 selected baseline, static inventory and unknown-build cases separately (1 passed/18 skipped each), confirming selection behavior without new lifecycle APIs or soft assertions.
+
+**AC6, focused proof and timing.** Probe-free full AX selector passed 19/19. Three comparable warm `/usr/bin/time` samples of that selector passed 19/19 with wall 2.85, 2.82 and 2.85 s (median **2.85 s**); Vitest test phases were 639, 633 and 692 ms. Task 324's same-selector baseline median was 2.80 s for 26/26 (test phases 672, 642, 637 ms). This small sample does **not** show a wall-time improvement; import/transform dominates and variance overlaps. `corepack pnpm eval:ax` passed 19/19 and the 27-tool operating guard. `corepack pnpm check:architecture` passed 315 files; `corepack pnpm docs:check` passed with local subprocess access after its sandboxed Python child received `EPERM`. `python3 scripts/runner_queue.py --check`, `corepack pnpm exec biome check tests/ax.test.ts` and `git diff --check` passed. Fresh final `corepack pnpm check --summarize` passed **32/32 Turbo tasks, zero cached**, in 8m11.902 s on the same executable candidate. The root AX file was included; no hosted suite, provider fixture or deployment was run.
+
+**First failed gate and resolution.** The initial full check passed 29/30 tasks in 7m25.899 s, then Auth PostgreSQL global setup failed before selecting cases: Docker RootlessKit could not bind random host port 33438 (`address already in use`) for the new `postgres:18-alpine` Testcontainers container. This is the first failing boundary, not an AX test failure; no product file or timeout changed. Hypothesis: a transient port bind collision during Testcontainers startup. Falsifying observation would have been a persistent listener/container or repeat failure in isolated Auth setup. Read-only `ss` showed no remaining listener; the failed PostgreSQL and Ryuk containers settled, leaving only three pre-existing shared development containers. The exact Auth integration selector then started a fresh real PostgreSQL container and passed 36/36. That new evidence justified one uncached full rerun, which passed 32/32. No probe, foreground/background test process or task-owned Docker container remains; the pre-existing containers were preserved. The first failed Turbo summary is `.turbo/runs/3KnOTZowqiO0gtwIa8lTESCc24G.json`; the passing summary is `.turbo/runs/3KnPYfXgnFNpBmZGyp56ROHMCwR.json` (local ignored artifacts, not committed).
+
+**Research, scope and cleanup.** Installed package/runner reports Vitest 4.1.11; selected invocations establish the exact `-t` behavior used here. No dependency, scenario, MCP, public schema, configuration or runtime owner changed. Docs impact: active testing guidance already permits a selected AX file/test and names no retired title; only this task's evidence and the generated queue changed. Debug residues: removed; the temporary counter/mutation probe and its `/tmp` candidate copy are gone. No cloud/provider/host/deployment acceptance was run or claimed. **Open questions: none.** Delivery is the remaining bookkeeping step; the final report supplies SHA and verified remote target.

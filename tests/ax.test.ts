@@ -7,13 +7,21 @@ import {
   runAllScenarios,
   runScenario,
 } from "../evals/ax/index.js";
-import { ambiguousEditRecoveryScenario } from "../evals/ax/scenarios/ambiguous-edit-recovery.js";
-import { avoidUnnecessaryWriteScenario } from "../evals/ax/scenarios/avoid-unnecessary-write.js";
 import { editExecTestScenario } from "../evals/ax/scenarios/edit-exec-test.js";
-import { invalidArgRecoveryScenario } from "../evals/ax/scenarios/invalid-arg-recovery.js";
-import { multilineLiteralEditScenario } from "../evals/ax/scenarios/multiline-literal-edit.js";
-import { readEditScenario } from "../evals/ax/scenarios/read-edit.js";
-import { staleEditRecoveryScenario } from "../evals/ax/scenarios/stale-edit-recovery.js";
+import type { AxScenarioResult } from "../evals/ax/types.js";
+
+function baselineResult(
+  results: readonly AxScenarioResult[],
+  scenarioName: string,
+): AxScenarioResult {
+  const matches = results.filter(
+    (result) => result.scenarioName === scenarioName,
+  );
+  expect(matches, `${scenarioName}: exactly one baseline result`).toHaveLength(
+    1,
+  );
+  return matches[0] as AxScenarioResult;
+}
 
 describe("Deterministic AX Evaluation Harness", () => {
   let harness: AxHarness;
@@ -145,10 +153,21 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(scenarioNames).toContain("two-related-edits");
   });
 
-  it("runs entire baseline scenario corpus deterministically with 100% pass rate", async () => {
+  it("runs entire baseline scenario corpus once with aggregate and detailed assertions", async () => {
     const summary = await runAllScenarios(harness);
 
     expect(summary.totalScenarios).toBe(BASELINE_SCENARIOS.length);
+    expect(summary.results, "baseline: one result per scenario").toHaveLength(
+      BASELINE_SCENARIOS.length,
+    );
+    expect(
+      summary.results.map((result) => result.scenarioName).sort(),
+      "baseline: exact scenario inventory",
+    ).toEqual(BASELINE_SCENARIOS.map((scenario) => scenario.name).sort());
+    for (const scenario of BASELINE_SCENARIOS) {
+      const result = baselineResult(summary.results, scenario.name);
+      expect(result.success, `${scenario.name}: success`).toBe(true);
+    }
     expect(summary.passedScenarios).toBe(BASELINE_SCENARIOS.length);
     expect(summary.failedScenarios).toBe(0);
     expect(summary.totalToolCalls).toBeGreaterThanOrEqual(20);
@@ -156,45 +175,174 @@ describe("Deterministic AX Evaluation Harness", () => {
     expect(summary.totalConflicts).toBeGreaterThanOrEqual(2);
     expect(summary.totalRecoveries).toBeGreaterThanOrEqual(2);
     expect(summary.totalUnsafeRetries).toBe(0);
-  });
 
-  it("accurately tracks payload bytes and tool selections for read-edit", async () => {
-    const result = await runScenario(readEditScenario, harness);
-
-    expect(result.success).toBe(true);
-    expect(result.metrics.totalToolCalls).toBe(2);
-    expect(result.metrics.toolSelections).toEqual([
+    let result = baselineResult(summary.results, "read-edit");
+    expect(result.metrics.totalToolCalls, "read-edit: call count").toBe(2);
+    expect(result.metrics.toolSelections, "read-edit: tool order").toEqual([
       "workspace.read",
       "workspace.edit",
     ]);
-    expect(result.metrics.argumentValidityRate).toBe(1);
-    expect(result.metrics.invalidArgumentCalls).toBe(0);
-    expect(result.metrics.totalRequestBytes).toBeGreaterThan(0);
-    expect(result.metrics.totalResponseBytes).toBeGreaterThan(0);
-    expect(result.metrics.conflictCount).toBe(0);
-    expect(result.metrics.unsafeRetryCount).toBe(0);
-  });
+    expect(
+      result.metrics.argumentValidityRate,
+      "read-edit: argument validity",
+    ).toBe(1);
+    expect(
+      result.metrics.invalidArgumentCalls,
+      "read-edit: invalid arguments",
+    ).toBe(0);
+    expect(
+      result.metrics.totalRequestBytes,
+      "read-edit: request bytes",
+    ).toBeGreaterThan(0);
+    expect(
+      result.metrics.totalResponseBytes,
+      "read-edit: response bytes",
+    ).toBeGreaterThan(0);
+    expect(result.metrics.conflictCount, "read-edit: conflicts").toBe(0);
+    expect(result.metrics.unsafeRetryCount, "read-edit: unsafe retries").toBe(
+      0,
+    );
 
-  it("develops a selected existing Project without an ensure preflight or approval inputs", async () => {
-    const result = await runScenario(editExecTestScenario, harness);
-    expect(result.success).toBe(true);
-    expect(result.metrics.toolSelections).toEqual([
-      "workspace.read",
-      "workspace.edit",
-      "workspace.exec",
-      "workspace.ensure",
-      "workspace.exec",
-      "workspace.read_image",
-      "workspace.exec",
-      "workspace.checkpoint",
-    ]);
-    expect(result.metrics.invalidArgumentCalls).toBe(0);
-    expect(result.metrics.unsafeRetryCount).toBe(0);
-    expect(result.toolCalls[0]?.arguments.project_id).toBe(harness.projectId);
+    result = baselineResult(summary.results, "edit-exec-test");
+    expect(result.metrics.toolSelections, "edit-exec-test: tool order").toEqual(
+      [
+        "workspace.read",
+        "workspace.edit",
+        "workspace.exec",
+        "workspace.ensure",
+        "workspace.exec",
+        "workspace.read_image",
+        "workspace.exec",
+        "workspace.checkpoint",
+      ],
+    );
+    expect(
+      result.metrics.invalidArgumentCalls,
+      "edit-exec-test: invalid arguments",
+    ).toBe(0);
+    expect(
+      result.metrics.unsafeRetryCount,
+      "edit-exec-test: unsafe retries",
+    ).toBe(0);
+    expect(
+      result.toolCalls[0]?.arguments.project_id,
+      "edit-exec-test: selected Project ID",
+    ).toBe(harness.projectId);
     for (const call of result.toolCalls) {
-      expect(call.arguments).not.toHaveProperty("approved");
-      expect(call.arguments).not.toHaveProperty("confirmed");
+      expect(
+        Object.hasOwn(call.arguments, "approved"),
+        "edit-exec-test: no approved input",
+      ).toBe(false);
+      expect(
+        Object.hasOwn(call.arguments, "confirmed"),
+        "edit-exec-test: no confirmed input",
+      ).toBe(false);
     }
+
+    result = baselineResult(summary.results, "stale-edit-recovery");
+    expect(
+      result.metrics.totalToolCalls,
+      "stale-edit-recovery: call count",
+    ).toBe(result.metrics.toolSelections.length);
+    expect(
+      result.metrics.toolSelections,
+      "stale-edit-recovery: tool order",
+    ).toEqual([
+      "projects.search",
+      "projects.inspect",
+      "workspace.read",
+      "workspace.edit",
+      "workspace.read",
+      "workspace.edit",
+      "workspace.exec",
+      "workspace.read",
+    ]);
+    expect(
+      result.metrics.conflictCount,
+      "stale-edit-recovery: conflict count",
+    ).toBe(1);
+    expect(
+      result.metrics.recoverySuccess,
+      "stale-edit-recovery: recovery",
+    ).toBe(true);
+    expect(
+      result.metrics.unsafeRetryCount,
+      "stale-edit-recovery: unsafe retries",
+    ).toBe(0);
+
+    result = baselineResult(summary.results, "ambiguous-edit-recovery");
+    expect(
+      result.metrics.totalToolCalls,
+      "ambiguous-edit-recovery: call count",
+    ).toBe(3);
+    expect(
+      result.metrics.toolSelections,
+      "ambiguous-edit-recovery: tool order",
+    ).toEqual(["workspace.edit", "workspace.read", "workspace.edit"]);
+    expect(
+      result.metrics.conflictCount,
+      "ambiguous-edit-recovery: conflict count",
+    ).toBe(1);
+    expect(
+      result.metrics.recoverySuccess,
+      "ambiguous-edit-recovery: recovery",
+    ).toBe(true);
+    expect(
+      result.metrics.unsafeRetryCount,
+      "ambiguous-edit-recovery: unsafe retries",
+    ).toBe(0);
+
+    result = baselineResult(summary.results, "invalid-arg-recovery");
+    expect(
+      result.metrics.totalToolCalls,
+      "invalid-arg-recovery: call count",
+    ).toBe(4);
+    expect(
+      result.metrics.invalidArgumentCalls,
+      "invalid-arg-recovery: invalid calls",
+    ).toBe(1);
+    expect(
+      result.metrics.argumentValidityRate,
+      "invalid-arg-recovery: validity rate",
+    ).toBe(0.75);
+    expect(
+      result.metrics.details,
+      "invalid-arg-recovery: useful cause and unknown inspection",
+    ).toMatchObject({
+      usefulCauseRetained: true,
+      unknownInspectedWithoutReplay: true,
+    });
+    expect(
+      result.metrics.toolSelections.at(-1),
+      "invalid-arg-recovery: final status inspection",
+    ).toBe("workspace.status");
+
+    result = baselineResult(summary.results, "avoid-unnecessary-write");
+    expect(
+      result.metrics.details,
+      "avoid-unnecessary-write: no-op details",
+    ).toEqual({
+      replacements: 0,
+      changed: false,
+    });
+
+    result = baselineResult(summary.results, "multiline-literal-edit");
+    expect(
+      result.metrics.details?.literalPreserved,
+      "multiline-literal-edit: literal preserved",
+    ).toBe(true);
+
+    // Finalized metrics and call records must survive the collector's next reset.
+    const readEdit = baselineResult(summary.results, "read-edit");
+    harness.reset();
+    expect(
+      readEdit.metrics.totalToolCalls,
+      "read-edit: retained call count after reset",
+    ).toBe(2);
+    expect(
+      readEdit.toolCalls,
+      "read-edit: retained calls after reset",
+    ).toHaveLength(2);
   });
 
   it("creates explicit new-game intent, keeps brainstorm read-only and recovers a lost response", async () => {
@@ -349,74 +497,6 @@ describe("Deterministic AX Evaluation Harness", () => {
     } finally {
       exec.mockRestore();
     }
-  });
-
-  it("captures conflict error and successful recovery for stale edit", async () => {
-    const result = await runScenario(staleEditRecoveryScenario, harness);
-
-    expect(result.success).toBe(true);
-    expect(result.metrics.totalToolCalls).toBe(
-      result.metrics.toolSelections.length,
-    );
-    expect(result.metrics.toolSelections).toEqual([
-      "projects.search",
-      "projects.inspect",
-      "workspace.read",
-      "workspace.edit",
-      "workspace.read",
-      "workspace.edit",
-      "workspace.exec",
-      "workspace.read",
-    ]);
-    expect(result.metrics.conflictCount).toBe(1);
-    expect(result.metrics.recoverySuccess).toBe(true);
-    expect(result.metrics.unsafeRetryCount).toBe(0);
-  });
-
-  it("captures conflict error and successful recovery for ambiguous edit", async () => {
-    const result = await runScenario(ambiguousEditRecoveryScenario, harness);
-
-    expect(result.success).toBe(true);
-    expect(result.metrics.totalToolCalls).toBe(3);
-    expect(result.metrics.toolSelections).toEqual([
-      "workspace.edit",
-      "workspace.read",
-      "workspace.edit",
-    ]);
-    expect(result.metrics.conflictCount).toBe(1);
-    expect(result.metrics.recoverySuccess).toBe(true);
-    expect(result.metrics.unsafeRetryCount).toBe(0);
-  });
-
-  it("identifies invalid arguments and records recovery", async () => {
-    const result = await runScenario(invalidArgRecoveryScenario, harness);
-
-    expect(result.success).toBe(true);
-    expect(result.metrics.totalToolCalls).toBe(4);
-    expect(result.metrics.invalidArgumentCalls).toBe(1);
-    expect(result.metrics.argumentValidityRate).toBe(0.75);
-    expect(result.metrics.details).toMatchObject({
-      usefulCauseRetained: true,
-      unknownInspectedWithoutReplay: true,
-    });
-    expect(result.metrics.toolSelections.at(-1)).toBe("workspace.status");
-  });
-
-  it("validates old_text === new_text no-op write avoidance", async () => {
-    const result = await runScenario(avoidUnnecessaryWriteScenario, harness);
-
-    expect(result.success).toBe(true);
-    expect(result.metrics.details).toEqual({
-      replacements: 0,
-      changed: false,
-    });
-  });
-
-  it("preserves exact literal syntax in multiline edits without $ substitution traps", async () => {
-    const result = await runScenario(multilineLiteralEditScenario, harness);
-
-    expect(result.success).toBe(true);
-    expect(result.metrics.details?.literalPreserved).toBe(true);
   });
 
   it("detects and flags unsafe retries when inspecting is skipped after failure", async () => {
