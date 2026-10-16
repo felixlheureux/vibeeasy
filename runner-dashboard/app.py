@@ -4,6 +4,7 @@ from datetime import datetime
 import hmac
 import json
 import os
+import uuid
 from pathlib import Path
 import subprocess
 import tempfile
@@ -95,13 +96,20 @@ def create_app(config=None, systemd=None):
         message = "A host command failed or timed out. Refresh to inspect the run state; no automatic retry was performed. Check the user service journal."
         return HTMLResponse(templates.get_template("error.html").render(request=request, error=message, user=config.user), status_code=503)
 
+    def session_choices(selected=''):
+        choices = [a for a in controller.journal.attempts() if not a['legacy'] and controller.journal.session_thread(a['id'])]
+        source = controller.journal.attempt(selected) if selected and not any(a['id'] == selected for a in choices) else {}
+        if source and not source['legacy'] and controller.journal.session_thread(source['id']):
+            choices.insert(0, source)
+        return choices
+
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request, resume: str = "", task: str = "", draft: str = ""):
         if draft:
             saved = controller.journal.form('/', draft)
             return page(request, 'home.html', status_code=400, nav='overview', defaults=saved['form'],
                         notes=saved['form'].get('notes', ''), error=saved['error'], resume=saved['form'].get('resume', ''),
-                        current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
+                        sessions=session_choices(saved['form'].get('resume_attempt_id', '')), current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
         defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": "", "mode": "continue"}
         notes = ""
         if resume:
@@ -123,8 +131,12 @@ def create_app(config=None, systemd=None):
                 defaults['mode'] = 'instruction' if previous['kind'] == 'instruction' and not previous['recovery_reason'] else 'continue'
         elif task:
             defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
+        if not task and defaults.get('id'):
+            defaults['resume_attempt_id'] = controller.resumable_attempt(defaults['id']).get('id', '')
+            if defaults['resume_attempt_id']:
+                defaults['mode'] = 'continue'
         return page(request, "home.html", nav="overview", defaults=defaults, notes=notes,
-                    current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
+                    sessions=session_choices(defaults.get('resume_attempt_id', '')), current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
 
     @app.get("/overview", response_class=HTMLResponse)
     def overview(request: Request):
@@ -151,7 +163,8 @@ def create_app(config=None, systemd=None):
         form = request.state.form
         try:
             ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
-                                            int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''), form.get('mode', 'continue'))
+                                            int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''), form.get('mode', 'continue'),
+                                            form.get('resume_attempt_id', '') if form.get('mode', 'continue') == 'continue' else '')
         except (ValueError, RuntimeError, OSError) as error:
             draft = controller.journal.save_form('/', form, error)
             return RedirectResponse('/?draft=' + draft, status_code=303)
@@ -166,6 +179,9 @@ def create_app(config=None, systemd=None):
         latest = controller.current()
         current = latest if latest.get('id') == ident else controller.run_state(controller.journal.run(ident))
         return {"run": current, "notes": current['notes'],
+                "live_attempt": controller.live_attempt(ident) if current["live"] and not current["stop_requested"] else {},
+                "resumable_attempt": controller.resumable_attempt(ident),
+                "messages": controller.journal.messages(ident), "message_id": uuid.uuid4().hex,
                 "checkout_busy": latest['live'] or latest['external'],
                 "runner_log": tail(folder / "runner.log", 16000)[0]}
 
@@ -176,7 +192,12 @@ def create_app(config=None, systemd=None):
             values['notes'] = ''
         if draft:
             saved = controller.journal.form('/runs/' + ident, draft)
-            values.update(notes=saved['form'].get('notes', ''), error=saved['error'])
+            values.update(notes=saved['form'].get('notes', ''), error=saved['error'], message=saved['form'].get('message', ''),
+                          message_id=saved['form'].get('message_id', values['message_id']),
+                          message_attempt_id=saved['form'].get('attempt_id', ''), message_turn_id=saved['form'].get('turn_id', ''),
+                          message_error=saved['error'] if 'message' in saved['form'] else '')
+        values['selected_session'] = saved['form'].get('resume_attempt_id', values['resumable_attempt'].get('id', '')) if draft else values['resumable_attempt'].get('id', '')
+        values['sessions'] = session_choices(values['selected_session'])
         return page(request, "run.html", status_code=400 if draft else 200, nav="overview", ident=ident, **values)
 
     @app.get("/runs/{ident}/summary", response_class=HTMLResponse)
@@ -185,15 +206,27 @@ def create_app(config=None, systemd=None):
 
     @app.post("/runs/{ident}/{action}")
     async def control(request: Request, ident: str, action: str):
+        if action == 'message':
+            form = request.state.form
+            try:
+                await run_in_threadpool(controller.send_message, ident, form.get('attempt_id', ''), form.get('turn_id', ''),
+                                        form.get('message_id', ''), form.get('message', ''))
+            except (ValueError, RuntimeError, OSError) as error:
+                draft = controller.journal.save_form('/runs/' + ident, form, error)
+                return RedirectResponse('/runs/' + ident + '?draft=' + draft, status_code=303)
+            return RedirectResponse('/runs/' + ident, status_code=303)
         if action in {'resume', 'instruction', 'queue'}:
             controller.batch(ident)
             previous = controller.journal.run(ident)
             mode = ('instruction' if previous['kind'] == 'instruction' else 'continue') if action == 'resume' else action
             notes = request.state.form.get('notes', '')
+            session = request.state.form.get('resume_attempt_id', '') if action == 'resume' else ''
+            if action == 'resume' and 'resume_attempt_id' not in request.state.form:
+                session = controller.resumable_attempt(ident).get('id', '')
             try:
                 next_id = await run_in_threadpool(controller.start, previous['model'], previous['reasoning'],
                                                  previous['limit'], previous['explicit_task'] if mode == 'continue' else '',
-                                                 notes, ident, mode)
+                                                 notes, ident, mode, session)
             except (ValueError, RuntimeError, OSError) as error:
                 path = '/runs/' + ident
                 draft = controller.journal.save_form(path, request.state.form, error)
@@ -243,10 +276,30 @@ def create_app(config=None, systemd=None):
         controller.batch(ident)
         return StreamingResponse(stream(request, lambda: latest_batch(ident)), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
+    @app.post('/attempts/{ident}/resume')
+    async def resume_session(request: Request, ident: str):
+        controller.attempt_path(ident)
+        source = controller.journal.attempt(ident)
+        if not source:
+            raise ValueError('Unknown attempt.')
+        form = request.state.form
+        try:
+            next_id = await run_in_threadpool(controller.start, source['model'], source['reasoning'], 1, '',
+                                             form.get('notes', ''), '', 'instruction', ident)
+        except (ValueError, RuntimeError, OSError) as error:
+            path = '/attempts/' + ident
+            draft = controller.journal.save_form(path, form, error)
+            return RedirectResponse(path + '?draft=' + draft, status_code=303)
+        return RedirectResponse('/runs/' + next_id, status_code=303)
+
     @app.get("/attempts/{ident}", response_class=HTMLResponse)
-    def attempt_page(request: Request, ident: str):
+    def attempt_page(request: Request, ident: str, draft: str = ''):
         folder = controller.attempt_path(ident)
-        return page(request, "attempt.html", nav="history", **activity_values(folder),
+        saved = controller.journal.form('/attempts/' + ident, draft) if draft else {}
+        current = controller.current()
+        return page(request, "attempt.html", status_code=400 if draft else 200, nav="history", **activity_values(folder),
+                    error=saved.get('error', ''), resume_notes=saved.get('form', {}).get('notes', ''),
+                    checkout_busy=current['live'] or current['external'],
                     notes=controller.journal.attempt("~".join(folder.relative_to(controller.state).parts))["instructions"], stderr=tail(folder / "stderr.log", 16000)[0])
 
     @app.get("/attempts/{ident}/events")

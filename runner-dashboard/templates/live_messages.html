@@ -1,0 +1,13 @@
+{% if messages %}
+  <div class="stack" aria-live="polite">
+    <h3>Messages to this run</h3>
+    {% for message in messages %}
+      <div>
+        <p class="hint"><strong>{{ message.status|capitalize }}</strong> · {{ message.created_at|date }}</p>
+        <pre class="note-copy">{{ message.text }}</pre>
+        {% if message.detail %}<p class="hint">{{ message.detail }}</p>{% endif %}
+      </div>
+    {% endfor %}
+    <p class="hint">Latest 40 messages. Accepted means Codex accepted the message, not that it has finished acting on it.</p>
+  </div>
+{% endif %}

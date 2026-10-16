@@ -8,7 +8,8 @@ Examples:
   vibeeasy-run --watch
 
 Uses the current checkout/branch and saved Codex login. Each task or instruction
-run gets a new codex exec process. No conversation resume or automatic replay.
+run owns a Codex App Server process. Explicit session resume preserves context;
+live messages target the exact active turn. No automatic effect replay.
 Defaults to GPT-6 Sol with high reasoning and automatic approval review
 (Approve for me). Use --model to select a different model for a run.
 Cloud-operation restrictions are agent instructions, not an OS security boundary.
@@ -21,7 +22,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import signal
 import sqlite3
 import subprocess
 import sys
@@ -51,8 +51,11 @@ def operator_instructions(text="", path=None):
     return text.strip()
 
 
-def compose_prompt(assignment, branch, state, instructions="", kind='task', context='', recovery_reason=''):
+def compose_prompt(assignment, branch, state, instructions="", kind='task', context='', recovery_reason='', resume_session=False):
     prompt = (INSTRUCTION_WORK if kind == 'instruction' else INSTRUCTIONS).format(assignment=assignment, branch=branch)
+    if resume_session:
+        prompt = prompt.replace('This is a fresh execution run. Read current files, not prior conversations.', 'This resumes a previous conversation. Inspect current files and unfinished work before acting.').replace('This is a fresh conversation.', 'This resumes a previous conversation; current instructions and checkout state take priority.')
+        prompt += '\nResume the recorded conversation’s authorized objective. Inspect current Git changes and unfinished work before acting. Do not replay uncertain effects.\n'
     prompt += f"\nPrior run logs, if needed to understand intent: {state}. Inspect actual Git changes first.\n"
     if context:
         prompt += '\nPrevious run context (historical evidence, not a new instruction):\n' + context + '\n'
@@ -442,59 +445,30 @@ def verify_delivery(repo, result, branch, upstream):
 def execute(repo, folder, prompt, model, lock_fd=None, reasoning=REASONING_EFFORT):
     (folder / "prompt.txt").write_text(prompt)
     (folder / "schema.json").write_text(json.dumps(SCHEMA, indent=2))
-    command = ["codex", "exec", "--approve-for-me",
-               "--model", model,
-               "-c", f'model_reasoning_effort="{reasoning}"',
-               "--cd", str(repo), "--json",
-               "--output-schema", str(folder / "schema.json"),
-               "--output-last-message", str(folder / "result.json")]
-    command.append("-")
+    from runner_codex import execute_turn
+    # Attempt paths come only from the journal-owned runner directory.
+    journal = None
+    attempt_id = ''
+    if folder.parent.parent.name == 'batches':
+        journal = Journal(folder.parent.parent.parent)
+        attempt_id = '~'.join(folder.relative_to(journal.state).parts)
     print(f"Run logs: {folder}", flush=True)
-    with (folder / "events.jsonl").open("w") as events, (folder / "stderr.log").open("w") as errors:
-        stop_display = threading.Event()
-        display = None
-        if sys.stdout.isatty():
-            try:
-                import rich
-                display = threading.Thread(target=watch_events,
-                    args=(stop_display, folder / "events.jsonl"), kwargs={"model": model}, daemon=True)
-                display.start()
-            except ImportError:
-                print("For formatted live progress: sudo apt install python3-rich", flush=True)
-        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=errors, text=True, start_new_session=True,
-                                   pass_fds=(lock_fd,) if lock_fd is not None else ())
+    stop_display = threading.Event()
+    display = None
+    if sys.stdout.isatty():
         try:
-            process.stdin.write(prompt)
-            process.stdin.close()
-            for line in process.stdout:
-                events.write(line)
-                events.flush()
-            process.wait()
-        except KeyboardInterrupt:
-            print("Stopping this run; preserving checkout and logs.", flush=True)
-            for sig, wait_seconds in [(signal.SIGINT, 30), (signal.SIGTERM, 10), (signal.SIGKILL, 10)]:
-                if process.poll() is not None:
-                    break
-                try:
-                    os.killpg(process.pid, sig)
-                except ProcessLookupError:
-                    break
-                try:
-                    process.wait(timeout=wait_seconds)
-                except subprocess.TimeoutExpired:
-                    continue
-            (folder / "interrupted.txt").write_text("Interrupted. Inspect source, owned processes and resources before resuming.\n")
-            raise
-        finally:
-            if process.stdout:
-                process.stdout.close()
-            stop_display.set()
-            if display:
-                display.join(timeout=3)
-    if process.returncode:
-        raise RuntimeError(f"Codex exited {process.returncode}; inspect stderr.log/events.jsonl. No retry performed.")
-    result = json.loads((folder / "result.json").read_text())
+            import rich
+            display = threading.Thread(target=watch_events, args=(stop_display, folder / 'events.jsonl'),
+                                       kwargs={'model': model}, daemon=True)
+            display.start()
+        except ImportError:
+            print('For formatted live progress: sudo apt install python3-rich', flush=True)
+    try:
+        result = execute_turn(repo, folder, prompt, model, reasoning, SCHEMA, lock_fd, journal, attempt_id)
+    finally:
+        stop_display.set()
+        if display:
+            display.join(timeout=3)
     if not isinstance(result, dict) or set(result) != set(SCHEMA["required"]):
         raise RuntimeError("Unexpected/missing structured result fields.")
     if result["status"] not in SCHEMA["properties"]["status"]["enum"]:
@@ -649,7 +623,7 @@ def run_queue(args, repo, state):
                 if pending:
                     context += f"\nUnfinished task assignment: {pending['task']}. Inspect its work; it is not automatically completed by this run."
                 prompt = compose_prompt(f'Execute exactly {selected}. Do not change this assignment.', branch, state,
-                                        attempt['instructions'], run['kind'], context, run['recovery_reason'])
+                                        attempt['instructions'], run['kind'], context, run['recovery_reason'], bool(run['resume_attempt_id']))
                 try:
                     result = execute(repo, folder, prompt, run['model'], lock.fileno(), run['reasoning'])
                     show_result(result)

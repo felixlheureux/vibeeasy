@@ -123,11 +123,9 @@ class RunnerTests(unittest.TestCase):
         fake.write_text("""#!/usr/bin/env python3
 import json, os, pathlib, sys, time
 root = pathlib.Path(os.environ['RUNNER_TEST_DIR'])
-sys.stdin.read()
+# The app-server process retains the inherited runner lock even before handshake.
 (root / 'child.pid').write_text(str(os.getpid()))
 while not (root / 'release').exists(): time.sleep(0.02)
-path = pathlib.Path(sys.argv[sys.argv.index('--output-last-message') + 1])
-path.write_text(json.dumps({'status':'blocked','task_file':'','summary':'fixture','commit_sha':'','local_checks_passed':False,'checks':[],'next_action':'fixture'}))
 """)
         fake.chmod(0o700)
         folder = self.root / "logs"

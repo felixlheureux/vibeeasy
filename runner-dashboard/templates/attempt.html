@@ -21,6 +21,23 @@
            data-cursor="{{ token }}">{% include "activity.html" %}</div>
     </div>
     <aside>
+      <section class="card" id="resume-session" data-checkout-busy="{{ 'true' if checkout_busy else 'false' }}">
+        <h2>Resume this conversation</h2>
+        {% if error %}<p class="error-note" role="alert">{{ error }}</p>{% endif %}
+        {% if attempt.thread_id %}
+          <p class="hint">Keep this session’s conversation context. A new run records the continuation; earlier evidence stays intact. Inspect unfinished files before continuing.</p>
+          <form action="/attempts/{{ attempt.id }}/resume" method="post" class="stack">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label>New direction (optional)
+              <textarea name="notes" rows="5" placeholder="Continue with this context…">{{ resume_notes }}</textarea>
+            </label>
+            <button class="button primary full" type="submit" data-continue {{ 'disabled' if checkout_busy }}>Resume this session</button>
+          </form>
+          {% if checkout_busy %}<p class="hint">A run is already active. Stop it before resuming another session.</p>{% endif %}
+        {% else %}
+          <p class="hint">No saved Codex conversation was recorded for this attempt. Start a fresh conversation from its parent run.</p>
+        {% endif %}
+      </section>
       <section class="card">
         <h2>Instructions received</h2>
         <pre class="note-copy">{{ notes or 'No additional operator instructions recorded.' }}</pre>

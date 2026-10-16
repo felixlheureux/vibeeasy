@@ -1,7 +1,9 @@
 {% from 'base.html' import icon, badge %}
-<section class="card run-summary" data-run-live="{{ 'true' if run.live else 'false' }}" data-checkout-busy="{{ 'true' if checkout_busy else 'false' }}">
+<section data-active-attempt="{{ live_attempt.id or '' }}" data-active-turn="{{ live_attempt.turn_id or '' }}" class="card run-summary" data-run-live="{{ 'true' if run.live else 'false' }}" data-checkout-busy="{{ 'true' if checkout_busy else 'false' }}">
   <h2>{{ 'Instruction run' if run.kind == 'instruction' else run.task }}</h2>
-  {% if run.recovery_reason %}
+  {% if run.resume_attempt_id %}
+    <p class="hint">Resuming conversation from <a href="/attempts/{{ run.resume_attempt_id }}">this recorded session</a>. Current instructions take priority over its history.</p>
+  {% elif run.recovery_reason %}
     <p class="hint" role="status">Started recovery automatically because the saved task could not be admitted. Your instructions and previous work are preserved.</p>
     <p class="hint">{{ run.recovery_reason }}</p>
   {% endif %}
@@ -47,6 +49,9 @@
       </strong>
     </div>
   </div>
+  {% if not run.live and resumable_attempt %}
+    <a class="button secondary" href="/attempts/{{ resumable_attempt.id }}#resume-session">Resume this conversation {{ icon("arrow-right") }}</a>
+  {% endif %}
   {% if run.message %}
     <p class="error-note">{{ run.message }}</p>
   {% endif %}
@@ -56,5 +61,6 @@
       <pre>{{ runner_log }}</pre>
     </details>
   {% endif %}
+  {% include "live_messages.html" %}
 </section>
 

@@ -24,6 +24,26 @@ try {
     const card = await page.locator("#operator-note").boundingBox();
     assert.ok(button.x + button.width <= card.x + card.width, `Continue button fits at ${width}px`);
   }
+  const message = page.locator('textarea[name="message"]');
+  const send = page.getByRole('button', { name: 'Send to active agent' });
+  await expect(send).toBeEnabled();
+  await message.fill('Keep the current implementation focused.');
+  await send.click();
+  await page.waitForURL((url) => url.pathname === `/runs/${runId}`);
+  await expect(message).toHaveValue('');
+  await expect(page.locator('#run-summary')).toContainText('Queued');
+  let posted = controlPosts;
+  await page.reload();
+  assert.equal(controlPosts, posted, 'Refresh does not resubmit a live message');
+  const ack = await context.request.post(`${origin}/fixture/ack`, {
+    headers: { Origin: origin }, form: { csrf: 'test-csrf-token' },
+  });
+  assert.equal(ack.status(), 200);
+  await message.fill('Preserve my typed message while polling.');
+  await expect(page.locator('#run-summary')).toContainText('Accepted', { timeout: 10000 });
+  await expect(message).toHaveValue('Preserve my typed message while polling.');
+  const session = page.getByRole('combobox', { name: 'Session to continue' });
+  assert.ok(await session.inputValue(), 'Continue defaults to the recorded session');
   const prompt = "Resolve this blocker, preserving the unfinished diff.";
   await instructions.fill(prompt);
   const stopped = await context.request.post(`${origin}/fixture/finish`, {
@@ -34,6 +54,8 @@ try {
   // The polling summary must unlock recovery without replacing a typed prompt.
   await expect(continueButton).toBeEnabled({ timeout: 10000 });
   await expect(instructions).toHaveValue(prompt);
+  await expect(send).toBeDisabled();
+  await expect(message).toHaveValue('Preserve my typed message while polling.');
   await page.getByRole("link", { name: "Continue / run again" }).click();
   await expect(instructions).toBeInViewport();
   await page.screenshot({ path: "/tmp/runner-recovery-form.png", fullPage: true });
@@ -43,7 +65,7 @@ try {
   await expect(instructions).toHaveValue('');
   await expect(continueButton).toBeDisabled();
   await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
-  await expect(page.locator('#run-summary')).toContainText('Started recovery automatically');
+  await expect(page.locator('#run-summary')).toContainText('Resuming conversation');
   let previousPosts = controlPosts;
   await page.reload();
   await expect(instructions).toHaveValue('');
@@ -63,11 +85,15 @@ try {
   const assignment = page.getByRole('textbox', { name: /^Assignment\b/ });
   const limit = page.getByRole('spinbutton', { name: 'Task limit' });
   await expect(mode).toHaveValue('continue');
+  await expect(assignment).toBeDisabled();
+  await expect(limit).toBeDisabled();
   await mode.selectOption('instruction');
   await expect(assignment).toBeDisabled();
   await expect(limit).toBeDisabled();
   await expect(instructions).toHaveAttribute('required', '');
   await mode.selectOption('continue');
+  await expect(assignment).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Session to continue' }).selectOption('');
   await expect(assignment).toBeEnabled();
   await assignment.fill('tasks/9-first.md');
   await limit.fill('3');

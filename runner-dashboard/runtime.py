@@ -196,7 +196,7 @@ class Controller:
         except (ValueError, OSError) as error:
             return {'task': pending.get('task', '') or runner_queue.preview(self.config.repo)['task'], 'reason': str(error), 'ready': False}
 
-    def start(self, model, reasoning, limit, task, notes, resume='', mode='continue'):
+    def start(self, model, reasoning, limit, task, notes, resume='', mode='continue', resume_attempt_id=''):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,99}", model):
             raise ValueError("Enter a model ID of at most 100 characters.")
         if reasoning not in {"low", "medium", "high", "xhigh"} or not 1 <= limit <= 100:
@@ -216,8 +216,16 @@ class Controller:
                 raise ValueError('A run is already active. Open it, or stop it before starting another run.')
             if current["external"]:
                 raise ValueError("A CLI runner still owns this checkout. Watch it here or stop it in its terminal.")
+            if resume_attempt_id:
+                self.attempt_path(resume_attempt_id)
+                source = self.journal.attempt(resume_attempt_id)
+                if not source or source['legacy'] or not self.journal.session_thread(resume_attempt_id):
+                    raise ValueError('That attempt has no recorded session to resume.')
+                mode, task, limit = 'instruction', '', 1
             inherited_recovery = current.get('recovery_reason', '') if resume and current.get('kind') == 'instruction' else ''
-            if mode == 'instruction' and not (notes.strip() or inherited_recovery):
+            if resume_attempt_id:
+                inherited_recovery = ''
+            if mode == 'instruction' and not (notes.strip() or inherited_recovery or resume_attempt_id):
                 raise ValueError('Tell the agent what to do in this instruction run.')
             if current.get('id') and not current['live'] and current['status'] in {'interrupted', 'failed'}:
                 self.journal.settle_dead(current['id'], current['status'])
@@ -243,7 +251,7 @@ class Controller:
             try:
                 request = self.journal.create_run(model, reasoning, limit, selected, notes.strip(), task, unit=True,
                                                   kind='instruction' if mode == 'instruction' else 'task',
-                                                  parent_run_id=current.get('id', ''), recovery_reason=recovery_reason)
+                                                  parent_run_id=current.get('id', ''), recovery_reason=recovery_reason, resume_attempt_id=resume_attempt_id)
             except sqlite3.IntegrityError as error:
                 raise ValueError('Another run reserves this checkout. Refresh to inspect its state.') from error
             ident = request['id']
@@ -279,6 +287,29 @@ class Controller:
                     self.systemd.interrupt(current["unit"])
             else:
                 raise ValueError("Unknown run action.")
+
+    def send_message(self, ident, attempt_id, turn_id, message_id, text):
+        with self.admission():
+            current = self.current()
+            if current.get('id') != ident or not current['live']:
+                raise ValueError('This run is no longer active. Refresh before sending a message.')
+            return self.journal.enqueue_message(ident, attempt_id, turn_id, message_id, text)
+
+    def resumable_attempt(self, ident):
+        rows = self.journal.attempts(1, ident)
+        if rows and not rows[0]['legacy']:
+            thread = self.journal.session_thread(rows[0]['id'])
+            if thread:
+                return dict(rows[0], thread_id=thread)
+        # A failed launch may not have created its new thread; retain the explicit source.
+        source_id = self.journal.run(ident).get('resume_attempt_id', '')
+        source = self.journal.attempt(source_id) if source_id else {}
+        return source if source and not source['legacy'] and self.journal.session_thread(source_id) else {}
+
+    def live_attempt(self, ident):
+        rows = self.journal.attempts(1, ident)
+        record = rows[0] if rows else {}
+        return record if record.get('status') == 'running' and record.get('turn_id') else {}
 
     def attempts(self):
         return [self.attempt(self.attempt_path(row['id'])) for row in self.journal.attempts()]
@@ -327,7 +358,8 @@ class Controller:
                 'started_at': record['started_at'], 'result': result, 'status': outcome,
                 'message': record['message'] or result_error,
                 'instructions': record['instructions'], 'commit_sha': record['commit_sha'],
-                'batch': '' if record['legacy'] else record['run_id']}
+                'batch': '' if record['legacy'] else record['run_id'],
+                'thread_id': '' if record['legacy'] else self.journal.session_thread(ident)}
 
     def activity(self, folder):
         text, cursor, truncated = tail(folder / "events.jsonl")

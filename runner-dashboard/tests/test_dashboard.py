@@ -391,13 +391,23 @@ def test_real_cli_events_update_exact_task_and_keep_emitted_output(environment, 
     binary.mkdir()
     fake = binary / 'codex'
     fake.write_text('''#!/usr/bin/env python3
-import json, pathlib, sys
-prompt = sys.stdin.read()
-pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(dict(status='blocked',task_file='tasks/9-first.md',summary='fixture',commit_sha='',local_checks_passed=False,checks=[],next_action='fixture')))
-print(json.dumps(dict(type='item.completed',item=dict(type='command_execution',command='cat tasks/2-second.md',exit_code=0,aggregated_output='read a reference'))), flush=True)
-print('malformed event retained', flush=True)
-print(json.dumps(dict(type='item.completed',item=dict(type='agent_message',text='TASK_SELECTED: tasks/9-first.md'))), flush=True)
-print('diagnostic fixture', file=sys.stderr)
+import json, sys
+
+def emit(value): print(json.dumps(value), flush=True)
+for line in sys.stdin:
+ request=json.loads(line); method=request['method']; ident=request.get('id')
+ if ident is None: continue
+ result={}
+ if method=='thread/start': result={'thread':{'id':'fixture-thread'}}
+ if method=='turn/start': result={'turn':{'id':'fixture-turn'}}
+ emit({'id':ident,'result':result})
+ if method=='turn/start':
+  emit({'method':'item/completed','params':{'threadId':'fixture-thread','item':{'type':'commandExecution','id':'cmd','command':'cat tasks/2-second.md','exitCode':0,'aggregatedOutput':'read a reference'}}})
+  emit({'method':'item/completed','params':{'threadId':'fixture-thread','item':{'type':'agentMessage','id':'comment','phase':'commentary','text':'TASK_SELECTED: tasks/9-first.md'}}})
+  value=dict(status='blocked',task_file='tasks/9-first.md',summary='fixture',commit_sha='',local_checks_passed=False,checks=[],next_action='fixture')
+  emit({'method':'item/completed','params':{'threadId':'fixture-thread','item':{'type':'agentMessage','id':'final','phase':'final_answer','text':json.dumps(value)}}})
+  emit({'method':'turn/completed','params':{'threadId':'fixture-thread','turn':{'id':'fixture-turn','status':'completed'}}})
+  print('diagnostic fixture',file=sys.stderr,flush=True)
 ''')
     fake.chmod(0o755)
     monkeypatch.setenv('PATH', str(binary) + os.pathsep + os.environ['PATH'])
@@ -405,7 +415,8 @@ print('diagnostic fixture', file=sys.stderr)
     assert result['status'] == 'blocked'
     assert env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))['task'] == 'tasks/9-first.md'
     assert not (folder / 'display.json').exists()
-    assert 'malformed event retained' in (folder / 'events.jsonl').read_text()
+    assert 'read a reference' in (folder / 'events.jsonl').read_text()
+    assert env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))['thread_id'] == 'fixture-thread'
     assert 'diagnostic fixture' in (folder / 'stderr.log').read_text()
     assert (folder / 'prompt.txt').read_text() == 'Operator instruction fixture'
 
@@ -623,14 +634,20 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
     import uvicorn
 
     env = environment
-    ident = launch(env)
-    attempt(env, ident)
+    ident, active_aid, active_folder = active_session(env)
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
         env.config.origin = f'http://127.0.0.1:{listener.getsockname()[1]}'
 
+        @env.app.post('/fixture/ack')
+        def acknowledge():
+            message = env.controller.journal.claim_message(active_aid)
+            env.controller.journal.settle_message(message['id'], 'accepted', 'Fixture peer accepted the message.')
+            return {'status': 'accepted'}
+
         @env.app.post('/fixture/finish')
         def finish():
+            env.controller.journal.finish_attempt(active_aid, 'blocked')
             env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
             env.controller.journal.update_run(ident, status='blocked')
             task = env.config.repo / 'tasks/9-first.md'
@@ -831,7 +848,7 @@ def test_existing_journal_upgrade_preserves_task_assignment_and_instruction_snap
     assert restarted.pending()['task'] == 'tasks/9-first.md'
     assert restarted.attempt('~'.join(folder.relative_to(env.config.state).parts))['instructions'] == 'Inspect the diff first.'
     with restarted.connect() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 3
+        assert db.execute('PRAGMA user_version').fetchone()[0] == 4
 
 
 def test_cli_launches_instruction_work_before_task_specific_docker_setup(environment, monkeypatch, tmp_path):
@@ -997,3 +1014,146 @@ def test_every_start_mode_is_rejected_while_a_run_is_active(environment, mode):
     assert env.controller.journal.run(ident)['notes'] == 'Original run note'
     assert len(env.systemd.launches) == 1
 
+
+
+def active_session(env):
+    ident = launch(env)
+    folder = attempt(env, ident)
+    aid = '~'.join(folder.relative_to(env.config.state).parts)
+    env.controller.journal.update_run(ident, status='running')
+    env.controller.journal.bind_session(aid, 'recorded-thread', 'active-turn')
+    return ident, aid, folder
+
+
+def session_peer(tmp_path, monkeypatch, **settings):
+    root = tmp_path / 'session-peer'
+    root.mkdir()
+    (root / 'settings.json').write_text(json.dumps(settings))
+    shutil.copyfile(Path(__file__).with_name('fixtures') / 'codex-session.py', root / 'codex')
+    (root / 'codex').chmod(0o700)
+    monkeypatch.setenv('SESSION_FIXTURE', str(root))
+    monkeypatch.setenv('PATH', str(root) + os.pathsep + os.environ['PATH'])
+    return root
+
+
+def test_live_message_http_guards_deduplication_and_bounds(environment):
+    env = environment
+    ident, aid, folder = active_session(env)
+    import uuid
+    fields = dict(attempt_id=aid, turn_id='active-turn', message_id=uuid.uuid4().hex, message='New direction')
+    assert env.client.post(f'/runs/{ident}/message', data=fields).status_code == 403
+    assert post(env, f'/runs/{ident}/message', **{**fields, 'turn_id': 'old-turn'}).status_code == 400
+    assert post(env, f'/runs/{ident}/message', **fields).status_code == 303
+    assert post(env, f'/runs/{ident}/message', **fields).status_code == 303
+    assert len(env.controller.journal.messages(ident)) == 1
+    assert post(env, f'/runs/{ident}/message', **{**fields, 'message': 'Changed payload'}).status_code == 400
+    for number in range(19):
+        env.controller.send_message(ident, aid, 'active-turn', uuid.uuid4().hex, 'Pending')
+    assert post(env, f'/runs/{ident}/message', **{**fields, 'message_id': uuid.uuid4().hex}).status_code == 400
+    assert len(env.controller.journal.messages(ident)) == 20
+    env.controller.journal.finish_attempt(aid, 'blocked')
+    assert all(m['status'] == 'rejected' for m in env.controller.journal.messages(ident))
+    assert post(env, f'/runs/{ident}/message', **{**fields, 'message_id': uuid.uuid4().hex}).status_code == 400
+
+
+@pytest.mark.parametrize('delivery,outcome', [('accept', 'accepted'), ('reject', 'rejected'), ('disconnect', 'unknown'), ('mismatch', 'unknown')])
+def test_shipping_app_server_message_acknowledgement_is_not_replayed(environment, tmp_path, monkeypatch, delivery, outcome):
+    import uuid
+    from concurrent.futures import ThreadPoolExecutor
+    env = environment
+    ident, aid, folder = active_session(env)
+    peer = session_peer(tmp_path, monkeypatch, delivery=delivery)
+    message_id = uuid.uuid4().hex
+    assert post(env, f'/runs/{ident}/message', attempt_id=aid, turn_id='active-turn', message_id=message_id, message='Steer this exact turn').status_code == 303
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(runner.execute, env.config.repo, folder, 'Fixture prompt', 'fixture-model')
+        if delivery in {'disconnect', 'mismatch'}:
+            with pytest.raises(RuntimeError, match='disconnected|different turn'):
+                future.result(timeout=8)
+        else:
+            assert future.result(timeout=8)['status'] == 'blocked'
+    assert env.controller.journal.messages(ident)[0]['status'] == outcome
+    # A lost HTTP response/repeated POST is the same submission, never a second steer.
+    assert post(env, f'/runs/{ident}/message', attempt_id=aid, turn_id='active-turn', message_id=message_id, message='Steer this exact turn').status_code == 303
+    requests = [json.loads(line) for line in (peer / 'requests.jsonl').read_text().splitlines()]
+    steers = [r for r in requests if r['method'] == 'turn/steer']
+    assert len(steers) == 1
+    assert steers[0]['params']['expectedTurnId'] == 'active-turn'
+    assert steers[0]['params']['threadId'] == 'recorded-thread'
+    assert steers[0]['params']['clientUserMessageId'] == message_id
+    assert env.controller.journal.claim_message(aid) == {}
+
+
+def test_turn_completion_closes_queued_and_unacknowledged_messages(environment):
+    import uuid
+    env = environment
+    ident, aid, folder = active_session(env)
+    for number in range(2):
+        env.controller.send_message(ident, aid, 'active-turn', uuid.uuid4().hex, f'Message {number}')
+    env.controller.journal.claim_message(aid)
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    env.controller.current()  # Reconcile a killed worker after inspecting its OS owner.
+    assert {m['status'] for m in env.controller.journal.messages(ident)} == {'unknown', 'rejected'}
+    assert not env.controller.live_attempt(ident)
+
+
+def test_continue_selects_and_resumes_owned_previous_conversation(environment, tmp_path, monkeypatch):
+    env = environment
+    ident, aid, folder = active_session(env)
+    # Exercise adoption of a real old exec receipt without inventing a session.
+    with env.controller.journal.connect() as db:
+        db.execute("UPDATE attempts SET thread_id='',turn_id='' WHERE id=?", (aid,))
+    (folder / 'events.jsonl').write_text(json.dumps({'type': 'thread.started', 'thread_id': 'recorded-thread'}) + '\n')
+    env.controller.journal.finish_attempt(aid, 'interrupted')
+    env.controller.journal.update_run(ident, status='interrupted')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    html = env.client.get('/runs/' + ident).text
+    assert f'value="{aid}" selected' in html
+    response = post(env, f'/runs/{ident}/resume', notes='Continue with my updated direction')
+    next_id = response.headers['location'].split('/')[-1]
+    new = env.controller.journal.run(next_id)
+    assert new['resume_attempt_id'] == aid and new['kind'] == 'instruction' and new['limit'] == 1
+    assert env.controller.journal.attempt(aid)['status'] == 'interrupted'
+    assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
+    new_folder = env.controller.batch(next_id) / 'task-001-resume'
+    new_folder.mkdir()
+    next_aid = '~'.join(new_folder.relative_to(env.config.state).parts)
+    env.controller.journal.begin_attempt(next_id, next_aid, 1, '')
+    peer = session_peer(tmp_path, monkeypatch, finish_immediately=True)
+    assert runner.execute(env.config.repo, new_folder, 'New direction', 'fixture-model')['status'] == 'blocked'
+    requests = [json.loads(line) for line in (peer / 'requests.jsonl').read_text().splitlines()]
+    methods = [r['method'] for r in requests]
+    assert 'thread/start' not in methods
+    assert methods.index('thread/read') < methods.index('thread/resume') < methods.index('turn/start')
+    resumed = next(r['params'] for r in requests if r['method'] == 'thread/resume')
+    assert resumed['threadId'] == 'recorded-thread' and resumed['excludeTurns'] is True
+    assert resumed['approvalsReviewer'] == 'auto_review' and resumed['sandbox'] == 'workspace-write'
+
+
+@pytest.mark.parametrize('settings', [{'cwd': '/different/checkout'}, {'thread_status': 'active'}])
+def test_resume_rejects_wrong_checkout_or_active_conversation(environment, tmp_path, monkeypatch, settings):
+    env = environment
+    ident, aid, folder = active_session(env)
+    env.controller.journal.finish_attempt(aid, 'blocked')
+    env.controller.journal.update_run(ident, status='blocked')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    next_id = env.controller.start('fixture', 'high', 1, '', 'Continue', resume_attempt_id=aid)
+    target = env.controller.batch(next_id) / 'task-001-resume'
+    target.mkdir()
+    next_aid = '~'.join(target.relative_to(env.config.state).parts)
+    env.controller.journal.begin_attempt(next_id, next_aid, 1, '')
+    peer = session_peer(tmp_path, monkeypatch, **settings)
+    with pytest.raises(ValueError, match='different checkout|still active'):
+        runner.execute(env.config.repo, target, 'Continue', 'fixture')
+    methods = [json.loads(line)['method'] for line in (peer / 'requests.jsonl').read_text().splitlines()]
+    assert 'turn/start' not in methods and 'thread/resume' not in methods
+
+
+def test_app_server_interactive_approval_never_defaults_to_accept(environment, tmp_path, monkeypatch):
+    env = environment
+    ident, aid, folder = active_session(env)
+    peer = session_peer(tmp_path, monkeypatch, approval_request=True)
+    with pytest.raises(RuntimeError, match='unsupported interactive action'):
+        runner.execute(env.config.repo, folder, 'Fixture prompt', 'fixture-model')
+    replies = [json.loads(line) for line in (peer / 'requests.jsonl').read_text().splitlines()]
+    assert not any(r.get('result', {}).get('decision') == 'accept' for r in replies)

@@ -11,7 +11,7 @@
         <span class="icon-tile">{{ icon("play") }}</span>
         <div>
           <h2>Start a run</h2>
-          <p>A fresh conversation for each task.</p>
+          <p>Continue a saved session or start a fresh conversation.</p>
         </div>
       </div>
       <form action="/start" method="post" class="stack">
@@ -26,6 +26,15 @@
             <option value="instruction" {{ 'selected' if defaults.mode == 'instruction' }}>Run my instructions</option>
           </select>
           <span class="hint">Start automatically launches recovery if task admission is blocked. Your prompt is preserved; previous task evidence and holds stay intact.</span>
+        </label>
+        <label>Session to continue
+          <select name="resume_attempt_id">
+            <option value="">Start a fresh conversation</option>
+            {% for session in sessions %}
+              <option value="{{ session.id }}" {{ 'selected' if session.id == defaults.resume_attempt_id }}>{{ session.started_at|date }} · {{ session.run_id[:8] }} · {{ session.task or 'Instruction run' }} · {{ session.status }}</option>
+            {% endfor %}
+          </select>
+          <span class="hint">Continue reuses this conversation and runs once. New instructions take priority over its history.</span>
         </label>
         <label>
           Assignment

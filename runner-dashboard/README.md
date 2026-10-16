@@ -61,10 +61,11 @@ a time; after it stops, choose the next action from the run's instruction form:
 
 | Control | Outcome |
 | --- | --- |
-| Continue with these instructions | Fresh conversation on the unfinished task. If admission fails, launches recovery automatically with the blocker and any new prompt. |
+| Continue with these instructions | Reuses the selected saved session, defaulting to this run’s latest session. Runs once with its conversation context and your new direction. Choosing a fresh conversation uses normal task admission with automatic recovery. |
 | Run my instructions | One operator-directed invocation, independent of queue eligibility. Investigate, repair task/queue metadata, split a prerequisite, reconcile a diff or implement explicitly directed work. Requires a prompt. |
 | Start from current queue | Re-evaluate the first eligible queue task, preserving previous work and history. If admission fails, launches recovery. |
-| Configure a new run | Choose the same three modes and change model, reasoning, task and limit. |
+| Configure a new run | Choose the mode/session and change model, reasoning, task and limit. |
+| Send to active agent | Delivers a message to this exact active conversation/turn without starting a run. |
 
 Assignment applies only to continuation mode. Switching to current queue mode
 discards the previous explicit assignment and selects from the current manifest.
@@ -86,8 +87,8 @@ mark any task complete or start later queued work. Current operator directions d
 its scope. Both task and instruction changes use the same Git publication checks;
 inspection-only `no_work` results are informational, not verified code delivery.
 
-If a task is active, save your new instructions, use **Stop now**, then choose the
-desired launch once it settles. The form survives polling, and a rejected launch
+While a task is active, use **Message the active agent** to add direction. To restart
+with saved context, use **Stop now**, then **Continue with these instructions** once it settles. The form survives polling, and a rejected launch
 keeps your typed prompt with an inline reason. Successful and rejected forms
 redirect to GET pages, so refresh never resubmits Start/Continue. Rejected forms
 use opaque draft IDs; prompts and tokens never go in URLs. No task-file status edit, journal
@@ -108,7 +109,8 @@ Parent plans and historical links never become assignments.
 The overview shows **Next task** and **why it is waiting** before launch.
 
 Unfinished work retains its exact journal assignment and saved instructions.
-Continue launches a fresh conversation on that task, inspecting the actual diff.
+Continue defaults to the run’s recorded conversation and inspects the actual diff.
+The session selector can choose another recorded conversation or start fresh.
 Continue cannot skip it or an earlier queued task. Current queue mode explicitly
 hands off the assignment while retaining its history, and still checks order,
 dependencies and holds. Unassigned Git changes/local commits require an explicit
@@ -119,7 +121,9 @@ metadata and a fresh generated queue. Task status and attempt outcome remain dis
 Command output appears when Codex emits its command-completion event; this is not
 a terminal emulator. Activity shows up to 40 recent entries from a 128 KiB byte
 window, with long entries shortened to 12,000 characters. Truncation is labeled;
-download `events.jsonl` for the full emitted record. Reconnecting refreshes the
+download `events.jsonl` for the saved activity record. App Server messages, commands,
+file changes, plans and errors are normalized into this format; text deltas and
+internal protocol notifications are not retained. Reconnecting refreshes the
 current snapshot, including changes to runner verification. Expanded command output
 stays attached to the same event as the window advances. Malformed event/result
 fields cannot establish success or break the activity view. History lists the 100 most recent attempts, including older CLI
@@ -136,17 +140,33 @@ such as the prompt's cloud restriction. Codex system/developer instructions, act
 execution permissions and the runner's structured result/Git completion checks
 still apply. This is prompt precedence, not a stronger OS permission mode.
 
-While work is running, **Save instructions** updates the note read by the next
-fresh invocation. It does not send a message into the current noninteractive Codex
-process. To redirect the current task, use **Stop now**, edit the instructions on
-the run page, then choose **Continue with these instructions**. Instructions can
+While work is running, **Send to active agent** uses Codex App Server `turn/steer`
+with the recorded thread and expected active turn. Message delivery is journaled as
+queued, sending, accepted, rejected or unknown. Accepted means the protocol accepted
+the message, not that the agent has completed it. A turn-ending race rejects the
+message rather than sending it to another turn. A lost acknowledgement is unknown
+and is never automatically replayed. Repeated submissions with the same ID and
+payload return the same receipt. Review unknown outcomes before resubmitting.
+Messages are at most 16 KiB UTF-8, with at most 20 pending per attempt; the view shows
+the latest 40. They use the same private identity, Origin and CSRF controls as starts.
+
+**Save instructions** updates only the note for the next invocation. To resume after
+stopping, choose **Session to continue** and **Continue with these instructions**.
+The default is that run’s latest recorded session. History → an attempt also offers
+**Resume this session**. A continuation creates a new one-invocation instruction-run
+receipt, preserves earlier outcomes, and does not complete or advance the task queue.
+Current direction and actual Git state take priority over historical conversation.
+Only non-legacy journal-owned sessions can be selected; old `codex exec` thread
+receipts are adopted from bounded private logs. The worker reads the saved thread’s
+checkout and status before `thread/resume`, refusing a different checkout or an active
+conversation. A missing/deleted session fails visibly; it never silently starts fresh. Instructions can
 also be saved after a run stops. **Continue / run again** opens this same editable
 form; **Change run settings** opens the full configuration form. The form retains the last run's model, reasoning,
 assignment and limit, with a fresh prompt box. Each attempt preserves its exact
 `operator-instructions.txt` and full `prompt.txt`, even if you later change the note.
 Notes are limited to 16 KiB of UTF-8 text and stay outside Git. Avoid secrets.
 
-The CLI supports the same behavior:
+The CLI supports fresh runs and pending notes; session selection/live messages use the dashboard:
 
 ```bash
 ~/.local/bin/vibeeasy-run --max-tasks 1 \
@@ -172,12 +192,12 @@ The CLI supports the same behavior:
   current task finishes normally. If the next invocation has already started,
   that invocation is the current task.
 - **Stop now:** prevents another task and sends SIGINT to the exact owned runner
-  unit. The runner interrupts its Codex process group, with bounded escalation.
+  unit. The runner requests `turn/interrupt` before bounded process-group cleanup.
   Source changes and private logs are preserved. Forced termination cannot prove
   every external fixture or command was cleaned up.
 - **Continue / run again:** opens the instruction form. **Continue with these
-  instructions** starts a fresh conversation with the same workflow and
-  your selected settings. The agent inspects staged/unstaged diffs, untracked files,
+  instructions** reuses the selected session, with new direction and a new receipt.
+  Select a fresh conversation explicitly to use normal task admission/recovery. The agent inspects staged/unstaged diffs, untracked files,
   local commits, task evidence and surviving owned processes before continuing.
   No Git reset, stash or automatic replay is used. Instruction runs provide a
   separate explicit outcome when queue admission itself needs repair.
@@ -209,8 +229,10 @@ token. Change the allowed login there and restart the dashboard if needed.
 State: `~/.local/state/vibeeasy-run/<checkout-hash>/journal.sqlite3` (mode 0600).
 This single SQLite journal owns runs, attempts, settings, exact assignments,
 pending notes, immutable instruction snapshots, run kind, parent run, stop requests
-and verification. The version-3 schema upgrade retains existing runs and attempts
-and stores recovery context separately from actual operator instructions. Rejected
+and verification. The version-4 schema upgrade retains existing runs and attempts
+and stores recovery context separately from actual operator instructions. It adds
+thread/turn IDs, the source attempt for resume, and durable message receipts. Worker
+termination rejects unsent messages and marks unacknowledged sends unknown. Rejected
 forms stay in the private journal, bounded to 30 drafts of up to 128 KiB each;
 drafts omit CSRF tokens and are confined to their GET page.
 Instruction runs do not release a pending task assignment; only verified task
@@ -250,6 +272,15 @@ Assets are local, with no CDN calls. The small browser script only handles SSE
 reconnection, output expansion and form feedback. State is one local SQLite file plus log/artifact files; one
 worker executes the existing `scripts/vibeeasy-run.py` through `systemd-run --user`.
 The runner remains the owner of prompts, Codex execution and Git verification.
+Each invocation owns a stdio-only Codex App Server process, initialized with
+workspace-write, on-request approvals and the existing `auto_review` reviewer.
+No App Server network listener is opened. Client-side interactive requests fail
+closed rather than silently approving actions. Notifications are normalized to
+the existing private event format; single protocol frames are capped at 4 MiB
+before decoding, and structured results at 64 KiB. A successful turn alone does
+not bypass structured-result or Git delivery checks. Protocol/settings were
+checked against CLI 0.162.1 generated schemas and a real saved-login steer/resume
+smoke; see [official App Server protocol](https://learn.chatgpt.com/docs/app-server).
 
 The server binds **127.0.0.1** with forwarded-header trust disabled. It requires
 the configured Host and allowed `Tailscale-User-Login` injected by Serve. POSTs also
@@ -296,8 +327,11 @@ npm run --prefix runner-dashboard build
 Tests use real HTTP routing, temporary files, Git and OS locks with a narrow fake
 systemd adapter/fake CLI. They cover admission, uncertain launch, continuation,
 instruction precedence/snapshots, stopping, identity/Origin/CSRF, path confinement,
-escaping, malformed logs, bounds and SSE snapshots.
+escaping, malformed logs, bounds and SSE snapshots. Real stdio fixture processes
+exercise accepted/rejected/unknown messages, duplicate delivery prevention, terminal
+races, historical exec receipt adoption and resume checkout/liveness guards.
 The Chromium regression checks stopped-run continuation with a newly typed prompt,
+live-message submission/acknowledgement and safe refresh, saved-session defaults,
 live-to-stopped polling without losing edits, task filtering, full-width list headers
 and layouts at phone, tablet and desktop widths. It uses a temporary loopback server
 and fake process adapter, never the installed service or an actual Codex run.
@@ -316,7 +350,9 @@ systemd and HTTP controls against a disposable checkout and bare Git remote, wit
 only Codex replaced by a fixture CLI. It proves malformed-queue recovery, immutable
 prompt snapshots, live-run exclusion, verified instruction delivery, preserved human
 holds/history and subsequent prerequisite assignment/delivery. Its exact units and
-private state directory are removed afterward. The host tests never contact a model
+private state directory are removed afterward. The same journey proves live-message
+acknowledgement, App Server turn interruption, lock release and Continue resuming
+the same thread without changing task admission. The host tests never contact a model
 or change Serve routes; missing user systemd fails the gate.
 Neither suite proves Tailscale HTTPS/identity routing, boot/logout
 behavior, real-account model access or hosted task acceptance. Verify one actual

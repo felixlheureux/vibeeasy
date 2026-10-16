@@ -79,7 +79,10 @@ with (pathlib.Path(state) / 'runner.lock').open('a') as lock:
     finally:
         for unit in units:
             subprocess.run(['systemctl', '--user', 'stop', unit], capture_output=True, timeout=10)
-            assert Systemd().inspect(unit).get('ActiveState') not in {'active', 'activating', 'deactivating'}
+            state_after_stop = Systemd().inspect(unit).get('ActiveState')
+            assert state_after_stop not in {'active', 'activating', 'deactivating'}
+            if state_after_stop == 'failed':
+                subprocess.run(['systemctl', '--user', 'reset-failed', unit], check=True, capture_output=True, timeout=10)
 
 
 def test_real_runner_instruction_recovery_and_queue_handoff(tmp_path, monkeypatch):
@@ -87,7 +90,7 @@ def test_real_runner_instruction_recovery_and_queue_handoff(tmp_path, monkeypatc
     scripts = repo / 'scripts'
     scripts.mkdir(parents=True)
     source = Path(__file__).resolve().parents[2]
-    for name in ['vibeeasy-run.py', 'runner_journal.py', 'runner_queue.py']:
+    for name in ['vibeeasy-run.py', 'runner_journal.py', 'runner_queue.py', 'runner_codex.py']:
         shutil.copyfile(source / 'scripts' / name, scripts / name)
     (repo / 'AGENTS.md').write_text('# Disposable host fixture\n')
     (repo / '.gitignore').write_text('__pycache__/\n')
@@ -150,6 +153,13 @@ def test_real_runner_instruction_recovery_and_queue_handoff(tmp_path, monkeypatc
             rejected = client.get(rejected.headers['location'])
             assert rejected.status_code == 400 and 'Keep this new prompt after rejection' in rejected.text
             assert post(f'/runs/{ident}/notes', 'Pending note; do not replace the active snapshot').status_code == 303
+            import uuid
+            live = journal.attempts(1, ident)[0]
+            message = client.post(f'/runs/{ident}/message', data={'csrf': config.csrf,
+                'attempt_id': live['id'], 'turn_id': live['turn_id'], 'message_id': uuid.uuid4().hex,
+                'message': 'Keep the held task intact.'}, headers={'Origin': config.origin})
+            assert message.status_code == 303
+            observed(lambda: journal.messages(ident)[0]['status'] == 'accepted')
             (binary / 'release-instruction').write_text('release')
             observed(lambda: journal.run(ident)['status'] in {'complete', 'failed'})
             assert journal.run(ident)['status'] == 'complete', (controller.batch(ident) / 'runner.log').read_text()
@@ -172,10 +182,45 @@ def test_real_runner_instruction_recovery_and_queue_handoff(tmp_path, monkeypatc
             assert journal.attempts(1, next_id)[0]['commit_sha'] == git('rev-parse', 'origin/main')
             assert '**Status:** blocked' in (repo / 'tasks/9-blocked.md').read_text()
             assert not git('status', '--porcelain')
+            pending_before_resume = journal.pending()
+            # Interrupt the shipping App Server worker, then Continue its exact session.
+            shutil.copyfile(Path(__file__).with_name('fixtures') / 'codex-session.py', binary / 'codex')
+            (binary / 'settings.json').write_text('{}')
+            response = post(f'/runs/{next_id}/instruction', 'Wait for my next direction.')
+            stopped_id = response.headers['location'].split('/')[-1]
+            units.append(journal.run(stopped_id)['unit'])
+            observed(lambda: bool(controller.live_attempt(stopped_id)))
+            source_attempt = journal.attempts(1, stopped_id)[0]
+            controller.control(stopped_id, 'interrupt')
+            observed(lambda: not controller.current()['live'])
+            assert journal.run(stopped_id)['status'] == 'interrupted'
+            assert journal.attempt(source_attempt['id'])['status'] == 'interrupted'
+            assert (controller.attempt_path(source_attempt['id']) / 'interrupted.txt').exists()
+            assert not controller.runner_busy()
+            (binary / 'settings.json').write_text(json.dumps({'finish_immediately': True}))
+            response = post(f'/runs/{stopped_id}/resume', 'Resume the same conversation context.')
+            resumed_id = response.headers['location'].split('/')[-1]
+            units.append(journal.run(resumed_id)['unit'])
+            observed(lambda: journal.run(resumed_id)['status'] in {'blocked', 'failed'})
+            observed(lambda: not controller.current()['live'])
+            assert journal.run(resumed_id)['status'] == 'blocked', (controller.batch(resumed_id) / 'runner.log').read_text()
+            assert journal.run(resumed_id)['resume_attempt_id'] == source_attempt['id']
+            assert journal.attempts(1, resumed_id)[0]['thread_id'] == source_attempt['thread_id']
+            requests = [json.loads(line) for line in (binary / 'requests.jsonl').read_text().splitlines()]
+            assert [r['method'] for r in requests].count('thread/start') == 1
+            assert [r['method'] for r in requests].count('thread/resume') == 1
+            assert [r['method'] for r in requests].count('turn/interrupt') == 1
+            assert journal.pending() == pending_before_resume
+            assert journal.attempt(old_attempt)['status'] == 'blocked'
+            assert '**Status:** blocked' in (repo / 'tasks/9-blocked.md').read_text()
+            assert not git('status', '--porcelain')
     finally:
         units.extend(record['unit'] for record in journal.runs() if record['unit'] and record['unit'] not in units)
         for unit in units:
             subprocess.run(['systemctl', '--user', 'stop', unit], capture_output=True, timeout=10)
-            assert Systemd().inspect(unit).get('ActiveState') not in {'active', 'activating', 'deactivating'}
+            state_after_stop = Systemd().inspect(unit).get('ActiveState')
+            assert state_after_stop not in {'active', 'activating', 'deactivating'}
+            if state_after_stop == 'failed':
+                subprocess.run(['systemctl', '--user', 'reset-failed', unit], check=True, capture_output=True, timeout=10)
         assert not controller.runner_busy()
         shutil.rmtree(state)

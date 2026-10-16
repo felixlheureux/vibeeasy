@@ -1,7 +1,8 @@
 # VibeEasy task runner
 
 The runner executes one repository task at a time on a dedicated Linux VM.
-Each task gets a fresh Codex conversation. Queue order and human holds belong
+Automatic queue tasks get fresh Codex conversations; dashboard Continue can
+reuse a selected saved session. Each invocation owns a stdio Codex App Server. Queue order and human holds belong
 to [tasks/queue.json](../tasks/queue.json), with a generated [table](../tasks/README.md); engineering and delivery rules belong
 to [AGENTS.md](../AGENTS.md) and [task authoring](task-authoring.md).
 
@@ -102,8 +103,10 @@ also retains the unfinished saved assignment; explicit current-queue handoff is
 described below.
 
 Unfinished journal assignments take precedence, including completion awaiting Git
-publication. Continue starts a fresh conversation on that same task with the saved
-instructions and actual Git diff. Unassigned changes/local commits require an
+publication. CLI continuation starts a fresh conversation on that same task with
+the saved instructions and actual Git diff. Dashboard Continue defaults to the
+run’s saved session; selecting a session creates one instruction-run receipt and
+preserves the conversation, earlier outcomes and pending task assignment. Unassigned changes/local commits require an
 explicit assignment after inspection; the runner never guesses their task.
 
 The agent implements the task, runs required checks, updates evidence, commits
@@ -155,8 +158,11 @@ the agent checks Docker/Corepack when needed, diagnoses failures, fixes owned is
 and reruns the required proof. Actual unavailable access/facts, unresolved decisions
 and unpassed required gates remain honest blockers after that work.
 
-For active runs, save instructions and stop the current process before launching a
-fresh conversation. Notes do not inject messages into an existing `codex exec`.
+For active runs, use the dashboard’s **Send to active agent** control. It targets
+the recorded thread and exact active turn with `turn/steer`; it never launches
+another run. Delivery receipts distinguish accepted, rejected and unknown outcomes;
+unknown delivery is never automatically replayed. **Save instructions** remains a
+note for a future invocation. See the dashboard’s [delivery and session contract](../runner-dashboard/README.md#your-instructions-take-precedence).
 The dashboard retains rejected prompts and provides all three launch modes; see its
 [recovery flow](../runner-dashboard/README.md#recover-and-redirect-from-the-dashboard).
 
@@ -292,7 +298,9 @@ All new runs group task directories under `batches/<run-id>/` within the same
 checkout state; `--watch` also discovers those logs.
 
 `journal.sqlite3` in the checkout state owns runs, attempts, settings, assignments,
-notes, stop requests and verification outcomes. SQLite uses short transactions;
+notes, stop requests and verification outcomes. Schema v4 also records thread/turn
+IDs, explicit session lineage and message delivery receipts. Unsent messages are
+rejected when a turn ends; unacknowledged sends become unknown. SQLite uses short transactions;
 no transaction spans Codex/systemd/Git work. The OS lock and systemd/process
 inspection remain the liveness authority. Older logs are imported as unverified
 history and cannot authorize continuation. No new status JSON files are written.
@@ -308,8 +316,9 @@ saved per invocation. Notes are limited to 16 KiB of UTF-8 text and appended las
 explicitly overriding conflicting default workflow/prompt/repository instructions.
 Codex system/developer rules, execution permissions and runner completion checks
 still apply. A note can replace the default cloud instruction, so use it deliberately.
-Changing a note does not inject a message into an already-running Codex process.
-The dashboard provides a form for pending notes and preserves them on Continue.
+Changing a pending note does not inject a message into the active turn. The dashboard
+provides separate live-message and pending-note forms. Continue uses the selected
+session and a new prompt; previous prompts remain in history rather than prefilled.
 
 ## Stop or recover
 
@@ -325,8 +334,11 @@ After interruption or failure, rerun the same command:
 
 A fresh agent receives the saved exact assignment and instructions, and inspects
 the actual Git state before continuing. Git diff and task criteria establish remaining work; previous
-logs only explain intent. No separate recovery mode or saved-conversation command
-is required. The agent is instructed to inspect surviving owned processes/results
+logs only explain intent. To preserve conversation context instead, use dashboard
+**Continue with these instructions**, selecting the recorded session (the latest
+session for that run is selected by default), or History → **Resume this session**.
+The worker verifies the saved session belongs to this checkout and is inactive.
+There is no silent fallback to a fresh conversation when a saved session cannot load. The agent is instructed to inspect surviving owned processes/results
 before repeating tests or uncertain effects, preserve unrelated edits, and never
 reset, stash or bulk-commit changes merely to clear the checkout.
 

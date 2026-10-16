@@ -17,25 +17,44 @@ function syncContinue() {
   if (summary) document.querySelectorAll('[data-continue],[data-start]').forEach(button => {
     button.disabled = button.form.dataset.submitting === 'true' || summary.dataset.checkoutBusy === 'true';
   });
+  const active = document.querySelector('[data-active-turn]');
+  if (active) {
+    document.querySelectorAll('[data-steer]').forEach(button => {
+      const target = button.form.querySelector('[data-message-turn]');
+      const hasText = button.form.elements.message.value.trim();
+      const changed = hasText && target.value && target.value !== active.dataset.activeTurn;
+      button.disabled = button.form.dataset.submitting === 'true' || !active.dataset.activeTurn || changed;
+      if (!hasText || !target.value) {
+        button.form.querySelector('[data-message-attempt]').value = active.dataset.activeAttempt;
+        target.value = active.dataset.activeTurn;
+      }
+    });
+    const hint = document.querySelector('[data-steer-hint]');
+    const target = document.querySelector('[data-message-turn]');
+    const changed = active.dataset.activeTurn && target && target.value && target.value !== active.dataset.activeTurn;
+    if (hint) hint.textContent = changed ? 'The targeted turn ended. Your text is preserved; refresh to choose the current turn before sending.' : active.dataset.activeTurn ? 'Messages target this active turn only.' : 'No active turn. Resume a conversation from this run or history.';
+  }
 }
 document.addEventListener('htmx:afterSwap', syncContinue);
 function syncRunMode() {
   const mode = document.querySelector('select[name="mode"]');
   if (!mode) return;
   const form = mode.form;
-  form.elements.task.disabled = mode.value !== 'continue';
-  form.elements.limit.disabled = mode.value === 'instruction';
+  const resuming = mode.value === 'continue' && !!form.elements.resume_attempt_id.value;
+  form.elements.task.disabled = mode.value !== 'continue' || resuming;
+  form.elements.resume_attempt_id.disabled = mode.value !== 'continue';
+  form.elements.limit.disabled = mode.value === 'instruction' || resuming;
   form.elements.notes.required = mode.value === 'instruction';
   form.querySelector('[data-note-requirement]').textContent = mode.value === 'instruction' ? 'required' : 'optional';
-  form.querySelector('[data-task-hint]').textContent = mode.value === 'instruction'
+  form.querySelector('[data-task-hint]').textContent = resuming ? 'Continue resumes the selected conversation with its existing context.' : mode.value === 'instruction'
     ? 'Instruction runs work independently of task assignments.'
     : mode.value === 'queue' ? 'The current queue selects the next task. Explain how to preserve unfinished work below.'
     : 'Leave blank to continue unfinished work or select the next task.';
-  form.querySelector('[data-limit-hint]').textContent = mode.value === 'instruction'
+  form.querySelector('[data-limit-hint]').textContent = resuming ? 'A saved-session continuation runs once.' : mode.value === 'instruction'
     ? 'Instruction runs execute once.' : 'Sequential, up to this many. An exact assignment runs one task.';
 }
 document.addEventListener('change', (event) => {
-  if (event.target.matches('select[name="mode"]')) syncRunMode();
+  if (event.target.matches('select[name="mode"],select[name="resume_attempt_id"]')) syncRunMode();
 });
 document.addEventListener('DOMContentLoaded', () => {
   syncContinue();

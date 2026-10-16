@@ -22,10 +22,27 @@
       </div>
     </section>
     <aside>
+      <section class="card" id="live-message">
+        <h2>{{ icon("message-square-plus") }} Message the active agent</h2>
+        <p class="hint">Send direction into the current conversation while it works. This does not launch another run.</p>
+        {% if message_error %}<p class="error-note" role="alert">{{ message_error }}</p>{% endif %}
+        <form action="/runs/{{ ident }}/message" method="post" class="stack">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="message_id" value="{{ message_id }}">
+          <input type="hidden" name="attempt_id" value="{{ message_attempt_id|default(live_attempt.id or '') }}" data-message-attempt>
+          <input type="hidden" name="turn_id" value="{{ message_turn_id|default(live_attempt.turn_id or '') }}" data-message-turn>
+          <label>
+            <span class="sr-only">Message to the active agent</span>
+            <textarea name="message" rows="4" required placeholder="Add context or change direction…">{{ message or '' }}</textarea>
+          </label>
+          <button class="button primary full" type="submit" data-steer {{ 'disabled' if not live_attempt }}>Send to active agent</button>
+          <p class="hint" data-steer-hint>{{ 'Messages target this active turn only.' if live_attempt else 'Available when the agent has an active turn. Resume a session below or from history after it stops.' }}</p>
+        </form>
+      </section>
       <section class="card" id="operator-note">
         <h2>{{ icon("message-square-plus") }} Operator instructions</h2>
-        <p class="hint">Give the next conversation direction. Existing work and run history stay intact.</p>
-        {% if error %}<p class="error-note" role="alert">{{ error }}</p>{% endif %}
+        <p class="hint">Continue a saved conversation with new direction, or start fresh work. Existing files and run history stay intact.</p>
+        {% if error and not message_error %}<p class="error-note" role="alert">{{ error }}</p>{% endif %}
         {% if request.query_params.get("saved") %}
           <p class="success-note"
              role="status">Instructions saved. Each task keeps the instructions it started with.</p>
@@ -36,8 +53,17 @@
             <span class="sr-only">Instructions for the next task</span>
             <textarea name="notes" rows="8" placeholder="Give the next task direction…">{{ notes }}</textarea>
           </label>
-          <p class="hint">Your direction overrides default workflow instructions. If a run is active, save this note and use Stop now before restarting.</p>
+          <p class="hint">Your direction overrides default workflow instructions. To steer a running agent, use Message the active agent above.</p>
           <button class="button secondary full" type="submit">Save instructions</button>
+          <label>Session to continue
+            <select name="resume_attempt_id">
+              <option value="">Start a fresh conversation</option>
+              {% for session in sessions %}
+                <option value="{{ session.id }}" {{ 'selected' if session.id == selected_session }}>{{ session.started_at|date }} · {{ session.run_id[:8] }} · {{ session.task or 'Instruction run' }} · {{ session.status }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <p class="hint">Continue reuses the selected conversation’s context. New instructions take priority over its history.</p>
           <button class="button primary full" type="submit" formaction="/runs/{{ ident }}/resume"
                   data-continue {{ 'disabled' if checkout_busy }}>{{ icon("play") }} Continue with these instructions</button>
           <button class="button secondary full" type="submit" formaction="/runs/{{ ident }}/instruction"

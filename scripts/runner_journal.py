@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import stat
@@ -23,7 +24,7 @@ class Journal:
         os.close(descriptor)
         self.path.chmod(0o600)
         with self.connect() as db:
-            if db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1, 2, 3):
+            if db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1, 2, 3, 4):
                 raise ValueError('Unsupported execution journal version.')
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS runs (
@@ -58,7 +59,22 @@ class Journal:
                 db.execute("ALTER TABLE runs ADD COLUMN parent_run_id TEXT NOT NULL DEFAULT ''")
             if 'recovery_reason' not in columns:
                 db.execute("ALTER TABLE runs ADD COLUMN recovery_reason TEXT NOT NULL DEFAULT ''")
-            db.execute('PRAGMA user_version=3')
+            if 'resume_attempt_id' not in columns:
+                db.execute("ALTER TABLE runs ADD COLUMN resume_attempt_id TEXT NOT NULL DEFAULT ''")
+            attempt_columns = {row['name'] for row in db.execute('PRAGMA table_info(attempts)')}
+            for name in ('thread_id', 'turn_id'):
+                if name not in attempt_columns:
+                    db.execute(f"ALTER TABLE attempts ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+            db.execute("""CREATE TABLE IF NOT EXISTS live_messages (
+                id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES attempts(id),
+                thread_id TEXT NOT NULL, turn_id TEXT NOT NULL,
+                text TEXT NOT NULL CHECK(length(CAST(text AS BLOB)) BETWEEN 1 AND 16384),
+                created_at REAL NOT NULL, updated_at REAL NOT NULL,
+                status TEXT NOT NULL DEFAULT 'queued', detail TEXT NOT NULL DEFAULT ''
+            )""")
+            db.execute('CREATE INDEX IF NOT EXISTS messages_by_attempt ON live_messages(attempt_id, created_at)')
+            db.execute('CREATE INDEX IF NOT EXISTS messages_by_delivery ON live_messages(attempt_id, status, created_at, id)')
+            db.execute('PRAGMA user_version=4')
 
     @contextmanager
     def connect(self):
@@ -92,21 +108,21 @@ class Journal:
         with self.connect() as db:
             return [self.row(row) for row in db.execute('SELECT * FROM runs WHERE legacy=0 ORDER BY created_at DESC LIMIT ?', (limit,))]
 
-    def create_run(self, model, reasoning, limit, task, notes, explicit_task='', unit=False, kind='task', parent_run_id='', recovery_reason=''):
-        if kind not in {'task', 'instruction'} or (kind == 'instruction' and (limit != 1 or not (notes.strip() or recovery_reason))):
+    def create_run(self, model, reasoning, limit, task, notes, explicit_task='', unit=False, kind='task', parent_run_id='', recovery_reason='', resume_attempt_id=''):
+        if kind not in {'task', 'instruction'} or (kind == 'instruction' and (limit != 1 or not (notes.strip() or recovery_reason or resume_attempt_id))):
             raise ValueError('An instruction run needs instructions and exactly one invocation.')
         ident = uuid.uuid4().hex
         record = dict(id=ident, unit='vibeeasy-runner-' + ident + '.service' if unit else '',
                       created_at=time.time(), model=model, reasoning=reasoning, task_limit=limit,
                       task=task, explicit_task=explicit_task, notes=notes, kind=kind, parent_run_id=parent_run_id,
-                      recovery_reason=recovery_reason)
+                      recovery_reason=recovery_reason, resume_attempt_id=resume_attempt_id)
         with self.connect() as db:
             columns = ','.join(record)
             db.execute(f'INSERT INTO runs ({columns}) VALUES ({",".join("?" for _ in record)})', tuple(record.values()))
         return self.run(ident)
 
     def save_form(self, path, form, error):
-        values = {key: form[key] for key in ('model', 'reasoning', 'limit', 'task', 'notes', 'resume', 'mode') if key in form}
+        values = {key: form[key] for key in ('model', 'reasoning', 'limit', 'task', 'notes', 'resume', 'mode', 'message', 'message_id', 'attempt_id', 'turn_id', 'resume_attempt_id') if key in form}
         payload = json.dumps({'form': values, 'error': str(error)[:2000]}, ensure_ascii=False)
         if len(payload.encode('utf-8')) > 131072:
             raise ValueError('Saved form exceeds 128 KiB.')
@@ -157,7 +173,7 @@ class Journal:
                 raise ValueError('Unknown run.')
             if run['stop_requested']:
                 return None
-            if run['kind'] == 'instruction' and not (run['notes'].strip() or run['recovery_reason']):
+            if run['kind'] == 'instruction' and not (run['notes'].strip() or run['recovery_reason'] or run['resume_attempt_id']):
                 raise ValueError('Instruction run has no instructions; add direction before launching it again.')
             # Assignment and immutable instruction snapshot commit together, before launch.
             db.execute('UPDATE runs SET task=? WHERE id=?', (task, run_id))
@@ -165,8 +181,96 @@ class Journal:
                        (ident, run_id, ordinal, task, run['notes'], time.time()))
         return self.attempt(ident)
 
+    def session_thread(self, ident):
+        """Import only an owned, non-legacy exec receipt, never arbitrary Codex sessions."""
+        record = self.attempt(ident)
+        if not record or record['legacy']:
+            raise ValueError('This attempt has no resumable owned session.')
+        if record['thread_id']:
+            return record['thread_id']
+        parts = ident.split('~')
+        if len(parts) != 3 or parts[0] != 'batches' or not re.fullmatch(r'[a-f0-9]{32}', parts[1]) or not re.fullmatch(r'task-[A-Za-z0-9_-]+', parts[2]):
+            return ''
+        path = self.state.joinpath(*parts, 'events.jsonl')
+        if path.is_symlink() or any(self.state.joinpath(*parts[:number]).is_symlink() for number in range(1, len(parts) + 1)):
+            raise ValueError('Session receipts must not be symbolic links.')
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            return ''
+        with os.fdopen(fd, 'rb') as source:
+            if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+                raise ValueError('Session receipt must be a regular file.')
+            data = source.read(65536)
+        for line in data.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict) and event.get('type') == 'thread.started':
+                thread = event.get('thread_id', '')
+                if isinstance(thread, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,100}', thread):
+                    with self.connect() as db:
+                        db.execute("UPDATE attempts SET thread_id=? WHERE id=? AND thread_id=''", (thread, ident))
+                    return thread
+        return ''
+
+    def bind_session(self, ident, thread_id, turn_id=''):
+        with self.connect() as db:
+            changed = db.execute("UPDATE attempts SET thread_id=?,turn_id=? WHERE id=? AND status='running'", (thread_id, turn_id, ident))
+            if changed.rowcount != 1:
+                raise ValueError('Attempt is no longer running.')
+
+    def enqueue_message(self, ident, attempt_id, turn_id, message_id, text):
+        if not re.fullmatch(r'[a-f0-9]{32}', message_id) or not text.strip() or len(text.encode('utf-8')) > 16384:
+            raise ValueError('Supply a message of 1–16 KiB and a valid submission ID.')
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            prior = db.execute('SELECT * FROM live_messages WHERE id=?', (message_id,)).fetchone()
+            if prior:
+                if (prior['attempt_id'], prior['turn_id'], prior['text']) != (attempt_id, turn_id, text):
+                    raise ValueError('Submission ID already belongs to another message.')
+                return dict(prior)
+            attempt = db.execute("""SELECT a.* FROM attempts a JOIN runs r ON r.id=a.run_id
+                WHERE a.id=? AND r.id=? AND a.status='running' AND r.status='running' AND r.stop_requested=0""", (attempt_id, ident)).fetchone()
+            if not attempt or not attempt['thread_id'] or not turn_id or attempt['turn_id'] != turn_id:
+                raise ValueError('That turn is no longer accepting messages. Refresh the run.')
+            count = db.execute("SELECT count(*) FROM live_messages WHERE attempt_id=? AND status IN ('queued','sending')", (attempt_id,)).fetchone()[0]
+            if count >= 20:
+                raise ValueError('Twenty messages are pending. Wait for delivery before sending more.')
+            now = time.time()
+            db.execute('INSERT INTO live_messages(id,attempt_id,thread_id,turn_id,text,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+                       (message_id, attempt_id, attempt['thread_id'], turn_id, text, now, now))
+            return dict(db.execute('SELECT * FROM live_messages WHERE id=?', (message_id,)).fetchone())
+
+    def claim_message(self, attempt_id):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("SELECT * FROM live_messages WHERE attempt_id=? AND status='queued' ORDER BY created_at,id LIMIT 1", (attempt_id,)).fetchone()
+            if not row:
+                return {}
+            db.execute("UPDATE live_messages SET status='sending',updated_at=? WHERE id=?", (time.time(), row['id']))
+            return dict(row)
+
+    def settle_message(self, ident, status, detail=''):
+        if status not in {'accepted', 'rejected', 'unknown'}:
+            raise ValueError('Invalid message outcome.')
+        with self.connect() as db:
+            db.execute("UPDATE live_messages SET status=?,detail=?,updated_at=? WHERE id=? AND status='sending'",
+                       (status, detail[:1000], time.time(), ident))
+
+    @staticmethod
+    def close_messages(db, attempt_id):
+        db.execute("UPDATE live_messages SET status=CASE status WHEN 'sending' THEN 'unknown' ELSE 'rejected' END,detail='Turn ended before confirmed delivery; no automatic replay.',updated_at=? WHERE attempt_id=? AND status IN ('queued','sending')", (time.time(), attempt_id))
+
+    def messages(self, run_id):
+        with self.connect() as db:
+            return [dict(row) for row in db.execute("""SELECT m.* FROM live_messages m JOIN attempts a ON a.id=m.attempt_id
+                WHERE a.run_id=? ORDER BY m.created_at DESC,m.id DESC LIMIT 40""", (run_id,))]
+
     def finish_attempt(self, ident, status, message='', commit_sha=''):
         with self.connect() as db:
+            self.close_messages(db, ident)
             db.execute('UPDATE attempts SET status=?,message=?,commit_sha=?,finished_at=? WHERE id=?',
                        (status, message, commit_sha, time.time(), ident))
 
@@ -176,6 +280,8 @@ class Journal:
             db.execute('BEGIN IMMEDIATE')
             changed = db.execute("UPDATE runs SET status=?,finished_at=? WHERE id=? AND status IN ('starting','running')", (outcome, time.time(), ident))
             if changed.rowcount:
+                for attempt in db.execute("SELECT id FROM attempts WHERE run_id=? AND status='running'", (ident,)).fetchall():
+                    self.close_messages(db, attempt['id'])
                 db.execute("UPDATE attempts SET status=?,finished_at=?,message=? WHERE run_id=? AND status='running'",
                            (outcome, time.time(), 'Runner stopped without a verified terminal receipt.', ident))
 
