@@ -18,29 +18,39 @@ function syncContinue() {
     button.disabled = button.form.dataset.submitting === 'true' || summary.dataset.checkoutBusy === 'true';
   });
   const current = document.querySelector('[data-run-live]');
-  const liveForm = document.querySelector('#live-message');
-  if (current && liveForm) liveForm.hidden = current.dataset.runLive !== 'true' && !liveForm.querySelector('textarea').value.trim() && !liveForm.querySelector('[role="alert"]');
-  if (liveForm) {
-    liveForm.parentElement.hidden = liveForm.hidden;
-    liveForm.closest('.run-grid').classList.toggle('single', liveForm.hidden);
+  const composer = document.querySelector('[data-agent-composer]');
+  if (!current || !composer) return;
+  const live = current.dataset.runLive === 'true';
+  const text = composer.querySelector('textarea');
+  const panel = composer.closest('#live-message');
+  const visible = live || current.dataset.currentRun === 'true' || text.value.trim() || panel.querySelector('[role="alert"]');
+  panel.hidden = !visible;
+  panel.parentElement.hidden = !visible;
+  panel.closest('.run-grid').classList.toggle('single', !visible);
+  composer.action = `/runs/${panel.dataset.runId}/${live ? 'message' : 'resume'}`;
+  text.name = live ? 'message' : 'notes';
+  text.placeholder = live ? 'Add context or change direction…' : 'Tell the agent what to fix or continue…';
+  panel.querySelector('[data-composer-title]').textContent = live ? 'Message the active agent' : 'Continue this run';
+  panel.querySelector('[data-composer-description]').textContent = live ? 'Add direction while this run is working.' : 'Send instructions and continue working from this conversation.';
+  panel.querySelector('[data-composer-label]').textContent = live ? 'Message to the active agent' : 'Instructions to continue';
+  const target = composer.querySelector('[data-message-turn]');
+  const changed = text.value.trim() && target.value && target.value !== current.dataset.activeTurn;
+  if (!text.value.trim() || !target.value) {
+    composer.querySelector('[data-message-attempt]').value = current.dataset.activeAttempt;
+    target.value = current.dataset.activeTurn;
   }
-  const active = document.querySelector('[data-active-turn]');
-  if (active) {
-    document.querySelectorAll('[data-steer]').forEach(button => {
-      const target = button.form.querySelector('[data-message-turn]');
-      const hasText = button.form.elements.message.value.trim();
-      const changed = hasText && target.value && target.value !== active.dataset.activeTurn;
-      button.disabled = button.form.dataset.submitting === 'true' || !active.dataset.activeTurn || changed;
-      if (!hasText || !target.value) {
-        button.form.querySelector('[data-message-attempt]').value = active.dataset.activeAttempt;
-        target.value = active.dataset.activeTurn;
-      }
-    });
-    const hint = document.querySelector('[data-steer-hint]');
-    const target = document.querySelector('[data-message-turn]');
-    const changed = active.dataset.activeTurn && target && target.value && target.value !== active.dataset.activeTurn;
-    if (hint) hint.textContent = changed ? 'The targeted turn ended. Your text is preserved; refresh to choose the current turn before sending.' : active.dataset.activeTurn ? 'Messages target this active turn only.' : 'No active turn. Resume a conversation from this run or history.';
-  }
+  composer.querySelector('[data-resume-session]').value = current.dataset.resumeAttempt;
+  const button = composer.querySelector('[data-steer]');
+  button.textContent = live ? 'Send to active agent' : 'Continue with instructions';
+  button.disabled = composer.dataset.submitting === 'true' || (live
+    ? !current.dataset.activeTurn || changed
+    : current.dataset.checkoutBusy === 'true' || current.dataset.currentRun !== 'true');
+  panel.querySelector('[data-steer-hint]').textContent = live
+    ? changed ? 'The targeted turn ended. Your text is preserved; refresh to choose the current turn before sending.' : current.dataset.activeTurn ? 'Messages target this active turn only.' : 'Waiting for the agent’s active turn.'
+    : current.dataset.currentRun !== 'true' ? 'Open the latest run to continue.'
+    : current.dataset.checkoutBusy === 'true' ? 'Another run is still active. Wait for it to stop.'
+    : current.dataset.resumeAttempt ? 'Reuses this conversation and preserves existing files.'
+    : 'No saved conversation is available; continues with your files in a new conversation.';
 }
 function expandedDetails(root) {
   return new Set([...root.querySelectorAll('details[open][data-key]')].map(el => el.dataset.key));

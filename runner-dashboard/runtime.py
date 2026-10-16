@@ -1,5 +1,6 @@
 """Local run ownership, systemd adapter and bounded private log projections."""
 from contextlib import contextmanager
+from collections import OrderedDict
 from dataclasses import dataclass
 import fcntl
 import hashlib
@@ -12,6 +13,7 @@ import sqlite3
 import subprocess
 import time
 import sys
+import threading
 
 import tasks
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -21,6 +23,9 @@ import runner_queue
 ACTIVE = {"active", "activating", "deactivating", "reloading"}
 FINAL = {"complete", "failed", "interrupted", "stopped", "blocked", "needs_cloud", "no_work"}
 TAIL_BYTES = 128 * 1024
+TASK_SCAN_BYTES = 2 * 1024 * 1024
+TASK_LINE_BYTES = 64 * 1024
+TASK_CACHE_SIZE = 100
 
 
 def open_private(path):
@@ -127,6 +132,9 @@ class Controller:
         self.systemd = systemd or Systemd()
         self.journal = Journal(self.state)
         self.journal.import_legacy()
+        # Display-only projection. Assignment/admission remains in the journal.
+        self._task_reports = OrderedDict()
+        self._task_report_lock = threading.Lock()
 
     @contextmanager
     def admission(self):
@@ -357,7 +365,10 @@ class Controller:
         outcome = record['status']
         if outcome == 'running' and not run['live']:
             outcome = 'interrupted'
+        summary_message = (result.get('summary', '') + '\nNext: ' + result.get('next_action', '')).strip()[:2000]
         return {'id': ident, 'folder': str(folder), 'task': record['task'] or 'Instruction run', 'kind': record['kind'],
+                'task_info': self.task_info(record, folder),
+                'message_in_result': bool(result and record['message'] in {result.get('summary', ''), summary_message}),
                 'model': record['model'], 'reasoning': record['reasoning'],
                 'permissions': 'not recorded' if record['legacy'] else 'Approve for me (workspace-write)',
                 'started_at': record['started_at'], 'result': result, 'status': outcome, 'live': run['live'],
@@ -365,6 +376,84 @@ class Controller:
                 'instructions': record['instructions'], 'commit_sha': record['commit_sha'],
                 'batch': '' if record['legacy'] else record['run_id'],
                 'thread_id': '' if record['legacy'] else self.journal.session_thread(ident)}
+
+    def task_info(self, record, folder):
+        name = record['task'].removeprefix('tasks/')
+        reported = not bool(name)
+        if reported:
+            name = self.reported_task(record['id'], folder)
+        if not name:
+            return {}
+        try:
+            if name.isdecimal():
+                # Old agents reported task numbers rather than the exact marker.
+                matches = []
+                for candidate in (self.config.repo / 'tasks').glob(name + '-*.md'):
+                    matches.append(candidate.name)
+                    if len(matches) == 2:
+                        return {}
+                if not matches:
+                    return {}
+                name = matches[0]
+            item = tasks.metadata(self.config.repo, name)
+            return {key: item[key] for key in ('name', 'title', 'number')} | {'reported': reported}
+        except (FileNotFoundError, ValueError, UnicodeError):
+            # A task can be removed/renamed after a historical run; keep its label.
+            return {}
+
+    def reported_task(self, ident, folder):
+        """Incrementally project only agent progress, never command output or admission."""
+        try:
+            source = open_private(folder / 'events.jsonl')
+        except FileNotFoundError:
+            return ''
+        with source, self._task_report_lock:
+            info = os.fstat(source.fileno())
+            identity = (info.st_dev, info.st_ino)
+            state = self._task_reports.pop(ident, None)
+            if not state or state['identity'] != identity or info.st_size < state['offset']:
+                state = dict(identity=identity, offset=0, skipping=False, name='', explicit=False)
+            source.seek(state['offset'])
+            budget = TASK_SCAN_BYTES
+            while budget > 0:
+                start = source.tell()
+                line = source.readline(min(TASK_LINE_BYTES + 1, budget))
+                if not line:
+                    break
+                budget -= len(line)
+                if not line.endswith(b'\n'):
+                    if not state['skipping'] and len(line) <= TASK_LINE_BYTES:
+                        source.seek(start)  # Incomplete record: retry after append/next chunk.
+                        break
+                    state['skipping'] = True
+                    continue
+                if state['skipping'] or len(line) > TASK_LINE_BYTES:
+                    state['skipping'] = False
+                    continue
+                try:
+                    event = json.loads(line)
+                except (ValueError, UnicodeError):
+                    continue
+                item = event.get('item') if isinstance(event, dict) else None
+                if not isinstance(event, dict) or event.get('type') != 'item.completed' or not isinstance(item, dict) or item.get('type') != 'agent_message':
+                    continue
+                text = item.get('text')
+                if not isinstance(text, str):
+                    continue
+                marker = re.search(r'(?m)^TASK_SELECTED:\s*`?tasks/([0-9]+-[A-Za-z0-9_-]+\.md)`?\s*$', text)
+                if marker:
+                    state['name'] = marker.group(1)
+                    state['explicit'] = True
+                elif not state['explicit']:
+                    numbers = set(re.findall(r'\btask\s+#?([0-9]+)\b', text, re.I))
+                    if len(numbers) == 1:
+                        state['name'] = numbers.pop()
+            state['offset'] = source.tell()
+            self._task_reports[ident] = state
+            while len(self._task_reports) > TASK_CACHE_SIZE:
+                self._task_reports.popitem(last=False)
+            # Earlier progress is not presented as current while backfill is pending.
+            return state['name'] if state['offset'] == info.st_size else ''
 
     def activity(self, folder):
         text, cursor, truncated = tail(folder / "events.jsonl")

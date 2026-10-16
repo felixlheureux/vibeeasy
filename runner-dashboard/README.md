@@ -14,7 +14,7 @@ from [local development](../docs/local-development.md) is still required.
 cd ~/work/vibeeasy
 git pull --ff-only
 sudo apt update
-sudo apt install -y python3-venv
+sudo apt install -y python3-venv bubblewrap
 
 bash runner-dashboard/install.sh
 sudo loginctl enable-linger "$(id -un)"
@@ -72,7 +72,7 @@ used. Rejected submissions retain the operator’s explicit choices and prompt.
 
 **Run history** lists runs. Every entry opens the same run page, which contains
 activity, results, instruction snapshots and private log downloads. There is no
-separate attempt page or continuation panel. A run that contains several tasks
+separate attempt page or session-selection panel. A run that contains several tasks
 has links under Run details to inspect each task on that same page. Current/latest
 run and History links make navigation explicit. History offers Current run while
 work is active, or Start a run when idle, never both. Historical CLI logs use this view
@@ -91,8 +91,12 @@ mark any task complete or start later queued work. Current operator directions d
 its scope. Both task and instruction changes use the same Git publication checks;
 inspection-only `no_work` results are informational, not verified code delivery.
 
-While a task is active, use **Message the active agent** to add direction. To restart
-with saved context, use **Stop now**, then Start a run → Resume work once it settles.
+The latest run keeps one instruction box on its activity page. While active, it
+sends direction to the agent. Once stopped, including blocked or failed, it becomes
+**Continue with instructions** and resumes that run’s saved conversation. Typed text
+survives this transition without a page refresh. A blocker stops automatic work;
+it never disables this manual continuation. If no conversation was recorded, the
+box explicitly says it will continue with the files in a new conversation.
 A rejected launch
 keeps your typed prompt with an inline reason. Successful and rejected forms
 redirect to GET pages, so refresh never resubmits a start or message. Rejected forms
@@ -132,6 +136,15 @@ current snapshot, including changes to runner verification. Expanded command out
 stays attached to the same event as the window advances. Malformed event/result
 fields cannot establish success or break the activity view. History lists up to
 100 recent runs, including startup failures and imported CLI history.
+The activity heading links to the assigned task. Instruction runs link to the task
+announced by the agent, labeled as reported progress rather than queue admission.
+Older agents without exact task announcements use unambiguous task-number references
+in agent progress; commands and their output never select a task. The display replays
+at most 2 MiB of new log data per update, ignores records over 64 KiB and caches up
+to 100 display cursors in memory. Backfill does not display an earlier task as current.
+The final blocker summary and next action appear once; distinct runner failures
+remain visible separately.
+
 Older records without runner verification/settings say **unverified** or
 **not recorded**; an agent's success message alone never becomes verified success.
 
@@ -154,8 +167,9 @@ payload return the same receipt. Review unknown outcomes before resubmitting.
 Messages are at most 16 KiB UTF-8, with at most 20 pending per attempt; the view shows
 the latest 40. They use the same private identity, Origin and CSRF controls as starts.
 
-To resume after stopping, open **Start a run**, choose **Resume work**, select
-**Session to continue**, and optionally add instructions. Press **Start run**.
+To resume after stopping, type instructions on the latest run page and press
+**Continue with instructions**. Its saved session is selected automatically. To choose
+a different session, open **Start a run → Resume work** and select it explicitly.
 A continuation creates a new one-invocation instruction-run receipt, preserves
 earlier outcomes, and does not complete or advance the task queue. Current
 direction and actual Git state take priority over historical conversation.
@@ -167,7 +181,8 @@ silently starts fresh.
 
 Live events update the run’s stopped state without reloading. Details, diagnostics
 and command-output accordions retain their open/closed state during updates. The
-live-message form hides after stopping unless it contains unsent text or an error.
+instruction box remains available on the latest stopped run. Historical runs link
+to the latest run; their controls cannot start competing work.
 Each task keeps its exact instructions and full prompt in private files, available
 under **Files and diagnostics** within its activity. Instructions remain limited
 to 16 KiB of UTF-8 text outside Git. Avoid secrets.
@@ -259,6 +274,9 @@ inspect the intended Git target. Docker/Corepack readiness is checked by the age
 when the work needs it, not before every conversation. Starting the already-configured
 local Docker service is authorized routine setup; the agent diagnoses failures and
 continues where possible without changing sudo policy or credentials.
+On Linux, install the distribution’s `bubblewrap` package so Codex finds `bwrap`
+on PATH. Existing missing-helper warnings remain historical log evidence; later
+Codex processes use the installed helper. See the [Codex sandbox prerequisites](https://learn.chatgpt.com/docs/sandboxing#prerequisites).
 The installer captures the current PATH for
 the user service and runner. Re-run it after moving Node/Codex installations.
 

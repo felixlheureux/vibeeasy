@@ -1,5 +1,5 @@
 {% from 'base.html' import icon, badge %}
-<section data-active-attempt="{{ live_attempt.id or '' }}" data-active-turn="{{ live_attempt.turn_id or '' }}" class="card run-summary" data-run-live="{{ 'true' if run.live else 'false' }}" data-checkout-busy="{{ 'true' if checkout_busy else 'false' }}">
+<section data-resume-attempt="{{ resume_attempt.id or '' }}" data-current-run="{{ 'true' if current.id == ident else 'false' }}" data-active-attempt="{{ live_attempt.id or '' }}" data-active-turn="{{ live_attempt.turn_id or '' }}" class="card run-summary" data-run-live="{{ 'true' if run.live else 'false' }}" data-checkout-busy="{{ 'true' if checkout_busy else 'false' }}">
   <h2>{{ 'Instruction run' if run.kind == 'instruction' else run.task }}</h2>
   {% if run.recovery_reason and not run.resume_attempt_id %}
     <p class="hint" role="status">Started recovery automatically because the saved task could not be admitted. Your instructions and previous work are preserved.</p>
@@ -56,7 +56,7 @@
       {% if selected_task %}<a class="text-link" href="/runs/{{ ident }}">Show latest activity</a>{% endif %}
     {% endif %}
   </details>
-  {% if run.message %}
+  {% if run.message and (not work_items or run.message != work_items[0].message) %}
     <p class="error-note">{{ run.message }}</p>
   {% endif %}
   {% if not run.live and runner_log %}

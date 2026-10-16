@@ -2,7 +2,8 @@
 {% if attempt %}
   <div class="card activity-task">
     <div class="eyebrow">TASK</div>
-    <h3>{{ attempt.task }}</h3>
+    <h3>{% if attempt.task_info %}<a class="text-link" href="/tasks/{{ attempt.task_info.name }}">{{ attempt.task_info.title }}</a>{% else %}{{ attempt.task }}{% endif %}</h3>
+    {% if attempt.task_info.reported %}<p class="hint">Task reported in agent progress.</p>{% endif %}
     <div class="inline-actions">
       {{ badge(attempt.status) }}<span class="hint">{{ activity.phase }}</span>
     </div>
@@ -22,7 +23,7 @@
         {% endif %}
       </div>
     {% endif %}
-    {% if attempt.message %}
+    {% if attempt.message and not attempt.message_in_result %}
       <p class="error-note">{{ attempt.message }}</p>
     {% endif %}
     <details data-key="instructions:{{ attempt.id }}">

@@ -190,6 +190,12 @@ their acceptance. Repair task specifications/queue only as required by the reque
 preserve truthful status, dependencies and prior evidence. Never mark a task complete
 merely because this instruction run succeeded. Do not start the task queue afterward.
 
+When you begin or switch work on a numbered task, announce its exact file on a
+separate progress line so the dashboard can link to it:
+TASK_SELECTED: tasks/<the-exact-selected-task-filename>.md
+This reports current work only; it does not admit the task, change its status or
+change the required empty task_file in this instruction run's structured result.
+
 Work on the existing branch: {branch}. Inspect staged/unstaged diffs, untracked files,
 local commits, previous run evidence and surviving owned processes first. Preserve
 unfinished work. Do not reset, stash, discard, force-push or bulk-commit unrelated work.

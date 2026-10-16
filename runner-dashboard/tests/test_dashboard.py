@@ -90,7 +90,8 @@ def launch(env, **kw):
 def attempt(env, ident, number=1, status='running'):
     folder = env.controller.batch(ident) / f'task-{number:03d}-fixture'
     folder.mkdir()
-    env.controller.journal.begin_attempt(ident, '~'.join(folder.relative_to(env.config.state).parts), number, 'tasks/9-first.md')
+    env.controller.journal.begin_attempt(ident, '~'.join(folder.relative_to(env.config.state).parts), number,
+                                         '' if env.controller.journal.run(ident)['kind'] == 'instruction' else 'tasks/9-first.md')
     if status != 'running':
         env.controller.journal.finish_attempt('~'.join(folder.relative_to(env.config.state).parts), status)
     return folder
@@ -692,6 +693,7 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
             assert env.controller.journal.run(ident)['status'] == 'blocked'
             assert latest['notes'] == 'Implement prerequisite 8 and preserve the held task.'
             assert latest['limit'] == 3 and latest['explicit_task'] == ''
+            assert env.systemd.launches[1]['resume_attempt_id'] == active_aid
             assert len(env.systemd.launches) == 3
         finally:
             server.should_exit = True
@@ -1356,3 +1358,99 @@ def test_running_dashboard_keeps_all_templates_until_restart(tmp_path):
     restarted = load_snapshot()
     with pytest.raises(UndefinedError, match='missing_from_old_code'):
         restarted.templates.get_template('history.html').render()
+
+
+def test_blocked_run_can_continue_its_session_with_new_instructions(environment):
+    env = environment
+    ident, aid, folder = active_session(env)
+    result = dict(status='blocked', task_file='', summary='Native promotion needs repair.',
+                  next_action='Fix staging ownership.', checks=['Focused checks passed'])
+    write(folder / 'result.json', result)
+    message = result['summary'] + '\nNext: ' + result['next_action']
+    env.controller.journal.finish_attempt(aid, 'blocked', message)
+    env.controller.journal.update_run(ident, status='blocked', message=message)
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    page = env.client.get('/runs/' + ident)
+    assert page.status_code == 200
+    assert 'Continue with instructions' in page.text
+    assert f'action="/runs/{ident}/resume"' in page.text
+    assert f'name="resume_attempt_id" value="{aid}"' in page.text
+    assert page.text.count(result['summary']) == 1
+    assert page.text.count(result['next_action']) == 1
+    env.controller.journal.finish_attempt(aid, 'blocked', 'Separate runner verification failure.')
+    env.controller.journal.update_run(ident, message='Separate runner verification failure.')
+    different = env.client.get('/runs/' + ident).text
+    assert different.count('Separate runner verification failure.') == 1
+    assert different.count(result['summary']) == 1
+    # A failed submission keeps its instructions through refresh (PRG).
+    rejected = post(env, f'/runs/{ident}/resume', resume_attempt_id=aid, notes='é' * 8193)
+    assert rejected.status_code == 400 and 'é' * 8193 in rejected.text
+    continued = post(env, f'/runs/{ident}/resume', resume_attempt_id=aid, notes='Continue and repair the native failure.')
+    assert continued.status_code == 303
+    new = env.controller.journal.latest()
+    assert new['resume_attempt_id'] == aid and new['kind'] == 'instruction'
+    assert new['notes'] == 'Continue and repair the native failure.'
+    assert env.controller.journal.run(ident)['status'] == 'blocked'
+    assert post(env, f'/runs/{new["id"]}/resume', notes='No duplicate').status_code == 400
+    assert len(env.systemd.launches) == 2
+
+
+def test_task_link_uses_assignment_or_agent_progress_without_changing_admission(environment):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident)
+    assert 'href="/tasks/9-first.md"' in env.client.get('/runs/' + ident).text
+    env.controller.journal.finish_attempt(env.controller.attempt(folder)['id'], 'blocked')
+    env.controller.journal.update_run(ident, status='blocked')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    ident = env.controller.start('fixture', 'high', 1, '', 'Investigate prerequisite work', mode='instruction')
+    folder = attempt(env, ident)
+    aid = '~'.join(folder.relative_to(env.config.state).parts)
+    assert env.controller.journal.attempt(aid)['task'] == ''
+    path = folder / 'events.jsonl'
+    def emit(text, kind='agent_message'):
+        with path.open('a') as output:
+            output.write(json.dumps(dict(type='item.completed', item=dict(type=kind, text=text))) + '\n')
+    emit('Reading task 2', 'command_execution')
+    assert not env.controller.attempt(folder)['task_info']
+    emit('I am reviewing the remaining task 9 acceptance evidence.')
+    page = env.client.get('/runs/' + ident)
+    assert 'href="/tasks/9-first.md"' in page.text and 'Task reported in agent progress' in page.text
+    emit('Task 2 depends on task 9.')
+    assert env.controller.attempt(folder)['task_info']['number'] == '9'
+    emit('TASK_SELECTED: tasks/2-second.md')
+    emit('Reading task 9 for context.')
+    assert env.controller.attempt(folder)['task_info']['number'] == '2'
+    assert env.controller.journal.attempt(aid)['task'] == ''
+    assert env.controller.journal.run(ident)['task'] == ''
+    emit('TASK_SELECTED: tasks/9-first.md')
+    assert env.controller.attempt(folder)['task_info']['number'] == '9'
+    assert 'TASK_SELECTED:' in runner.compose_prompt('', 'main', env.config.state, 'Inspect', kind='instruction')
+
+
+def test_reported_task_backfill_is_bounded_and_handles_log_rotation(environment):
+    import runtime
+    env = environment
+    ident = env.controller.start('fixture', 'high', 1, '', 'Inspect', mode='instruction')
+    folder = attempt(env, ident)
+    path = folder / 'events.jsonl'
+    marker = json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='TASK_SELECTED: tasks/9-first.md'))) + '\n'
+    # An oversized command frame must not erase progress or be retained in memory.
+    path.write_text(marker + 'x' * (runtime.TASK_SCAN_BYTES + 100) + '\n' + 'null\n')
+    aid = '~'.join(folder.relative_to(env.config.state).parts)
+    assert not env.controller.attempt(folder)['task_info']  # Backfill is still behind.
+    assert env.controller._task_reports[aid]['offset'] <= runtime.TASK_SCAN_BYTES
+    assert env.controller.attempt(folder)['task_info']['number'] == '9'
+    assert env.controller.attempt(folder)['task_info']['number'] == '9'  # Tail no longer contains marker.
+    path.write_text(marker.replace('9-first', '2-second').rstrip('\n'))
+    assert not env.controller.attempt(folder)['task_info']  # A partial JSON line is not a report.
+    with path.open('a') as output:
+        output.write('\n')
+    assert env.controller.attempt(folder)['task_info']['number'] == '2'
+    path.unlink()
+    path.write_text(marker)
+    assert env.controller.attempt(folder)['task_info']['number'] == '9'
+    # A number reference must resolve to exactly one confined numbered task file.
+    path.write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Working on task 2.'))) + '\n')
+    (env.config.repo / 'tasks/2-ambiguous.md').write_text('# Ambiguous')
+    assert not env.controller.attempt(folder)['task_info']

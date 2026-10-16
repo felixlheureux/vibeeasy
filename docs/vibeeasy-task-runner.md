@@ -20,7 +20,7 @@ The terminal display additionally needs Python, Rich and tmux:
 
 ```bash
 sudo apt update
-sudo apt install -y python3 python3-rich tmux
+sudo apt install -y python3 python3-rich tmux bubblewrap
 ```
 
 Verify saved Codex authentication and Docker access:
@@ -161,7 +161,11 @@ and unpassed required gates remain honest blockers after that work.
 For active runs, use the dashboard’s **Send to active agent** control. It targets
 the recorded thread and exact active turn with `turn/steer`; it never launches
 another run. Delivery receipts distinguish accepted, rejected and unknown outcomes;
-unknown delivery is never automatically replayed. Start a run defaults to **Next
+unknown delivery is never automatically replayed. When the run stops, the same
+instruction box offers **Continue with instructions**, automatically reusing the
+saved conversation, including after a blocked outcome. Typed text is preserved.
+Task headings link to assigned or explicitly labeled agent-reported work.
+Start a run defaults to **Next
 task** with a new conversation. Choose **Resume work** and a saved session to reuse
 context. Run history opens one run view for both current and previous work, with
 results, instructions and files together. Details retain their open/closed state
@@ -338,7 +342,8 @@ After interruption or failure, rerun the same command:
 A fresh agent receives the saved exact assignment and instructions, and inspects
 the actual Git state before continuing. Git diff and task criteria establish remaining work; previous
 logs only explain intent. To preserve conversation context instead, use dashboard
-**Start a run → Resume work** and select the recorded session explicitly.
+**Continue with instructions** on the latest run page, or **Start a run → Resume
+work** to select a recorded session explicitly.
 The worker verifies the saved session belongs to this checkout and is inactive.
 There is no silent fallback to a fresh conversation when a saved session cannot load. The agent is instructed to inspect surviving owned processes/results
 before repeating tests or uncertain effects, preserve unrelated edits, and never

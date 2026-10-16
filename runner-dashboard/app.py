@@ -195,6 +195,7 @@ def create_app(config=None, systemd=None):
         return {"run": current, "notes": '', "current": latest,
                 "live_attempt": controller.live_attempt(ident) if current["live"] and not current["stop_requested"] else {},
                 "work_items": controller.journal.attempts(100, ident), "selected_task": task,
+                "resume_attempt": controller.resumable_attempt(ident),
                 "messages": controller.journal.messages(ident), "message_id": uuid.uuid4().hex,
                 "checkout_busy": latest['live'] or latest['external'],
                 "runner_log": tail(folder / "runner.log", 16000)[0]}
@@ -206,8 +207,7 @@ def create_app(config=None, systemd=None):
             saved = controller.journal.form('/runs/' + ident, draft)
             values.update(notes=saved['form'].get('notes', ''), error=saved['error'], message=saved['form'].get('message', ''),
                           message_id=saved['form'].get('message_id', values['message_id']),
-                          message_attempt_id=saved['form'].get('attempt_id', ''), message_turn_id=saved['form'].get('turn_id', ''),
-                          message_error=saved['error'] if 'message' in saved['form'] else '')
+                          message_attempt_id=saved['form'].get('attempt_id', ''), message_turn_id=saved['form'].get('turn_id', ''))
         return page(request, "run.html", status_code=400 if draft else 200, nav="history", ident=ident,
                     **activity_values(work_folder(ident, task)), **values)
 
@@ -259,7 +259,7 @@ def create_app(config=None, systemd=None):
         activity = controller.activity(folder)
         revisions = [str(path.stat().st_mtime_ns) if path.exists() else "0"
                      for path in [folder / "result.json"]]
-        token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], str(controller.journal.attempt(attempt["id"])["finished_at"]), *revisions])
+        token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], attempt['task_info'].get('name', ''), str(controller.journal.attempt(attempt["id"])["finished_at"]), *revisions])
         if attempt["status"] in {"complete", "failed", "interrupted", "blocked", "needs_cloud", "no_work"}:
             activity["phase"] = "Attempt " + attempt["status"].replace("_", " ")
         return {"attempt": attempt, "activity": activity, "token": token, "stderr": tail(folder / "stderr.log", 16000)[0]}

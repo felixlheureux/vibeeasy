@@ -19,6 +19,11 @@ try {
   for (const width of [390, 820, 1100, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Run page fits at ${width}px`);
+    if (width === 390) {
+      const composer = await page.locator('#live-message').boundingBox();
+      const activity = await page.locator('#timeline').boundingBox();
+      assert.ok(composer.y < activity.y, 'Prompt box precedes the activity feed on mobile');
+    }
   }
   const message = page.locator('textarea[name="message"]');
   const send = page.getByRole('button', { name: 'Send to active agent' });
@@ -49,8 +54,10 @@ try {
   });
   assert.equal(stopped.status(), 200);
   await expect(page.getByRole('button', { name: 'Stop now', exact: true })).toHaveCount(0, { timeout: 4000 });
-  await expect(send).toBeDisabled();
-  await expect(message).toHaveValue('Preserve my typed message while polling.');
+  const continueButton = page.getByRole('button', { name: 'Continue with instructions', exact: true });
+  await expect(continueButton).toBeEnabled();
+  await expect(page.locator('#live-message textarea')).toHaveValue('Preserve my typed message while polling.');
+  await expect(page.locator('[data-agent-composer]')).toHaveAttribute('action', `/runs/${runId}/resume`);
   await expect(page.locator('#run-summary')).not.toContainText('Stopping');
   const runDetails = page.locator('details[data-key^="run-details:"]');
   const diagnostics = page.locator('details[data-key^="runner-diagnostics:"]');
@@ -77,10 +84,8 @@ try {
   await page.locator(`.attempt-row[href="/runs/${runId}"]`).click();
   await expect(page.getByRole('heading', { name: 'Run activity', exact: true })).toBeVisible();
   await expect(page.locator('#timeline')).toContainText('Instructions');
-  await expect(page.locator('.run-grid')).toHaveClass(/single/);
-  const gridWidth = (await page.locator('.run-grid').boundingBox()).width;
-  const activityWidth = (await page.locator('#timeline').boundingBox()).width;
-  assert.ok(Math.abs(gridWidth - activityWidth) < 2, 'Stopped run activity uses the available width');
+  await expect(continueButton).toBeEnabled();
+  await expect(page.locator('#live-message textarea')).toHaveValue('');
   await page.getByText('Files and diagnostics', { exact: true }).click();
   const pendingDownload = page.waitForEvent('download');
   await page.getByRole('link', { name: 'prompt.txt', exact: true }).click();
@@ -96,8 +101,10 @@ try {
   await firstMode.selectOption('continue');
   const saved = await firstSession.locator('option').nth(1).getAttribute('value');
   await firstSession.selectOption(saved);
-  await instructions.fill('Resolve this blocker, preserving the unfinished diff.');
-  await page.locator('[data-start]').click();
+  await page.goto(`${origin}/runs/${runId}`);
+  await expect(page.locator('[data-resume-session]')).toHaveValue(saved);
+  await page.locator('#live-message textarea').fill('Resolve this blocker, preserving the unfinished diff.');
+  await continueButton.click();
   await page.waitForURL((url) => url.pathname.startsWith('/runs/') && !url.pathname.endsWith(runId));
   await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
   let previousPosts = controlPosts;
