@@ -1,0 +1,59 @@
+{% macro icon(name, cls='icon') -%}
+  <svg class="{{ cls }}" aria-hidden="true">
+    <use href="/static/icons.svg#{{ name }}">
+    </use>
+  </svg>
+{%- endmacro %}
+{% macro badge(status) -%}
+  <span class="badge badge-{{ status }}">{{ status|replace('_', ' ') }}</span>
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="htmx-config"
+          content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true}'>
+    <title>
+      {% block title %}
+        Runner · VibeEasy
+      {% endblock %}
+    </title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/htmx.min.js" defer></script>
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark">{{ icon("terminal") }}</span>VibeEasy<span class="brand-sub">RUNNER</span>
+      </a>
+      <div class="sidebar-label">YOUR WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-item {{ 'selected' if nav == 'overview' }}"
+           href="/">{{ icon("layout-dashboard") }}Overview</a>
+        <a class="nav-item {{ 'selected' if nav == 'tasks' }}"
+           href="/tasks">{{ icon("list-todo") }}Task queue</a>
+        <a class="nav-item {{ 'selected' if nav == 'history' }}"
+           href="/history">{{ icon("history") }}Run history</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="connection-dot"></span> Private via Tailscale<small>{{ user }}</small>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <span>{{ icon("server") }} codex-vm <span class="muted">/ dedicated runner</span>
+        </span>
+        <a href="/workspace" class="text-link">{{ icon("git-branch") }} Git state</a>
+      </header>
+      <div class="page">
+        {% block content %}{% endblock %}
+        <footer>
+          One checkout. One active agent. Your repository is the source of truth.
+        </footer>
+      </div>
+    </main>
+  </body>
+</html>

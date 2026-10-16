@@ -1,0 +1,15 @@
+{% from 'base.html' import icon, badge %}
+<div class="card task-table">
+  <div class="table-caption">{{ tasks|length }} task{{ 's' if tasks|length != 1 }} · original queue link order · includes parent indexes</div>
+  {% for task in tasks %}
+    <a class="task-row" href="/tasks/{{ task.name }}">
+      <span class="task-number">{{ task.number }}</span>
+      <div>
+        <strong>{{ task.title }}</strong>
+        <small>{{ task.kind }} · {{ task.name }}</small>
+      </div>
+    {{ badge(task.status) }}{{ icon("chevron-right") }}</a>
+  {% else %}
+    <p class="empty-copy">No matching tasks.</p>
+  {% endfor %}
+</div>

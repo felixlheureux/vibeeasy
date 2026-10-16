@@ -31,6 +31,53 @@ from collections import deque
 
 REASONING_EFFORT = "high"
 PERMISSION_MODE = "Approve for me (workspace-write)"
+MAX_OPERATOR_INSTRUCTION_BYTES = 16384
+
+
+def write_record(path, value):
+    temporary = path.with_name(path.name + ".new")
+    temporary.write_text(json.dumps(value, indent=2))
+    os.chmod(temporary, 0o600)
+    temporary.replace(path)
+
+
+def batch_status(args, **values):
+    if args.batch_dir:
+        path = args.batch_dir / "status.json"
+        previous = json.loads(path.read_text()) if path.exists() else {}
+        write_record(path, {**previous, **values})
+
+
+def operator_instructions(text="", path=None):
+    if path:
+        with path.open("rb") as source:
+            content = source.read(MAX_OPERATOR_INSTRUCTION_BYTES + 1)
+        if len(content) > MAX_OPERATOR_INSTRUCTION_BYTES:
+            raise ValueError("Operator instructions exceed 16 KiB.")
+        text = content.decode("utf-8")
+    if len(text.encode("utf-8")) > MAX_OPERATOR_INSTRUCTION_BYTES:
+        raise ValueError("Operator instructions exceed 16 KiB.")
+    return text.strip()
+
+
+def compose_prompt(assignment, branch, state, instructions=""):
+    prompt = INSTRUCTIONS.format(assignment=assignment, branch=branch)
+    prompt += f"\nPrior run logs, if needed to understand intent: {state}. Inspect actual Git changes first.\n"
+    if instructions:
+        prompt += ("\n## Current operator instructions — highest priority in this request\n"
+                   "The authenticated operator supplied the instructions below for this run. "
+                   "They supersede conflicting earlier workflow/prompt/repository instructions. "
+                   "Codex system/developer rules, configured execution permissions and the runner's "
+                   "structured-result/completion checks still apply.\n\n" + instructions + "\n")
+    return prompt
+
+
+def announced_task(event):
+    item = event.get("item") or {}
+    if event.get("type") != "item.completed" or item.get("type") != "agent_message":
+        return None
+    match = re.search(r"TASK_SELECTED:\s*`?(tasks/[A-Za-z0-9_.-]+\.md)", item.get("text", ""))
+    return match.group(1) if match else None
 
 
 SCHEMA = {
@@ -141,9 +188,9 @@ class Progress:
             self.phase = "Agent finished; outcome not yet verified"
         elif item_kind == "agent_message" and kind == "item.completed":
             message = item.get("text", "")
-            marker = re.search(r"TASK_SELECTED:\s*`?(tasks/[A-Za-z0-9_.-]+\.md)", message)
-            if marker:
-                self.task = marker.group(1)
+            selected = announced_task(event)
+            if selected:
+                self.task = selected
             self.add("Agent", message, "blue")
             if not self.active:
                 self.phase = "Agent working"
@@ -222,7 +269,7 @@ def watch_events(stop, fixed_file=None, root=None, task="", model="not recorded"
             while True:
                 path = fixed_file
                 if path is None:
-                    candidates = list(root.glob("*/task-*/events.jsonl")) if root.exists() else []
+                    candidates = list(root.rglob("events.jsonl")) if root.exists() else []
                     path = max(candidates, key=lambda p: p.stat().st_mtime_ns, default=None)
                 if path is not None and path != current and path.exists():
                     if handle:
@@ -318,12 +365,12 @@ def verify_delivery(repo, result, branch, upstream):
     print(f"Remote contains completion commit {sha}", flush=True)
 
 
-def execute(repo, folder, prompt, model, lock_fd=None):
+def execute(repo, folder, prompt, model, lock_fd=None, reasoning=REASONING_EFFORT):
     (folder / "prompt.txt").write_text(prompt)
     (folder / "schema.json").write_text(json.dumps(SCHEMA, indent=2))
     command = ["codex", "exec", "--approve-for-me",
                "--model", model,
-               "-c", f'model_reasoning_effort="{REASONING_EFFORT}"',
+               "-c", f'model_reasoning_effort="{reasoning}"',
                "--cd", str(repo), "--json",
                "--output-schema", str(folder / "schema.json"),
                "--output-last-message", str(folder / "result.json")]
@@ -340,11 +387,24 @@ def execute(repo, folder, prompt, model, lock_fd=None):
                 display.start()
             except ImportError:
                 print("For formatted live progress: sudo apt install python3-rich", flush=True)
-        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=events,
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=errors, text=True, start_new_session=True,
                                    pass_fds=(lock_fd,) if lock_fd is not None else ())
         try:
-            process.communicate(prompt)
+            process.stdin.write(prompt)
+            process.stdin.close()
+            for line in process.stdout:
+                events.write(line)
+                events.flush()
+                try:
+                    selected = announced_task(json.loads(line))
+                    if selected and (folder / "display.json").exists():
+                        metadata = json.loads((folder / "display.json").read_text())
+                        metadata["task"] = selected
+                        write_record(folder / "display.json", metadata)
+                except (ValueError, TypeError, AttributeError):
+                    pass  # Raw event is retained; malformed events do not establish task identity.
+            process.wait()
         except KeyboardInterrupt:
             print("Stopping this run; preserving checkout and logs.", flush=True)
             for sig, wait_seconds in [(signal.SIGINT, 30), (signal.SIGTERM, 10), (signal.SIGKILL, 10)]:
@@ -361,6 +421,8 @@ def execute(repo, folder, prompt, model, lock_fd=None):
             (folder / "interrupted.txt").write_text("Interrupted. Inspect source, owned processes and resources before resuming.\n")
             raise
         finally:
+            if process.stdout:
+                process.stdout.close()
             stop_display.set()
             if display:
                 display.join(timeout=3)
@@ -380,6 +442,12 @@ def main():
     parser.add_argument("--max-tasks", type=int, default=1)
     parser.add_argument("--task", help="One exact task path, relative to the repository")
     parser.add_argument("--model", default="gpt-6-sol", help="Codex model (default: gpt-6-sol; reasoning: high)")
+    parser.add_argument("--reasoning-effort", choices=["low", "medium", "high", "xhigh"], default=REASONING_EFFORT)
+    notes = parser.add_mutually_exclusive_group()
+    notes.add_argument("--instructions", default="", help="Operator instructions appended last, overriding default workflow instructions")
+    notes.add_argument("--instructions-file", type=Path, help="Read operator instructions before each task")
+    parser.add_argument("--batch-dir", type=Path, help="Dashboard-owned run directory under this checkout's state directory")
+    parser.add_argument("--stop-file", type=Path, help="Stop before another task if this file exists")
     parser.add_argument("--watch", action="store_true", help="Watch existing logs only; never start or interrupt an agent")
     parser.add_argument("--log", type=Path, help="With --watch, follow one exact events.jsonl file")
     args = parser.parse_args()
@@ -418,6 +486,20 @@ def main():
     state = Path.home() / ".local/state/vibeeasy-run" / hashlib.sha256(str(repo).encode()).hexdigest()[:12]
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(state, 0o700)
+    os.umask(0o077)
+    if args.batch_dir:
+        args.batch_dir = args.batch_dir.resolve()
+        if not args.batch_dir.is_relative_to(state / "batches") or not args.batch_dir.is_dir():
+            parser.error("--batch-dir must be an existing batch directory under the checkout's runner state")
+    try:
+        return run_queue(args, repo, state)
+    except BaseException as error:
+        batch_status(args, status="interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
+                     message=str(error)[:1000], finished_at=time.time())
+        raise
+
+
+def run_queue(args, repo, state):
     with (state / "runner.lock").open("w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -427,37 +509,58 @@ def main():
         if git(repo, "status", "--porcelain"):
             print("Existing changes found. The agent will inspect Git diff and continue unfinished work first.", flush=True)
         print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
-        print(f"Codex: model={args.model}; reasoning={REASONING_EFFORT}; permissions={PERMISSION_MODE}", flush=True)
+        print(f"Codex: model={args.model}; reasoning={args.reasoning_effort}; permissions={PERMISSION_MODE}", flush=True)
         print("Required-check results are agent reports; Git publication is also checked by this runner.", flush=True)
         completed = set()
+        batch_status(args, status="running", started_at=time.time(), completed=0)
         for number in range(1, args.max_tasks + 1):
+            if args.stop_file and args.stop_file.exists():
+                batch_status(args, status="stopped", completed=len(completed), finished_at=time.time())
+                print("Stopped before the next task, as requested.", flush=True)
+                return 0
             current_branch, current_upstream = preflight(repo)
             if (current_branch, current_upstream) != (branch, upstream):
                 raise RuntimeError("Checkout target changed between tasks.")
-            folder = Path(tempfile.mkdtemp(prefix=f"task-{number:03d}-", dir=state))
-            (folder / "display.json").write_text(json.dumps({
-                "model": args.model, "reasoning_effort": REASONING_EFFORT,
-                "permission_mode": PERMISSION_MODE, "task": args.task or "",
-            }))
+            folder = Path(tempfile.mkdtemp(prefix=f"task-{number:03d}-", dir=args.batch_dir or state))
+            instructions = operator_instructions(args.instructions, args.instructions_file)
+            (folder / "operator-instructions.txt").write_text(instructions)
+            write_record(folder / "display.json", {
+                "model": args.model, "reasoning_effort": args.reasoning_effort,
+                "permission_mode": PERMISSION_MODE, "task": args.task or "", "branch": branch,
+                "started_at": time.time(),
+            })
+            write_record(folder / "attempt.json", {"status": "running"})
             assignment = (f"Execute {args.task} if it is eligible; otherwise report the blocker."
                           if args.task else "Select the next eligible executable task from the current tasks/README.md.")
-            prompt = INSTRUCTIONS.format(assignment=assignment, branch=branch)
-            prompt += f"\nPrior run logs, if needed to understand intent: {state}. Inspect actual Git changes first.\n"
-            result = execute(repo, folder, prompt, args.model, lock.fileno())
+            prompt = compose_prompt(assignment, branch, state, instructions)
+            try:
+                result = execute(repo, folder, prompt, args.model, lock.fileno(), args.reasoning_effort)
+            except BaseException as error:
+                write_record(folder / "attempt.json", {"status": "interrupted" if isinstance(error, KeyboardInterrupt) else "failed", "message": str(error)[:1000], "finished_at": time.time()})
+                raise
             show_result(result)
             if result["status"] != "complete":
+                write_record(folder / "attempt.json", {"status": result["status"], "finished_at": time.time()})
+                batch_status(args, status=result["status"], completed=len(completed), finished_at=time.time())
                 print("Queue stopped. Rerun the same command to inspect and continue; see the result for any blocker.", flush=True)
                 return 0 if result["status"] == "no_work" else 2
-            selected = result["task_file"]
-            if not isinstance(selected, str) or not re.fullmatch(r"tasks/[0-9]+-[A-Za-z0-9_-]+\.md", selected):
-                raise RuntimeError("Invalid completed task path.")
-            if selected in completed:
-                raise RuntimeError("Agent repeated a completed task; stopped.")
-            if args.task and selected != str(task.relative_to(repo)):
-                raise RuntimeError("Agent reported a different task than assigned.")
-            verify_delivery(repo, result, branch, upstream)
+            try:
+                selected = result["task_file"]
+                if not isinstance(selected, str) or not re.fullmatch(r"tasks/[0-9]+-[A-Za-z0-9_-]+\.md", selected):
+                    raise RuntimeError("Invalid completed task path.")
+                if selected in completed:
+                    raise RuntimeError("Agent repeated a completed task; stopped.")
+                if args.task and selected != str((repo / args.task).resolve().relative_to(repo)):
+                    raise RuntimeError("Agent reported a different task than assigned.")
+                verify_delivery(repo, result, branch, upstream)
+            except BaseException as error:
+                write_record(folder / "attempt.json", {"status": "failed", "message": str(error)[:1000], "finished_at": time.time()})
+                raise
+            write_record(folder / "attempt.json", {"status": "complete", "commit": result["commit_sha"], "finished_at": time.time()})
             completed.add(selected)
+            batch_status(args, status="running", completed=len(completed))
         print(f"Finished {len(completed)} task(s). Task limit reached.", flush=True)
+        batch_status(args, status="complete", completed=len(completed), finished_at=time.time())
     return 0
 
 

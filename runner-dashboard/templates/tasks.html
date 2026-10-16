@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="page-heading">
+    <div class="eyebrow">REPOSITORY → TASKS/README.MD</div>
+    <h1>Task queue</h1>
+    <p>Repository order and recorded status. The agent checks dependencies and human holds before implementation.</p>
+  </div>
+  <form class="filter-bar"
+        action="/tasks"
+        hx-get="/tasks"
+        hx-target="#task-rows"
+        hx-trigger="submit, input delay:350ms, change">
+    <label class="search-field">
+      {{ icon("search") }}<input name="q"
+       aria-label="Search tasks"
+       value="{{ query }}"
+       placeholder="Find a task…"
+       maxlength="100">
+    </label>
+    <select name="status" aria-label="Filter status">
+      <option value="">All statuses</option>
+      {% for item in ['planned','in_progress','blocked','awaiting_acceptance','complete','suspended'] %}
+        <option value="{{ item }}" {{ 'selected' if status == item }}>{{ item|replace('_', ' ') }}</option>
+      {% endfor %}
+    </select>
+    <button class="button secondary">Search</button>
+  </form>
+  <div id="task-rows">{% include "task_rows.html" %}</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}
+  {{ task.title }} · Runner
+{% endblock %}
+{% block content %}
+  <a href="/tasks" class="text-link">{{ icon("arrow-left") }} Task queue</a>
+  <div class="page-heading">
+    <div class="eyebrow">{{ task.path }}</div>
+    <h1>{{ task.title }}</h1>
+    <div class="inline-actions">
+      {{ badge(task.status) }}<a href="/?task={{ task.name }}"
+   class="button primary">{{ icon("play") }} Configure this task</a>
+    </div>
+  </div>
+  <article class="card prose">{{ markdown|safe }}</article>
+{% endblock %}

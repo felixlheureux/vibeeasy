@@ -808,5 +808,13 @@ and 513 records preview removal publication and acceptance.
 
 Use the [VibeEasy task runner guide](vibeeasy-task-runner.md) to install
 `scripts/vibeeasy-run.py`, run one task or a bounded queue in tmux, watch live
-progress, inspect logs and recover interrupted work. It uses fresh Codex sessions
-and stops before cloud operations; it does not replace the authoritative task queue.
+progress, inspect logs and continue interrupted work. It uses fresh Codex sessions
+and defaults to stopping before cloud operations; explicit operator instructions
+can override that prompt default within the configured execution permissions.
+It does not replace the authoritative task queue.
+
+For a phone/Mac web interface over Tailscale, use the standalone root-level
+[runner dashboard](../runner-dashboard/README.md). It reuses the same runner and
+checkout lock, with task browsing, live activity, history, stop/continue controls
+and saved operator notes. Its guide owns installation, service lifecycle, private
+access and explicit Python/asset checks outside the product workspace graph.

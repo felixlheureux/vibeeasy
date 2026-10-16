@@ -1,0 +1,52 @@
+{% from 'base.html' import icon, badge %}
+<section class="card current-card">
+  <div class="card-heading">
+    <h2>Current activity</h2>
+    {{ badge('running' if current.live else 'idle') }}
+  </div>
+  {% if current.external %}
+    <div class="empty-icon">{{ icon("terminal") }}</div>
+    <h3>CLI runner is active</h3>
+    <p>It owns this checkout. Follow its latest attempt below; start controls will wait until it stops.</p>
+  {% elif current.live %}
+    <div class="live-line">
+      <span class="connection-dot"></span> Agent loop is running
+    </div>
+    <p>
+      {{ current.model }} · {{ current.reasoning }} reasoning
+      <br>
+      Up to {{ current.limit }} task{{ 's' if current.limit != 1 }}
+    </p>
+    <a class="button primary" href="/runs/{{ current.id }}">{{ icon("radio") }} Open live run</a>
+  {% else %}
+    <div class="empty-icon">{{ icon("coffee") }}</div>
+    <h3>Ready when you are</h3>
+    <p>Start with one task. You can leave this page while the agent works.</p>
+    {% if current.id %}
+      <a class="text-link"
+         href="/runs/{{ current.id }}">Last run: {{ current.status|replace('_', ' ') }} {{ icon("arrow-up-right") }}</a>
+    {% endif %}
+  {% endif %}
+</section>
+<section class="card recent-card">
+  <div class="card-heading">
+    <h2>Recent attempts</h2>
+    <a class="text-link" href="/history">View all {{ icon("arrow-right") }}</a>
+  </div>
+  {% if attempts %}
+    <div class="attempt-list">
+      {% for attempt in attempts %}
+        <a href="/attempts/{{ attempt.id }}" class="attempt-row">
+          <span class="attempt-icon">{{ icon("git-commit-horizontal") }}</span>
+          <div>
+            <strong>{{ attempt.task }}</strong>
+            <small>{{ attempt.started_at|date }}</small>
+          </div>
+        {{ badge(attempt.status) }}</a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-copy">Your task progress and results will appear here.</p>
+  {% endif %}
+</section>
+<div class="small-note">{{ icon("git-branch") }} Interrupted work stays in Git. Continue starts by inspecting the actual diff.</div>

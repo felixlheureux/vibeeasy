@@ -1,0 +1,203 @@
+# VibeEasy runner dashboard
+
+A small private control room for the existing [task runner](../docs/vibeeasy-task-runner.md).
+Use it from your phone or Mac while connected to Tailscale. It runs on the dedicated
+Ubuntu VM as your normal user and reads the actual checkout and existing private logs.
+
+## Install on codex-vm
+
+First finish or stop your current CLI run. Update this checkout only while no agent
+is editing it. The existing Codex, Docker, Git SSH/upstream, Node and Corepack setup
+from [local development](../docs/local-development.md) is still required.
+
+```bash
+cd ~/work/vibeeasy
+git pull --ff-only
+sudo apt update
+sudo apt install -y python3-venv
+
+bash runner-dashboard/install.sh
+sudo loginctl enable-linger "$(id -un)"
+
+# Check that HTTPS / is available before assigning it to this dashboard.
+tailscale serve status
+sudo tailscale serve --bg http://127.0.0.1:8080
+```
+
+Open the HTTPS machine URL printed by the installer/Serve, for example
+`https://codex-vm.<your-tailnet>.ts.net`, on a device signed in to that allowed
+Tailscale user. Use this HTTPS URL, rather than the VM's numeric IP or port 8080.
+Serve may print an admin URL to enable HTTPS on your tailnet. Keep this private;
+use **Serve**, not Funnel. If `/` already serves something else, preserve it and
+choose a separate port/hostname before changing these defaults.
+
+The installer creates a local Python venv, installs pinned direct dependencies,
+writes private configuration and installs `vibeeasy-dashboard.service` as a user
+service. Built CSS, HTMX and icons are committed; Node is not needed to serve or
+install the dashboard. No separate database, Docker web container or login password
+is needed. Your existing saved Codex login and Git SSH credentials are reused.
+It allows the VM's Tailscale owner by default, preserving an existing configured
+login on updates. For a tagged VM or a different phone/Mac user, pass the login
+explicitly: `bash runner-dashboard/install.sh 'you@example.com'`. The installer
+prints the allowed login so you can verify it.
+
+## Everyday use
+
+1. Start with **one task**. Leave Assignment blank to follow the current queue,
+   or choose a task in **Task queue → Configure this task**.
+2. Choose the model, reasoning and task limit. Permissions remain **Approve for
+   me / workspace-write**. An exact assignment always runs one task.
+3. Optionally add **Your instructions**, then start. The live view shows the exact
+   task when the agent announces it, messages, commands, output, outcome and checks.
+4. After a successful first run, increase the limit for sequential tasks. A blocker,
+   failed check or invalid publication stops the loop early.
+
+The task page is a read-only projection of Markdown in the checkout. Queue links
+appear in their first occurrence order, including parent indexes and completed
+references. The agent reads the actual queue, dependencies and human holds to decide
+eligibility. The dashboard does not maintain another admission queue or mark tasks
+complete itself. **Task status** in Markdown and **attempt outcome** in logs are
+different things.
+
+Command output appears when Codex emits its command-completion event; this is not
+a terminal emulator. Activity shows up to 40 recent entries from a 128 KiB byte
+window, with long entries shortened to 12,000 characters. Truncation is labeled;
+download `events.jsonl` for the full emitted record. Reconnecting refreshes the
+current snapshot. History lists the 100 most recent attempts, including older CLI
+logs; History also lists the 30 most recent web runs, including startup failures.
+Older records without runner verification/settings say **unverified** or
+**not recorded**; an agent's success message alone never becomes verified success.
+
+## Your instructions take precedence
+
+Operator instructions are appended **last** to each task's prompt, after the default
+workflow. They explicitly supersede conflicting default workflow/prompt/repository
+instructions. They can change task direction, add constraints, or replace defaults
+such as the prompt's cloud restriction. Codex system/developer instructions, actual
+execution permissions and the runner's structured result/Git completion checks
+still apply. This is prompt precedence, not a stronger OS permission mode.
+
+While work is running, **Save for next task** updates the note read by the next
+fresh invocation. It does not send a message into the current noninteractive Codex
+process. To redirect the current task, use **Stop now**, choose **Continue / run
+again**, edit the note and start. The form retains the last run's model, reasoning,
+assignment, limit and latest saved note. Each attempt preserves its exact
+`operator-instructions.txt` and full `prompt.txt`, even if you later change the note.
+Notes are limited to 16 KiB of UTF-8 text and stay outside Git. Avoid secrets.
+
+The CLI supports the same behavior:
+
+```bash
+~/.local/bin/vibeeasy-run --max-tasks 1 \
+  --reasoning-effort high \
+  --instructions 'Continue the unfinished diff before selecting another task.'
+
+# Or read a private file again before each task:
+~/.local/bin/vibeeasy-run --max-tasks 20 \
+  --instructions-file "$HOME/runner-notes.txt"
+```
+
+## Stop, disconnect and continue
+
+- **Close the browser / disconnect SSH:** work continues in its own user systemd
+  unit, independently of the web service. No tmux session is needed for web runs.
+- **Stop after task:** creates a marker checked before another task starts. The
+  current task finishes normally. If the next invocation has already started,
+  that invocation is the current task.
+- **Stop now:** prevents another task and sends SIGINT to the exact owned runner
+  unit. The runner interrupts its Codex process group, with bounded escalation.
+  Source changes and private logs are preserved. Forced termination cannot prove
+  every external fixture or command was cleaned up.
+- **Continue / run again:** starts a fresh conversation with the same workflow and
+  your selected settings. The agent inspects staged/unstaged diffs, untracked files,
+  local commits, task evidence and surviving owned processes before continuing.
+  No Git reset, stash, special recovery mode or automatic replay is used.
+- **VM reboot:** the dashboard returns at boot with lingering enabled. Interrupted
+  work is not restarted automatically. Open the run and choose Continue.
+
+An OS lock is shared with the CLI. A double start opens the active dashboard run.
+If a CLI still owns the lock, web starts are refused and its attempt remains visible
+in History. Never delete lock files or run another coding agent in this checkout.
+A lost launch acknowledgement keeps the systemd unit identity, so refresh and
+inspect its state before starting again. Terminal/unknown outcomes never become
+successful merely because a process disappeared.
+
+## Services, files and troubleshooting
+
+```bash
+systemctl --user status vibeeasy-dashboard
+journalctl --user -u vibeeasy-dashboard -n 80 --no-pager
+systemctl --user list-units 'vibeeasy-runner-*' --all
+tailscale serve status
+```
+
+Configuration: `~/.config/vibeeasy-dashboard/config.json` (mode 0600). It contains
+the checkout, allowed Tailscale login, public HTTPS origin, venv Python and CSRF
+token. Change the allowed login there and restart the dashboard if needed.
+
+Runs: `~/.local/state/vibeeasy-run/<checkout-hash>/batches/<run-id>/`.
+`request.json` stores launch settings, `instructions.txt` the latest pending note,
+`runner.log` startup/runner diagnostics, and `status.json` the batch outcome.
+Each `task-*` directory contains the existing runner logs plus an `attempt.json`
+verification outcome. Logs/notes are private, not committed or automatically
+rotated. Review disk usage periodically and remove only finished logs you no longer
+need; do not remove active run directories.
+
+If startup fails, open **Runner diagnostics** on the run. Common causes are an
+expired Codex login, Docker group/session access, missing upstream or a PATH that
+only exists in an interactive shell. The installer captures the current PATH for
+the user service and runner. Re-run it after moving Node/Codex installations.
+
+To update, first stop/finish the active run, `git pull --ff-only`, then rerun the
+installer. Dashboard restarts leave the separate run unit alive, but updating the
+runner/repo during an active task is unsupported. Python processes load their
+version at startup. No automatic self-update is performed.
+
+## Implementation and trust boundary
+
+FastAPI/Uvicorn + Jinja2, HTMX 2, server-sent events, Tailwind 4 and Lucide SVGs.
+Assets are local, with no CDN calls. The small browser script only handles SSE
+reconnection, output expansion and form feedback. State is local JSON/files; one
+worker executes the existing `scripts/vibeeasy-run.py` through `systemd-run --user`.
+The runner remains the owner of prompts, Codex execution and Git verification.
+
+The server binds **127.0.0.1** with forwarded-header trust disabled. It requires
+the configured Host and allowed `Tailscale-User-Login` injected by Serve. POSTs also
+require the exact HTTPS Origin and a per-install CSRF token. Markdown is sanitized,
+logs are escaped, file downloads are confined/allowlisted, and control/log windows
+are bounded. Serve strips client-supplied identity headers; loopback and trusted
+VM processes are part of this boundary. This is for your dedicated single-user
+VM, not a sandbox against other local users/processes or malicious agent code.
+Do not bind it to `0.0.0.0`, expose it directly, or put it behind a proxy that accepts
+caller-supplied identity headers. Tagged client nodes without a user identity are
+denied. Do not wrap the service or runner in `doppler run`.
+
+References: [Serve identity](https://tailscale.com/docs/features/tailscale-serve),
+[systemd-run](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html),
+[FastAPI templates](https://fastapi.tiangolo.com/advanced/templates/),
+[HTMX configuration](https://htmx.org/reference/).
+
+## Development and validation
+
+This folder is a standalone VM tool, outside the product's pnpm workspace graph.
+Run these explicit checks; `pnpm check` does not discover the Python tests:
+
+```bash
+python3 -m venv runner-dashboard/.venv
+runner-dashboard/.venv/bin/python -m pip install -r runner-dashboard/requirements-dev.txt
+runner-dashboard/.venv/bin/python -B -m pytest -q runner-dashboard/tests
+runner-dashboard/.venv/bin/python -B scripts/test-vibeeasy-run.py
+bash -n runner-dashboard/install.sh
+
+# Only when changing assets; normal installation uses committed outputs:
+npm ci --prefix runner-dashboard --workspaces=false
+npm run --prefix runner-dashboard build
+```
+
+Tests use real HTTP routing, temporary files, Git and OS locks with a narrow fake
+systemd adapter/fake CLI. They cover admission, uncertain launch, continuation,
+instruction precedence/snapshots, stopping, identity/Origin/CSRF, path confinement,
+escaping, bounds and SSE snapshots. They do not prove real VM systemd/Tailscale
+startup, real-account model access or hosted task acceptance. Verify one actual
+task from the VM before enabling a long queue. Follow the ordinary repository
+validation rules when changing product code too.

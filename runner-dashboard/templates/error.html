@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="card error-card">
+    <div class="empty-icon">{{ icon("circle-alert") }}</div>
+    <h1>Action needs attention.</h1>
+    <p>{{ error }}</p>
+    <p class="hint">Your source changes and existing logs are preserved.</p>
+    <a href="/" class="button primary">Back to overview</a>
+  </section>
+{% endblock %}

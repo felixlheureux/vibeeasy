@@ -1,0 +1,234 @@
+"""Private, single-operator dashboard. Run behind Tailscale Serve on loopback only."""
+import asyncio
+from datetime import datetime
+import hmac
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from urllib.parse import parse_qs, urlsplit
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
+
+from runtime import Config, Controller, read_json, tail
+import tasks
+
+ROOT = Path(__file__).parent
+templates = Jinja2Templates(directory=ROOT / "templates")
+templates.env.filters["date"] = lambda value: datetime.fromtimestamp(value).astimezone().strftime("%b %d · %H:%M %Z") if value else "—"
+
+
+def load_config():
+    path = Path(os.environ.get("VIBEEASY_DASHBOARD_CONFIG", Path.home() / ".config/vibeeasy-dashboard/config.json"))
+    value = read_json(path)
+    if not value:
+        raise RuntimeError("Run runner-dashboard/install.sh first to configure private access.")
+    origin = urlsplit(value["origin"])
+    if origin.scheme != "https" or not origin.hostname or origin.path not in {"", "/"}:
+        raise ValueError("Dashboard origin must be an HTTPS origin.")
+    return Config(repo=Path(value["repo"]), user=value["user"], origin=value["origin"].rstrip("/"),
+                  csrf=value["csrf"], python=value["python"], port=value.get("port", 8080))
+
+
+def create_app(config=None, systemd=None):
+    config = config or load_config()
+    controller = Controller(config, systemd)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.controller = controller
+    app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+    @app.middleware("http")
+    async def private_access(request: Request, call_next):
+        host = urlsplit(config.origin).netloc.lower()
+        if (not request.client or request.client.host not in {"127.0.0.1", "::1"}
+                or request.headers.get("host", "").lower() != host
+                or not hmac.compare_digest(request.headers.get("tailscale-user-login", "").casefold().encode(), config.user.casefold().encode())):
+            return HTMLResponse("Access requires your allowed Tailscale identity through Tailscale Serve.", status_code=403)
+        if request.method not in {"GET", "HEAD"}:
+            if request.headers.get("origin") != config.origin:
+                return HTMLResponse("Cross-origin control requests are refused.", status_code=403)
+            length = 0
+            chunks = []
+            async for chunk in request.stream():
+                length += len(chunk)
+                if length > 64 * 1024:
+                    return HTMLResponse("Control request exceeds 64 KiB.", status_code=413)
+                chunks.append(chunk)
+            try:
+                form = parse_qs(b"".join(chunks).decode("utf-8"), max_num_fields=12)
+            except ValueError:
+                return HTMLResponse("Invalid control form.", status_code=400)
+            if not hmac.compare_digest(form.get("csrf", [""])[0].encode(), config.csrf.encode()):
+                return HTMLResponse("Control token expired. Reload this page.", status_code=403)
+            request.state.form = {key: values[-1] for key, values in form.items()}
+        response = await call_next(request)
+        response.headers.update({
+            "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "Cache-Control": "no-store",
+        })
+        return response
+
+    def page(request, template, **values):
+        return templates.TemplateResponse(request=request, name=template,
+                                          context={"csrf": config.csrf, "user": config.user, **values})
+
+    @app.exception_handler(ValueError)
+    async def invalid(request, error):
+        return HTMLResponse(templates.get_template("error.html").render(request=request, error=str(error), user=config.user), status_code=400)
+
+    @app.exception_handler(FileNotFoundError)
+    async def missing(request, error):
+        return HTMLResponse(templates.get_template("error.html").render(request=request, error="That task or run is no longer available.", user=config.user), status_code=404)
+
+    @app.exception_handler(RuntimeError)
+    async def runtime_error(request, error):
+        return HTMLResponse(templates.get_template("error.html").render(request=request, error=str(error), user=config.user), status_code=503)
+
+    @app.exception_handler(subprocess.SubprocessError)
+    async def host_error(request, error):
+        message = "A host command failed or timed out. Refresh to inspect the run state; no automatic retry was performed. Check the user service journal."
+        return HTMLResponse(templates.get_template("error.html").render(request=request, error=message, user=config.user), status_code=503)
+
+    @app.get("/", response_class=HTMLResponse)
+    def home(request: Request, resume: str = "", task: str = ""):
+        defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": ""}
+        notes = ""
+        if resume:
+            folder = controller.batch(resume)
+            defaults.update(read_json(folder / "request.json"))
+            notes = (folder / "instructions.txt").read_text()
+        elif task:
+            defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
+        return page(request, "home.html", nav="overview", defaults=defaults, notes=notes,
+                    current=controller.current(), attempts=controller.attempts()[:5])
+
+    @app.get("/overview", response_class=HTMLResponse)
+    def overview(request: Request):
+        return page(request, "overview.html", current=controller.current(), attempts=controller.attempts()[:5])
+
+    @app.get("/tasks", response_class=HTMLResponse)
+    def task_list(request: Request, q: str = "", status: str = ""):
+        if len(q) > 100 or len(status) > 40:
+            raise ValueError("Search is too long.")
+        return page(request, "task_rows.html" if request.headers.get("hx-request") else "tasks.html",
+                    nav="tasks", tasks=tasks.queue(config.repo, q, status), query=q, status=status)
+
+    @app.get("/tasks/{name}", response_class=HTMLResponse)
+    def task_detail(request: Request, name: str):
+        task = tasks.metadata(config.repo, name)
+        return page(request, "task.html", nav="tasks", task=task, markdown=tasks.render(task["text"].partition("\n")[2]))
+
+    @app.get("/history", response_class=HTMLResponse)
+    def history(request: Request):
+        return page(request, "history.html", nav="history", attempts=controller.attempts(), batches=controller.batches())
+
+    @app.post("/start")
+    async def start(request: Request):
+        form = request.state.form
+        ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
+                                        int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""))
+        return RedirectResponse("/runs/" + ident, status_code=303)
+
+    def batch_values(ident):
+        folder = controller.batch(ident)
+        current = controller.current()
+        if current.get("id") != ident:
+            current = {**read_json(folder / "request.json"), **read_json(folder / "status.json"), "live": False}
+            if current.get("status") not in {"complete", "failed", "interrupted", "stopped", "blocked", "needs_cloud", "no_work"}:
+                current["status"] = "interrupted"
+        return {"run": current, "notes": (folder / "instructions.txt").read_text(),
+                "runner_log": tail(folder / "runner.log", 16000)[0]}
+
+    @app.get("/runs/{ident}", response_class=HTMLResponse)
+    def batch_page(request: Request, ident: str):
+        return page(request, "run.html", nav="overview", ident=ident, **batch_values(ident))
+
+    @app.get("/runs/{ident}/summary", response_class=HTMLResponse)
+    def batch_summary(request: Request, ident: str):
+        return page(request, "run_summary.html", ident=ident, **batch_values(ident))
+
+    @app.post("/runs/{ident}/{action}")
+    async def control(request: Request, ident: str, action: str):
+        await run_in_threadpool(controller.control, ident, action, request.state.form.get("notes", ""))
+        return RedirectResponse("/runs/" + ident + ("?saved=1" if action == "notes" else ""), status_code=303)
+
+    def activity_values(folder):
+        if not folder:
+            return {"attempt": None, "activity": {"entries": [], "cursor": 0}, "token": "waiting"}
+        attempt = controller.attempt(folder)
+        activity = controller.activity(folder)
+        revisions = [str(path.stat().st_mtime_ns) if path.exists() else "0"
+                     for path in [folder / "display.json", folder / "result.json"]]
+        token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], *revisions])
+        if attempt["status"] in {"complete", "failed", "interrupted", "blocked", "needs_cloud", "no_work"}:
+            activity["phase"] = "Attempt " + attempt["status"].replace("_", " ")
+        return {"attempt": attempt, "activity": activity, "token": token}
+
+    def latest_batch(ident):
+        folder = controller.batch(ident)
+        return max(folder.glob("task-*"), key=lambda p: p.name, default=None)
+
+    async def stream(request, locate):
+        previous = request.headers.get("last-event-id") or request.query_params.get("cursor", "")
+        ticks = 0
+        while not await request.is_disconnected():
+            values = await run_in_threadpool(lambda: activity_values(locate()))
+            if values["token"] != previous:
+                previous = values["token"]
+                html = templates.get_template("activity.html").render(**values)
+                yield "id: " + previous + "\ndata: " + json.dumps({"html": html}) + "\n\n"
+            elif ticks % 15 == 0:
+                yield ": keepalive\n\n"
+            ticks += 1
+            await asyncio.sleep(1)
+
+    @app.get("/runs/{ident}/events")
+    async def batch_events(request: Request, ident: str):
+        controller.batch(ident)
+        return StreamingResponse(stream(request, lambda: latest_batch(ident)), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+
+    @app.get("/attempts/{ident}", response_class=HTMLResponse)
+    def attempt_page(request: Request, ident: str):
+        folder = controller.attempt_path(ident)
+        return page(request, "attempt.html", nav="history", **activity_values(folder),
+                    notes=tail(folder / "operator-instructions.txt", 16384)[0], stderr=tail(folder / "stderr.log", 16000)[0])
+
+    @app.get("/attempts/{ident}/events")
+    async def attempt_events(request: Request, ident: str):
+        folder = controller.attempt_path(ident)
+        return StreamingResponse(stream(request, lambda: folder), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+
+    @app.get("/attempts/{ident}/files/{filename}")
+    def download(ident: str, filename: str):
+        if filename not in {"prompt.txt", "operator-instructions.txt", "events.jsonl", "stderr.log", "result.json", "display.json"}:
+            raise ValueError("Unknown log file.")
+        folder = controller.attempt_path(ident)
+        path = (folder / filename).resolve(strict=True)
+        if path.parent != folder:
+            raise ValueError("Log file must stay inside its attempt directory.")
+        return FileResponse(path, media_type="text/plain", filename=filename)
+
+    @app.get("/workspace", response_class=HTMLResponse)
+    def workspace(request: Request):
+        outputs = []
+        for args in [("status", "--short", "--branch"), ("diff", "--stat"), ("diff", "--cached", "--stat")]:
+            with tempfile.TemporaryFile() as output:
+                subprocess.run(["git", "-C", str(config.repo), *args], stdout=output, stderr=output, timeout=10, check=True)
+                output.seek(0)
+                data = output.read(16001)
+            outputs.append({"command": "git " + " ".join(args), "text": data[:16000].decode(errors="replace"), "truncated": len(data) > 16000})
+        return page(request, "workspace.html", nav="overview", outputs=outputs, repo=str(config.repo))
+
+    return app
+
+
+if __name__ == "__main__":
+    import uvicorn
+    configuration = load_config()
+    uvicorn.run(create_app(configuration), host="127.0.0.1", port=configuration.port, proxy_headers=False,
+                access_log=False, limit_concurrency=64)

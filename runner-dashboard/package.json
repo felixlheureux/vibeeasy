@@ -1,0 +1,10 @@
+{
+  "name": "vibeeasy-runner-dashboard-assets",
+  "private": true,
+  "scripts": {"build": "node build-assets.mjs"},
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.3",
+    "htmx.org": "2.0.11",
+    "lucide-static": "1.57.0"
+  }
+}

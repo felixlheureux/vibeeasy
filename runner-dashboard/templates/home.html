@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="page-heading">
+    <div class="eyebrow">YOUR DEVELOPMENT CONTROL ROOM</div>
+    <h1>Keep good work moving.</h1>
+    <p>Choose the work. Give it direction. Follow what happens.</p>
+  </div>
+  <div class="home-grid">
+    <section class="card start-card">
+      <div class="section-heading">
+        <span class="icon-tile">{{ icon("play") }}</span>
+        <div>
+          <h2>Start a run</h2>
+          <p>A fresh conversation for each task.</p>
+        </div>
+      </div>
+      <form action="/start" method="post" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>
+          Assignment
+          <input name="task"
+                 value="{{ defaults.task }}"
+                 placeholder="Next eligible task from the queue"
+                 maxlength="200">
+          <span class="hint">Leave blank to follow tasks/README.md. Existing unfinished work is inspected first.</span>
+        </label>
+        <div class="form-grid">
+          <label>
+            Model
+            <input name="model"
+                   value="{{ defaults.model }}"
+                   required
+                   maxlength="100"
+                   spellcheck="false">
+          </label>
+          <label>
+            Reasoning
+            <select name="reasoning">
+              {% for level in ['low','medium','high','xhigh'] %}
+                <option {{ 'selected' if defaults.reasoning == level }}>{{ level }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <div class="form-grid">
+          <label>
+            Task limit
+            <input type="number"
+                   name="limit"
+                   min="1"
+                   max="100"
+                   value="{{ defaults.limit }}"
+                   required>
+            <span class="hint">Sequential, up to this many. An exact assignment runs one task.</span>
+          </label>
+          <div>
+            <label>Permissions</label>
+            <div class="permission">{{ icon("shield-check") }} Approve for me</div>
+            <span class="hint">Workspace write · automatic approval review</span>
+          </div>
+        </div>
+        <label class="operator-label">
+          <span>{{ icon("message-square-plus") }} Your instructions <span class="optional">optional</span>
+          </span>
+          <textarea name="notes"
+                    rows="5"
+                    placeholder="For example: Continue the current diff. Focus on the error handling before choosing another task.">{{ notes }}</textarea>
+          <span class="hint">These take precedence over the runner’s default workflow and repository instructions. Codex’s system rules, execution permissions and completion checks still apply. Saved with each task.</span>
+        </label>
+        <button class="button primary full" type="submit">
+          {{ icon("play") }} {{ 'Continue with these settings' if request.query_params.get("resume") else 'Start run' }}<span class="button-end">{{ icon("arrow-right") }}</span>
+        </button>
+        <p class="hint centered">Closes safely with your browser. Stops on a blocker or failed check.</p>
+      </form>
+    </section>
+    <div id="overview"
+         hx-get="/overview"
+         hx-trigger="every 5s"
+         hx-swap="innerHTML">{% include "overview.html" %}</div>
+  </div>
+{% endblock %}

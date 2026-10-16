@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+  <a class="text-link" href="/history">{{ icon("arrow-left") }} Run history</a>
+  <div class="page-heading">
+    <div class="eyebrow">TASK ATTEMPT · {{ attempt.started_at|date }}</div>
+    <h1>{{ attempt.task }}</h1>
+    <p>{{ attempt.model }} · {{ attempt.reasoning }} reasoning · {{ attempt.permissions }}</p>
+    {% if attempt.batch %}
+      <a class="button secondary"
+         href="/runs/{{ attempt.batch }}">Open parent run {{ icon("arrow-up-right") }}</a>
+    {% endif %}
+  </div>
+  <div class="run-grid">
+    <div>
+      <div class="section-title">
+        <h2>Activity & result</h2>
+        <span class="stream-state" role="status">Connecting…</span>
+      </div>
+      <div id="timeline"
+           data-stream="/attempts/{{ attempt.id }}/events"
+           data-cursor="{{ token }}">{% include "activity.html" %}</div>
+    </div>
+    <aside>
+      <section class="card">
+        <h2>Instructions received</h2>
+        <pre class="note-copy">{{ notes or 'No additional operator instructions recorded.' }}</pre>
+        <p class="hint">This is the saved note for this invocation. Download prompt.txt to inspect the complete prompt.</p>
+      </section>
+      <section class="card">
+        <h2>Private run files</h2>
+        <div class="download-list">
+          {% for filename in ['prompt.txt','operator-instructions.txt','events.jsonl','stderr.log','result.json','display.json'] %}
+            <a href="/attempts/{{ attempt.id }}/files/{{ filename }}">{{ icon("download") }} {{ filename }}</a>
+          {% endfor %}
+        </div>
+      </section>
+      {% if stderr %}
+        <section class="card">
+          <h2>CLI diagnostics</h2>
+          <pre>{{ stderr }}</pre>
+          <p class="hint">Recent 16 KiB.</p>
+        </section>
+      {% endif %}
+    </aside>
+  </div>
+{% endblock %}

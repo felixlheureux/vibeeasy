@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="page-heading">
+    <div class="eyebrow">{{ repo }}</div>
+    <h1>The actual checkout.</h1>
+    <p>The agent reads full staged and unstaged diffs, untracked files and local commits before continuing. This view is a read-only overview.</p>
+  </div>
+  {% for output in outputs %}
+    <section class="card workspace-output">
+      <h2>{{ output.command }}</h2>
+      <pre>{{ output.text or '(no changes)' }}</pre>
+      {% if output.truncated %}
+        <p class="hint">First 16 KiB shown.</p>
+      {% endif %}
+    </section>
+  {% endfor %}
+{% endblock %}

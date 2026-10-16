@@ -30,6 +30,7 @@ Each row owns a different kind of information. Read and update the owner wheneve
 | [resource-naming.md](resource-naming.md) | Naming/provisioning/reconciliation/deletion of provider, DNS, environment and test resources |
 | [platform-infrastructure.md](platform-infrastructure.md) | Long-lived infrastructure, OpenTofu/runtime ownership and deployed bindings |
 | [local-development.md](local-development.md) | Setup, commands, database/Worker profiles, ports, local config, readiness, builds and deployment procedures |
+| [Runner dashboard](../runner-dashboard/README.md) | Private VM web controls, Tailscale access, operator instructions, run lifecycle and dashboard validation |
 | [doppler-bootstrap.md](doppler-bootstrap.md) | Manual Doppler configuration and bootstrap prerequisites |
 | [beta-defect-runbook.md](beta-defect-runbook.md) | Sentry alerts, delivery proof and private issue-to-source triage |
 | [app-standard.md](app-standard.md) | Generated application/starter dependencies, directory shape, runtime bindings, scripts and supported conventions |

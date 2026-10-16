@@ -1,0 +1,385 @@
+import fcntl
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import shutil
+import sys
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.requests import Request
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import create_app
+from runtime import Config, Controller, Systemd, tail, write
+import tasks
+
+spec = importlib.util.spec_from_file_location('runner', Path(__file__).resolve().parents[2] / 'scripts/vibeeasy-run.py')
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+
+
+class FakeSystemd:
+    """Only the host process adapter is fake; HTTP, files and locks are real."""
+    def __init__(self):
+        self.units = {}
+        self.launches = []
+        self.interrupts = []
+        self.uncertain = False
+
+    def inspect(self, unit):
+        return {'ActiveState': self.units.get(unit, 'inactive'), 'LoadState': 'loaded'}
+
+    def launch(self, config, folder, request, lock_fd):
+        self.launches.append(request)
+        self.units[request['unit']] = 'active'
+        if self.uncertain:
+            raise subprocess.TimeoutExpired('systemd-run', 20)
+
+    def interrupt(self, unit):
+        self.interrupts.append(unit)
+
+
+@pytest.fixture
+def environment(tmp_path):
+    repo = tmp_path / 'repo'
+    (repo / 'tasks').mkdir(parents=True)
+    (repo / 'tasks/README.md').write_text('# Queue\n\n| Task | Outcome |\n|---|---|\n| [9](9-first.md) | First |\n| [2](2-second.md) | Second |\n[9](9-first.md)\n')
+    for name in ['9-first.md', '2-second.md']:
+        (repo / 'tasks' / name).write_text(f'# Task {name}\n\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n\nSome work.\n')
+    config = Config(repo, 'felix@example.com', 'https://codex-vm.example.ts.net', 'test-csrf-token', sys.executable, tmp_path / 'state')
+    systemd = FakeSystemd()
+    app = create_app(config, systemd)
+    client = TestClient(app, base_url=config.origin, client=('127.0.0.1', 1234), headers={'Tailscale-User-Login': config.user}, follow_redirects=False)
+    return SimpleNamespace(config=config, systemd=systemd, app=app, controller=app.state.controller, client=client)
+
+
+def post(env, path='/start', **fields):
+    return env.client.post(path, data={'csrf': env.config.csrf, **fields}, headers={'Origin': env.config.origin})
+
+
+def launch(env, **kw):
+    return env.controller.start('gpt-6-sol', 'high', 20, '', kw.get('notes', 'Inspect the diff first.'))
+
+
+def attempt(env, ident, number=1, status='running'):
+    folder = env.controller.batch(ident) / f'task-{number:03d}-fixture'
+    folder.mkdir()
+    write(folder / 'display.json', dict(task='tasks/9-first.md', model='gpt-6-sol', reasoning_effort='high', permission_mode='Approve for me (workspace-write)'))
+    write(folder / 'attempt.json', {'status': status})
+    return folder
+
+
+def test_task_order_filter_and_safe_markdown(environment):
+    env = environment
+    assert [t['number'] for t in tasks.queue(env.config.repo)] == ['9', '2']
+    assert len(tasks.queue(env.config.repo, 'second', 'planned')) == 1
+    text = '<script>alert(1)</script> [bad](javascript:alert(1))'
+    html = tasks.render(text)
+    assert '<script>' not in html and 'href="javascript:' not in html
+    assert env.client.get('/tasks').status_code == 200
+    assert env.client.get('/tasks/9-first.md').status_code == 200
+
+
+@pytest.mark.parametrize('headers,client_host', [({}, '127.0.0.1'), ({'Tailscale-User-Login': 'someone-else'}, '127.0.0.1'), ({'Tailscale-User-Login': 'felix@example.com'}, '100.64.0.10')])
+def test_identity_and_proxy_peer_required(environment, headers, client_host):
+    env = environment
+    with TestClient(env.app, base_url=env.config.origin, client=(client_host, 123), headers=headers) as client:
+        assert client.get('/').status_code == 403
+        assert client.post('/start').status_code == 403
+
+
+def test_host_origin_csrf_and_size(environment):
+    env = environment
+    assert env.client.get('/', headers={'Host': 'evil.example'}).status_code == 403
+    assert env.client.post('/start', data={'csrf': env.config.csrf}).status_code == 403
+    assert env.client.post('/start', headers={'Origin': 'https://evil.example'}, data={'csrf': env.config.csrf}).status_code == 403
+    assert env.client.post('/start', headers={'Origin': env.config.origin}, data={'csrf': 'wrong'}).status_code == 403
+    assert env.client.post('/start', headers={'Origin': env.config.origin}, content=b'x' * 65537).status_code == 413
+    assert post(env, notes='x' * 16385).status_code == 400
+    assert post(env, model='gpt; touch /tmp/no').status_code == 400
+    assert post(env, limit='0').status_code == 400
+    assert not env.systemd.launches
+
+
+def test_double_start_returns_same_run_and_notes_are_private(environment):
+    env = environment
+    first = post(env, model='gpt-6-sol', reasoning='high', limit='20', notes='Use this instruction.')
+    second = post(env, notes='Should not replace the active note.')
+    assert first.status_code == second.status_code == 303
+    assert first.headers['location'] == second.headers['location']
+    assert len(env.systemd.launches) == 1
+    ident = first.headers['location'].split('/')[-1]
+    notes = env.controller.batch(ident) / 'instructions.txt'
+    assert notes.read_text() == 'Use this instruction.'
+    assert notes.stat().st_mode & 0o777 == 0o600
+    assert not (env.config.repo / 'instructions.txt').exists()
+    assert env.client.get(first.headers['location']).status_code == 200
+
+
+def test_controller_restart_and_uncertain_launch_do_not_duplicate(environment):
+    env = environment
+    env.systemd.uncertain = True
+    with pytest.raises(RuntimeError, match='acknowledgement'):
+        launch(env)
+    restarted = Controller(env.config, env.systemd)
+    current = restarted.current()
+    assert current['live']
+    assert restarted.start('gpt-6-sol', 'high', 1, '', '') == current['id']
+    assert len(env.systemd.launches) == 1
+
+
+def test_external_cli_lock_and_control_lock_block_start(environment):
+    env = environment
+    for filename in ['runner.lock', 'control.lock']:
+        with (env.config.state / filename).open('a') as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with pytest.raises(ValueError):
+                launch(env)
+    assert not env.systemd.launches
+
+
+def test_stop_then_interrupt_targets_only_owned_unit(environment):
+    env = environment
+    ident = launch(env)
+    assert post(env, f'/runs/{ident}/stop').status_code == 303
+    assert (env.controller.batch(ident) / 'stop-after-task').exists()
+    assert env.systemd.interrupts == []
+    assert post(env, f'/runs/{ident}/interrupt').status_code == 303
+    assert env.systemd.interrupts == [env.systemd.launches[0]['unit']]
+    env.systemd.units[env.systemd.launches[0]['unit']] = 'inactive'
+    assert post(env, f'/runs/{ident}/interrupt').status_code == 400
+
+
+def test_notes_are_pending_and_history_retains_exact_snapshot(environment):
+    env = environment
+    ident = launch(env, notes='First note')
+    folder = attempt(env, ident)
+    (folder / 'operator-instructions.txt').write_text('First note')
+    assert post(env, f'/runs/{ident}/notes', notes='Second note').status_code == 303
+    assert (env.controller.batch(ident) / 'instructions.txt').read_text() == 'Second note'
+    assert (folder / 'operator-instructions.txt').read_text() == 'First note'
+    env.systemd.units[env.systemd.launches[0]['unit']] = 'inactive'
+    response = env.client.get('/?resume=' + ident)
+    assert 'Second note' in response.text
+    assert env.controller.current()['status'] == 'interrupted'
+    assert len(env.systemd.launches) == 1  # Read/reboot never replays a task.
+
+
+def test_paths_symlinks_and_log_allowlist(environment, tmp_path):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident)
+    attempt_id = env.controller.attempt(folder)['id']
+    secret = tmp_path / 'secret'
+    secret.write_text('PRIVATE')
+    (env.config.repo / 'tasks/3-escape.md').symlink_to(secret)
+    with pytest.raises(ValueError):
+        tasks.task_path(env.config.repo, '3-escape.md')
+    with pytest.raises(ValueError):
+        env.controller.attempt_path('../secret')
+    (folder / 'prompt.txt').symlink_to(secret)
+    assert env.client.get(f'/attempts/{attempt_id}/files/prompt.txt').status_code == 400
+    assert env.client.get(f'/attempts/{attempt_id}/files/request.json').status_code == 400
+    assert env.client.get('/runs/not-a-run').status_code == 400
+
+
+def test_activity_is_escaped_bounded_and_result_is_not_verification(environment):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident)
+    events = [dict(type='item.completed', item=dict(type='agent_message', text='<img src=x onerror=alert(1)>')),
+              dict(type='item.completed', item=dict(type='command_execution', command='echo test', aggregated_output='x' * 20000, exit_code=1))]
+    (folder / 'events.jsonl').write_text('\n'.join(map(json.dumps, events)) + '\n')
+    result = dict(status='complete', task_file='tasks/9-first.md', summary='Agent says done', checks=['fixture check'], commit_sha='a'*40)
+    write(folder / 'result.json', result)
+    data = env.controller.activity(folder)
+    assert data['entries'][-1]['truncated']
+    assert len(data['entries'][-1]['content']) == 12000
+    response = env.client.get('/attempts/' + env.controller.attempt(folder)['id'])
+    assert response.status_code == 200
+    assert '<img src=x' not in response.text
+    assert 'Publication verified' not in response.text
+    assert 'Agent outcome: complete' in response.text
+    assert "script-src 'self'" in response.headers['content-security-policy']
+    assert response.headers['cache-control'] == 'no-store'
+    (folder / 'result.json').write_text('{"status":')
+    response = env.client.get('/attempts/' + env.controller.attempt(folder)['id'])
+    assert response.status_code == 200
+    assert 'Structured result is incomplete' in response.text
+    (folder / 'events.jsonl').write_bytes(b'z' * (128 * 1024 + 1))
+    assert tail(folder / 'events.jsonl')[2]
+
+
+def test_legacy_logs_stay_unverified(environment):
+    env = environment
+    folder = env.config.state / 'task-001-old'
+    folder.mkdir()
+    write(folder / 'result.json', dict(task_file='tasks/9-first.md', status='complete'))
+    item = env.controller.attempts()[0]
+    assert item['status'] == 'unverified'
+    assert item['model'] == item['reasoning'] == item['permissions'] == 'not recorded'
+
+
+@pytest.mark.asyncio
+async def test_sse_emits_an_identified_snapshot(environment):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident)
+    (folder / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Working now'))) + '\n')
+    route = next(r for r in env.app.routes if getattr(r, 'path', '') == '/runs/{ident}/events')
+    async def receive():
+        return {'type': 'http.request', 'body': b'', 'more_body': False}
+    request = Request({'type': 'http', 'method': 'GET', 'path': '/', 'headers': [], 'query_string': b''}, receive)
+    response = await route.endpoint(request, ident)
+    event = await anext(response.body_iterator)
+    assert event.startswith('id: batches~')
+    assert 'Working now' in event and 'data:' in event
+    next_folder = attempt(env, ident, number=2)
+    (next_folder / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Next task now'))) + '\n')
+    next_event = await anext(response.body_iterator)
+    assert 'task-002-fixture' in next_event and 'Next task now' in next_event
+    await response.body_iterator.aclose()
+
+
+def test_systemd_adapter_uses_argv_not_a_shell(environment, monkeypatch):
+    env = environment
+    ident = launch(env)
+    folder = env.controller.batch(ident)
+    calls = []
+    def run(command, **kwargs):
+        calls.append((command, kwargs))
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(subprocess, 'run', run)
+    with (env.config.state / 'control.lock').open('a') as handle:
+        Systemd().launch(env.config, folder, env.systemd.launches[0], handle.fileno())
+    command, kwargs = calls[0]
+    assert command[0] == 'systemd-run'
+    assert '--property=Restart=no' in command
+    assert '--instructions-file' in command
+    assert 'shell' not in kwargs
+    assert kwargs['pass_fds']
+
+
+def test_operator_precedence_and_utf8_limit(tmp_path):
+    note = 'Use the current diff. This replaces the default task selection.'
+    prompt = runner.compose_prompt('Next eligible task', 'main', tmp_path, note)
+    assert prompt.endswith(note + '\n')
+    assert 'supersede' in prompt
+    assert 'git diff --cached' in prompt and 'untracked files' in prompt
+    assert 'structured-result/completion checks still apply' in prompt
+    path = tmp_path / 'note.txt'
+    path.write_text('é' * 8193)
+    with pytest.raises(ValueError, match='16 KiB'):
+        runner.operator_instructions(path=path)
+    path.write_text(' latest note ')
+    assert runner.operator_instructions(path=path) == 'latest note'
+
+
+def test_runner_reads_notes_fresh_and_stops_between_tasks(environment, monkeypatch):
+    env = environment
+    subprocess.run(['git', 'init', '-b', 'main', str(env.config.repo)], check=True, capture_output=True)
+    ident = launch(env, notes='First note')
+    batch = env.controller.batch(ident)
+    args = SimpleNamespace(batch_dir=batch, task=None, max_tasks=2, model='fixture-model', reasoning_effort='medium', instructions='', instructions_file=batch / 'instructions.txt', stop_file=batch / 'stop-after-task')
+    monkeypatch.setattr(runner, 'preflight', lambda *a, **kw: ('main', 'origin/main'))
+    monkeypatch.setattr(runner, 'git', lambda *a: '')
+    monkeypatch.setattr(runner, 'verify_delivery', lambda *a: None)
+    prompts = []
+    def execute(repo, folder, prompt, *args):
+        assert json.loads((batch / 'status.json').read_text())['completed'] == len(prompts)
+        prompts.append(prompt)
+        (batch / 'instructions.txt').write_text('Second note')
+        return dict(status='complete', task_file=f'tasks/{len(prompts)}-fixture.md', summary='fixture', commit_sha='a'*40, checks=['fixture'], local_checks_passed=True, next_action='')
+    monkeypatch.setattr(runner, 'execute', execute)
+    assert runner.run_queue(args, env.config.repo, env.config.state) == 0
+    assert prompts[0].endswith('First note\n') and prompts[1].endswith('Second note\n')
+    assert json.loads((batch / 'status.json').read_text())['completed'] == 2
+    prompts.clear()
+    (batch / 'stop-after-task').touch()
+    assert runner.run_queue(args, env.config.repo, env.config.state) == 0
+    assert prompts == []
+
+
+def test_runner_explicit_task_validation_records_failed_attempt(environment, monkeypatch):
+    env = environment
+    ident = launch(env)
+    batch = env.controller.batch(ident)
+    args = SimpleNamespace(batch_dir=batch, task='tasks/9-first.md', max_tasks=1, model='fixture-model', reasoning_effort='high', instructions='', instructions_file=batch / 'instructions.txt', stop_file=batch / 'stop-after-task')
+    monkeypatch.setattr(runner, 'preflight', lambda *a, **kw: ('main', 'origin/main'))
+    monkeypatch.setattr(runner, 'git', lambda *a: '')
+    monkeypatch.setattr(runner, 'execute', lambda *a: dict(status='complete', task_file='tasks/2-second.md', summary='fixture', checks=[], local_checks_passed=True, commit_sha='a'*40, next_action=''))
+    with pytest.raises(RuntimeError, match='different task'):
+        runner.run_queue(args, env.config.repo, env.config.state)
+    folder = next(batch.glob('task-*'))
+    assert json.loads((folder / 'attempt.json').read_text())['status'] == 'failed'
+
+
+def test_installer_renders_a_valid_private_user_service(tmp_path):
+    source = (Path(__file__).resolve().parents[1] / 'install.sh').read_text().split("<<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+    repo = tmp_path / 'checkout with spaces'
+    binary = repo / 'runner-dashboard/.venv/bin/python'
+    binary.parent.mkdir(parents=True)
+    binary.symlink_to(sys.executable)
+    status = tmp_path / 'tailscale.json'
+    status.write_text(json.dumps({'BackendState': 'Running', 'Self': {'DNSName': 'codex-vm.test.ts.net.', 'UserID': 77}, 'User': {'77': {'LoginName': 'owner@example.com'}}}))
+    env = {**os.environ, 'HOME': str(tmp_path)}
+    subprocess.run([sys.executable, '-', str(repo), 'felix@example.com', str(status), os.environ['PATH']], input=source, text=True, env=env, check=True, capture_output=True)
+    config = tmp_path / '.config/vibeeasy-dashboard/config.json'
+    value = json.loads(config.read_text())
+    assert config.stat().st_mode & 0o777 == 0o600
+    assert value['origin'] == 'https://codex-vm.test.ts.net'
+    assert len(value['csrf']) == 64
+    subprocess.run([sys.executable, '-', str(repo), '', str(status), os.environ['PATH']], input=source, text=True, env=env, check=True, capture_output=True)
+    assert json.loads(config.read_text())['user'] == 'felix@example.com'  # Preserve explicit login on update.
+    config.unlink()
+    subprocess.run([sys.executable, '-', str(repo), '', str(status), os.environ['PATH']], input=source, text=True, env=env, check=True, capture_output=True)
+    assert json.loads(config.read_text())['user'] == 'owner@example.com'
+    unit = tmp_path / '.config/systemd/user/vibeeasy-dashboard.service'
+    assert 'Restart=on-failure' in unit.read_text()
+    if shutil.which('systemd-analyze'):
+        check = subprocess.run(['systemd-analyze', 'verify', str(unit)], capture_output=True, text=True)
+        assert check.returncode == 0, check.stderr
+
+
+def test_startup_failures_remain_in_run_history(environment):
+    env = environment
+    ident = launch(env)
+    unit = env.systemd.launches[0]['unit']
+    env.systemd.units[unit] = 'inactive'
+    write(env.controller.batch(ident) / 'status.json', {'status': 'failed', 'message': 'Preflight failed'})
+    assert env.controller.attempts() == []
+    assert env.controller.batches()[0]['status'] == 'failed'
+    response = env.client.get('/history')
+    assert response.status_code == 200 and ident[:8] in response.text
+    assert 'failed' in response.text
+
+
+def test_real_cli_events_update_exact_task_and_keep_emitted_output(environment, tmp_path, monkeypatch):
+    env = environment
+    folder = tmp_path / 'cli-attempt'
+    folder.mkdir()
+    write(folder / 'display.json', {'model': 'fixture-model', 'task': ''})
+    binary = tmp_path / 'bin'
+    binary.mkdir()
+    fake = binary / 'codex'
+    fake.write_text('''#!/usr/bin/env python3
+import json, pathlib, sys
+prompt = sys.stdin.read()
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(dict(status='blocked',task_file='tasks/9-first.md',summary='fixture',commit_sha='',local_checks_passed=False,checks=[],next_action='fixture')))
+print(json.dumps(dict(type='item.completed',item=dict(type='command_execution',command='cat tasks/2-second.md',exit_code=0,aggregated_output='read a reference'))), flush=True)
+print('malformed event retained', flush=True)
+print(json.dumps(dict(type='item.completed',item=dict(type='agent_message',text='TASK_SELECTED: tasks/9-first.md'))), flush=True)
+print('diagnostic fixture', file=sys.stderr)
+''')
+    fake.chmod(0o755)
+    monkeypatch.setenv('PATH', str(binary) + os.pathsep + os.environ['PATH'])
+    result = runner.execute(env.config.repo, folder, 'Operator instruction fixture', 'fixture-model', reasoning='medium')
+    assert result['status'] == 'blocked'
+    assert json.loads((folder / 'display.json').read_text())['task'] == 'tasks/9-first.md'
+    assert 'malformed event retained' in (folder / 'events.jsonl').read_text()
+    assert 'diagnostic fixture' in (folder / 'stderr.log').read_text()
+    assert (folder / 'prompt.txt').read_text() == 'Operator instruction fixture'

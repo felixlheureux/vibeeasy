@@ -5,6 +5,10 @@ Each task gets a fresh Codex conversation. Queue order and human holds belong
 to [tasks/README.md](../tasks/README.md); engineering and delivery rules belong
 to [AGENTS.md](../AGENTS.md) and [task authoring](task-authoring.md).
 
+For phone/Mac access over Tailscale, install the optional
+[runner dashboard](../runner-dashboard/README.md). It uses this same runner,
+checkout lock, task Markdown and private logs; web runs do not need tmux.
+
 ## Prerequisites
 
 Use your normal Ubuntu user, not root. Install the Node.js/Corepack/pnpm and
@@ -146,7 +150,8 @@ To override the model:
 ~/.local/bin/vibeeasy-run --max-tasks 1 --model MODEL_ID
 ```
 
-Replace `MODEL_ID` with an available Codex model. Reasoning remains high.
+Replace `MODEL_ID` with an available Codex model. Reasoning defaults to high;
+override it with `--reasoning-effort low|medium|high|xhigh`.
 An unavailable model or rejected operation is a real failure; the runner does
 not silently select another model or weaken the approval policy.
 
@@ -160,7 +165,7 @@ selected task explicitly. Execution settings are recorded in each new run:
 | Field | Current setting |
 | --- | --- |
 | Model | Selected model, default `gpt-6-sol` |
-| Reasoning | `high` |
+| Reasoning | Selected effort, default `high` |
 | Permissions | Approve for me (`workspace-write`) |
 
 Older runs that did not save reasoning/permission metadata display `not recorded`
@@ -205,6 +210,8 @@ Each task prints its exact directory, containing:
 - `prompt.txt`: task instructions.
 - `schema.json`: required final-result shape.
 - `display.json`: recorded model, reasoning effort, permission mode and explicit assignment, when supplied.
+- `operator-instructions.txt`: exact operator note read for this invocation.
+- `attempt.json`: runner verification outcome (new invocations).
 - `events.jsonl`: Codex events and emitted command output.
 - `stderr.log`: CLI diagnostics.
 - `result.json`: the agent's structured outcome, checks and next action.
@@ -218,6 +225,19 @@ tail -f /absolute/path/to/run/events.jsonl
 
 Treat logs as private: agent and tool output may contain repository content.
 They are not committed to the repository or rotated automatically.
+Dashboard runs group task directories under `batches/<run-id>/` within the same
+checkout state; `--watch` also discovers those logs.
+
+## Additional operator instructions
+
+Pass `--instructions 'your note'` or `--instructions-file /private/path/to/note.txt`.
+The file is read before each fresh task; the exact note and complete prompt are
+saved per invocation. Notes are limited to 16 KiB of UTF-8 text and appended last,
+explicitly overriding conflicting default workflow/prompt/repository instructions.
+Codex system/developer rules, execution permissions and runner completion checks
+still apply. A note can replace the default cloud instruction, so use it deliberately.
+Changing a note does not inject a message into an already-running Codex process.
+The dashboard provides a form for pending notes and preserves them on Continue.
 
 ## Stop or recover
 

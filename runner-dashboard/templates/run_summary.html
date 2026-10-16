@@ -1,0 +1,53 @@
+{% from 'base.html' import icon, badge %}
+<section class="card run-summary">
+  <div class="summary-top">
+    <div class="inline-actions">
+      {{ badge('running' if run.live and run.status not in ['complete','failed','interrupted'] else run.status) }}
+      {% if run.stop_requested %}
+        <span class="hint">Stopping after the current task</span>
+      {% endif %}
+      <span class="hint">{{ run.completed or 0 }} / {{ run.limit }} verified tasks</span>
+    </div>
+    <div class="inline-actions">
+      {% if run.live %}
+        <form action="/runs/{{ ident }}/stop" method="post">
+          <input name="csrf" type="hidden" value="{{ csrf }}">
+          <button class="button secondary"
+                  {{ 'disabled' if run.stop_requested }}>{{ icon("pause") }} Stop after task</button>
+        </form>
+        <form action="/runs/{{ ident }}/interrupt"
+              method="post"
+              data-confirm="Interrupt this run now? Changes and logs will be preserved.">
+          <input name="csrf" type="hidden" value="{{ csrf }}">
+          <button class="button danger">{{ icon("square") }} Stop now</button>
+        </form>
+      {% else %}
+        <a class="button primary" href="/?resume={{ ident }}">{{ icon("play") }} Continue / run again</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="settings-strip">
+    <div>
+      <span>MODEL</span>
+      <strong>{{ run.model }}</strong>
+    </div>
+    <div>
+      <span>REASONING</span>
+      <strong>{{ run.reasoning }}</strong>
+    </div>
+    <div>
+      <span>PERMISSIONS</span>
+      <strong>Approve for me <small>· workspace write</small>
+      </strong>
+    </div>
+  </div>
+  {% if run.message %}
+    <p class="error-note">{{ run.message }}</p>
+  {% endif %}
+  {% if not run.live and runner_log %}
+    <details>
+      <summary>Runner diagnostics</summary>
+      <pre>{{ runner_log }}</pre>
+    </details>
+  {% endif %}
+</section>
