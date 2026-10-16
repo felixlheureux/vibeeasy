@@ -562,7 +562,28 @@ try {
       fs.rmSync(dir, { recursive: true });
       emit(true);
     } else if (mode === "logs") {
-      const record = inspect(dir);
+      // Output is retained independently of /proc identity. Never signal or
+      // relaunch a process while reading its bounded tail.
+      let record = null;
+      try {
+        record = JSON.parse(readRecord(`${dir}/record.json`));
+      } catch {
+        // Record corruption/read failure does not revoke access to retained
+        // output under this exact generation/role directory.
+      }
+      let status = "unknown";
+      try {
+        const observed = inspect(dir).state;
+        if (observed === "running" || observed === "exited") status = observed;
+      } catch {
+        // The identity failure belongs to inspect; the log bytes remain useful.
+      }
+      if (
+        typeof record?.token !== "string" &&
+        !fs.existsSync(`${dir}/stdout`) &&
+        !fs.existsSync(`${dir}/stderr`)
+      )
+        throw Error("role_logs_unavailable");
       let truncated = fs.existsSync(`${dir}/truncated`);
       const read = (name) =>
         readTail(`${dir}/${name}`, Math.floor(input.maxOutputBytes / 2), () => {
@@ -571,11 +592,11 @@ try {
       const stdout = read("stdout"),
         stderr = read("stderr");
       emit({
-        process_id: record.token,
+        process_id: typeof record?.token === "string" ? record.token : null,
         stdout,
         stderr,
         truncated,
-        status: record.state,
+        status,
       });
     } else throw Error("invalid_mode");
   }
@@ -584,6 +605,7 @@ try {
     "role_identity_unknown",
     "role_child_birth_unknown",
     "role_supervisor_birth_unknown",
+    "role_supervisor_stat_unknown",
     "role_supervisor_command_unknown",
     "role_launch_unknown",
     "role_group_survived",
@@ -596,7 +618,7 @@ try {
   // Keep native infrastructure reasons in the same bounded private stderr pipe.
   // Customer command streams still use their separate output allocation.
   let reason = categories.has(error?.message)
-    ? error.message
+    ? `${error.message}${typeof error.code === "string" && /^[A-Z_]+$/.test(error.code) ? ` (${error.code})` : ""}`
     : `${error?.name ?? "Error"}: ${error?.message ?? "supervision_failed"}${typeof error?.code === "string" ? ` (${error.code})` : ""}`;
   if (authSecret) reason = reason.split(authSecret).join("[REDACTED]");
   const bytes = Buffer.from(reason);

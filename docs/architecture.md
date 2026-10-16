@@ -1156,7 +1156,15 @@ Native source reads pin directory components and the final regular file without 
 
 Dev and semantic roles keep physical-generation records outside Project source. A generation/role-scoped native file lock serializes launch and retirement; the detached supervisor does not inherit that lock. Start reuses live roles and retires exited roles only after confirming supervisor identity and absence of surviving group members. Before spawning application code, the supervisor publishes its launch identity; an explicit spawn failure with the supervisor gone permits replacement. Missing/corrupt records, reused identities and interrupted launches with uncertain child admission remain unknown, without deletion or signaling. Supervisor birth/command/token and child birth/group observations support rediscovery after DO-only restart. Readiness cleanup supplies the returned role token so delayed cleanup cannot stop a replacement. Physical replacement discards those records. Readiness requires the actual configured HTTP port and semantic health generation, not a record alone. Managed processes have no permanent DO stream, monitor or alarm; only finite owned work extends native inactivity.
 
-Public preview always selects the development port in code; incoming port/control headers never select a port. Semantic access uses a separate internal method fixed to port 5174, retaining generation checks and bounded, timed JSON consumption. Human preview remains a client of the canonical signed preview route.
+Authorized workspace status calls one ProjectSandbox observation method. It
+combines non-waking compute/source, native dev/semantic identity and current
+foreground admission and the last exact command summary without renewing human activity. Each component can be
+unknown independently; optional role failures do not fence source writes.
+Retained dev logs use a separate bounded read without requiring healthy role
+identity or starting a role. Native identity errors retain category and safe
+read/parse code; private origin capture retains the underlying exception.
+
+Semantic access uses a separate internal method fixed to port 5174, retaining generation checks and bounded, timed JSON consumption. Hosted human preview transport is removed; confirmed Live releases supply human review.
 
 
 ## Dashboard workspace and Live review

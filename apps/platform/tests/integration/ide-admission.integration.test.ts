@@ -112,7 +112,15 @@ function fixture(
   let admitted = false;
   const runtime = {
     listFiles: vi.fn(async () => [] as string[]),
-    inspect: vi.fn(async () => ({ status: "not_ready" as const })),
+    inspect: vi.fn(async () => ({
+      status: "cold" as const,
+      compute: "cold" as const,
+      source: "cold" as const,
+      dev_process: "not_running" as const,
+      semantic_process: "not_running" as const,
+      command: { status: "idle" as const },
+      observed_at: 123,
+    })),
     logs: vi.fn(async () => ({
       stdout: "",
       stderr: "",

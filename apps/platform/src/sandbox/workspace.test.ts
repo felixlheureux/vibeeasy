@@ -58,7 +58,7 @@ const bytes = (value: unknown) =>
 function sandbox(prepared?: object) {
   let role: RoleRecord | null = null;
   const events: string[] = [];
-  return {
+  const runtime = {
     events,
     admitSourceContinuity: vi.fn(async () => {}),
     establishSourceContinuity: vi.fn(async () => {}),
@@ -121,10 +121,92 @@ function sandbox(prepared?: object) {
       role = value;
     },
   };
+  const read = async <T>(fn: () => Promise<T>) => {
+    try {
+      return { value: await fn(), error: null };
+    } catch {
+      return { value: null, error: "observation_failed" };
+    }
+  };
+  return {
+    ...runtime,
+    observeWorkspace: vi.fn(async () => ({
+      compute: "available" as const,
+      observedAt: Date.now(),
+      source: await read(() => runtime.observePreparedSource()),
+      generation: await read(() => runtime.inspectGeneration()),
+      dev: await read(() => runtime.inspectRole()),
+      semantic: { value: null, error: null },
+      command: { value: { owner: null }, error: null },
+    })),
+  };
 }
 
 describe("native prepared Project workspace", () => {
   beforeEach(() => vi.restoreAllMocks());
+
+  it("keeps source and command evidence when both optional roles fail", async () => {
+    const runtime = sandbox(
+      marker({ dependencies: false, dependency_fingerprint: "" }),
+    );
+    const executionId = crypto.randomUUID();
+    runtime.observeWorkspace.mockResolvedValueOnce({
+      compute: "available",
+      observedAt: 123,
+      source: {
+        value: bytes(
+          marker({ dependencies: false, dependency_fingerprint: "" }),
+        ),
+        error: null,
+      },
+      generation: { value: "generation", error: null },
+      dev: { value: null, error: "role_supervisor_command_unknown" },
+      semantic: { value: null, error: "role_identity_unknown" },
+      command: {
+        value: {
+          owner: {
+            kind: "exec",
+            nativeActivity: "pending",
+            physicalGeneration: "generation",
+            executionId,
+          },
+        },
+        error: null,
+      },
+      execution: {
+        value: {
+          status: "running",
+          commandStatus: "unknown",
+          activity: "active",
+          executionOutcome: "unknown",
+          truncated: false,
+        },
+        error: null,
+      },
+    } as never);
+    const result = observeWorkspaceState(
+      await new WorkspaceManager().inspect(runtime as never),
+    );
+    expect(result).toMatchObject({
+      workspace: { status: "ready" },
+      source: { status: "ready" },
+      development_process: {
+        status: "unknown",
+        reason: "role_supervisor_command_unknown",
+      },
+      semantic_process: { status: "unknown", reason: "role_identity_unknown" },
+      command: { status: "active", execution_id: executionId },
+      observed_at: 123,
+      last_execution: {
+        execution_id: executionId,
+        status: "running",
+        activity: "active",
+      },
+    });
+    expect(runtime.observeWorkspace).toHaveBeenCalledOnce();
+    expect(runtime.startRole).not.toHaveBeenCalled();
+    expect(runtime.events).toEqual([]);
+  });
 
   it("observes active prepared source without starting a development process", async () => {
     const runtime = sandbox(
@@ -142,11 +224,11 @@ describe("native prepared Project workspace", () => {
     expect(runtime.admitSourceContinuity).not.toHaveBeenCalled();
   });
 
-  it("observes absent preparation as cold", async () => {
+  it("does not infer cold source from an absent prepared marker in live compute", async () => {
     const runtime = sandbox();
     expect(
       await new WorkspaceManager().inspect(runtime as never),
-    ).toMatchObject({ status: "cold" });
+    ).toMatchObject({ status: "unknown", source: "unknown" });
     expect(runtime.events).toEqual([]);
   });
 
@@ -160,9 +242,9 @@ describe("native prepared Project workspace", () => {
       const runtime = sandbox(prepared ?? undefined);
       await expect(
         new WorkspaceManager().inspect(runtime as never),
-      ).rejects.toMatchObject({
-        code: "workspace.unavailable",
-        cause: expect.any(Error),
+      ).resolves.toMatchObject({
+        status: "unknown",
+        source: "unknown",
       });
       expect(runtime.events).toEqual([]);
     },
@@ -172,11 +254,15 @@ describe("native prepared Project workspace", () => {
     const runtime = sandbox(marker());
     const cause = new Error("prepared source inspection failed");
     runtime.observePreparedSource.mockRejectedValueOnce(cause);
-    await expect(new WorkspaceManager().inspect(runtime as never)).rejects.toBe(
-      cause,
-    );
+    await expect(
+      new WorkspaceManager().inspect(runtime as never),
+    ).resolves.toMatchObject({
+      status: "unknown",
+      source: "unknown",
+      observation_error: "observation_failed",
+    });
     expect(runtime.events).toEqual([]);
-    expect(runtime.inspectRole).not.toHaveBeenCalled();
+    expect(runtime.inspectRole).toHaveBeenCalled();
     expect(runtime.startRole).not.toHaveBeenCalled();
   });
 
@@ -1053,9 +1139,10 @@ it("refuses incomplete native generation evidence without fabricating source sta
   });
   await expect(
     new WorkspaceManager().inspect(runtime as never),
-  ).rejects.toMatchObject({
-    code: "workspace.unavailable",
-    cause: { message: "dev_role_generation_mismatch" },
+  ).resolves.toMatchObject({
+    status: "ready",
+    source: "ready",
+    dev_process: "unknown",
   });
   expect(runtime.startRole).not.toHaveBeenCalled();
   expect(runtime.events).toEqual([]);
@@ -1104,8 +1191,8 @@ it("retains actual running process evidence when prepared source is unavailable"
     observeWorkspaceState(
       await new WorkspaceManager().inspect(runtime as never),
     ),
-  ).toEqual({
-    workspace: { status: "cold" },
+  ).toMatchObject({
+    workspace: { status: "unknown" },
     development_process: { status: "running" },
   });
   expect(runtime.startRole).not.toHaveBeenCalled();
@@ -1118,7 +1205,11 @@ it("retains malformed marker parsing evidence without preparation", async () => 
   );
   await expect(
     new WorkspaceManager().inspect(runtime as never),
-  ).rejects.toBeInstanceOf(SyntaxError);
+  ).resolves.toMatchObject({
+    status: "unknown",
+    source: "unknown",
+    observation_error: "prepared_source_marker_incompatible",
+  });
   expect(runtime.startRole).not.toHaveBeenCalled();
   expect(runtime.events).toEqual([]);
 });

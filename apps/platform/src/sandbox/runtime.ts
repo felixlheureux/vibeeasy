@@ -70,6 +70,7 @@ export function getProjectSandbox(env: Env, projectId: string) {
       if (
         [
           "observePreparedSource",
+          "observeWorkspace",
           "inspectGeneration",
           "inspectRole",
           "inspectCommand",

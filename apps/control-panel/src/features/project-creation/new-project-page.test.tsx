@@ -48,6 +48,11 @@ const server = setupServer(
     HttpResponse.json({
       workspace: { status: "cold" },
       development_process: { status: "not_running" },
+      semantic_process: { status: "not_running" },
+      compute: { status: "cold" },
+      source: { status: "cold" },
+      command: { status: "idle" },
+      observed_at: 123,
     }),
   ),
   http.get("/api/account", () =>

@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { newId, type WorkspaceState } from "@vibeeasy/contracts";
+import { newId, type WorkspaceEnsureResult } from "@vibeeasy/contracts";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -23,7 +23,30 @@ import {
 import { App } from "@/app/app";
 
 const id = newId("project");
-let readiness: WorkspaceState;
+let readiness: WorkspaceEnsureResult;
+function statusWire(value: WorkspaceEnsureResult) {
+  const unknown = value.workspace.status === "unknown";
+  return {
+    ...value,
+    compute: {
+      status: unknown
+        ? "unknown"
+        : value.workspace.status === "cold"
+          ? "cold"
+          : "available",
+    },
+    source: {
+      status: unknown
+        ? "unknown"
+        : value.workspace.status === "ready"
+          ? "ready"
+          : "cold",
+    },
+    semantic_process: { status: unknown ? "unknown" : "not_running" },
+    command: { status: unknown ? "unknown" : "idle" },
+    observed_at: 123,
+  };
+}
 let requests = 0;
 let reads = 0;
 const server = setupServer(
@@ -54,7 +77,7 @@ const server = setupServer(
   ),
   http.get(`/api/projects/${id}/workspace`, () => {
     reads++;
-    return HttpResponse.json(readiness);
+    return HttpResponse.json(statusWire(readiness));
   }),
   http.post("/api/projects/:id/*", () => {
     requests++;
@@ -90,6 +113,21 @@ async function refresh() {
     screen.getByRole("button", { name: "Refresh workspace status" }),
   );
 }
+it("shows an unknown workspace without suggesting it is asleep", async () => {
+  readiness = {
+    workspace: { status: "unknown" },
+    development_process: {
+      status: "unknown",
+      reason: "role_supervisor_command_unknown",
+    },
+  };
+  mount();
+  await screen.findByText(
+    "Workspace observation is unavailable. Source and process state have not been confirmed.",
+  );
+  expect(screen.getByText("Unknown", { exact: true })).toBeTruthy();
+  expect(screen.queryByText("Asleep", { exact: true })).toBeNull();
+});
 it.each(["", "?app=working", "?app=unexpected"])(
   "preserves URL-owned Working/Live selection for %s",
   async (search) => {
@@ -192,10 +230,12 @@ it("does not imply lifecycle or readiness while Project and workspace observatio
     }),
     http.get(`/api/projects/${id}/workspace`, async () => {
       await workspacePending;
-      return HttpResponse.json({
-        workspace: { status: "ready" },
-        development_process: { status: "not_running" },
-      });
+      return HttpResponse.json(
+        statusWire({
+          workspace: { status: "ready" },
+          development_process: { status: "not_running" },
+        }),
+      );
     }),
   );
   window.history.replaceState({}, "", `/projects/${id}`);
@@ -397,7 +437,7 @@ it("keeps failed observation unknown and recovers through an explicit read", asy
   };
   server.use(
     http.get(`/api/projects/${id}/workspace`, () =>
-      HttpResponse.json(readiness),
+      HttpResponse.json(statusWire(readiness)),
     ),
   );
   await userEvent.click(
@@ -426,10 +466,12 @@ it.each(["live", "project", "account"] as const)(
         entered = true;
 
         await pending;
-        return HttpResponse.json({
-          workspace: { status: "ready" },
-          development_process: { status: "not_running" },
-        });
+        return HttpResponse.json(
+          statusWire({
+            workspace: { status: "ready" },
+            development_process: { status: "not_running" },
+          }),
+        );
       }),
     );
     const view = mount();
@@ -457,10 +499,12 @@ it.each(["live", "project", "account"] as const)(
             }),
           ),
           http.get(`/api/projects/${other}/workspace`, () =>
-            HttpResponse.json({
-              workspace: { status: "cold" },
-              development_process: { status: "not_running" },
-            }),
+            HttpResponse.json(
+              statusWire({
+                workspace: { status: "cold" },
+                development_process: { status: "not_running" },
+              }),
+            ),
           ),
         );
         window.history.pushState({}, "", `/projects/${other}`);
@@ -476,10 +520,12 @@ it.each(["live", "project", "account"] as const)(
             }),
           ),
           http.get(`/api/projects/${id}/workspace`, () =>
-            HttpResponse.json({
-              workspace: { status: "cold" },
-              development_process: { status: "not_running" },
-            }),
+            HttpResponse.json(
+              statusWire({
+                workspace: { status: "cold" },
+                development_process: { status: "not_running" },
+              }),
+            ),
           ),
         );
         const channel = new BroadcastChannel("vibeeasy-dashboard-auth");

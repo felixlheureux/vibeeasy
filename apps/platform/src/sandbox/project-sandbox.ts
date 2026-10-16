@@ -872,6 +872,100 @@ export class ProjectSandbox extends DurableObject<Env> {
     return { status: this.initialized ? "available" : "starting" };
   }
 
+  /** One passive RPC. Component failures remain visible without masking source. */
+  async observeWorkspace(deadlineMs: number) {
+    return this.observeNative("observeWorkspace", async () => {
+      const compute = this.inspectCompute().status;
+      const observedAt = Date.now();
+      const read = async <T>(operation: () => Promise<T>, storage = false) => {
+        try {
+          return { value: await operation(), error: null };
+        } catch (error) {
+          if (storage) {
+            enrichError(error, {
+              phase: "native.observation.workspace_admission",
+            });
+            captureNativeOrigin(
+              error,
+              this.env,
+              this.ctx.id.name ?? "unknown",
+              "observeWorkspace.admission",
+            );
+          }
+          // The original exception is captured by its native boundary. Only a
+          // fixed category crosses the public status projection.
+          const message = error instanceof Error ? error.message : "";
+          const category =
+            /role_(?:supervisor|child|identity|launch|group|generation)[a-z_]*|record_invalid|prepared_source_[a-z_]*|native_[a-z_]+/.exec(
+              message,
+            )?.[0];
+          return { value: null, error: category ?? "observation_failed" };
+        }
+      };
+      if (compute === "cold")
+        return {
+          compute,
+          observedAt,
+          source: { value: null, error: null },
+          generation: { value: null, error: null },
+          dev: { value: null, error: null },
+          semantic: { value: null, error: null },
+          command: await read(() => this.workspaceAdmission.inspect(), true),
+          execution: { value: null, error: null },
+        };
+      const source = await read(() => this.observePreparedSource(deadlineMs));
+      const generation = await read(() => this.physicalGeneration(deadlineMs));
+      const dev = await read(() => this.inspectRole("dev", deadlineMs));
+      const semantic = await read(() =>
+        this.inspectRole("semantic", deadlineMs),
+      );
+      const initialCommand = await read(
+        () => this.workspaceAdmission.inspect(),
+        true,
+      );
+      const executionId =
+        initialCommand.value?.owner?.executionId ??
+        initialCommand.value?.lastExecutionId;
+      const execution = executionId
+        ? await read(async () => {
+            const result = await this.inspectCommand(
+              executionId,
+              { stdoutCursor: 0, stderrCursor: 0 },
+              deadlineMs,
+            );
+            return {
+              status: result.status,
+              commandStatus: result.commandStatus,
+              activity: result.activity,
+              executionOutcome: result.executionOutcome,
+              truncated: result.truncated,
+            };
+          })
+        : { value: null, error: null };
+      // Native inspection can settle a foreground admission. Read its state
+      // again so this projection does not pair a settled receipt with a stale
+      // active owner. A concurrently replaced last ID remains unknown.
+      const command = executionId
+        ? await read(() => this.workspaceAdmission.inspect(), true)
+        : initialCommand;
+      const currentExecutionId =
+        command.value?.owner?.executionId ?? command.value?.lastExecutionId;
+      return {
+        compute,
+        observedAt,
+        source,
+        generation,
+        dev,
+        semantic,
+        command,
+        execution:
+          executionId && currentExecutionId !== executionId
+            ? { value: null, error: "command_observation_raced" }
+            : execution,
+      };
+    });
+  }
+
   /** Physical availability only; source/dev-server readiness belongs to the IDE. */
   async ensureCompute(
     deadlineMs = Date.now() +
@@ -1695,11 +1789,11 @@ export class ProjectSandbox extends DurableObject<Env> {
         };
       const logs = z
         .object({
-          process_id: z.uuid(),
+          process_id: z.uuid().nullable(),
           stdout: z.string(),
           stderr: z.string(),
           truncated: z.boolean(),
-          status: z.enum(["running", "exited"]),
+          status: z.enum(["running", "exited", "unknown"]),
         })
         .parse(value);
       const stdout = fromBase64(logs.stdout),

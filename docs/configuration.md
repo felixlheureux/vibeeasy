@@ -672,10 +672,24 @@ CSS owns browser color-scheme and no private Query/auth state is persisted.
 
 ## Workspace status observation
 
-Status uses passive native source/process inspection only. It has no external HEAD
-probe, signed capability or independent timer/configuration value. The existing
-command/operation budgets retain their owning layers. Preview observation markers, issuer, verifier and transport are deleted; no status
-producer issues credentials or performs application HTTP.
+Status uses one passive `ProjectSandbox.observeWorkspace` RPC with bounded native
+source/role reads and a local admission snapshot. It returns `compute`, `source`,
+`development_process`, `semantic_process`, `command`, optional `last_execution`,
+`observed_at` and fixed
+failure reasons alongside `workspace.status`. No new runtime or quota field,
+environment override or timer is introduced: native reads use the existing
+absolute command deadline (milliseconds), source marker bound (`MAX_FILE_BYTES`),
+role record bound, command inspection output bound and log byte quota. The last
+execution ID is persisted in the existing admission state and inspected once;
+the admission fact is read again after an inspection that can settle local
+activity. A raced replacement is unknown rather than paired with an old result;
+only a fixed-size metadata summary crosses the status RPC. No external HEAD probe, credential or
+application HTTP is issued. Preview transport remains deleted.
+`observed_at` is nonnegative epoch milliseconds, fixed component reasons are at
+most 80 characters and command-status text at most 40 characters in the shared
+schema. Unknown is an explicit value rather than a configurable default.
+The REST/MCP status renderers and the dashboard's existing account/Project query
+consume this shape; `workspace.ensure` keeps its smaller readiness result.
 
 
 Hosted embedding/response security code and its cookie/header transport are removed.

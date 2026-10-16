@@ -21,6 +21,21 @@ import { registerProjectsMcpTools } from "../projects/mcp.js";
 import { deriveToolAnnotations, registerVibeEasyTool } from "./registry.js";
 import { createMcpToolRunner, type McpToolRunner } from "./runner.js";
 
+function workspaceStatusFixture(
+  status: "ready" | "cold",
+  developmentProcess: "running" | "not_running" | "unknown" = "not_running",
+) {
+  return {
+    workspace: { status },
+    development_process: { status: developmentProcess },
+    semantic_process: { status: "not_running" },
+    compute: { status: status === "ready" ? "available" : "cold" },
+    source: { status },
+    command: { status: "idle" },
+    observed_at: 123,
+  };
+}
+
 interface RegisteredTool {
   config: {
     description?: string;
@@ -405,10 +420,7 @@ describe("MCP domain adapters", () => {
           height: 720,
           bytes: new Uint8Array([1, 2, 3]),
         }),
-        state: vi.fn().mockResolvedValue({
-          workspace: { status: "cold" },
-          development_process: { status: "not_running" },
-        }),
+        state: vi.fn().mockResolvedValue(workspaceStatusFixture("cold")),
         ensure: vi.fn().mockResolvedValue({
           workspace: { status: "ready" },
           development_process: { status: "not_running" },
@@ -1036,21 +1048,25 @@ describe("MCP domain adapters", () => {
         });
         expect(captured.text).toContain("image/png");
 
-        const activeNoProcess = {
+        const ensureNoProcess = {
           workspace: { status: "ready" },
           development_process: { status: "not_running" },
         };
         for (const name of ["workspace.status", "workspace.ensure"]) {
+          const expected =
+            name === "workspace.status"
+              ? workspaceStatusFixture("ready")
+              : ensureNoProcess;
           (name === "workspace.status"
             ? ide.state
             : ide.ensure
-          ).mockResolvedValueOnce(activeNoProcess);
+          ).mockResolvedValueOnce(expected);
           const observed = await request("tools/call", {
             name,
             arguments: { project_id: contentProjectId },
           });
           expect(observed.isError).not.toBe(true);
-          expect(observed.structuredContent).toEqual(activeNoProcess);
+          expect(observed.structuredContent).toEqual(expected);
           expect(observed.content).toEqual([
             expect.objectContaining({
               type: "text",
@@ -1415,10 +1431,7 @@ describe("MCP domain adapters", () => {
       rename: vi.fn().mockResolvedValue({ id: "prj_1", name: "Renamed" }),
     };
     const ide = {
-      state: vi.fn().mockResolvedValue({
-        workspace: { status: "ready" },
-        development_process: { status: "not_running" },
-      }),
+      state: vi.fn().mockResolvedValue(workspaceStatusFixture("ready")),
       ensure: vi.fn().mockResolvedValue({
         workspace: { status: "ready" },
         development_process: { status: "not_running" },
@@ -2254,24 +2267,14 @@ describe("registerVibeEasyTool and registry metadata", () => {
 });
 
 it.each([
+  { ...workspaceStatusFixture("ready"), guidance: "Project source is active" },
+  { ...workspaceStatusFixture("cold"), guidance: "Use workspace.ensure when" },
   {
-    workspace: { status: "ready" },
-    development_process: { status: "not_running" },
-    guidance: "Project source is active",
-  },
-  {
-    workspace: { status: "cold" },
-    development_process: { status: "not_running" },
-    guidance: "Use workspace.ensure when",
-  },
-  {
-    workspace: { status: "ready" },
-    development_process: { status: "running" },
+    ...workspaceStatusFixture("ready", "running"),
     guidance: "finite local Playwright",
   },
   {
-    workspace: { status: "ready" },
-    development_process: { status: "unknown" },
+    ...workspaceStatusFixture("ready", "unknown"),
     guidance: "Process observation is incomplete",
   },
 ])(

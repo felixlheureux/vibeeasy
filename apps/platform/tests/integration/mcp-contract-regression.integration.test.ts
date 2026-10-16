@@ -850,6 +850,11 @@ describe("MCP Operating Contract Regression (Task 66)", async () => {
         dev_process_id: "private-process",
         dev_process_pid: 42,
         dev_process_port: 5173,
+        compute: "cold" as const,
+        source: "cold" as const,
+        semantic_process: "not_running" as const,
+        command: { status: "idle" as const },
+        observed_at: 123,
       };
       // Substitute only the narrow compute boundary; real services, DB authorization,
       // transport and schema discovery remain in this path; ensure must not issue a capability.
@@ -899,6 +904,11 @@ describe("MCP Operating Contract Regression (Task 66)", async () => {
 
             // Source readiness no longer masks the explicitly observed live role.
             development_process: { status: "running" },
+            compute: { status: "cold" },
+            source: { status: "cold" },
+            semantic_process: { status: "not_running" },
+            command: { status: "idle" },
+            observed_at: 123,
           });
           expect(ensure).not.toHaveBeenCalled();
           expect(inspect).toHaveBeenLastCalledWith(internalId);

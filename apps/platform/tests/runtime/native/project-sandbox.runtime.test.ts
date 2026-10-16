@@ -310,15 +310,36 @@ it("453 passive native identity failure retains origin and caller fallback witho
     const generation = await compute.inspectGeneration(Date.now() + 10_000);
     await runInDurableObject(compute, async (_instance, state) => {
       if (!state.container) throw Error("Missing container");
-      const process = await state.container.exec(
+      const corrupt = await state.container.exec(
         [
           "node",
           "-e",
-          `const fs=require('node:fs');const dir='/workspace/.vibeeasy-runtime/${generation}/dev';fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(dir+'/record.json','{}');`,
+          `const fs=require('node:fs');const base='/workspace/.vibeeasy-runtime/${generation}';for(const role of ['dev','semantic']){const dir=base+'/'+role;fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(dir+'/record.json','{}');}fs.writeFileSync(base+'/dev/stdout','retained dev output');fs.writeFileSync(base+'/dev/stderr','retained error');`,
         ],
         { cwd: "/workspace", env: executionEnvironment() },
       );
-      expect((await process.output()).exitCode).toBe(0);
+      expect((await corrupt.output()).exitCode).toBe(0);
+    });
+    await runInDurableObject(compute, async (_instance, state) => {
+      if (!state.container) throw Error("Missing container");
+      const empty = await state.container.exec(
+        [
+          "node",
+          "/opt/vibeeasy-runtime/process-supervisor.mjs",
+          "logs",
+          JSON.stringify({
+            generation,
+            role: "semantic",
+            maxOutputBytes: 1024,
+          }),
+        ],
+        { cwd: "/workspace", env: executionEnvironment() },
+      );
+      const result = await empty.output();
+      expect(result.exitCode).toBe(70);
+      expect(new TextDecoder().decode(result.stderr)).toContain(
+        "role_logs_unavailable",
+      );
     });
     for (const failSink of [false, true]) {
       sink.mockClear();
@@ -354,7 +375,65 @@ it("453 passive native identity failure retains origin and caller fallback witho
         generation,
       );
       expect(await compute.inspectDestruction()).toBeNull();
+      expect(await compute.roleLogs("dev", 1024)).toMatchObject({
+        stdout: "retained dev output",
+        stderr: "retained error",
+        status: "unknown",
+      });
+      expect(await compute.roleLogs("dev", 8)).toMatchObject({
+        stdout: "tput",
+        stderr: "rror",
+        truncated: true,
+        status: "unknown",
+      });
+      const observation = await compute.observeWorkspace(Date.now() + 10_000);
+      expect(observation.compute).toBe("available");
+      expect(observation.dev.error).toBe("role_identity_unknown");
+      expect(observation.semantic.error).toBe("role_identity_unknown");
+      expect(observation.command.error).toBeNull();
     }
+    sink.mockImplementation(() => {});
+    await runInDurableObject(compute, async (_instance, state) => {
+      if (!state.container) throw Error("Missing container");
+      const corrupt = await state.container.exec(
+        [
+          "node",
+          "-e",
+          `const fs=require('node:fs');fs.writeFileSync('/workspace/.vibeeasy-runtime/${generation}/dev/record.json','x'.repeat(17000));`,
+        ],
+        { cwd: "/workspace", env: executionEnvironment() },
+      );
+      expect((await corrupt.output()).exitCode).toBe(0);
+    });
+    expect(await compute.roleLogs("dev", 1024)).toMatchObject({
+      stdout: "retained dev output",
+      status: "unknown",
+      process_id: null,
+    });
+    await runInDurableObject(compute, async (_instance, state) => {
+      if (!state.container) throw Error("Missing container");
+      const corrupt = await state.container.exec(
+        [
+          "node",
+          "-e",
+          `const fs=require('node:fs');const dir='/workspace/.vibeeasy-runtime/${generation}/dev';fs.unlinkSync(dir+'/stdout');fs.symlinkSync(dir+'/stderr',dir+'/stdout');`,
+        ],
+        { cwd: "/workspace", env: executionEnvironment() },
+      );
+      expect((await corrupt.output()).exitCode).toBe(0);
+      const inspect = await state.container.exec(
+        [
+          "node",
+          "/opt/vibeeasy-runtime/process-supervisor.mjs",
+          "logs",
+          JSON.stringify({ generation, role: "dev", maxOutputBytes: 1024 }),
+        ],
+        { cwd: "/workspace", env: executionEnvironment() },
+      );
+      const result = await inspect.output();
+      expect(result.exitCode).toBe(70);
+      expect(new TextDecoder().decode(result.stderr)).toContain("ELOOP");
+    });
   } finally {
     sink.mockRestore();
     await compute.destroyCompute({

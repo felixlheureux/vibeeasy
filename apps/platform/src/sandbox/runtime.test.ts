@@ -493,29 +493,25 @@ describe("Working App auth composition", () => {
   });
 });
 
-it.each(["observePreparedSource", "inspectRole", "inspectGeneration"] as const)(
-  "preserves passive %s failure without preparing or starting compute",
-  async (method) => {
-    const cause = new TypeError(
-      "distinctive observation transport failure secret=observation-canary",
-    );
-    const sandbox = {
-      observePreparedSource: vi.fn(async () => new TextEncoder().encode("{}")),
-      inspectRole: vi.fn(async () => null),
-      inspectGeneration: vi.fn(async () => "generation"),
-    };
-    sandbox[method].mockRejectedValue(cause);
-    const runtime = new CloudflareWorkspaceRuntime(
-      {} as never,
-      () => sandbox as never,
-    );
-    const error = await runtime.inspect("project").catch((error) => error);
-    expect(error.code).toBe("workspace.unavailable");
-    expect(error.cause).toBe(cause);
-    const evidence = JSON.stringify(projectPrivateError(error).evidence);
-    expect(evidence).toContain("distinctive observation transport failure");
-    expect(evidence).toContain("TypeError");
-    expect(evidence).toContain("workspace.observation");
-    expect(evidence).not.toContain("observation-canary");
-  },
-);
+it("returns unknown after a failed observation RPC without preparing compute", async () => {
+  const cause = new TypeError(
+    "distinctive observation transport failure secret=observation-canary",
+  );
+  const sandbox = {
+    observeWorkspace: vi.fn(async () => {
+      throw cause;
+    }),
+  };
+  const runtime = new CloudflareWorkspaceRuntime(
+    {} as never,
+    () => sandbox as never,
+  );
+  const result = await runtime.inspect("project");
+  expect(result).toMatchObject({
+    status: "unknown",
+    source: "unknown",
+    compute: "unknown",
+  });
+  expect(JSON.stringify(result)).not.toContain("observation-canary");
+  expect(sandbox.observeWorkspace).toHaveBeenCalledOnce();
+});

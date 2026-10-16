@@ -15,6 +15,7 @@ const workspaceStates = {
   ready: { label: "Workspace active", tone: "success" },
   cold: { label: "Asleep", tone: "neutral" },
   stopped: { label: "Stopped", tone: "neutral" },
+  unknown: { label: "Unknown", tone: "neutral" },
 } as const;
 
 export function WorkingWorkspace({ projectId }: { projectId: string }) {
@@ -97,7 +98,9 @@ export function WorkingWorkspace({ projectId }: { projectId: string }) {
                   ? "Your agent can work in the active workspace. This does not confirm that the application is running or tested."
                   : data.workspace.status === "cold"
                     ? "Your workspace is asleep. Continue with your agent when you are ready to work."
-                    : "Your workspace is stopped. Ask your agent to inspect it before continuing."}
+                    : data.workspace.status === "stopped"
+                      ? "Your workspace is stopped. Ask your agent to inspect it before continuing."
+                      : "Workspace observation is unavailable. Source and process state have not been confirmed."}
           </p>
           {result.isFetching && !result.isPending && (
             <p className="text-sm text-muted-foreground">

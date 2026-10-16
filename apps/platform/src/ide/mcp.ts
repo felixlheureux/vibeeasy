@@ -12,6 +12,7 @@ import {
   WorkspaceEditInputSchema,
   WorkspaceEditResultSchema,
   WorkspaceEnsureInputSchema,
+  type WorkspaceEnsureResult,
   WorkspaceEnsureResultSchema,
   WorkspaceExecInputSchema,
   WorkspaceExecResultSchema,
@@ -24,7 +25,6 @@ import {
   WorkspaceProcessesResultSchema,
   WorkspaceReadImageInputSchema,
   WorkspaceReadInputSchema,
-  type WorkspaceState,
   WorkspaceStateSchema,
   WorkspaceStatusInputSchema,
   WorkspaceTextSliceSchema,
@@ -45,8 +45,11 @@ function modelRange(range: {
   return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} (one-based line:character)`;
 }
 
-function workspaceStateText(result: WorkspaceState): string {
-  const state = `Workspace status: ${result.workspace.status}; development_process: ${result.development_process.status}.`;
+function workspaceStateText(result: WorkspaceEnsureResult): string {
+  const observed = WorkspaceStateSchema.safeParse(result);
+  const state = `Workspace status: ${result.workspace.status}; development_process: ${result.development_process.status}.${observed.success ? ` Compute: ${observed.data.compute.status}; source: ${observed.data.source.status}; semantic_process: ${observed.data.semantic_process.status}; command: ${observed.data.command.status}; observed_at: ${observed.data.observed_at}.${observed.data.last_execution ? ` Last execution ${observed.data.last_execution.execution_id}: ${observed.data.last_execution.status}, outcome ${observed.data.last_execution.execution_outcome ?? "unknown"}.` : ""}` : ""}`;
+  if (result.workspace.status === "unknown")
+    return `${state} Observation is incomplete. Inspect workspace.logs and retained command evidence before another mutation.`;
   if (result.workspace.status !== "ready")
     return `${state} Use workspace.ensure when development is needed.`;
   if (result.development_process.status === "not_running")

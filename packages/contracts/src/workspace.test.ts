@@ -6,7 +6,7 @@ import {
   WorkspaceStateSchema,
 } from "./workspace.js";
 
-it.each(["ready", "cold", "stopped"])(
+it.each(["ready", "cold", "stopped", "unknown"])(
   "decodes truthful %s workspace/process evidence without navigation metadata",
   (status) => {
     for (const process of ["running", "not_running", "unknown"]) {
@@ -14,10 +14,7 @@ it.each(["ready", "cold", "stopped"])(
         workspace: { status },
         development_process: { status: process },
       };
-      for (const schema of [
-        WorkspaceStateSchema,
-        WorkspaceEnsureResultSchema,
-      ]) {
+      for (const schema of [WorkspaceEnsureResultSchema]) {
         expect(schema.parse(result)).toEqual(result);
         expect(
           schema.parse({
@@ -31,6 +28,17 @@ it.each(["ready", "cold", "stopped"])(
         expect(schema.shape).not.toHaveProperty("preview");
         expect(schema.shape).not.toHaveProperty("preview_start");
       }
+      const observed = {
+        ...result,
+        compute: { status: "available" },
+        source: { status: "ready" },
+        semantic_process: { status: "not_running" },
+        command: { status: "idle" },
+        observed_at: 123,
+      };
+      expect(WorkspaceStateSchema.parse(observed)).toEqual(observed);
+      expect(WorkspaceStateSchema.safeParse(result).success).toBe(false);
+      expect(WorkspaceStateSchema.shape).not.toHaveProperty("preview");
     }
   },
 );

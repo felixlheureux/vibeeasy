@@ -14,6 +14,7 @@ const stateSchema = z.object({
   epoch: z.number().int().safe().nonnegative(),
   sourceGeneration: z.number().int().safe().nonnegative(),
   owner: ownerSchema.nullable(),
+  lastExecutionId: z.uuid().nullable().optional(),
   completion: z
     .object({ token: z.uuid(), epoch: z.number().int().safe() })
     .nullable(),
@@ -148,6 +149,7 @@ export class WorkspaceAdmission {
         return false;
       owner.physicalGeneration = generation;
       owner.executionId = executionId;
+      state.lastExecutionId = executionId;
       await tx.put(`native-command:${executionId}`, intent);
       await tx.put(KEY, state);
       return true;

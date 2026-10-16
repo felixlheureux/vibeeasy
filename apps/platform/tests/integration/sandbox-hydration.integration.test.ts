@@ -194,6 +194,12 @@ async function createTestServices(options?: {
       dev_process_id: null,
       dev_process_pid: null,
       dev_process_port: null,
+      compute: "cold" as const,
+      source: "cold" as const,
+      dev_process: "not_running" as const,
+      semantic_process: "not_running" as const,
+      command: { status: "idle" as const },
+      observed_at: 123,
     })),
     ensure: vi.fn(async () => ({
       status: "ready" as const,
@@ -272,6 +278,11 @@ describe("sandbox hydration semantics", () => {
         expect(result).toEqual({
           workspace: { status: "cold" },
           development_process: { status: "not_running" },
+          semantic_process: { status: "not_running" },
+          compute: { status: "cold" },
+          source: { status: "cold" },
+          command: { status: "idle" },
+          observed_at: 123,
         });
       if (operation === "logs")
         expect(result).toEqual({

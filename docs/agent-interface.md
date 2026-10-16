@@ -139,19 +139,28 @@ production.inspect   → confirmed current/desired/latest releases
 ```
 
 `workspace.status` and `workspace.ensure` return required `workspace.status`
-(`ready`, `cold`, `stopped`) and `development_process.status` (`running`,
-`not_running`, `unknown`). Ready source is independent of a running application.
+(`ready`, `cold`, `stopped`, `unknown`) and `development_process.status` (`running`,
+`not_running`, `unknown`). Status also reports bounded `compute`, `source`,
+`semantic_process`, `command` and `observed_at`. The optional `last_execution`
+summary retains the exact prior execution ID, command status, local activity,
+outcome and truncation without command output; exact output inspection belongs
+to the command owner. `command.active` means foreground admission remains held;
+it does not certify a running process or outcome. Ready
+source is independent of a running application.
 Neither result contains preview, startup-eligibility or navigation metadata, and
 there is no older-server fallback decoder. Refresh cached tool discovery after
 the coordinated rollout.
 
 Status authorizes the Project before passive native inspection. It never acquires
 a mutation lease, hydrates, installs, starts roles, issues capabilities, probes an
-external URL or renews activity. Inspection failures preserve the original error;
-incompatible/malformed source markers and incomplete generation evidence fail
-unavailable instead of inventing cold source. Safe explanations retain the failing
-phase and useful sanitized cause, correlated with protected native origin evidence.
-A genuinely absent role remains an ordinary not-running observation.
+external URL or renews activity. One ProjectSandbox RPC combines passive source,
+generation, role and command-admission reads. Incompatible source markers,
+failed role identity and incomplete generation evidence return component
+`unknown` with a fixed reason instead of inventing cold source. A lost RPC
+makes all components unknown and captures the original exception privately.
+A genuinely absent role remains an ordinary not-running observation. Bounded
+`workspace.logs` reads retained dev output independently of role identity; it
+can return `status: unknown` with useful output and never starts a role.
 Use source/process/log evidence to inspect the workspace, explicit
 `workspace.ensure` with `start_development_process:true` for local application
 execution, and finite local Playwright through `workspace.exec` for verification.

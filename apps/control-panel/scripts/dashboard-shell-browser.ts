@@ -85,6 +85,11 @@ export async function reviewDashboardShell(page: Page, origin: string) {
         json: {
           workspace: { status: "ready" },
           development_process: { status: "not_running" },
+          semantic_process: { status: "not_running" },
+          compute: { status: "available" },
+          source: { status: "ready" },
+          command: { status: "idle" },
+          observed_at: 123,
         },
       });
     throw new Error(

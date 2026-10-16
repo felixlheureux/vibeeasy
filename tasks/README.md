@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [498](498-independent-workspace-observations.md).**
+**Next: [324](324-test-performance-baseline-and-proof-inventory.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -10,15 +10,7 @@ Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --wr
 
 [514](514-backend-simplification-plan.md) owns the researched target design, complete Project archival removal and shared mechanics. 470 and 519–522 completed the required diagnostic and PostgreSQL foundations. Existing Projects and data remain when archival is removed; future proper deletion is out of scope. These foundations and the runtime/source redesign ship together at 489, with no intermediate compatibility deployment.
 
-## 2. Finish the admitted workspace task
-
-Task 498 is already being implemented. Preserve its assignment, scope and evidence; do not interrupt or restart it. The local test-performance track follows it before further workspace implementation.
-
-| Task | Outcome | Human hold |
-| --- | --- | --- |
-| [498](498-independent-workspace-observations.md) | Keep workspace diagnostics usable when optional roles fail | — |
-
-## 3. Local/deterministic test performance — immediately after 498
+## 2. Local/deterministic test performance — immediately after 498
 
 Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review and preservation ledger. Start 324 on the completed 498 candidate, then execute the listed children; 337 owns final local acceptance. Preserve current assertions, real boundaries, failure detection and complete fresh validation. Use focused iteration and one final fresh gate per changed implementation candidate; do not repeat full suites for unchanged evidence. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence. This track has no dependency on future backend/cloud acceptance and admits no hosted tests or deployment.
 
@@ -39,7 +31,7 @@ Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the curren
 | [336](336-measured-validation-concurrency-policy.md) | Measure one safe concurrency candidate or retain current policy. | — |
 | [337](337-test-performance-and-coverage-preservation-acceptance.md) | Accept preserved local coverage/isolation and measured performance; return to the workspace queue. | — |
 
-## 4. Reliable workspaces and durable source — resume after local test performance
+## 3. Reliable workspaces and durable source — resume after local test performance
 
 Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.
 
@@ -74,7 +66,7 @@ Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-
 | [490](490-source-autosave-hosted-acceptance.md) | Fresh durability and exact-source release acceptance | — |
 | [504](504-workspace-reliability-hosted-acceptance.md) | Continued development after execution/runtime failures | — |
 
-## 5. Shared backend simplification — after 504
+## 4. Shared backend simplification — after 504
 
 Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 retains acceptance of this later backend candidate; local test performance is independent of that hosted gate.
 
@@ -86,7 +78,7 @@ Reuse accepted diagnostics and source/runtime ownership. Keep domain authorizati
 | [524](524-project-resource-ownership-inventory.md) | Read-only resource/reference inventory for future deletion | — |
 | [525](525-backend-simplification-acceptance.md) | Final integrated backend acceptance | — |
 
-## 6. Native browser acceptance — after backend acceptance 525
+## 5. Native browser acceptance — after backend acceptance 525
 
 [428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.
 
@@ -97,7 +89,7 @@ Hosted-preview code is removed by 506–512 and 513 retired the exact developmen
 | --- | --- | --- |
 | [434](434-container-browser-hosted-acceptance.md) | Finish remaining native browser/App/Basic and named-host image acceptance. Preserve failed evidence and the recorded human deferral of its assistant-host check. | — |
 
-## 7. Cloud E2E performance — immediately after 434
+## 6. Cloud E2E performance — immediately after 434
 
 Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341–344 in order, then 345. Local performance acceptance 337 does not satisfy the separate hosted proof in 345.
 

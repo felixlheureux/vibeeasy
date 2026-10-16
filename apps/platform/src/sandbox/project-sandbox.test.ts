@@ -141,6 +141,40 @@ function fixture(running = false) {
 }
 
 describe("native ProjectSandbox lifecycle", () => {
+  it("retains the last exact execution identity after foreground admission releases", async () => {
+    const f = fixture();
+    const admission = new WorkspaceAdmission(f.ctx.storage as never);
+    const generation = crypto.randomUUID();
+    const claimed = await admission.claim(generation, "exec");
+    expect(claimed.status).toBe("admitted");
+    if (claimed.status !== "admitted") throw Error("claim was busy");
+    expect(await admission.beginNative(claimed.owner.token, generation)).toBe(
+      true,
+    );
+    const executionId = crypto.randomUUID();
+    expect(
+      await admission.command({
+        executionId,
+        generation,
+        ownerToken: claimed.owner.token,
+        projectId: f.ctx.id.name,
+        effectId: crypto.randomUUID(),
+        createdAt: Date.now(),
+        deadlineMs: Date.now() + 10_000,
+        maxOutputBytes: 1024,
+      }),
+    ).toBe(true);
+    expect(await admission.settleNative(claimed.owner.token, true)).toBe(true);
+    expect(
+      await admission.release(claimed.owner.token, claimed.owner.epoch),
+    ).toBe(true);
+    expect((await admission.inspect()).owner).toBeNull();
+    expect((await admission.inspect()).lastExecutionId).toBe(executionId);
+    const observed = await f.create().observeWorkspace(Date.now() + 10_000);
+    expect(observed.command.value?.lastExecutionId).toBe(executionId);
+    expect(observed.execution.value).toBeNull();
+    expect(f.container.start).not.toHaveBeenCalled();
+  });
   it("refuses missing legacy continuity before waking and does not initialize it", async () => {
     const f = fixture();
     await expect(
@@ -166,6 +200,21 @@ describe("native ProjectSandbox lifecycle", () => {
     expect(f.container.start).not.toHaveBeenCalled();
     expect(f.container.exec).not.toHaveBeenCalled();
     expect(f.container.setInactivityTimeout).not.toHaveBeenCalled();
+  });
+
+  it("returns one cold workspace observation without native or startup work", async () => {
+    const f = fixture();
+    const result = await f.create().observeWorkspace(Date.now() + 10_000);
+    expect(result).toMatchObject({
+      compute: "cold",
+      source: { value: null, error: null },
+      dev: { value: null, error: null },
+      semantic: { value: null, error: null },
+      command: { error: null },
+    });
+    expect(f.container.exec).not.toHaveBeenCalled();
+    expect(f.container.start).not.toHaveBeenCalled();
+    expect(f.retirementAllowed).not.toHaveBeenCalled();
   });
 
   it("shares startup and waits for actual exec readiness", async () => {

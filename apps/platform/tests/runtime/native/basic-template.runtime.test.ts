@@ -200,9 +200,11 @@ it("observes prepared source without a dev role across DO restart and fails clos
       deadline.deadlineMs,
     );
     expect(state).toMatchObject({ status: "ready", dev_process_id: null });
-    expect(observeWorkspaceState(state)).toEqual({
+    expect(observeWorkspaceState(state)).toMatchObject({
       workspace: { status: "ready" },
       development_process: { status: "not_running" },
+      compute: { status: "available" },
+      source: { status: "ready" },
     });
     expect(await capture()).toEqual(before);
   };

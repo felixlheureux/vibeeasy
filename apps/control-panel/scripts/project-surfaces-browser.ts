@@ -3,7 +3,7 @@ import {
   type DeploymentResource,
   deploymentStepKeys,
   newId,
-  type WorkspaceState,
+  type WorkspaceEnsureResult,
 } from "@vibeeasy/contracts";
 import { PROJECT_CREATION_PRESENTATION } from "../../platform/src/projects/creation-catalog.js";
 import { creationCatalogFixture } from "../src/features/project-creation/catalog-fixture.js";
@@ -51,7 +51,7 @@ export async function reviewProjectSurfaces(
   let releaseEnable = () => {};
   let enableOutcome: "pending" | "lost" | "failed" = "pending";
   let databaseWrites = 0;
-  let workspace: WorkspaceState = {
+  let workspace: WorkspaceEnsureResult = {
     workspace: { status: "cold" },
     development_process: { status: "not_running" },
   };
@@ -184,7 +184,21 @@ export async function reviewProjectSurfaces(
       return route.fulfill({ json: observedProject });
     }
     if (path === `/api/projects/${projectId}/workspace`)
-      return route.fulfill({ json: workspace });
+      return route.fulfill({
+        json: {
+          ...workspace,
+          compute: {
+            status:
+              workspace.workspace.status === "cold" ? "cold" : "available",
+          },
+          source: {
+            status: workspace.workspace.status === "ready" ? "ready" : "cold",
+          },
+          semantic_process: { status: "not_running" },
+          command: { status: "idle" },
+          observed_at: 123,
+        },
+      });
     if (path === `/api/projects/${projectId}/production`) {
       if (liveReadFailed) return route.fulfill({ status: 503, json: {} });
       return route.fulfill({

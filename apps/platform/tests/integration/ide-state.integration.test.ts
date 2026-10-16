@@ -58,6 +58,11 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
       status,
       dev_process_id: status === "ready" ? "private-process" : null,
       observation_failed: false,
+      compute: status === "cold" ? "cold" : "available",
+      source: status === "ready" ? "ready" : "cold",
+      semantic_process: "not_running",
+      command: { status: "idle" },
+      observed_at: 123,
     })),
     ensure: vi.fn(async () => ({ status: "ready", dev_process_id: null })),
   };
@@ -139,6 +144,11 @@ it.each(["ready", "cold", "stopped"] as const)(
         development_process: {
           status: status === "ready" ? "running" : "not_running",
         },
+        compute: { status: status === "cold" ? "cold" : "available" },
+        source: { status: status === "ready" ? "ready" : "cold" },
+        semantic_process: { status: "not_running" },
+        command: { status: "idle" },
+        observed_at: 123,
       };
       expect(wire).toEqual(expected);
       expect(WorkspaceStateSchema.parse(wire)).toEqual(expected);
@@ -159,12 +169,22 @@ it("keeps active source truthful when the local development process is stopped",
     status: "ready",
     dev_process_id: null,
     observation_failed: false,
+    compute: "available",
+    source: "ready",
+    semantic_process: "not_running",
+    command: { status: "idle" },
+    observed_at: 123,
   });
   const before = await history();
   const response = await f.request(`/${publicId}/workspace`);
   expect(await response.json()).toEqual({
     workspace: { status: "ready" },
     development_process: { status: "not_running" },
+    compute: { status: "available" },
+    source: { status: "ready" },
+    semantic_process: { status: "not_running" },
+    command: { status: "idle" },
+    observed_at: 123,
   });
   expect(await history()).toEqual(before);
   expect(f.runtime.ensure).not.toHaveBeenCalled();
@@ -181,16 +201,26 @@ it("preserves original inspection failure and fails REST without a fabricated co
   expect(f.runtime.ensure).not.toHaveBeenCalled();
   expect(f.coordinator.withWorkspaceMutation).not.toHaveBeenCalled();
 });
-it("fails closed on incomplete native generation evidence", async () => {
+it("reports unknown without inventing cold source on incomplete generation evidence", async () => {
   const f = fixture("ready");
   f.runtime.inspect.mockResolvedValue({
-    status: "cold",
+    status: "unknown",
     dev_process_id: null,
     observation_failed: true,
+    compute: "available",
+    source: "unknown",
+    source_error: "prepared_source_generation_mismatch",
+    semantic_process: "not_running",
+    command: { status: "idle" },
+    observed_at: 123,
   });
-  await expect(f.service.state({ userId }, publicId)).rejects.toMatchObject({
-    code: "workspace.unavailable",
-    cause: { message: "workspace_observation_incomplete" },
+  await expect(f.service.state({ userId }, publicId)).resolves.toMatchObject({
+    workspace: { status: "unknown" },
+    source: {
+      status: "unknown",
+      reason: "prepared_source_generation_mismatch",
+    },
+    development_process: { status: "unknown" },
   });
   expect(f.runtime.ensure).not.toHaveBeenCalled();
 });

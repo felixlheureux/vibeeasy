@@ -73,6 +73,15 @@ rendering and matching hosted diagnostics require their own observation.
 
 For native failures, follow the caller's `origin_error_id` with `pnpm diagnose <id> --kind error_id` to inspect the source `platform.error` record and originating frames. For startup output, an authorized operator queries the owning Platform Worker's restricted Workers Logs for `event = workspace.startup_failed` and the exact `startup_diagnostic_id`; tails are not copied into the generic diagnose/Sentry summary. `startup_diagnostic_delivery = emitted` proves console acceptance only; `sink_failed` requires the surviving exception evidence. Hosted retention/retrieval remains Task448's proof, not a claim from local records.
 
+For workspace status, inspect compute, source, both optional roles, command
+admission and observation time separately. A fixed reason identifies unavailable
+evidence; optional role identity failure is not source integrity failure.
+`workspace.logs` can return a bounded retained tail with unknown process status
+when `/proc` identity cannot be confirmed. Check the protected native origin for
+the identity category and safe read/parse code. Do not infer exit or retry a
+mutation from a missing response. A failed status RPC makes all components
+unknown and captures the original exception privately.
+
 The [441 implementation record](../tasks/441-actionable-error-diagnostics-plan.md)
 and [448 hosted ledger](../tasks/448-error-diagnostics-hosted-acceptance.md) distinguish
 local, retrieved provider and deferred host evidence. Workers Logs can nest dotted

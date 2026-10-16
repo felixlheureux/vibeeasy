@@ -11,7 +11,12 @@ export const MAX_LIST_BYTES = 32 * 1024;
 
 export const MAX_FILE_BYTES = 1024 * 1024; // 1 MB
 
-export const WorkspaceStatusSchema = z.enum(["ready", "cold", "stopped"]);
+export const WorkspaceStatusSchema = z.enum([
+  "ready",
+  "cold",
+  "stopped",
+  "unknown",
+]);
 export type WorkspaceStatus = z.infer<typeof WorkspaceStatusSchema>;
 
 export const WorkspaceStatusInputSchema = z.object({
@@ -21,12 +26,50 @@ export type WorkspaceStatusInput = z.infer<typeof WorkspaceStatusInputSchema>;
 
 export const DevelopmentProcessSchema = z.object({
   status: z.enum(["running", "not_running", "unknown"]),
+  reason: z.string().max(80).optional(),
 });
-export const WorkspaceStateSchema = z.object({
+export const WorkspaceEnsureResultSchema = z.object({
   development_process: DevelopmentProcessSchema,
   workspace: z.object({
     status: WorkspaceStatusSchema,
   }),
+});
+export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
+
+export const WorkspaceStateSchema = WorkspaceEnsureResultSchema.extend({
+  semantic_process: DevelopmentProcessSchema,
+  compute: z.object({
+    status: z.enum(["cold", "starting", "available", "unknown"]),
+    reason: z.string().max(80).optional(),
+  }),
+  source: z.object({
+    status: z.enum(["ready", "cold", "unknown"]),
+    reason: z.string().max(80).optional(),
+  }),
+  command: z.object({
+    status: z.enum(["idle", "active", "unknown"]),
+    execution_id: z.uuid().optional(),
+    reason: z.string().max(80).optional(),
+  }),
+  last_execution: z
+    .object({
+      execution_id: z.uuid(),
+      status: z.enum([
+        "running",
+        "terminal",
+        "unavailable",
+        "saturated",
+        "unknown",
+      ]),
+      command_status: z.string().max(40).optional(),
+      activity: z.enum(["active", "settled", "unknown"]).optional(),
+      execution_outcome: z.enum(["completed", "unknown"]).optional(),
+      truncated: z.boolean().optional(),
+      reason: z.string().max(80).optional(),
+    })
+    .optional(),
+  observed_at: z.number().int().nonnegative(),
+  observation_error: z.string().max(80).optional(),
 });
 export type WorkspaceState = z.infer<typeof WorkspaceStateSchema>;
 
@@ -35,9 +78,6 @@ export const WorkspaceEnsureInputSchema = z.strictObject({
   start_development_process: z.boolean().optional().default(false),
 });
 export type WorkspaceEnsureInput = z.infer<typeof WorkspaceEnsureInputSchema>;
-
-export const WorkspaceEnsureResultSchema = WorkspaceStateSchema;
-export type WorkspaceEnsureResult = z.infer<typeof WorkspaceEnsureResultSchema>;
 
 export const WorkspaceReadInputSchema = z
   .object({

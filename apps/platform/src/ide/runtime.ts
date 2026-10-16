@@ -34,11 +34,31 @@ export type WorkspaceSource = {
 };
 
 export interface WorkspaceState {
-  status: "ready" | "cold" | "stopped";
+  status: "ready" | "cold" | "stopped" | "unknown";
   branch: string;
   head_sha: string | null;
   /** Incomplete passive observation never establishes process availability. */
   observation_failed?: boolean;
+  compute?: "cold" | "starting" | "available" | "unknown";
+  source?: "ready" | "cold" | "unknown";
+  semantic_process?: "running" | "not_running" | "unknown";
+  dev_process?: "running" | "not_running" | "unknown";
+  command?: { status: "idle" | "active" | "unknown"; execution_id?: string };
+  observed_at?: number;
+  observation_error?: string;
+  source_error?: string;
+  dev_process_error?: string;
+  semantic_process_error?: string;
+  command_error?: string;
+  last_execution?: {
+    execution_id: string;
+    status: "running" | "terminal" | "unavailable" | "saturated" | "unknown";
+    command_status?: string;
+    activity?: "active" | "settled" | "unknown";
+    execution_outcome?: "completed" | "unknown";
+    truncated?: boolean;
+    reason?: string;
+  };
   dev_process_id: string | null;
   dev_process_pid: number | null;
   dev_process_port: number | null;

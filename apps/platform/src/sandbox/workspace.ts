@@ -11,6 +11,7 @@ import {
 import { applyLocalD1Migrations, localD1Fingerprint } from "./local-d1.js";
 import type { SandboxIo } from "./native-io.js";
 import {
+  DEV_SERVER_ARGV,
   DEV_SERVER_PORT,
   findDevServerProcess,
   PROJECT_DIR,
@@ -44,11 +45,31 @@ export interface WorkspaceTimings {
 }
 
 export interface WorkspaceStatusResult {
-  status: "ready" | "cold" | "stopped";
+  status: "ready" | "cold" | "stopped" | "unknown";
   branch: string;
   head_sha: string | null;
   /** Incomplete passive observation never establishes startup eligibility. */
   observation_failed?: boolean;
+  compute?: "cold" | "starting" | "available" | "unknown";
+  source?: "ready" | "cold" | "unknown";
+  semantic_process?: "running" | "not_running" | "unknown";
+  dev_process?: "running" | "not_running" | "unknown";
+  command?: { status: "idle" | "active" | "unknown"; execution_id?: string };
+  observed_at?: number;
+  observation_error?: string;
+  source_error?: string;
+  dev_process_error?: string;
+  semantic_process_error?: string;
+  command_error?: string;
+  last_execution?: {
+    execution_id: string;
+    status: "running" | "terminal" | "unavailable" | "saturated" | "unknown";
+    command_status?: string;
+    activity?: "active" | "settled" | "unknown";
+    execution_outcome?: "completed" | "unknown";
+    truncated?: boolean;
+    reason?: string;
+  };
   dev_process_id: string | null;
   dev_process_pid: number | null;
   dev_process_port: number | null;
@@ -672,7 +693,10 @@ export class WorkspaceManager {
 
   async inspectReady(
     sandbox: WorkspaceSandbox &
-      Pick<import("./project-sandbox.js").ProjectSandbox, "observePrepared">,
+      Pick<
+        import("./project-sandbox.js").ProjectSandbox,
+        "observePrepared" | "observeWorkspace"
+      >,
     spec: WorkspaceSpec,
     deadline: IOperationDeadline,
     auth?: WorkingAppAuth,
@@ -724,43 +748,134 @@ export class WorkspaceManager {
    * Strictly observational: only bounded native reads/probes; never wakes stopped compute.
    */
   async inspect(
-    sandbox: WorkspaceSandbox,
+    sandbox: WorkspaceSandbox &
+      Pick<import("./project-sandbox.js").ProjectSandbox, "observeWorkspace">,
     defaultBranch = "vibeeasy/dev",
     deadlineMs?: number,
   ): Promise<WorkspaceStatusResult> {
     const end =
       deadlineMs ?? Date.now() + this.runtimeConfig.workspace.commandTimeoutMs;
-    const inactive: WorkspaceStatusResult = {
-      status: "cold",
+    const snapshot = await sandbox.observeWorkspace(end);
+    const { compute, source, generation, dev, semantic, command, execution } =
+      snapshot;
+    const errors = [
+      source.error,
+      generation.error,
+      dev.error,
+      semantic.error,
+      command.error,
+    ].filter((v): v is string => v !== null);
+    const devProc =
+      dev.value?.state === "running" &&
+      dev.value.generation === generation.value &&
+      dev.value.cwd === PROJECT_DIR &&
+      dev.value.command.join("\0") === DEV_SERVER_ARGV.join("\0")
+        ? dev.value
+        : null;
+    const devError =
+      dev.error ??
+      (dev.value?.state === "running" && !devProc
+        ? dev.value.generation !== generation.value
+          ? "dev_role_generation_mismatch"
+          : "dev_role_identity_mismatch"
+        : null);
+    const devState = devError ? "unknown" : devProc ? "running" : "not_running";
+    const sourceState =
+      source.error || generation.error
+        ? "unknown"
+        : compute === "cold"
+          ? "cold"
+          : !source.value
+            ? "unknown"
+            : "ready";
+    const owner = command.value?.owner;
+    const lastExecutionId =
+      owner?.executionId ?? command.value?.lastExecutionId;
+    const semanticError =
+      semantic.error ??
+      (semantic.value?.state === "running" &&
+      semantic.value.generation !== generation.value
+        ? "semantic_role_generation_mismatch"
+        : null);
+    const commandError =
+      command.error ??
+      (owner?.physicalGeneration &&
+      owner.physicalGeneration !== generation.value
+        ? "command_generation_mismatch"
+        : null);
+    const observed: WorkspaceStatusResult = {
+      status:
+        sourceState === "ready"
+          ? "ready"
+          : sourceState === "cold"
+            ? "cold"
+            : "unknown",
       branch: defaultBranch,
       head_sha: null,
-      dev_process_id: null,
-      dev_process_pid: null,
-      dev_process_port: null,
-    };
-    const bytes = await sandbox.observePreparedSource(end);
-    const devProc = await findDevServerProcess(sandbox, end);
-    const generation =
-      bytes || devProc ? await sandbox.inspectGeneration(end) : null;
-    if (devProc && devProc.generation !== generation)
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("dev_role_generation_mismatch"),
-        diagnostic: { phase: "workspace.observation.process_identity" },
-      });
-    const observed = {
-      ...inactive,
       dev_process_id: devProc?.id ?? null,
       dev_process_pid: devProc?.pid ?? null,
       dev_process_port: devProc ? DEV_SERVER_PORT : null,
+      compute,
+      source: sourceState,
+      dev_process: devState,
+      semantic_process: semanticError
+        ? "unknown"
+        : semantic.value?.state === "running"
+          ? "running"
+          : "not_running",
+      command: commandError
+        ? { status: "unknown" }
+        : owner?.kind === "exec"
+          ? {
+              status: owner.nativeActivity === "pending" ? "active" : "unknown",
+              ...(owner.executionId ? { execution_id: owner.executionId } : {}),
+            }
+          : { status: "idle" },
+      observed_at: snapshot.observedAt,
+      ...(errors.length ? { observation_error: errors[0] } : {}),
+      ...(source.error || generation.error || sourceState === "unknown"
+        ? {
+            source_error:
+              source.error ?? generation.error ?? "prepared_source_unavailable",
+          }
+        : {}),
+      ...(devError ? { dev_process_error: devError } : {}),
+      ...(semanticError ? { semantic_process_error: semanticError } : {}),
+      ...(commandError ? { command_error: commandError } : {}),
+      ...(lastExecutionId
+        ? {
+            last_execution: execution.error
+              ? {
+                  execution_id: lastExecutionId,
+                  status: "unknown",
+                  reason: execution.error,
+                }
+              : execution.value
+                ? {
+                    execution_id: lastExecutionId,
+                    status: execution.value.status,
+                    command_status: execution.value.commandStatus,
+                    activity: execution.value.activity,
+                    execution_outcome: execution.value.executionOutcome,
+                    truncated: execution.value.truncated,
+                  }
+                : {
+                    execution_id: lastExecutionId,
+                    status: "unavailable",
+                  },
+          }
+        : {}),
     };
+    const bytes = source.value;
     if (!bytes) return observed;
     const marker = (() => {
       try {
         return JSON.parse(new TextDecoder().decode(bytes));
       } catch (error) {
-        throw enrichError(error, {
+        enrichError(error, {
           phase: "workspace.observation.source_marker",
         });
+        return null;
       }
     })();
     if (
@@ -779,20 +894,22 @@ export class WorkspaceManager {
         !/^[0-9a-f]{64}$/.test(marker.dependency_fingerprint)) ||
       typeof marker.local_d1_fingerprint !== "string"
     )
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("prepared_source_marker_incompatible"),
-        diagnostic: { phase: "workspace.observation.source_marker" },
-      });
-    if (
-      !generation ||
-      marker.runtime_generation !== generation ||
-      (devProc && devProc.generation !== generation)
-    )
-      throw new VibeEasyError("workspace.unavailable", {
-        cause: new Error("prepared_source_generation_mismatch"),
-        diagnostic: { phase: "workspace.observation.source_generation" },
-      });
-    return { ...observed, status: "ready" };
+      return {
+        ...observed,
+        status: "unknown",
+        source: "unknown",
+        source_error: "prepared_source_marker_incompatible",
+        observation_error: "prepared_source_marker_incompatible",
+      };
+    if (!generation.value || marker.runtime_generation !== generation.value)
+      return {
+        ...observed,
+        status: "unknown",
+        source: "unknown",
+        source_error: "prepared_source_generation_mismatch",
+        observation_error: "prepared_source_generation_mismatch",
+      };
+    return observed;
   }
 
   async prepareLocalCheckpoint(

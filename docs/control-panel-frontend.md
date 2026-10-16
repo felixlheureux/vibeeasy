@@ -52,7 +52,10 @@ Overview / Deployments / Settings / Code navigation. Overview's validated Router
 search selects Working · Private (`?app=working`, default) or Live · Public
 (`?app=live`), preserved through refresh/history. Working summarizes existing
 workspace state, source navigation and optional agent setup; it contains no app
-iframe, preview startup/capability request or message protocol. The old
+iframe, preview startup/capability request or message protocol. The existing
+account/Project query key and manual refresh render `unknown` as Unknown with
+an explicit unconfirmed-state explanation, never Asleep. Optional role
+uncertainty leaves a verified active source summary intact. The old
 `/projects/:projectId/app` alias is deleted. See the
 [workspace presentation contract](#ui-accessibility-and-project-workspace).
 Live uses only the production query's confirmed current release for public open/

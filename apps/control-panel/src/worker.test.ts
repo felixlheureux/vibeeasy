@@ -188,6 +188,11 @@ it("maps passive workspace reads to Platform with only the current session cooki
     Response.json({
       workspace: { status: "ready" },
       development_process: { status: "not_running" },
+      semantic_process: { status: "not_running" },
+      compute: { status: "available" },
+      source: { status: "ready" },
+      command: { status: "idle" },
+      observed_at: 123,
     }),
   );
   const response = await handleControlPanel(

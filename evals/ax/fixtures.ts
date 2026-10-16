@@ -173,6 +173,12 @@ export class FixtureWorkspaceRuntime
       dev_process_id: "proc_dev_01",
       dev_process_pid: 1234,
       dev_process_port: 3000,
+      compute: "available",
+      source: "ready",
+      dev_process: "running",
+      semantic_process: "not_running",
+      command: { status: "idle" },
+      observed_at: 123,
     };
   }
 

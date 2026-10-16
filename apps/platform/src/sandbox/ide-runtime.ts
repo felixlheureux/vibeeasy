@@ -150,13 +150,26 @@ export class CloudflareWorkspaceRuntime
     try {
       return await this.workspace.inspect(this.sandbox(projectId));
     } catch (cause) {
-      if (cause instanceof VibeEasyError) throw cause;
-      throw new VibeEasyError("workspace.unavailable", {
-        cause,
-        diagnostic: {
-          phase: getDiagnosticContext(cause)?.phase ?? "workspace.observation",
-        },
+      enrichError(cause, {
+        phase: getDiagnosticContext(cause)?.phase ?? "workspace.observation",
       });
+      if (!getDiagnosticContext(cause)?.origin_error_id)
+        captureNativeOrigin(cause, this.env, projectId, "observeWorkspace");
+      return {
+        status: "unknown" as const,
+        branch: "vibeeasy/dev",
+        head_sha: null,
+        dev_process_id: null,
+        dev_process_pid: null,
+        dev_process_port: null,
+        compute: "unknown" as const,
+        source: "unknown" as const,
+        dev_process: "unknown" as const,
+        semantic_process: "unknown" as const,
+        command: { status: "unknown" as const },
+        observed_at: Date.now(),
+        observation_error: "observation_transport_failed",
+      };
     }
   }
 

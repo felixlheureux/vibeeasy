@@ -43,7 +43,10 @@ import type {
 } from "./runtime.js";
 import type { WorkspaceMutationControl } from "./workspace-admission-client.js";
 import { WorkspaceSourceService } from "./workspace-source.js";
-import { observeWorkspaceState } from "./workspace-state.js";
+import {
+  observeWorkspaceState,
+  observeWorkspaceStatus,
+} from "./workspace-state.js";
 
 export interface WorkspaceMutationAdmission {
   withWorkspaceMutation<T>(
@@ -275,7 +278,7 @@ export class AdmittedIdeOperations {
   ): Promise<PublicWorkspaceState> {
     const project = await this.authorizedProject(principal, projectPublicId);
     const state = await this.runtime.inspect(project.id);
-    return observeWorkspaceState(state);
+    return observeWorkspaceStatus(state);
   }
 
   async ensure(

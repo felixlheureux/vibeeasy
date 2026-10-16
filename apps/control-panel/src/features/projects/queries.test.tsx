@@ -22,6 +22,11 @@ it.each(["ready", "cold", "stopped"] as const)(
       Response.json({
         workspace: { status },
         development_process: { status: "not_running" },
+        semantic_process: { status: "not_running" },
+        compute: { status: status === "ready" ? "available" : "cold" },
+        source: { status: status === "ready" ? "ready" : "cold" },
+        command: { status: "idle" },
+        observed_at: 123,
       }),
     );
     vi.stubGlobal("fetch", fetch);
@@ -67,6 +72,11 @@ it("aborts a detached workspace read and discards its late result", async () => 
     Response.json({
       workspace: { status: "ready" },
       development_process: { status: "not_running" },
+      semantic_process: { status: "not_running" },
+      compute: { status: "available" },
+      source: { status: "ready" },
+      command: { status: "idle" },
+      observed_at: 123,
     }),
   );
   await Promise.resolve();

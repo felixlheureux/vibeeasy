@@ -53,7 +53,7 @@ Reviewed main bf05700d048fddb593def076177616411cb2bca6; refreshed at ae45c45ef0e
 | sandbox/coordinator.ts and ProjectSandbox.recycleCompute only automatically recover owners with nativeEffects === false | Native failures have a blocking path without general resumption | 496,501 |
 | tests/runtime/native/lease-settlement.runtime.test.ts explicitly expects an invalid native source path to require recovery | Existing assertions preserve the wrong availability behavior | 496 |
 | ide/service.ts admits reads, execution and checkpoint under one lease; sandbox/ide-service.ts supplies DB recovery to all normal source preparation | Cold source access can install dependencies or restore DB state | 497 |
-| workspace.inspect catches observation failure into a cold-shaped result; inspectRole/roleLogs depend on process identity parsing | Actual compute state, application health and evidence are conflated | 498 |
+| workspace.inspect caught observation failure into a cold-shaped result; inspectRole/roleLogs depended on process identity parsing | Resolved locally by [498](498-independent-workspace-observations.md): separate unknown components and retained bounded role logs; 504 still owns hosted acceptance | 498 |
 | processes() lists dev/semantic roles; effect records lack command identity and phase | Unknown execution cannot be inspected as an exact command | 494,495,499 |
 | project-maintenance.ts retries terminal/unknown intents; automatic checkpoint shares the failed admission | More logging/retries cannot repair the missing recovery path | 477,487,501 |
 | Website check performs two build/Miniflare test passes plus another build, asserting starter identity and no script/form | Repeated template certification burdens normal development | 500 |

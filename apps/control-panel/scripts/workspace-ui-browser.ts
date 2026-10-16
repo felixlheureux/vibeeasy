@@ -96,6 +96,13 @@ try {
                   json: {
                     workspace: { status: workspace },
                     development_process: { status: "not_running" },
+                    semantic_process: { status: "not_running" },
+                    compute: {
+                      status: workspace === "ready" ? "available" : "cold",
+                    },
+                    source: { status: workspace },
+                    command: { status: "idle" },
+                    observed_at: 123,
                   },
                 });
           if (path.endsWith("/production"))
