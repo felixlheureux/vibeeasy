@@ -74,9 +74,9 @@ def create_app(config=None, systemd=None):
         })
         return response
 
-    def page(request, template, **values):
+    def page(request, template, status_code=200, **values):
         return templates.TemplateResponse(request=request, name=template,
-                                          context={"csrf": config.csrf, "user": config.user, **values})
+                                          context={"csrf": config.csrf, "user": config.user, **values}, status_code=status_code)
 
     @app.exception_handler(ValueError)
     async def invalid(request, error):
@@ -138,8 +138,13 @@ def create_app(config=None, systemd=None):
     @app.post("/start")
     async def start(request: Request):
         form = request.state.form
-        ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
-                                        int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""))
+        try:
+            ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
+                                            int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''))
+        except ValueError as error:
+            return page(request, 'home.html', status_code=400, nav='overview', defaults=form,
+                        notes=form.get('notes', ''), error=str(error), resume=form.get('resume', ''),
+                        current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
         return RedirectResponse("/runs/" + ident, status_code=303)
 
     def batch_values(ident):
@@ -158,6 +163,12 @@ def create_app(config=None, systemd=None):
 
     @app.post("/runs/{ident}/{action}")
     async def control(request: Request, ident: str, action: str):
+        if action == 'resume':
+            controller.batch(ident)
+            previous = controller.journal.run(ident)
+            next_id = await run_in_threadpool(controller.start, previous['model'], previous['reasoning'],
+                                             previous['limit'], previous['explicit_task'], request.state.form.get('notes', ''), ident)
+            return RedirectResponse('/runs/' + next_id, status_code=303)
         await run_in_threadpool(controller.control, ident, action, request.state.form.get("notes", ""))
         return RedirectResponse("/runs/" + ident + ("?saved=1" if action == "notes" else ""), status_code=303)
 

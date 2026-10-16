@@ -1,5 +1,5 @@
 {% from 'base.html' import icon, badge %}
-<section class="card run-summary">
+<section class="card run-summary" data-run-live="{{ 'true' if run.live else 'false' }}">
   <h2>{{ run.task }}</h2>
   <div class="summary-top">
     <div class="inline-actions">
@@ -23,7 +23,7 @@
           <button class="button danger">{{ icon("square") }} Stop now</button>
         </form>
       {% else %}
-        <a class="button primary" href="/?resume={{ ident }}">{{ icon("play") }} Continue / run again</a>
+        <a class="button primary" href="#operator-note">{{ icon("play") }} Continue / run again</a>
       {% endif %}
     </div>
   </div>

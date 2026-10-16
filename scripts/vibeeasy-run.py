@@ -512,7 +512,7 @@ def run_queue(args, repo, state):
             else:
                 if not pending and not requested and (git(repo, 'status', '--porcelain') or git(repo, 'log', '--oneline', '@{upstream}..HEAD')):
                     raise RuntimeError('Unassigned Git work exists. Inspect it and explicitly assign its task before starting the queue.')
-                selected = runner_queue.select(repo, requested, pending.get('task', ''))
+                selected = runner_queue.select(repo, requested, pending.get('task', ''), retry_blocked=True)
                 note = operator_instructions(args.instructions or '', args.instructions_file)
                 if args.instructions is None and not args.instructions_file and pending:
                     note = pending['notes']

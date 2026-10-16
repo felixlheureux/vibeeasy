@@ -57,6 +57,30 @@ class QueueTests(unittest.TestCase):
         with self.assertRaisesRegex(queue.QueueError, 'waits for tasks/7-external.md: planned'):
             queue.select(self.repo)
 
+    def test_blocked_work_can_be_retried_without_advancing_or_lifting_holds(self):
+        name = 'tasks/9-first.md'
+        self.task('9-first.md', status='blocked')
+        self.assertEqual(queue.select(self.repo, requested=name), name)
+        self.assertEqual(queue.select(self.repo, resume=name), name)
+        self.assertEqual(queue.select(self.repo, retry_blocked=True), name)
+        with self.assertRaisesRegex(queue.QueueError, 'blocked'):
+            queue.select(self.repo)
+        with self.assertRaisesRegex(queue.QueueError, 'cannot skip'):
+            queue.select(self.repo, requested='tasks/2-second.md')
+        self.task('7-external.md')
+        self.task('9-first.md', status='blocked', depends='[7](7-external.md)')
+        with self.assertRaisesRegex(queue.QueueError, 'waits for'):
+            queue.select(self.repo, resume=name)
+        self.task('9-first.md', status='suspended')
+        with self.assertRaisesRegex(queue.QueueError, 'suspended'):
+            queue.select(self.repo, resume=name)
+        self.task('9-first.md', status='blocked')
+        self.manifest['sections'][0]['tasks'][0]['hold'] = 'Human review'
+        self.save()
+        for kwargs in [dict(requested=name), dict(resume=name), dict(retry_blocked=True)]:
+            with self.assertRaisesRegex(queue.QueueError, 'Human review'):
+                queue.select(self.repo, **kwargs)
+
     def test_resume_preserves_assignment_even_when_completion_needs_publication(self):
         self.task('9-first.md', status='complete')
         self.assertEqual(queue.select(self.repo, resume='tasks/9-first.md'), 'tasks/9-first.md')

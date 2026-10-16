@@ -514,6 +514,134 @@ def test_unassigned_dirty_work_stops_without_creating_an_assignment(environment)
     assert (env.config.repo / 'unassigned.txt').read_text() == 'Preserve this work'
 
 
+def test_blocked_run_continues_with_new_prompt_through_cli_admission(environment, monkeypatch):
+    env = environment
+    ident = launch(env, notes='Original instructions')
+    folder = attempt(env, ident, status='blocked')
+    env.controller.journal.update_run(ident, status='blocked')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    task = env.config.repo / 'tasks/9-first.md'
+    task.write_text(task.read_text().replace('planned', 'blocked'))
+    response = post(env, f'/runs/{ident}/notes', notes='Saved after stopping')
+    assert response.status_code == 303
+    assert env.controller.journal.run(ident)['notes'] == 'Saved after stopping'
+    response = post(env, f'/runs/{ident}/resume', notes='Resolve the blocker using this direction')
+    assert response.status_code == 303
+    next_id = response.headers['location'].split('/')[-1]
+    saved = env.controller.journal.run(next_id)
+    assert saved['task'] == 'tasks/9-first.md'
+    assert saved['notes'] == 'Resolve the blocker using this direction'
+    assert env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))['instructions'] == 'Original instructions'
+    prompts = []
+    def execute(repo, attempt_folder, prompt, *args):
+        prompts.append(prompt)
+        assert (attempt_folder / 'operator-instructions.txt').read_text() == saved['notes']
+        return dict(status='blocked', task_file=saved['task'], summary='Still needs work', next_action='Inspect', checks=[])
+    monkeypatch.setattr(runner, 'execute', execute)
+    args = SimpleNamespace(run_id=next_id, task=None, instructions=None, instructions_file=None)
+    assert runner.run_queue(args, env.config.repo, env.config.state) == 2
+    assert len(prompts) == 1 and saved['notes'] in prompts[0]
+    assert env.controller.journal.run(next_id)['status'] == 'blocked'
+    assert post(env, f'/runs/{ident}/resume', notes='Stale page').status_code == 400
+    assert post(env, f'/runs/{ident}/notes', notes='Stale page').status_code == 400
+    assert len(env.systemd.launches) == 2
+
+
+@pytest.mark.parametrize('transport', ['cli', 'web'])
+def test_manual_start_retries_first_blocked_task_without_a_saved_assignment(environment, monkeypatch, transport):
+    env = environment
+    task = env.config.repo / 'tasks/9-first.md'
+    task.write_text(task.read_text().replace('planned', 'blocked'))
+    (env.config.repo / 'tasks/README.md').write_text(runner_queue.render(env.config.repo))
+    subprocess.run(['git', '-C', str(env.config.repo), 'add', '.'], check=True)
+    subprocess.run(['git', '-C', str(env.config.repo), 'commit', '-m', 'record blocker'], check=True, capture_output=True)
+    assert env.controller.next_task()['ready']
+    assert not env.controller.journal.pending()
+    if transport == 'cli':
+        args = SimpleNamespace(run_id=None, task=None, instructions='Try again with this direction', instructions_file=None,
+                               model='fixture', reasoning_effort='high', max_tasks=1)
+        monkeypatch.setattr(runner, 'execute', lambda *a: dict(status='blocked', task_file='tasks/9-first.md',
+                                                            summary='Fixture', next_action='Inspect', checks=[]))
+        assert runner.run_queue(args, env.config.repo, env.config.state) == 2
+    else:
+        response = post(env, notes='Try again with this direction')
+        assert response.status_code == 303
+    saved = env.controller.journal.latest()
+    assert saved['task'] == 'tasks/9-first.md'
+    assert saved['notes'] == 'Try again with this direction'
+
+
+def test_continue_refuses_live_run_and_stopped_notes_keep_byte_bound(environment):
+    env = environment
+    ident = launch(env)
+    assert post(env, f'/runs/{ident}/resume', notes='Do not duplicate').status_code == 400
+    assert len(env.systemd.launches) == 1
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    assert post(env, f'/runs/{ident}/notes', notes='é' * 8193).status_code == 400
+    assert post(env, f'/runs/{ident}/resume', notes='é' * 8193).status_code == 400
+    assert len(env.systemd.launches) == 1
+
+
+def test_start_rejection_preserves_prompt_and_settings_and_guards_old_settings_form(environment):
+    env = environment
+    path = env.config.repo / 'tasks/queue.json'
+    manifest = json.loads(path.read_text())
+    manifest['sections'][0]['tasks'][0]['hold'] = 'Wait for review'
+    path.write_text(json.dumps(manifest))
+    response = post(env, task='tasks/9-first.md', model='chosen-model', reasoning='medium', limit='3', notes='<Keep my prompt>')
+    assert response.status_code == 400
+    assert '&lt;Keep my prompt&gt;' in response.text
+    assert 'value="chosen-model"' in response.text
+    assert 'value="3"' in response.text
+    assert 'Wait for review' in response.text
+    manifest['sections'][0]['tasks'][0]['hold'] = None
+    path.write_text(json.dumps(manifest))
+    ident = launch(env)
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    new_id = launch(env)
+    response = post(env, resume=ident, notes='Old settings form')
+    assert response.status_code == 400 and 'newer run' in response.text
+    assert env.controller.journal.latest()['id'] == new_id
+    assert len(env.systemd.launches) == 2
+
+
+def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environment):
+    import socket
+    import threading
+    import uvicorn
+
+    env = environment
+    ident = launch(env)
+    attempt(env, ident)
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        env.config.origin = f'http://127.0.0.1:{listener.getsockname()[1]}'
+
+        @env.app.post('/fixture/finish')
+        def finish():
+            env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+            env.controller.journal.update_run(ident, status='blocked')
+            task = env.config.repo / 'tasks/9-first.md'
+            task.write_text(task.read_text().replace('planned', 'blocked'))
+            return {'status': 'blocked'}
+
+        server = uvicorn.Server(uvicorn.Config(env.app, log_level='error'))
+        thread = threading.Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
+        thread.start()
+        try:
+            subprocess.run(['node', str(Path(__file__).with_name('browser-check.mjs')), env.config.origin, ident],
+                           check=True, timeout=60)
+            latest = env.controller.journal.latest()
+            assert latest['id'] != ident
+            assert latest['task'] == 'tasks/9-first.md'
+            assert latest['notes'] == 'Resolve this blocker, preserving the unfinished diff.'
+            assert len(env.systemd.launches) == 2
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+
+
 def test_waiting_reason_comes_from_manifest_hold(environment):
     env = environment
     path = env.config.repo / 'tasks/queue.json'

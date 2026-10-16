@@ -191,12 +191,12 @@ class Controller:
     def next_task(self):
         pending = self.journal.pending()
         try:
-            name = runner_queue.select(self.config.repo, resume=pending.get('task', ''))
+            name = runner_queue.select(self.config.repo, resume=pending.get('task', ''), retry_blocked=True)
             return {'task': name, 'reason': 'Continue unfinished assignment' if pending else ('Ready' if name else 'No eligible work remains.'), 'ready': bool(name)}
         except (ValueError, OSError) as error:
             return {'task': pending.get('task', '') or runner_queue.preview(self.config.repo)['task'], 'reason': str(error), 'ready': False}
 
-    def start(self, model, reasoning, limit, task, notes):
+    def start(self, model, reasoning, limit, task, notes, resume=''):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,99}", model):
             raise ValueError("Enter a model ID of at most 100 characters.")
         if reasoning not in {"low", "medium", "high", "xhigh"} or not 1 <= limit <= 100:
@@ -208,7 +208,11 @@ class Controller:
             limit = 1
         with self.admission() as lock_fd:
             current = self.current()
+            if resume and current.get('id') != resume:
+                raise ValueError('A newer run exists. Open the latest run before continuing.')
             if current["live"]:
+                if resume:
+                    raise ValueError('This run is still active. Save instructions for the next task, or stop it before continuing.')
                 return current["id"]  # A double tap returns the same active run.
             if current["external"]:
                 raise ValueError("A CLI runner still owns this checkout. Watch it here or stop it in its terminal.")
@@ -220,7 +224,7 @@ class Controller:
                 ahead = subprocess.check_output(['git', '-C', str(self.config.repo), 'log', '--oneline', '@{upstream}..HEAD'], text=True, timeout=10)
                 if dirty or ahead:
                     raise ValueError('Unassigned Git work exists. Inspect it and explicitly assign its task before starting the queue.')
-            selected = runner_queue.select(self.config.repo, task, pending.get('task', ''))
+            selected = runner_queue.select(self.config.repo, task, pending.get('task', ''), retry_blocked=True)
             if not selected:
                 raise ValueError('No eligible work remains.')
             try:
@@ -247,12 +251,14 @@ class Controller:
         with self.admission():
             folder = self.batch(ident)
             current = self.current()
-            if current.get("id") != ident or not current["live"]:
-                raise ValueError("This run has already stopped. Start a new run to continue.")
+            if current.get("id") != ident:
+                raise ValueError("A newer run exists. Open the latest run to change its instructions.")
             if action == "notes":
                 self.validate_notes(notes)
                 self.journal.update_run(ident, notes=notes.strip())
             elif action in {"stop", "interrupt"}:
+                if not current['live']:
+                    raise ValueError("This run has already stopped. Start a new run to continue.")
                 self.journal.update_run(ident, stop_requested=1)
                 if action == "interrupt":
                     self.systemd.interrupt(current["unit"])

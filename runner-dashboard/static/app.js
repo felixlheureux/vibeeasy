@@ -6,11 +6,18 @@ document.addEventListener('submit', (event) => {
     return;
   }
   if (!form.hasAttribute('hx-get')) {
-    const button = form.querySelector('button[type="submit"],button:not([type])');
+    const button = event.submitter || form.querySelector('button[type="submit"],button:not([type])');
     if (button) { button.disabled = true; button.textContent = 'Working…'; }
   }
 });
+function syncContinue() {
+  const summary = document.querySelector('[data-run-live]');
+  const button = document.querySelector('[data-continue]');
+  if (summary && button) button.disabled = summary.dataset.runLive === 'true';
+}
+document.addEventListener('htmx:afterSwap', syncContinue);
 document.addEventListener('DOMContentLoaded', () => {
+  syncContinue();
   const timeline = document.querySelector('[data-stream]');
   if (!timeline) return;
   const status = document.querySelector('.stream-state');

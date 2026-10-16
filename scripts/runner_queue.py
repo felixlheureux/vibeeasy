@@ -117,7 +117,7 @@ def load(repo):
     return manifest, entries, cache
 
 
-def select(repo, requested='', resume=''):
+def select(repo, requested='', resume='', retry_blocked=False):
     manifest, entries, cache = load(repo)
     held = {entry['file']: entry['reason'] for entry in manifest['held']}
     held.update({entry['file']: entry['hold'] for entry in entries if entry['hold']})
@@ -125,7 +125,8 @@ def select(repo, requested='', resume=''):
         if name in held:
             raise QueueError(f'{name} is on human hold: {held[name]}')
         item = cache.get(name) or metadata(repo, name)
-        if item['status'] in {'blocked', 'suspended'}:
+        # A blocker stops automatic advancement, not an operator's recovery attempt.
+        if item['status'] == 'suspended' or (item['status'] == 'blocked' and not (retry_blocked or continuing or requested == name)):
             raise QueueError(f'{name} is {item["status"]}; resolve its recorded blocker/hold first.')
         if item['status'] == 'complete' and not continuing:
             raise QueueError(f'{name} is already complete.')

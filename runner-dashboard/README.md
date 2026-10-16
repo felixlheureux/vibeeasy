@@ -58,7 +58,10 @@ completion evidence remain in each task Markdown file. `tasks/README.md` is gene
 with `python3 scripts/runner_queue.py --write`; `pnpm docs:check` rejects drift.
 The CLI and dashboard share one selector: the first incomplete task must have
 unambiguous metadata, completed prerequisites and no hold. A blocked predecessor
-stops the sequence. Parent plans and historical links never become assignments.
+stops automatic advancement. A manual Start or Continue permits a fresh attempt on
+that first blocked task to resolve its blocker. Human holds,
+suspended tasks, dependencies and unfinished-assignment ownership still apply.
+Parent plans and historical links never become assignments.
 The overview shows **Next task** and **why it is waiting** before launch.
 
 Unfinished work retains its exact journal assignment and saved instructions.
@@ -88,10 +91,12 @@ such as the prompt's cloud restriction. Codex system/developer instructions, act
 execution permissions and the runner's structured result/Git completion checks
 still apply. This is prompt precedence, not a stronger OS permission mode.
 
-While work is running, **Save for next task** updates the note read by the next
+While work is running, **Save instructions** updates the note read by the next
 fresh invocation. It does not send a message into the current noninteractive Codex
-process. To redirect the current task, use **Stop now**, choose **Continue / run
-again**, edit the note and start. The form retains the last run's model, reasoning,
+process. To redirect the current task, use **Stop now**, edit the instructions on
+the run page, then choose **Continue with these instructions**. Instructions can
+also be saved after a run stops. **Continue / run again** opens this same editable
+form; **Change run settings** opens the full configuration form. The form retains the last run's model, reasoning,
 assignment, limit and latest saved note. Each attempt preserves its exact
 `operator-instructions.txt` and full `prompt.txt`, even if you later change the note.
 Notes are limited to 16 KiB of UTF-8 text and stay outside Git. Avoid secrets.
@@ -119,10 +124,12 @@ The CLI supports the same behavior:
   unit. The runner interrupts its Codex process group, with bounded escalation.
   Source changes and private logs are preserved. Forced termination cannot prove
   every external fixture or command was cleaned up.
-- **Continue / run again:** starts a fresh conversation with the same workflow and
+- **Continue / run again:** opens the instruction form. **Continue with these
+  instructions** starts a fresh conversation with the same workflow and
   your selected settings. The agent inspects staged/unstaged diffs, untracked files,
   local commits, task evidence and surviving owned processes before continuing.
   No Git reset, stash, special recovery mode or automatic replay is used.
+  A stale run page cannot restart or change instructions on a newer run.
 - **VM reboot:** the dashboard returns at boot with lingering enabled. Interrupted
   work is not restarted automatically. Open the run and choose Continue.
 
@@ -201,7 +208,12 @@ References: [Serve identity](https://tailscale.com/docs/features/tailscale-serve
 ## Development and validation
 
 This folder is a standalone VM tool, outside the product's pnpm workspace graph.
-Run these explicit checks; `pnpm check` does not discover the Python tests:
+`pnpm check` does not discover the Python tests.
+
+The browser regression also uses the repository's installed Playwright package,
+Node and Chromium (`corepack pnpm exec playwright install chromium`). These are
+development prerequisites only; serving/installing the dashboard still needs no Node.
+Run these explicit checks:
 
 ```bash
 python3 -m venv runner-dashboard/.venv
@@ -221,6 +233,10 @@ Tests use real HTTP routing, temporary files, Git and OS locks with a narrow fak
 systemd adapter/fake CLI. They cover admission, uncertain launch, continuation,
 instruction precedence/snapshots, stopping, identity/Origin/CSRF, path confinement,
 escaping, malformed logs, bounds and SSE snapshots.
+The Chromium regression checks stopped-run continuation with a newly typed prompt,
+live-to-stopped polling without losing edits, task filtering, full-width list headers
+and layouts at phone, tablet and desktop widths. It uses a temporary loopback server
+and fake process adapter, never the installed service or an actual Codex run.
 
 On a Linux host with an available user systemd session, run the separate host gate:
 

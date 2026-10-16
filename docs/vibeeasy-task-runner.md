@@ -92,6 +92,9 @@ It selects the first incomplete executable task in order, checks prerequisites a
 human holds, and records the exact assignment in SQLite before launching Codex.
 Parents and historical Markdown links never enter selection. Ambiguous metadata,
 a held/blocked predecessor or an unmet dependency stops the queue with its reason.
+A blocked task may be retried by manually starting a run or continuing its saved
+assignment. This does not advance past it, lift a human
+hold, resume a suspended task or waive an unmet dependency.
 An explicit `--task` cannot skip an unfinished predecessor or another saved assignment.
 
 Unfinished journal assignments take precedence, including completion awaiting Git

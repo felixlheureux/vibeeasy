@@ -16,6 +16,8 @@
       </div>
       <form action="/start" method="post" class="stack">
         <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="resume" value="{{ resume or request.query_params.get('resume', '') }}">
+        {% if error %}<p class="error-note" role="alert">{{ error }}</p>{% endif %}
         <label>
           Assignment
           <input name="task"
