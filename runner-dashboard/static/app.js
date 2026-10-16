@@ -25,8 +25,6 @@ function syncContinue() {
   const panel = composer.closest('#live-message');
   const visible = live || current.dataset.currentRun === 'true' || text.value.trim() || panel.querySelector('[role="alert"]');
   panel.hidden = !visible;
-  panel.parentElement.hidden = !visible;
-  panel.closest('.run-grid').classList.toggle('single', !visible);
   composer.action = `/runs/${panel.dataset.runId}/${live ? 'message' : 'resume'}`;
   text.name = live ? 'message' : 'notes';
   text.placeholder = live ? 'Add context or change direction…' : 'Tell the agent what to fix or continue…';

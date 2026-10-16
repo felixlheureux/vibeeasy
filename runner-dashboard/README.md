@@ -91,7 +91,8 @@ mark any task complete or start later queued work. Current operator directions d
 its scope. Both task and instruction changes use the same Git publication checks;
 inspection-only `no_work` results are informational, not verified code delivery.
 
-The latest run keeps one instruction box on its activity page. While active, it
+The latest run keeps one full-width instruction box above its activity logs at every
+screen size. While active, it
 sends direction to the agent. Once stopped, including blocked or failed, it becomes
 **Continue with instructions** and resumes that run’s saved conversation. Typed text
 survives this transition without a page refresh. A blocker stops automatic work;

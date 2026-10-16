@@ -256,7 +256,7 @@ def create_app(config=None, systemd=None):
         if not folder:
             return {"attempt": None, "activity": {"entries": [], "cursor": 0}, "token": "waiting"}
         attempt = controller.attempt(folder)
-        activity = controller.activity(folder)
+        activity = controller.activity(folder, attempt['result'])
         revisions = [str(path.stat().st_mtime_ns) if path.exists() else "0"
                      for path in [folder / "result.json"]]
         token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], attempt['task_info'].get('name', ''), str(controller.journal.attempt(attempt["id"])["finished_at"]), *revisions])

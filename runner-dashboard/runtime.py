@@ -455,7 +455,7 @@ class Controller:
             # Earlier progress is not presented as current while backfill is pending.
             return state['name'] if state['offset'] == info.st_size else ''
 
-    def activity(self, folder):
+    def activity(self, folder, result=None):
         text, cursor, truncated = tail(folder / "events.jsonl")
         if truncated:
             text = text.partition("\n")[2]
@@ -479,6 +479,13 @@ class Controller:
             content, label, tone = "", "", "neutral"
             if kind == "agent_message" and event_type == "item.completed":
                 label, content, phase = "Agent", item.get("text", ""), "Agent working"
+                if result and item.get('phase') in (None, 'final_answer'):
+                    try:
+                        if json.loads(content) == result:
+                            # The result card owns this payload; the raw event stays downloadable.
+                            continue
+                    except ValueError:
+                        pass
                 content = re.sub(r"(?m)^TASK_SELECTED:\s*`?tasks/[A-Za-z0-9_.-]+\.md`?\s*\n?", "", content).strip()
                 if not content:
                     label = ""

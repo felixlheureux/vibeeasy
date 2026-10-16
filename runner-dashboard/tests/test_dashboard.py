@@ -1366,6 +1366,8 @@ def test_blocked_run_can_continue_its_session_with_new_instructions(environment)
     result = dict(status='blocked', task_file='', summary='Native promotion needs repair.',
                   next_action='Fix staging ownership.', checks=['Focused checks passed'])
     write(folder / 'result.json', result)
+    (folder / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(
+        type='agent_message', phase='final_answer', text=json.dumps(result)))) + '\n')
     message = result['summary'] + '\nNext: ' + result['next_action']
     env.controller.journal.finish_attempt(aid, 'blocked', message)
     env.controller.journal.update_run(ident, status='blocked', message=message)

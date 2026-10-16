@@ -19,10 +19,11 @@ try {
   for (const width of [390, 820, 1100, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Run page fits at ${width}px`);
-    if (width === 390) {
+    {
       const composer = await page.locator('#live-message').boundingBox();
       const activity = await page.locator('#timeline').boundingBox();
-      assert.ok(composer.y < activity.y, 'Prompt box precedes the activity feed on mobile');
+      assert.ok(composer.y < activity.y, `Prompt box precedes the activity feed at ${width}px`);
+      assert.ok(Math.abs(composer.width - activity.width) < 2, `Prompt and activity widths match at ${width}px`);
     }
   }
   const message = page.locator('textarea[name="message"]');
