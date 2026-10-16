@@ -279,7 +279,8 @@ def create_app(config=None, systemd=None):
             if values["token"] != previous:
                 previous = values["token"]
                 html = templates.get_template("activity.html").render(**values)
-                yield "id: " + previous + "\ndata: " + json.dumps({"html": html, "run_live": live}) + "\n\n"
+                task_html = templates.get_template("activity_task.html").render(**values)
+                yield "id: " + previous + "\ndata: " + json.dumps({"html": html, "task_html": task_html, "run_live": live}) + "\n\n"
             elif ticks % 15 == 0:
                 yield ": keepalive\n\n"
             ticks += 1

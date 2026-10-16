@@ -138,8 +138,14 @@ document.addEventListener('DOMContentLoaded', () => {
   source.onerror = () => { status.textContent = 'Reconnecting…'; };
   source.onmessage = (event) => {
     const opened = expandedDetails(timeline);
+    const task = document.querySelector('#task-activity');
+    const taskOpened = task ? expandedDetails(task) : null;
     const update = JSON.parse(event.data);
     timeline.innerHTML = update.html;
+    if (task && typeof update.task_html === 'string') {
+      task.innerHTML = update.task_html;
+      restoreDetails(task, taskOpened);
+    }
     const summary = document.querySelector('[data-run-live]');
     if (summary && typeof update.run_live === 'boolean' && summary.dataset.runLive !== String(update.run_live)) {
       htmx.trigger('#run-summary', 'run-state-changed');

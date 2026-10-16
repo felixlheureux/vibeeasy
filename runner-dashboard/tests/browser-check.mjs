@@ -22,6 +22,8 @@ try {
     {
       const composer = await page.locator('#live-message').boundingBox();
       const activity = await page.locator('#timeline').boundingBox();
+      const task = await page.locator('#task-activity').boundingBox();
+      assert.ok(task.y + task.height <= composer.y, `Prompt box follows task details at ${width}px`);
       assert.ok(composer.y < activity.y, `Prompt box precedes the activity feed at ${width}px`);
       assert.ok(Math.abs(composer.width - activity.width) < 2, `Prompt and activity widths match at ${width}px`);
     }
@@ -32,6 +34,9 @@ try {
     });
     assert.equal(response.status(), 200);
   };
+  const taskInstructions = page.locator('#task-activity details[data-key^="instructions:"]');
+  await taskInstructions.locator('summary').click();
+  await page.locator('#live-message textarea').fill('Draft across new logs.');
   await logUpdate();
   const firstLog = page.locator('.agent-copy').filter({ hasText: 'Reading message 1' });
   await expect(firstLog).toBeVisible();
@@ -53,12 +58,17 @@ try {
   assert.equal(await readingText.evaluate(node => node.scrollTop), 160);
   await logUpdate(true);
   await expect(page.locator('#timeline')).toContainText('Later activity 44');
+  await expect(taskInstructions).toHaveAttribute('open', '');
+  const notice = page.getByText('Showing a bounded recent window. Download events.jsonl for the full emitted history.', { exact: true });
+  await expect(notice).toBeVisible();
+  assert.ok((await page.locator('#live-message').boundingBox()).y < (await notice.boundingBox()).y);
   await expect(firstLog).toHaveCount(0);  // The source has left the bounded window.
   await expect(reader).toBeVisible();
   assert.equal(await readingText.textContent(), snapshot);
   assert.equal(await readingText.evaluate(node => node.scrollTop), 160);
   await page.keyboard.press('Escape');
   await expect(reader).not.toBeVisible();
+  await expect(page.locator('#live-message textarea')).toHaveValue('Draft across new logs.');
   await logUpdate();
   const commandLog = page.getByRole('button', { name: 'Open Command · exit 0 log message' }).first();
   await expect(commandLog).toBeVisible();
@@ -148,7 +158,7 @@ try {
   await expect(page.getByRole('heading', { name: 'Task attempts', exact: true })).toHaveCount(0);
   await page.locator(`.attempt-row[href="/runs/${runId}"]`).click();
   await expect(page.getByRole('heading', { name: 'Run activity', exact: true })).toBeVisible();
-  await expect(page.locator('#timeline')).toContainText('Instructions');
+  await expect(page.locator('#task-activity')).toContainText('Instructions');
   await expect(continueButton).toBeEnabled();
   await expect(page.locator('#live-message textarea')).toHaveValue('');
   await page.getByText('Files and diagnostics', { exact: true }).click();

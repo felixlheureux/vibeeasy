@@ -119,7 +119,6 @@ footer { color: #b2b6c2; font-size: 10px; margin-top: 38px; }
 .run-summary h2 { overflow-wrap: anywhere; margin-bottom: 12px; }
 .section-title { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 14px; }
 .stream-state { font-size: 10px; color: #747b8f; }
-.activity-task { margin-bottom: 22px; }
 .activity-task h3 { font-size: 14px; margin: 8px 0 10px; overflow-wrap: anywhere; }
 .timeline { border-left: 1px solid #e1dced; padding-left: 20px; margin-left: 5px; }
 .event { margin-bottom: 16px; background: white; border: 1px solid #e5e7ee; border-radius: 10px; padding: 17px 19px; min-width: 0; }

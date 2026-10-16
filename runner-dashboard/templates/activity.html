@@ -1,45 +1,5 @@
-{% from 'base.html' import icon, badge %}
+{% from 'base.html' import icon %}
 {% if attempt %}
-  <div class="card activity-task">
-    <div class="eyebrow">TASK</div>
-    <h3>{% if attempt.task_info %}<a class="text-link" href="/tasks/{{ attempt.task_info.name }}">{{ attempt.task_info.title }}</a>{% else %}{{ attempt.task }}{% endif %}</h3>
-    {% if attempt.task_info.reported %}<p class="hint">Task reported in agent progress.</p>{% endif %}
-    <div class="inline-actions">
-      {{ badge(attempt.status) }}<span class="hint">{{ activity.phase }}</span>
-    </div>
-    {% if attempt.result %}
-      <div class="result">
-        <strong>{{ attempt.result.summary }}</strong>
-        {% for check in attempt.result.checks or [] %}
-          <p>{{ icon("check") }} {{ check }}</p>
-        {% endfor %}
-        {% if attempt.result.next_action %}
-          <p>Next: {{ attempt.result.next_action }}</p>
-        {% endif %}
-        {% if attempt.status == "complete" %}
-          <p class="success-note">Publication verified · {{ attempt.commit_sha[:12] }}</p>
-        {% else %}
-          <p class="hint">Agent outcome: {{ attempt.result.status }} · delivery {{ attempt.status }}</p>
-        {% endif %}
-      </div>
-    {% endif %}
-    {% if attempt.message and not attempt.message_in_result %}
-      <p class="error-note">{{ attempt.message }}</p>
-    {% endif %}
-    <details data-key="instructions:{{ attempt.id }}">
-      <summary>Instructions</summary>
-      <pre class="note-copy">{{ attempt.instructions or 'No additional instructions.' }}</pre>
-    </details>
-    <details data-key="files:{{ attempt.id }}">
-      <summary>Files and diagnostics</summary>
-      <div class="download-list">
-        {% for filename in ['prompt.txt','operator-instructions.txt','events.jsonl','stderr.log','result.json'] %}
-          <a href="/attempts/{{ attempt.id }}/files/{{ filename }}">{{ icon("download") }} {{ filename }}</a>
-        {% endfor %}
-      </div>
-      {% if stderr %}<pre>{{ stderr }}</pre><p class="hint">Recent 16 KiB.</p>{% endif %}
-    </details>
-  </div>
   {% if activity.truncated %}
     <p class="hint">Showing a bounded recent window. Download events.jsonl for the full emitted history.</p>
   {% endif %}
@@ -64,11 +24,5 @@
     {% else %}
       <div class="card empty-copy">Waiting for agent events…</div>
     {% endfor %}
-  </div>
-{% else %}
-  <div class="card empty-copy">
-    <div class="empty-icon">{{ icon("radio") }}</div>
-    <h3>Starting the runner</h3>
-    <p>Preflight checks run before the first task. Diagnostics will appear above if startup fails.</p>
   </div>
 {% endif %}

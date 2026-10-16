@@ -17,6 +17,13 @@
   {% set can_continue = current.id == ident %}
   {% set show_message = run.live or can_continue or message or notes or error %}
   <div class="run-grid">
+    <section>
+      <div class="section-title">
+        <h2>Task activity</h2>
+        <span class="stream-state" role="status">Connecting…</span>
+      </div>
+      <div id="task-activity" aria-live="polite">{% include "activity_task.html" %}</div>
+    </section>
     <section class="card" id="live-message" data-run-id="{{ ident }}" {{ 'hidden' if not show_message }}>
       <h2 data-composer-title>{{ icon("message-square-plus") }} {{ 'Message the active agent' if run.live else 'Continue this run' }}</h2>
       <p class="hint" data-composer-description>{{ 'Add direction while this run is working.' if run.live else 'Send instructions and continue working from this conversation.' }}</p>
@@ -36,10 +43,6 @@
       </form>
     </section>
     <section>
-      <div class="section-title">
-        <h2>Task activity</h2>
-        <span class="stream-state" role="status">Connecting…</span>
-      </div>
       <div id="timeline"
            data-stream="/runs/{{ ident }}/events{{ '?task=' + selected_task if selected_task else '' }}"
            data-cursor="{{ token }}"
