@@ -36,9 +36,15 @@ try {
   await expect(instructions).toBeInViewport();
   await page.screenshot({ path: "/tmp/runner-recovery-form.png", fullPage: true });
   await continueButton.click();
+  // The task is held: the rejected request must keep the prompt and offer a
+  // genuinely independent instruction run, not the same admission loop again.
+  await expect(page.getByRole('alert')).toContainText('on human hold');
+  await expect(instructions).toHaveValue(prompt);
+  await page.getByRole('button', { name: 'Run my instructions', exact: true }).click();
   await page.waitForURL((url) => url.pathname.startsWith("/runs/") && !url.pathname.endsWith(runId));
   await expect(instructions).toHaveValue(prompt);
   await expect(continueButton).toBeDisabled();
+  await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
 
   for (const width of [390, 820, 1100, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -62,3 +68,4 @@ try {
 } finally {
   await browser.close();
 }
+

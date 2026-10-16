@@ -49,8 +49,41 @@ prints the allowed login so you can verify it.
    me / workspace-write**. An exact assignment always runs one task.
 3. Optionally add **Your instructions**, then start. The live view shows the exact
    task when the agent announces it, messages, commands, output, outcome and checks.
-4. After a successful first run, increase the limit for sequential tasks. A blocker,
-   failed check or invalid publication stops the loop early.
+4. After a successful first run, increase the limit for sequential tasks. The agent
+   diagnoses and fixes routine failures within its invocation. An unresolved blocker,
+   unpassed required check or invalid publication stops automatic advancement.
+
+### Recover and redirect from the dashboard
+
+Run outcome and checkout ownership are separate. A stopped `blocked`/`failed` attempt
+is history, not a permanent checkout lock. Keep one process writing the checkout at
+a time; after it stops, choose the next action from the run's instruction form:
+
+| Control | Outcome |
+| --- | --- |
+| Continue with these instructions | Fresh conversation on the unfinished task, with new direction. For an instruction run, repeats that instruction workflow. |
+| Run my instructions | One operator-directed invocation, independent of queue eligibility. Investigate, repair task/queue metadata, split a prerequisite, reconcile a diff or implement explicitly directed work. Requires a prompt. |
+| Start from current queue | Re-evaluate the first eligible queue task instead of the previous assignment. When unfinished task work exists, requires instructions explaining how to handle it. |
+| Configure a new run | Choose the same three modes and change model, reasoning, task and limit. |
+
+For example, if 496 stops because it needs a prerequisite, use **Run my instructions**
+to specify the approved split and ask the agent to update the task/dependencies/queue.
+After that work is verified and delivered, **Start from current queue** can assign
+the newly inserted prerequisite. The old 496 attempt remains blocked in history;
+its task remains incomplete until its own implementation and checks actually pass.
+
+An instruction run can start with a held task, unmet dependency, malformed queue,
+missing task file or unassigned Git changes. It does not silently lift a human hold,
+mark any task complete or start later queued work. Current operator directions define
+its scope. Both task and instruction changes use the same Git publication checks;
+inspection-only `no_work` results are informational, not verified code delivery.
+
+If a task is active, save your new instructions, use **Stop now**, then choose the
+desired launch once it settles. The form survives polling, and a rejected launch
+keeps your typed prompt with an inline reason. No task-file status edit, journal
+reset, lock-file deletion, stash or SSH intervention is needed for these controls.
+Unavailable Codex authentication, host permissions or user systemd remain genuine
+environment failures; the dashboard does not fabricate successful launches.
 
 The task page reads the validated `tasks/queue.json` manifest in execution order,
 with explicit human hold reasons. Requirements, canonical status, dependencies and
@@ -66,8 +99,10 @@ The overview shows **Next task** and **why it is waiting** before launch.
 
 Unfinished work retains its exact journal assignment and saved instructions.
 Continue launches a fresh conversation on that task, inspecting the actual diff.
-An explicit assignment cannot skip it or an earlier queued task. Unassigned Git
-changes/local commits require inspection and an explicit task before admission.
+Continue cannot skip it or an earlier queued task. Current queue mode explicitly
+hands off the assignment while retaining its history, and still checks order,
+dependencies and holds. Unassigned Git changes/local commits require an explicit
+task or an instruction run to inspect/reconcile them before automatic admission.
 Advancement requires the existing check/Git publication verification, completed task
 metadata and a fresh generated queue. Task status and attempt outcome remain distinct.
 
@@ -111,6 +146,12 @@ The CLI supports the same behavior:
 # Or read a private file again before each task:
 ~/.local/bin/vibeeasy-run --max-tasks 20 \
   --instructions-file "$HOME/runner-notes.txt"
+
+# Repair/replan independently of a blocked queue, then assign its new first task:
+~/.local/bin/vibeeasy-run --mode instruction \
+  --instructions 'Prepare and deliver the approved prerequisite split; preserve unfinished work.'
+~/.local/bin/vibeeasy-run --mode queue \
+  --instructions 'Implement the new prerequisite; preserve the original task work.'
 ```
 
 ## Stop, disconnect and continue
@@ -128,7 +169,8 @@ The CLI supports the same behavior:
   instructions** starts a fresh conversation with the same workflow and
   your selected settings. The agent inspects staged/unstaged diffs, untracked files,
   local commits, task evidence and surviving owned processes before continuing.
-  No Git reset, stash, special recovery mode or automatic replay is used.
+  No Git reset, stash or automatic replay is used. Instruction runs provide a
+  separate explicit outcome when queue admission itself needs repair.
   A stale run page cannot restart or change instructions on a newer run.
 - **VM reboot:** the dashboard returns at boot with lingering enabled. Interrupted
   work is not restarted automatically. Open the run and choose Continue.
@@ -155,7 +197,10 @@ token. Change the allowed login there and restart the dashboard if needed.
 
 State: `~/.local/state/vibeeasy-run/<checkout-hash>/journal.sqlite3` (mode 0600).
 This single SQLite journal owns runs, attempts, settings, exact assignments,
-pending notes, immutable instruction snapshots, stop requests and verification.
+pending notes, immutable instruction snapshots, run kind, parent run, stop requests
+and verification. The version-2 schema upgrade retains existing runs and attempts.
+Instruction runs do not release a pending task assignment; only verified task
+completion or an explicit current-queue handoff changes that assignment.
 Short transactions commit assignment/instructions before launch; no database
 transaction spans systemd, Codex or Git operations. Run liveness still requires
 systemd/process inspection and the checkout lock, never a database status alone.
@@ -170,8 +215,13 @@ rotated. Review disk usage periodically and remove only finished logs you no lon
 need; do not remove active run directories.
 
 If startup fails, open **Runner diagnostics** on the run. Common causes are an
-expired Codex login, Docker group/session access, missing upstream or a PATH that
-only exists in an interactive shell. The installer captures the current PATH for
+expired Codex login, missing upstream for a task run or a PATH that only exists in
+an interactive shell. Instruction runs allow a missing upstream so the agent can
+inspect the intended Git target. Docker/Corepack readiness is checked by the agent
+when the work needs it, not before every conversation. Starting the already-configured
+local Docker service is authorized routine setup; the agent diagnoses failures and
+continues where possible without changing sudo policy or credentials.
+The installer captures the current PATH for
 the user service and runner. Re-run it after moving Node/Codex installations.
 
 To update, first stop/finish the active run, `git pull --ff-only`, then rerun the
@@ -252,3 +302,4 @@ fails the gate. Neither suite proves Tailscale HTTPS/identity routing, boot/logo
 behavior, real-account model access or hosted task acceptance. Verify one actual
 task from the VM before enabling a long queue. Follow the ordinary repository
 validation rules when changing product code too.
+

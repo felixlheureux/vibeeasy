@@ -97,19 +97,22 @@ def create_app(config=None, systemd=None):
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request, resume: str = "", task: str = ""):
-        defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": ""}
+        defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": "", "mode": "continue"}
         notes = ""
         if resume:
             folder = controller.batch(resume)
             defaults.update(controller.journal.run(resume))
             defaults["task"] = defaults["explicit_task"]
+            defaults['mode'] = 'instruction' if defaults['kind'] == 'instruction' else 'continue'
             notes = defaults["notes"]
         elif not task and controller.journal.pending():
             pending = controller.journal.pending()
-            previous = controller.journal.run(pending['run_id'])
+            latest = controller.journal.latest()
+            previous = latest if latest['kind'] == 'instruction' else controller.journal.run(pending['run_id'])
             defaults.update(previous)
             defaults['task'] = previous['explicit_task']
-            notes = pending['notes']
+            defaults['mode'] = 'instruction' if previous['kind'] == 'instruction' else 'continue'
+            notes = previous['notes']
         elif task:
             defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
         return page(request, "home.html", nav="overview", defaults=defaults, notes=notes,
@@ -140,8 +143,8 @@ def create_app(config=None, systemd=None):
         form = request.state.form
         try:
             ident = await run_in_threadpool(controller.start, form.get("model", "gpt-6-sol"), form.get("reasoning", "high"),
-                                            int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''))
-        except ValueError as error:
+                                            int(form.get("limit", "1")), form.get("task", ""), form.get("notes", ""), form.get('resume', ''), form.get('mode', 'continue'))
+        except (ValueError, RuntimeError, OSError) as error:
             return page(request, 'home.html', status_code=400, nav='overview', defaults=form,
                         notes=form.get('notes', ''), error=str(error), resume=form.get('resume', ''),
                         current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
@@ -163,13 +166,29 @@ def create_app(config=None, systemd=None):
 
     @app.post("/runs/{ident}/{action}")
     async def control(request: Request, ident: str, action: str):
-        if action == 'resume':
+        if action in {'resume', 'instruction', 'queue'}:
             controller.batch(ident)
             previous = controller.journal.run(ident)
-            next_id = await run_in_threadpool(controller.start, previous['model'], previous['reasoning'],
-                                             previous['limit'], previous['explicit_task'], request.state.form.get('notes', ''), ident)
+            mode = ('instruction' if previous['kind'] == 'instruction' else 'continue') if action == 'resume' else action
+            notes = request.state.form.get('notes', '')
+            try:
+                next_id = await run_in_threadpool(controller.start, previous['model'], previous['reasoning'],
+                                                 previous['limit'], previous['explicit_task'] if mode == 'continue' else '',
+                                                 notes, ident, mode)
+            except (ValueError, RuntimeError, OSError) as error:
+                values = batch_values(ident)
+                values['notes'] = notes
+                return page(request, 'run.html', status_code=400, nav='overview', ident=ident,
+                            error=str(error), **values)
             return RedirectResponse('/runs/' + next_id, status_code=303)
-        await run_in_threadpool(controller.control, ident, action, request.state.form.get("notes", ""))
+        try:
+            await run_in_threadpool(controller.control, ident, action, request.state.form.get("notes", ""))
+        except (ValueError, RuntimeError, OSError) as error:
+            values = batch_values(ident)
+            if action == 'notes':
+                values['notes'] = request.state.form.get('notes', '')
+            return page(request, 'run.html', status_code=400, nav='overview', ident=ident,
+                        error=str(error), **values)
         return RedirectResponse("/runs/" + ident + ("?saved=1" if action == "notes" else ""), status_code=303)
 
     def activity_values(folder):
@@ -256,3 +275,4 @@ if __name__ == "__main__":
     configuration = load_config()
     uvicorn.run(create_app(configuration), host="127.0.0.1", port=configuration.port, proxy_headers=False,
                 access_log=False, limit_concurrency=64)
+

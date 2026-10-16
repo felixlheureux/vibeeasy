@@ -19,12 +19,21 @@
         <input type="hidden" name="resume" value="{{ resume or request.query_params.get('resume', '') }}">
         {% if error %}<p class="error-note" role="alert">{{ error }}</p>{% endif %}
         <label>
+          Run mode
+          <select name="mode">
+            <option value="continue" {{ 'selected' if defaults.mode != 'instruction' and defaults.mode != 'queue' }}>Continue unfinished task / next task</option>
+            <option value="queue" {{ 'selected' if defaults.mode == 'queue' }}>Start from current queue</option>
+            <option value="instruction" {{ 'selected' if defaults.mode == 'instruction' }}>Run my instructions</option>
+          </select>
+          <span class="hint">Instruction runs work even when the queue is blocked or needs repair. They run once and do not automatically advance tasks.</span>
+        </label>
+        <label>
           Assignment
           <input name="task"
                  value="{{ defaults.task }}"
                  placeholder="Next eligible task from the queue"
                  maxlength="200">
-          <span class="hint">Leave blank to follow tasks/queue.json. Existing unfinished work is inspected first.</span>
+          <span class="hint">For task runs only. Leave blank to select automatically. Current queue mode can replace an old assignment; explain how to preserve its work below.</span>
         </label>
         <div class="form-grid">
           <label>
@@ -67,12 +76,12 @@
           <textarea name="notes"
                     rows="5"
                     placeholder="For example: Continue the current diff. Focus on the error handling before choosing another task.">{{ notes }}</textarea>
-          <span class="hint">These take precedence over the runner’s default workflow and repository instructions. Codex’s system rules, execution permissions and completion checks still apply. Saved with each task.</span>
+          <span class="hint">Required for instruction runs or replacing an unfinished assignment. These take precedence over default workflow and repository instructions. Codex’s permissions and completion checks still apply.</span>
         </label>
         <button class="button primary full" type="submit">
           {{ icon("play") }} {{ 'Continue with these settings' if request.query_params.get("resume") else 'Start run' }}<span class="button-end">{{ icon("arrow-right") }}</span>
         </button>
-        <p class="hint centered">Closes safely with your browser. Stops on a blocker or failed check.</p>
+        <p class="hint centered">Work continues when you close the browser. The agent investigates and fixes routine failures before asking for help.</p>
       </form>
     </section>
     <div id="overview"
@@ -81,3 +90,4 @@
          hx-swap="innerHTML">{% include "overview.html" %}</div>
   </div>
 {% endblock %}
+

@@ -196,13 +196,19 @@ class Controller:
         except (ValueError, OSError) as error:
             return {'task': pending.get('task', '') or runner_queue.preview(self.config.repo)['task'], 'reason': str(error), 'ready': False}
 
-    def start(self, model, reasoning, limit, task, notes, resume=''):
+    def start(self, model, reasoning, limit, task, notes, resume='', mode='continue'):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,99}", model):
             raise ValueError("Enter a model ID of at most 100 characters.")
         if reasoning not in {"low", "medium", "high", "xhigh"} or not 1 <= limit <= 100:
             raise ValueError("Choose a reasoning level and 1–100 tasks.")
         self.validate_notes(notes)
-        if task:
+        if mode not in {'continue', 'queue', 'instruction'}:
+            raise ValueError('Choose continue, current queue, or instruction run.')
+        if mode == 'instruction' and not notes.strip():
+            raise ValueError('Tell the agent what to do in this instruction run.')
+        if mode == 'instruction':
+            task, limit = '', 1
+        elif task:
             tasks.task_path(self.config.repo, task.removeprefix("tasks/"))
             task = "tasks/" + task.removeprefix("tasks/")
             limit = 1
@@ -211,24 +217,29 @@ class Controller:
             if resume and current.get('id') != resume:
                 raise ValueError('A newer run exists. Open the latest run before continuing.')
             if current["live"]:
-                if resume:
-                    raise ValueError('This run is still active. Save instructions for the next task, or stop it before continuing.')
+                if resume or mode != 'continue':
+                    raise ValueError('This run is still active. Save instructions, then Stop now before starting a fresh run.')
                 return current["id"]  # A double tap returns the same active run.
             if current["external"]:
                 raise ValueError("A CLI runner still owns this checkout. Watch it here or stop it in its terminal.")
             if current.get('id') and not current['live'] and current['status'] in {'interrupted', 'failed'}:
                 self.journal.settle_dead(current['id'], current['status'])
             pending = self.journal.pending()
-            if not pending and not task:
+            if mode == 'queue' and pending and not notes.strip():
+                raise ValueError('Explain how to handle the unfinished work before assigning from the current queue.')
+            if mode != 'instruction' and not pending and not task:
                 dirty = subprocess.check_output(['git', '-C', str(self.config.repo), 'status', '--porcelain'], text=True, timeout=10)
                 ahead = subprocess.check_output(['git', '-C', str(self.config.repo), 'log', '--oneline', '@{upstream}..HEAD'], text=True, timeout=10)
                 if dirty or ahead:
-                    raise ValueError('Unassigned Git work exists. Inspect it and explicitly assign its task before starting the queue.')
-            selected = runner_queue.select(self.config.repo, task, pending.get('task', ''), retry_blocked=True)
-            if not selected:
+                    raise ValueError('Unassigned Git work exists. Use an instruction run to inspect/reconcile it, or explicitly assign its task.')
+            selected = '' if mode == 'instruction' else runner_queue.select(
+                self.config.repo, task, pending.get('task', '') if mode == 'continue' else '', retry_blocked=True)
+            if not selected and mode != 'instruction':
                 raise ValueError('No eligible work remains.')
             try:
-                request = self.journal.create_run(model, reasoning, limit, selected, notes.strip(), task, unit=True)
+                request = self.journal.create_run(model, reasoning, limit, selected, notes.strip(), task, unit=True,
+                                                  kind='instruction' if mode == 'instruction' else 'task',
+                                                  parent_run_id=current.get('id', ''))
             except sqlite3.IntegrityError as error:
                 raise ValueError('Another run reserves this checkout. Refresh to inspect its state.') from error
             ident = request['id']
@@ -306,7 +317,7 @@ class Controller:
         outcome = record['status']
         if outcome == 'running' and not run['live']:
             outcome = 'interrupted'
-        return {'id': ident, 'folder': str(folder), 'task': record['task'],
+        return {'id': ident, 'folder': str(folder), 'task': record['task'] or 'Instruction run', 'kind': record['kind'],
                 'model': record['model'], 'reasoning': record['reasoning'],
                 'permissions': 'not recorded' if record['legacy'] else 'Approve for me (workspace-write)',
                 'started_at': record['started_at'], 'result': result, 'status': outcome,
@@ -362,3 +373,4 @@ class Controller:
             if label:
                 entries.append({"key": hashlib.sha256(line.encode()).hexdigest(), "label": label, "content": content[-12000:], "truncated": len(content) > 12000, "tone": tone})
         return {"entries": entries[-40:], "cursor": cursor, "truncated": truncated or len(entries) > 40, "phase": phase}
+

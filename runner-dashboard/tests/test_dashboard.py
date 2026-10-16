@@ -623,6 +623,10 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
             env.controller.journal.update_run(ident, status='blocked')
             task = env.config.repo / 'tasks/9-first.md'
             task.write_text(task.read_text().replace('planned', 'blocked'))
+            path = env.config.repo / 'tasks/queue.json'
+            manifest = json.loads(path.read_text())
+            manifest['sections'][0]['tasks'][0]['hold'] = 'Needs a scoped redesign decision'
+            path.write_text(json.dumps(manifest))
             return {'status': 'blocked'}
 
         server = uvicorn.Server(uvicorn.Config(env.app, log_level='error'))
@@ -633,7 +637,8 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
                            check=True, timeout=60)
             latest = env.controller.journal.latest()
             assert latest['id'] != ident
-            assert latest['task'] == 'tasks/9-first.md'
+            assert latest['kind'] == 'instruction' and latest['task'] == ''
+            assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
             assert latest['notes'] == 'Resolve this blocker, preserving the unfinished diff.'
             assert len(env.systemd.launches) == 2
         finally:
@@ -667,3 +672,179 @@ def test_late_launch_cannot_reopen_or_downgrade_a_verified_run(environment, monk
         runner.run_queue(args, env.config.repo, env.config.state)
     assert env.controller.journal.run(ident)['status'] == 'complete'
     assert env.controller.journal.latest()['id'] == newer['id']
+
+
+@pytest.mark.parametrize('blocker', ['hold', 'dependency', 'malformed_queue', 'missing_task', 'metadata'])
+def test_instruction_run_reaches_agent_despite_task_admission_blockers(environment, monkeypatch, blocker):
+    env = environment
+    ident = launch(env, notes='Original task instructions')
+    folder = attempt(env, ident, status='blocked')
+    env.controller.journal.update_run(ident, status='blocked')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    task = env.config.repo / 'tasks/9-first.md'
+    manifest_path = env.config.repo / 'tasks/queue.json'
+    if blocker == 'hold':
+        manifest = json.loads(manifest_path.read_text())
+        manifest['sections'][0]['tasks'][0]['hold'] = 'Owner must authorize this scope'
+        manifest_path.write_text(json.dumps(manifest))
+    elif blocker == 'dependency':
+        (env.config.repo / 'tasks/8-prerequisite.md').write_text('# Task 8\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+        task.write_text(task.read_text().replace('**Depends on:** none', '**Depends on:** [8](8-prerequisite.md)'))
+    elif blocker == 'malformed_queue':
+        manifest_path.write_text('{unfinished edit')
+    elif blocker == 'missing_task':
+        task.unlink()
+    else:
+        task.write_text(task.read_text().replace('**Status:** planned', '**Status:** awaiting_review'))
+    note = '<Inspect and repair this blocker; preserve the unfinished diff.>'
+    rejected = post(env, f'/runs/{ident}/resume', notes=note)
+    assert rejected.status_code == 400
+    assert '&lt;Inspect and repair' in rejected.text
+    assert 'Run my instructions' in rejected.text
+    # Recovery is a deliberate control, not a silent fallback that skips a task.
+    response = post(env, f'/runs/{ident}/instruction', notes=note)
+    assert response.status_code == 303
+    next_id = response.headers['location'].split('/')[-1]
+    saved = env.controller.journal.run(next_id)
+    assert saved['kind'] == 'instruction' and saved['limit'] == 1 and saved['task'] == ''
+    assert saved['parent_run_id'] == ident
+    prompts = []
+    def execute(repo, attempt_folder, prompt, *unused):
+        prompts.append(prompt)
+        assert (attempt_folder / 'operator-instructions.txt').read_text() == note
+        return dict(status='no_work', task_file='', summary='Inspected; decision recorded in report', next_action='Choose next action', checks=[])
+    monkeypatch.setattr(runner, 'execute', execute)
+    assert runner.run_queue(SimpleNamespace(run_id=next_id, task=None, instructions=None, instructions_file=None), env.config.repo, env.config.state) == 0
+    assert len(prompts) == 1 and prompts[0].endswith(note + '\n')
+    assert 'independent of task queue admission' in prompts[0]
+    assert 'tasks/9-first.md' in prompts[0]
+    assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
+    assert env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))['instructions'] == 'Original task instructions'
+    assert 'Instruction run' in env.client.get('/history').text
+
+
+def test_instruction_run_preserves_unassigned_work_and_requires_an_explicit_prompt(environment, monkeypatch):
+    env = environment
+    (env.config.repo / 'unfinished.txt').write_text('Do not lose this')
+    assert post(env, mode='instruction', notes=' ').status_code == 400
+    assert not env.systemd.launches
+    response = post(env, mode='instruction', limit='20', task='not-a-task', notes='Inspect the unfinished work')
+    assert response.status_code == 303
+    ident = env.controller.journal.latest()['id']
+    assert env.controller.journal.latest()['limit'] == 1
+    assert post(env, mode='instruction', notes='Do not duplicate').status_code == 400
+    assert len(env.systemd.launches) == 1
+    assert (env.config.repo / 'unfinished.txt').read_text() == 'Do not lose this'
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    env.controller.journal.update_run(ident, status='stopped')
+    assert post(env, mode='instruction', notes='é' * 8193).status_code == 400
+
+
+def test_instruction_completion_verifies_real_git_and_preserves_pending_task_then_queue_handoff(environment, monkeypatch, tmp_path):
+    env = environment
+    ident = launch(env)
+    attempt(env, ident, status='blocked')
+    env.controller.journal.update_run(ident, status='blocked')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    remote = tmp_path / 'remote.git'
+    subprocess.run(['git', 'init', '--bare', str(remote)], check=True, capture_output=True)
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(env.config.repo), *args], text=True).strip()
+    git('remote', 'add', 'origin', str(remote))
+    git('push', '-u', 'origin', 'main')
+    response = post(env, f'/runs/{ident}/instruction', notes='Split the prerequisite, preserve 9 as unfinished, commit the plan.')
+    next_id = response.headers['location'].split('/')[-1]
+    def execute(repo, folder, prompt, *unused):
+        (repo / 'tasks/8-prerequisite.md').write_text('# Task 8\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+        manifest = json.loads((repo / 'tasks/queue.json').read_text())
+        manifest['sections'][0]['tasks'].insert(0, dict(file='tasks/8-prerequisite.md', summary='Prerequisite', hold=None))
+        (repo / 'tasks/queue.json').write_text(json.dumps(manifest))
+        task = repo / 'tasks/9-first.md'
+        task.write_text(task.read_text().replace('**Depends on:** none', '**Depends on:** [8](8-prerequisite.md)'))
+        (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+        git('add', '.')
+        git('commit', '-m', 'Split prerequisite before task 9')
+        git('push')
+        return dict(status='complete', task_file='', summary='Plan updated', next_action='', checks=['queue check'],
+                    local_checks_passed=True, commit_sha=git('rev-parse', 'HEAD'))
+    monkeypatch.setattr(runner, 'execute', execute)
+    assert runner.run_queue(SimpleNamespace(run_id=next_id, task=None, instructions=None, instructions_file=None), env.config.repo, env.config.state) == 0
+    assert env.controller.journal.run(next_id)['status'] == 'complete'
+    assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
+    assert runner_queue.metadata(env.config.repo, 'tasks/9-first.md')['status'] == 'planned'
+    env.systemd.units[env.controller.journal.run(next_id)['unit']] = 'inactive'
+    assert post(env, f'/runs/{next_id}/queue', notes='').status_code == 400
+    response = post(env, f'/runs/{next_id}/queue', notes='Implement the new prerequisite; preserve task 9 work.')
+    assert response.status_code == 303
+    newest = env.controller.journal.latest()
+    assert newest['task'] == 'tasks/8-prerequisite.md' and newest['parent_run_id'] == next_id
+    assert env.controller.journal.run(ident)['status'] == 'blocked'
+
+
+def test_instruction_cli_does_not_need_a_valid_queue_or_existing_upstream(environment, monkeypatch):
+    env = environment
+    (env.config.repo / 'tasks/queue.json').unlink()
+    subprocess.run(['git', '-C', str(env.config.repo), 'branch', '--unset-upstream'], check=True)
+    prompts = []
+    def execute(repo, folder, prompt, *unused):
+        prompts.append(prompt)
+        return dict(status='no_work', task_file='', summary='Inspected local state', next_action='', checks=[])
+    monkeypatch.setattr(runner, 'execute', execute)
+    args = SimpleNamespace(run_id=None, mode='instruction', task=None, instructions='Inspect the queue and Git configuration',
+                           instructions_file=None, model='fixture', reasoning_effort='high', max_tasks=1)
+    assert runner.run_queue(args, env.config.repo, env.config.state) == 0
+    assert len(prompts) == 1 and env.controller.journal.latest()['kind'] == 'instruction'
+
+
+def test_existing_journal_upgrade_preserves_task_assignment_and_instruction_snapshots(environment):
+    from runner_journal import Journal
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident, status='blocked')
+    with env.controller.journal.connect() as db:
+        db.execute('ALTER TABLE runs DROP COLUMN kind')
+        db.execute('ALTER TABLE runs DROP COLUMN parent_run_id')
+        db.execute('PRAGMA user_version=1')
+    restarted = Journal(env.config.state)
+    assert restarted.run(ident)['kind'] == 'task'
+    assert restarted.pending()['task'] == 'tasks/9-first.md'
+    assert restarted.attempt('~'.join(folder.relative_to(env.config.state).parts))['instructions'] == 'Inspect the diff first.'
+    with restarted.connect() as db:
+        assert db.execute('PRAGMA user_version').fetchone()[0] == 2
+
+
+def test_cli_launches_instruction_work_before_task_specific_docker_setup(environment, monkeypatch, tmp_path):
+    env = environment
+    (env.config.repo / 'AGENTS.md').write_text('# Instructions\n')
+    (env.config.repo / 'tasks/queue.json').unlink()
+    monkeypatch.setattr(sys, 'argv', ['vibeeasy-run', '--repo', str(env.config.repo), '--mode', 'instruction',
+                                    '--instructions', 'Inspect and start configured Docker if needed.'])
+    monkeypatch.setattr(os, 'geteuid', lambda: 1000)
+    monkeypatch.setattr(Path, 'home', lambda: tmp_path)
+    monkeypatch.setattr(runner.shutil, 'which', lambda program: '/fixture/' + program if program in {'git', 'codex'} else None)
+    commands, launches = [], []
+    monkeypatch.setattr(runner.subprocess, 'run', lambda command, **kw: commands.append(command))
+    def launch(args, repo, state):
+        launches.append(args.mode)
+        assert args.instructions == 'Inspect and start configured Docker if needed.'
+        return 0
+    monkeypatch.setattr(runner, 'run_queue', launch)
+    assert runner.main() == 0
+    assert commands == [['codex', 'login', 'status']] and launches == ['instruction']
+
+
+def test_cleared_instruction_before_launch_stops_without_invoking_agent(environment, monkeypatch):
+    env = environment
+    response = post(env, mode='instruction', notes='Inspect the blocker')
+    ident = response.headers['location'].split('/')[-1]
+    assert post(env, f'/runs/{ident}/notes', notes='').status_code == 303
+    def unexpected(*args):
+        pytest.fail('Agent must not launch without an instruction outcome')
+    monkeypatch.setattr(runner, 'execute', unexpected)
+    with pytest.raises(ValueError, match='no instructions'):
+        runner.run_queue(SimpleNamespace(run_id=ident, task=None, instructions=None, instructions_file=None), env.config.repo, env.config.state)
+    assert env.controller.journal.run(ident)['status'] == 'failed'
+    assert not env.controller.journal.attempts()
+    env.controller.journal.import_legacy()
+    assert not env.controller.journal.attempts()
+

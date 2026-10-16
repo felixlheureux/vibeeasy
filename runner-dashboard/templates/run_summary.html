@@ -1,13 +1,14 @@
 {% from 'base.html' import icon, badge %}
 <section class="card run-summary" data-run-live="{{ 'true' if run.live else 'false' }}">
-  <h2>{{ run.task }}</h2>
+  <h2>{{ 'Instruction run' if run.kind == 'instruction' else run.task }}</h2>
+  {% if run.parent_run_id %}<p class="hint">Continued from <a href="/runs/{{ run.parent_run_id }}">run {{ run.parent_run_id[:8] }}</a>. Earlier evidence is preserved.</p>{% endif %}
   <div class="summary-top">
     <div class="inline-actions">
       {{ badge('running' if run.live and run.status not in ['complete','failed','interrupted'] else run.status) }}
       {% if run.stop_requested %}
         <span class="hint">Stopping after the current task</span>
       {% endif %}
-      <span class="hint">{{ run.completed or 0 }} / {{ run.limit }} verified tasks</span>
+      <span class="hint">{{ run.completed or 0 }} / {{ run.limit }} verified {{ 'instruction runs' if run.kind == 'instruction' else 'tasks' }}</span>
     </div>
     <div class="inline-actions">
       {% if run.live %}
@@ -52,3 +53,4 @@
     </details>
   {% endif %}
 </section>
+

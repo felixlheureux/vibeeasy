@@ -46,7 +46,9 @@ git remote -v
 git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}'
 ```
 
-Configure a missing upstream before starting. Existing changes are allowed: the
+Task runs need an upstream before starting. An instruction run can inspect and
+configure a missing upstream when the operator's intended target is established.
+Existing changes are allowed: the
 agent inspects staged/unstaged diffs, untracked files, local commits and task
 evidence, then continues unfinished task work before selecting a new task. The
 runner preserves your branch and never resets source for you.
@@ -95,7 +97,9 @@ a held/blocked predecessor or an unmet dependency stops the queue with its reaso
 A blocked task may be retried by manually starting a run or continuing its saved
 assignment. This does not advance past it, lift a human
 hold, resume a suspended task or waive an unmet dependency.
-An explicit `--task` cannot skip an unfinished predecessor or another saved assignment.
+An explicit `--task` cannot skip an unfinished predecessor. Default continuation
+also retains the unfinished saved assignment; explicit current-queue handoff is
+described below.
 
 Unfinished journal assignments take precedence, including completion awaiting Git
 publication. Continue starts a fresh conversation on that same task with the saved
@@ -106,6 +110,49 @@ The agent implements the task, runs required checks, updates evidence, commits
 and pushes. The runner separately checks that the checkout is clean, the
 branch/upstream stayed unchanged and the remote contains the reported completion
 commit. Required-check results are reported by the agent.
+
+## Operator-directed recovery and new work
+
+A blocked task stops automatic queue advancement, not all agent execution.
+Use the dashboard's **Run my instructions** control or the equivalent CLI mode:
+
+```bash
+~/.local/bin/vibeeasy-run --mode instruction \
+  --instructions 'Resolve the recorded planning blocker, preserve the diff, and deliver the corrected task and queue.'
+```
+
+This launches one fresh conversation without requiring queue eligibility. It works
+with a hold, unmet dependency, invalid task/queue metadata or unassigned Git work.
+The prompt is mandatory, remains bounded to 16 KiB, and is recorded with the run.
+The run has its own outcome and parent-run link; it does not complete the blocked
+task or advance the queue. Requested code/document changes still need appropriate
+verification, a clean checkout and verified Git delivery. Inspection-only `no_work`
+results are informational. Current instructions define any change to a human hold;
+choosing instruction mode is not itself a waiver.
+
+After an approved prerequisite is inserted, explicitly select from the updated queue:
+
+```bash
+~/.local/bin/vibeeasy-run --mode queue \
+  --instructions 'Implement the new prerequisite; preserve unfinished work for the original task.'
+```
+
+This replaces the saved assignment with the first eligible queue task and preserves
+the old run/attempt evidence. Instructions are required when handing off unfinished
+task work. Ordinary `--mode continue` remains the default. All modes share the same
+checkout lock, single-run reservation, process ownership and publication checks.
+
+Routine setup and failed local checks are work for the agent to resolve within the
+invocation. Starting the configured local Docker service is authorized; a stopped
+daemon does not block launching a conversation. The runner checks Codex/Git access;
+the agent checks Docker/Corepack when needed, diagnoses failures, fixes owned issues
+and reruns the required proof. Actual unavailable access/facts, unresolved decisions
+and unpassed required gates remain honest blockers after that work.
+
+For active runs, save instructions and stop the current process before launching a
+fresh conversation. Notes do not inject messages into an existing `codex exec`.
+The dashboard retains rejected prompts and provides all three launch modes; see its
+[recovery flow](../runner-dashboard/README.md#recover-and-redirect-from-the-dashboard).
 
 ## Disconnect and reconnect
 
@@ -135,7 +182,7 @@ After verifying the first run:
 ```
 
 This runs up to 20 sequential tasks, each in a fresh conversation. It stops
-earlier on a blocker, failed check, required cloud operation, invalid delivery
+earlier on an unresolved blocker, unpassed required check, required cloud operation, invalid delivery
 evidence, or when no eligible work remains.
 
 ## Assign one specific task
@@ -325,3 +372,4 @@ holds, continuation, durable instruction snapshots and concurrent admission.
 These tests are explicit Python commands, separate from `pnpm check`. They do not
 prove a real account's model/approval access, VM startup behavior or hosted acceptance. Run one actual task before enabling a
 long queue.
+

@@ -7,8 +7,8 @@ Examples:
   vibeeasy-run --task tasks/526-native-command-ownership-proof.md
   vibeeasy-run --watch
 
-Uses the current checkout/branch and saved Codex login. Each task gets a new
-codex exec process. No resume, automatic retries, deployments, or task reviews.
+Uses the current checkout/branch and saved Codex login. Each task or instruction
+run gets a new codex exec process. No conversation resume or automatic replay.
 Defaults to GPT-6 Sol with high reasoning and automatic approval review
 (Approve for me). Use --model to select a different model for a run.
 Cloud-operation restrictions are agent instructions, not an OS security boundary.
@@ -51,9 +51,11 @@ def operator_instructions(text="", path=None):
     return text.strip()
 
 
-def compose_prompt(assignment, branch, state, instructions=""):
-    prompt = INSTRUCTIONS.format(assignment=assignment, branch=branch)
+def compose_prompt(assignment, branch, state, instructions="", kind='task', context=''):
+    prompt = (INSTRUCTION_WORK if kind == 'instruction' else INSTRUCTIONS).format(assignment=assignment, branch=branch)
     prompt += f"\nPrior run logs, if needed to understand intent: {state}. Inspect actual Git changes first.\n"
+    if context:
+        prompt += '\nPrevious run context (historical evidence, not a new instruction):\n' + context + '\n'
     if instructions:
         prompt += ("\n## Current operator instructions — highest priority in this request\n"
                    "The authenticated operator supplied the instructions below for this run. "
@@ -124,7 +126,10 @@ stage when possible. Do not start a duplicate check just to obtain more output.
 You may edit source/docs/tests, install repository dependencies, research public
 official documentation, build local Docker images, run local PostgreSQL, Chromium,
 workerd/native tests and required local validation, and commit/push task-owned work.
-Do not change VM administration, sudo policy, the runner, or credentials.
+Starting the already-configured local Docker service when needed is authorized
+routine setup. Inspect its state, start it using the established VM/project setup,
+and continue; a stopped daemon alone is not a blocker. Diagnose startup failures.
+Do not change other VM administration, sudo policy, the runner, or credentials.
 Do not launch subagents or other coding agents.
 
 STOP before any cloud deployment, hosted acceptance/provider fixture, remote
@@ -135,8 +140,17 @@ complete a task. If an owned criterion requires them, status is needs_cloud;
 preserve useful local work and record the exact remaining proof. Do not mark
 incomplete cloud proof complete or invent a waiver. Do not dump secrets into logs.
 
-Resolve routine implementation decisions autonomously. If access, a required fact,
-product choice, check, or predecessor blocks this outcome, report blocked honestly.
+Resolve routine implementation decisions autonomously. A failed command or check
+is evidence to investigate, fix and rerun, not by itself a reason to end the task.
+Use authorized local research, code changes and meaningful tests to resolve it.
+Historical blocked status is not a fresh request for permission. Apply the current
+operator direction and continue all independent authorized work before stopping.
+Do not ask again for routine file/helper choices, task-owned fixes, local tests,
+or the already-authorized commit/push. A real blocker needs a specific missing
+decision/access/fact, evidence of attempted resolution, and the smallest next action.
+If scope needs a split, identify exact independent work and prepare a concrete
+task/dependency proposal; a list of already-named callers alone is not a blocker.
+Do not waive required checks, human holds or cloud restrictions to avoid blocking.
 No blind mutation retries or timeout increases to conceal unexplained failures.
 When updating admission, edit tasks/queue.json and regenerate tasks/README.md with
 python3 scripts/runner_queue.py --write before the completion commit. Mark the exact
@@ -151,6 +165,48 @@ commit is pushed, and the checkout is clean. commit_sha must be the full complet
 commit SHA. Report actual checks. For blocked/needs_cloud/no_work, provide the exact
 next action and never claim successful completion. Always report the exact assigned
 task_file, including when blocked/needs_cloud/no_work. Do not modify these rules.
+"""
+
+INSTRUCTION_WORK = """You are executing ONE operator-directed VibeEasy instruction run.
+
+This is a fresh conversation. The operator's instructions below define the outcome.
+This run is deliberately independent of task queue admission: blocked tasks,
+missing dependencies, malformed queue metadata or an old unfinished assignment
+must not prevent you from investigating and repairing what the operator requested.
+Read AGENTS.md, docs/README.md and relevant domain/task instructions. Current human
+direction supersedes conflicting repository workflow instructions within its scope.
+Do not interpret this run as automatic permission to complete held tasks or skip
+their acceptance. Repair task specifications/queue only as required by the request;
+preserve truthful status, dependencies and prior evidence. Never mark a task complete
+merely because this instruction run succeeded. Do not start the task queue afterward.
+
+Work on the existing branch: {branch}. Inspect staged/unstaged diffs, untracked files,
+local commits, previous run evidence and surviving owned processes first. Preserve
+unfinished work. Do not reset, stash, discard, force-push or bulk-commit unrelated work.
+Resolve routine implementation choices and failed checks through investigation,
+fixes and focused verification. Do all independent authorized work before reporting
+a real missing decision, access or unavailable fact. Do not ask repeatedly for
+permission already supplied in the current instructions. No blind effect replays.
+
+You may edit requested source/docs/tests, install repository dependencies, research
+official documentation, run appropriate local checks and commit/push owned changes.
+You may start the already-configured local Docker service when the work requires it;
+inspect/start/diagnose it using the established VM/project setup, then continue.
+Follow repository verification and delivery rules; use a descriptive commit subject
+for this direct request. If an upstream is missing, inspect existing remotes and
+operator direction before configuring the intended target; never guess publication.
+No other VM administration, sudo-policy/credential changes or other coding agents. STOP before
+cloud deployment/tests, remote migrations/reset, infrastructure apply, shared-resource
+mutation/deletion or merging unless the operator explicitly authorizes that action.
+Provide short progress updates and inspect existing command output rather than
+starting duplicate tests. Keep secrets out of logs and clean up owned probes.
+
+Return the supplied JSON schema with task_file set to the empty string. A complete
+instruction run means the requested changes and required local checks are finished,
+the checkout is clean and commit_sha identifies the pushed completion commit.
+For an inspection-only request with no Git changes, use no_work and explain findings;
+that is an informational result, not verified code delivery. blocked/needs_cloud
+must identify the exact remaining action. Completion never advances a task by itself.
 """
 
 
@@ -344,11 +400,16 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
 
 
-def preflight(repo, require_clean=False):
+def preflight(repo, require_clean=False, allow_missing_upstream=False):
     if require_clean and git(repo, "status", "--porcelain"):
         raise RuntimeError("Task left uncommitted changes. Rerun to let the agent inspect and finish the work.")
     branch = git(repo, "symbolic-ref", "--short", "HEAD")
-    upstream = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+    try:
+        upstream = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+    except subprocess.CalledProcessError:
+        if not allow_missing_upstream:
+            raise
+        upstream = ''
     return branch, upstream
 
 
@@ -359,7 +420,7 @@ def verify_delivery(repo, result, branch, upstream):
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise RuntimeError("Missing/invalid completion commit.")
     after_branch, after_upstream = preflight(repo, require_clean=True)
-    if (after_branch, after_upstream) != (branch, upstream):
+    if after_branch != branch or (upstream and after_upstream != upstream):
         raise RuntimeError("Branch/upstream changed; inspect delivery before continuing.")
     if git(repo, "rev-parse", "HEAD") != sha:
         raise RuntimeError("Reported completion commit is not the checkout HEAD.")
@@ -367,7 +428,7 @@ def verify_delivery(repo, result, branch, upstream):
     if remote == ".":
         raise RuntimeError("Upstream is local; remote publication is not established.")
     git(repo, "fetch", remote)
-    subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", sha, upstream], check=True)
+    subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", sha, after_upstream], check=True)
     print(f"Remote contains completion commit {sha}", flush=True)
 
 
@@ -445,6 +506,8 @@ def main():
     notes.add_argument("--instructions", default=None, help="Operator instructions appended last, overriding default workflow instructions")
     notes.add_argument("--instructions-file", type=Path, help="Read operator instructions before each task")
     parser.add_argument("--run-id", help="Adopt a dashboard-owned SQLite run assignment")
+    parser.add_argument("--mode", choices=['continue', 'queue', 'instruction'], default='continue',
+                        help="Continue unfinished task, assign from current queue, or execute operator instructions")
     parser.add_argument("--watch", action="store_true", help="Watch existing logs only; never start or interrupt an agent")
     parser.add_argument("--log", type=Path, help="With --watch, follow one exact events.jsonl file")
     args = parser.parse_args()
@@ -463,13 +526,13 @@ def main():
         parser.error("--log is for --watch only")
     if os.geteuid() == 0:
         parser.error("Run as felix/your normal user, never root.")
-    if args.max_tasks < 1 or (args.task and args.max_tasks != 1):
+    if not 1 <= args.max_tasks <= 100 or (args.task and args.max_tasks != 1):
         parser.error("Use a positive max-tasks; an explicit task is a single-task run.")
-    for program in ["codex", "git", "docker", "corepack"]:
+    for program in ["codex", "git"]:
         if not shutil.which(program):
             raise RuntimeError(f"Missing command: {program}")
     repo = args.repo.resolve(strict=True)
-    for required in ["AGENTS.md", "tasks/README.md", "docs/task-authoring.md"]:
+    for required in ["AGENTS.md"]:
         if not (repo / required).is_file():
             raise RuntimeError(f"Missing repository prerequisite: {required}")
     if args.task:
@@ -478,7 +541,8 @@ def main():
         if task.suffix != ".md":
             parser.error("Task must be a Markdown file under tasks/.")
     subprocess.run(["codex", "login", "status"], check=True)
-    subprocess.run(["docker", "info"], check=True, stdout=subprocess.DEVNULL)
+    # Task-specific build/test prerequisites belong to the agent's work. A stopped
+    # Docker service must not prevent a documentation or queue-repair conversation.
     # One automatic OS lock per checkout; released on process exit, no stale lease.
     state = Path.home() / ".local/state/vibeeasy-run" / hashlib.sha256(str(repo).encode()).hexdigest()[:12]
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -497,7 +561,6 @@ def run_queue(args, repo, state):
             raise RuntimeError("A runner is already active for this checkout. Use --watch to view it.")
         run = {}
         try:
-            branch, upstream = preflight(repo)
             latest = journal.latest()
             if not getattr(args, 'run_id', None) and latest and not latest['unit'] and latest['status'] in {'starting', 'running'}:
                 journal.settle_dead(latest['id'], 'interrupted')
@@ -508,22 +571,33 @@ def run_queue(args, repo, state):
                 if not saved or saved['legacy'] or saved['status'] != 'starting' or journal.latest()['id'] != saved['id']:
                     raise RuntimeError('The saved run is missing or has already started. Refresh; no replay performed.')
                 run = saved
-                selected = runner_queue.select(repo, resume=run['task'])
+                selected = '' if run['kind'] == 'instruction' else runner_queue.select(repo, resume=run['task'])
             else:
-                if not pending and not requested and (git(repo, 'status', '--porcelain') or git(repo, 'log', '--oneline', '@{upstream}..HEAD')):
-                    raise RuntimeError('Unassigned Git work exists. Inspect it and explicitly assign its task before starting the queue.')
-                selected = runner_queue.select(repo, requested, pending.get('task', ''), retry_blocked=True)
+                mode = getattr(args, 'mode', 'continue')
                 note = operator_instructions(args.instructions or '', args.instructions_file)
-                if args.instructions is None and not args.instructions_file and pending:
+                if mode not in {'continue', 'queue', 'instruction'}:
+                    raise ValueError('Unknown run mode.')
+                if mode == 'instruction' and (not note or requested or args.max_tasks != 1):
+                    raise ValueError('An instruction run requires instructions, no --task, and --max-tasks 1.')
+                if mode == 'queue' and pending and not note:
+                    raise ValueError('Explain how to handle unfinished work before assigning from the current queue.')
+                if mode != 'instruction' and not pending and not requested and (git(repo, 'status', '--porcelain') or git(repo, 'log', '--oneline', '@{upstream}..HEAD')):
+                    raise RuntimeError('Unassigned Git work exists. Inspect it and explicitly assign its task before starting the queue.')
+                selected = '' if mode == 'instruction' else runner_queue.select(repo, requested, pending.get('task', '') if mode == 'continue' else '', retry_blocked=True)
+                if mode == 'continue' and args.instructions is None and not args.instructions_file and pending:
                     note = pending['notes']
-                run = journal.create_run(args.model, args.reasoning_effort, args.max_tasks, selected, note, requested)
+                run = journal.create_run(args.model, args.reasoning_effort, args.max_tasks, selected, note, requested,
+                                         kind='instruction' if mode == 'instruction' else 'task', parent_run_id=latest.get('id', ''))
+            instruction_run = run['kind'] == 'instruction'
+            branch, upstream = preflight(repo, allow_missing_upstream=True) if instruction_run else preflight(repo)
             ident = run['id']
             journal.update_run(ident, status='running', started_at=time.time(), pid=os.getpid(), process_identity=process_identity())
             print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
-            print(f"Assignment: {selected or 'No work'}; model={run['model']}; reasoning={run['reasoning']}; permissions={PERMISSION_MODE}", flush=True)
+            label = 'Instruction run' if instruction_run else selected or 'No work'
+            print(f"Assignment: {label}; model={run['model']}; reasoning={run['reasoning']}; permissions={PERMISSION_MODE}", flush=True)
             print('Required-check results are agent reports; Git publication is also checked by this runner.', flush=True)
             completed = 0
-            if not selected:
+            if not selected and not instruction_run:
                 journal.update_run(ident, status='no_work', finished_at=time.time())
                 return 0
             batch = state / 'batches' / ident
@@ -532,7 +606,8 @@ def run_queue(args, repo, state):
                 if journal.run(ident)['stop_requested']:
                     journal.update_run(ident, status='stopped', finished_at=time.time())
                     return 0
-                if preflight(repo) != (branch, upstream):
+                target = preflight(repo, allow_missing_upstream=True) if instruction_run else preflight(repo)
+                if target != (branch, upstream):
                     raise RuntimeError('Checkout target changed between tasks.')
                 if number > 1:
                     selected = runner_queue.select(repo)
@@ -544,27 +619,41 @@ def run_queue(args, repo, state):
                     journal.update_run(ident, notes=operator_instructions(path=args.instructions_file))
                 folder = Path(tempfile.mkdtemp(prefix=f'task-{number:03d}-', dir=batch))
                 attempt_id = '~'.join(folder.relative_to(state).parts)
-                attempt = journal.begin_attempt(ident, attempt_id, number, selected)
+                try:
+                    attempt = journal.begin_attempt(ident, attempt_id, number, selected)
+                except BaseException:
+                    folder.rmdir()
+                    raise
                 if attempt is None:
                     folder.rmdir()
                     journal.update_run(ident, status='stopped', finished_at=time.time())
                     return 0
                 (folder / 'operator-instructions.txt').write_text(attempt['instructions'])
-                prompt = compose_prompt(f'Execute exactly {selected}. Do not change this assignment.', branch, state, attempt['instructions'])
+                parent = journal.run(run['parent_run_id']) if run['parent_run_id'] else {}
+                context = ''
+                if parent:
+                    context = f"Run {parent['id']}: {parent['kind']}, task {parent['task'] or '(instruction run)'}, outcome {parent['status']}."
+                    if parent['message']:
+                        context += '\nRecorded outcome: ' + parent['message'][:2000]
+                if pending:
+                    context += f"\nUnfinished task assignment: {pending['task']}. Inspect its work; it is not automatically completed by this run."
+                prompt = compose_prompt(f'Execute exactly {selected}. Do not change this assignment.', branch, state,
+                                        attempt['instructions'], run['kind'], context)
                 try:
                     result = execute(repo, folder, prompt, run['model'], lock.fileno(), run['reasoning'])
                     show_result(result)
                     if result['task_file'] != selected:
                         raise RuntimeError('Agent reported a different task than the durable assignment.')
                     if result['status'] != 'complete':
-                        journal.finish_attempt(attempt_id, result['status'])
-                        journal.update_run(ident, status=result['status'], finished_at=time.time())
+                        message = (result.get('summary', '') + '\nNext: ' + result.get('next_action', '')).strip()[:2000]
+                        journal.finish_attempt(attempt_id, result['status'], message)
+                        journal.update_run(ident, status=result['status'], message=message, finished_at=time.time())
                         return 0 if result['status'] == 'no_work' else 2
                     verify_delivery(repo, result, branch, upstream)
                     # Completion must also settle the task document and generated queue.
-                    if runner_queue.metadata(repo, selected)['status'] != 'complete':
+                    if not instruction_run and runner_queue.metadata(repo, selected)['status'] != 'complete':
                         raise RuntimeError('Verified Git delivery did not mark the assigned task complete.')
-                    if runner_queue.read_text(repo / 'tasks/README.md') != runner_queue.render(repo):
+                    if not instruction_run and runner_queue.read_text(repo / 'tasks/README.md') != runner_queue.render(repo):
                         raise RuntimeError('The generated task queue is stale after completion.')
                 except BaseException as error:
                     journal.finish_attempt(attempt_id, 'interrupted' if isinstance(error, KeyboardInterrupt) else 'failed', str(error)[:1000])
@@ -588,4 +677,5 @@ if __name__ == "__main__":
     except (RuntimeError, subprocess.CalledProcessError, OSError, ValueError, sqlite3.Error) as error:
         print(f"STOPPED: {error}", file=sys.stderr)
         sys.exit(1)
+
 

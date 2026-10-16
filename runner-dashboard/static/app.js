@@ -12,8 +12,9 @@ document.addEventListener('submit', (event) => {
 });
 function syncContinue() {
   const summary = document.querySelector('[data-run-live]');
-  const button = document.querySelector('[data-continue]');
-  if (summary && button) button.disabled = summary.dataset.runLive === 'true';
+  if (summary) document.querySelectorAll('[data-continue]').forEach(button => {
+    button.disabled = summary.dataset.runLive === 'true';
+  });
 }
 document.addEventListener('htmx:afterSwap', syncContinue);
 document.addEventListener('DOMContentLoaded', () => {
@@ -34,3 +35,4 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pagehide', () => source.close());
 });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
+

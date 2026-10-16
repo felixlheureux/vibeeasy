@@ -41,6 +41,8 @@ At execution start inspect branch, remote/upstream target, base revision, pre-ex
 
 Resolve routine questions through current code, applicable instructions, pinned dependencies, focused official research and tests. Record material answers and evidence. Do not substitute "probably", an unverified correctness assumption, a TODO or an unnamed later task for an answer.
 
+A failing command/check is normally implementation work: diagnose, fix the owned cause and rerun the meaningful proof before reporting a blocker. Already-authorized setup, local verification, task-owned fixes and commit/push do not need renewed permission. A prior blocked record is historical evidence; apply current human direction that resolves it and continue. A caller inventory containing domains already named in the task does not alone establish scope expansion. If a split is necessary, prepare the smallest concrete task/dependency proposal and explain the independent boundary instead of asking the owner to design it.
+
 If evidence is unavailable or new human product/authorization direction is needed, preserve safe work and mark blocked. State the exact question, findings, recommended resolution, decision owner and next action. Do independent authorized work first. Never guess permission, discard data, weaken security/tests or expand the task merely to eliminate a question.
 
 A required external check that cannot run remains awaiting_acceptance; its uncertainty is a known blocker, not a pass. A user-directed waiver retains its scope/authority and is recorded as waived, never passed. An agent cannot grant its own waiver.
@@ -153,4 +155,5 @@ Reviewed 2026-10-15 UTC (2026-10-14 America/Toronto):
 - [OpenAI prompting guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra): contextual instructions, reduced duplication and explicit completion.
 
 These inform practice, not a guarantee of compliance. Repository-specific requirements and objective proof remain authoritative.
+
 

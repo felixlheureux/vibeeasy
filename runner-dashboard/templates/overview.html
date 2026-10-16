@@ -14,7 +14,7 @@
     <h3>CLI runner is active</h3>
     <p>It owns this checkout. Follow its latest attempt below; start controls will wait until it stops.</p>
   {% elif current.live %}
-    <h3>{{ current.task }}</h3>
+    <h3>{{ 'Instruction run' if current.kind == 'instruction' else current.task }}</h3>
     <div class="live-line">
       <span class="connection-dot"></span> Agent loop is running
     </div>
@@ -56,3 +56,4 @@
   {% endif %}
 </section>
 <div class="small-note">{{ icon("git-branch") }} Interrupted work stays in Git. Continue starts by inspecting the actual diff.</div>
+

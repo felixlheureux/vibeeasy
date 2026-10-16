@@ -24,7 +24,8 @@
     <aside>
       <section class="card" id="operator-note">
         <h2>{{ icon("message-square-plus") }} Operator instructions</h2>
-        <p class="hint">Add direction here, then continue the stopped task in a fresh conversation. While running, you can save instructions for the next task.</p>
+        <p class="hint">Give the next conversation direction. Existing work and run history stay intact.</p>
+        {% if error %}<p class="error-note" role="alert">{{ error }}</p>{% endif %}
         {% if request.query_params.get("saved") %}
           <p class="success-note"
              role="status">Instructions saved. Each task keeps the instructions it started with.</p>
@@ -35,11 +36,17 @@
             <span class="sr-only">Instructions for the next task</span>
             <textarea name="notes" rows="8" placeholder="Give the next task direction…">{{ notes }}</textarea>
           </label>
-          <p class="hint">Overrides default prompt and repository instructions within Codex’s configured permissions. To redirect an active task, stop it first.</p>
+          <p class="hint">Your direction overrides default workflow instructions. If a run is active, save this note and use Stop now before restarting.</p>
           <button class="button secondary full" type="submit">Save instructions</button>
           <button class="button primary full" type="submit" formaction="/runs/{{ ident }}/resume"
                   data-continue {{ 'disabled' if run.live }}>{{ icon("play") }} Continue with these instructions</button>
-          <a class="text-link" href="/?resume={{ ident }}">Change run settings {{ icon("arrow-right") }}</a>
+          <button class="button secondary full" type="submit" formaction="/runs/{{ ident }}/instruction"
+                  data-continue {{ 'disabled' if run.live }}>{{ icon("message-square-plus") }} Run my instructions</button>
+          <p class="hint">Investigate or fix a blocker, or do other directed work. Works independently of task eligibility. Requires instructions.</p>
+          <button class="button secondary full" type="submit" formaction="/runs/{{ ident }}/queue"
+                  data-continue {{ 'disabled' if run.live }}>Start from current queue</button>
+          <p class="hint">Use the updated task order. Explain how to handle unfinished work above.</p>
+          <a class="text-link" href="/?resume={{ ident }}">Configure a new run {{ icon("arrow-right") }}</a>
         </form>
       </section>
       <section class="card subtle">
@@ -51,3 +58,4 @@
     </aside>
   </div>
 {% endblock %}
+
