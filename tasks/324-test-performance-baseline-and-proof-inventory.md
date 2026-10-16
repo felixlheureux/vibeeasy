@@ -4,7 +4,7 @@
 **Kind:** investigation
 **Status:** planned
 **Priority:** P0
-**Depends on:** [525](525-backend-simplification-acceptance.md)
+**Depends on:** [498](498-independent-workspace-observations.md)
 **Open questions:** none
 
 ## Goal
@@ -13,7 +13,7 @@ The audit identifies redundant execution but contains no measured runtimes. Esta
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Scope
 
@@ -29,12 +29,12 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 
 ### Admission and predecessor evidence
 
-**Post-redesign baseline:** Use accepted 525, 512's preview assertion map, 515/516's archival removal and 491's snapshot removal. Map every old proof to a current owner or an explicitly removed feature before evaluating 325–336. In particular, reconcile 330's old archive cases and 334's old export/import fixture. Never restore deleted helpers/tests to preserve historical counts; unrelated meaningful proofs and repetitions remain required.
+**Current local baseline:** Read completed 498 and 512/515/516 evidence, plus 496/497/530 runtime changes. Preserve tests for still-present source/DB snapshot behavior until its owning removal task lands. Future 490/504/525 acceptance and 491 removal are not prerequisites or completed facts.
 **Type:** Bounded measurement/audit task; no optimization implementation.
-**Recorded admission:** First executable after [525](525-backend-simplification-acceptance.md); parent 323 owns ordered 324–337.
+**Recorded admission:** The manifest schedules this baseline after the already-admitted 498; do not interrupt that work or benchmark a moving implementation.
 **Priority context:** P0
-**Dependency context:** completed backend acceptance 525, preserving source acceptance 490 and runtime acceptance 504. Baseline the actual post 525 checkout, including shared diagnostics/streams, database scopes, archival absence, native execution/recovery and autosave proof owners; preserve earlier completed evidence and all still-applicable assertions.
-**Successor:** [325](325-reuse-immutable-workflow-test-bundles.md); this evidence also gates all later children.
+**Dependency context:** Completed 498 provides a stable local candidate. Record current source/diagnostic/SQL/runtime proof owners and the actual completed removal map; preserve previous evidence without claiming hosted acceptance.
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ### Required context and starting map
 
@@ -103,14 +103,14 @@ Map each AC to the required scenario/ledger and exact test or observation below.
 1. Record `git status --short`, exact `git rev-parse HEAD`, machine CPU/RAM/architecture/OS, power/load conditions, Node/Corepack/pnpm and installed Turbo/Vitest versions, Docker runtime/allocation and image presence. Do not stop unrelated user processes to create a benchmark.
 2. Record `corepack pnpm check --dry=json` and dry runs for the package/worker/native lane commands. Inspect the shell commands too: an inner `pnpm` invocation is not visible merely because the outer graph has one node.
 3. Discover each test owner from actual includes/excludes/projects. Preserve ordinary TS and TSX tests, App client+worker projects, Basic/Website/Game, direct Worker, CLI runtime, native foundation/DB/build/migration/egress and explicit provider/cloud/OAuth/LLM selections. Capture parameterized case names with the installed reporter/list capability where supported. No inferred total from grep is an exact runtime case count.
-4. Capture the audit F01–F13 candidate map and old assertions/path distinctions for each changed file. Reconcile [323's current-source review](323-test-performance-without-coverage-loss-plan.md#current-source-review--2026-10-13): native exec/image replaces retired browser tools; App-owned signup replaces bootstrap; App/Basic/Website/Game replace Starter. Include every positive diagnostic-retention, redaction, same-type/aggregate cause, sink-isolation, RPC, protocol and background-failure proof added by 442–448. Feature retirement is not permission to remove supported replacement or absence tests. Start with the exact titles in subsequent tasks; do not classify unread tests as redundant.
+4. Capture the audit F01–F13 candidate map and old assertions/path distinctions for each changed file. Reconcile [323's current-source review](323-test-performance-without-coverage-loss-plan.md#current-source-review--2026-10-16): native exec/image replaces retired browser tools; App-owned signup replaces bootstrap; App/Basic/Website/Game replace Starter. Include every positive diagnostic-retention, redaction, same-type/aggregate cause, sink-isolation, RPC, protocol and background-failure proof added by 442–448. Feature retirement is not permission to remove supported replacement or absence tests. Start with the exact titles in subsequent tasks; do not classify unread tests as redundant.
 5. Inspect existing coverage scripts/providers/configuration. Record any installed compatible coverage instrumentation, thresholds and denominators. Where available, get a baseline report without changing exclusions. Where unsupported, explicitly record that limitation and the behavioral preservation/fault-probe alternative. Do not add a coverage dependency solely to satisfy this audit.
 
 **Validate before continuing:** no unresolved port collision or owned cleanup; expanded graph and file inventory recorded; every proposed consolidation has an old-case inventory. A pre-existing test failure is retained, not silently filtered out.
 
 ### Milestone 2 — Comparable measurements
 
-Start with one unmodified full baseline, then targeted repeated measurements of the candidate suites. Use at least three comparable successful samples for each command used to claim a performance result; retain failures and report first-run separately from warm-dependency samples. Do not rerun the whole expensive suite three times for each child: establish the parent baseline once, then measure only changed owners and do final paired full runs in Task 337. If three full baseline samples are feasible, record them; otherwise label the full baseline sample count accurately and do not infer variance.
+Start with one unmodified full baseline, then targeted repeated measurements of the candidate suites. Use at least three comparable successful samples for each command used to claim a performance result; retain failures and report first-run separately from warm-dependency samples. Do not rerun the whole expensive suite three times for each child: establish the parent baseline once, then measure only changed owners and do final paired full runs in Task 337. One successful full baseline is sufficient here; label the sample count and do not infer full-gate variance. Take an initial targeted cost sample per applicable candidate, and let its implementation child collect the comparable repetitions needed for a measured claim. Do not front-load a broad benchmark matrix.
 
 Existing commands from the repository root:
 
@@ -118,12 +118,11 @@ Existing commands from the repository root:
 corepack pnpm check --summarize
 corepack pnpm exec vitest run --config vitest.root.config.ts tests/ax.test.ts
 corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.integration.config.ts tests/integration/deployment-workflow.integration.test.ts tests/integration/production-workflow.integration.test.ts
-corepack pnpm --filter @vibeeasy/platform exec vitest run --config vitest.worker-cli.config.ts tests/runtime-node/local-d1-export.runtime.test.ts
 corepack pnpm --filter vibeeasy-app exec vitest run --project worker tests/worker/notes.runtime.test.ts
 corepack pnpm test:starter:live-d1
 ```
 
-Run these sequentially where resources overlap. Use OS-supported elapsed/resource measurement and installed Vitest phase timing; distinguish transform/import, environment, setup, test and teardown. Record actual esbuild invocations, Wrangler spawns, AX scenario executions and checker scans through temporary bounded instrumentation when necessary; remove diagnostic instrumentation before committing. A count inferred from source must remain labelled as such.
+These are owner selectors, not repeated broad gates. The fresh full baseline already executes the current CLI and Vite/D1 owners; run them separately only to answer a specific cost question. Do not benchmark the soon-retired export fixture solely for 334. Run these sequentially where resources overlap. Use OS-supported elapsed/resource measurement and installed Vitest phase timing; distinguish transform/import, environment, setup, test and teardown. Record actual esbuild invocations, Wrangler spawns, AX scenario executions and checker scans through temporary bounded instrumentation when necessary; remove diagnostic instrumentation before committing. A count inferred from source must remain labelled as such.
 
 For each sample record command, commit, selected cases, result, elapsed time, setup/test/teardown timings when exposed, cache status, peak resource measure when available and cleanup. Keep raw samples, median and range; do not claim percentiles from three samples. Installation/image download time is a separate prerequisite, not test execution.
 

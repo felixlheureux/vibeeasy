@@ -13,7 +13,7 @@ At `e636888`, `projects.integration.test.ts` creates its shared user/workspace/m
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Scope and implementation choices
 
@@ -35,7 +35,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 **Priority context:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md)
-**Successor:** [331](331-focused-test-graph-and-complete-gate.md)
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ### Required context and starting map
 
@@ -86,7 +86,7 @@ One outcome: every test in the two identified Project suites obtains its own req
 
 ### Exact cases and assertions to preserve
 
-Use 324's post-525 inventory and 515/516's removal ledger. Archive/reopen and archived-filter cases are retired product behavior, not preservation requirements. Keep ordinary Project name uniqueness, discoverability, quotas, authorization and isolation in their current owners; never reintroduce an archived fixture or field.
+Use 324's current local inventory and 515/516's removal ledger. Archive/reopen and archived-filter cases are retired product behavior, not preservation requirements. Keep ordinary Project name uniqueness, discoverability, quotas, authorization and isolation in their current owners; never reintroduce an archived fixture or field.
 
 In `projects.integration.test.ts`, preserve the first journey's service create/get/list and idempotency conflict/membership checks, plus its IDE composition proof: selected immutable App descriptor, database/Accounts capability, authorization before Sandbox contact and no extra Sandbox call for foreign access. Moving identity setup does not authorize dropping those first-test assertions.
 

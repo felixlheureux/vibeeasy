@@ -15,7 +15,7 @@ This task deliberately supersedes only the blanket all-tasks-uncached policy for
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Stop condition / non-goals
 
@@ -31,7 +31,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 **Priority context:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md), [331](331-focused-test-graph-and-complete-gate.md)
-**Successor:** [333](333-notes-authenticated-fixture-cost-reduction.md); Task 336 measures concurrency independently of cache gains.
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ### Required context and starting map
 

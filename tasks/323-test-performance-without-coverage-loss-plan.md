@@ -3,17 +3,17 @@
 **Post-removal baseline:** [505](505-hosted-preview-removal-plan.md) retires hosted preview before this task. Use 512's explicit assertion mapping and the current retained native/Live/source model. Do not restore deleted helpers/tests to preserve historical counts; all unrelated meaningful proofs and repetitions remain required.
 
 **Type:** Parent Plan / Engineering Productivity + Acceptance — execute children, not this file.
-**Status:** Queued immediately after [525](525-backend-simplification-acceptance.md), following the combined 514/493/471 redesign. Execute 324–337 before resuming 434, then 339–345; preserve already-admitted work and cleanup.
-**Priority:** P0 local/deterministic performance; after backend acceptance 525, retaining source/runtime acceptances 490/504.
-**Queue prerequisite:** [525](525-backend-simplification-acceptance.md) completed after 490/504 and the shared backend changes under their actual acceptance contracts. Earlier Sentry 111–113 and guidance 399 prerequisites are already closed. This queue placement applies to every child; technical dependencies below remain unchanged. [tasks/README.md](README.md) is the authoritative execution index.
-**Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. Task 324 must measure the actual post 525 candidate; this review did not run benchmarks or certify test redundancy.
+**Status:** Planned local performance children; execution order is owned only by [queue.json](queue.json). Preserve already-admitted work.
+**Priority:** P0 local/deterministic performance so subsequent implementation benefits from a faster reliable loop.
+**Baseline prerequisite:** [498](498-independent-workspace-observations.md) completed. Tasks 490/504/525 and cloud performance 339–345 are not prerequisites for this local work. Their existing acceptance scope, holds and relative queue order remain unchanged. [queue.json](queue.json) is authoritative; [README.md](README.md) is generated.
+**Original audit baseline:** `e636888079a775d8f020659ca69d287fc3329ef3` (historical). **Source review:** main `d0cdfa64dc6eee1ed99244741c706123687dddea`, 2026-10-13. The latest source review below supersedes the old placement and applicability assumptions. Task 324 measures the actual completed-498 candidate; this planning review ran no benchmarks and certifies no test as redundant.
 
 
 ## Assignment and completion contract
 
 Parent plan / audit index; not an executable implementation task.
 
-Preserve the existing queue/child dependencies and evidence. This format update does not admit any new operation.
+Preserve child technical dependencies and completed evidence. Human direction on 2026-10-16 moves only local test performance ahead of remaining backend implementation; it does not admit cloud acceptance, deployment or changes to in-flight 498.
 
 Executable children use [TEMPLATE.md](TEMPLATE.md) and [task-authoring.md](../docs/task-authoring.md): stable ACs, explicit scope/owners/failure proof, required gates, and the exact task-filename commit subject followed by push and remote verification. This index does not create a second implementation or acceptance authority.
 
@@ -31,11 +31,11 @@ Read `AGENTS.md`, `docs/task-authoring.md`, `tasks/TEMPLATE.md`, and relevant cu
 
 ## Queue and children
 
-Take one child at a time. The numbered order is the default review sequence; dependencies below identify the actual technical prerequisites. Do not start another agent on the same test or `turbo.json` concurrently.
+Take one child at a time in the manifest order; dependencies below identify technical prerequisites. Do not start another agent on the same test or `turbo.json` concurrently.
 
 | Task | One outcome | Audit finding | Technical prerequisite |
 | --- | --- | --- | --- |
-| [324](324-test-performance-baseline-and-proof-inventory.md) | Baseline timings, discovered test inventory and preservation ledger | All; measurement gap | None; next executable |
+| [324](324-test-performance-baseline-and-proof-inventory.md) | Baseline timings, discovered test inventory and preservation ledger | All; measurement gap | Completed 498; local baseline |
 | [325](325-reuse-immutable-workflow-test-bundles.md) | Compile unchanged Workflow fixture source once per file run | F02 | 324 |
 | [326](326-single-execution-ax-baseline-results.md) | Execute AX baseline once while retaining every detailed assertion | F01 | 324 |
 | [327](327-static-checker-positive-fixture-isolation.md) | One real repository scan per checker/full gate, with controlled positive tests | F04 | 324 |
@@ -52,26 +52,26 @@ Take one child at a time. The numbered order is the default review sequence; dep
 
 A task may close with a documented decision to preserve a candidate unchanged when equivalence/performance cannot be proved; that is not a fabricated optimization. An implementation blocked by missing required evidence remains blocked. Do not hold all low-risk fixture improvements hostage to an unresolved cache or concurrency experiment.
 
-## Current-source review — 2026-10-13
+## Current-source review — 2026-10-16
 
-All fourteen children remain scoped to valid local/deterministic outcomes. Keep their order and conditional decisions; do not combine them into one large refactor. Current source confirms the major candidates still exist. The table is a source review, not measured savings or permission to delete a test.
+Reviewed main `671ef8753ec44508a343570eb87e009dd7712330`, with 497 complete and 498 in flight. This is source evidence, not measured duration or a redundancy verdict. Reconcile 498's completed diff before collecting 324's baseline. Do not combine the children into a large rewrite.
 
 | Children / finding | Current evidence and execution consequence |
 | --- | --- |
-| 324 — baseline | Rebaseline after 525. Include the newer diagnostic, source-continuity, completed preview retirement and native verification proof owners; old audit totals are not the new inventory. |
-| 325 / 329 — F02/F03 | Both Workflow fixtures still bundle inside setup; the deployment file still has nine scenario setup calls and the safe/unknown direct/public pairs. Compilation reuse is valid scope; recovery-path equivalence still requires proof. Preserve 447's later failure/cleanup assertions. |
-| 326 — F01 | Current baseline contains 19 scenarios. Seven original detailed metric consumers remain candidates; two newer normal scenario reruns additionally inspect live harness state. Do not replace their state assertions with the final state after the whole corpus. Native exec/image verification replaces retired browser tools. |
-| 327 — F04 | All three positive checker tests still scan the actual checkout. Keep new image/tooling and architecture negative cases while isolating the positive fixtures. |
-| 328 — F05 | Two modern clients and a separate legacy journey remain; the AX instruction test now also protects the first 512 characters and nontechnical/recovery guidance. Preserve the full current union, not just the original term list. |
-| 330 — F08 | Project membership still originates in the first test, and the discovery summary still relies on earlier rows. Preserve current App/Basic/Website/Game selectors, not retired Starter behavior. |
-| 331 / 332 — F09/F10/F12 | Leaf lanes still depend on dependency test aggregates; every Turbo task remains uncached. Existing narrow graph/cache scope is relevant. Full check still owns starter builds, Worker/CLI and Vite/D1 persistence; no blanket cache enablement. |
-| 333 — F06 | Notes has four cases, five cleanup statements and ordinary HTTP signup in beforeEach; it no longer creates credentials through the retired bootstrap path. The old auth-signup-closed fixture is absent. Preserve current auth.runtime.test.ts signup/login/ownership and retired-route rejection. |
-| 334 — F07 | The historical export/import fixture is in 491's removal inventory. Reconcile 324's actual retained local D1 owners first; batch only an independently needed surviving CLI fixture with full result validation, or document no applicable improvement. |
-| 335 — F13 | Migration test now hardcodes 30 and checks App/Basic/Website/Game plus absence of Starter rows. Derive expectations from committed history; never restore retired catalog entries to satisfy the old ledger. |
-| 336 — F11 | Outer Turbo cap 1, ordinary Vitest workers 2 and manual CI overrides 2 remain. Measure only the bounded candidate; retaining current policy is a valid result. |
-| 337 — acceptance | Reconcile the actual post 525 baseline and final source. Preserve newly added diagnostics and native verification evidence; retired feature proofs map to supported replacements/absence. Then resume 434. |
+| 324 — baseline | Inventory the actual local checkout, including completed 496/497/530 and subsequently completed 498. Do not wait for 490/504/525, or claim future autosave/snapshot-removal behavior is already present. |
+| 325 / 329 — F02/F03 | Both Workflow fixtures still call esbuild inside setup. Deployment now has thirteen source-visible setup call sites, including newer failure/cleanup/inspection cases; call sites are not runtime invocation counts. Reuse only immutable bundle bytes. Keep separate direct/public recovery branches unless equivalence is demonstrated. |
+| 326 — F01 | AX still runs the corpus and repeats detailed scenarios. Preserve independent fault variants and live-state assertions; final corpus state is not per-scenario evidence. |
+| 327 — F04 | Architecture, convention and shim positive tests still read the actual checkout before static CLI checks run again. Preserve all synthetic negatives and newer bootstrap/image assertions. |
+| 328 — F05 | Instruction and discovery coverage remains spread across AX and the real MCP integration owner. Consolidate only the current assertion union; retain modern and legacy wire boundaries. |
+| 330 — F08 | Project membership is still seeded in the first Project test; discovery's summary still consumes Projects created by earlier tests. Keep current App/Basic/Website/Game and isolation assertions. |
+| 331 / 332 — F09/F10/F12 | Leaf lanes still depend on `^test:lanes`; every Turbo node is uncached. The complete root gate also owns Vite/D1 restart proof through a nested shell command. Fix selection first; cache only a small audited pure allowlist. A cache hit cannot replace required fresh final acceptance. |
+| 333 — F06 | Notes still signs up through the real HTTP endpoint in beforeEach. Reduce setup only if legitimate authentication, cookie/session and ownership proof remain intact. |
+| 334 — F07 | Local D1 export/import tests still exist; 491 has not removed them. Preserve their current full-gate coverage, but avoid optimizing a snapshot-only fixture scheduled for deletion. Inspect independently retained D1/migration callers or close unchanged with evidence. |
+| 335 — F13 | Migration proof currently hardcodes 32 and reads overlapping catalog projections. Derive expectations from committed history; retain explicit constraints, current templates and retired-feature absence. |
+| 336 — F11 | Actual outer cap is 1 and ordinary Vitest workers are 2; the shared comment still says two outer tasks. The constrained development host is the target. No default increase without resource evidence; retaining 1 is valid. |
+| 337 — acceptance | Compare with 324's actual local baseline. Preserve diagnostics and native owner discovery; return to the manifest's next workspace task. Hosted acceptance stays with its existing owners. |
 
-Before editing any test, re-read its current assertions and amend the child preservation ledger for changes since this review. No task is completed by this review. Existing cache, equivalence and concurrency decision gates remain: reject an unsafe candidate or keep it unchanged with evidence; do not perform open-ended experiments or weaken correctness to force a speedup.
+Before changing a test, re-read its current assertions and amend the preservation ledger for newer changes. No task is completed by this review. Reject unsafe or unhelpful candidates with evidence; do not add retries, relax isolation or weaken correctness to manufacture a speedup.
 
 ## Original audit observations and exact owners
 
@@ -90,11 +90,19 @@ Before editing any test, re-read its current assertions and amend the child pres
 
 The F01–F13 descriptions above are historical observations at the original audit SHA; the current-source review supersedes their obsolete counts/feature assumptions. Re-read actual source before implementation. Preserve newer correct work rather than restoring the old shape.
 
-## Post-redesign applicability — mandatory for every child
+## Current-baseline applicability — mandatory for every child
 
-324 inventories the accepted post-525 implementation and the 515/516/491 removal ledgers before any optimization. Historical filenames, case titles and counts below are starting evidence, not instructions to restore archival, development DB snapshots, old coordination or preview. Preserve every meaningful current assertion and map authorized removals separately; product removal is not a performance improvement.
+324 inventories the actual completed-498 checkout before optimization. Completed 512/515/516 removals and their retained absence proofs apply. Future 471/491/517/518/523 behavior does not: existing development DB snapshot, source/recovery and diagnostic tests remain required until their feature-owning task changes them. A planned removal is not permission for a performance task to delete proof.
 
-330 keeps Project creation/name uniqueness, discovery and isolation proof without archived-state filters. 334 only batches a real retained local D1 fixture identified by 324; if snapshot removal leaves no applicable exporter or useful batching candidate, record that evidence and leave current code unchanged. 337 accepts the same current scope and explicit removal map.
+330 keeps Project creation/name uniqueness, discovery and isolation without reintroducing removed archival fields. 334 selects at most one useful retained local D1 fixture, preferring an owner outside 491's scheduled snapshot-only removal. If no useful candidate remains, record the source evidence and leave current code and tests unchanged; do not wait for 491. 337 accepts this same baseline and actual completed-removal map.
+
+## Local execution cadence — mandatory for every child
+
+324 records one fresh complete baseline and a bounded cost inventory. Use direct nonempty selected-file/case commands during implementation, avoiding broad aggregates as inner-loop commands. Collect repeated targeted samples only for the specific performance comparison being claimed. Do not benchmark every explicit native lane or start hosted/provider/OAuth/LLM suites for this track; unchanged external owners are inventoried from their configuration and existing evidence.
+
+Each executable child keeps one successful fresh root completion gate on its final candidate, plus proof outside that gate only where its changed local boundary requires it. A successful invocation can supply both its required gate and a timing sample; do not run an identical gate again solely for another checklist or report. After a broad failure, diagnose with the smallest relevant proof before rerunning the required final gate. Documentation-only changes after a successful code gate require their own checks, not another identical runtime run. Changed executable inputs invalidate affected evidence. Task 337 uses its final required fresh gate as the integrated timing run; extra full runs need a concrete measurement question.
+
+Command lists below identify proof owners, not an instruction to run every aggregate after each edit. Preserve scenario variants, failure detection and final acceptance. This cadence grants no waiver for missing/failed required proof and no new global focused-only completion policy.
 
 ## Coverage-preservation contract — mandatory for every child
 

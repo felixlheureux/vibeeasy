@@ -9,11 +9,11 @@
 
 ## Goal
 
-At the original `e636888` audit, the corpus had 16 scenarios and seven repeated detailed metric runs. The 2026-10-13 review at `d0cdfa6` finds 19 baseline scenarios, those seven metric consumers and two newer normal reruns with additional live-state assertions. Reuse only real immutable results that prove the same assertions; keep distinct state/fault evidence. Task 324 refreshes these historical observations against the accepted post-525 candidate.
+At the original `e636888` audit, the corpus had 16 scenarios and seven repeated detailed metric runs. The 2026-10-13 review at `d0cdfa6` finds 19 baseline scenarios, those seven metric consumers and two newer normal reruns with additional live-state assertions. Reuse only real immutable results that prove the same assertions; keep distinct state/fault evidence. Task 324 refreshes these historical observations against the actual completed-498 local candidate.
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Scope / delegated implementation choices
 
@@ -33,7 +33,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 **Priority context:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md)
-**Successor:** [327](327-static-checker-positive-fixture-isolation.md); Task 328 edits the instruction portion only after this change.
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ### Required context / authoritative map
 

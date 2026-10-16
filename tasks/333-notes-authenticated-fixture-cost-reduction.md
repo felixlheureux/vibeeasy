@@ -13,7 +13,7 @@ The original `e636888` audit predates App-owned authentication. At the 2026-10-1
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Scope and allowed mechanism choices
 
@@ -41,7 +41,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 **Priority context:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md)
-**Successor:** [334](334-bounded-wrangler-d1-fixture-invocations.md)
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ### Required context / exact owners
 

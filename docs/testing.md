@@ -2,7 +2,7 @@ Dashboard exception regressions use the actual isolated BrowserClient 11.6.0 and
 
 ## Planned backend simplification
 
-526 proves native ownership before implementation; 490 accepts source durability/exact releases, 504 continued development through failures, and 525 the final shared-backend changes. Include formerly archived row preservation, scoped SQL lifetimes, real descendant/pressure/recovery journeys and retained diagnostic/stream trust boundaries. Task 324 measures the accepted post-525 candidate. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
+526 proves native ownership before implementation; 490 accepts source durability/exact releases, 504 continued development through failures, and 525 the final shared-backend changes. Include formerly archived row preservation, scoped SQL lifetimes, real descendant/pressure/recovery journeys and retained diagnostic/stream trust boundaries. Local performance uses Task 324's actual completed-498 baseline independently of these later hosted acceptances; queue order is owned by the manifest. Existing local proof remains required until its owning implementation/removal task changes it. See [514](../tasks/514-backend-simplification-plan.md) and [the queue](../tasks/README.md). These are planned supersessions: each owning task updates code and the current descriptions below together; existing human holds remain in force.
 
 SDK transport envelopes: distinguishable messages/types, repeated-type causes,
 aggregate edges, credential/URL redaction, descriptor/cycle/depth/size bounds,

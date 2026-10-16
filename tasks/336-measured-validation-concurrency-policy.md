@@ -15,7 +15,7 @@ Measure after repeated fixture work has been reduced and the graph made explicit
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Stop condition / non-goals
 
@@ -32,7 +32,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 **Priority context:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Dependency context:** Tasks 325–335 resolved with their evidence; reuse [324](324-test-performance-baseline-and-proof-inventory.md).
-**Successor:** [337 — Final acceptance](337-test-performance-and-coverage-preservation-acceptance.md)
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ### Required context / exact owners
 
@@ -99,7 +99,7 @@ B: outer 2 for a demonstrably safe pure Node/TypeScript selection,
    same inner count and same selected proof inventory
 ```
 
-This is a test candidate, not a locked new default. Do not jump to host CPU count, change Node pool type/isolation, or increase both outer and inner limits. If changing the global cap would overlap heavyweight jobs unsafely, retain the global cap and document a safe explicit pure-task command instead of introducing a scheduler. A new broad graph policy requires a separate task.
+The constrained Codex development VM is the relevant resource budget; record its available CPU/RAM/Docker limits, not a larger workstation as a substitute. Current outer 1 remains the default. This is a test candidate, not a locked new default. Do not jump to host CPU count, change Node pool type/isolation, or increase both outer and inner limits. If changing the global cap would overlap heavyweight jobs unsafely, retain the global cap and document a safe explicit pure-task command instead of introducing a scheduler. A new broad graph policy requires a separate task.
 
 Record elapsed time, CPU/load, peak RSS or available memory pressure signal, Docker CPU/RAM when relevant, concurrent process/container count, SQL connection pressure, failures/timeouts, task start order and cleanup. Do not claim exact peak memory when the chosen tool only samples periodically; label the measurement method.
 

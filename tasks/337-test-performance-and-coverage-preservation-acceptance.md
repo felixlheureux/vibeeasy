@@ -13,7 +13,7 @@ Prove that the approved performance changes preserve all meaningful original beh
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Stop condition / non-goals
 
@@ -31,7 +31,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 **Priority context:** P0
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Dependency context:** Tasks 324–336 resolved, with explicit evidence for any candidate deliberately retained unchanged.
-**Successor:** Resume [434](434-container-browser-hosted-acceptance.md), then cloud performance 339–345 and agent guidance 418–421. This acceptance does not deploy product changes or satisfy 434/448 hosted criteria.
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ### Required context and evidence inputs
 
@@ -53,7 +53,7 @@ Read parent 323 and every child completion record, especially:
 336 comparable fresh concurrency evidence and final policy
 ```
 
-Inspect actual final files/configs, not only completion prose. The definitive source/test inventory is the actual post 448 Task 324 baseline, final Git tree and installed runner discovery; the original October 8 counts/retired features are not requirements to restore. Commands reported in older tasks may need current names, but missing owners cannot be dismissed as renamed without mapping them.
+Inspect actual final files/configs, not only completion prose. The definitive source/test inventory is the actual completed-498 Task 324 local baseline, final Git tree and installed runner discovery; the original October 8 counts/retired features are not requirements to restore. Commands reported in older tasks may need current names, but missing owners cannot be dismissed as renamed without mapping them.
 
 ## Decisions and invariants
 
@@ -97,13 +97,13 @@ real PostgreSQL constraints, template selection, ownership and migration rules
 real App password/login/cookie/logout/rate-limit/ownership behavior
 ordinary signup/input validation/same-email uniqueness, session expiry and cookie/CSRF behavior
 retired dashboard/BFF/Platform/internal account route absence (Tasks 347–350)
-real retained Wrangler persistence/migration/schema/value proof from 324/334, with 491 removals mapped
+real retained Wrangler persistence/migration/schema/value proof from 324/334, with actual completed removals mapped and future 491 removal kept separate
 real Vite/D1 process-restart persistence
 current App/Basic/Website/Game compatibility and retired Starter absence
 all independently reachable form/BFF/Platform/generated-App trust boundaries
 native exec/Playwright/read_image verification and failed/missing-image reporting
 source-continuity, completed hosted-preview retirement and non-waking status guarantees
-accepted post-525 cause/aggregate retention, including 527/528, targeted redaction, independent sinks and transport/background proofs
+current local cause/aggregate retention, including 527/528, targeted redaction, independent sinks and transport/background proofs
 ```
 
 Compare numerical statement/branch/function/line coverage only where Task 324 established support. Keep the same included product files, thresholds and exclusions; explain changes caused by legitimate source line movement using covered-branch/function mapping rather than averaging away a lost branch. No unsupported Workerd/native coverage claim. If numerical evidence is unavailable, state it and supply the explicit behavior/path ledger and bounded failure probes; do not call an absent report 100% preservation.
@@ -173,7 +173,7 @@ Run changed suites individually, the applicable package/runtime owners and one c
 
 ### Milestone 3 — Compare performance and close the workstream
 
-Collect comparable final samples; reconcile structural count reductions with actual timings. Distinguish cache, scheduling and fixture effects. Publish a redacted result table and remaining safe limitations. Close only when every coverage obligation is preserved and the final complete gate is fresh/green. Then resume 434; local optimization acceptance does not certify its hosted product behavior. A candidate retained unchanged is reported as such, not claimed as a speed gain.
+Collect comparable final samples; reconcile structural count reductions with actual timings. Distinguish cache, scheduling and fixture effects. Publish a redacted result table and remaining safe limitations. Close only when every coverage obligation is preserved and the final complete gate is fresh/green. Then return to the manifest (the remaining workspace implementation resumes before the unchanged hosted acceptance sequence); local optimization acceptance does not certify hosted product behavior. A candidate retained unchanged is reported as such, not claimed as a speed gain.
 
 ## Removal and documentation
 

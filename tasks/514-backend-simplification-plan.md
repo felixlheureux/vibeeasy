@@ -117,7 +117,7 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 | [518](518-bounded-backend-response-reading.md) | Shared bounded response reading | After 517; preserve adapter trust/retry policies |
 | [523](523-deployment-phase-state-ownership.md) | Explicit deployment policy/short SQL phases | After 518, consuming 522 and accepted revision inputs |
 | [524](524-project-resource-ownership-inventory.md) | Resource/reference inventory for later deletion | Read-only, after current architecture settles |
-| [525](525-backend-simplification-acceptance.md) | Integrated final backend acceptance | Before 324 measures test performance |
+| [525](525-backend-simplification-acceptance.md) | Integrated final backend acceptance | Later integrated backend proof; not a prerequisite for local test performance |
 
 [The queue](README.md) alone owns the combined execution sequence. The maps here identify scope, dependency and acceptance owners; they do not reopen completed work, advance past a gate or override a human hold.
 
@@ -139,7 +139,7 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 | O01/O02, diagnostics/I/O | 517/518; delete duplicated mechanics, keep distinct domain policy |
 | O03, config/resources | 491/503/492/489; 516 removes archive state, no new compatibility flags |
 | O04, release resource lifecycle | 524 inventory; future proper deletion remains separately authorized |
-| O05, performance | Existing 324–337/339–345 after 525; no weaker assertions or arbitrary target |
+| O05, performance | Local 324–337 uses the current baseline independently of later hosted acceptance; cloud 339–345 retains its queue slot and scope. No weaker assertions or arbitrary target |
 | O06, maintainability/docs | Every child reconciles its owning docs; this parent links common decisions once |
 
 Closure evidence must map removed coordinator/maintenance, generic effect fencing, dev DB snapshots, archive/Git durability, Project archival and custom DB client to the retained behavior/proof owner. Record any justified independent mechanism that remains. Small pure policy modules are acceptable; relocated duplication and a large mode-driven manager are not completion.

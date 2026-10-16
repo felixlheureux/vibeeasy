@@ -28,11 +28,11 @@ apps/platform/tests/integration/deployments.integration.test.ts
 apps/platform/src/projects/templates/registry.ts
 ```
 
-The current test receives an already-migrated invocation-owned real PostgreSQL database. It compares complete column metadata against Drizzle, reads global indexes, then queries constraints per table and some overlapping table/column projections. The old audit counted 18; current source at `d0cdfa6` hardcodes 30. Both are source observations, not a target to freeze after later migrations. Do not rewrite committed migrations to simplify this test.
+The current test receives an already-migrated invocation-owned real PostgreSQL database. It compares complete column metadata against Drizzle, reads global indexes, then queries constraints per table and some overlapping table/column projections. The old audit counted 18, the `d0cdfa6` review found 30, and current source at `671ef875` hardcodes 32. These are dated source observations, not a target to freeze after later migrations. Do not rewrite committed migrations to simplify this test.
 
 ## Scope
 
-Follow the exact queue position and named prerequisites. This formatting update does not execute or advance the task.
+Follow [queue.json](queue.json) and named prerequisites. Apply [323's current-baseline applicability and local execution cadence](323-test-performance-without-coverage-loss-plan.md#current-baseline-applicability--mandatory-for-every-child); this task changes only local validation.
 
 ### Stop condition / non-goals
 
@@ -48,7 +48,7 @@ Read [AGENTS.md](../AGENTS.md), the [docs map](../docs/README.md), [queue](READM
 **Priority context:** P1 within the P0 performance workstream — secondary measured query/maintenance improvement, not assumed dominant runtime cost.
 **Parent:** [323](323-test-performance-without-coverage-loss-plan.md)
 **Dependency context:** [324](324-test-performance-baseline-and-proof-inventory.md)
-**Successor:** [336](336-measured-validation-concurrency-policy.md)
+**Continuation:** Return to [queue.json](queue.json) after delivery; child/context pointers do not admit another task or hosted work.
 
 ## Decisions and invariants
 

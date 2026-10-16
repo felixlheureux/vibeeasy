@@ -9,17 +9,17 @@
 
 ## Goal
 
-Remove redundant Wrangler process launches in an existing retained local D1 fixture where safe batching produces a measured benefit. Preserve its actual CLI observations and isolation. If the post-redesign inventory has no applicable fixture or useful safe batching, record the evidence and leave the simpler implementation unchanged.
+Remove redundant Wrangler process launches in an existing retained local D1 fixture where safe batching produces a measured benefit. Preserve its actual CLI observations and isolation. If the current local inventory has no useful retained fixture or useful safe batching, record the evidence and leave the simpler implementation unchanged.
 
 ## Scope
 
-Use only retained local D1 fixture owners identified by 324 after accepted 525. At most one primary fixture file and a small local result parser may change. No product adapter, database model, provider resource, hosted call, shared fixture service or general command runner.
+Use only retained local D1 fixture owners identified by 324 on the completed-498 baseline. At most one primary fixture file and a small local result parser may change. No product adapter, database model, provider resource, hosted call, shared fixture service or general command runner.
 
-The historical target, `tests/runtime-node/local-d1-export.runtime.test.ts`, and `development-db-snapshots.ts` are in [491](491-remove-development-db-snapshot-capability.md)'s removal inventory. Their snapshot-only export/import tests must not be preserved or recreated to justify this optimization. Local development D1, migrations, seed support, warm-state persistence and independent production behavior remain protected.
+The historical target, `tests/runtime-node/local-d1-export.runtime.test.ts`, and `development-db-snapshots.ts` are in [491](491-remove-development-db-snapshot-capability.md)'s removal inventory. They still exist at the reviewed baseline and their current assertions must keep running until 491 implements removal. Do not spend this optimization on snapshot-only code scheduled for deletion, delete its tests early, or recreate it after removal. Local development D1, migrations, seed support, warm-state persistence and independent production behavior remain protected.
 
 ## Starting map and required context
 
-Read [AGENTS.md](../AGENTS.md), [docs map](../docs/README.md), [testing](../docs/testing.md), [debugging](../docs/debugging.md), [task authoring](../docs/task-authoring.md), parent [323](323-test-performance-without-coverage-loss-plan.md), 324's current proof inventory and 491's completed removal ledger.
+Read [AGENTS.md](../AGENTS.md), [docs map](../docs/README.md), [testing](../docs/testing.md), [debugging](../docs/debugging.md), [task authoring](../docs/task-authoring.md), parent [323](323-test-performance-without-coverage-loss-plan.md), 324's current proof inventory and 491's planned removal inventory (not a completed prerequisite).
 
 Trace surviving package-local Wrangler callers and their actual runner configuration, starting with `apps/platform/vitest.worker-cli.config.ts`, retained local D1/migration fixtures and `apps/platform/src/sandbox/local-d1.ts` if still present. Paths are inspection leads, not files to restore. Record branch/base/established remote, predecessor evidence and unrelated work.
 
@@ -36,7 +36,7 @@ Routine helper/test placement is delegated within this boundary. A completed tas
 
 ## Behavior and acceptance
 
-- [ ] AC1: The post-525 applicability record names an existing retained fixture and complete assertion map, or proves why no applicable improvement remains after 491.
+- [ ] AC1: The current applicability record names an independently retained fixture and complete assertion map, or explains why only soon-retired/unsafe/unhelpful candidates exist; no wait for 491 and no premature test deletion.
 - [ ] AC2: Any batching reduces measured redundant launches without changing independent results, statement ordering or failure visibility; otherwise the unchanged outcome has concrete evidence.
 - [ ] AC3: Every retained CLI/isolation/migration/value assertion remains real and independently selectable; snapshot-only export/import behavior is not resurrected.
 - [ ] AC4: Added multi-result parsing rejects missing, malformed or failed results, with original nonzero exits, bounds and exact fixture cleanup preserved.
@@ -44,7 +44,7 @@ Routine helper/test placement is delegated within this boundary. A completed tas
 
 | Criterion | Scenario / proof owner |
 | --- | --- |
-| AC1–2 | 324 inventory plus 491 removal map; actual selected fixture process counts under comparable conditions, if one exists |
+| AC1–2 | 324 current inventory plus 491 planned removal boundary; actual selected fixture process counts under comparable conditions, if one exists |
 | AC3 | Actual current local CLI fixture selected alone and in its full owning runner |
 | AC4 | Existing owned failure seam plus narrow parser negatives only if a parser is added; no heavy duplicate integration matrix |
 | AC5 | Exact nonzero selectors/results and owned temporary-root cleanup; unchanged outcome records why implementation-only criteria do not apply |
@@ -53,7 +53,7 @@ Routine helper/test placement is delegated within this boundary. A completed tas
 
 ### Milestone 1 — Establish applicability and current proof
 
-Reconcile 324's inventory with 491's removals. Inspect current callers and select at most one useful fixture. If none exists, record exact evidence, check the relevant documentation/links and finish the unchanged outcome without creating a replacement test. For a candidate, run its existing cases unchanged and individually; record baseline launches, supported CLI result semantics, bounded failure behavior and cleanup.
+Reconcile 324's current inventory with 491's scheduled removals; planned deletion is not completed evidence. Inspect current callers and select at most one useful fixture. If none exists, record exact evidence, check the relevant documentation/links and finish the unchanged outcome without creating a replacement test. For a candidate, run its existing cases unchanged and individually; record baseline launches, supported CLI result semantics, bounded failure behavior and cleanup.
 
 ### Milestone 2 — Batch and verify only compatible work
 

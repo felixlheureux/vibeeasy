@@ -8,14 +8,96 @@
       "tasks": []
     },
     {
-      "title": "2. Reliable workspaces and durable source \u2014 after 522",
-      "context": "Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.",
+      "title": "2. Finish the admitted workspace task",
+      "context": "Task 498 is already being implemented. Preserve its assignment, scope and evidence; do not interrupt or restart it. The local test-performance track follows it before further workspace implementation.",
       "tasks": [
         {
           "file": "tasks/498-independent-workspace-observations.md",
           "summary": "Keep workspace diagnostics usable when optional roles fail",
           "hold": null
+        }
+      ]
+    },
+    {
+      "title": "3. Local/deterministic test performance \u2014 immediately after 498",
+      "context": "Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review and preservation ledger. Start 324 on the completed 498 candidate, then execute the listed children; 337 owns final local acceptance. Preserve current assertions, real boundaries, failure detection and complete fresh validation. Use focused iteration and one final fresh gate per changed implementation candidate; do not repeat full suites for unchanged evidence. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence. This track has no dependency on future backend/cloud acceptance and admits no hosted tests or deployment.",
+      "tasks": [
+        {
+          "file": "tasks/324-test-performance-baseline-and-proof-inventory.md",
+          "summary": "Measure the current local baseline after 498 and inventory actual proof owners.",
+          "hold": null
         },
+        {
+          "file": "tasks/325-reuse-immutable-workflow-test-bundles.md",
+          "summary": "Reuse immutable Workflow fixture bundles; keep mutable state fresh.",
+          "hold": null
+        },
+        {
+          "file": "tasks/326-single-execution-ax-baseline-results.md",
+          "summary": "Reuse real AX baseline results while preserving detailed and fault/state assertions.",
+          "hold": null
+        },
+        {
+          "file": "tasks/327-static-checker-positive-fixture-isolation.md",
+          "summary": "Use controlled positive checker fixtures; retain one real-checkout scan per gate.",
+          "hold": null
+        },
+        {
+          "file": "tasks/328-mcp-instruction-and-discovery-test-consolidation.md",
+          "summary": "Consolidate instruction/discovery setup while retaining the full guidance and wire proof.",
+          "hold": null
+        },
+        {
+          "file": "tasks/329-workflow-recovery-proof-consolidation.md",
+          "summary": "Merge only proven-equivalent Workflow recovery journeys.",
+          "hold": null
+        },
+        {
+          "file": "tasks/330-independently-selectable-project-integration-tests.md",
+          "summary": "Make Project integration cases independently selectable.",
+          "hold": null
+        },
+        {
+          "file": "tasks/331-focused-test-graph-and-complete-gate.md",
+          "summary": "Keep focused test selection narrow and the complete gate complete.",
+          "hold": null
+        },
+        {
+          "file": "tasks/332-content-correct-local-validation-cache.md",
+          "summary": "Allow only audited, content-correct local caching with verified fresh execution.",
+          "hold": null
+        },
+        {
+          "file": "tasks/333-notes-authenticated-fixture-cost-reduction.md",
+          "summary": "Reduce current App-owned signup/session fixture cost without an auth bypass.",
+          "hold": null
+        },
+        {
+          "file": "tasks/334-bounded-wrangler-d1-fixture-invocations.md",
+          "summary": "Batch useful retained D1 fixtures or document why no change is needed.",
+          "hold": null
+        },
+        {
+          "file": "tasks/335-postgres-migration-proof-query-consolidation.md",
+          "summary": "Consolidate migration-proof queries; preserve current catalog and retired-Starter absence.",
+          "hold": null
+        },
+        {
+          "file": "tasks/336-measured-validation-concurrency-policy.md",
+          "summary": "Measure one safe concurrency candidate or retain current policy.",
+          "hold": null
+        },
+        {
+          "file": "tasks/337-test-performance-and-coverage-preservation-acceptance.md",
+          "summary": "Accept preserved local coverage/isolation and measured performance; return to the workspace queue.",
+          "hold": null
+        }
+      ]
+    },
+    {
+      "title": "4. Reliable workspaces and durable source \u2014 resume after local test performance",
+      "context": "Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.",
+      "tasks": [
         {
           "file": "tasks/499-resumable-workspace-exec.md",
           "summary": "Expose resumable command execution through REST and MCP",
@@ -159,8 +241,8 @@
       ]
     },
     {
-      "title": "3. Shared backend simplification \u2014 after 504",
-      "context": "Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 must accept this final candidate before performance work measures it.",
+      "title": "5. Shared backend simplification \u2014 after 504",
+      "context": "Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 retains acceptance of this later backend candidate; local test performance is independent of that hosted gate.",
       "tasks": [
         {
           "file": "tasks/517-shared-backend-diagnostic-primitives.md",
@@ -190,83 +272,7 @@
       ]
     },
     {
-      "title": "4. Local/deterministic test performance \u2014 after 525",
-      "context": "Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review, preservation ledger and sequencing. Start with 324; execute 325\u2013336 in numbered order subject to their technical dependencies; 337 owns final local acceptance. Preserve all current assertions, real boundaries, failure detection and complete fresh validation. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence.",
-      "tasks": [
-        {
-          "file": "tasks/324-test-performance-baseline-and-proof-inventory.md",
-          "summary": "Measure the accepted post 525 baseline and inventory current proof owners.",
-          "hold": null
-        },
-        {
-          "file": "tasks/325-reuse-immutable-workflow-test-bundles.md",
-          "summary": "Reuse immutable Workflow fixture bundles; keep mutable state fresh.",
-          "hold": null
-        },
-        {
-          "file": "tasks/326-single-execution-ax-baseline-results.md",
-          "summary": "Reuse real AX baseline results while preserving detailed and fault/state assertions.",
-          "hold": null
-        },
-        {
-          "file": "tasks/327-static-checker-positive-fixture-isolation.md",
-          "summary": "Use controlled positive checker fixtures; retain one real-checkout scan per gate.",
-          "hold": null
-        },
-        {
-          "file": "tasks/328-mcp-instruction-and-discovery-test-consolidation.md",
-          "summary": "Consolidate instruction/discovery setup while retaining the full guidance and wire proof.",
-          "hold": null
-        },
-        {
-          "file": "tasks/329-workflow-recovery-proof-consolidation.md",
-          "summary": "Merge only proven-equivalent Workflow recovery journeys.",
-          "hold": null
-        },
-        {
-          "file": "tasks/330-independently-selectable-project-integration-tests.md",
-          "summary": "Make Project integration cases independently selectable.",
-          "hold": null
-        },
-        {
-          "file": "tasks/331-focused-test-graph-and-complete-gate.md",
-          "summary": "Keep focused test selection narrow and the complete gate complete.",
-          "hold": null
-        },
-        {
-          "file": "tasks/332-content-correct-local-validation-cache.md",
-          "summary": "Allow only audited, content-correct local caching with verified fresh execution.",
-          "hold": null
-        },
-        {
-          "file": "tasks/333-notes-authenticated-fixture-cost-reduction.md",
-          "summary": "Reduce current App-owned signup/session fixture cost without an auth bypass.",
-          "hold": null
-        },
-        {
-          "file": "tasks/334-bounded-wrangler-d1-fixture-invocations.md",
-          "summary": "Batch useful retained D1 fixtures or document why no change is needed.",
-          "hold": null
-        },
-        {
-          "file": "tasks/335-postgres-migration-proof-query-consolidation.md",
-          "summary": "Consolidate migration-proof queries; preserve current catalog and retired-Starter absence.",
-          "hold": null
-        },
-        {
-          "file": "tasks/336-measured-validation-concurrency-policy.md",
-          "summary": "Measure one safe concurrency candidate or retain current policy.",
-          "hold": null
-        },
-        {
-          "file": "tasks/337-test-performance-and-coverage-preservation-acceptance.md",
-          "summary": "Accept preserved coverage/isolation and measured performance; then resume 434.",
-          "hold": null
-        }
-      ]
-    },
-    {
-      "title": "5. Native browser acceptance \u2014 resume after 337",
+      "title": "6. Native browser acceptance \u2014 after backend acceptance 525",
       "context": "[428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.\n\n\nHosted-preview code is removed by 506\u2013512 and 513 retired the exact development preview resources; its retained-product acceptance remains suspended. Agents verify locally through optional container Playwright/Chromium; humans review confirmed Live releases. A run shared with 513/470/490/504 is usable only for an identical candidate and exact assertion; none substitutes for 434's separate host evidence. Do not restart admitted operations or repeat settled cleanup because the queue moved.",
       "tasks": [
         {
@@ -277,7 +283,7 @@
       ]
     },
     {
-      "title": "6. Cloud E2E performance \u2014 immediately after 434",
+      "title": "7. Cloud E2E performance \u2014 immediately after 434",
       "context": "Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341\u2013344 in order, then 345. Local performance acceptance 337 does not satisfy the separate hosted proof in 345.",
       "tasks": [
         {
