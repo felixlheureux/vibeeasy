@@ -67,6 +67,28 @@ function outputFile(dir, name, limit) {
     throw error;
   }
 }
+function outputSlice(dir, name, offset, limit) {
+  const file = path.join(dir, name);
+  let fd;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const info = fs.fstatSync(fd);
+    if (!info.isFile() || info.size > limit || offset > info.size)
+      throw Error("command_output_invalid");
+    const bytes = Buffer.alloc(Math.min(32768, info.size - offset));
+    const length = fs.readSync(fd, bytes, 0, bytes.length, offset);
+    return {
+      bytes: bytes.subarray(0, length).toString("base64"),
+      cursor: offset + length,
+    };
+  } catch (error) {
+    if (error.code === "ENOENT" && offset === 0)
+      return { bytes: "", cursor: 0, missing: true };
+    throw error;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
 function observeTerminal(dir) {
   try {
     const value = read(dir, "terminal");
@@ -322,10 +344,131 @@ function result(dir, config, observed) {
         : "unknown",
   };
 }
+function inspection(dir, config, observed) {
+  const slice = (name, cursor) => {
+    try {
+      return outputSlice(dir, name, cursor, config.maxOutputBytes);
+    } catch (error) {
+      return { bytes: "", cursor, failure: error.code ?? "invalid" };
+    }
+  };
+  const stdout = slice("stdout", config.stdoutCursor ?? 0);
+  const stderr = slice("stderr", config.stderrCursor ?? 0);
+  const missingOutput =
+    observed.terminal?.reason !== "not_started" &&
+    !!(stdout.missing || stderr.missing) &&
+    (observed.terminal || ["running", "settling"].includes(observed.phase));
+  const outputFailure = !!(
+    observed.terminal?.streamError ||
+    stdout.failure ||
+    stderr.failure ||
+    missingOutput
+  );
+  return {
+    executionId: config.token,
+    status: observed.terminal
+      ? "terminal"
+      : observed.activity === "settled"
+        ? "unavailable"
+        : "running",
+    commandStatus:
+      observed.terminal?.reason ??
+      (observed.activity === "settled" ? "unknown" : "running"),
+    activity: observed.activity,
+    executionOutcome:
+      observed.activity === "settled" &&
+      observed.terminal?.reason === "exited" &&
+      !outputFailure &&
+      observed.terminal.pipesClosed
+        ? "completed"
+        : "unknown",
+    phase: observed.phase,
+    receiptError: observed.receiptError ?? null,
+    exitCode: observed.terminal?.exitCode ?? null,
+    signal: observed.terminal?.signal ?? null,
+    outputFailure,
+    ...(stdout.failure || stderr.failure || missingOutput
+      ? {
+          outputFailureReason:
+            stdout.failure ?? stderr.failure ?? "spool_missing",
+        }
+      : {}),
+    truncated:
+      observed.terminal?.truncated ??
+      fs.existsSync(path.join(dir, "truncated")),
+    stdout: stdout.bytes,
+    stderr: stderr.bytes,
+    stdoutCursor: stdout.cursor,
+    stderrCursor: stderr.cursor,
+  };
+}
+export async function inspectCommand(config) {
+  const dir = ownerDir(config);
+  const observed = inspect(dir, config);
+  return inspection(dir, config, observed);
+}
+export async function waitCommand(config) {
+  const dir = ownerDir(config);
+  for (;;) {
+    const observed = inspect(dir, config);
+    if (
+      observed.terminal ||
+      observed.activity === "settled" ||
+      Date.now() >= config.waitUntilMs
+    )
+      return inspection(dir, config, observed);
+    await pause();
+  }
+}
+export async function cancelCommand(config) {
+  const dir = ownerDir(config);
+  let observed = inspect(dir, config);
+  if (observed.terminal || observed.activity === "settled")
+    return inspection(dir, config, observed);
+  // A root-only, immutable request is visible to PID 1 even if this RPC dies.
+  const decision = decide(dir, "cancelled");
+  if (decision === "admitted") {
+    const temp = path.join(dir, `cancel-${process.pid}.tmp`);
+    fs.writeFileSync(temp, "1", { mode: 0o600, flag: "wx" });
+    try {
+      fs.linkSync(temp, path.join(dir, "cancel"));
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    } finally {
+      fs.unlinkSync(temp);
+    }
+    // The pinned namespace FD is the signal target; a recycled outer PID or
+    // successor namespace cannot be reached through this path.
+    const signal = spawnSync(
+      "nsenter",
+      [`--pid=${dir}/pid`, "/bin/kill", "-TERM", "1"],
+      {
+        env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+        timeout: 3000,
+        maxBuffer: 4096,
+      },
+    );
+    if (signal.error) throw signal.error;
+    // A dead namespace can race cancellation. Reinspect its exact receipt.
+    if (signal.status !== 0 && !inspect(dir, config).terminal)
+      throw Error("command_cancel_signal_unknown");
+  }
+  while (Date.now() < config.waitUntilMs) {
+    observed = inspect(dir, config);
+    if (
+      observed.activity === "settled" ||
+      observed.terminal?.reason === "not_started"
+    )
+      break;
+    await pause();
+  }
+  return inspection(dir, config, observed);
+}
 export async function foreground(config) {
   const dir = ownerDir(config);
   fs.mkdirSync(ROOT, { recursive: true, mode: 0o700 });
   let created = false;
+  let launchPipe;
   try {
     fs.mkdirSync(dir, { mode: 0o700 });
     created = true;
@@ -363,6 +506,7 @@ export async function foreground(config) {
         detached: true,
       },
     );
+    launchPipe = child.stderr;
     child.stdin.end(JSON.stringify(config));
     let launchError = "";
     child.stderr.on("data", (chunk) => {
@@ -394,6 +538,12 @@ export async function foreground(config) {
     observed = inspect(dir, config);
     if (observed.activity === "settled") break;
     if (observed.terminal?.reason === "not_started") break;
+    if (config.waitUntilMs !== undefined && Date.now() >= config.waitUntilMs) {
+      // The detached namespace owns execution now. Its launch diagnostic pipe
+      // must not keep this short-lived observer's Node event loop alive.
+      launchPipe?.destroy();
+      return inspection(dir, config, observed);
+    }
     if (Date.now() >= config.deadlineMs) {
       if (decide(dir, "cancelled") === "cancelled") {
         publishTerminal(dir, {
@@ -408,7 +558,9 @@ export async function foreground(config) {
     }
     await pause();
   }
-  return result(dir, config, observed);
+  return config.waitUntilMs === undefined
+    ? result(dir, config, observed)
+    : inspection(dir, config, observed);
 }
 
 export async function commandInit(config) {
@@ -553,8 +705,10 @@ export async function commandInit(config) {
   process.on("SIGTERM", () => {
     stop = true;
   });
-  while (exitCode === null && signal === null && !stop && Date.now() < stopAt)
+  while (exitCode === null && signal === null && !stop && Date.now() < stopAt) {
+    if (fs.existsSync(path.join(dir, "cancel"))) stop = true;
     await pause();
+  }
   const timedOut =
     !stop && Date.now() >= stopAt && exitCode === null && signal === null;
   phase("settling");

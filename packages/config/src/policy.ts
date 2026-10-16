@@ -21,6 +21,7 @@ export const QuotaPolicySchema = z.object({
     maxOutputLines: positive,
   }),
   observation: z.object({
+    maxWaitingCommandInspections: positive,
     maxCodeOutlineDepth: positive,
     maxCodeOutlineItems: positive,
     maxCodeOutlineTextBytes: positive,
@@ -54,6 +55,8 @@ export const RuntimeConfigSchema = z
     }),
     workspace: z.object({
       commandTimeoutMs: positive,
+      commandStartWaitMs: z.number().int().safe().nonnegative(),
+      commandInspectionWaitMs: positive.max(30_000),
       devServerReadyTimeoutMs: positive,
       semanticReadyTimeoutMs: positive,
       pnpmInstallTimeoutMs: positive,
@@ -80,6 +83,15 @@ export const RuntimeConfigSchema = z
     }),
   })
   .superRefine((config, ctx) => {
+    if (
+      config.workspace.commandStartWaitMs >
+      config.workspace.commandInspectionWaitMs
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["workspace", "commandStartWaitMs"],
+        message: "Command start wait must fit inside inspection wait",
+      });
     if (
       config.maintenance.failureBackoffMaxMs <
       config.maintenance.alarmRetryDelayMs
@@ -194,6 +206,7 @@ export const DEFAULT_QUOTA_POLICY: QuotaPolicy = Object.freeze({
     maxOutputLines: 2_000,
   }),
   observation: Object.freeze({
+    maxWaitingCommandInspections: 2,
     maxCodeOutlineDepth: 5,
     maxCodeOutlineItems: 500,
     maxCodeOutlineTextBytes: 64 * 1024,
@@ -221,6 +234,8 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
   }),
   workspace: Object.freeze({
     commandTimeoutMs: 120_000,
+    commandStartWaitMs: 1_000,
+    commandInspectionWaitMs: 10_000,
     // Human-authorized additional 30s of runtime headroom after measured
     // cold App startup. Cleanup remains reserved within each owning deadline.
     devServerReadyTimeoutMs: 120_000,

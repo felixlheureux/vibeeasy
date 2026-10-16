@@ -57,6 +57,27 @@ export const commandReplySchema = z.discriminatedUnion("kind", [
   commandResultSchema.extend({ kind: z.literal("result") }),
 ]);
 export type CommandReply = z.infer<typeof commandReplySchema>;
+export const commandInspectionSchema = z.object({
+  executionId: z.uuid(),
+  status: z.enum(["running", "terminal", "unavailable", "saturated"]),
+  commandStatus: z.string(),
+  activity: z.enum(["active", "settled", "unknown"]),
+  executionOutcome: z.enum(["completed", "unknown"]),
+  phase: z.string().optional(),
+  receiptError: z.string().nullable().optional(),
+  exitCode: z.number().int().nullable(),
+  signal: z.string().nullable(),
+  outputFailure: z.boolean(),
+  outputFailureReason: z.string().optional(),
+  truncated: z.boolean(),
+  stdout: z.string(),
+  stderr: z.string(),
+  stdoutCursor: z.number().int().safe().nonnegative(),
+  stderrCursor: z.number().int().safe().nonnegative(),
+  retryAfterMs: z.number().int().safe().positive().optional(),
+});
+export type CommandInspection = z.infer<typeof commandInspectionSchema>;
+export type CommandCursor = { stdoutCursor: number; stderrCursor: number };
 export type ManagedRole = "dev" | "semantic";
 export interface RoleRecord {
   id: string;
@@ -216,6 +237,8 @@ export const NATIVE_OPERATIONS = [
   "verifySource",
   "ensureCompute",
   "runCommand",
+  "startCommand",
+  "cancelCommand",
   "readSource",
   "readVerificationImage",
   "writeSource",
@@ -242,6 +265,7 @@ export type NativeOperationResult =
   | import("./source-continuity.js").ContinuityPosition
   | SourceCapture
   | CommandReply
+  | CommandInspection
   | RoleRecord
   | Response
   | ReadableStream<Uint8Array>

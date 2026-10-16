@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [494](494-native-command-receipts.md)
 **Open questions:** none
@@ -91,15 +91,15 @@ The proposed new command-lifecycle test must use the existing native runner and 
 
 ## Behavior and acceptance
 
-- [ ] AC1: Later requests inspect bounded output and wait on the same execution; request-wait expiry does not cancel it, and exact-generation cancellation never signals a reused PID or successor. Every locked decision and named milestone remains required.
-- [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
-- [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
-- [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
-- [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
-- [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
-- [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+- [x] AC1: Later requests inspect bounded output and wait on the same execution; request-wait expiry does not cancel it, and exact-generation cancellation never signals a reused PID or successor. Every locked decision and named milestone remains required.
+- [x] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
+- [x] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
+- [x] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
+- [x] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
+- [x] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
+- [x] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
 
-- [ ] AC8: Waiting inspections obey the configured duration and per-Project cap; saturation/disconnect cannot accumulate waiters, cancel the command or prevent immediate inspect/cancel.
+- [x] AC8: Waiting inspections obey the configured duration and per-Project cap; saturation/disconnect cannot accumulate waiters, cancel the command or prevent immediate inspect/cancel.
 
 | Request-budget scenario / AC8 | Required result | Proof boundary |
 | --- | --- | --- |
@@ -176,4 +176,15 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+
+### Accepted local implementation — 2026-10-15
+
+- Starting state: `main` at `5aa431fe`, tracking `origin/main`; staged, unstaged and untracked changes were empty. 494's completed native receipt/namespace evidence and 526's proof decision were read. No unrelated checkout work or surviving owned test process was found.
+- AC1/AC2: `ProjectSandbox` persists a platform-issued execution ID, exact Project/effect/physical generation and output quota before the native launch. Short start returns while the image-owned namespace continues. Later private inspect/wait/cancel use the protected root claim and pinned namespace, never an earlier request's `ExecProcess` or a numeric outer PID. A short wait preserves the running command; a changed-generation intent returns unavailable; late cancellation retains the observed nonzero exit. The running cancellation settles its namespace, then a new command succeeds without the stale cancellation affecting it. Unknown receipt/physical outcomes remain unknown and are not replayed.
+- AC3/AC8: `RuntimeConfig.workspace.commandStartWaitMs=1000` and `commandInspectionWaitMs=10000` are validated, with a 30,000 ms inspection ceiling; `QuotaPolicy.observation.maxWaitingCommandInspections=2` is a positive safe integer. One private DO fetch carries the request abort signal; it performs a physical-generation check and one bounded native wait/read helper, with no repeated DO stub calls. Saturation returns immediate bounded evidence and 1,000 ms retry guidance. Observer slots release on expiry, abort, completion and teardown; neither wait expiry nor disconnect signals the command. Each stream cursor read allocates at most 32 KiB; the total root spool stops at the admitted byte quota. Secret command input is absent from the DO intent. Project authorization remains the application-service caller's duty before this private binding; the runtime helper verifies the active same-Project operation context.
+- AC4/AC5: The synchronous `runCommand` path and 494's source/role/namespace assertions remain; the new private lifecycle reuses its protected runner. No public tools, second supervisor, generic jobs, shell sessions or retired hosted-preview behavior were added. Changed contracts: `docs/configuration.md`, `docs/code-architecture.md` and `docs/testing.md`; parent 493's evidence pointer is updated. Pending public API/admission work stays with 499/496, and 529 owns integrated request counts.
+- AC6/AC7 focused proof: rootless Docker image `sha256:5dba3d53a1fc177417ac1f9668f41e6a53e3ebb3979e6b6f25afe4a62439b8f5`; the exact required `command-lifecycle.runtime.test.ts` selector passed 4/4 on the final source candidate, including expired no-start without compute. The combined lifecycle, native I/O, cancellation and namespace ownership selection passed 36/36 in 162.59 s before the later validation-order correction; fixture teardown verified 72 exact owned creations removed, zero residue. This covers two-request/DO eviction, default and injected observer caps, abort and immediate inspect/cancel during saturation, on-disk quota without a reader, changed-generation refusal, known exit 7 despite filled output, a protected spool read fault with retained exit/stderr, late cancel and successor safety. Platform typecheck, config policy tests (39/39), helper syntax, Biome, architecture, docs and diff checks pass. The first root `sg docker -c 'corepack pnpm check'` passed 32/32 jobs in 8m3.219s before the validation-order correction and is draft evidence. The **fresh final root check passed 32/32 jobs, zero cached, in 8m2.81s** on the corrected source, queue and documentation candidate, including local PostgreSQL/Worker/CLI/static gates without live SaaS credentials.
+- Research: installed `@cloudflare/sandbox` 1.0.0, Wrangler 4.147.0, workerd v1.20261001.1 and Node 24.21.0 retain 494's image/DO mechanism. [Cloudflare's current Container API](https://developers.cloudflare.com/containers/api/durable-object-container/) confirms `exec` returns a request-local process and that DO RPC lacks a caller request signal; the already-enabled `enable_request_signal` flag and a private DO `fetch` carry disconnect for waiting only. [Node child-process documentation](https://nodejs.org/docs/latest-v24.x/api/child_process.html) explains that detached children need parent stdio disconnected; the direct image probe returned a running start in about 1 s after the observer pipe was released. [Linux PID namespaces](https://man7.org/linux/man-pages/man7/pid_namespaces.7.html) provides the pinned namespace-init barrier, while 526/494 supply actual local/hosted observations. A native terminal plus settled protected namespace proves local settlement, not external side-effect completion; a lost request/DO instance can outlive the command, so callers re-inspect the identity rather than replay.
+- Historical failures retained here: the first native test's 20 s held-command fixture reached its cleanup reserve during DO eviction; an isolated direct image probe identified a detached child stderr pipe keeping the short start observer alive. The fixed image and the 60 s *test command lifetime* passed without changing the 120 s product command policy, 10 s observation policy, retry count or assertions. A first pipe-release draft referenced a block-scoped child; the direct image probe exposed it before final native proof. Some intentional negative native fixtures emitted workerd helper errors after exact test-owned container removal; the combined selected assertions and zero-residue cleanup passed. No broad run was repeated without a concrete corrected boundary.
+- External boundary: 504 owns matched hosted execution/recovery and 490 owns source/release acceptance; neither was run or claimed here. No deployment, provider fixture, cloud mutation or shared-resource reset occurred. The original rootless Docker engine and local image tag remain documented native test prerequisites; all disposable task-owned containers/probes are gone. The shared rootful PostgreSQL service was preserved. **Open questions: none.**
 

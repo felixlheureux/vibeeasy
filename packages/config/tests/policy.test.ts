@@ -61,6 +61,8 @@ describe("typed policy ownership", () => {
     );
     expect(DEFAULT_RUNTIME_CONFIG.workspace).toEqual({
       commandTimeoutMs: 120_000,
+      commandStartWaitMs: 1_000,
+      commandInspectionWaitMs: 10_000,
       devServerReadyTimeoutMs: 120_000,
       semanticReadyTimeoutMs: 90_000,
       pnpmInstallTimeoutMs: 120_000,
@@ -116,6 +118,22 @@ describe("typed policy ownership", () => {
     expect(() =>
       resolveRuntimeConfig({ workspace: { commandTimeoutMs: 210_001 } }),
     ).toThrow(/cannot exceed/);
+    expect(() =>
+      resolveRuntimeConfig({ workspace: { commandStartWaitMs: -1 } }),
+    ).toThrow();
+    expect(() =>
+      resolveRuntimeConfig({ workspace: { commandStartWaitMs: 11_000 } }),
+    ).toThrow(/fit inside/);
+    expect(() =>
+      resolveRuntimeConfig({ workspace: { commandInspectionWaitMs: 30_001 } }),
+    ).toThrow();
+    expect(() =>
+      resolveQuotaPolicy({ observation: { maxWaitingCommandInspections: 0 } }),
+    ).toThrow();
+    expect(
+      resolveQuotaPolicy({ observation: { maxWaitingCommandInspections: 1 } })
+        .observation.maxWaitingCommandInspections,
+    ).toBe(1);
     expect(() =>
       resolveRuntimeConfig({
         coordinator: { clientHeartbeatIntervalMs: 900_000 },

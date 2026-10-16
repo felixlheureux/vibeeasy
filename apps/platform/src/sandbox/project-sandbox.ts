@@ -43,7 +43,10 @@ import {
 } from "./native-files.js";
 import { retainNativeResponse } from "./native-http-response.js";
 import {
+  boundedBytes,
+  type CommandCursor,
   type CommandInput,
+  type CommandInspection,
   type CommandReply,
   DEV_SERVER_PORT,
   decodeBytes,
@@ -62,6 +65,7 @@ import {
   validateCommand,
 } from "./native-io.js";
 import {
+  commandInspection,
   commandReply,
   roleRecord,
   supervisedJson,
@@ -98,6 +102,16 @@ type ComputeDestructionReceipt = ComputeDestruction & {
 };
 
 type WorkHold = { token: string; deadlineMs: number };
+type NativeCommandIntent = {
+  executionId: string;
+  projectId: string;
+  ownerToken: string;
+  effectId: string;
+  generation: string;
+  createdAt: number;
+  deadlineMs: number;
+  maxOutputBytes: number;
+};
 const WORK_KEY = "active-work";
 const DESTRUCTION_KEY = "last-destruction";
 const IDLE_RETIREMENT_KEY = "idle-retirement";
@@ -118,6 +132,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   private nativeRequests = 0;
   private physicalActivity = 0;
   private nativeCalls = 0;
+  private waitingCommandInspections = 0;
   private retirementUncertain = false;
   private sourceBackupsValue: DirectoryBackup | null = null;
   private readonly sourceBackupReceipts: SourceBackupReceipts;
@@ -201,7 +216,9 @@ export class ProjectSandbox extends DurableObject<Env> {
     const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);
     const effectId = crypto.randomUUID();
     // Unknown commands and backup effects can outlive physical compute.
-    const durable = operation === "runCommand" || operation === "backupSource";
+    const durable = ["runCommand", "startCommand", "backupSource"].includes(
+      operation,
+    );
     if (
       !(await authority().admitEffect(
         token,
@@ -233,12 +250,17 @@ export class ProjectSandbox extends DurableObject<Env> {
         "execution_outcome" in result &&
         result.execution_outcome === "unknown";
       settled =
-        !failed ||
-        (operation === "runCommand" &&
-          !!result &&
-          typeof result === "object" &&
-          "local_activity" in result &&
-          result.local_activity === "settled");
+        operation === "startCommand"
+          ? !!result &&
+            typeof result === "object" &&
+            "activity" in result &&
+            result.activity === "settled"
+          : !failed ||
+            (operation === "runCommand" &&
+              !!result &&
+              typeof result === "object" &&
+              "local_activity" in result &&
+              result.local_activity === "settled");
     } catch (error) {
       primary = error;
       hasPrimary = true;
@@ -304,7 +326,8 @@ export class ProjectSandbox extends DurableObject<Env> {
               failed &&
                 !preserveSource &&
                 !(
-                  operation === "runCommand" &&
+                  (operation === "runCommand" ||
+                    operation === "startCommand") &&
                   !!result &&
                   typeof result === "object" &&
                   "local_activity" in result &&
@@ -895,20 +918,28 @@ export class ProjectSandbox extends DurableObject<Env> {
     });
   }
 
-  async runCommand(input: CommandInput): Promise<CommandReply> {
+  private async admitCommand(
+    input: CommandInput,
+    executionId: string,
+  ): Promise<{ intent: NativeCommandIntent; cleanupMs: number } | null> {
     const admission = this.requireOperation();
+    if (!admission.effectId || !this.ctx.id.name)
+      throw new Error("Native command admission identity missing");
     validateCommand(input);
-    if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
+    if (!z.uuid().safeParse(executionId).success)
+      throw new TypeError("Invalid native execution ID");
+    if (input.deadlineMs <= Date.now()) return null;
+    if (await this.ctx.storage.get(`native-command:${executionId}`))
+      throw new Error("Native execution identity already exists; inspect it");
     await withNativeDeadline(input.deadlineMs, () =>
       this.ensureCompute(input.deadlineMs),
     );
-    if (input.deadlineMs <= Date.now()) return { kind: "not_started" };
+    if (input.deadlineMs <= Date.now()) return null;
     await this.sourceContinuity.dirty();
     const generation = await this.physicalGeneration(input.deadlineMs);
-    const executionId = crypto.randomUUID();
     // The DO intent survives its own eviction; the root claim remains the
     // authoritative admission and terminal evidence in surviving compute.
-    await this.ctx.storage.put(`native-command:${executionId}`, {
+    const intent: NativeCommandIntent = {
       executionId,
       projectId: this.ctx.id.name,
       ownerToken: admission.token,
@@ -916,10 +947,62 @@ export class ProjectSandbox extends DurableObject<Env> {
       generation,
       createdAt: Date.now(),
       deadlineMs: input.deadlineMs,
+      maxOutputBytes: input.maxOutputBytes,
+    };
+    const created = await this.ctx.storage.transaction(async (tx) => {
+      if (await tx.get(`native-command:${executionId}`)) return false;
+      await tx.put(`native-command:${executionId}`, intent);
+      return true;
     });
+    if (!created)
+      throw new Error("Native execution identity already exists; inspect it");
     const cleanupMs = Math.min(
       GROUP_CLEANUP_MS,
       Math.floor((input.deadlineMs - Date.now()) / 4),
+    );
+    return { intent, cleanupMs };
+  }
+
+  async runCommand(input: CommandInput): Promise<CommandReply> {
+    const admitted = await this.admitCommand(input, crypto.randomUUID());
+    if (!admitted) return { kind: "not_started" };
+    const { intent, cleanupMs } = admitted;
+    const result = await supervisedJson(
+      this.container,
+      "foreground",
+      {
+        ...input,
+        cleanupMs,
+        token: intent.executionId,
+        generation: intent.generation,
+        projectId: intent.projectId,
+        ownerToken: intent.ownerToken,
+        effectId: intent.effectId,
+      },
+      input.deadlineMs,
+      Math.ceil((input.maxOutputBytes * 4) / 3) + 4096,
+    );
+    return commandReply(result, input.maxOutputBytes);
+  }
+
+  /** An application service issues the ID before RPC; a lost reply is inspected by ID. */
+  async startCommand(
+    input: CommandInput,
+    executionId: string,
+  ): Promise<CommandInspection> {
+    const admitted = await this.admitCommand(input, executionId);
+    if (!admitted)
+      return {
+        ...this.unavailableCommand(executionId),
+        status: "terminal",
+        commandStatus: "not_started",
+        activity: "settled",
+        phase: "deadline_before_admission",
+      };
+    const { intent, cleanupMs } = admitted;
+    const waitUntilMs = Math.min(
+      input.deadlineMs,
+      Date.now() + getRuntimeConfig(this.env).workspace.commandStartWaitMs,
     );
     const result = await supervisedJson(
       this.container,
@@ -927,16 +1010,222 @@ export class ProjectSandbox extends DurableObject<Env> {
       {
         ...input,
         cleanupMs,
-        token: executionId,
-        generation,
-        projectId: this.ctx.id.name,
-        ownerToken: admission.token,
-        effectId: admission.effectId,
+        token: intent.executionId,
+        generation: intent.generation,
+        projectId: intent.projectId,
+        ownerToken: intent.ownerToken,
+        effectId: intent.effectId,
+        waitUntilMs,
+        stdoutCursor: 0,
+        stderrCursor: 0,
       },
       input.deadlineMs,
-      Math.ceil((input.maxOutputBytes * 4) / 3) + 4096,
+      100_000,
     );
-    return commandReply(result, input.maxOutputBytes);
+    return commandInspection(result, input.maxOutputBytes);
+  }
+
+  private async commandIntent(
+    executionId: string,
+  ): Promise<NativeCommandIntent> {
+    if (!z.uuid().safeParse(executionId).success)
+      throw new TypeError("Invalid native execution ID");
+    const intent = await this.ctx.storage.get<NativeCommandIntent>(
+      `native-command:${executionId}`,
+    );
+    if (
+      !intent ||
+      intent.projectId !== this.ctx.id.name ||
+      !Number.isSafeInteger(intent.maxOutputBytes)
+    )
+      throw new Error("Native execution identity unavailable");
+    return intent;
+  }
+
+  private unavailableCommand(executionId: string): CommandInspection {
+    return {
+      executionId,
+      status: "unavailable",
+      commandStatus: "unknown",
+      activity: "unknown",
+      executionOutcome: "unknown",
+      exitCode: null,
+      signal: null,
+      outputFailure: false,
+      truncated: false,
+      stdout: "",
+      stderr: "",
+      stdoutCursor: 0,
+      stderrCursor: 0,
+    };
+  }
+
+  private async observeCommand(
+    executionId: string,
+    cursor: CommandCursor,
+    mode: "command-inspect" | "command-wait" | "command-cancel",
+    deadlineMs: number,
+    waitUntilMs = Date.now(),
+    signal?: AbortSignal,
+  ): Promise<CommandInspection> {
+    const intent = await this.commandIntent(executionId);
+    if (
+      !Number.isSafeInteger(cursor.stdoutCursor) ||
+      cursor.stdoutCursor < 0 ||
+      !Number.isSafeInteger(cursor.stderrCursor) ||
+      cursor.stderrCursor < 0 ||
+      cursor.stdoutCursor > intent.maxOutputBytes ||
+      cursor.stderrCursor > intent.maxOutputBytes
+    )
+      throw new TypeError("Invalid native command cursor");
+    if (!this.container.running || this.destroying || this.retirementUncertain)
+      return this.unavailableCommand(executionId);
+    if ((await this.physicalGeneration(deadlineMs)) !== intent.generation)
+      return this.unavailableCommand(executionId);
+    const value = await supervisedJson(
+      this.container,
+      mode,
+      {
+        token: executionId,
+        generation: intent.generation,
+        projectId: intent.projectId,
+        ownerToken: intent.ownerToken,
+        effectId: intent.effectId,
+        maxOutputBytes: intent.maxOutputBytes,
+        stdoutCursor: cursor.stdoutCursor,
+        stderrCursor: cursor.stderrCursor,
+        waitUntilMs,
+        deadlineMs: intent.deadlineMs,
+      },
+      deadlineMs,
+      100_000,
+      signal,
+    );
+    const result = commandInspection(value, intent.maxOutputBytes);
+    if (result.activity === "settled")
+      await this.env.PROJECT_COORDINATOR.getByName(
+        intent.projectId,
+      ).settleEffect(intent.ownerToken, intent.effectId, false);
+    return result;
+  }
+
+  /** Passive and cold-safe; callers authorize Project membership before RPC. */
+  async inspectCommand(
+    executionId: string,
+    cursor: CommandCursor,
+    deadlineMs: number,
+  ): Promise<CommandInspection> {
+    return this.observeNative("inspectCommand", () =>
+      this.observeCommand(executionId, cursor, "command-inspect", deadlineMs),
+    );
+  }
+
+  /** One bounded native observation under one DO RPC. */
+  private async waitCommand(
+    executionId: string,
+    cursor: CommandCursor,
+    requestedMs: number,
+    deadlineMs: number,
+    signal?: AbortSignal,
+  ): Promise<CommandInspection> {
+    if (
+      !Number.isSafeInteger(requestedMs) ||
+      requestedMs < 0 ||
+      requestedMs > 30_000
+    )
+      throw new TypeError("Invalid native command wait");
+    const effectiveMs = Math.max(
+      0,
+      Math.min(
+        requestedMs,
+        getRuntimeConfig(this.env).workspace.commandInspectionWaitMs,
+        deadlineMs - Date.now() - 1_000,
+      ),
+    );
+    if (effectiveMs === 0)
+      return this.inspectCommand(executionId, cursor, deadlineMs);
+    if (
+      this.waitingCommandInspections >=
+      getQuotaPolicy(this.env).observation.maxWaitingCommandInspections
+    ) {
+      const result = await this.inspectCommand(executionId, cursor, deadlineMs);
+      return result.status === "running"
+        ? { ...result, status: "saturated", retryAfterMs: 1_000 }
+        : result;
+    }
+    this.waitingCommandInspections++;
+    try {
+      return await this.observeCommand(
+        executionId,
+        cursor,
+        "command-wait",
+        deadlineMs,
+        Date.now() + effectiveMs,
+        signal,
+      );
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      enrichError(error, { phase: "native.observation.waitCommand" });
+      throw captureNativeOrigin(
+        error,
+        this.env,
+        this.ctx.id.name ?? "unknown",
+        "waitCommand",
+      );
+    } finally {
+      this.waitingCommandInspections--;
+    }
+  }
+
+  async cancelCommand(
+    executionId: string,
+    cursor: CommandCursor,
+    deadlineMs: number,
+  ): Promise<CommandInspection> {
+    this.requireOperation();
+    return this.observeCommand(
+      executionId,
+      cursor,
+      "command-cancel",
+      deadlineMs,
+      Math.min(
+        deadlineMs - 1_000,
+        Date.now() +
+          getRuntimeConfig(this.env).workspace.commandInspectionWaitMs,
+      ),
+    );
+  }
+
+  /** Private binding-only wait transport; RPC does not carry disconnect signals. */
+  async fetch(request: Request): Promise<Response> {
+    if (
+      request.method !== "POST" ||
+      new URL(request.url).pathname !== "/private/command-wait"
+    )
+      return new Response(null, { status: 404 });
+    try {
+      const bytes = await boundedBytes(request.body, 4096, request.signal);
+      const input = z
+        .object({
+          executionId: z.uuid(),
+          stdoutCursor: z.number().int().safe().nonnegative(),
+          stderrCursor: z.number().int().safe().nonnegative(),
+          requestedMs: z.number().int().safe().min(0).max(30_000),
+          deadlineMs: z.number().int().safe(),
+        })
+        .parse(JSON.parse(new TextDecoder().decode(bytes)));
+      const result = await this.waitCommand(
+        input.executionId,
+        input,
+        input.requestedMs,
+        input.deadlineMs,
+        request.signal,
+      );
+      return Response.json(result);
+    } catch (error) {
+      if (request.signal.aborted) return new Response(null, { status: 499 });
+      throw error;
+    }
   }
 
   async readVerificationImage(

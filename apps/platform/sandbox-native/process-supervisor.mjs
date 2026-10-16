@@ -4,10 +4,13 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  cancelCommand,
   commandInit,
   foreground,
+  inspectCommand,
   launchGuest,
   prepareGuest,
+  waitCommand,
 } from "./command-owner.mjs";
 import { supervisorAlive as observeSupervisor } from "./process-identity.mjs";
 
@@ -447,6 +450,9 @@ try {
     if (!/^[0-9a-f-]{36}$/.test(generation)) throw Error("invalid_generation");
     emit({ generation });
   } else if (mode === "foreground") emit(await foreground(input));
+  else if (mode === "command-inspect") emit(await inspectCommand(input));
+  else if (mode === "command-wait") emit(await waitCommand(input));
+  else if (mode === "command-cancel") emit(await cancelCommand(input));
   else if (mode === "command-init") await commandInit(input);
   else if (mode === "role-run")
     await supervise(

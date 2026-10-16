@@ -6,7 +6,13 @@ import {
   receiveNativeFailure,
   restoreNativeFailureContext,
 } from "./native-error.js";
-import { type IdleRetirementOutcome, NATIVE_OPERATIONS } from "./native-io.js";
+import {
+  boundedBytes,
+  type CommandInspection,
+  commandInspectionSchema,
+  type IdleRetirementOutcome,
+  NATIVE_OPERATIONS,
+} from "./native-io.js";
 import type { ComputeDestruction } from "./project-sandbox.js";
 
 export function assertInternalProjectId(projectId: string): void {
@@ -70,6 +76,7 @@ export function getProjectSandbox(env: Env, projectId: string) {
           "observePreparedSource",
           "inspectGeneration",
           "inspectRole",
+          "inspectCommand",
           "roleLogs",
         ].includes(String(property))
       )
@@ -82,6 +89,42 @@ export function getProjectSandbox(env: Env, projectId: string) {
         : value;
     },
   });
+}
+
+/** One authorized Worker request maps to one native waiting observation. */
+export async function waitForProjectCommand(
+  env: Env,
+  projectId: string,
+  executionId: string,
+  cursor: { stdoutCursor: number; stderrCursor: number },
+  requestedMs: number,
+  deadlineMs: number,
+): Promise<CommandInspection> {
+  assertInternalProjectId(projectId);
+  const operation = projectOperations.getStore();
+  if (
+    !operation ||
+    operation.projectId !== projectId ||
+    operation.signal.aborted
+  )
+    throw ownershipLost();
+  const request = new Request(
+    "https://project-sandbox.internal/private/command-wait",
+    {
+      method: "POST",
+      body: JSON.stringify({ executionId, ...cursor, requestedMs, deadlineMs }),
+      signal: operation.signal,
+    },
+  );
+  const response = await env.PROJECT_SANDBOX.getByName(projectId)
+    .fetch(request)
+    .catch(receiveNativeFailure);
+  if (!response.ok)
+    throw new Error(`Native command wait failed (${response.status})`);
+  const bytes = await boundedBytes(response.body, 100_000, operation.signal);
+  return commandInspectionSchema.parse(
+    JSON.parse(new TextDecoder().decode(bytes)),
+  );
 }
 
 export class CloudflareWorkspaceComputeControl {

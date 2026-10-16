@@ -16,7 +16,7 @@ export function nativeContainerFixture(offline = false, imageBase?: string) {
         miniflare: {
           containerEngine: nativeDockerHost(),
           compatibilityDate: "2026-09-21",
-          compatibilityFlags: ["nodejs_compat"],
+          compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
           bindings: { SANDBOX_SLEEP_AFTER: "2s" },
           r2Buckets: ["DEVELOPMENT_SOURCE_BACKUPS", "DEVELOPMENT_DB_SNAPSHOTS"],
           durableObjects: {
