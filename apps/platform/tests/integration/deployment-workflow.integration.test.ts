@@ -8,7 +8,7 @@ import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { build } from "esbuild";
 import { Miniflare, Response as MiniflareResponse } from "miniflare";
-import { expect, inject, it } from "vitest";
+import { expect, inject, it, vi } from "vitest";
 import { DeploymentService } from "../../src/deployments/service.js";
 import {
   WorkflowControl,
@@ -115,6 +115,8 @@ async function setup(
     const diagnostics: Record<string, unknown>[] = [];
     const envelopes: string[] = [];
     const calls: string[] = [];
+    const inspections: string[] = [];
+    const workerInspections: string[] = [];
     const effects = new Set<string>();
     let fail = options.failure;
     const workerSource = await getDeploymentWorkerSource();
@@ -177,7 +179,8 @@ async function setup(
                   if (!id) throw new Error("Invalid deployment");
                   expect(id).toBe(f.deploymentId);
                   if (!key) throw new Error("Invalid phase");
-                  if (operation === "inspect")
+                  if (operation === "inspect") {
+                    workerInspections.push(key);
                     return new MiniflareResponse(null, {
                       status:
                         options.fault === "inspect"
@@ -186,6 +189,7 @@ async function setup(
                             ? 200
                             : 503,
                     });
+                  }
                   calls.push(key);
                   if (options.hold && key === "build") {
                     entered.resolve();
@@ -223,6 +227,7 @@ async function setup(
       RELEASE: Workflow<WorkflowOperation>;
     }>("deployment-proof");
     const control = new WorkflowControl(bindings.RELEASE, "deployment");
+    const restart = vi.spyOn(control, "restartFrom");
     const started = await control.start({
       operationId: f.deploymentId,
       version: 1,
@@ -238,6 +243,7 @@ async function setup(
     return {
       ...f,
       control,
+      restart,
       selectors: [
         actor,
         formatProjectId(f.projectId),
@@ -250,8 +256,12 @@ async function setup(
             execute: async () => {
               throw new Error("control_cannot_execute_phase");
             },
-            reconcile: async () =>
-              effects.has("database") ? "succeeded" : "unknown",
+            reconcile: async (context) => {
+              expect(context.deploymentId).toBe(f.deploymentId);
+              expect(context.projectId).toBe(f.projectId);
+              inspections.push("database");
+              return effects.has("database") ? "succeeded" : "unknown";
+            },
           },
         },
         undefined,
@@ -262,6 +272,8 @@ async function setup(
       blockerId,
       instance,
       calls,
+      inspections,
+      workerInspections,
       diagnostics,
       envelopes,
       product,
@@ -305,39 +317,6 @@ async function setup(
   }
 }
 
-it("actual deployment Workflow restarts only a safe failed suffix with PostgreSQL success reuse", async () => {
-  const f = await setup({ failure: "safe" });
-  try {
-    await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
-    expect((await f.product())?.status).toBe("failed");
-    expect(f.calls).toEqual(["build", "database"]);
-    await f.control.restartFrom(f.deploymentId, { name: "database" });
-    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
-    expect(f.calls).toEqual([
-      "build",
-      "database",
-      "database",
-      "migrate",
-      "publish",
-      "health",
-      "activate",
-    ]);
-    expect((await f.product())?.status).toBe("succeeded");
-    // Restart all steps: DB success survives cache deletion and never repeats effects.
-    await f.instance.restart();
-    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
-    expect(f.calls).toHaveLength(7);
-    const rows = await f.db
-      .select()
-      .from(schema.deploymentSteps)
-      .where(eq(schema.deploymentSteps.deploymentId, f.deploymentId));
-    expect(rows.find((row) => row.key === "build")?.attempt).toBe(1);
-    expect(rows.find((row) => row.key === "database")?.attempt).toBe(2);
-  } finally {
-    await f.cleanup();
-  }
-});
-
 it("actual Workflow unknown effect blocks its suffix, then reconciles exact identity without replay", async () => {
   const f = await setup({ failure: "unknown" });
   try {
@@ -346,6 +325,8 @@ it("actual Workflow unknown effect blocks its suffix, then reconciles exact iden
     expect(f.calls).toEqual(["build", "database"]);
     await f.control.restartFrom(f.deploymentId, { name: "database" });
     await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect(f.workerInspections).toEqual(["database"]);
+    expect(f.inspections).toEqual([]);
     expect(f.calls).toEqual([
       "build",
       "database",
@@ -439,12 +420,52 @@ it("actual Workflow exhausts only contention retries with queued truth and resta
   }
 });
 
-it("public safe retry selects the failed database step in an actual retained Workflow", async () => {
+it("public safe retry restarts only the failed Workflow suffix and reuses PostgreSQL success", async () => {
   const f = await setup({ failure: "safe" });
   try {
     await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    expect((await f.product())?.status).toBe("failed");
+    expect(f.calls).toEqual(["build", "database"]);
     await f.controls.retry(...f.selectors);
     await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect(f.restart).toHaveBeenCalledExactlyOnceWith(f.deploymentId, {
+      name: "database",
+      type: "do",
+    });
+    expect(f.inspections).toEqual([]);
+    expect((await f.controls.inspect(...f.selectors)).status).toBe("succeeded");
+    expect((await f.product())?.status).toBe("succeeded");
+    expect(f.calls).toEqual([
+      "build",
+      "database",
+      "database",
+      "migrate",
+      "publish",
+      "health",
+      "activate",
+    ]);
+    // A whole-instance restart clears Workflow cache; durable success still blocks effects.
+    await f.instance.restart();
+    await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect((await f.product())?.status).toBe("succeeded");
+    expect(f.calls).toEqual([
+      "build",
+      "database",
+      "database",
+      "migrate",
+      "publish",
+      "health",
+      "activate",
+    ]);
+    const rows = await f.db
+      .select()
+      .from(schema.deploymentSteps)
+      .where(eq(schema.deploymentSteps.deploymentId, f.deploymentId));
+    expect(rows.find((row) => row.key === "build")?.attempt).toBe(1);
+    expect(rows.find((row) => row.key === "database")?.attempt).toBe(2);
+    await f.controls.retry(...f.selectors);
+    await f.controls.cancel(...f.selectors);
+    expect(f.restart).toHaveBeenCalledTimes(1);
     expect((await f.controls.inspect(...f.selectors)).status).toBe("succeeded");
     expect(f.calls).toEqual([
       "build",
@@ -455,21 +476,27 @@ it("public safe retry selects the failed database step in an actual retained Wor
       "health",
       "activate",
     ]);
-    await f.controls.retry(...f.selectors);
-    await f.controls.cancel(...f.selectors);
-    expect(f.calls).toHaveLength(7);
   } finally {
     await f.cleanup();
   }
 });
 
-it("public retry reconciles a known exact database effect before restarting the actual Workflow suffix", async () => {
+it("public retry reconciles the exact unknown database effect before restarting the Workflow suffix", async () => {
   const f = await setup({ failure: "unknown" });
   try {
     await expect.poll(() => f.control.status(f.deploymentId)).toBe("errored");
+    expect((await f.product())?.status).toBe("reconciling");
+    expect(f.calls).toEqual(["build", "database"]);
     await f.controls.retry(...f.selectors);
     await expect.poll(() => f.control.status(f.deploymentId)).toBe("complete");
+    expect(f.restart).toHaveBeenCalledExactlyOnceWith(f.deploymentId, {
+      name: "database",
+      type: "do",
+    });
+    expect(f.inspections).toEqual(["database"]);
+    expect(f.workerInspections).toEqual([]);
     expect((await f.product())?.status).toBe("succeeded");
+    expect((await f.controls.inspect(...f.selectors)).status).toBe("succeeded");
     expect(f.calls).toEqual([
       "build",
       "database",

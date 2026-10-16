@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [329](329-workflow-recovery-proof-consolidation.md).**
+**Next: [330](330-independently-selectable-project-integration-tests.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -16,7 +16,6 @@ Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the curren
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [329](329-workflow-recovery-proof-consolidation.md) | Merge only proven-equivalent Workflow recovery journeys. | — |
 | [330](330-independently-selectable-project-integration-tests.md) | Make Project integration cases independently selectable. | — |
 | [331](331-focused-test-graph-and-complete-gate.md) | Keep focused test selection narrow and the complete gate complete. | — |
 | [332](332-content-correct-local-validation-cache.md) | Allow only audited, content-correct local caching with verified fresh execution. | — |
