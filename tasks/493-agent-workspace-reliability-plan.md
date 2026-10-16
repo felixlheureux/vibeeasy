@@ -111,8 +111,9 @@ Asynchronous saving has a visible unsaved window. No zero-loss guarantee is clai
 | --- | --- | --- |
 | [494](494-native-command-receipts.md) | Record native command lifecycle independently of application success | 522 and accepted 526 proof |
 | [495](495-native-command-inspection-and-cancellation.md) | Inspect, wait for and cancel an exact native command | 494 |
-| [496](496-single-owner-workspace-admission.md) | Replace Project-wide effect fences with runtime-owned mutation admission | 495 |
-| [497](497-source-only-workspace-preparation.md) | Open and edit source without preparing the application runtime | 496 |
+| [530](530-short-workspace-database-phases.md) | Close workspace SQL scopes before runtime and provider waits | 495 and 522; retain current coordinator until 496 |
+| [496](496-single-owner-workspace-admission.md) | Replace Project-wide effect fences with runtime-owned mutation admission | 530; migrate every existing consumer and remove the old coordinator together |
+| [497](497-source-only-workspace-preparation.md) | Open and edit source without preparing the application runtime | 496; preserve 530's SQL boundary |
 | [498](498-independent-workspace-observations.md) | Keep workspace diagnostics usable when optional roles fail | 497 |
 | [499](499-resumable-workspace-exec.md) | Expose resumable command execution through REST and MCP | 498 |
 | [500](500-website-development-validation.md) | Make Website validation appropriate for generated Projects | 499 |

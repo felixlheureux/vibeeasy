@@ -2,10 +2,10 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** blocked
 **Priority:** P0
-**Depends on:** [495](495-native-command-inspection-and-cancellation.md)
-**Open questions:** none
+**Depends on:** [495](495-native-command-inspection-and-cancellation.md), [530](530-short-workspace-database-phases.md)
+**Open questions:** Complete prerequisite 530 and verify its short SQL phases before the admission cutover.
 
 ## Goal
 
@@ -80,7 +80,7 @@ Consume [526](526-native-command-ownership-proof.md)'s observed ownership/settle
 
 ### Short database lifetimes
 
-Use the connected owner delivered by [519–522](522-retire-custom-postgres-client.md). Perform authorization/claim in a short SQL scope, close it before waiting for runtime admission, native execution, capture or R2 I/O, and open a fresh short scope for reconciliation/publication. Carry only server-constructed immutable IDs/capabilities/epochs; recheck membership where required and generation/intent predicates at the durable mutation. Neither a live Database handle nor a carried authorization result is permission to commit stale work. Prove a held native/provider response retains no SQL client/transaction and a changed membership/generation cannot publish.
+Consume the completed [530](530-short-workspace-database-phases.md) extraction, built on [519–522](522-retire-custom-postgres-client.md). Keep its short authorization/intent and fresh guarded settlement scopes when migrating every admission consumer to ProjectSandbox. Recheck its held-response, membership and generation proof after the coordinated cutover. Do not reimplement the extraction or carry a live Database/DB-backed capability through the new admission path.
 
 ### One admission decision per submission
 
@@ -192,4 +192,16 @@ Record branch/base/remote and unrelated work; AC → owner/scenario/result; reso
 ### Task-specific evidence and stopping boundary
 
 Update parent 493’s case ledger and queue only after the owned criteria and required gates are proven; preserve external acceptance with its exact owner.
+
+### Blocked execution — 2026-10-15
+
+- Starting state: clean `main` at `394a5390`, tracking `origin/main` (`git@github.com:vibeeasy/platform.git`). The predecessor 495 is the latest commit and records its final 32/32 root check and local native lifecycle evidence. No staged, unstaged or untracked work was present; no task-owned process or uncertain effect was started in this run.
+- Caller inventory exceeds the scope condition above: twelve production files directly reference `PROJECT_COORDINATOR`, `ProjectCoordinator`, `createWorkspaceCoordinator` or `withProjectLease`, including foreground IDE admission, checkpoint orchestration, automatic maintenance, idle retirement, native receiver settlement and deployment wiring. Twenty-nine test files use those APIs. `HeadlessIdeService` closes its first authorization DB scope before admission, but its second `withDatabase` scope remains open around the full native/provider action; automatic checkpoint and clean retirement similarly hold DB-backed work through runtime calls. The required short-scope extraction crosses DB checkpoint/source/snapshot capabilities as well as runtime admission and is caller independent of the new DO transition mechanism.
+- The task explicitly requires a caller-independent extraction first when the caller inventory exceeds one coherent cutover. This run's human assignment prohibits changing tasks or selecting a new predecessor, and the repository authoring contract requires an explicitly accepted split for an oversized multi-domain rewrite. Proceeding with an unapproved single rewrite or leaving a coordinator compatibility facade would violate this task's stop condition and removal requirements.
+- No AC was claimed, no tests were run, no code or resource was changed, and no cloud/host proof was attempted. The task and queue remain incomplete. The only owned change is this blocker record. Open question / decision owner: the task owner must authorize a separately admitted caller-independent short DB-scope extraction before resuming 496, or explicitly accept the larger atomic scope under the task-sizing contract. Then revalidate the exact caller inventory and implement the one-owner cutover with the required focused and final checks. No cleanup residue is present.
+
+### Operator resolution and continuation — 2026-10-16
+
+- The authenticated operator approved the bounded split described above. [530](530-short-workspace-database-phases.md) now owns short workspace SQL phases before 496; 496 remains the one coordinated ProjectSandbox admission replacement, including checkpoint, maintenance and retirement consumers, old coordinator/binding removal and checkpoint reconciliation. [497](497-source-only-workspace-preparation.md) consumes the resulting DB boundary for its source/runtime separation. Parent [493](493-agent-workspace-reliability-plan.md) and [514](514-backend-simplification-plan.md) now assign those owners explicitly.
+- This fresh run began on `main` at `8969b85d` matching `origin/main`, with only the prior-run unstaged blocker record in this task and generated `tasks/README.md`; no staged or untracked files. No task implementation, AC, local executable gate, hosted proof or deployment is claimed. The remaining work is to complete and verify 530, then resume 496 against the actual checkout and complete its unchanged admission/removal/final gates. This record supersedes the historical authorization question without erasing it.
 

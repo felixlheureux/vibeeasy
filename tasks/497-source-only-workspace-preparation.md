@@ -69,7 +69,7 @@ Apply the [engineering rules](../docs/task-authoring.md#applicable-engineering-c
 
 ### Short database lifetimes
 
-Use the connected owner delivered by [519–522](522-retire-custom-postgres-client.md). Perform authorization/claim in a short SQL scope, close it before waiting for runtime admission, native execution, capture or R2 I/O, and open a fresh short scope for reconciliation/publication. Carry only server-constructed immutable IDs/capabilities/epochs; recheck membership where required and generation/intent predicates at the durable mutation. Neither a live Database handle nor a carried authorization result is permission to commit stale work. Prove a held native/provider response retains no SQL client/transaction and a changed membership/generation cannot publish.
+Consume the short SQL phases established by [530](530-short-workspace-database-phases.md) and preserved through [496](496-single-owner-workspace-admission.md). Source-only preparation must keep database-backed authorization and settlement outside native/provider waits; verify the changed source/runtime calls preserve 530's held-response and stale membership/generation guards. This task owns source availability and repair behavior, not a second extraction of the shared database boundary.
 
 ### Implementation choices delegated to the agent
 

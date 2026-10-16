@@ -75,7 +75,7 @@ Implement through existing owners 495/496/498/499, 477/486/487 and 502 using the
 | Platform `createDatabaseScope` connection/close mechanics | 521 delegates to 519; HTTP, MCP and Workflow retain their correlated completed-close sinks, while domain services keep policy and stream callbacks keep plain metadata | 521 real PostgreSQL HTTP/MCP/Workflow and instrumented connected scope/stream/cancel proof; 525 final hosted Platform proof |
 | CLI, Workflow, local/cloud fixture and launcher `createDb` / `createDatabaseClient` callers | 522 migrates or removes each after the service consumers move | 522 focused fixture/CLI/Workflow proof and full deterministic gate; no duplicate legacy factory remains |
 
-496/497/476 close SQL scopes around native/source work, passing server-constructed authorized plain values and revalidating at later durable mutation points. 523 applies the same admission → provider → settlement separation to deployment phases. Neither an open client nor a Workflow automatically defines a transaction. Retain domain receipts and fresh guards; do not cache membership or authorize a stale callback by carrying a Database object.
+[530](530-short-workspace-database-phases.md) closes existing workspace SQL scopes around native/provider work before 496, passing server-constructed plain values between short authorization/intent and fresh guarded settlement phases. 496 consumes those boundaries while replacing all coordinator admission consumers; 497 preserves them when separating source from runtime preparation. 476 applies the same rule to its new background source save path. 523 applies admission → provider → settlement separation to deployment phases. Neither an open client nor a Workflow automatically defines a transaction. Retain domain receipts and fresh guards; do not cache membership or authorize a stale callback by carrying a Database object.
 
 Keep the release input established by 479/482/483: Project/deployment/revision/manifest identity, pinned database applicability and existing build provenance. Customer build and credentialed production SQL remain separate execution contexts. Domain eligibility may be pure functions; external-effect admission and reconciliation remain explicit SQL/provider operations.
 
@@ -86,7 +86,7 @@ Reviewed 2026-10-15; revalidate pins/current official mechanisms in each owning 
 | Evidence | Established fact / implementation consequence |
 | --- | --- |
 | Current ProjectsService, schema, contracts, MCP/REST, dashboard and deployment consumers | Archival spans discovery, authorization, a partial SQL index and phase guards; 515/516 remove these coherently and preserve data |
-| Current HeadlessIdeService and DeploymentWorkflow | DB scopes can include native/provider waits; shorten them through 496/497/476/523 rather than pretending a helper rename changes lifetime |
+| Current HeadlessIdeService and DeploymentWorkflow | DB scopes can include native/provider waits; 530 owns existing workspace extraction, 496/497 preserve it, 476 owns new background saves, and 523 owns deployment phases |
 | Baseline RequestScopedClient | The custom lazy connection/query chain/callback overrides and private _connected access were removed locally by 522 after 519–521 established supported connected clients and adapter proof |
 | Current Auth diagnostics / Platform errors | Equivalent redaction mechanics are duplicated; 517 centralizes mechanics without merging sink/privacy policy |
 | Current BFF and provider readers after 457–469 | Diagnostic fixes already exist; 518 consolidates equivalent byte mechanics while preserving new canonical error/correlation behavior |
@@ -112,6 +112,7 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 | [520](520-auth-owned-database-lifetimes.md) | Auth scope adoption | After 519 |
 | [521](521-platform-owned-database-lifetimes.md) | Platform scope adoption | After 520 |
 | [522](522-retire-custom-postgres-client.md) | Delete custom client and remaining callers | Before 494; 489 deploys the coherent candidate |
+| [530](530-short-workspace-database-phases.md) | Short workspace SQL phases around current runtime/provider calls | After 495/522; before 496's coordinated admission replacement |
 | [517](517-shared-backend-diagnostic-primitives.md) | Shared diagnostic mechanics | After 490/504; preserve accepted capture semantics |
 | [518](518-bounded-backend-response-reading.md) | Shared bounded response reading | After 517; preserve adapter trust/retry policies |
 | [523](523-deployment-phase-state-ownership.md) | Explicit deployment policy/short SQL phases | After 518, consuming 522 and accepted revision inputs |
@@ -132,7 +133,7 @@ Lockfile/source baseline: pg 8.23.0, @types/pg 8.23.1, Drizzle 0.45.3, Better Au
 | A02, metadata duplication | Keep canonical schemas and intentionally independent reviewed manifest; no metaprogramming rewrite without a demonstrated maintenance defect |
 | A03/A04, Auth/BFF | Preserve trust topology; 520/517/518 simplify actual mechanics and 525 verifies boundaries |
 | A05/D03, Project/data ownership | 515/516 remove archival; keep transaction/quota/creation invariants and separate runtime/source/release state |
-| D01/D02, DB lifetimes/custom client | 519–522 and 523; workspace/source short phases owned by 496/497/476 |
+| D01/D02, DB lifetimes/custom client | 519–522 and 523; existing workspace short phases owned by 530, preserved by 496/497, with 476 owning new background saves |
 | R01/R02, release policy/provenance | 479/482/483 plus 523; no second immutable revision envelope |
 | R03–R05, migrations/activation/Dispatch | Preserve isolated runner, effect receipts and independent router; 525 verifies retained behavior |
 | O01/O02, diagnostics/I/O | 517/518; delete duplicated mechanics, keep distinct domain policy |
