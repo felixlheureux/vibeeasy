@@ -2,7 +2,7 @@
 
 Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --write`. Edit the manifest for execution order and human holds; task Markdown owns requirements, dependencies, status and evidence. Run `python3 scripts/runner_queue.py --check` to detect drift. Historical links do not admit work.
 
-**Next: [324](324-test-performance-baseline-and-proof-inventory.md).**
+**Next: [325](325-reuse-immutable-workflow-test-bundles.md).**
 
 **Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 494 is complete locally with protected native command receipts, unprivileged customer execution and required native/deterministic proof. No intermediate deployment is admitted. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.
 
@@ -12,11 +12,10 @@ Generated from [queue.json](queue.json) by `python3 scripts/runner_queue.py --wr
 
 ## 2. Local/deterministic test performance — immediately after 498
 
-Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review and preservation ledger. Start 324 on the completed 498 candidate, then execute the listed children; 337 owns final local acceptance. Preserve current assertions, real boundaries, failure detection and complete fresh validation. Use focused iteration and one final fresh gate per changed implementation candidate; do not repeat full suites for unchanged evidence. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence. This track has no dependency on future backend/cloud acceptance and admits no hosted tests or deployment.
+Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review and preservation ledger. Completed [324](324-test-performance-baseline-and-proof-inventory.md) records the completed-498 baseline; execute the listed children against its evidence, and 337 owns final local acceptance. Preserve current assertions, real boundaries, failure detection and complete fresh validation. Use focused iteration and one final fresh gate per changed implementation candidate; do not repeat full suites for unchanged evidence. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence. This track has no dependency on future backend/cloud acceptance and admits no hosted tests or deployment.
 
 | Task | Outcome | Human hold |
 | --- | --- | --- |
-| [324](324-test-performance-baseline-and-proof-inventory.md) | Measure the current local baseline after 498 and inventory actual proof owners. | — |
 | [325](325-reuse-immutable-workflow-test-bundles.md) | Reuse immutable Workflow fixture bundles; keep mutable state fresh. | — |
 | [326](326-single-execution-ax-baseline-results.md) | Reuse real AX baseline results while preserving detailed and fault/state assertions. | — |
 | [327](327-static-checker-positive-fixture-isolation.md) | Use controlled positive checker fixtures; retain one real-checkout scan per gate. | — |
