@@ -14,7 +14,9 @@ from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import create_app
-from runtime import Config, Controller, Systemd, tail, write
+from runtime import Config, Controller, Systemd, tail
+from runner_journal import process_identity
+import runner_queue
 import tasks
 
 spec = importlib.util.spec_from_file_location('runner', Path(__file__).resolve().parents[2] / 'scripts/vibeeasy-run.py')
@@ -50,11 +52,25 @@ def environment(tmp_path):
     (repo / 'tasks/README.md').write_text('# Queue\n\n| Task | Outcome |\n|---|---|\n| [9](9-first.md) | First |\n| [2](2-second.md) | Second |\n[9](9-first.md)\n')
     for name in ['9-first.md', '2-second.md']:
         (repo / 'tasks' / name).write_text(f'# Task {name}\n\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n\nSome work.\n')
+    manifest = dict(version=1, context='', history='', held=[], sections=[dict(title='Work', context='', tasks=[dict(file='tasks/' + name, summary='Work', hold=None) for name in ['9-first.md', '2-second.md']])])
+    (repo / 'tasks/queue.json').write_text(json.dumps(manifest))
+    (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+    subprocess.run(['git', 'init', '-b', 'main', str(repo)], check=True, capture_output=True)
+    for key, value in [('user.name', 'Fixture'), ('user.email', 'fixture@example.invalid')]:
+        subprocess.run(['git', '-C', str(repo), 'config', key, value], check=True)
+    subprocess.run(['git', '-C', str(repo), 'add', '.'], check=True)
+    subprocess.run(['git', '-C', str(repo), 'commit', '-m', 'fixture'], check=True, capture_output=True)
+    subprocess.run(['git', '-C', str(repo), 'config', 'branch.main.remote', '.'], check=True)
+    subprocess.run(['git', '-C', str(repo), 'config', 'branch.main.merge', 'refs/heads/main'], check=True)
     config = Config(repo, 'felix@example.com', 'https://codex-vm.example.ts.net', 'test-csrf-token', sys.executable, tmp_path / 'state')
     systemd = FakeSystemd()
     app = create_app(config, systemd)
     client = TestClient(app, base_url=config.origin, client=('127.0.0.1', 1234), headers={'Tailscale-User-Login': config.user}, follow_redirects=False)
     return SimpleNamespace(config=config, systemd=systemd, app=app, controller=app.state.controller, client=client)
+
+
+def write(path, value):
+    path.write_text(json.dumps(value))
 
 
 def post(env, path='/start', **fields):
@@ -68,8 +84,9 @@ def launch(env, **kw):
 def attempt(env, ident, number=1, status='running'):
     folder = env.controller.batch(ident) / f'task-{number:03d}-fixture'
     folder.mkdir()
-    write(folder / 'display.json', dict(task='tasks/9-first.md', model='gpt-6-sol', reasoning_effort='high', permission_mode='Approve for me (workspace-write)'))
-    write(folder / 'attempt.json', {'status': status})
+    env.controller.journal.begin_attempt(ident, '~'.join(folder.relative_to(env.config.state).parts), number, 'tasks/9-first.md')
+    if status != 'running':
+        env.controller.journal.finish_attempt('~'.join(folder.relative_to(env.config.state).parts), status)
     return folder
 
 
@@ -113,9 +130,8 @@ def test_double_start_returns_same_run_and_notes_are_private(environment):
     assert first.headers['location'] == second.headers['location']
     assert len(env.systemd.launches) == 1
     ident = first.headers['location'].split('/')[-1]
-    notes = env.controller.batch(ident) / 'instructions.txt'
-    assert notes.read_text() == 'Use this instruction.'
-    assert notes.stat().st_mode & 0o777 == 0o600
+    assert env.controller.journal.run(ident)['notes'] == 'Use this instruction.'
+    assert env.controller.journal.path.stat().st_mode & 0o777 == 0o600
     assert not (env.config.repo / 'instructions.txt').exists()
     assert env.client.get(first.headers['location']).status_code == 200
 
@@ -146,7 +162,7 @@ def test_stop_then_interrupt_targets_only_owned_unit(environment):
     env = environment
     ident = launch(env)
     assert post(env, f'/runs/{ident}/stop').status_code == 303
-    assert (env.controller.batch(ident) / 'stop-after-task').exists()
+    assert env.controller.journal.run(ident)['stop_requested']
     assert env.systemd.interrupts == []
     assert post(env, f'/runs/{ident}/interrupt').status_code == 303
     assert env.systemd.interrupts == [env.systemd.launches[0]['unit']]
@@ -160,7 +176,7 @@ def test_notes_are_pending_and_history_retains_exact_snapshot(environment):
     folder = attempt(env, ident)
     (folder / 'operator-instructions.txt').write_text('First note')
     assert post(env, f'/runs/{ident}/notes', notes='Second note').status_code == 303
-    assert (env.controller.batch(ident) / 'instructions.txt').read_text() == 'Second note'
+    assert env.controller.journal.run(ident)['notes'] == 'Second note'
     assert (folder / 'operator-instructions.txt').read_text() == 'First note'
     env.systemd.units[env.systemd.launches[0]['unit']] = 'inactive'
     response = env.client.get('/?resume=' + ident)
@@ -219,6 +235,7 @@ def test_legacy_logs_stay_unverified(environment):
     folder = env.config.state / 'task-001-old'
     folder.mkdir()
     write(folder / 'result.json', dict(task_file='tasks/9-first.md', status='complete'))
+    env.controller.journal.import_legacy()
     item = env.controller.attempts()[0]
     assert item['status'] == 'unverified'
     assert item['model'] == item['reasoning'] == item['permissions'] == 'not recorded'
@@ -238,6 +255,7 @@ async def test_sse_emits_an_identified_snapshot(environment):
     event = await anext(response.body_iterator)
     assert event.startswith('id: batches~')
     assert 'Working now' in event and 'data:' in event
+    env.controller.journal.finish_attempt('~'.join(folder.relative_to(env.config.state).parts), 'complete', commit_sha='a' * 40)
     next_folder = attempt(env, ident, number=2)
     (next_folder / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Next task now'))) + '\n')
     next_event = await anext(response.body_iterator)
@@ -259,7 +277,8 @@ def test_systemd_adapter_uses_argv_not_a_shell(environment, monkeypatch):
     command, kwargs = calls[0]
     assert command[0] == 'systemd-run'
     assert '--property=Restart=no' in command
-    assert '--instructions-file' in command
+    assert '--run-id' in command
+    assert '--instructions-file' not in command
     assert 'shell' not in kwargs
     assert kwargs['pass_fds']
 
@@ -279,43 +298,42 @@ def test_operator_precedence_and_utf8_limit(tmp_path):
     assert runner.operator_instructions(path=path) == 'latest note'
 
 
-def test_runner_reads_notes_fresh_and_stops_between_tasks(environment, monkeypatch):
+def test_runner_reads_notes_fresh_and_advances_only_after_verification(environment, monkeypatch):
     env = environment
-    subprocess.run(['git', 'init', '-b', 'main', str(env.config.repo)], check=True, capture_output=True)
     ident = launch(env, notes='First note')
-    batch = env.controller.batch(ident)
-    args = SimpleNamespace(batch_dir=batch, task=None, max_tasks=2, model='fixture-model', reasoning_effort='medium', instructions='', instructions_file=batch / 'instructions.txt', stop_file=batch / 'stop-after-task')
+    args = SimpleNamespace(run_id=ident, task=None, max_tasks=2, model='fixture-model', reasoning_effort='medium', instructions=None, instructions_file=None)
     monkeypatch.setattr(runner, 'preflight', lambda *a, **kw: ('main', 'origin/main'))
     monkeypatch.setattr(runner, 'git', lambda *a: '')
-    monkeypatch.setattr(runner, 'verify_delivery', lambda *a: None)
+    verified = []
+    monkeypatch.setattr(runner, 'verify_delivery', lambda *a: verified.append(a[1]['task_file']))
     prompts = []
-    def execute(repo, folder, prompt, *args):
-        assert json.loads((batch / 'status.json').read_text())['completed'] == len(prompts)
+    def execute(repo, folder, prompt, *unused):
+        assert env.controller.journal.run(ident)['completed'] == len(prompts)
+        row = env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))
         prompts.append(prompt)
-        (batch / 'instructions.txt').write_text('Second note')
-        return dict(status='complete', task_file=f'tasks/{len(prompts)}-fixture.md', summary='fixture', commit_sha='a'*40, checks=['fixture'], local_checks_passed=True, next_action='')
+        env.controller.journal.update_run(ident, notes='Second note')
+        path = env.config.repo / row['task']
+        path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete'))
+        (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+        return dict(status='complete', task_file=row['task'], summary='fixture', commit_sha='a'*40, checks=['fixture'], local_checks_passed=True, next_action='')
     monkeypatch.setattr(runner, 'execute', execute)
     assert runner.run_queue(args, env.config.repo, env.config.state) == 0
     assert prompts[0].endswith('First note\n') and prompts[1].endswith('Second note\n')
-    assert json.loads((batch / 'status.json').read_text())['completed'] == 2
-    prompts.clear()
-    (batch / 'stop-after-task').touch()
-    assert runner.run_queue(args, env.config.repo, env.config.state) == 0
-    assert prompts == []
+    assert verified == ['tasks/9-first.md', 'tasks/2-second.md']
+    assert env.controller.journal.run(ident)['completed'] == 2
+    assert all(row['status'] == 'complete' for row in env.controller.journal.attempts())
 
 
 def test_runner_explicit_task_validation_records_failed_attempt(environment, monkeypatch):
     env = environment
     ident = launch(env)
-    batch = env.controller.batch(ident)
-    args = SimpleNamespace(batch_dir=batch, task='tasks/9-first.md', max_tasks=1, model='fixture-model', reasoning_effort='high', instructions='', instructions_file=batch / 'instructions.txt', stop_file=batch / 'stop-after-task')
+    args = SimpleNamespace(run_id=ident, task=None, max_tasks=1, model='fixture-model', reasoning_effort='high', instructions=None, instructions_file=None)
     monkeypatch.setattr(runner, 'preflight', lambda *a, **kw: ('main', 'origin/main'))
-    monkeypatch.setattr(runner, 'git', lambda *a: '')
     monkeypatch.setattr(runner, 'execute', lambda *a: dict(status='complete', task_file='tasks/2-second.md', summary='fixture', checks=[], local_checks_passed=True, commit_sha='a'*40, next_action=''))
     with pytest.raises(RuntimeError, match='different task'):
         runner.run_queue(args, env.config.repo, env.config.state)
-    folder = next(batch.glob('task-*'))
-    assert json.loads((folder / 'attempt.json').read_text())['status'] == 'failed'
+    assert env.controller.journal.attempts()[0]['status'] == 'failed'
+    assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
 
 
 def test_installer_renders_a_valid_private_user_service(tmp_path):
@@ -350,7 +368,7 @@ def test_startup_failures_remain_in_run_history(environment):
     ident = launch(env)
     unit = env.systemd.launches[0]['unit']
     env.systemd.units[unit] = 'inactive'
-    write(env.controller.batch(ident) / 'status.json', {'status': 'failed', 'message': 'Preflight failed'})
+    env.controller.journal.update_run(ident, status='failed', message='Preflight failed')
     assert env.controller.attempts() == []
     assert env.controller.batches()[0]['status'] == 'failed'
     response = env.client.get('/history')
@@ -360,9 +378,8 @@ def test_startup_failures_remain_in_run_history(environment):
 
 def test_real_cli_events_update_exact_task_and_keep_emitted_output(environment, tmp_path, monkeypatch):
     env = environment
-    folder = tmp_path / 'cli-attempt'
-    folder.mkdir()
-    write(folder / 'display.json', {'model': 'fixture-model', 'task': ''})
+    ident = launch(env)
+    folder = attempt(env, ident)
     binary = tmp_path / 'bin'
     binary.mkdir()
     fake = binary / 'codex'
@@ -379,7 +396,146 @@ print('diagnostic fixture', file=sys.stderr)
     monkeypatch.setenv('PATH', str(binary) + os.pathsep + os.environ['PATH'])
     result = runner.execute(env.config.repo, folder, 'Operator instruction fixture', 'fixture-model', reasoning='medium')
     assert result['status'] == 'blocked'
-    assert json.loads((folder / 'display.json').read_text())['task'] == 'tasks/9-first.md'
+    assert env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))['task'] == 'tasks/9-first.md'
+    assert not (folder / 'display.json').exists()
     assert 'malformed event retained' in (folder / 'events.jsonl').read_text()
     assert 'diagnostic fixture' in (folder / 'stderr.log').read_text()
     assert (folder / 'prompt.txt').read_text() == 'Operator instruction fixture'
+
+
+def test_preview_reads_refuse_symlinks_and_nonregular_files(environment, tmp_path):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident)
+    attempt_id = env.controller.attempt(folder)['id']
+    secret = tmp_path / 'private.txt'
+    secret.write_text('MUST_NOT_RENDER')
+    for filename in ['events.jsonl', 'stderr.log']:
+        path = folder / filename
+        path.unlink(missing_ok=True)
+        path.symlink_to(secret)
+        response = env.client.get('/attempts/' + attempt_id)
+        assert response.status_code == 400
+        assert 'MUST_NOT_RENDER' not in response.text
+        path.unlink()
+    os.mkfifo(folder / 'events.jsonl')
+    assert env.client.get('/attempts/' + attempt_id).status_code == 400
+    (folder / 'operator-instructions.txt').symlink_to(secret)
+    assert env.client.get(f'/attempts/{attempt_id}/files/operator-instructions.txt').status_code == 400
+    alias = 'a' * 32
+    (env.config.state / 'batches' / alias).symlink_to(folder, target_is_directory=True)
+    assert env.client.get('/runs/' + alias).status_code == 400
+    (env.config.state / 'task-alias').symlink_to(folder, target_is_directory=True)
+    assert env.client.get('/attempts/task-alias').status_code == 400
+
+
+def test_malformed_event_fields_and_result_fields_keep_the_view_available(environment):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident)
+    events = [None, [], {'type': 'item.completed', 'item': []},
+              {'type': 'item.completed', 'item': {'type': 'agent_message', 'text': {'bad': True}}},
+              {'type': 'item.completed', 'item': {'type': 'command_execution', 'command': 'ls', 'aggregated_output': None}},
+              {'type': 'item.completed', 'item': {'type': 'file_change', 'changes': None}},
+              {'type': 'item.completed', 'item': {'type': 'file_change', 'changes': [None, {'path': []}]}},
+              {'type': 'item.completed', 'item': {'type': 'agent_message', 'text': 'Still readable'}}]
+    (folder / 'events.jsonl').write_text('\n'.join(map(json.dumps, events)) + '\n')
+    for result in [{'checks': 123}, {'summary': []}, {'commit_sha': None}]:
+        write(folder / 'result.json', result)
+        response = env.client.get('/attempts/' + env.controller.attempt(folder)['id'])
+        assert response.status_code == 200
+        assert 'Still readable' in response.text
+        assert 'Structured result is incomplete' in response.text
+
+
+def test_queue_does_not_retain_full_task_documents(environment):
+    assert all('text' not in task for task in tasks.queue(environment.config.repo))
+
+
+def test_dead_cli_attempt_is_interrupted_not_running(environment):
+    env = environment
+    run = env.controller.journal.create_run('fixture', 'high', 1, 'tasks/9-first.md', '')
+    folder = env.config.state / 'batches' / run['id'] / 'task-old-cli'
+    folder.mkdir(parents=True)
+    env.controller.journal.begin_attempt(run['id'], '~'.join(folder.relative_to(env.config.state).parts), 1, 'tasks/9-first.md')
+    env.controller.journal.update_run(run['id'], status='running', pid=os.getpid(), process_identity=process_identity())
+    with (env.config.state / 'runner.lock').open('a') as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert env.controller.attempt(folder)['status'] == 'running'
+    env.controller.journal.update_run(run['id'], pid=None, process_identity=None)
+    assert env.controller.attempt(folder)['status'] == 'interrupted'
+    assert env.controller.journal.attempt('~'.join(folder.relative_to(env.config.state).parts))['status'] == 'interrupted'
+
+
+
+@pytest.mark.asyncio
+async def test_sse_refreshes_when_only_verification_evidence_changes(environment):
+    env = environment
+    ident = launch(env)
+    folder = attempt(env, ident, status='failed')
+    route = next(r for r in env.app.routes if getattr(r, 'path', '') == '/runs/{ident}/events')
+    async def receive():
+        return {'type': 'http.request', 'body': b'', 'more_body': False}
+    request = Request({'type': 'http', 'method': 'GET', 'path': '/', 'headers': [], 'query_string': b''}, receive)
+    response = await route.endpoint(request, ident)
+    await anext(response.body_iterator)
+    env.controller.journal.finish_attempt('~'.join(folder.relative_to(env.config.state).parts), 'failed', 'Publication rejected')
+    event = await anext(response.body_iterator)
+    assert 'Publication rejected' in event
+    await response.body_iterator.aclose()
+
+
+def test_assignment_is_visible_before_any_agent_event_and_cannot_be_skipped(environment):
+    env = environment
+    response = post(env, notes='Keep this task')
+    assert response.status_code == 303
+    ident = response.headers['location'].split('/')[-1]
+    assert 'tasks/9-first.md' in env.client.get(response.headers['location']).text
+    assert not env.controller.journal.attempts()
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    task = env.config.repo / 'tasks/9-first.md'
+    task.write_text(task.read_text().replace('planned', 'complete'))
+    response = post(env, task='tasks/2-second.md')
+    assert response.status_code == 400 and 'must be continued' in response.text
+    resumed = env.client.get('/?resume=' + ident)
+    assert 'Keep this task' in resumed.text
+    response = post(env, notes='Keep this task')
+    new_ident = response.headers['location'].split('/')[-1]
+    assert env.controller.journal.run(new_ident)['task'] == 'tasks/9-first.md'
+
+
+def test_unassigned_dirty_work_stops_without_creating_an_assignment(environment):
+    env = environment
+    (env.config.repo / 'unassigned.txt').write_text('Preserve this work')
+    response = post(env)
+    assert response.status_code == 400 and 'Unassigned Git work' in response.text
+    assert not env.controller.journal.latest()
+    assert not env.systemd.launches
+    assert (env.config.repo / 'unassigned.txt').read_text() == 'Preserve this work'
+
+
+def test_waiting_reason_comes_from_manifest_hold(environment):
+    env = environment
+    path = env.config.repo / 'tasks/queue.json'
+    manifest = json.loads(path.read_text())
+    manifest['sections'][0]['tasks'][0]['hold'] = 'Wait for explicit human review'
+    path.write_text(json.dumps(manifest))
+    response = env.client.get('/')
+    assert response.status_code == 200
+    assert 'Wait for explicit human review' in response.text
+    assert 'tasks/9-first.md' in response.text
+    assert post(env, task='tasks/9-first.md').status_code == 400
+    assert not env.systemd.launches
+
+
+def test_late_launch_cannot_reopen_or_downgrade_a_verified_run(environment, monkeypatch):
+    env = environment
+    ident = launch(env)
+    env.controller.journal.update_run(ident, status='complete')
+    newer = env.controller.journal.create_run('fixture', 'high', 1, 'tasks/2-second.md', '')
+    args = SimpleNamespace(run_id=ident, task=None, instructions=None, instructions_file=None)
+    monkeypatch.setattr(runner, 'preflight', lambda *a, **kw: ('main', 'origin/main'))
+    with pytest.raises(RuntimeError, match='already started'):
+        runner.run_queue(args, env.config.repo, env.config.state)
+    assert env.controller.journal.run(ident)['status'] == 'complete'
+    assert env.controller.journal.latest()['id'] == newer['id']

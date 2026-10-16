@@ -1,3 +1,8 @@
+<section class="card">
+  <h2>Next task</h2>
+  <p>{{ selection.task or 'Waiting' }}</p>
+  <p class="hint">{{ selection.reason }}</p>
+</section>
 {% from 'base.html' import icon, badge %}
 <section class="card current-card">
   <div class="card-heading">
@@ -9,6 +14,7 @@
     <h3>CLI runner is active</h3>
     <p>It owns this checkout. Follow its latest attempt below; start controls will wait until it stops.</p>
   {% elif current.live %}
+    <h3>{{ current.task }}</h3>
     <div class="live-line">
       <span class="connection-dot"></span> Agent loop is running
     </div>

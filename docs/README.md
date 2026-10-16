@@ -5,7 +5,7 @@ Start here after [AGENTS.md](../AGENTS.md). This index routes readers to authori
 ## 90-second agent boot sequence
 
 1. Read [AGENTS.md](../AGENTS.md) and [Project vocabulary](project-vocabulary.md).
-2. For queued work, use [tasks/README.md](../tasks/README.md) to select one eligible executable task, then read that task and its required predecessor evidence completely. Preserve human holds and already-admitted work.
+2. For queued work, use the validated [queue manifest](../tasks/queue.json) and its generated [table](../tasks/README.md) to select one eligible executable task, then read that task and its required predecessor evidence completely. Preserve human holds and already-admitted work.
 3. Read the relevant domain owners in the table below and any applicable directory `AGENTS.md`.
 4. Inspect current code/tests. Identify the authoritative path and documentation impact before editing.
 
@@ -41,7 +41,7 @@ Each row owns a different kind of information. Read and update the owner wheneve
 | [dashboard-view-design.md](dashboard-view-design.md) | Existing view composition, states and actual-screen review criteria |
 | [task-authoring.md](task-authoring.md) | Task size/readiness, acceptance, no-open-question completion, verification ownership and Git delivery |
 | [tasks/TEMPLATE.md](../tasks/TEMPLATE.md) | Executable task form; task-specific decisions, failures and evidence |
-| [tasks/README.md](../tasks/README.md) | Sole current queue order, next pointer, admission and suspended/deferred work |
+| [tasks/queue.json](../tasks/queue.json) | Sole execution order and human holds; generates [tasks/README.md](../tasks/README.md) |
 | [README.md](../README.md) | Human-facing repository overview and quick start |
 
 The dashboard has an additional [directory contract](../apps/control-panel/AGENTS.md). Shared Auth/dashboard UI changes involve both frontend and design owners; generated customer templates keep their own visual/product conventions.

@@ -29,7 +29,7 @@
       <section class="card">
         <h2>Private run files</h2>
         <div class="download-list">
-          {% for filename in ['prompt.txt','operator-instructions.txt','events.jsonl','stderr.log','result.json','display.json'] %}
+          {% for filename in ['prompt.txt','operator-instructions.txt','events.jsonl','stderr.log','result.json'] %}
             <a href="/attempts/{{ attempt.id }}/files/{{ filename }}">{{ icon("download") }} {{ filename }}</a>
           {% endfor %}
         </div>

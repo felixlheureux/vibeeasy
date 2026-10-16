@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +30,22 @@ const historicalDocs = new Set([
 ]);
 
 const errors = [];
+
+const queueCheck = spawnSync(
+  "python3",
+  ["-B", "scripts/runner_queue.py", "--check"],
+  {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 10000,
+    maxBuffer: 65536,
+  },
+);
+if (queueCheck.error || queueCheck.status !== 0) {
+  errors.push(
+    `Task queue validation failed: ${queueCheck.error?.message ?? queueCheck.stderr.trim()}`,
+  );
+}
 
 for (const file of activeDocs) {
   if (!existsSync(resolve(root, file))) {

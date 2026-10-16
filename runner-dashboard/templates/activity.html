@@ -17,7 +17,7 @@
           <p>Next: {{ attempt.result.next_action }}</p>
         {% endif %}
         {% if attempt.status == "complete" %}
-          <p class="success-note">Publication verified · {{ attempt.result.commit_sha[:12] }}</p>
+          <p class="success-note">Publication verified · {{ attempt.commit_sha[:12] }}</p>
         {% else %}
           <p class="hint">Agent outcome: {{ attempt.result.status }} · delivery {{ attempt.status }}</p>
         {% endif %}
@@ -39,7 +39,7 @@
         {% if entry.label == "Agent" %}
           <div class="agent-copy">{{ entry.content }}</div>
         {% else %}
-          <details data-key="{{ loop.revindex }}">
+          <details data-key="{{ attempt.id }}:{{ entry.key }}">
             <summary>{{ entry.content.split("\n")[0][:180] or 'View output' }}</summary>
             <pre>{{ entry.content }}</pre>
             {% if entry.truncated %}

@@ -52,18 +52,29 @@ prints the allowed login so you can verify it.
 4. After a successful first run, increase the limit for sequential tasks. A blocker,
    failed check or invalid publication stops the loop early.
 
-The task page is a read-only projection of Markdown in the checkout. Queue links
-appear in their first occurrence order, including parent indexes and completed
-references. The agent reads the actual queue, dependencies and human holds to decide
-eligibility. The dashboard does not maintain another admission queue or mark tasks
-complete itself. **Task status** in Markdown and **attempt outcome** in logs are
-different things.
+The task page reads the validated `tasks/queue.json` manifest in execution order,
+with explicit human hold reasons. Requirements, canonical status, dependencies and
+completion evidence remain in each task Markdown file. `tasks/README.md` is generated
+with `python3 scripts/runner_queue.py --write`; `pnpm docs:check` rejects drift.
+The CLI and dashboard share one selector: the first incomplete task must have
+unambiguous metadata, completed prerequisites and no hold. A blocked predecessor
+stops the sequence. Parent plans and historical links never become assignments.
+The overview shows **Next task** and **why it is waiting** before launch.
+
+Unfinished work retains its exact journal assignment and saved instructions.
+Continue launches a fresh conversation on that task, inspecting the actual diff.
+An explicit assignment cannot skip it or an earlier queued task. Unassigned Git
+changes/local commits require inspection and an explicit task before admission.
+Advancement requires the existing check/Git publication verification, completed task
+metadata and a fresh generated queue. Task status and attempt outcome remain distinct.
 
 Command output appears when Codex emits its command-completion event; this is not
 a terminal emulator. Activity shows up to 40 recent entries from a 128 KiB byte
 window, with long entries shortened to 12,000 characters. Truncation is labeled;
 download `events.jsonl` for the full emitted record. Reconnecting refreshes the
-current snapshot. History lists the 100 most recent attempts, including older CLI
+current snapshot, including changes to runner verification. Expanded command output
+stays attached to the same event as the window advances. Malformed event/result
+fields cannot establish success or break the activity view. History lists the 100 most recent attempts, including older CLI
 logs; History also lists the 30 most recent web runs, including startup failures.
 Older records without runner verification/settings say **unverified** or
 **not recorded**; an agent's success message alone never becomes verified success.
@@ -101,7 +112,7 @@ The CLI supports the same behavior:
 
 - **Close the browser / disconnect SSH:** work continues in its own user systemd
   unit, independently of the web service. No tmux session is needed for web runs.
-- **Stop after task:** creates a marker checked before another task starts. The
+- **Stop after task:** commits a stop request checked atomically before admitting another task. The
   current task finishes normally. If the next invocation has already started,
   that invocation is the current task.
 - **Stop now:** prevents another task and sends SIGINT to the exact owned runner
@@ -135,11 +146,19 @@ Configuration: `~/.config/vibeeasy-dashboard/config.json` (mode 0600). It contai
 the checkout, allowed Tailscale login, public HTTPS origin, venv Python and CSRF
 token. Change the allowed login there and restart the dashboard if needed.
 
-Runs: `~/.local/state/vibeeasy-run/<checkout-hash>/batches/<run-id>/`.
-`request.json` stores launch settings, `instructions.txt` the latest pending note,
-`runner.log` startup/runner diagnostics, and `status.json` the batch outcome.
-Each `task-*` directory contains the existing runner logs plus an `attempt.json`
-verification outcome. Logs/notes are private, not committed or automatically
+State: `~/.local/state/vibeeasy-run/<checkout-hash>/journal.sqlite3` (mode 0600).
+This single SQLite journal owns runs, attempts, settings, exact assignments,
+pending notes, immutable instruction snapshots, stop requests and verification.
+Short transactions commit assignment/instructions before launch; no database
+transaction spans systemd, Codex or Git operations. Run liveness still requires
+systemd/process inspection and the checkout lock, never a database status alone.
+
+Logs: `batches/<run-id>/runner.log` and `task-*/` artifact directories under that
+same state root. Existing `events.jsonl`, `prompt.txt`, `schema.json`,
+`operator-instructions.txt`, `stderr.log` and `result.json` remain files. New runs
+write no request/status/display JSON files. On startup the dashboard imports up to
+100 recent legacy attempts as unverified read-only history; older files remain
+untouched and imported records cannot authorize continuation. Logs/notes are private, not committed or automatically
 rotated. Review disk usage periodically and remove only finished logs you no longer
 need; do not remove active run directories.
 
@@ -157,7 +176,7 @@ version at startup. No automatic self-update is performed.
 
 FastAPI/Uvicorn + Jinja2, HTMX 2, server-sent events, Tailwind 4 and Lucide SVGs.
 Assets are local, with no CDN calls. The small browser script only handles SSE
-reconnection, output expansion and form feedback. State is local JSON/files; one
+reconnection, output expansion and form feedback. State is one local SQLite file plus log/artifact files; one
 worker executes the existing `scripts/vibeeasy-run.py` through `systemd-run --user`.
 The runner remains the owner of prompts, Codex execution and Git verification.
 
@@ -165,7 +184,9 @@ The server binds **127.0.0.1** with forwarded-header trust disabled. It requires
 the configured Host and allowed `Tailscale-User-Login` injected by Serve. POSTs also
 require the exact HTTPS Origin and a per-install CSRF token. Markdown is sanitized,
 logs are escaped, file downloads are confined/allowlisted, and control/log windows
-are bounded. Serve strips client-supplied identity headers; loopback and trusted
+are bounded. Private record previews and downloads refuse symbolic links and
+nonregular files; run/attempt discovery ignores linked directories. Queue listings
+retain metadata rather than the full task documents. Serve strips client-supplied identity headers; loopback and trusted
 VM processes are part of this boundary. This is for your dedicated single-user
 VM, not a sandbox against other local users/processes or malicious agent code.
 Do not bind it to `0.0.0.0`, expose it directly, or put it behind a proxy that accepts
@@ -187,6 +208,8 @@ python3 -m venv runner-dashboard/.venv
 runner-dashboard/.venv/bin/python -m pip install -r runner-dashboard/requirements-dev.txt
 runner-dashboard/.venv/bin/python -B -m pytest -q runner-dashboard/tests
 runner-dashboard/.venv/bin/python -B scripts/test-vibeeasy-run.py
+python3 -B scripts/test-runner-queue.py
+python3 -B scripts/runner_queue.py --check
 bash -n runner-dashboard/install.sh
 
 # Only when changing assets; normal installation uses committed outputs:
@@ -197,7 +220,19 @@ npm run --prefix runner-dashboard build
 Tests use real HTTP routing, temporary files, Git and OS locks with a narrow fake
 systemd adapter/fake CLI. They cover admission, uncertain launch, continuation,
 instruction precedence/snapshots, stopping, identity/Origin/CSRF, path confinement,
-escaping, bounds and SSE snapshots. They do not prove real VM systemd/Tailscale
-startup, real-account model access or hosted task acceptance. Verify one actual
+escaping, malformed logs, bounds and SSE snapshots.
+
+On a Linux host with an available user systemd session, run the separate host gate:
+
+```bash
+runner-dashboard/.venv/bin/python -B -m pytest -q runner-dashboard/tests/host_smoke.py
+```
+
+This launches disposable units through the real systemd adapter with an owned
+fixture process in a temporary checkout. It verifies launch, controller reconnect,
+duplicate-start prevention, pending notes, stop-after-task, SIGINT and unit/lock
+settlement. It never invokes Codex or changes Serve routes; missing user systemd
+fails the gate. Neither suite proves Tailscale HTTPS/identity routing, boot/logout
+behavior, real-account model access or hosted task acceptance. Verify one actual
 task from the VM before enabling a long queue. Follow the ordinary repository
 validation rules when changing product code too.

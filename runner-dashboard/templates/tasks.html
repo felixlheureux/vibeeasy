@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
   <div class="page-heading">
-    <div class="eyebrow">REPOSITORY → TASKS/README.MD</div>
+    <div class="eyebrow">REPOSITORY → TASKS/QUEUE.JSON</div>
     <h1>Task queue</h1>
-    <p>Repository order and recorded status. The agent checks dependencies and human holds before implementation.</p>
+    <p>Validated execution order, task status and explicit human holds. The runner checks admission before launching Codex.</p>
   </div>
   <form class="filter-bar"
         action="/tasks"
@@ -19,7 +19,7 @@
     </label>
     <select name="status" aria-label="Filter status">
       <option value="">All statuses</option>
-      {% for item in ['planned','in_progress','blocked','awaiting_acceptance','complete','suspended'] %}
+      {% for item in ['planned','in_progress','blocked','awaiting_acceptance','complete','suspended','held'] %}
         <option value="{{ item }}" {{ 'selected' if status == item }}>{{ item|replace('_', ' ') }}</option>
       {% endfor %}
     </select>

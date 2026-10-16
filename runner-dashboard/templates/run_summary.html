@@ -1,5 +1,6 @@
 {% from 'base.html' import icon, badge %}
 <section class="card run-summary">
+  <h2>{{ run.task }}</h2>
   <div class="summary-top">
     <div class="inline-actions">
       {{ badge('running' if run.live and run.status not in ['complete','failed','interrupted'] else run.status) }}

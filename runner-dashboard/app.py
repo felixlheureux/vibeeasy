@@ -10,12 +10,13 @@ import tempfile
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from starlette.background import BackgroundTask
 
-from runtime import Config, Controller, read_json, tail
+from runtime import Config, Controller, open_private, read_json, tail
 import tasks
 
 ROOT = Path(__file__).parent
@@ -100,16 +101,23 @@ def create_app(config=None, systemd=None):
         notes = ""
         if resume:
             folder = controller.batch(resume)
-            defaults.update(read_json(folder / "request.json"))
-            notes = (folder / "instructions.txt").read_text()
+            defaults.update(controller.journal.run(resume))
+            defaults["task"] = defaults["explicit_task"]
+            notes = defaults["notes"]
+        elif not task and controller.journal.pending():
+            pending = controller.journal.pending()
+            previous = controller.journal.run(pending['run_id'])
+            defaults.update(previous)
+            defaults['task'] = previous['explicit_task']
+            notes = pending['notes']
         elif task:
             defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
         return page(request, "home.html", nav="overview", defaults=defaults, notes=notes,
-                    current=controller.current(), attempts=controller.attempts()[:5])
+                    current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
 
     @app.get("/overview", response_class=HTMLResponse)
     def overview(request: Request):
-        return page(request, "overview.html", current=controller.current(), attempts=controller.attempts()[:5])
+        return page(request, "overview.html", current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
 
     @app.get("/tasks", response_class=HTMLResponse)
     def task_list(request: Request, q: str = "", status: str = ""):
@@ -136,12 +144,8 @@ def create_app(config=None, systemd=None):
 
     def batch_values(ident):
         folder = controller.batch(ident)
-        current = controller.current()
-        if current.get("id") != ident:
-            current = {**read_json(folder / "request.json"), **read_json(folder / "status.json"), "live": False}
-            if current.get("status") not in {"complete", "failed", "interrupted", "stopped", "blocked", "needs_cloud", "no_work"}:
-                current["status"] = "interrupted"
-        return {"run": current, "notes": (folder / "instructions.txt").read_text(),
+        current = controller.run_state(controller.journal.run(ident))
+        return {"run": current, "notes": current['notes'],
                 "runner_log": tail(folder / "runner.log", 16000)[0]}
 
     @app.get("/runs/{ident}", response_class=HTMLResponse)
@@ -163,15 +167,16 @@ def create_app(config=None, systemd=None):
         attempt = controller.attempt(folder)
         activity = controller.activity(folder)
         revisions = [str(path.stat().st_mtime_ns) if path.exists() else "0"
-                     for path in [folder / "display.json", folder / "result.json"]]
-        token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], *revisions])
+                     for path in [folder / "result.json"]]
+        token = ":".join([attempt["id"], str(activity["cursor"]), attempt["status"], str(controller.journal.attempt(attempt["id"])["finished_at"]), *revisions])
         if attempt["status"] in {"complete", "failed", "interrupted", "blocked", "needs_cloud", "no_work"}:
             activity["phase"] = "Attempt " + attempt["status"].replace("_", " ")
         return {"attempt": attempt, "activity": activity, "token": token}
 
     def latest_batch(ident):
-        folder = controller.batch(ident)
-        return max(folder.glob("task-*"), key=lambda p: p.name, default=None)
+        controller.batch(ident)
+        rows = controller.journal.attempts(1, ident)
+        return controller.attempt_path(rows[0]['id']) if rows else None
 
     async def stream(request, locate):
         previous = request.headers.get("last-event-id") or request.query_params.get("cursor", "")
@@ -196,7 +201,7 @@ def create_app(config=None, systemd=None):
     def attempt_page(request: Request, ident: str):
         folder = controller.attempt_path(ident)
         return page(request, "attempt.html", nav="history", **activity_values(folder),
-                    notes=tail(folder / "operator-instructions.txt", 16384)[0], stderr=tail(folder / "stderr.log", 16000)[0])
+                    notes=controller.journal.attempt("~".join(folder.relative_to(controller.state).parts))["instructions"], stderr=tail(folder / "stderr.log", 16000)[0])
 
     @app.get("/attempts/{ident}/events")
     async def attempt_events(request: Request, ident: str):
@@ -205,13 +210,21 @@ def create_app(config=None, systemd=None):
 
     @app.get("/attempts/{ident}/files/{filename}")
     def download(ident: str, filename: str):
-        if filename not in {"prompt.txt", "operator-instructions.txt", "events.jsonl", "stderr.log", "result.json", "display.json"}:
+        if filename not in {"prompt.txt", "operator-instructions.txt", "events.jsonl", "stderr.log", "result.json"}:
             raise ValueError("Unknown log file.")
         folder = controller.attempt_path(ident)
-        path = (folder / filename).resolve(strict=True)
-        if path.parent != folder:
-            raise ValueError("Log file must stay inside its attempt directory.")
-        return FileResponse(path, media_type="text/plain", filename=filename)
+        source = open_private(folder / filename)
+
+        def chunks():
+            try:
+                while data := source.read(64 * 1024):
+                    yield data
+            finally:
+                source.close()
+
+        return StreamingResponse(chunks(), media_type="text/plain",
+                                 headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+                                 background=BackgroundTask(source.close))
 
     @app.get("/workspace", response_class=HTMLResponse)
     def workspace(request: Request):

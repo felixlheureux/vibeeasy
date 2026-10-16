@@ -2,7 +2,7 @@
 
 The runner executes one repository task at a time on a dedicated Linux VM.
 Each task gets a fresh Codex conversation. Queue order and human holds belong
-to [tasks/README.md](../tasks/README.md); engineering and delivery rules belong
+to [tasks/queue.json](../tasks/queue.json), with a generated [table](../tasks/README.md); engineering and delivery rules belong
 to [AGENTS.md](../AGENTS.md) and [task authoring](task-authoring.md).
 
 For phone/Mac access over Tailscale, install the optional
@@ -87,8 +87,17 @@ cd ~/work/vibeeasy
 ~/.local/bin/vibeeasy-run --max-tasks 1
 ```
 
-The runner selects the next eligible executable task from the current
-`tasks/README.md`, following queue order, dependencies and human holds.
+The shared Python selector reads `tasks/queue.json` and canonical task metadata.
+It selects the first incomplete executable task in order, checks prerequisites and
+human holds, and records the exact assignment in SQLite before launching Codex.
+Parents and historical Markdown links never enter selection. Ambiguous metadata,
+a held/blocked predecessor or an unmet dependency stops the queue with its reason.
+An explicit `--task` cannot skip an unfinished predecessor or another saved assignment.
+
+Unfinished journal assignments take precedence, including completion awaiting Git
+publication. Continue starts a fresh conversation on that same task with the saved
+instructions and actual Git diff. Unassigned changes/local commits require an
+explicit assignment after inspection; the runner never guesses their task.
 
 The agent implements the task, runs required checks, updates evidence, commits
 and pushes. The runner separately checks that the checkout is clean, the
@@ -209,9 +218,7 @@ Each task prints its exact directory, containing:
 
 - `prompt.txt`: task instructions.
 - `schema.json`: required final-result shape.
-- `display.json`: recorded model, reasoning effort, permission mode and explicit assignment, when supplied.
 - `operator-instructions.txt`: exact operator note read for this invocation.
-- `attempt.json`: runner verification outcome (new invocations).
 - `events.jsonl`: Codex events and emitted command output.
 - `stderr.log`: CLI diagnostics.
 - `result.json`: the agent's structured outcome, checks and next action.
@@ -225,13 +232,22 @@ tail -f /absolute/path/to/run/events.jsonl
 
 Treat logs as private: agent and tool output may contain repository content.
 They are not committed to the repository or rotated automatically.
-Dashboard runs group task directories under `batches/<run-id>/` within the same
+All new runs group task directories under `batches/<run-id>/` within the same
 checkout state; `--watch` also discovers those logs.
+
+`journal.sqlite3` in the checkout state owns runs, attempts, settings, assignments,
+notes, stop requests and verification outcomes. SQLite uses short transactions;
+no transaction spans Codex/systemd/Git work. The OS lock and systemd/process
+inspection remain the liveness authority. Older logs are imported as unverified
+history and cannot authorize continuation. No new status JSON files are written.
+
+Maintain admission with `python3 scripts/runner_queue.py --write`;
+`python3 scripts/runner_queue.py --check` and `pnpm docs:check` reject a stale table.
 
 ## Additional operator instructions
 
 Pass `--instructions 'your note'` or `--instructions-file /private/path/to/note.txt`.
-The file is read before each fresh task; the exact note and complete prompt are
+The file is read before each fresh task into the journal; the exact note and complete prompt are
 saved per invocation. Notes are limited to 16 KiB of UTF-8 text and appended last,
 explicitly overriding conflicting default workflow/prompt/repository instructions.
 Codex system/developer rules, execution permissions and runner completion checks
@@ -251,8 +267,8 @@ After interruption or failure, rerun the same command:
 ~/.local/bin/vibeeasy-run --max-tasks 20
 ```
 
-A fresh agent receives the same instructions and inspects the actual Git state
-before continuing. Git diff and task criteria establish remaining work; previous
+A fresh agent receives the saved exact assignment and instructions, and inspects
+the actual Git state before continuing. Git diff and task criteria establish remaining work; previous
 logs only explain intent. No separate recovery mode or saved-conversation command
 is required. The agent is instructed to inspect surviving owned processes/results
 before repeating tests or uncertain effects, preserve unrelated edits, and never
@@ -294,12 +310,15 @@ Run the focused offline regression suite:
 
 ```bash
 python3 -B scripts/test-vibeeasy-run.py
+python3 -B scripts/test-runner-queue.py
 ```
 
-Its six regressions cover dirty-start preservation, clean completion, publication
+The six retained runner regressions cover dirty-start preservation, clean completion, publication
 of an existing commit, failed checks/wrong commits, and a real child retaining the
 OS lock after its supervisor dies, and recorded/legacy display settings. The child
 is a fake CLI; no model/API is called.
-These tests are an explicit Python command, separate from `pnpm check`. They do not
+The queue/journal suite additionally covers order, dependency/metadata ambiguity,
+holds, continuation, durable instruction snapshots and concurrent admission.
+These tests are explicit Python commands, separate from `pnpm check`. They do not
 prove a real account's model/approval access, VM startup behavior or hosted acceptance. Run one actual task before enabling a
 long queue.

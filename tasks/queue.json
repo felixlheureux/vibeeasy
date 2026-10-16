@@ -1,0 +1,383 @@
+{
+  "version": 1,
+  "context": "**Foundation evidence:** 522 is complete with real PostgreSQL fixture, Auth/Platform and fresh deterministic proof. 526's explicit human waiver and interrupted-rerun evidence remain recorded in its task. 515/516 removed Project archival interfaces, private state and guards locally while preserving owned Projects/data; the coherent rollout remains pending at 489. 513 remains human-suspended; 434's separate named-host proof and 448's explicit host deferral remain unchanged.",
+  "sections": [
+    {
+      "title": "1. Backend foundations",
+      "context": "[514](514-backend-simplification-plan.md) owns the researched target design, complete Project archival removal and shared mechanics. 470 and 519\u2013522 completed the required diagnostic and PostgreSQL foundations. Existing Projects and data remain when archival is removed; future proper deletion is out of scope. These foundations and the runtime/source redesign ship together at 489, with no intermediate compatibility deployment.",
+      "tasks": []
+    },
+    {
+      "title": "2. Reliable workspaces and durable source \u2014 after 522",
+      "context": "Parents [493](493-agent-workspace-reliability-plan.md) and [471](471-background-source-autosave-plan.md) share this sequence. Establish one runtime owner and inspectable commands before autosave; then interleave recovery, guidance and resource retirement at their dependencies. R2 stores saved source, checkpoints pin releases, and development DB snapshots are removed completely. All VibeEasy development data may be reset without migration; separate production is excluded. 489 owns one coherent rollout.",
+      "tasks": [
+        {
+          "file": "tasks/494-native-command-receipts.md",
+          "summary": "Record native command lifecycle independently of application success",
+          "hold": null
+        },
+        {
+          "file": "tasks/495-native-command-inspection-and-cancellation.md",
+          "summary": "Inspect, wait for and cancel an exact native command",
+          "hold": null
+        },
+        {
+          "file": "tasks/496-single-owner-workspace-admission.md",
+          "summary": "Replace Project-wide effect fences with runtime-owned mutation admission",
+          "hold": null
+        },
+        {
+          "file": "tasks/497-source-only-workspace-preparation.md",
+          "summary": "Open and edit source without preparing the application runtime",
+          "hold": null
+        },
+        {
+          "file": "tasks/498-independent-workspace-observations.md",
+          "summary": "Keep workspace diagnostics usable when optional roles fail",
+          "hold": null
+        },
+        {
+          "file": "tasks/499-resumable-workspace-exec.md",
+          "summary": "Expose resumable command execution through REST and MCP",
+          "hold": null
+        },
+        {
+          "file": "tasks/500-website-development-validation.md",
+          "summary": "Make Website validation appropriate for generated Projects",
+          "hold": null
+        },
+        {
+          "file": "tasks/472-source-revision-format-and-policy.md",
+          "summary": "Source manifest and inclusion policy",
+          "hold": null
+        },
+        {
+          "file": "tasks/473-native-source-capture.md",
+          "summary": "Bounded native source capture",
+          "hold": null
+        },
+        {
+          "file": "tasks/474-r2-source-revision-store.md",
+          "summary": "Immutable R2 files/manifests",
+          "hold": null
+        },
+        {
+          "file": "tasks/475-source-revision-publication-ledger.md",
+          "summary": "Fenced revision publication",
+          "hold": null
+        },
+        {
+          "file": "tasks/476-background-source-save-service.md",
+          "summary": "One background save attempt",
+          "hold": null
+        },
+        {
+          "file": "tasks/477-durable-source-autosave-scheduling.md",
+          "summary": "Durable coalescing and retry policy",
+          "hold": null
+        },
+        {
+          "file": "tasks/478-source-mutation-and-command-autosave.md",
+          "summary": "Edit/command/background writer coverage",
+          "hold": null
+        },
+        {
+          "file": "tasks/479-production-database-applicability-without-dev-snapshot.md",
+          "summary": "Production DB applicability without snapshots",
+          "hold": null
+        },
+        {
+          "file": "tasks/480-disposable-development-database-recovery.md",
+          "summary": "Disposable development database",
+          "hold": null
+        },
+        {
+          "file": "tasks/481-workspace-recovery-from-latest-source-save.md",
+          "summary": "Latest saved-source recovery",
+          "hold": null
+        },
+        {
+          "file": "tasks/501-source-preserving-workspace-recovery.md",
+          "summary": "Source-preserving recovery without manual lock repair",
+          "hold": null
+        },
+        {
+          "file": "tasks/482-deployment-build-from-saved-source-revision.md",
+          "summary": "Remote-revision build/migration inputs",
+          "hold": null
+        },
+        {
+          "file": "tasks/483-checkpoint-flush-and-pin-source-revision.md",
+          "summary": "Checkpoint flush/pin and release intent",
+          "hold": null
+        },
+        {
+          "file": "tasks/484-saved-source-revision-download.md",
+          "summary": "Saved-source ZIP without compute",
+          "hold": null
+        },
+        {
+          "file": "tasks/485-source-save-status-and-agent-contracts.md",
+          "summary": "Shared source-save state and agent guidance",
+          "hold": null
+        },
+        {
+          "file": "tasks/502-simple-agent-development-guidance.md",
+          "summary": "Concise agent workflow; no guidance admission receipts",
+          "hold": null
+        },
+        {
+          "file": "tasks/486-dashboard-source-save-visibility.md",
+          "summary": "Dashboard saved/pending/failure visibility",
+          "hold": null
+        },
+        {
+          "file": "tasks/487-source-flush-before-idle-retirement.md",
+          "summary": "Source flush before idle retirement/compute replacement",
+          "hold": null
+        },
+        {
+          "file": "tasks/488-source-revision-retention-and-cleanup.md",
+          "summary": "Bounded safe retention and cleanup",
+          "hold": null
+        },
+        {
+          "file": "tasks/491-remove-development-db-snapshot-capability.md",
+          "summary": "Remove DB snapshot code/schema/config and obsolete docs",
+          "hold": null
+        },
+        {
+          "file": "tasks/503-retired-workspace-coordination-removal.md",
+          "summary": "Retire old coordination/maintenance resources and instructions",
+          "hold": null
+        },
+        {
+          "file": "tasks/529-workspace-request-budget-acceptance.md",
+          "summary": "Prove request budgets, bounded observation and quiet cold Projects before cutover",
+          "hold": null
+        },
+        {
+          "file": "tasks/492-development-db-snapshot-resource-retirement.md",
+          "summary": "Clean development reset and snapshot resource removal",
+          "hold": null
+        },
+        {
+          "file": "tasks/489-source-autosave-clean-development-cutover.md",
+          "summary": "Clean development cutover and old-code removal",
+          "hold": null
+        },
+        {
+          "file": "tasks/490-source-autosave-hosted-acceptance.md",
+          "summary": "Fresh durability and exact-source release acceptance",
+          "hold": null
+        },
+        {
+          "file": "tasks/504-workspace-reliability-hosted-acceptance.md",
+          "summary": "Continued development after execution/runtime failures",
+          "hold": null
+        }
+      ]
+    },
+    {
+      "title": "3. Shared backend simplification \u2014 after 504",
+      "context": "Reuse accepted diagnostics and source/runtime ownership. Keep domain authorization, privacy, retry and external-effect policy at their existing owners; share only equivalent mechanics. 525 must accept this final candidate before performance work measures it.",
+      "tasks": [
+        {
+          "file": "tasks/517-shared-backend-diagnostic-primitives.md",
+          "summary": "Share redaction/cause mechanics without merging sink policies",
+          "hold": null
+        },
+        {
+          "file": "tasks/518-bounded-backend-response-reading.md",
+          "summary": "Share bounded response reading with explicit adapter policies",
+          "hold": null
+        },
+        {
+          "file": "tasks/523-deployment-phase-state-ownership.md",
+          "summary": "Short SQL phases and one deployment eligibility policy",
+          "hold": null
+        },
+        {
+          "file": "tasks/524-project-resource-ownership-inventory.md",
+          "summary": "Read-only resource/reference inventory for future deletion",
+          "hold": null
+        },
+        {
+          "file": "tasks/525-backend-simplification-acceptance.md",
+          "summary": "Final integrated backend acceptance",
+          "hold": null
+        }
+      ]
+    },
+    {
+      "title": "4. Local/deterministic test performance \u2014 after 525",
+      "context": "Parent [323](323-test-performance-without-coverage-loss-plan.md) owns the current-source review, preservation ledger and sequencing. Start with 324; execute 325\u2013336 in numbered order subject to their technical dependencies; 337 owns final local acceptance. Preserve all current assertions, real boundaries, failure detection and complete fresh validation. Unsafe or unhelpful cache/concurrency/consolidation candidates may remain unchanged with evidence.",
+      "tasks": [
+        {
+          "file": "tasks/324-test-performance-baseline-and-proof-inventory.md",
+          "summary": "Measure the accepted post 525 baseline and inventory current proof owners.",
+          "hold": null
+        },
+        {
+          "file": "tasks/325-reuse-immutable-workflow-test-bundles.md",
+          "summary": "Reuse immutable Workflow fixture bundles; keep mutable state fresh.",
+          "hold": null
+        },
+        {
+          "file": "tasks/326-single-execution-ax-baseline-results.md",
+          "summary": "Reuse real AX baseline results while preserving detailed and fault/state assertions.",
+          "hold": null
+        },
+        {
+          "file": "tasks/327-static-checker-positive-fixture-isolation.md",
+          "summary": "Use controlled positive checker fixtures; retain one real-checkout scan per gate.",
+          "hold": null
+        },
+        {
+          "file": "tasks/328-mcp-instruction-and-discovery-test-consolidation.md",
+          "summary": "Consolidate instruction/discovery setup while retaining the full guidance and wire proof.",
+          "hold": null
+        },
+        {
+          "file": "tasks/329-workflow-recovery-proof-consolidation.md",
+          "summary": "Merge only proven-equivalent Workflow recovery journeys.",
+          "hold": null
+        },
+        {
+          "file": "tasks/330-independently-selectable-project-integration-tests.md",
+          "summary": "Make Project integration cases independently selectable.",
+          "hold": null
+        },
+        {
+          "file": "tasks/331-focused-test-graph-and-complete-gate.md",
+          "summary": "Keep focused test selection narrow and the complete gate complete.",
+          "hold": null
+        },
+        {
+          "file": "tasks/332-content-correct-local-validation-cache.md",
+          "summary": "Allow only audited, content-correct local caching with verified fresh execution.",
+          "hold": null
+        },
+        {
+          "file": "tasks/333-notes-authenticated-fixture-cost-reduction.md",
+          "summary": "Reduce current App-owned signup/session fixture cost without an auth bypass.",
+          "hold": null
+        },
+        {
+          "file": "tasks/334-bounded-wrangler-d1-fixture-invocations.md",
+          "summary": "Batch useful retained D1 fixtures or document why no change is needed.",
+          "hold": null
+        },
+        {
+          "file": "tasks/335-postgres-migration-proof-query-consolidation.md",
+          "summary": "Consolidate migration-proof queries; preserve current catalog and retired-Starter absence.",
+          "hold": null
+        },
+        {
+          "file": "tasks/336-measured-validation-concurrency-policy.md",
+          "summary": "Measure one safe concurrency candidate or retain current policy.",
+          "hold": null
+        },
+        {
+          "file": "tasks/337-test-performance-and-coverage-preservation-acceptance.md",
+          "summary": "Accept preserved coverage/isolation and measured performance; then resume 434.",
+          "hold": null
+        }
+      ]
+    },
+    {
+      "title": "5. Native browser acceptance \u2014 resume after 337",
+      "context": "[428](428-container-browser-verification-plan.md) retains native tooling/image/auth implementation evidence. [505](505-hosted-preview-removal-plan.md) supersedes the human-preview portion of 435/434; completed evidence is not retroactively changed.\n\n\nHosted-preview code is removed by 506\u2013512 and 513 retired the exact development preview resources; its retained-product acceptance remains suspended. Agents verify locally through optional container Playwright/Chromium; humans review confirmed Live releases. A run shared with 513/470/490/504 is usable only for an identical candidate and exact assertion; none substitutes for 434's separate host evidence. Do not restart admitted operations or repeat settled cleanup because the queue moved.",
+      "tasks": [
+        {
+          "file": "tasks/434-container-browser-hosted-acceptance.md",
+          "summary": "Finish remaining native browser/App/Basic and named-host image acceptance. Preserve failed evidence and the recorded human deferral of its assistant-host check.",
+          "hold": null
+        }
+      ]
+    },
+    {
+      "title": "6. Cloud E2E performance \u2014 immediately after 434",
+      "context": "Parent [338](338-cloud-e2e-performance-plan.md) owns this track; its technical proof is independent of 323. Start 339 when 434 is accepted; execute 341\u2013344 in order, then 345. Local performance acceptance 337 does not satisfy the separate hosted proof in 345.",
+      "tasks": [
+        {
+          "file": "tasks/339-cloud-e2e-baseline-and-proof-inventory.md",
+          "summary": "Inventory the cloud suite after 434, including native verification, retired-preview absence and confirmed Live review.",
+          "hold": null
+        },
+        {
+          "file": "tasks/341-cloud-oauth-fixture-ownership.md",
+          "summary": "Own and reuse the world-scoped OAuth/PostgreSQL fixture safely.",
+          "hold": null
+        },
+        {
+          "file": "tasks/342-cloud-browser-process-ownership.md",
+          "summary": "Evaluate shared Chromium ownership for surviving consumers; preserve isolated sessions/contexts.",
+          "hold": null
+        },
+        {
+          "file": "tasks/343-cloud-diagnostic-cancellation-and-settlement.md",
+          "summary": "Settle diagnostics and timers before dependent cleanup.",
+          "hold": null
+        },
+        {
+          "file": "tasks/344-cloud-focused-selection-and-complete-suite.md",
+          "summary": "Make focused selection truthful while retaining a complete suite.",
+          "hold": null
+        },
+        {
+          "file": "tasks/345-cloud-e2e-performance-and-coverage-acceptance.md",
+          "summary": "Accept complete fresh real-cloud coverage, measurements and cleanup; then return to this queue.",
+          "hold": null
+        }
+      ]
+    }
+  ],
+  "held": [
+    {
+      "file": "tasks/513-preview-removal-development-acceptance.md",
+      "reason": "Human-suspended. Code/publication and exact resource retirement settled; retained App acceptance failed and remains incomplete. Explicit resume required; [505](505-hosted-preview-removal-plan.md) remains incomplete."
+    },
+    {
+      "file": "tasks/37-agent-first-api-ergonomics.md",
+      "reason": "Human-deferred; do not silently resume."
+    },
+    {
+      "file": "tasks/260-python-development-sandbox-investigation.md",
+      "reason": "Later, evidence only; no runtime replacement authorized."
+    },
+    {
+      "file": "tasks/295-game-multiplayer-rooms.md",
+      "reason": "Optional and non-blocking."
+    },
+    {
+      "file": "tasks/35-closed-beta-product-golden-e2e.md",
+      "reason": "Separate release specification and original prerequisites; [closed-beta contract](CLOSED_BETA.md) still applies with recorded supersessions."
+    },
+    {
+      "file": "tasks/164-launch-assistant-integrations-and-installation.md",
+      "reason": "Independent host prerequisites; revalidate plans against [427's current support scope](427-supported-assistants-connect-guidance.md) before execution/publication."
+    },
+    {
+      "file": "tasks/165-chatgpt-installable-plugin-package.md",
+      "reason": "Independent host prerequisites; revalidate plans against [427's current support scope](427-supported-assistants-connect-guidance.md) before execution/publication."
+    },
+    {
+      "file": "tasks/166-claude-launch-installation.md",
+      "reason": "Independent host prerequisites; revalidate plans against [427's current support scope](427-supported-assistants-connect-guidance.md) before execution/publication."
+    },
+    {
+      "file": "tasks/168-launch-assistant-onboarding.md",
+      "reason": "Independent host prerequisites; revalidate plans against [427's current support scope](427-supported-assistants-connect-guidance.md) before execution/publication."
+    },
+    {
+      "file": "tasks/184-reference-mcp-oauth-host-acceptance.md",
+      "reason": "Retains its tagged-release prerequisite; inspect current upstream status when resumed."
+    },
+    {
+      "file": "tasks/428-pre415-project-state-resolution.md",
+      "reason": "Retained private DO-state cleanup remains unresolved; preserve exact operator ownership/receipts. No unrelated Project cleanup or automatic retry."
+    }
+  ],
+  "history": "Keep the manifest focused: one entry per executable and explicit reasons for holds. On completion retain evidence in task Markdown, remove its active manifest entry, then regenerate this table with `python3 scripts/runner_queue.py --write`. Do not edit this generated file or maintain another execution-order list.\n\nTask 340's preview-only optimization is canceled by 505; no executable preservation work remains there. Guidance receipt-gate proposals 417\u2013421 are removed; their useful workflow requirements now belong to 502. Unrelated completed, cancelled and superseded tasks are unchanged. For the source/snapshot redesign, 491/489 explicitly delete obsolete feature docs and task/history files and repair links; no legacy archive is required. Tasks 424\u2013426 remain superseded by 428/434; generic maintenance 34/104\u2013109 and OTLP 110 remain cancelled. Historical waivers and failed/unrun proof are not converted to passes.\n\n[Earlier queue snapshot](queue-record-before-2026-10-14-cleanup.md) preserves prior summaries, exact evidence and history links. Individual task files remain the detailed records; historical \u201cnext\u201d pointers are not executable instructions."
+}

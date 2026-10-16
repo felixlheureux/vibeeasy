@@ -816,3 +816,22 @@ logging call. Source-only config generation verifies the settings; they require
 normal authorized deployment before they describe the serving Worker. Task470
 owns actual deployed configuration and bounded searchable retrieval. No route TTL,
 namespace/credential/domain binding or infrastructure resource ownership changes.
+
+
+## Private VM runner
+
+The standalone [runner dashboard](../runner-dashboard/README.md) uses a local
+SQLite journal, loopback port 8080 and one configured Tailscale HTTPS origin/login.
+These are operator coordinates, separate from product deployment configuration.
+The [queue manifest](../tasks/queue.json) alone owns execution order and human holds;
+task Markdown owns requirements/status/dependencies/evidence.
+
+Local display/admission bounds: 512 KiB per task/manifest document, 1000 manifest
+tasks in at most 20 sections, 100 recent attempts/30 runs, 128 KiB activity window,
+40 entries/12,000 characters per entry, 16 KiB UTF-8 operator notes, 64 KiB control
+forms/structured preview records and 16,000-byte diagnostic tails. Task limits are
+1–100 sequential invocations. SQLite waits at most 5 seconds for local write-lock
+contention; transactions never span external work. Host inspection/control commands
+have 10-second deadlines and launch acknowledgement has 20 seconds. The user unit
+uses 60-second stop settlement and no automatic task restart. These local tool
+constants are not SaaS quotas or product environment knobs.

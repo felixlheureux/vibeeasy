@@ -3,25 +3,43 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import fcntl
 import hashlib
-import heapq
 import json
 import os
 from pathlib import Path
 import re
+import stat
+import sqlite3
 import subprocess
 import time
-import uuid
+import sys
 
 import tasks
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from runner_journal import Journal, process_identity
+import runner_queue
 
 ACTIVE = {"active", "activating", "deactivating", "reloading"}
 FINAL = {"complete", "failed", "interrupted", "stopped", "blocked", "needs_cloud", "no_work"}
 TAIL_BYTES = 128 * 1024
 
 
+def open_private(path):
+    """Read ordinary files only; log symlinks and FIFOs never become previews."""
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as error:
+        if path.is_symlink():
+            raise ValueError("Private records must not be symbolic links.") from error
+        raise
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise ValueError("Private records must be regular files.")
+    return os.fdopen(descriptor, "rb")
+
+
 def read_json(path):
     try:
-        with path.open("rb") as source:
+        with open_private(path) as source:
             data = source.read(65537)
         if len(data) > 65536:
             raise ValueError(f"Record exceeds 64 KiB: {path.name}")
@@ -33,23 +51,9 @@ def read_json(path):
         return {}
 
 
-def write(path, value):
-    temporary = path.with_name(path.name + ".new")
-    temporary.write_text(json.dumps(value, indent=2))
-    temporary.chmod(0o600)
-    temporary.replace(path)
-
-
-def write_text(path, value):
-    temporary = path.with_name(path.name + ".new")
-    temporary.write_text(value)
-    temporary.chmod(0o600)
-    temporary.replace(path)
-
-
 def tail(path, limit=TAIL_BYTES):
     try:
-        with path.open("rb") as source:
+        with open_private(path) as source:
             size = source.seek(0, 2)
             source.seek(max(0, size - limit))
             data = source.read(limit)
@@ -76,6 +80,8 @@ class Config:
         self.state = self.state.resolve()
         self.state.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.state.chmod(0o700)
+        if (self.state / "batches").is_symlink():
+            raise ValueError("Run directories must not be symbolic links.")
         (self.state / "batches").mkdir(exist_ok=True, mode=0o700)
 
 
@@ -100,10 +106,8 @@ class Systemd:
                    config.python, str(config.repo / "scripts/vibeeasy-run.py"),
                    "--repo", str(config.repo), "--max-tasks", str(request["limit"]),
                    "--model", request["model"], "--reasoning-effort", request["reasoning"],
-                   "--batch-dir", str(folder), "--instructions-file", str(folder / "instructions.txt"),
-                   "--stop-file", str(folder / "stop-after-task")]
-        if request["task"]:
-            command += ["--task", request["task"]]
+                   "--run-id", request["id"]]
+
         # Keep the admission lock through launch acknowledgement even if the web process dies.
         result = subprocess.run(command, capture_output=True, text=True, timeout=20, pass_fds=(lock_fd,))
         if result.returncode:
@@ -121,6 +125,8 @@ class Controller:
         self.config = config
         self.state = config.state
         self.systemd = systemd or Systemd()
+        self.journal = Journal(self.state)
+        self.journal.import_legacy()
 
     @contextmanager
     def admission(self):
@@ -139,47 +145,56 @@ class Controller:
             except BlockingIOError:
                 return True
 
+    def control_busy(self):
+        with (self.state / 'control.lock').open('a') as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return False
+            except BlockingIOError:
+                return True
+
     def batch(self, ident):
         if not re.fullmatch(r"[a-f0-9]{32}", ident):
             raise ValueError("Invalid run ID.")
         folder = self.state / "batches" / ident
+        if folder.is_symlink():
+            raise ValueError("Run directories must not be symbolic links.")
         if not folder.is_dir():
             raise FileNotFoundError("Run not found.")
         return folder
 
+    def run_state(self, record):
+        if not record:
+            return {"live": False, "external": self.runner_busy(), "status": "idle"}
+        if record['unit']:
+            service = self.systemd.inspect(record['unit'])
+            live = service.get('ActiveState') in ACTIVE
+        else:
+            service = {}
+            live = bool(record.get('pid') and record.get('process_identity') and
+                        process_identity(record['pid']) == record['process_identity'] and self.runner_busy())
+        outcome = record['status']
+        if not live and outcome not in FINAL and outcome != 'unverified':
+            outcome = 'failed' if service.get('Result') == 'exit-code' else 'interrupted'
+        elif live and outcome == 'starting':
+            outcome = 'running'
+        if not live and not self.runner_busy() and not self.control_busy() and record['status'] in {'starting', 'running'}:
+            self.journal.settle_dead(record['id'], outcome)
+        return {**record, 'status': outcome, 'live': live, 'external': not live and self.runner_busy()}
+
     def current(self):
-        pointer = read_json(self.state / "active.json")
-        if pointer:
-            folder = self.batch(pointer["id"])
-            request = read_json(folder / "request.json")
-            service = self.systemd.inspect(request["unit"])
-            status = read_json(folder / "status.json")
-            live = service.get("ActiveState") in ACTIVE
-            # A dead unit without a verified outcome is interrupted, never successful.
-            outcome = status.get("status", "starting")
-            if not live and outcome not in FINAL:
-                outcome = "failed" if service.get("Result") == "exit-code" else "interrupted"
-            elif live and outcome == "starting":
-                outcome = "running"
-            return {**request, **status, "status": outcome, "live": live,
-                    "stop_requested": (folder / "stop-after-task").exists(),
-                    "external": not live and self.runner_busy()}
-        return {"live": False, "external": self.runner_busy(), "status": "idle"}
+        return self.run_state(self.journal.latest())
 
     def batches(self):
-        folders = heapq.nlargest(30, (p for p in (self.state / "batches").iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-        result = []
-        for folder in folders:
-            request = read_json(folder / "request.json")
-            if not request:
-                continue
-            status = read_json(folder / "status.json")
-            outcome = status.get("status", "starting")
-            if outcome not in FINAL:
-                service = self.systemd.inspect(request["unit"])
-                outcome = "running" if service.get("ActiveState") in ACTIVE else "interrupted"
-            result.append({**request, **status, "status": outcome})
-        return result
+        return [self.run_state(record) for record in self.journal.runs() if not record['legacy']]
+
+    def next_task(self):
+        pending = self.journal.pending()
+        try:
+            name = runner_queue.select(self.config.repo, resume=pending.get('task', ''))
+            return {'task': name, 'reason': 'Continue unfinished assignment' if pending else ('Ready' if name else 'No eligible work remains.'), 'ready': bool(name)}
+        except (ValueError, OSError) as error:
+            return {'task': pending.get('task', '') or runner_queue.preview(self.config.repo)['task'], 'reason': str(error), 'ready': False}
 
     def start(self, model, reasoning, limit, task, notes):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,99}", model):
@@ -197,20 +212,30 @@ class Controller:
                 return current["id"]  # A double tap returns the same active run.
             if current["external"]:
                 raise ValueError("A CLI runner still owns this checkout. Watch it here or stop it in its terminal.")
-            ident = uuid.uuid4().hex
-            folder = self.state / "batches" / ident
+            if current.get('id') and not current['live'] and current['status'] in {'interrupted', 'failed'}:
+                self.journal.settle_dead(current['id'], current['status'])
+            pending = self.journal.pending()
+            if not pending and not task:
+                dirty = subprocess.check_output(['git', '-C', str(self.config.repo), 'status', '--porcelain'], text=True, timeout=10)
+                ahead = subprocess.check_output(['git', '-C', str(self.config.repo), 'log', '--oneline', '@{upstream}..HEAD'], text=True, timeout=10)
+                if dirty or ahead:
+                    raise ValueError('Unassigned Git work exists. Inspect it and explicitly assign its task before starting the queue.')
+            selected = runner_queue.select(self.config.repo, task, pending.get('task', ''))
+            if not selected:
+                raise ValueError('No eligible work remains.')
+            try:
+                request = self.journal.create_run(model, reasoning, limit, selected, notes.strip(), task, unit=True)
+            except sqlite3.IntegrityError as error:
+                raise ValueError('Another run reserves this checkout. Refresh to inspect its state.') from error
+            ident = request['id']
+            folder = self.state / 'batches' / ident
             folder.mkdir(mode=0o700)
-            request = {"id": ident, "unit": "vibeeasy-runner-" + ident + ".service",
-                       "model": model, "reasoning": reasoning, "limit": limit, "task": task,
-                       "created_at": time.time()}
-            write(folder / "request.json", request)
-            write_text(folder / "instructions.txt", notes.strip())
-            write(self.state / "active.json", {"id": ident})
             try:
                 self.systemd.launch(self.config, folder, request, lock_fd)
-            except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
                 # The unit may have started despite a lost acknowledgement. Keep its identity.
-                raise RuntimeError("Launch acknowledgement failed. Refresh to inspect this run before starting again.")
+                self.journal.update_run(ident, message='Launch acknowledgement failed; inspect the owned unit before retrying.')
+                raise RuntimeError('Launch acknowledgement failed. Refresh to inspect this run before starting again.') from error
             return ident
 
     @staticmethod
@@ -226,24 +251,16 @@ class Controller:
                 raise ValueError("This run has already stopped. Start a new run to continue.")
             if action == "notes":
                 self.validate_notes(notes)
-                write_text(folder / "instructions.txt", notes.strip())
+                self.journal.update_run(ident, notes=notes.strip())
             elif action in {"stop", "interrupt"}:
-                (folder / "stop-after-task").touch(mode=0o600)
+                self.journal.update_run(ident, stop_requested=1)
                 if action == "interrupt":
                     self.systemd.interrupt(current["unit"])
             else:
                 raise ValueError("Unknown run action.")
 
     def attempts(self):
-        def candidates():
-            for path in self.state.glob("task-*"):
-                if path.is_dir():
-                    yield path
-            for batch in (self.state / "batches").iterdir():
-                if batch.is_dir():
-                    yield from (p for p in batch.glob("task-*") if p.is_dir())
-        paths = heapq.nlargest(100, candidates(), key=lambda p: p.stat().st_mtime)
-        return [self.attempt(path) for path in paths]
+        return [self.attempt(self.attempt_path(row['id'])) for row in self.journal.attempts()]
 
     def attempt_path(self, ident):
         parts = ident.split("~")
@@ -251,35 +268,45 @@ class Controller:
             raise ValueError("Invalid attempt ID.")
         if not re.fullmatch(r"task-[A-Za-z0-9_-]+", parts[-1]):
             raise ValueError("Invalid attempt ID.")
-        path = self.state.joinpath(*parts).resolve(strict=True)
+        path = self.state.joinpath(*parts)
+        if any(self.state.joinpath(*parts[:number]).is_symlink() for number in range(1, len(parts) + 1)):
+            raise ValueError("Attempt directories must not be symbolic links.")
+        path = path.resolve(strict=True)
         if not path.is_relative_to(self.state) or not path.is_dir():
             raise ValueError("Attempt must stay inside the runner log directory.")
         return path
 
     def attempt(self, folder):
-        meta = read_json(folder / "display.json")
+        folder = self.attempt_path("~".join(folder.relative_to(self.state).parts))
+        ident = '~'.join(folder.relative_to(self.state).parts)
+        record = self.journal.attempt(ident)
+        if not record:
+            raise FileNotFoundError('Attempt is not recorded in the execution journal.')
         result_error = ""
         try:
             result = read_json(folder / "result.json")
+            strings = ("status", "task_file", "summary", "commit_sha", "next_action")
+            if any(not isinstance(result.get(key, ""), str) for key in strings):
+                raise ValueError("Invalid result field.")
+            checks = result.get("checks", [])
+            if not isinstance(checks, list) or any(not isinstance(check, str) for check in checks):
+                raise ValueError("Invalid checks.")
         except ValueError:
             # Codex owns this non-atomic file; interruption can leave a partial result.
             result = {}
             result_error = "Structured result is incomplete or exceeds the display limit. Inspect result.json; no success is inferred from it."
-        status = read_json(folder / "attempt.json")
-        outcome = status.get("status") or ("interrupted" if (folder / "interrupted.txt").exists() else "unverified")
-        batch = folder.parent.name if folder.parent.parent.name == "batches" else ""
-        if outcome == "running" and batch:
-            request = read_json(folder.parent / "request.json")
-            service = self.systemd.inspect(request["unit"])
-            if service.get("ActiveState") not in ACTIVE:
-                outcome = "failed" if service.get("Result") == "exit-code" else "interrupted"
-        return {"id": "~".join(folder.relative_to(self.state).parts), "folder": str(folder),
-                "task": meta.get("task") or result.get("task_file") or "Task not announced yet",
-                "model": meta.get("model", "not recorded"), "reasoning": meta.get("reasoning_effort", "not recorded"),
-                "permissions": meta.get("permission_mode", "not recorded"),
-                "started_at": meta.get("started_at", folder.stat().st_mtime), "result": result,
-                "status": outcome, "message": status.get("message") or result_error,
-                "batch": batch}
+        run = self.run_state(self.journal.run(record['run_id']))
+        record = self.journal.attempt(ident)
+        outcome = record['status']
+        if outcome == 'running' and not run['live']:
+            outcome = 'interrupted'
+        return {'id': ident, 'folder': str(folder), 'task': record['task'],
+                'model': record['model'], 'reasoning': record['reasoning'],
+                'permissions': 'not recorded' if record['legacy'] else 'Approve for me (workspace-write)',
+                'started_at': record['started_at'], 'result': result, 'status': outcome,
+                'message': record['message'] or result_error,
+                'instructions': record['instructions'], 'commit_sha': record['commit_sha'],
+                'batch': '' if record['legacy'] else record['run_id']}
 
     def activity(self, folder):
         text, cursor, truncated = tail(folder / "events.jsonl")
@@ -296,6 +323,9 @@ class Controller:
                 continue
             item = event.get("item") or {}
             if not isinstance(item, dict):
+                continue
+            # Older, interrupted or malformed output is data, never a reason to break the viewer.
+            if any(not isinstance(item.get(key, ""), str) for key in ("type", "text", "command", "aggregated_output")):
                 continue
             kind = item.get("type")
             event_type = event.get("type", "")
@@ -315,11 +345,14 @@ class Controller:
                 tone = "error" if done and item.get("exit_code") != 0 else "neutral"
             elif kind == "file_change" and event_type == "item.completed":
                 label = "Files changed"
-                content = "\n".join(c.get("path", "") for c in item.get("changes", []))
+                changes = item.get("changes", [])
+                if not isinstance(changes, list):
+                    continue
+                content = "\n".join(c["path"] for c in changes if isinstance(c, dict) and isinstance(c.get("path"), str))
             elif event_type in {"turn.failed", "error"}:
                 label, content, tone, phase = "Agent error", str(event.get("error") or event.get("message")), "error", "Agent error"
             elif event_type == "turn.completed":
                 phase = "Agent finished · checking delivery"
             if label:
-                entries.append({"label": label, "content": content[-12000:], "truncated": len(content) > 12000, "tone": tone})
+                entries.append({"key": hashlib.sha256(line.encode()).hexdigest(), "label": label, "content": content[-12000:], "truncated": len(content) > 12000, "tone": tone})
         return {"entries": entries[-40:], "cursor": cursor, "truncated": truncated or len(entries) > 40, "phase": phase}

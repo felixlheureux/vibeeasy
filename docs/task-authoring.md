@@ -1,12 +1,12 @@
 # Coding-agent task authoring
 
-This document owns task specification, assignment, verification and delivery. [TEMPLATE.md](../tasks/TEMPLATE.md) is the compact executable form; [AGENTS.md](../AGENTS.md) owns repository-wide engineering constraints. The [queue](../tasks/README.md) owns execution order.
+This document owns task specification, assignment, verification and delivery. [TEMPLATE.md](../tasks/TEMPLATE.md) is the compact executable form; [AGENTS.md](../AGENTS.md) owns repository-wide engineering constraints. The [queue manifest](../tasks/queue.json) owns execution order and human holds; [the queue table](../tasks/README.md) is generated.
 
 Specify one observable outcome, its authoritative owner, failure model and evidence. Keep task-specific decisions in the task and link to durable rules. Repeating an engineering handbook in every task obscures its contract.
 
 ## Task-size and assignment
 
-Use an **implementation task** for one reviewable change, an **acceptance task** for bounded final verification, and an **investigation task** for a concrete question answered with evidence. Parent plans coordinate shared target decisions, child scope and acceptance ownership; they are not executable tasks. Keep the combined execution sequence and next pointer only in [the queue](../tasks/README.md). Technical dependencies stay in each task, and parent child maps may link them without copying the complete queue.
+Use an **implementation task** for one reviewable change, an **acceptance task** for bounded final verification, and an **investigation task** for a concrete question answered with evidence. Parent plans coordinate shared target decisions, child scope and acceptance ownership; they are not executable tasks. Keep execution order and human holds only in [the manifest](../tasks/queue.json); regenerate the table with `python3 scripts/runner_queue.py --write`. Technical dependencies stay in each task, and parent child maps may link them without copying the complete queue.
 
 A normal implementation task has one dominant outcome, 1–3 coupled boundaries, at most three milestones and 1–8 independent behavioral criteria. The usual 30–90 minutes of focused human-equivalent work and a few hundred implementation lines are heuristics, not quotas.
 
@@ -123,7 +123,7 @@ Remove owned debug probes, bypasses, temporary artifacts and fixtures; preserve 
 Task assignment authorizes implementation, relevant local verification, routine fixes, task/doc updates and completion commit/push to the established target unless the user says otherwise. Branch protection and explicit deployment/approval boundaries still apply.
 
 1. Resolve every question and prove all owned criteria/gates. Review scope, unfinished branches, stale callers, no-op assertions, cleanup and doc accuracy. Compilation/happy-path success alone is insufficient.
-2. Record AC/evidence results and update the queue only when supported. Preserve completed/in-flight records and preassigned acceptance; do not advance past a blocker without established direction.
+2. Record AC/evidence results and update the queue manifest only when supported. Remove completed entries from its active sequence, preserve holds, then run `python3 scripts/runner_queue.py --write`; `docs:check` rejects drift. Preserve completed/in-flight records and preassigned acceptance; do not advance past a blocker without established direction.
 3. Refresh the target remote immediately before publishing. Reconcile concurrent changes without losing others' commits/edits; revalidate affected behavior. Never reset unrelated work, force-push or bypass protection.
 4. Stage only this task. For numbered tasks the completion commit subject is exactly the filename without .md, e.g. 499-resumable-workspace-exec. The body explains purpose and verification. Prefer one coherent completion commit; never rewrite shared history to force a commit count. Unnumbered direct requests use a concise descriptive subject and need no manufactured numbered task.
 5. Push to the established branch/remote without asking again when authorized. Use a required PR path if protected; push permission does not authorize merge/deploy. Inspect rejected or ambiguous publication before retrying.

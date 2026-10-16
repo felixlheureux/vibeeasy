@@ -12,7 +12,7 @@ Unless a human explicitly directs otherwise, precedence is:
 4. Existing code patterns consistent with those instructions.
 5. Your own preference.
 
-Read the assigned task completely, inspect current code/tests and preserve already-admitted work. [tasks/README.md](tasks/README.md) alone owns queue order, next-task selection and human holds. Historical next pointers do not admit work.
+Read the assigned task completely, inspect current code/tests and preserve already-admitted work. [tasks/queue.json](tasks/queue.json) owns execution order and human holds; [tasks/README.md](tasks/README.md) is its generated view. The shared runner selector validates task metadata, dependencies and holds before assigning work. Historical next pointers do not admit work.
 
 An explicitly approved task may replace the domain behavior it names. Apply that change only in its owning task and update the affected current documentation with implementation. A plan is not implemented behavior, a deployment, or permission to relax unrelated invariants. [514](tasks/514-backend-simplification-plan.md) records the approved backend redesign; its children own the actual changes.
 
@@ -66,7 +66,7 @@ Remove owned debug probes, bypasses, scratch artifacts and temporary configurati
 
 Keep the change tied to its observable outcome. Identify the authoritative path, state/atomic guard, race/retry/unknown-outcome model, trust, bounds and cleanup before coding. Reuse established owners and explicit dependencies. A clean replacement removes obsolete callers, exports, dependencies, configuration, wiring and exclusive instructions/tests; disabled code and compatibility facades do not satisfy an authorized removal. Preserve independently required behavior and evidence.
 
-Follow the [documentation impact protocol](docs/README.md#documentation-impact-protocol): update the owner in the same change, link shared rules instead of copying them, and keep proposed behavior separate from current implementation. Current admission belongs only in the queue; completed evidence belongs in the task. Do not turn current domain docs into progress logs.
+Follow the [documentation impact protocol](docs/README.md#documentation-impact-protocol): update the owner in the same change, link shared rules instead of copying them, and keep proposed behavior separate from current implementation. Current admission belongs only in the queue manifest; completed evidence belongs in the task. Do not turn current domain docs into progress logs.
 
 Use [tasks/TEMPLATE.md](tasks/TEMPLATE.md) and [task-authoring.md](docs/task-authoring.md) for executable tasks. **Completion leaves no open questions within the required outcome.** Resolve routine choices with evidence; record a real blocker with its owner and next action rather than guessing, weakening acceptance or hiding required work in a follow-up.
 

@@ -22,6 +22,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -29,23 +30,13 @@ import threading
 import time
 from collections import deque
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from runner_journal import Journal, process_identity
+import runner_queue
+
 REASONING_EFFORT = "high"
 PERMISSION_MODE = "Approve for me (workspace-write)"
 MAX_OPERATOR_INSTRUCTION_BYTES = 16384
-
-
-def write_record(path, value):
-    temporary = path.with_name(path.name + ".new")
-    temporary.write_text(json.dumps(value, indent=2))
-    os.chmod(temporary, 0o600)
-    temporary.replace(path)
-
-
-def batch_status(args, **values):
-    if args.batch_dir:
-        path = args.batch_dir / "status.json"
-        previous = json.loads(path.read_text()) if path.exists() else {}
-        write_record(path, {**previous, **values})
 
 
 def operator_instructions(text="", path=None):
@@ -100,8 +91,8 @@ INSTRUCTIONS = """You are executing ONE VibeEasy repository task on a dedicated 
 Assignment: {assignment}
 This is a fresh execution run. Read current files, not prior conversations.
 Before starting or choosing new work, inspect git status, git diff --cached,
-git diff, untracked files, local commits and prior task evidence. If unfinished
-task work exists, continue that outcome before selecting the next queue task.
+git diff, untracked files, local commits and prior task evidence. Continue the assigned unfinished task against the actual Git state. If work belongs
+to another task, stop with the ownership conflict; do not guess a new assignment.
 The current diff and task criteria are authoritative; prior logs explain intent,
 not correctness. Inspect surviving owned processes/results before repeating tests
 or uncertain effects. Never reset, stash, discard, or bulk-commit changes merely
@@ -109,9 +100,10 @@ to make the checkout clean. Preserve unrelated work and report an actual ownersh
 conflict if one prevents safe continuation. If the completion commit already
 exists, finish verification/publication without making an empty commit.
 Read AGENTS.md, docs/README.md, docs/task-authoring.md, tasks/TEMPLATE.md,
-tasks/README.md, the selected task, and relevant active domain documentation.
-The queue's section/row order and dependencies determine eligibility. Parent
-plans are indexes. Do not skip a blocked predecessor to do unrelated work.
+tasks/queue.json, its generated tasks/README.md, the assigned task, and relevant
+active domain documentation. The runner already validated order, dependencies
+and holds and durably assigned this exact task. Do not select a different task.
+If actual requirements reveal a blocker, report it; never skip a predecessor.
 Explicitly previous-run stop markers are historical; honor actual suspended
 tasks, human holds, acceptance ownership and current product constraints.
 
@@ -146,6 +138,9 @@ incomplete cloud proof complete or invent a waiver. Do not dump secrets into log
 Resolve routine implementation decisions autonomously. If access, a required fact,
 product choice, check, or predecessor blocks this outcome, report blocked honestly.
 No blind mutation retries or timeout increases to conceal unexplained failures.
+When updating admission, edit tasks/queue.json and regenerate tasks/README.md with
+python3 scripts/runner_queue.py --write before the completion commit. Mark the exact
+assigned task complete in its Markdown evidence; never advance by prose alone.
 At completion leave no owned foreground/background processes or temporary probes;
 preserve unrelated data and shared development services. Required local checks must
 actually pass on the final candidate. Update task evidence before committing.
@@ -154,7 +149,8 @@ Return JSON matching the supplied schema. Complete means all task-owned criteria
 are met, required local checks passed, task evidence is accurate, the completion
 commit is pushed, and the checkout is clean. commit_sha must be the full completion
 commit SHA. Report actual checks. For blocked/needs_cloud/no_work, provide the exact
-next action and never claim successful completion. Do not modify these rules.
+next action and never claim successful completion. Always report the exact assigned
+task_file, including when blocked/needs_cloud/no_work. Do not modify these rules.
 """
 
 
@@ -189,7 +185,7 @@ class Progress:
         elif item_kind == "agent_message" and kind == "item.completed":
             message = item.get("text", "")
             selected = announced_task(event)
-            if selected:
+            if selected and self.task in {"", "Task not announced yet", "Task not recorded by this older run"}:
                 self.task = selected
             self.add("Agent", message, "blue")
             if not self.active:
@@ -278,7 +274,16 @@ def watch_events(stop, fixed_file=None, root=None, task="", model="not recorded"
                     handle = path.open(errors="replace")
                     state = Progress(task, model)
                     metadata = path.parent / "display.json"
-                    if metadata.exists():
+                    state_root = path.parent.parent.parent.parent if path.parent.parent.parent.name == "batches" else path.parent.parent
+                    journal_meta = {}
+                    if (state_root / "journal.sqlite3").exists():
+                        journal_meta = Journal(state_root).attempt("~".join(path.parent.relative_to(state_root).parts))
+                        if journal_meta:
+                            state.task = journal_meta['task']
+                            state.model = journal_meta['model']
+                            state.reasoning = journal_meta['reasoning']
+                            state.permissions = PERMISSION_MODE if not journal_meta['legacy'] else 'not recorded'
+                    if not journal_meta and metadata.exists():
                         try:
                             meta = json.loads(metadata.read_text())
                             state.task = meta.get("task") or state.task
@@ -287,7 +292,7 @@ def watch_events(stop, fixed_file=None, root=None, task="", model="not recorded"
                             state.permissions = meta.get("permission_mode") or "not recorded"
                         except (ValueError, OSError):
                             pass
-                    elif not task:
+                    elif not journal_meta and not task:
                         state.task = "Task not recorded by this older run"
                 if handle:
                     while True:
@@ -306,7 +311,8 @@ def watch_events(stop, fixed_file=None, root=None, task="", model="not recorded"
                     if result_file.exists():
                         try:
                             result = json.loads(result_file.read_text())
-                            state.task = result.get("task_file") or state.task
+                            if state.task in {"", "Task not recorded by this older run"}:
+                                state.task = result.get("task_file") or state.task
                             state.phase = "Agent reported " + str(result.get("status", "finished"))
                         except (ValueError, OSError):
                             pass
@@ -396,14 +402,6 @@ def execute(repo, folder, prompt, model, lock_fd=None, reasoning=REASONING_EFFOR
             for line in process.stdout:
                 events.write(line)
                 events.flush()
-                try:
-                    selected = announced_task(json.loads(line))
-                    if selected and (folder / "display.json").exists():
-                        metadata = json.loads((folder / "display.json").read_text())
-                        metadata["task"] = selected
-                        write_record(folder / "display.json", metadata)
-                except (ValueError, TypeError, AttributeError):
-                    pass  # Raw event is retained; malformed events do not establish task identity.
             process.wait()
         except KeyboardInterrupt:
             print("Stopping this run; preserving checkout and logs.", flush=True)
@@ -444,10 +442,9 @@ def main():
     parser.add_argument("--model", default="gpt-6-sol", help="Codex model (default: gpt-6-sol; reasoning: high)")
     parser.add_argument("--reasoning-effort", choices=["low", "medium", "high", "xhigh"], default=REASONING_EFFORT)
     notes = parser.add_mutually_exclusive_group()
-    notes.add_argument("--instructions", default="", help="Operator instructions appended last, overriding default workflow instructions")
+    notes.add_argument("--instructions", default=None, help="Operator instructions appended last, overriding default workflow instructions")
     notes.add_argument("--instructions-file", type=Path, help="Read operator instructions before each task")
-    parser.add_argument("--batch-dir", type=Path, help="Dashboard-owned run directory under this checkout's state directory")
-    parser.add_argument("--stop-file", type=Path, help="Stop before another task if this file exists")
+    parser.add_argument("--run-id", help="Adopt a dashboard-owned SQLite run assignment")
     parser.add_argument("--watch", action="store_true", help="Watch existing logs only; never start or interrupt an agent")
     parser.add_argument("--log", type=Path, help="With --watch, follow one exact events.jsonl file")
     args = parser.parse_args()
@@ -487,81 +484,100 @@ def main():
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(state, 0o700)
     os.umask(0o077)
-    if args.batch_dir:
-        args.batch_dir = args.batch_dir.resolve()
-        if not args.batch_dir.is_relative_to(state / "batches") or not args.batch_dir.is_dir():
-            parser.error("--batch-dir must be an existing batch directory under the checkout's runner state")
-    try:
-        return run_queue(args, repo, state)
-    except BaseException as error:
-        batch_status(args, status="interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
-                     message=str(error)[:1000], finished_at=time.time())
-        raise
+    return run_queue(args, repo, state)
 
 
 def run_queue(args, repo, state):
-    with (state / "runner.lock").open("w") as lock:
+    journal = Journal(state)
+    journal.import_legacy()
+    with (state / "runner.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RuntimeError("A runner is already active for this checkout. Use --watch to view it.")
-        branch, upstream = preflight(repo)
-        if git(repo, "status", "--porcelain"):
-            print("Existing changes found. The agent will inspect Git diff and continue unfinished work first.", flush=True)
-        print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
-        print(f"Codex: model={args.model}; reasoning={args.reasoning_effort}; permissions={PERMISSION_MODE}", flush=True)
-        print("Required-check results are agent reports; Git publication is also checked by this runner.", flush=True)
-        completed = set()
-        batch_status(args, status="running", started_at=time.time(), completed=0)
-        for number in range(1, args.max_tasks + 1):
-            if args.stop_file and args.stop_file.exists():
-                batch_status(args, status="stopped", completed=len(completed), finished_at=time.time())
-                print("Stopped before the next task, as requested.", flush=True)
+        run = {}
+        try:
+            branch, upstream = preflight(repo)
+            latest = journal.latest()
+            if not getattr(args, 'run_id', None) and latest and not latest['unit'] and latest['status'] in {'starting', 'running'}:
+                journal.settle_dead(latest['id'], 'interrupted')
+            pending = journal.pending()
+            requested = args.task or ''
+            if getattr(args, 'run_id', None):
+                saved = journal.run(args.run_id)
+                if not saved or saved['legacy'] or saved['status'] != 'starting' or journal.latest()['id'] != saved['id']:
+                    raise RuntimeError('The saved run is missing or has already started. Refresh; no replay performed.')
+                run = saved
+                selected = runner_queue.select(repo, resume=run['task'])
+            else:
+                if not pending and not requested and (git(repo, 'status', '--porcelain') or git(repo, 'log', '--oneline', '@{upstream}..HEAD')):
+                    raise RuntimeError('Unassigned Git work exists. Inspect it and explicitly assign its task before starting the queue.')
+                selected = runner_queue.select(repo, requested, pending.get('task', ''))
+                note = operator_instructions(args.instructions or '', args.instructions_file)
+                if args.instructions is None and not args.instructions_file and pending:
+                    note = pending['notes']
+                run = journal.create_run(args.model, args.reasoning_effort, args.max_tasks, selected, note, requested)
+            ident = run['id']
+            journal.update_run(ident, status='running', started_at=time.time(), pid=os.getpid(), process_identity=process_identity())
+            print(f"Checkout: {repo}; branch: {branch}; upstream: {upstream}", flush=True)
+            print(f"Assignment: {selected or 'No work'}; model={run['model']}; reasoning={run['reasoning']}; permissions={PERMISSION_MODE}", flush=True)
+            print('Required-check results are agent reports; Git publication is also checked by this runner.', flush=True)
+            completed = 0
+            if not selected:
+                journal.update_run(ident, status='no_work', finished_at=time.time())
                 return 0
-            current_branch, current_upstream = preflight(repo)
-            if (current_branch, current_upstream) != (branch, upstream):
-                raise RuntimeError("Checkout target changed between tasks.")
-            folder = Path(tempfile.mkdtemp(prefix=f"task-{number:03d}-", dir=args.batch_dir or state))
-            instructions = operator_instructions(args.instructions, args.instructions_file)
-            (folder / "operator-instructions.txt").write_text(instructions)
-            write_record(folder / "display.json", {
-                "model": args.model, "reasoning_effort": args.reasoning_effort,
-                "permission_mode": PERMISSION_MODE, "task": args.task or "", "branch": branch,
-                "started_at": time.time(),
-            })
-            write_record(folder / "attempt.json", {"status": "running"})
-            assignment = (f"Execute {args.task} if it is eligible; otherwise report the blocker."
-                          if args.task else "Select the next eligible executable task from the current tasks/README.md.")
-            prompt = compose_prompt(assignment, branch, state, instructions)
-            try:
-                result = execute(repo, folder, prompt, args.model, lock.fileno(), args.reasoning_effort)
-            except BaseException as error:
-                write_record(folder / "attempt.json", {"status": "interrupted" if isinstance(error, KeyboardInterrupt) else "failed", "message": str(error)[:1000], "finished_at": time.time()})
-                raise
-            show_result(result)
-            if result["status"] != "complete":
-                write_record(folder / "attempt.json", {"status": result["status"], "finished_at": time.time()})
-                batch_status(args, status=result["status"], completed=len(completed), finished_at=time.time())
-                print("Queue stopped. Rerun the same command to inspect and continue; see the result for any blocker.", flush=True)
-                return 0 if result["status"] == "no_work" else 2
-            try:
-                selected = result["task_file"]
-                if not isinstance(selected, str) or not re.fullmatch(r"tasks/[0-9]+-[A-Za-z0-9_-]+\.md", selected):
-                    raise RuntimeError("Invalid completed task path.")
-                if selected in completed:
-                    raise RuntimeError("Agent repeated a completed task; stopped.")
-                if args.task and selected != str((repo / args.task).resolve().relative_to(repo)):
-                    raise RuntimeError("Agent reported a different task than assigned.")
-                verify_delivery(repo, result, branch, upstream)
-            except BaseException as error:
-                write_record(folder / "attempt.json", {"status": "failed", "message": str(error)[:1000], "finished_at": time.time()})
-                raise
-            write_record(folder / "attempt.json", {"status": "complete", "commit": result["commit_sha"], "finished_at": time.time()})
-            completed.add(selected)
-            batch_status(args, status="running", completed=len(completed))
-        print(f"Finished {len(completed)} task(s). Task limit reached.", flush=True)
-        batch_status(args, status="complete", completed=len(completed), finished_at=time.time())
-    return 0
+            batch = state / 'batches' / ident
+            batch.mkdir(parents=True, exist_ok=True, mode=0o700)
+            for number in range(1, run['limit'] + 1):
+                if journal.run(ident)['stop_requested']:
+                    journal.update_run(ident, status='stopped', finished_at=time.time())
+                    return 0
+                if preflight(repo) != (branch, upstream):
+                    raise RuntimeError('Checkout target changed between tasks.')
+                if number > 1:
+                    selected = runner_queue.select(repo)
+                    if not selected:
+                        journal.update_run(ident, status='no_work', finished_at=time.time())
+                        return 0
+                # CLI instruction files are pending input only, re-read between invocations.
+                if args.instructions_file:
+                    journal.update_run(ident, notes=operator_instructions(path=args.instructions_file))
+                folder = Path(tempfile.mkdtemp(prefix=f'task-{number:03d}-', dir=batch))
+                attempt_id = '~'.join(folder.relative_to(state).parts)
+                attempt = journal.begin_attempt(ident, attempt_id, number, selected)
+                if attempt is None:
+                    folder.rmdir()
+                    journal.update_run(ident, status='stopped', finished_at=time.time())
+                    return 0
+                (folder / 'operator-instructions.txt').write_text(attempt['instructions'])
+                prompt = compose_prompt(f'Execute exactly {selected}. Do not change this assignment.', branch, state, attempt['instructions'])
+                try:
+                    result = execute(repo, folder, prompt, run['model'], lock.fileno(), run['reasoning'])
+                    show_result(result)
+                    if result['task_file'] != selected:
+                        raise RuntimeError('Agent reported a different task than the durable assignment.')
+                    if result['status'] != 'complete':
+                        journal.finish_attempt(attempt_id, result['status'])
+                        journal.update_run(ident, status=result['status'], finished_at=time.time())
+                        return 0 if result['status'] == 'no_work' else 2
+                    verify_delivery(repo, result, branch, upstream)
+                    # Completion must also settle the task document and generated queue.
+                    if runner_queue.metadata(repo, selected)['status'] != 'complete':
+                        raise RuntimeError('Verified Git delivery did not mark the assigned task complete.')
+                    if runner_queue.read_text(repo / 'tasks/README.md') != runner_queue.render(repo):
+                        raise RuntimeError('The generated task queue is stale after completion.')
+                except BaseException as error:
+                    journal.finish_attempt(attempt_id, 'interrupted' if isinstance(error, KeyboardInterrupt) else 'failed', str(error)[:1000])
+                    raise
+                journal.finish_attempt(attempt_id, 'complete', commit_sha=result['commit_sha'])
+                completed += 1
+                journal.update_run(ident, completed=completed)
+            journal.update_run(ident, status='complete', finished_at=time.time())
+            return 0
+        except BaseException as error:
+            if run:
+                journal.update_run(run['id'], status='interrupted' if isinstance(error, KeyboardInterrupt) else 'failed', message=str(error)[:1000], finished_at=time.time())
+            raise
 
 
 if __name__ == "__main__":
@@ -569,7 +585,7 @@ if __name__ == "__main__":
         sys.exit(main())
     except KeyboardInterrupt:
         sys.exit(130)
-    except (RuntimeError, subprocess.CalledProcessError, OSError, ValueError) as error:
+    except (RuntimeError, subprocess.CalledProcessError, OSError, ValueError, sqlite3.Error) as error:
         print(f"STOPPED: {error}", file=sys.stderr)
         sys.exit(1)
 

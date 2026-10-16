@@ -39,17 +39,20 @@ def metadata(repo: Path, name: str) -> dict:
 
 
 def queue(repo: Path, query="", status="") -> list[dict]:
-    # Preserve first-link order; never invent admission by sorting IDs or priorities.
-    text = read_markdown(repo / "tasks/README.md")
-    names = dict.fromkeys(re.findall(r"\]\((?:\./)?([0-9]+-[A-Za-z0-9_-]+\.md)(?:#[^)]*)?\)", text))
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import runner_queue
+    manifest, entries, cache = runner_queue.load(repo)
     result = []
-    for name in names:
-        try:
-            item = metadata(repo, name)
-        except FileNotFoundError:
-            item = {"name": name, "number": name.split("-")[0], "title": name,
-                    "path": "tasks/" + name, "status": "missing", "kind": "unknown", "dependencies": "unknown"}
-        if query.lower() in (item["title"] + " " + item["name"]).lower() and (not status or item["status"] == status):
+    for entry in entries:
+        item = {**cache[entry['file']], 'hold': entry['hold'] or ''}
+        if query.lower() in (item['title'] + ' ' + item['name']).lower() and (not status or item['status'] == status):
+            result.append(item)
+    for entry in manifest['held']:
+        name = Path(entry['file']).name
+        item = dict(path=entry['file'], name=name, number=name.split('-')[0], title=name,
+                    status='held', kind='not admitted', hold=entry['reason'])
+        if query.lower() in name.lower() and (not status or status == 'held'):
             result.append(item)
     return result
 
