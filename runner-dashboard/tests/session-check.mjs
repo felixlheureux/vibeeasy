@@ -16,7 +16,8 @@ try {
   await session.selectOption(attemptId);
   await expect(mode).toHaveValue('continue');
   await expect(page.locator('input[name="task"]')).toBeDisabled();
-  await expect(page.locator('input[name="limit"]')).toBeDisabled();
+  await expect(page.locator('input[name="limit"]')).toBeEnabled();
+  await expect(page.locator('input[name="limit"]')).toHaveValue('20');
   await expect(notes).not.toHaveAttribute('required');
   await mode.selectOption('queue');
   await expect(session).toBeEnabled();
@@ -43,7 +44,7 @@ try {
   page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/start')) starts++; });
   await page.locator('[data-start]').click();
   await page.waitForURL(url => url.pathname.startsWith('/runs/'));
-  await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
+  await expect(page.locator('#run-summary h2')).toHaveText('Continuing conversation');
   await page.reload();
   assert.equal(starts, 1, 'A resumed start redirects to GET and is not repeated on refresh');
 } finally {

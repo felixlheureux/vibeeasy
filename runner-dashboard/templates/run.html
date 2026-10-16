@@ -53,6 +53,16 @@
         {% include "activity.html" %}
       </div>
     </section>
+    {% if earlier.attempt %}
+      <section id="earlier-activity">
+        <div class="section-title">
+          <h2>Earlier activity</h2>
+          <a class="text-link" href="/runs/{{ earlier.attempt.run_id }}?task={{ earlier.attempt.id }}#timeline">View earlier run and files</a>
+        </div>
+        {% if earlier.unavailable %}<p class="error-note">Some earlier log files are unavailable. The saved conversation is still selected.</p>{% endif %}
+        {% with attempt=earlier.attempt, activity=earlier.activity %}{% include "activity.html" %}{% endwith %}
+      </section>
+    {% endif %}
   </div>
   <dialog id="log-reader" class="log-reader" aria-labelledby="log-reader-title" aria-describedby="log-reader-note">
     <div class="log-reader-heading">

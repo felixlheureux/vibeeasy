@@ -5,14 +5,14 @@
   {% endif %}
   <div class="timeline">
     {% for entry in activity.entries|reverse %}
-      <article class="event event-{{ entry.tone }}" data-log-entry="{{ attempt.id }}:{{ entry.key }}" data-log-label="{{ entry.label }}">
+      <article class="event event-{{ entry.tone }}" data-log-entry="{{ entry.source_attempt_id|default(attempt.id) }}:{{ entry.key }}" data-log-label="{{ entry.label }}">
         <button type="button" class="event-heading" data-open-log aria-label="Open {{ entry.label }} log message">
           <span class="event-dot"></span>{{ entry.label }}<span class="event-open">Open {{ icon('arrow-up-right') }}</span>
         </button>
         {% if entry.label == "Agent" %}
           <div class="agent-copy" data-log-content>{{ entry.content }}</div>
         {% else %}
-          <details data-key="{{ attempt.id }}:{{ entry.key }}">
+          <details data-key="{{ entry.source_attempt_id|default(attempt.id) }}:{{ entry.key }}">
             <summary>{{ entry.content.split("\n")[0][:180] or 'View output' }}</summary>
             <pre data-log-content>{{ entry.content }}</pre>
           </details>

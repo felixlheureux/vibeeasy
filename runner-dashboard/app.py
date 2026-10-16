@@ -127,7 +127,7 @@ def create_app(config=None, systemd=None):
             latest = controller.journal.latest()
             previous = {}
             if latest.get('kind') == 'instruction':
-                previous = latest
+                previous = controller.continuation_settings(latest['id'])
             elif pending:
                 previous = controller.journal.run(pending['run_id'])
             if previous:
@@ -196,6 +196,7 @@ def create_app(config=None, systemd=None):
                 "live_attempt": controller.live_attempt(ident) if current["live"] and not current["stop_requested"] else {},
                 "work_items": controller.journal.attempts(100, ident), "selected_task": task,
                 "resume_attempt": controller.resumable_attempt(ident),
+                "conversation_source": controller.journal.attempt(current['resume_attempt_id']) if current['resume_attempt_id'] else {},
                 "messages": controller.journal.messages(ident), "message_id": uuid.uuid4().hex,
                 "checkout_busy": latest['live'] or latest['external'],
                 "runner_log": tail(folder / "runner.log", 16000)[0]}
@@ -209,6 +210,7 @@ def create_app(config=None, systemd=None):
                           message_id=saved['form'].get('message_id', values['message_id']),
                           message_attempt_id=saved['form'].get('attempt_id', ''), message_turn_id=saved['form'].get('turn_id', ''))
         return page(request, "run.html", status_code=400 if draft else 200, nav="history", ident=ident,
+                    earlier=controller.conversation_activity(ident),
                     **activity_values(work_folder(ident, task)), **values)
 
     @app.get("/runs/{ident}/summary", response_class=HTMLResponse)
@@ -229,7 +231,7 @@ def create_app(config=None, systemd=None):
             return RedirectResponse('/runs/' + ident, status_code=303)
         if action in {'resume', 'instruction', 'queue'}:
             controller.batch(ident)
-            previous = controller.journal.run(ident)
+            previous = controller.continuation_settings(ident) if action == 'resume' else controller.journal.run(ident)
             mode = ('instruction' if previous['kind'] == 'instruction' else 'continue') if action == 'resume' else action
             notes = request.state.form.get('notes', '')
             session = request.state.form.get('resume_attempt_id', '') if action == 'resume' else ''
@@ -295,8 +297,8 @@ def create_app(config=None, systemd=None):
     def agent_messages(request: Request, ident: str, task: str = ''):
         folder = work_folder(ident, task)
         attempt = controller.attempt(folder) if folder else {}
-        activity = controller.activity(folder, attempt['result'], agents_only=True) if folder else {'entries': []}
-        return page(request, 'agent_messages.html', activity=activity)
+        history = controller.conversation_activity(ident, attempt.get('id', ''), agents_only=True)
+        return page(request, 'agent_messages.html', activity=history['activity'], unavailable=history['unavailable'])
 
     @app.get("/attempts/{ident}/files/{filename}")
     def download(ident: str, filename: str):

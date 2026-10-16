@@ -560,7 +560,7 @@ def run_queue(args, repo, state):
                 if not saved or saved['legacy'] or saved['status'] != 'starting' or journal.latest()['id'] != saved['id']:
                     raise RuntimeError('The saved run is missing or has already started. Refresh; no replay performed.')
                 run = saved
-                selected = '' if run['kind'] == 'instruction' else runner_queue.select(repo, resume=run['task'])
+                selected = '' if run['kind'] == 'instruction' or run['resume_attempt_id'] else runner_queue.select(repo, resume=run['task'])
             else:
                 mode = getattr(args, 'mode', 'continue')
                 if mode == 'queue':
@@ -579,7 +579,8 @@ def run_queue(args, repo, state):
                     note = pending['notes']
                 run = journal.create_run(args.model, args.reasoning_effort, args.max_tasks, selected, note, requested,
                                          kind='instruction' if mode == 'instruction' else 'task', parent_run_id=latest.get('id', ''))
-            instruction_run = run['kind'] == 'instruction'
+            recovery_first = run['kind'] == 'task' and bool(run['resume_attempt_id'])
+            instruction_run = run['kind'] == 'instruction' or recovery_first
             branch, upstream = preflight(repo, allow_missing_upstream=True) if instruction_run else preflight(repo)
             ident = run['id']
             journal.update_run(ident, status='running', started_at=time.time(), pid=os.getpid(), process_identity=process_identity())
@@ -587,15 +588,17 @@ def run_queue(args, repo, state):
             label = 'Instruction run' if instruction_run else selected or 'No work'
             print(f"Assignment: {label}; model={run['model']}; reasoning={run['reasoning']}; permissions={PERMISSION_MODE}", flush=True)
             print('Required-check results are agent reports; Git publication is also checked by this runner.', flush=True)
-            completed = 0
+            completed = run['completed']
             if not selected and not instruction_run:
                 journal.update_run(ident, status='no_work', finished_at=time.time())
                 return 0
             batch = state / 'batches' / ident
             batch.mkdir(parents=True, exist_ok=True, mode=0o700)
-            for number in range(1, run['limit'] + 1):
+            invocations = run['limit'] - completed + int(recovery_first)
+            for number in range(1, invocations + 1):
                 if journal.stop_if_requested(ident):
                     return 0
+                instruction_run = run['kind'] == 'instruction' or (recovery_first and number == 1)
                 target = preflight(repo, allow_missing_upstream=True) if instruction_run else preflight(repo)
                 if target != (branch, upstream):
                     raise RuntimeError('Checkout target changed between tasks.')
@@ -627,7 +630,7 @@ def run_queue(args, repo, state):
                 if pending:
                     context += f"\nUnfinished task assignment: {pending['task']}. Inspect its work; it is not automatically completed by this run."
                 prompt = compose_prompt(f'Execute exactly {selected}. Do not change this assignment.', branch, state,
-                                        attempt['instructions'], run['kind'], context, run['recovery_reason'], bool(run['resume_attempt_id']))
+                                        attempt['instructions'], 'instruction' if instruction_run else 'task', context, run['recovery_reason'] if instruction_run else '', bool(run['resume_attempt_id']) and number == 1)
                 try:
                     result = execute(repo, folder, prompt, run['model'], lock.fileno(), run['reasoning'])
                     show_result(result)
@@ -648,7 +651,8 @@ def run_queue(args, repo, state):
                     journal.finish_attempt(attempt_id, 'interrupted' if isinstance(error, KeyboardInterrupt) else 'failed', str(error)[:1000])
                     raise
                 journal.finish_attempt(attempt_id, 'complete', commit_sha=result['commit_sha'])
-                completed += 1
+                if not (recovery_first and number == 1):
+                    completed += 1
                 journal.update_run(ident, completed=completed)
             journal.update_run(ident, status='complete', finished_at=time.time())
             return 0

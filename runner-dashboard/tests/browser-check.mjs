@@ -233,7 +233,26 @@ try {
   await page.locator('#live-message textarea').fill('Resolve this blocker, preserving the unfinished diff.');
   await continueButton.click();
   await page.waitForURL((url) => url.pathname.startsWith('/runs/') && !url.pathname.endsWith(runId));
-  await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
+  await expect(page.locator('#run-summary h2')).toHaveText('Continuing conversation');
+  await expect(page.locator('#run-summary')).toContainText('0 / 20 verified tasks');
+  await expect(page.locator('#earlier-activity')).toContainText('Reading message 4');
+  await page.locator('#earlier-activity').getByRole('button', { name: 'Open Agent log message' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Agent', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await agentMessagesButton.click();
+  await expect(agentMessages).toContainText('Reading message 4');
+  await page.mouse.click(2, 2);
+  await expect(agentMessages).not.toBeVisible();
+  const continuedOutput = await context.request.post(`${origin}/fixture/continued-events`, {
+    headers: { Origin: origin }, form: { csrf: 'test-csrf-token' },
+  });
+  assert.equal(continuedOutput.status(), 200);
+  await expect(page.locator('#timeline')).toContainText('Continued live update', { timeout: 4000 });
+  await expect(page.locator('#earlier-activity')).toContainText('Reading message 4');
+  await agentMessagesButton.click();
+  await expect(agentMessages).toContainText('Continued live update');
+  await expect(agentMessages).toContainText('Reading message 4');
+  await page.keyboard.press('Escape');
   let previousPosts = controlPosts;
   await page.reload();
   assert.equal(controlPosts, previousPosts, 'Refreshing a started run only sends GET');

@@ -687,6 +687,18 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
             path.write_text(json.dumps(manifest))
             return {'status': 'blocked'}
 
+        @env.app.post('/fixture/continued-events')
+        def continued_events():
+            current = env.controller.journal.latest()
+            folder = env.controller.batch(current['id']) / 'task-001-continued'
+            folder.mkdir()
+            aid = '~'.join(folder.relative_to(env.config.state).parts)
+            env.controller.journal.begin_attempt(current['id'], aid, 1, '')
+            env.controller.journal.bind_session(aid, 'recorded-thread', 'continued-turn')
+            (folder / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(
+                type='agent_message', text='Continued live update'))) + '\n')
+            return {'status': 'working'}
+
         @env.app.post('/fixture/replan')
         def replan():
             current = env.controller.journal.latest()
@@ -1138,10 +1150,11 @@ def test_continue_selects_and_resumes_owned_previous_conversation(environment, t
     env.controller.journal.finish_attempt(aid, 'interrupted')
     env.controller.journal.update_run(ident, status='interrupted')
     env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
-    response = post(env, '/start', mode=mode, resume_attempt_id=aid, notes='Continue with my updated direction')
+    response = post(env, '/start', mode=mode, limit='20', resume_attempt_id=aid, notes='Continue with my updated direction')
     next_id = response.headers['location'].split('/')[-1]
     new = env.controller.journal.run(next_id)
-    assert new['resume_attempt_id'] == aid and new['kind'] == 'instruction' and new['limit'] == 1
+    assert new['resume_attempt_id'] == aid
+    assert (new['kind'], new['limit']) == (('instruction', 1) if mode == 'instruction' else ('task', 20))
     assert env.controller.journal.attempt(aid)['status'] == 'interrupted'
     assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
     new_folder = env.controller.batch(next_id) / 'task-001-resume'
@@ -1157,6 +1170,16 @@ def test_continue_selects_and_resumes_owned_previous_conversation(environment, t
     resumed = next(r['params'] for r in requests if r['method'] == 'thread/resume')
     assert resumed['threadId'] == 'recorded-thread' and resumed['excludeTurns'] is True
     assert resumed['approvalsReviewer'] == 'auto_review' and resumed['sandbox'] == 'workspace-write'
+    if mode != 'instruction':
+        env.controller.journal.finish_attempt(next_aid, 'complete')
+        later = env.controller.batch(next_id) / 'task-002-fresh'
+        later.mkdir()
+        later_aid = '~'.join(later.relative_to(env.config.state).parts)
+        env.controller.journal.begin_attempt(next_id, later_aid, 2, 'tasks/9-first.md')
+        before = len(requests)
+        runner.execute(env.config.repo, later, 'Next queued task', 'fixture-model')
+        later_methods = [json.loads(line)['method'] for line in (peer / 'requests.jsonl').read_text().splitlines()[before:]]
+        assert 'thread/start' in later_methods and 'thread/resume' not in later_methods
 
 
 @pytest.mark.parametrize('settings', [{'cwd': '/different/checkout'}, {'thread_status': 'active'}])
@@ -1409,7 +1432,7 @@ def test_blocked_run_can_continue_its_session_with_new_instructions(environment)
     continued = post(env, f'/runs/{ident}/resume', resume_attempt_id=aid, notes='Continue and repair the native failure.')
     assert continued.status_code == 303
     new = env.controller.journal.latest()
-    assert new['resume_attempt_id'] == aid and new['kind'] == 'instruction'
+    assert new['resume_attempt_id'] == aid and new['kind'] == 'task' and new['limit'] == 20
     assert new['notes'] == 'Continue and repair the native failure.'
     assert env.controller.journal.run(ident)['status'] == 'blocked'
     assert post(env, f'/runs/{new["id"]}/resume', notes='No duplicate').status_code == 400
@@ -1514,7 +1537,7 @@ def test_browser_session_choice_from_default_mode_survives_rejection_and_starts_
             subprocess.run(['node', str(Path(__file__).with_name('session-check.mjs')), env.config.origin, aid], check=True, timeout=30)
             resumed = env.controller.journal.latest()
             assert resumed['id'] != ident and resumed['resume_attempt_id'] == aid
-            assert resumed['kind'] == 'instruction' and resumed['task'] == '' and resumed['limit'] == 1
+            assert resumed['kind'] == 'task' and resumed['task'] == 'tasks/9-first.md' and resumed['limit'] == 20
             assert resumed['notes'] == 'Continue this selected conversation, preserving its context.'
             assert len(env.systemd.launches) == 2
         finally:
@@ -1596,3 +1619,191 @@ def test_undo_stop_refuses_interruption_consumed_stop_and_historical_run(environ
     newer = launch(env)
     assert post(env, f'/runs/{ident}/cancel-stop').status_code == 400
     assert env.controller.journal.latest()['id'] == newer and len(env.systemd.launches) == 2
+
+
+def test_continuation_keeps_conversation_logs_without_inheriting_unrelated_runs(environment):
+    env = environment
+    journal = env.controller.journal
+    def message(folder, text):
+        path = folder / 'events.jsonl'
+        path.write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text=text))) + '\n')
+        return path.read_bytes()
+    def stop(ident, aid):
+        journal.finish_attempt(aid, 'blocked')
+        journal.update_run(ident, status='blocked')
+        env.systemd.units[journal.run(ident)['unit']] = 'inactive'
+    original, aid, folder = active_session(env)
+    original_bytes = message(folder, 'Original conversation <script>private text</script>')
+    stop(original, aid)
+    unrelated = launch(env)
+    other_folder = attempt(env, unrelated)
+    other_aid = env.controller.attempt(other_folder)['id']
+    message(other_folder, 'Unrelated conversation')
+    stop(unrelated, other_aid)
+    continued = env.controller.start('fixture', 'high', 20, '', 'Continue', resume_attempt_id=aid)
+    html = env.client.get('/runs/' + continued).text
+    assert 'id="earlier-activity"' in html and 'Original conversation' in html
+    assert '&lt;script&gt;private text&lt;/script&gt;' in html and '<script>private' not in html
+    assert 'Unrelated conversation' not in html
+    assert f'/runs/{original}?task={aid}#timeline' in html
+    assert 'Original conversation' in env.client.get(f'/runs/{continued}/agent-messages').text
+    next_folder = attempt(env, continued)
+    next_aid = env.controller.attempt(next_folder)['id']
+    journal.bind_session(next_aid, 'recorded-thread', 'next-turn')
+    message(next_folder, 'New conversation update')
+    html = env.client.get('/runs/' + continued).text
+    assert html.count('Original conversation') == 1 and html.count('New conversation update') == 1
+    updates = env.client.get(f'/runs/{continued}/agent-messages').text
+    assert updates.index('New conversation update') < updates.index('Original conversation')
+    assert env.client.get(f'/runs/{continued}?task={aid}').status_code == 400
+    stop(continued, next_aid)
+    third = env.controller.start('fixture', 'high', 20, '', 'Again', resume_attempt_id=next_aid)
+    html = env.client.get('/runs/' + third).text
+    assert html.count('Original conversation') == 1 and html.count('New conversation update') == 1
+    assert 'Unrelated conversation' not in html
+    assert (folder / 'events.jsonl').read_bytes() == original_bytes
+    assert env.client.get(f'/attempts/{aid}/files/events.jsonl').content == original_bytes
+    journal.update_run(third, status='interrupted')
+    env.systemd.units[journal.run(third)['unit']] = 'inactive'
+    fresh = launch(env)
+    assert 'id="earlier-activity"' not in env.client.get('/runs/' + fresh).text
+    assert 'Original conversation' not in env.client.get(f'/runs/{fresh}/agent-messages').text
+
+
+def test_continuation_history_uses_shared_read_budget_and_reports_missing_logs(environment, monkeypatch):
+    import runtime
+    env = environment
+    journal = env.controller.journal
+    original, aid, folder = active_session(env)
+    (folder / 'events.jsonl').write_text(json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Older update'))) + '\n')
+    journal.finish_attempt(aid, 'blocked')
+    journal.update_run(original, status='blocked')
+    env.systemd.units[journal.run(original)['unit']] = 'inactive'
+    ident = env.controller.start('fixture', 'high', 20, '', '', resume_attempt_id=aid)
+    current_folder = attempt(env, ident)
+    current_aid = env.controller.attempt(current_folder)['id']
+    event = json.dumps(dict(type='item.completed', item=dict(type='agent_message', text='Latest update'))) + '\n'
+    path = current_folder / 'events.jsonl'
+    path.write_text(' ' * (runtime.TAIL_BYTES // 2) + '\n' + event)
+    reads = []
+    real_tail = runtime.tail
+    def observed_tail(path, limit=runtime.TAIL_BYTES):
+        result = real_tail(path, limit)
+        reads.append(min(limit, result[1]))
+        return result
+    monkeypatch.setattr(runtime, 'tail', observed_tail)
+    history = env.controller.conversation_activity(ident, current_aid)
+    assert [e['content'] for e in history['activity']['entries']] == ['Older update', 'Latest update']
+    assert sum(reads) <= runtime.TAIL_BYTES
+    path.write_text(' ' * runtime.TAIL_BYTES + '\n' + event)
+    reads.clear()
+    history = env.controller.conversation_activity(ident, current_aid)
+    assert [e['content'] for e in history['activity']['entries']] == ['Latest update']
+    assert history['activity']['truncated'] and sum(reads) <= runtime.TAIL_BYTES
+    path.write_text(event)
+    monkeypatch.setattr(runtime, 'CONVERSATION_SEGMENTS', 1)
+    assert env.controller.conversation_activity(ident, current_aid)['activity']['truncated']
+    monkeypatch.setattr(runtime, 'CONVERSATION_SEGMENTS', 20)
+    with journal.connect() as db:
+        db.execute('UPDATE runs SET resume_attempt_id=? WHERE id=?', (current_aid, original))
+    cycle = env.controller.conversation_activity(ident, current_aid)['activity']
+    assert cycle['truncated'] and len(cycle['entries']) == 2
+    with journal.connect() as db:
+        db.execute("UPDATE runs SET resume_attempt_id='' WHERE id=?", (original,))
+    (folder / 'events.jsonl').unlink()
+    assert 'Some earlier log files are unavailable' in env.client.get('/runs/' + ident).text
+    (folder / 'events.jsonl').symlink_to(path)
+    assert env.client.get('/runs/' + ident).status_code == 400
+
+
+def test_continue_restores_task_budget_and_progress_from_old_instruction_conversion(environment):
+    env = environment
+    journal = env.controller.journal
+    original, aid, folder = active_session(env)
+    journal.finish_attempt(aid, 'blocked')
+    journal.update_run(original, status='blocked', completed=4)
+    env.systemd.units[journal.run(original)['unit']] = 'inactive'
+    old = env.controller.start('fixture', 'high', 1, '', '', mode='instruction', resume_attempt_id=aid)
+    old_folder = attempt(env, old)
+    old_aid = env.controller.attempt(old_folder)['id']
+    journal.bind_session(old_aid, 'recorded-thread', 'old-turn')
+    journal.finish_attempt(old_aid, 'blocked')
+    journal.update_run(old, status='blocked')
+    env.systemd.units[journal.run(old)['unit']] = 'inactive'
+    assert 'value="20"' in env.client.get('/').text
+    response = post(env, f'/runs/{old}/resume', notes='Keep going')
+    assert response.status_code == 303
+    continued = journal.latest()
+    assert (continued['kind'], continued['limit'], continued['completed']) == ('task', 20, 4)
+    assert continued['resume_attempt_id'] == old_aid
+    assert '4 / 20 verified tasks' in env.client.get(response.headers['location']).text
+
+
+def test_continuation_recovery_then_remaining_task_budget_uses_real_delivery(environment, monkeypatch, tmp_path):
+    env = environment
+    journal = env.controller.journal
+    original, aid, folder = active_session(env)
+    journal.finish_attempt(aid, 'blocked')
+    journal.update_run(original, status='blocked', completed=18)
+    env.systemd.units[journal.run(original)['unit']] = 'inactive'
+    repo = env.config.repo
+    (repo / 'tasks/8-prerequisite.md').write_text('# Prerequisite\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+    task = repo / 'tasks/9-first.md'
+    task.write_text(task.read_text().replace('**Depends on:** none', '**Depends on:** [8](8-prerequisite.md)'))
+    manifest = json.loads((repo / 'tasks/queue.json').read_text())
+    manifest['sections'][0]['tasks'].insert(0, dict(file='tasks/8-prerequisite.md', summary='Prerequisite', hold=None))
+    write(repo / 'tasks/queue.json', manifest)
+    (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+    remote = tmp_path / 'continuation-remote.git'
+    subprocess.run(['git', 'init', '--bare', str(remote)], check=True, capture_output=True)
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(repo), *args], text=True).strip()
+    git('remote', 'add', 'origin', str(remote))
+    git('push', '-u', 'origin', 'main')
+    with pytest.raises(ValueError, match='waits for'):
+        runner_queue.select(repo, resume='tasks/9-first.md')
+    response = post(env, f'/runs/{original}/resume', notes='Repair the prerequisite and continue the queue.')
+    ident = response.headers['location'].split('/')[-1]
+    assert journal.run(ident)['limit'] == 20 and journal.run(ident)['completed'] == 18
+    calls = []
+    def execute(repo, folder, prompt, *unused):
+        record = journal.attempt('~'.join(folder.relative_to(env.config.state).parts))
+        calls.append(record['task'])
+        if len(calls) == 1:
+            assert record['task'] == '' and 'This resumes a previous conversation' in prompt
+            assert journal.pending()['task'] == 'tasks/9-first.md'
+            (repo / 'reconciliation.txt').write_text('Reconciled retained work.')
+        else:
+            assert 'This is a fresh execution run' in prompt
+            path = repo / record['task']
+            path.write_text(path.read_text().replace('**Status:** planned', '**Status:** complete'))
+        (repo / 'tasks/README.md').write_text(runner_queue.render(repo))
+        git('add', '.')
+        git('commit', '-m', f'Continuation delivery {len(calls)}')
+        git('push')
+        return dict(status='complete', task_file=record['task'], summary='Delivered', next_action='', checks=['Focused fixture'],
+                    local_checks_passed=True, commit_sha=git('rev-parse', 'HEAD'))
+    monkeypatch.setattr(runner, 'execute', execute)
+    assert runner.run_queue(SimpleNamespace(run_id=ident, task=None, instructions=None, instructions_file=None), repo, env.config.state) == 0
+    assert calls == ['', 'tasks/8-prerequisite.md', 'tasks/9-first.md']
+    assert journal.run(ident)['completed'] == 20 and journal.run(ident)['status'] == 'complete'
+    assert runner_queue.metadata(repo, 'tasks/2-second.md')['status'] == 'planned'
+    assert journal.run(original)['completed'] == 18 and journal.attempt(aid)['status'] == 'blocked'
+
+
+def test_blocked_continuation_does_not_advance_or_reset_progress(environment, monkeypatch):
+    env = environment
+    journal = env.controller.journal
+    original, aid, folder = active_session(env)
+    journal.finish_attempt(aid, 'blocked')
+    journal.update_run(original, status='blocked', completed=3)
+    env.systemd.units[journal.run(original)['unit']] = 'inactive'
+    ident = post(env, f'/runs/{original}/resume', notes='Fix it').headers['location'].split('/')[-1]
+    monkeypatch.setattr(runner_queue, 'select', lambda *args, **kw: pytest.fail('Recovery must run before task admission'))
+    monkeypatch.setattr(runner, 'execute', lambda *args: dict(status='blocked', task_file='', summary='Needs repair', next_action='Repair first'))
+    assert runner.run_queue(SimpleNamespace(run_id=ident, task=None, instructions_file=None), env.config.repo, env.config.state) == 2
+    assert (journal.run(ident)['limit'], journal.run(ident)['completed']) == (20, 3)
+    assert journal.pending()['task'] == 'tasks/9-first.md'
+    assert len(journal.attempts(100, ident)) == 1
+    journal.update_run(ident, status='no_work')
+    assert journal.pending()['task'] == 'tasks/9-first.md'

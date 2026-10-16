@@ -70,7 +70,8 @@ when the previous run used a different mode. Model, reasoning and limit can carr
 forward. Configuring an explicit task selects Resume work so that assignment is
 used. Rejected submissions retain the operator’s explicit choices and prompt.
 The session selector stays available in every mode. Choosing a saved session switches
-to **Resume work** and runs once in that conversation. Explicitly choosing **Next
+to **Resume work** and resumes that conversation before returning to queued tasks.
+The task limit stays editable; selecting a session does not force it to one. Explicitly choosing **Next
 task** or **Run my instructions** clears the session choice to start fresh. The server
 honors an explicitly submitted saved session regardless of the posted mode; it never
 silently replaces the selected conversation with a fresh one.
@@ -150,7 +151,8 @@ the raw log download preserves the full emitted record. Log text is displayed as
 text, never interpreted as HTML.
 
 **Agent messages** opens a separate dialog containing only recent agent updates,
-newest first, for the task being viewed. It reads a bounded recent 2 MiB of events
+newest first, for the task being viewed and its recorded conversation continuations.
+It shares one bounded recent 2 MiB of events across that conversation
 on demand and filters for agent updates before applying the 40-message limit, so
 command bursts do not displace updates from the mixed feed’s shorter window. Each
 message keeps the same 12,000-character display bound and truncation notice. The
@@ -194,9 +196,26 @@ the latest 40. They use the same private identity, Origin and CSRF controls as s
 To resume after stopping, type instructions on the latest run page and press
 **Continue with instructions**. Its saved session is selected automatically. To choose
 a different session, open **Start a run** and choose it under **Session to continue**.
-A continuation creates a new one-invocation instruction-run receipt, preserves
-earlier outcomes, and does not complete or advance the task queue. Current
-direction and actual Git state take priority over historical conversation.
+Continue preserves a task run’s original task limit and verified count. It first
+resumes the saved conversation without task-admission blockers, then returns to
+the current queue after verified recovery delivery, using the remaining task budget.
+The recovery invocation does not count as a completed task. Later queued tasks
+use fresh conversations. A blocked/failed recovery stops advancement and keeps
+both progress and the pending assignment. A deliberately directed instruction run
+still runs once; continuing it retains that mode. Older continuations that were
+incorrectly converted to one instruction recover the task settings from their
+recorded conversation ancestry.
+
+Each invocation still owns its original immutable logs and result. **Earlier
+activity** stays below the latest logs, including before new output arrives, with
+clickable message readers and a link to the earlier run’s full files. This section
+stays still while current logs stream. It follows only recorded conversation
+continuations, never an unrelated previous run. Its 128 KiB read budget, 40-entry
+limit and 20-segment traversal bound apply across the source chain. The Agent
+messages dialog includes these earlier updates within its shared 2 MiB budget.
+Missing earlier logs are reported explicitly. Current direction and actual Git
+state take priority over historical conversation; earlier outcomes are not
+presented as the new invocation’s result.
 Only non-legacy journal-owned sessions can be selected; old `codex exec` thread
 receipts are adopted from bounded private logs. The worker checks the saved
 thread’s checkout and status before `thread/resume`, refusing another checkout

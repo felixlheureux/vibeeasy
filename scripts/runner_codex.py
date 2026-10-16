@@ -157,7 +157,7 @@ def execute_turn(repo, folder, prompt, model, reasoning, schema, lock_fd=None, j
             source = ''
             if journal:
                 attempt = journal.attempt(attempt_id)
-                source = journal.run(attempt['run_id'])['resume_attempt_id']
+                source = journal.run(attempt['run_id'])['resume_attempt_id'] if attempt['ordinal'] == 1 else ''
             if source:
                 thread_id = journal.session_thread(source)
                 if not thread_id:

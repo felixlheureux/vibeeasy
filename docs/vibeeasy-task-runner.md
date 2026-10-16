@@ -104,9 +104,13 @@ described below.
 
 Unfinished journal assignments take precedence, including completion awaiting Git
 publication. CLI continuation starts a fresh conversation on that same task with
-the saved instructions and actual Git diff. Dashboard Resume work explicitly selects a saved session; this creates one
-instruction-run receipt and
-preserves the conversation, earlier outcomes and pending task assignment. Unassigned changes/local commits require an
+the saved instructions and actual Git diff. Dashboard Resume work explicitly selects a saved session and preserves the
+conversation, earlier outcomes and pending task assignment. Continuing a task run
+retains its task limit and verified count: the saved conversation handles recovery
+first, then verified recovery delivery returns to the queue for the remaining task
+budget. Recovery itself does not count as a completed task. Later tasks use fresh
+conversations; a failed recovery stops advancement. Explicit instruction runs
+remain single invocations. Unassigned changes/local commits require an
 explicit assignment after inspection; the runner never guesses their task.
 
 The agent implements the task, runs required checks, updates evidence, commits
@@ -168,7 +172,9 @@ Task headings link to assigned or explicitly labeled agent-reported work.
 Start a run defaults to **Next
 task** with a new conversation. Choose **Resume work** and a saved session to reuse
 context. Run history opens one run view for both current and previous work, with
-results, instructions and files together. Details retain their open/closed state
+results, instructions and files together. Earlier conversation logs remain visible
+below current activity through continuations, with their original downloads; the
+Agent messages dialog includes earlier updates. Details retain their open/closed state
 during live updates. See the dashboard’s [delivery and session contract](../runner-dashboard/README.md#your-instructions-take-precedence).
 The dashboard retains rejected prompts and provides all three launch modes; see its
 [recovery flow](../runner-dashboard/README.md#recover-and-redirect-from-the-dashboard).

@@ -111,14 +111,16 @@ class Journal:
         with self.connect() as db:
             return [self.row(row) for row in db.execute('SELECT * FROM runs' + ('' if include_legacy else ' WHERE legacy=0') + ' ORDER BY created_at DESC LIMIT ?', (limit,))]
 
-    def create_run(self, model, reasoning, limit, task, notes, explicit_task='', unit=False, kind='task', parent_run_id='', recovery_reason='', resume_attempt_id=''):
+    def create_run(self, model, reasoning, limit, task, notes, explicit_task='', unit=False, kind='task', parent_run_id='', recovery_reason='', resume_attempt_id='', completed=0):
         if kind not in {'task', 'instruction'} or (kind == 'instruction' and (limit != 1 or not (notes.strip() or recovery_reason or resume_attempt_id))):
             raise ValueError('An instruction run needs instructions and exactly one invocation.')
+        if not 0 <= completed <= limit or (kind == 'instruction' and completed):
+            raise ValueError('Invalid carried task progress.')
         ident = uuid.uuid4().hex
         record = dict(id=ident, unit='vibeeasy-runner-' + ident + '.service' if unit else '',
                       created_at=time.time(), model=model, reasoning=reasoning, task_limit=limit,
                       task=task, explicit_task=explicit_task, notes=notes, kind=kind, parent_run_id=parent_run_id,
-                      recovery_reason=recovery_reason, resume_attempt_id=resume_attempt_id)
+                      recovery_reason=recovery_reason, resume_attempt_id=resume_attempt_id, completed=completed)
         with self.connect() as db:
             columns = ','.join(record)
             db.execute(f'INSERT INTO runs ({columns}) VALUES ({",".join("?" for _ in record)})', tuple(record.values()))
@@ -207,7 +209,8 @@ class Journal:
             if run['kind'] == 'instruction' and not (run['notes'].strip() or run['recovery_reason'] or run['resume_attempt_id']):
                 raise ValueError('Instruction run has no instructions; add direction before launching it again.')
             # Assignment and immutable instruction snapshot commit together, before launch.
-            db.execute('UPDATE runs SET task=? WHERE id=?', (task, run_id))
+            if task or run['kind'] == 'instruction':
+                db.execute('UPDATE runs SET task=? WHERE id=?', (task, run_id))
             db.execute('INSERT INTO attempts(id, run_id, ordinal, task, instructions, started_at) VALUES(?,?,?,?,?,?)',
                        (ident, run_id, ordinal, task, run['notes'], time.time()))
         return self.attempt(ident)
@@ -323,9 +326,10 @@ class Journal:
         if not run or run['legacy']:
             return {}
         attempts = self.attempts(1, run['id'])
-        if attempts and attempts[0]['status'] == 'complete':
+        if attempts and attempts[0]['task'] and attempts[0]['status'] == 'complete':
             return {}
-        if run['task'] and run['status'] not in {'complete', 'no_work'}:
+        recovery_only = run['resume_attempt_id'] and (not attempts or not attempts[0]['task'])
+        if run['task'] and (recovery_only or run['status'] not in {'complete', 'no_work'}):
             return {'task': run['task'], 'notes': run['notes'], 'run_id': run['id']}
         return {}
 

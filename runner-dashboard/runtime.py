@@ -27,6 +27,7 @@ AGENT_HISTORY_BYTES = 2 * 1024 * 1024
 TASK_SCAN_BYTES = 2 * 1024 * 1024
 TASK_LINE_BYTES = 64 * 1024
 TASK_CACHE_SIZE = 100
+CONVERSATION_SEGMENTS = 20
 
 
 def open_private(path):
@@ -240,7 +241,7 @@ class Controller:
                 source = self.journal.attempt(resume_attempt_id)
                 if not source or source['legacy'] or not self.journal.session_thread(resume_attempt_id):
                     raise ValueError('That attempt has no recorded session to resume.')
-                mode, task, limit = 'instruction', '', 1
+                task = ''
             inherited_recovery = current.get('recovery_reason', '') if resume and current.get('kind') == 'instruction' else ''
             if resume_attempt_id:
                 inherited_recovery = ''
@@ -250,7 +251,9 @@ class Controller:
                 self.journal.settle_dead(current['id'], current['status'])
             pending = self.journal.pending()
             selected, recovery_reason = '', inherited_recovery if mode == 'instruction' else ''
-            if mode != 'instruction':
+            if resume_attempt_id and mode != 'instruction':
+                selected = pending.get('task', '')
+            elif mode != 'instruction':
                 try:
                     if task:
                         tasks.task_path(self.config.repo, task.removeprefix('tasks/'))
@@ -270,7 +273,8 @@ class Controller:
             try:
                 request = self.journal.create_run(model, reasoning, limit, selected, notes.strip(), task, unit=True,
                                                   kind='instruction' if mode == 'instruction' else 'task',
-                                                  parent_run_id=current.get('id', ''), recovery_reason=recovery_reason, resume_attempt_id=resume_attempt_id)
+                                                  parent_run_id=current.get('id', ''), recovery_reason=recovery_reason, resume_attempt_id=resume_attempt_id,
+                                                  completed=min(self.continuation_settings(resume).get('completed', 0), limit) if resume and mode != 'instruction' else 0)
             except sqlite3.IntegrityError as error:
                 raise ValueError('Another run reserves this checkout. Refresh to inspect its state.') from error
             ident = request['id']
@@ -283,6 +287,19 @@ class Controller:
                 self.journal.update_run(ident, message='Launch acknowledgement failed; inspect the owned unit before retrying.')
                 raise RuntimeError('Launch acknowledgement failed. Refresh to inspect this run before starting again.') from error
             return ident
+
+    def continuation_settings(self, ident):
+        # Older dashboard versions converted task continuations into single instructions.
+        # Recover the task budget only along that recorded conversation's ancestry.
+        original = record = self.journal.run(ident)
+        seen = set()
+        while record and record['id'] not in seen and len(seen) < CONVERSATION_SEGMENTS:
+            seen.add(record['id'])
+            if record['kind'] == 'task':
+                return {**original, 'kind': 'task', 'limit': record['limit'], 'completed': record['completed']}
+            source = self.journal.attempt(record['resume_attempt_id']) if record['resume_attempt_id'] else {}
+            record = self.journal.run(source['run_id']) if source else {}
+        return original
 
     @staticmethod
     def validate_notes(notes):
@@ -347,12 +364,8 @@ class Controller:
             raise ValueError("Attempt must stay inside the runner log directory.")
         return path
 
-    def attempt(self, folder):
-        folder = self.attempt_path("~".join(folder.relative_to(self.state).parts))
-        ident = '~'.join(folder.relative_to(self.state).parts)
-        record = self.journal.attempt(ident)
-        if not record:
-            raise FileNotFoundError('Attempt is not recorded in the execution journal.')
+    @staticmethod
+    def result(folder):
         result_error = ""
         try:
             result = read_json(folder / "result.json")
@@ -366,6 +379,15 @@ class Controller:
             # Codex owns this non-atomic file; interruption can leave a partial result.
             result = {}
             result_error = "Structured result is incomplete or exceeds the display limit. Inspect result.json; no success is inferred from it."
+        return result, result_error
+
+    def attempt(self, folder):
+        folder = self.attempt_path("~".join(folder.relative_to(self.state).parts))
+        ident = '~'.join(folder.relative_to(self.state).parts)
+        record = self.journal.attempt(ident)
+        if not record:
+            raise FileNotFoundError('Attempt is not recorded in the execution journal.')
+        result, result_error = self.result(folder)
         run = self.run_state(self.journal.run(record['run_id']))
         record = self.journal.attempt(ident)
         outcome = record['status']
@@ -461,8 +483,38 @@ class Controller:
             # Earlier progress is not presented as current while backfill is pending.
             return state['name'] if state['offset'] == info.st_size else ''
 
-    def activity(self, folder, result=None, agents_only=False):
-        text, cursor, truncated = tail(folder / "events.jsonl", AGENT_HISTORY_BYTES if agents_only else TAIL_BYTES)
+    def conversation_activity(self, ident, current_id='', agents_only=False):
+        """Follow only recorded conversation continuations, within one read budget."""
+        source_id = current_id or self.journal.run(ident).get('resume_attempt_id', '')
+        origin = self.journal.attempt(source_id) if source_id else {}
+        record = origin
+        budget = AGENT_HISTORY_BYTES if agents_only else TAIL_BYTES
+        entries, seen = [], set()
+        truncated, unavailable = False, False
+        while record and budget > 0 and len(entries) < 40 and len(seen) < CONVERSATION_SEGMENTS:
+            if record['id'] in seen:
+                truncated = True
+                break
+            seen.add(record['id'])
+            try:
+                folder = self.attempt_path(record['id'])
+                if not (folder / 'events.jsonl').exists():
+                    unavailable = True
+                result, _ = self.result(folder)
+                activity = self.activity(folder, result, agents_only=agents_only, byte_limit=budget)
+                budget -= min(budget, activity['cursor'])
+                entries = [{**entry, 'source_attempt_id': record['id']} for entry in activity['entries']] + entries
+                truncated = truncated or activity['truncated'] or len(entries) > 40
+            except FileNotFoundError:
+                unavailable = True
+            source_id = self.journal.run(record['run_id']).get('resume_attempt_id', '') if record['ordinal'] == 1 else ''
+            record = self.journal.attempt(source_id) if source_id else {}
+        return {'attempt': origin, 'activity': {'entries': entries[-40:], 'truncated': truncated or bool(record)},
+                'unavailable': unavailable}
+
+    def activity(self, folder, result=None, agents_only=False, byte_limit=None):
+        limit = AGENT_HISTORY_BYTES if agents_only else TAIL_BYTES
+        text, cursor, truncated = tail(folder / "events.jsonl", min(limit, byte_limit) if byte_limit is not None else limit)
         if truncated:
             text = text.partition("\n")[2]
         entries = []

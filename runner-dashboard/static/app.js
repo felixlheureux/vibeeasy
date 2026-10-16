@@ -92,14 +92,14 @@ function syncRunMode() {
   const resuming = !!form.elements.resume_attempt_id.value;
   if (resuming) mode.value = 'continue';
   form.elements.task.disabled = mode.value !== 'continue' || resuming;
-  form.elements.limit.disabled = mode.value === 'instruction' || resuming;
+  form.elements.limit.disabled = mode.value === 'instruction';
   form.elements.notes.required = mode.value === 'instruction';
   form.querySelector('[data-note-requirement]').textContent = mode.value === 'instruction' ? 'required' : 'optional';
   form.querySelector('[data-task-hint]').textContent = resuming ? 'Continue resumes the selected conversation with its existing context.' : mode.value === 'instruction'
     ? 'Instruction runs work independently of task assignments.'
     : mode.value === 'queue' ? 'The current queue selects the next task. Explain how to preserve unfinished work below.'
     : 'Leave blank to continue unfinished work or select the next task.';
-  form.querySelector('[data-limit-hint]').textContent = resuming ? 'A saved-session continuation runs once.' : mode.value === 'instruction'
+  form.querySelector('[data-limit-hint]').textContent = resuming ? 'Resume this conversation, then continue queued tasks up to this limit.' : mode.value === 'instruction'
     ? 'Instruction runs execute once.' : 'Sequential, up to this many. An exact assignment runs one task.';
 }
 document.addEventListener('change', (event) => {
