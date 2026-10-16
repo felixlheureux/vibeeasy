@@ -105,14 +105,19 @@ def create_app(config=None, systemd=None):
             defaults["task"] = defaults["explicit_task"]
             defaults['mode'] = 'instruction' if defaults['kind'] == 'instruction' else 'continue'
             notes = defaults["notes"]
-        elif not task and controller.journal.pending():
+        elif not task:
             pending = controller.journal.pending()
             latest = controller.journal.latest()
-            previous = latest if latest['kind'] == 'instruction' else controller.journal.run(pending['run_id'])
-            defaults.update(previous)
-            defaults['task'] = previous['explicit_task']
-            defaults['mode'] = 'instruction' if previous['kind'] == 'instruction' else 'continue'
-            notes = previous['notes']
+            previous = {}
+            if latest.get('kind') == 'instruction':
+                previous = latest
+            elif pending:
+                previous = controller.journal.run(pending['run_id'])
+            if previous:
+                defaults.update(previous)
+                defaults['task'] = previous['explicit_task']
+                defaults['mode'] = 'instruction' if previous['kind'] == 'instruction' else 'continue'
+                notes = previous['notes']
         elif task:
             defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
         return page(request, "home.html", nav="overview", defaults=defaults, notes=notes,

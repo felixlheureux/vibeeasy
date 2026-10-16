@@ -17,8 +17,27 @@ function syncContinue() {
   });
 }
 document.addEventListener('htmx:afterSwap', syncContinue);
+function syncRunMode() {
+  const mode = document.querySelector('select[name="mode"]');
+  if (!mode) return;
+  const form = mode.form;
+  form.elements.task.disabled = mode.value !== 'continue';
+  form.elements.limit.disabled = mode.value === 'instruction';
+  form.elements.notes.required = mode.value === 'instruction';
+  form.querySelector('[data-note-requirement]').textContent = mode.value === 'instruction' ? 'required' : 'optional';
+  form.querySelector('[data-task-hint]').textContent = mode.value === 'instruction'
+    ? 'Instruction runs work independently of task assignments.'
+    : mode.value === 'queue' ? 'The current queue selects the next task. Explain how to preserve unfinished work below.'
+    : 'Leave blank to continue unfinished work or select the next task.';
+  form.querySelector('[data-limit-hint]').textContent = mode.value === 'instruction'
+    ? 'Instruction runs execute once.' : 'Sequential, up to this many. An exact assignment runs one task.';
+}
+document.addEventListener('change', (event) => {
+  if (event.target.matches('select[name="mode"]')) syncRunMode();
+});
 document.addEventListener('DOMContentLoaded', () => {
   syncContinue();
+  syncRunMode();
   const timeline = document.querySelector('[data-stream]');
   if (!timeline) return;
   const status = document.querySelector('.stream-state');

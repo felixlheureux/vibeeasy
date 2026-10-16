@@ -45,6 +45,30 @@ try {
   await expect(instructions).toHaveValue(prompt);
   await expect(continueButton).toBeDisabled();
   await expect(page.locator('#run-summary h2')).toHaveText('Instruction run');
+  const instructionId = new URL(page.url()).pathname.split('/').at(-1);
+  const replanned = await context.request.post(`${origin}/fixture/replan`, {
+    headers: { Origin: origin }, form: { csrf: "test-csrf-token" },
+  });
+  assert.equal(replanned.status(), 200);
+  await page.goto(`${origin}/?resume=${instructionId}`);
+  const mode = page.getByRole('combobox', { name: 'Run mode' });
+  const assignment = page.getByRole('textbox', { name: /^Assignment\b/ });
+  const limit = page.getByRole('spinbutton', { name: 'Task limit' });
+  await expect(mode).toHaveValue('instruction');
+  await expect(assignment).toBeDisabled();
+  await expect(limit).toBeDisabled();
+  await expect(instructions).toHaveAttribute('required', '');
+  await mode.selectOption('continue');
+  await expect(assignment).toBeEnabled();
+  await assignment.fill('tasks/9-first.md');
+  await limit.fill('3');
+  await mode.selectOption('queue');
+  await expect(assignment).toBeDisabled();
+  await expect(limit).toBeEnabled();
+  await instructions.fill('Implement prerequisite 8 and preserve the held task.');
+  await page.locator('form[action="/start"] button[type="submit"]').click();
+  await page.waitForURL((url) => url.pathname.startsWith('/runs/'));
+  await expect(page.locator('#run-summary h2')).toHaveText('tasks/8-prerequisite.md');
 
   for (const width of [390, 820, 1100, 1440]) {
     await page.setViewportSize({ width, height: 1000 });

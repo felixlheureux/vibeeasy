@@ -66,6 +66,11 @@ a time; after it stops, choose the next action from the run's instruction form:
 | Start from current queue | Re-evaluate the first eligible queue task instead of the previous assignment. When unfinished task work exists, requires instructions explaining how to handle it. |
 | Configure a new run | Choose the same three modes and change model, reasoning, task and limit. |
 
+Assignment applies only to continuation mode. Switching to current queue mode
+discards the previous explicit assignment and selects from the current manifest.
+Instruction mode disables task/limit fields, requires a prompt and runs once.
+The overview retains the latest instruction run's prompt and settings after it stops.
+
 For example, if 496 stops because it needs a prerequisite, use **Run my instructions**
 to specify the approved split and ask the agent to update the task/dependencies/queue.
 After that work is verified and delivered, **Start from current queue** can assign
@@ -297,8 +302,14 @@ runner-dashboard/.venv/bin/python -B -m pytest -q runner-dashboard/tests/host_sm
 This launches disposable units through the real systemd adapter with an owned
 fixture process in a temporary checkout. It verifies launch, controller reconnect,
 duplicate-start prevention, pending notes, stop-after-task, SIGINT and unit/lock
-settlement. It never invokes Codex or changes Serve routes; missing user systemd
-fails the gate. Neither suite proves Tailscale HTTPS/identity routing, boot/logout
+settlement. A second host journey runs the shipping Python runner through real
+systemd and HTTP controls against a disposable checkout and bare Git remote, with
+only Codex replaced by a fixture CLI. It proves malformed-queue recovery, immutable
+prompt snapshots, live-run exclusion, verified instruction delivery, preserved human
+holds/history and subsequent prerequisite assignment/delivery. Its exact units and
+private state directory are removed afterward. The host tests never contact a model
+or change Serve routes; missing user systemd fails the gate.
+Neither suite proves Tailscale HTTPS/identity routing, boot/logout
 behavior, real-account model access or hosted task acceptance. Verify one actual
 task from the VM before enabling a long queue. Follow the ordinary repository
 validation rules when changing product code too.

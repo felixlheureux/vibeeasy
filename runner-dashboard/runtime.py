@@ -208,6 +208,8 @@ class Controller:
             raise ValueError('Tell the agent what to do in this instruction run.')
         if mode == 'instruction':
             task, limit = '', 1
+        elif mode == 'queue':
+            task = ''
         elif task:
             tasks.task_path(self.config.repo, task.removeprefix("tasks/"))
             task = "tasks/" + task.removeprefix("tasks/")

@@ -526,7 +526,7 @@ def main():
         parser.error("--log is for --watch only")
     if os.geteuid() == 0:
         parser.error("Run as felix/your normal user, never root.")
-    if not 1 <= args.max_tasks <= 100 or (args.task and args.max_tasks != 1):
+    if not 1 <= args.max_tasks <= 100 or (args.task and args.mode == 'continue' and args.max_tasks != 1):
         parser.error("Use a positive max-tasks; an explicit task is a single-task run.")
     for program in ["codex", "git"]:
         if not shutil.which(program):
@@ -535,6 +535,8 @@ def main():
     for required in ["AGENTS.md"]:
         if not (repo / required).is_file():
             raise RuntimeError(f"Missing repository prerequisite: {required}")
+    if args.mode == 'queue':
+        args.task = None
     if args.task:
         task = (repo / args.task).resolve(strict=True)
         task.relative_to(repo / "tasks")
@@ -574,6 +576,8 @@ def run_queue(args, repo, state):
                 selected = '' if run['kind'] == 'instruction' else runner_queue.select(repo, resume=run['task'])
             else:
                 mode = getattr(args, 'mode', 'continue')
+                if mode == 'queue':
+                    requested = ''
                 note = operator_instructions(args.instructions or '', args.instructions_file)
                 if mode not in {'continue', 'queue', 'instruction'}:
                     raise ValueError('Unknown run mode.')

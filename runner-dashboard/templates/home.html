@@ -33,7 +33,7 @@
                  value="{{ defaults.task }}"
                  placeholder="Next eligible task from the queue"
                  maxlength="200">
-          <span class="hint">For task runs only. Leave blank to select automatically. Current queue mode can replace an old assignment; explain how to preserve its work below.</span>
+          <span class="hint" data-task-hint>For task runs only. Leave blank to select automatically.</span>
         </label>
         <div class="form-grid">
           <label>
@@ -62,7 +62,7 @@
                    max="100"
                    value="{{ defaults.limit }}"
                    required>
-            <span class="hint">Sequential, up to this many. An exact assignment runs one task.</span>
+            <span class="hint" data-limit-hint>Sequential, up to this many. An exact assignment runs one task.</span>
           </label>
           <div>
             <label>Permissions</label>
@@ -71,7 +71,7 @@
           </div>
         </div>
         <label class="operator-label">
-          <span>{{ icon("message-square-plus") }} Your instructions <span class="optional">optional</span>
+          <span>{{ icon("message-square-plus") }} Your instructions <span class="optional" data-note-requirement>{{ 'required' if defaults.mode == 'instruction' else 'optional' }}</span>
           </span>
           <textarea name="notes"
                     rows="5"

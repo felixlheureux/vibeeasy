@@ -629,6 +629,18 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
             path.write_text(json.dumps(manifest))
             return {'status': 'blocked'}
 
+        @env.app.post('/fixture/replan')
+        def replan():
+            current = env.controller.journal.latest()
+            env.systemd.units[current['unit']] = 'inactive'
+            env.controller.journal.update_run(current['id'], status='no_work')
+            (env.config.repo / 'tasks/8-prerequisite.md').write_text('# Prerequisite\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+            path = env.config.repo / 'tasks/queue.json'
+            manifest = json.loads(path.read_text())
+            manifest['sections'][0]['tasks'].insert(0, dict(file='tasks/8-prerequisite.md', summary='Prerequisite', hold=None))
+            path.write_text(json.dumps(manifest))
+            return {'status': 'replanned'}
+
         server = uvicorn.Server(uvicorn.Config(env.app, log_level='error'))
         thread = threading.Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
         thread.start()
@@ -637,10 +649,11 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
                            check=True, timeout=60)
             latest = env.controller.journal.latest()
             assert latest['id'] != ident
-            assert latest['kind'] == 'instruction' and latest['task'] == ''
-            assert env.controller.journal.pending()['task'] == 'tasks/9-first.md'
-            assert latest['notes'] == 'Resolve this blocker, preserving the unfinished diff.'
-            assert len(env.systemd.launches) == 2
+            assert latest['kind'] == 'task' and latest['task'] == 'tasks/8-prerequisite.md'
+            assert env.controller.journal.run(ident)['status'] == 'blocked'
+            assert latest['notes'] == 'Implement prerequisite 8 and preserve the held task.'
+            assert latest['limit'] == 3 and latest['explicit_task'] == ''
+            assert len(env.systemd.launches) == 3
         finally:
             server.should_exit = True
             thread.join(timeout=10)
@@ -847,4 +860,44 @@ def test_cleared_instruction_before_launch_stops_without_invoking_agent(environm
     assert not env.controller.journal.attempts()
     env.controller.journal.import_legacy()
     assert not env.controller.journal.attempts()
+
+
+@pytest.mark.parametrize('transport', ['web', 'cli'])
+def test_current_queue_mode_ignores_previous_explicit_assignment(environment, monkeypatch, transport):
+    env = environment
+    ident = env.controller.start('fixture', 'high', 7, 'tasks/9-first.md', 'Original assignment')
+    attempt(env, ident, status='blocked')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    env.controller.journal.update_run(ident, status='blocked')
+    path = env.config.repo / 'tasks/queue.json'
+    manifest = json.loads(path.read_text())
+    (env.config.repo / 'tasks/8-prerequisite.md').write_text('# Prerequisite\n**Kind:** implementation\n**Status:** planned\n**Depends on:** none\n')
+    manifest['sections'][0]['tasks'].insert(0, dict(file='tasks/8-prerequisite.md', summary='Prerequisite', hold=None))
+    path.write_text(json.dumps(manifest))
+    if transport == 'web':
+        response = post(env, mode='queue', resume=ident, task='tasks/9-first.md', limit='7', notes='Implement the inserted prerequisite; preserve task 9.')
+        assert response.status_code == 303
+    else:
+        args = SimpleNamespace(run_id=None, mode='queue', task='tasks/9-first.md', instructions='Implement the inserted prerequisite; preserve task 9.',
+                               instructions_file=None, model='fixture', reasoning_effort='high', max_tasks=7)
+        monkeypatch.setattr(runner, 'execute', lambda *a: dict(status='blocked', task_file='tasks/8-prerequisite.md',
+                                                            summary='Fixture', next_action='Inspect', checks=[]))
+        assert runner.run_queue(args, env.config.repo, env.config.state) == 2
+    newest = env.controller.journal.latest()
+    assert newest['task'] == 'tasks/8-prerequisite.md'
+    assert newest['explicit_task'] == '' and newest['limit'] == 7
+    assert env.controller.journal.run(ident)['status'] == 'blocked'
+
+
+def test_home_retains_instruction_mode_and_settings_without_a_pending_task(environment):
+    env = environment
+    ident = env.controller.start('selected-model', 'medium', 1, '', 'Inspect this checkout', mode='instruction')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    env.controller.journal.update_run(ident, status='no_work')
+    assert not env.controller.journal.pending()
+    response = env.client.get('/')
+    assert response.status_code == 200
+    assert 'value="selected-model"' in response.text
+    assert 'value="instruction" selected' in response.text
+    assert 'Inspect this checkout' in response.text
 
