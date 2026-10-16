@@ -10,6 +10,9 @@ import time
 import uuid
 
 FINAL = {'complete', 'failed', 'interrupted', 'stopped', 'blocked', 'needs_cloud', 'no_work'}
+# Keep nonzero values truthy for workers already running with the v4 journal.
+STOP_AFTER_TASK = 1
+STOP_NOW = 2
 
 
 class Journal:
@@ -148,6 +151,31 @@ class Journal:
             if changed.rowcount != 1:
                 raise ValueError('Unknown run.')
 
+    def request_stop(self, ident, interrupt=False):
+        requested = STOP_NOW if interrupt else STOP_AFTER_TASK
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            run = db.execute('SELECT status,stop_requested FROM runs WHERE id=?', (ident,)).fetchone()
+            if not run or run['status'] not in {'starting', 'running'}:
+                raise ValueError('This run has already stopped. Continue it with new instructions.')
+            db.execute('UPDATE runs SET stop_requested=max(stop_requested,?) WHERE id=?', (requested, ident))
+            return run['stop_requested'] < requested
+
+    def cancel_stop(self, ident):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            changed = db.execute("""UPDATE runs SET stop_requested=0 WHERE id=?
+                AND status IN ('starting','running') AND stop_requested IN (0,?)""", (ident, STOP_AFTER_TASK))
+            if changed.rowcount != 1:
+                raise ValueError('This stop can no longer be canceled. Refresh to inspect the run.')
+
+    def stop_if_requested(self, ident):
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            changed = db.execute("""UPDATE runs SET status='stopped',finished_at=? WHERE id=?
+                AND status IN ('starting','running') AND stop_requested!=0""", (time.time(), ident))
+            return changed.rowcount == 1
+
     def attempts(self, limit=100, run_id=None):
         sql = '''SELECT a.*, r.model, r.reasoning, r.unit, r.legacy, r.pid, r.process_identity, r.kind
                  FROM attempts a JOIN runs r ON r.id=a.run_id'''
@@ -172,7 +200,10 @@ class Journal:
             if run is None:
                 raise ValueError('Unknown run.')
             if run['stop_requested']:
+                db.execute("UPDATE runs SET status='stopped',finished_at=? WHERE id=? AND status IN ('starting','running')", (time.time(), run_id))
                 return None
+            if run['status'] not in {'starting', 'running'}:
+                raise ValueError('This run has already stopped.')
             if run['kind'] == 'instruction' and not (run['notes'].strip() or run['recovery_reason'] or run['resume_attempt_id']):
                 raise ValueError('Instruction run has no instructions; add direction before launching it again.')
             # Assignment and immutable instruction snapshot commit together, before launch.

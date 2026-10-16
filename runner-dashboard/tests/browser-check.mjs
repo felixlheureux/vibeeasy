@@ -142,6 +142,16 @@ try {
   await expect(agentMessages).toContainText('Reading message 4');
   await page.keyboard.press('Escape');
   await expect(agentMessages).not.toBeVisible();
+  await page.getByRole('button', { name: 'Stop after task', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Undo stop', exact: true })).toBeEnabled();
+  await expect(page.locator('#run-summary')).toContainText('Will stop after this task.');
+  await expect(page.getByRole('button', { name: 'Send to active agent' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Undo stop', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop after task', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Send to active agent' })).toBeEnabled();
+  let stopPosts = controlPosts;
+  await page.reload();
+  assert.equal(controlPosts, stopPosts, 'Refresh does not resubmit stop or undo');
   const message = page.locator('textarea[name="message"]');
   const send = page.getByRole('button', { name: 'Send to active agent' });
   await expect(send).toBeEnabled();

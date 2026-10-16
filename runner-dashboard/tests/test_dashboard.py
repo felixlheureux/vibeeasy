@@ -1559,3 +1559,40 @@ def test_recent_agent_messages_outlast_command_bursts_and_preserve_text_bounds(e
     assert 'recent 2 MiB of logs' in response.text
     assert env.client.get(f'/runs/{"f" * 32}/agent-messages?task={aid}').status_code == 404
     assert env.client.get(f'/runs/{ident}/agent-messages?task=task-unowned').status_code == 400
+
+
+def test_undo_stop_restores_live_messages_without_starting_another_run(environment):
+    import uuid
+    env = environment
+    ident, aid, folder = active_session(env)
+    original = env.controller.journal.run(ident)
+    assert post(env, f'/runs/{ident}/stop').status_code == 303
+    page = env.client.get('/runs/' + ident).text
+    assert 'Undo stop' in page and f'action="/runs/{ident}/cancel-stop"' in page
+    fields = dict(attempt_id=aid, turn_id='active-turn', message_id=uuid.uuid4().hex, message='Keep working')
+    assert post(env, f'/runs/{ident}/message', **fields).status_code == 400
+    for _ in range(2):
+        assert post(env, f'/runs/{ident}/cancel-stop').status_code == 303
+    assert 'Undo stop' not in env.client.get('/runs/' + ident).text
+    assert post(env, f'/runs/{ident}/message', **fields).status_code == 303
+    current = env.controller.journal.run(ident)
+    assert current['id'] == original['id'] and current['notes'] == original['notes'] and current['stop_requested'] == 0
+    assert len(env.systemd.launches) == 1 and not env.systemd.interrupts
+    assert env.controller.journal.attempt(aid)['thread_id'] == 'recorded-thread'
+
+
+def test_undo_stop_refuses_interruption_consumed_stop_and_historical_run(environment):
+    env = environment
+    ident = launch(env)
+    assert post(env, f'/runs/{ident}/interrupt').status_code == 303
+    assert post(env, f'/runs/{ident}/stop').status_code == 303  # Stale graceful-stop form cannot downgrade it.
+    assert post(env, f'/runs/{ident}/cancel-stop').status_code == 400
+    assert 'Undo stop' not in env.client.get('/runs/' + ident).text
+    assert env.controller.journal.run(ident)['stop_requested'] == 2
+    assert len(env.systemd.interrupts) == 1
+    assert env.controller.journal.stop_if_requested(ident)
+    assert post(env, f'/runs/{ident}/cancel-stop').status_code == 400
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    newer = launch(env)
+    assert post(env, f'/runs/{ident}/cancel-stop').status_code == 400
+    assert env.controller.journal.latest()['id'] == newer and len(env.systemd.launches) == 2

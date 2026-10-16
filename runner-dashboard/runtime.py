@@ -17,7 +17,7 @@ import threading
 
 import tasks
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from runner_journal import Journal, process_identity
+from runner_journal import Journal, process_identity, STOP_AFTER_TASK, STOP_NOW
 import runner_queue
 
 ACTIVE = {"active", "activating", "deactivating", "reloading"}
@@ -198,7 +198,9 @@ class Controller:
             outcome = 'running'
         if not live and not self.runner_busy() and not self.control_busy() and record['status'] in {'starting', 'running'}:
             self.journal.settle_dead(record['id'], outcome)
-        return {**record, 'status': outcome, 'live': live, 'external': not live and self.runner_busy()}
+        return {**record, 'status': outcome, 'live': live, 'external': not live and self.runner_busy(),
+                'can_undo_stop': live and outcome in {'starting', 'running'} and record['stop_requested'] == STOP_AFTER_TASK,
+                'interrupting': record['stop_requested'] == STOP_NOW}
 
     def current(self):
         return self.run_state(self.journal.latest())
@@ -296,11 +298,14 @@ class Controller:
             if action == "notes":
                 self.validate_notes(notes)
                 self.journal.update_run(ident, notes=notes.strip())
-            elif action in {"stop", "interrupt"}:
+            elif action in {"stop", "interrupt", "cancel-stop"}:
                 if not current['live']:
-                    raise ValueError("This run has already stopped. Start a new run to continue.")
-                self.journal.update_run(ident, stop_requested=1)
-                if action == "interrupt":
+                    raise ValueError("This run has already stopped. Continue it with new instructions.")
+                if action == 'cancel-stop':
+                    self.journal.cancel_stop(ident)
+                    return
+                requested = self.journal.request_stop(ident, interrupt=action == 'interrupt')
+                if action == "interrupt" and requested:
                     self.systemd.interrupt(current["unit"])
             else:
                 raise ValueError("Unknown run action.")

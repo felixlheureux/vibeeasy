@@ -594,8 +594,7 @@ def run_queue(args, repo, state):
             batch = state / 'batches' / ident
             batch.mkdir(parents=True, exist_ok=True, mode=0o700)
             for number in range(1, run['limit'] + 1):
-                if journal.run(ident)['stop_requested']:
-                    journal.update_run(ident, status='stopped', finished_at=time.time())
+                if journal.stop_if_requested(ident):
                     return 0
                 target = preflight(repo, allow_missing_upstream=True) if instruction_run else preflight(repo)
                 if target != (branch, upstream):
@@ -617,7 +616,6 @@ def run_queue(args, repo, state):
                     raise
                 if attempt is None:
                     folder.rmdir()
-                    journal.update_run(ident, status='stopped', finished_at=time.time())
                     return 0
                 (folder / 'operator-instructions.txt').write_text(attempt['instructions'])
                 parent = journal.run(run['parent_run_id']) if run['parent_run_id'] else {}

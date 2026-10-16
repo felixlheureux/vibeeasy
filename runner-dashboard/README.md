@@ -235,11 +235,17 @@ The CLI supports fresh runs and pending notes; session selection/live messages u
   unit, independently of the web service. No tmux session is needed for web runs.
 - **Stop after task:** commits a stop request checked atomically before admitting another task. The
   current task finishes normally. If the next invocation has already started,
-  that invocation is the current task.
+  that invocation is the current task. **Undo stop** cancels the pending request
+  while the run is active. Undo and the runner’s stop checkpoint use the same
+  SQLite transaction guard: if stopping wins first, Undo reports that it is too
+  late and never restarts work. Repeated Undo submissions are harmless.
 - **Stop now:** prevents another task and sends SIGINT to the exact owned runner
   unit. The runner requests `turn/interrupt` before bounded process-group cleanup.
   Source changes and private logs are preserved. Forced termination cannot prove
   every external fixture or command was cleaned up.
+  Immediate interruption cannot be undone or downgraded to a graceful stop. The
+  journal’s existing integer stop field records none (0), after-task (1) or immediate
+  (2), preserving nonzero stop behavior for workers already running with schema v4.
 - **Resume work:** use the start form and explicitly select the saved session.
   The agent inspects actual Git changes and surviving owned processes before
   continuing. No Git reset, stash or automatic effect replay is used.

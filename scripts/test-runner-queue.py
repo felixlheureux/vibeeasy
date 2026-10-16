@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 import tempfile
+import threading
 import unittest
 
 from runner_journal import Journal
@@ -157,6 +158,55 @@ class JournalTests(unittest.TestCase):
         self.journal.update_run(self.run['id'], stop_requested=1)
         self.assertIsNone(self.journal.begin_attempt(self.run['id'], 'task-stopped', 1, 'tasks/9-first.md'))
         self.assertEqual(self.journal.attempts(), [])
+
+    def test_cancel_pending_stop_allows_admission_without_changing_work(self):
+        self.journal.request_stop(self.run['id'])
+        self.journal.cancel_stop(self.run['id'])
+        self.journal.cancel_stop(self.run['id'])  # Duplicate cancellation is harmless.
+        self.assertFalse(self.journal.stop_if_requested(self.run['id']))
+        row = self.journal.begin_attempt(self.run['id'], 'task-continued', 1, 'tasks/9-first.md')
+        self.assertEqual(row['instructions'], 'Original note')
+        self.assertEqual(self.journal.run(self.run['id'])['stop_requested'], 0)
+
+    def test_consumed_stop_cannot_be_canceled_at_either_admission_boundary(self):
+        self.journal.request_stop(self.run['id'])
+        self.assertTrue(self.journal.stop_if_requested(self.run['id']))
+        with self.assertRaises(ValueError):
+            self.journal.cancel_stop(self.run['id'])
+        other = self.journal.create_run('fixture-model', 'high', 2, 'tasks/9-first.md', 'Next run')
+        self.journal.request_stop(other['id'])
+        self.assertIsNone(self.journal.begin_attempt(other['id'], 'task-never-started', 1, 'tasks/9-first.md'))
+        with self.assertRaises(ValueError):
+            self.journal.cancel_stop(other['id'])
+        self.assertEqual(self.journal.run(other['id'])['status'], 'stopped')
+
+    def test_interrupt_cannot_be_canceled_or_downgraded_to_pending_stop(self):
+        self.assertTrue(self.journal.request_stop(self.run['id'], interrupt=True))
+        self.assertFalse(self.journal.request_stop(self.run['id']))
+        with self.assertRaises(ValueError):
+            self.journal.cancel_stop(self.run['id'])
+        self.assertEqual(self.journal.run(self.run['id'])['stop_requested'], 2)
+
+    def test_cancel_and_stop_checkpoint_have_one_atomic_winner(self):
+        self.journal.request_stop(self.run['id'])
+        barrier = threading.Barrier(2)
+        def cancel():
+            barrier.wait()
+            try:
+                self.journal.cancel_stop(self.run['id'])
+                return True
+            except ValueError:
+                return False
+        def checkpoint():
+            barrier.wait()
+            return self.journal.stop_if_requested(self.run['id'])
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            canceled = executor.submit(cancel)
+            stopped = executor.submit(checkpoint)
+            results = canceled.result(), stopped.result()
+        self.assertIn(results, {(True, False), (False, True)})
+        row = self.journal.run(self.run['id'])
+        self.assertEqual((row['status'], row['stop_requested']), ('starting', 0) if results[0] else ('stopped', 1))
 
     def test_concurrent_attempt_admission_has_one_winner(self):
         def admit(index):

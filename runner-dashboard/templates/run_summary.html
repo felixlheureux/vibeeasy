@@ -9,22 +9,22 @@
     <div class="inline-actions">
       {{ badge('running' if run.live and run.status not in ['complete','failed','interrupted'] else run.status) }}
       {% if run.live and run.stop_requested %}
-        <span class="hint">Stopping…</span>
+        <span class="hint">{{ 'Stopping now…' if run.interrupting else 'Will stop after this task.' }}</span>
       {% endif %}
       <span class="hint">{{ run.completed or 0 }} / {{ run.limit }} verified {{ 'instruction runs' if run.kind == 'instruction' else 'tasks' }}</span>
     </div>
     <div class="inline-actions">
       {% if run.live %}
-        <form action="/runs/{{ ident }}/stop" method="post">
+        <form action="/runs/{{ ident }}/{{ 'cancel-stop' if run.can_undo_stop else 'stop' }}" method="post">
           <input name="csrf" type="hidden" value="{{ csrf }}">
           <button class="button secondary"
-                  {{ 'disabled' if run.stop_requested }}>{{ icon("pause") }} Stop after task</button>
+                  {{ 'disabled' if run.stop_requested and not run.can_undo_stop }}>{{ icon("pause") }} {{ 'Undo stop' if run.can_undo_stop else 'Stop requested' if run.stop_requested else 'Stop after task' }}</button>
         </form>
         <form action="/runs/{{ ident }}/interrupt"
               method="post"
               data-confirm="Interrupt this run now? Changes and logs will be preserved.">
           <input name="csrf" type="hidden" value="{{ csrf }}">
-          <button class="button danger">{{ icon("square") }} Stop now</button>
+          <button class="button danger" {{ 'disabled' if run.interrupting }}>{{ icon("square") }} Stop now</button>
         </form>
       {% endif %}
     </div>
