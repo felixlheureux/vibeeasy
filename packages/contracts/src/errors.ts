@@ -217,6 +217,16 @@ export const errors = {
     reporting: "reportable",
     next_action: "retry_with_backoff",
   },
+  "workspace.mutation_busy": {
+    cause: "optional",
+    title: "Workspace mutation in progress",
+    detail:
+      "Another workspace mutation is active. Inspect its execution before submitting a new mutation.",
+    status: 409,
+    retry: "inspect_first",
+    reporting: "expected",
+    next_action: "inspect_workspace_before_retry",
+  },
   "workspace.checkpoint_runtime_unavailable": {
     cause: "required",
     title: "Checkpoint saved; workspace unavailable",
@@ -515,9 +525,18 @@ export const ProviderRateLimitedDetailsSchema = z
   .object({ retry_after_ms: z.number().int().nonnegative().max(300_000) })
   .strict();
 
+export const WorkspaceMutationBusyDetailsSchema = z
+  .object({
+    operation_id: z.uuid(),
+    execution_id: z.uuid().optional(),
+    retry_after_ms: z.number().int().nonnegative().max(10_000),
+  })
+  .strict();
+
 export const SafeErrorDetailsSchema = z.union([
   ProjectQuotaExceededDetailsSchema,
   ProviderRateLimitedDetailsSchema,
+  WorkspaceMutationBusyDetailsSchema,
   ProjectSlugConflictDetailsSchema,
   RequestInvalidIdDetailsSchema,
   RequestValidationFailedDetailsSchema,
@@ -530,6 +549,7 @@ export type SafeErrorDetailsPayload = z.infer<typeof SafeErrorDetailsSchema>;
 
 export interface ErrorSafeDetailsMap {
   "provider.rate_limited": z.infer<typeof ProviderRateLimitedDetailsSchema>;
+  "workspace.mutation_busy": z.infer<typeof WorkspaceMutationBusyDetailsSchema>;
   "project.quota_exceeded": z.infer<typeof ProjectQuotaExceededDetailsSchema>;
   "project.slug_conflict": z.infer<typeof ProjectSlugConflictDetailsSchema>;
   "request.invalid_id": z.infer<typeof RequestInvalidIdDetailsSchema>;
@@ -543,6 +563,7 @@ export interface ErrorSafeDetailsMap {
 
 export const ErrorSafeDetailsSchemas = {
   "provider.rate_limited": ProviderRateLimitedDetailsSchema,
+  "workspace.mutation_busy": WorkspaceMutationBusyDetailsSchema,
   "project.quota_exceeded": ProjectQuotaExceededDetailsSchema,
   "project.slug_conflict": ProjectSlugConflictDetailsSchema,
   "request.invalid_id": RequestInvalidIdDetailsSchema,

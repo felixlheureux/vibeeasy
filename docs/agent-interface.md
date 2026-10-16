@@ -118,7 +118,6 @@ Do not reintroduce:
 ```text
 apps.* as Project tools
 app_id for Project identity
-ProjectCoordinator
 AppsService
 per-app when the scope is Project-owned
 ```
@@ -346,7 +345,7 @@ multiple + replace_all=true         → replace all exact non-overlapping matche
 old_text === new_text               → validate context, changed=false, no write
 ```
 
-The operation executes under **one `ProjectCoordinator` lease** across read → exact match → write.
+The operation executes under **one ProjectSandbox foreground admission** across read → exact match → write.
 
 Locked invariants:
 
@@ -383,12 +382,12 @@ Cold source operations recover the current internal DirectoryBackup checkpoint a
 
 Preview navigation/startup REST and dashboard BFF operations are absent. Stale
 requests reach ordinary router not-found without session/provider/compute access;
-there is no alias or fallback. Explicit agent-local ensure remains lease-admitted
+there is no alias or fallback. Explicit agent-local ensure remains admission-controlled
 and defaults to preparing source/dependencies without application startup. Local
 verification uses exec/image contracts; confirmed current Live URLs are the public
 review path. Task 513 records development ingress retirement and hosted acceptance.
 
-Ordinary workspace success also requires confirmed Project lease completion. A lost release acknowledgement is reconciled against exact coordinator-owned completion evidence without repeating the action. Refused or unconfirmed cleanup returns `workspace.outcome_unknown` with `inspect_first` / `inspect_workspace_before_retry`. An existing primary error or unknown execution result remains unchanged. If PostgreSQL checkpoint finalization is already confirmed, `workspace.checkpoint_completion_unknown` explicitly reports the durable save and possible release intent while requiring inspection before further work. It does not mean the save rolled back or authorize automatic replay. `workspace.recovery_required` is an inspect-first admission refusal: files are left untouched and further development/checkpoint operations stay fenced until operator inspection. Repeated ensure/edit/checkpoint calls cannot repair it. Native execution cannot be assumed harmless from an expired lease or a finished process group. No public lease inputs or completion API are exposed.
+Ordinary workspace success requires confirmed ProjectSandbox admission release. A lost release response is reconciled against the exact Sandbox completion receipt without repeating the action. Busy submissions return `workspace.mutation_busy` with the current operation ID, optional execution ID and retry guidance after one claim attempt; clients inspect or explicitly resubmit later. Refused or unconfirmed cleanup returns `workspace.outcome_unknown` with inspect-first guidance. An existing primary error or unknown execution result retains its classification. If PostgreSQL checkpoint finalization is confirmed, `workspace.checkpoint_completion_unknown` reports the durable save and uncertain release intent. Live or uninspectable local writers block conflicting admission in their physical generation; terminal status alone never proves local settlement. No admission token or completion receipt is a public selector.
 
 If the checkpoint pair is already durable but the development server fails to restart, `workspace.checkpoint_runtime_unavailable` reports that the save succeeded and gives `ensure_workspace` as the next action. Call `workspace.ensure` with `start_development_process: true` to recover application readiness; repeating checkpoint is not required.
 
@@ -528,7 +527,7 @@ The baseline is remote authorized tools and text conversation, with no required 
 
 Deployment/other long-running operations own durable state independent of HTTP/MCP sessions.
 
-Protocol progress/task/cancellation features are adapters over that state. Incoming HTTP/MCP disconnect can cancel a queued Project operation before lease admission. Admission waiting has its own bounded budget; expiry returns workspace unavailability with backoff, without executing the requested action. Once lease admission wins, request cancellation is not rollback and does not revoke the operation's private settlement/fencing context. Queue tickets, positions, epochs and lease tokens are never public selectors.
+Protocol progress/task/cancellation features are adapters over that state. Incoming HTTP/MCP cancellation before ProjectSandbox admission stops that submission. An admitted operation continues under its private exact-token settlement context after disconnect; cancellation does not prove rollback or stop a native command. Each foreground mutation makes one claim decision, with no automatic queue or polling retry. Tokens and physical generations remain private.
 
 Cancellation means:
 
@@ -784,7 +783,7 @@ The canonical Project resource includes `development_state` as `not_started`,
 `started` or `unknown`. Newly created Projects are `not_started`; legacy rows and
 an older server's omitted field parse as `unknown`. Old consumers may discard the
 additive field; new consumers must never infer `not_started` from absence.
-Started records freshly authorized, lease-admitted developer use, including source
+Started records freshly authorized, admission-controlled developer use, including source
 inspection/ensure, even if the operation later fails. It does not prove a connected
 assistant, successful edit, local application readiness or checkpoint. Passive observations,
 metadata changes and setup interactions do not mark history; runtime sleep or
@@ -801,14 +800,15 @@ operation to establish history.
 are ephemeral and disappear with compute replacement or run-owned cleanup.
 
 MCP requires `workspace:read`; both transports require Project ownership before
-provider access. It holds the Project lease and native admission to coordinate retirement,
+provider access. It holds ProjectSandbox foreground admission and native activity evidence to coordinate retirement,
 but never wakes, hydrates, starts an application/browser, reruns verification or
 marks development history/activity. Recovery fences remain enforced. Missing/cold
 files return `workspace.file_not_found`; invalid paths/rasters return
 `request.validation_failed`. Read retry is safe; it never replays the command that
 produced the image. This is an observation, not evidence of a durable save or an
-exact tested revision. Future required guidance admission must protect this
-lease-admitted image read despite its non-waking READ annotation.
+exact tested revision. This passive, non-waking read does not acquire foreground
+mutation admission; callers requiring a stable source revision must obtain that
+guarantee through their own admitted operation.
 
 Only complete validated static PNG/JPEG rasters are supported, at most 2 MiB,
 1280 pixels wide, 720 pixels high and 921,600 pixels. Type comes from bytes, not

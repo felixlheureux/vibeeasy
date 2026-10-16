@@ -277,7 +277,6 @@ describe("Project creation catalog and admission policy (PostgreSQL)", () => {
       HYPERDRIVE: { connectionString: fixture.databaseUrl },
       BETTER_AUTH_URL: "https://auth.example",
       AUTH: { fetch: authFetch },
-      PROJECT_COORDINATOR: { get: sandbox },
     } as unknown as Env;
     for (const headers of [
       {},

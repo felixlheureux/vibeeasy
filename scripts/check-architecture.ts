@@ -528,7 +528,7 @@ export function checkArchitecture(options: { rootDir?: string } = {}) {
       }
       if (/\bAppCoordinator\b/.test(content)) {
         errors.push(
-          `Legacy Project-domain vocabulary in ${relPath}: AppCoordinator is forbidden; use ProjectCoordinator`,
+          `Legacy Project-domain vocabulary in ${relPath}: AppCoordinator is forbidden; use ProjectSandbox admission`,
         );
       }
       if (/\bAPP_DIR\b/.test(content)) {

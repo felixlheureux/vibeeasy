@@ -92,7 +92,7 @@ export class CloudflareFixture {
   }
 
   async sourceControl(
-    action: "writeB" | "inspect" | "stale",
+    action: "writeB" | "inspect" | "reconcile" | "stale",
     argument?: unknown,
   ) {
     if (!this.sourceControlName)

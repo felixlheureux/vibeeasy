@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
+import type { WorkspaceMutationControl } from "../../src/ide/workspace-admission-client.js";
 
 const dbHandle = await createConnectedDatabase({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
@@ -72,58 +73,44 @@ describe("HeadlessIdeService bounded reads", () => {
       processes: vi.fn(),
     };
 
-    const rejectSettled = vi.fn((error: unknown): never => {
-      throw error;
-    });
-    const coordinator = {
-      withProjectLease: async <T>(
+    const withWorkspaceMutation = vi.fn(
+      async <T>(
         _projectId: string,
-        action: (lease: {
-          signal: AbortSignal;
-          effect<T>(
-            kind: "compute" | "durable",
-            action: () => Promise<T>,
-          ): Promise<T>;
-          current(): Promise<number>;
-          advance(): Promise<number>;
-          rejectSettled(error: unknown): never;
-        }) => Promise<T>,
-      ) =>
+        action: (control: WorkspaceMutationControl) => Promise<T>,
+      ): Promise<T> =>
         action({
           signal: new AbortController().signal,
-          effect: async (_kind, action) => action(),
           current: async () => 0,
           advance: async () => 0,
-          rejectSettled,
         }),
-    };
+    );
 
     const service = new AdmittedIdeOperations(
       db,
       mockProjects as never,
       mockRuntime as never,
-      coordinator,
+      { withWorkspaceMutation },
     );
 
-    return { service, mockRuntime, rejectSettled };
+    return { service, mockRuntime, withWorkspaceMutation };
   }
 
-  it("releases a confirmed missing-file read through the settled rejection path", async () => {
-    const { service, rejectSettled } = createService(null);
+  it("reports a missing file through the admitted source read", async () => {
+    const { service, withWorkspaceMutation } = createService(null);
     await expect(
       service.readText(actor, projectId, "PROJECT.md"),
     ).rejects.toMatchObject({ code: "workspace.file_not_found" });
-    expect(rejectSettled).toHaveBeenCalledOnce();
+    expect(withWorkspaceMutation).toHaveBeenCalledOnce();
   });
 
-  it("does not infer settlement from a runtime error code", async () => {
-    const { service, mockRuntime, rejectSettled } = createService(null);
+  it("preserves a runtime error from the admitted source read", async () => {
+    const { service, mockRuntime, withWorkspaceMutation } = createService(null);
     const error = new VibeEasyError("request.not_found");
     mockRuntime.readFile.mockRejectedValue(error);
     await expect(service.readText(actor, projectId, "PROJECT.md")).rejects.toBe(
       error,
     );
-    expect(rejectSettled).not.toHaveBeenCalled();
+    expect(withWorkspaceMutation).toHaveBeenCalledOnce();
   });
 
   it("bounds a large file to DEFAULT_READ_LINES by default", async () => {

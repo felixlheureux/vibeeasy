@@ -9,9 +9,9 @@ import { registerDeploymentsMcpTools } from "../../apps/platform/src/deployments
 import type { DevelopmentSourceBackupService } from "../../apps/platform/src/development-source-backups/service.js";
 import { VibeEasyError } from "../../apps/platform/src/errors.js";
 import { AdmittedIdeOperations } from "../../apps/platform/src/ide/admitted-operations.js";
-import type { SourceGenerationLease } from "../../apps/platform/src/ide/coordinator-client.js";
 import { registerIdeMcpTools } from "../../apps/platform/src/ide/mcp.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
+import type { WorkspaceMutationControl } from "../../apps/platform/src/ide/workspace-admission-client.js";
 import { MCP_SERVER_INSTRUCTIONS } from "../../apps/platform/src/mcp/instructions.js";
 import { createMcpToolRunner } from "../../apps/platform/src/mcp/runner.js";
 import type { Principal } from "../../apps/platform/src/principal.js";
@@ -186,19 +186,16 @@ export class AxHarness {
     };
 
     let sourceGeneration = 0;
-    const coordinator = {
-      withProjectLease: async <T>(
+    const admission = {
+      withWorkspaceMutation: async <T>(
         _projectId: string,
-        action: (lease: SourceGenerationLease) => Promise<T>,
+        action: (control: WorkspaceMutationControl) => Promise<T>,
       ) =>
         action({
           signal: new AbortController().signal,
-          effect: async (_kind, action) => action(),
           current: async () => sourceGeneration,
           advance: async () => ++sourceGeneration,
-          rejectSettled: (error) => {
-            throw error;
-          },
+          recordFinalizedCheckpoint: () => {},
         }),
     };
 
@@ -212,7 +209,7 @@ export class AxHarness {
     >();
     const ide = new HeadlessIdeService(
       async (action) => action({ projects: mockProjects as never }),
-      coordinator,
+      admission,
       async () => {}, // AX uses explicit runtime fixtures; DO scheduling has its own proof.
       (lease) =>
         new AdmittedIdeOperations(

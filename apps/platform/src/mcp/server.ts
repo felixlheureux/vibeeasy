@@ -18,7 +18,6 @@ export async function handleAuthorizedMcp(
   telemetry: Telemetry,
   actor: Principal,
   scopes: ReadonlySet<string>,
-  retainAdmissionCleanup?: (pending: Promise<void>) => void,
 ): Promise<Response> {
   const actorTelemetry = telemetry.child({
     actor_id: String(actor.userId),
@@ -44,7 +43,6 @@ export async function handleAuthorizedMcp(
       withDatabase,
       actorTelemetry,
       request.signal,
-      retainAdmissionCleanup,
     );
     const runTool = createMcpToolRunner(scopes, actorTelemetry);
     const run: McpToolRunner = async (scope, action, options) => {

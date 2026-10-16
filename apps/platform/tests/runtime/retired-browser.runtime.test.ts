@@ -16,7 +16,6 @@ it("retired REST browser endpoints return 404 before authorization, database or 
       },
     },
     PROJECT_SANDBOX: { get: invoke, idFromName: invoke },
-    PROJECT_COORDINATOR: { get: invoke, idFromName: invoke },
   };
   expect(bindings).not.toHaveProperty("BROWSER");
   expect(bindings).not.toHaveProperty("BROWSER_QUOTA");

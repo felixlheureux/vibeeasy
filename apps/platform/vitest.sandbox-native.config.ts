@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     ...config.test,
     include: [
-      "tests/runtime/native/{game-template,website-template,basic-template,local-app-auth,cancellation,command-ownership,command-lifecycle,development-db,io,network,playwright,project-sandbox,source-backups}.runtime.test.ts",
+      "tests/runtime/native/{game-template,website-template,basic-template,local-app-auth,cancellation,command-ownership,command-lifecycle,development-db,io,network,playwright,project-sandbox,source-backups,checkpoint-continuity,lease-settlement,stale-caller}.runtime.test.ts",
     ],
   },
 });

@@ -2,12 +2,12 @@ import type { DatabaseScope } from "../database-scope.js";
 import { DeploymentIntentService } from "../deployments/intent.js";
 import { type Env, getQuotaPolicy, getRuntimeConfig } from "../env.js";
 import { AdmittedIdeOperations } from "../ide/admitted-operations.js";
-import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import {
   createScopedCheckpointLedger,
   createScopedWorkspaceSource,
 } from "../ide/scoped-persistence.js";
 import { HeadlessIdeService } from "../ide/service.js";
+import { createWorkspaceAdmission } from "../ide/workspace-admission-client.js";
 import type { Telemetry } from "../observability.js";
 import { createScopedProjects } from "../projects/scoped-service.js";
 import { ProjectsService } from "../projects/service.js";
@@ -27,7 +27,6 @@ export function createHeadlessIdeService(
   withDatabase: DatabaseScope,
   telemetry?: Telemetry,
   admissionSignal?: AbortSignal,
-  retainAdmissionCleanup?: (pending: Promise<void>) => void,
 ) {
   return new HeadlessIdeService(
     (action) =>
@@ -36,15 +35,9 @@ export function createHeadlessIdeService(
           projects: new ProjectsService(db, getQuotaPolicy(env).projects),
         }),
       ),
-    createWorkspaceCoordinator(
-      env.PROJECT_COORDINATOR,
-      getRuntimeConfig(env).coordinator,
-      admissionSignal,
-      retainAdmissionCleanup,
-      env,
-    ),
+    createWorkspaceAdmission(env.PROJECT_SANDBOX, admissionSignal, env),
     (projectId) => markProjectMutableActivity(env, projectId),
-    (coordinator) =>
+    (admission) =>
       new AdmittedIdeOperations(
         null,
         createScopedProjects(withDatabase, getQuotaPolicy(env).projects),
@@ -55,7 +48,7 @@ export function createHeadlessIdeService(
           undefined,
           createDevelopmentDbRecovery(withDatabase, env),
         ),
-        coordinator,
+        admission,
         telemetry,
         getQuotaPolicy(env),
         getRuntimeConfig(env),

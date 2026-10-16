@@ -70,7 +70,6 @@ describe("session-only dashboard Project admission (PostgreSQL)", () => {
       BETTER_AUTH_URL: "https://auth.example",
       AUTH: { fetch: authFetch },
       PROJECT_SANDBOX: { get: provider, idFromName: provider },
-      PROJECT_COORDINATOR: { get: provider },
       DEVELOPMENT_SOURCE_BACKUPS: {
         put: provider,
         get: provider,

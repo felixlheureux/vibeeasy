@@ -39,11 +39,11 @@ Canonical runtime/coordination names:
 
 ```text
 PROJECT_DIR
-ProjectCoordinator
-PROJECT_COORDINATOR
+ProjectSandbox
+PROJECT_SANDBOX
 ```
 
-Do not reintroduce `/workspace/project`, `PROJECT_DIR`, `ProjectCoordinator`, or `APP_COORDINATOR` for Project-owned development state.
+Use these Project-owned names only for Project workspace state; do not use App identity for Project admission.
 
 ## Debugging without repeated full gates
 
@@ -319,8 +319,7 @@ Generated local Wrangler config is ignored. Deployment configuration must use re
 The platform Wrangler configuration contains:
 
 ```text
-Sandbox Durable Object
-PROJECT_COORDINATOR Durable Object → ProjectCoordinator
+PROJECT_SANDBOX Durable Object → ProjectSandbox
 AUTH Service Binding
 Hyperdrive binding through generated environment config
 ```
@@ -329,7 +328,7 @@ New Projects are admitted with PostgreSQL only and bootstrap their selected immu
 
 The Platform Worker projects local R2 bindings `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS` to `snapshots-local`. Deployed environments require the private OpenTofu-owned `snapshots-dev`/`snapshots-prd` bucket before Worker deployment. The source binding supports internal DirectoryBackup capture/reconciliation only; normal checkpoint and hydration callers have not migrated. No R2 credential or bucket mount is supplied to Project Sandboxes. Pinned Wrangler lacks `--persist-to` for `d1 export`; the snapshot adapter places a runtime-only Wrangler config beside a `.wrangler/state` link to the explicit Project local-D1 root, then exports with `--local`. The pinned-Wrangler integration test checks that execute, export, import, and Project isolation all use that same state.
 
-`PROJECT_COORDINATOR` is the canonical binding. `APP_COORDINATOR` is legacy Project-as-App vocabulary and must not return.
+`PROJECT_SANDBOX` is the foreground workspace admission and native compute binding.
 
 ### Closed-beta safety policy & quota overrides
 
@@ -390,7 +389,7 @@ That deletion permanently removes its SQLite accounting and must follow the
 [development drain procedure](../tasks/433-browser-run-retirement.md#development-drain-and-rollout-prerequisite).
 Task434 executes the drain and matching rollout; local checks do not settle hosted
 resources or establish provider closure. Unknown acquisition/close state blocks
-namespace deletion. ProjectCoordinator leaves historical browser-session evidence
+namespace deletion. ProjectSandbox leaves historical browser-session evidence
 untouched; no source, lease, generation or recovery state is reset.
 
 The cloud native loop/readiness selectors retain local interaction/HMR, failure,
@@ -649,7 +648,7 @@ The native fixture includes complete supported-application/D1 restore, semantic 
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
-Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires a verified source+D1 pair and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
+Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires a verified source+D1 pair and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native foundation and Platform PostgreSQL integration lanes for their respective local boundaries; local checks do not deploy this policy.
 
 Deployment orchestration adds a migration that requires checkpoint-backed deployments
 and removes the unused deployment SHA column. A retained source-only legacy row causes

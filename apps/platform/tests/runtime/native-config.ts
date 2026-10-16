@@ -24,10 +24,6 @@ export function nativeContainerFixture(offline = false, imageBase?: string) {
               className: "ProjectMaintenance",
               useSQLite: true,
             },
-            PROJECT_COORDINATOR: {
-              className: "ProjectCoordinator",
-              useSQLite: true,
-            },
             PROJECT_SANDBOX: {
               className: "ProjectSandbox",
               useSQLite: true,

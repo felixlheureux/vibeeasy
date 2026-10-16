@@ -1,17 +1,22 @@
 import { expect, type Page } from "@playwright/test";
+import { DEFAULT_QUOTA_POLICY } from "@vibeeasy/config";
 import { ProjectResourceSchema, parseProjectId } from "@vibeeasy/contracts";
 import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import { buildNewProjectPrompt } from "../../apps/control-panel/src/features/getting-started/project-prompt.js";
 import { createDatabaseScope } from "../../apps/platform/src/database-scope.js";
 import { AdmittedIdeOperations } from "../../apps/platform/src/ide/admitted-operations.js";
-import { createWorkspaceCoordinator } from "../../apps/platform/src/ide/coordinator-client.js";
 import type { WorkspaceRuntime } from "../../apps/platform/src/ide/runtime.js";
+import {
+  createScopedCheckpointLedger,
+  createScopedWorkspaceSource,
+} from "../../apps/platform/src/ide/scoped-persistence.js";
 import { HeadlessIdeService } from "../../apps/platform/src/ide/service.js";
+import { createScopedProjects } from "../../apps/platform/src/projects/scoped-service.js";
 import { ProjectsService } from "../../apps/platform/src/projects/service.js";
 import { reviewProjectDestination } from "./project-destination.js";
 
-/** Real session/BFF/DB journey; developer compute/coordination capabilities are controlled. */
+/** Real session/BFF/DB journey; developer compute/admission capabilities are controlled. */
 export async function reviewFirstProjectExperience(
   page: Page,
   origin: string,
@@ -114,32 +119,32 @@ export async function reviewFirstProjectExperience(
     let admitted = false;
     let reads = 0;
     let releases = 0;
-    // Same narrow lease/runtime seams as ide-admission.integration.test.ts.
+    // Same narrow admission/runtime seams as ide-admission.integration.test.ts.
     // This does not run a Sandbox or certify physical recovery.
-    const coordinator = createWorkspaceCoordinator({
-      idFromName: (id: string) => {
+    let sourceGeneration = 0;
+    const admission = {
+      withWorkspaceMutation: async <T>(
+        id: string,
+        action: (control: {
+          signal: AbortSignal;
+          current(): Promise<number>;
+          advance(): Promise<number>;
+        }) => Promise<T>,
+      ) => {
         expect(id).toBe(internalId);
-        return id;
-      },
-      get: () => ({
-        queueEpoch: async () => 0,
-        acquire: async () => {
-          admitted = true;
-          return {
-            status: "acquired",
-            token: crypto.randomUUID(),
-            expiresAt: Date.now() + 60_000,
-          };
-        },
-        heartbeat: async () => true,
-        sourceGeneration: async () => 0,
-        release: async () => {
+        admitted = true;
+        try {
+          return await action({
+            signal: new AbortController().signal,
+            current: async () => sourceGeneration,
+            advance: async () => ++sourceGeneration,
+          });
+        } finally {
           admitted = false;
           releases++;
-          return true;
-        },
-      }),
-    } as never);
+        }
+      },
+    };
     const runtime = {
       readFile: async (id: string) => {
         expect(id).toBe(internalId);
@@ -154,17 +159,28 @@ export async function reviewFirstProjectExperience(
       (action) =>
         withDatabase((scopedDb) => {
           const projects = new ProjectsService(scopedDb);
-          return action({
-            projects,
-            operations: (lease) =>
-              new AdmittedIdeOperations(scopedDb, projects, runtime, lease),
-          });
+          return action({ projects });
         }),
-      coordinator,
+      admission,
       async (id) => {
         expect(id).toBe(internalId);
         expect(admitted).toBe(true);
       },
+      (control) =>
+        new AdmittedIdeOperations(
+          null,
+          createScopedProjects(withDatabase, DEFAULT_QUOTA_POLICY.projects),
+          runtime,
+          control,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          createScopedCheckpointLedger(withDatabase),
+          undefined,
+          createScopedWorkspaceSource(withDatabase),
+        ),
     );
     expect(
       await ide.readText({ userId: user.id }, publicId, "README.md"),

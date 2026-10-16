@@ -130,7 +130,6 @@ export function createApiApp() {
             requestDatabaseScope(c),
             c.get("telemetry"),
             c.req.raw.signal,
-            (pending) => c.executionCtx.waitUntil(pending),
           ),
           actor,
         ),

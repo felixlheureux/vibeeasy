@@ -742,10 +742,10 @@ it("the actual binding entrypoint preserves pre-effect failure frames and intent
   const entrypoint = new WorkspaceMaintenance(createExecutionContext(), env);
   Reflect.set(entrypoint, "env", {
     ...env,
-    PROJECT_COORDINATOR: {
+    PROJECT_SANDBOX: {
       idFromName: () => projectId,
-      get: () => ({
-        queueEpoch: async () => {
+      getByName: () => ({
+        claimWorkspaceMutation: async () => {
           throw new TypeError("distinct_maintenance_admission", {
             cause: new Error("distinct_maintenance_provider_root"),
           });
@@ -765,7 +765,7 @@ it("the actual binding entrypoint preserves pre-effect failure frames and intent
   expect(records[0]).toMatchObject({
     operation_id: intentId,
     project_id: formatProjectId(projectId),
-    phase: "maintenance.checkpoint_pre_effect",
+    phase: "maintenance.checkpoint",
   });
   expect(JSON.stringify(records[0])).toContain(
     "distinct_maintenance_provider_root",

@@ -28,7 +28,6 @@ import type {
   ProjectsService,
 } from "../projects/service.js";
 import type { CodeIntelligenceRuntime } from "./code-intelligence.js";
-import type { SourceGenerationLease } from "./coordinator-client.js";
 import {
   type CheckpointLedgerCapability,
   type CheckpointSourceCapability,
@@ -42,13 +41,15 @@ import type {
   WorkspaceSource,
   WorkspaceState,
 } from "./runtime.js";
+import type { WorkspaceMutationControl } from "./workspace-admission-client.js";
 import { WorkspaceSourceService } from "./workspace-source.js";
 import { observeWorkspaceState } from "./workspace-state.js";
 
-export interface WorkspaceCoordinator {
-  withProjectLease<T>(
+export interface WorkspaceMutationAdmission {
+  withWorkspaceMutation<T>(
     projectId: string,
-    action: (lease: SourceGenerationLease) => Promise<T>,
+    action: (control: WorkspaceMutationControl) => Promise<T>,
+    kind?: "exec" | "other",
   ): Promise<T>;
 }
 
@@ -78,7 +79,7 @@ export class AdmittedIdeOperations {
       "getAuthorizedProject" | "touchAuthorizedActivity"
     >,
     private readonly runtime: WorkspaceRuntime,
-    private readonly coordinator: WorkspaceCoordinator,
+    private readonly admission: WorkspaceMutationAdmission,
     private readonly telemetry?: Telemetry,
     private readonly quotaPolicy: Pick<
       QuotaPolicy,
@@ -217,10 +218,10 @@ export class AdmittedIdeOperations {
     // Semantic preparation/startup is a mutation and shares the same authority.
     return this.serialized(
       projectId,
-      async (lease) => {
-        const generation = await lease.current();
+      async (control) => {
+        const generation = await control.current();
         const result = await query(generation);
-        if ((await lease.current()) !== generation)
+        if ((await control.current()) !== generation)
           throw new VibeEasyError("workspace.unavailable", {
             cause: new Error("source_generation_changed_during_semantic_read"),
           });
@@ -254,20 +255,20 @@ export class AdmittedIdeOperations {
 
   private serialized<T>(
     projectId: string,
-    action: (lease: SourceGenerationLease) => Promise<T>,
+    action: (control: WorkspaceMutationControl) => Promise<T>,
     source: WorkspaceSource,
   ): Promise<T> {
-    return this.coordinator.withProjectLease(projectId, async (lease) => {
-      // Resolve mutable source truth only after acquiring the Project lease.
+    return this.admission.withWorkspaceMutation(projectId, async (control) => {
+      // Resolve mutable source truth only after acquiring the Project control.
       const checkpoint = await this.sources.currentCheckpoint(projectId);
       source.template.bootstrapAllowed = checkpoint === null;
       if (checkpoint) source.checkpoint = checkpoint;
       else delete source.checkpoint;
-      return action(lease);
+      return action(control);
     });
   }
 
-  /** Observe without acquiring a lease or hydrating compute. */
+  /** Observe without acquiring a control or hydrating compute. */
   async state(
     principal: Principal,
     projectPublicId: string,
@@ -291,13 +292,13 @@ export class AdmittedIdeOperations {
     const action = () =>
       this.serialized(
         projectId,
-        async (lease) => {
+        async (control) => {
           const state = await this.runtime.ensure(
             projectId,
             source,
             startDevelopmentProcess,
           );
-          await lease.current();
+          await control.current();
           return state;
         },
         source,
@@ -350,7 +351,7 @@ export class AdmittedIdeOperations {
     const action = () =>
       new DevelopmentCheckpointService(
         this.runtime,
-        this.coordinator,
+        this.admission,
         this.checkpointLedger,
         this.sources,
         this.checkpointSnapshots,
@@ -403,10 +404,10 @@ export class AdmittedIdeOperations {
     );
     return this.serialized(
       projectId,
-      async (lease) => {
+      async (control) => {
         const started = Date.now();
         // Reserve a generation before the command can mutate source or lose its outcome.
-        await lease.advance();
+        await control.advance();
         const result = await this.runtime.exec(projectId, source, argv, {
           deadlineMs:
             started + this.runtimeConfig.operations.defaultOperationTimeoutMs,
@@ -442,19 +443,14 @@ export class AdmittedIdeOperations {
     );
   }
 
-  /** Lease-admitted observation: no source lookup, hydration or development mark. */
+  /** Passive image observation: no source lookup, hydration or development mark. */
   async readImage(principal: Principal, projectPublicId: string, path: string) {
     const parsed = VerificationImagePathSchema.safeParse(path);
     if (!parsed.success) throw new VibeEasyError("request.validation_failed");
     const project = await this.authorizedProject(principal, projectPublicId);
-    return this.coordinator.withProjectLease(project.id, async (lease) => {
-      const result = await this.runtime.readImage(project.id, parsed.data);
-      if (result === null)
-        return lease.rejectSettled(
-          new VibeEasyError("workspace.file_not_found"),
-        );
-      return result;
-    });
+    const result = await this.runtime.readImage(project.id, parsed.data);
+    if (result === null) throw new VibeEasyError("workspace.file_not_found");
+    return result;
   }
 
   async readFile(principal: Principal, projectPublicId: string, path: string) {
@@ -464,13 +460,10 @@ export class AdmittedIdeOperations {
     );
     return this.serialized(
       projectId,
-      async (lease) => {
+      async () => {
         const bytes = await this.runtime.readFile(projectId, source, path);
         // An acknowledged absence has no outstanding provider continuation.
-        if (bytes === null)
-          return lease.rejectSettled(
-            new VibeEasyError("workspace.file_not_found"),
-          );
+        if (bytes === null) throw new VibeEasyError("workspace.file_not_found");
         return bytes;
       },
       source,
@@ -572,8 +565,8 @@ export class AdmittedIdeOperations {
     );
     await this.serialized(
       projectId,
-      async (lease) => {
-        await lease.advance();
+      async (control) => {
+        await control.advance();
         await this.runtime.writeFile(projectId, source, path, bytes);
       },
       source,
@@ -604,20 +597,15 @@ export class AdmittedIdeOperations {
     );
     return this.serialized(
       projectId,
-      async (lease) => {
+      async (control) => {
         const bytes = await this.runtime.readFile(
           projectId,
           source,
           input.path,
         );
-        if (bytes === null)
-          return lease.rejectSettled(
-            new VibeEasyError("workspace.file_not_found"),
-          );
+        if (bytes === null) throw new VibeEasyError("workspace.file_not_found");
         if (bytes.byteLength > MAX_FILE_BYTES) {
-          return lease.rejectSettled(
-            new VibeEasyError("request.validation_failed"),
-          );
+          throw new VibeEasyError("request.validation_failed");
         }
 
         const hasBom =
@@ -634,9 +622,7 @@ export class AdmittedIdeOperations {
             ignoreBOM: false,
           }).decode(contentBytes);
         } catch (cause) {
-          return lease.rejectSettled(
-            new VibeEasyError("request.validation_failed", { cause }),
-          );
+          throw new VibeEasyError("request.validation_failed", { cause });
         }
 
         const plan = planExactEdit(
@@ -648,17 +634,13 @@ export class AdmittedIdeOperations {
 
         switch (plan.kind) {
           case "not_found":
-            return lease.rejectSettled(
-              new VibeEasyError("edit.context_not_found", {
-                details: { path: input.path },
-              }),
-            );
+            throw new VibeEasyError("edit.context_not_found", {
+              details: { path: input.path },
+            });
           case "ambiguous":
-            return lease.rejectSettled(
-              new VibeEasyError("edit.context_ambiguous", {
-                details: { path: input.path, match_count: plan.matchCount },
-              }),
-            );
+            throw new VibeEasyError("edit.context_ambiguous", {
+              details: { path: input.path, match_count: plan.matchCount },
+            });
           case "unchanged":
             return {
               path: input.path,
@@ -669,11 +651,9 @@ export class AdmittedIdeOperations {
             const encoded = new TextEncoder().encode(plan.content);
             const totalBytes = (hasBom ? 3 : 0) + encoded.byteLength;
             if (totalBytes > MAX_FILE_BYTES) {
-              return lease.rejectSettled(
-                new VibeEasyError("request.validation_failed", {
-                  details: { fields: ["new_text"] },
-                }),
-              );
+              throw new VibeEasyError("request.validation_failed", {
+                details: { fields: ["new_text"] },
+              });
             }
 
             let finalBytes: Uint8Array;
@@ -687,7 +667,7 @@ export class AdmittedIdeOperations {
               finalBytes = encoded;
             }
 
-            await lease.advance();
+            await control.advance();
             await this.runtime.writeFile(
               projectId,
               source,

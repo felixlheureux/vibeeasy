@@ -4,7 +4,6 @@ import { restError } from "./errors.js";
 import { createApiApp } from "./http/api.js";
 import { requestTelemetry } from "./observability.js";
 import { classifyRequestHost } from "./routing.js";
-import { ProjectCoordinator } from "./sandbox/coordinator.js";
 import { WorkspaceOperations } from "./sandbox/operations.js";
 import { ProjectSandbox } from "./sandbox/project-sandbox.js";
 
@@ -14,7 +13,7 @@ export { ProductionMigrationRunner } from "./sandbox/production-migration-runner
 export { ProjectMaintenance } from "./sandbox/project-maintenance.js";
 export { DirectoryBackupGateway } from "./sandbox/source-backups.js";
 
-export { ProjectCoordinator, ProjectSandbox, WorkspaceOperations };
+export { ProjectSandbox, WorkspaceOperations };
 
 const api = createApiApp();
 

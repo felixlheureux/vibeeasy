@@ -5,7 +5,7 @@ import { afterAll, describe, expect, inject, it, vi } from "vitest";
 import type { Env } from "../../src/env.js";
 import type { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
-import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
+import { createWorkspaceAdmission } from "../../src/ide/workspace-admission-client.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_SOURCE_REF,
@@ -87,17 +87,19 @@ describe("projects service with PostgreSQL", async () => {
     } as unknown as WorkspaceManager;
     const env = {
       VIBEEASY_APP_AUTH_ROOT_SECRET: "0123456789abcdef0123456789abcdef",
-      PROJECT_COORDINATOR: {
+      PROJECT_SANDBOX: {
         idFromName: (name: string) => name,
-        get: () => ({
-          queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
-          acquire: async () => ({
-            status: "acquired",
-            token: crypto.randomUUID(),
-            expiresAt: Date.now() + 60_000,
+        getByName: () => ({
+          claimWorkspaceMutation: async () => ({
+            status: "admitted",
+            owner: {
+              token: crypto.randomUUID(),
+              epoch: 1,
+              operationId: crypto.randomUUID(),
+            },
           }),
-          release: async () => true,
-          sourceGeneration: async () => 0,
+          releaseWorkspaceMutation: async () => true,
+          currentSourceGeneration: async () => 0,
         }),
       },
     } as unknown as Env;
@@ -105,7 +107,7 @@ describe("projects service with PostgreSQL", async () => {
       db,
       service,
       new CloudflareWorkspaceRuntime(env, sandboxForProject, workspace),
-      createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
+      createWorkspaceAdmission(env.PROJECT_SANDBOX),
     );
     expect(
       (await ide.ensure({ userId: actorId }, first.id)).workspace.status,

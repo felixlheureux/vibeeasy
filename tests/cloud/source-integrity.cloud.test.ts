@@ -314,22 +314,25 @@ it.each([
           `await page.goto('http://127.0.0.1:5173'); await expect(page.getByRole('heading',{name:${JSON.stringify(`B visual customizer ${runId}`)},exact:true})).toBeVisible();`,
         );
       if (completion === "request_lost") {
-        report("fenced B remains served and A cannot be promoted");
+        report(
+          "unknown release keeps exact B owner until guarded reconciliation",
+        );
         await expect(call("workspace.checkpoint")).rejects.toThrow(
-          "workspace.recovery_required",
+          "workspace.mutation_busy",
         );
         const observed = await world.cloudflare.sourceControl("inspect");
         expect(observed.destruction).toBeNull();
         expect(observed.compute.status).not.toBe("cold");
         expect(observed.generation).toBe(beforeB.generation);
         expect(observed.generation).toBeTruthy();
-        expect(observed.recovery.status).toBe("blocked");
+        expect(
+          await world.cloudflare.sourceControl("reconcile", fault.owner),
+        ).toBe(true);
         expect(
           await world.cloudflare.sourceControl("stale", fault.owner),
         ).toEqual({ released: false, write: { kind: "ownership_revoked" } });
-        // The fenced runtime is deliberately not admitted for another native command.
-        // Source/local D1 preservation remains proven by native source-integrity tests;
-        // the removed external viewer can no longer observe its HTTP responses.
+        // The exact settled owner is released without replaying the native B
+        // mutation. A stale token cannot write after reconciliation.
         expect(
           (await inspection.checkpoint(project.internalId)).checkpoint.id,
         ).toBe(a.checkpoint.id);
@@ -339,137 +342,136 @@ it.each([
         expect(
           (await release.inventory(project.internalId)).releases,
         ).toHaveLength(0);
-      } else {
-        report("save B, prove archive and publish exact B");
-        const bSource = await read("src/client/App.tsx");
-        expect(hash(bSource)).toBe(fault.appHash);
-        await call("workspace.checkpoint", { message: `B ${runId}` });
-        const b = await verifySource(bSource, true),
-          bDeployment = (await production()).desired;
-        if (!bDeployment) throw Error("PRODUCT: B release intent missing");
-        await waitRelease(bDeployment.id, "succeeded");
-        const inventory = await release.inventory(project.internalId);
-        const artifactRow = inventory.artifacts.find(
-          (r) => r.deploymentId === parseId("deployment", bDeployment.id),
-        );
-        if (!artifactRow) throw Error("PRODUCT: B artifact missing");
-        const artifact = BuildArtifactSchema.parse(artifactRow.descriptor);
-        expect(artifact).toMatchObject({
-          checkpointId: b.checkpoint.id,
-          sourceBackupId: b.source.id,
-          gitCommitSha: b.source.gitCommitSha,
-          backupSha256: b.source.sha256,
-          fingerprint: artifactRow.fingerprint,
-        });
-        const artifactBytes = await world.cloudflare.copyBuildArtifact(
-          artifact.objectKey,
-        );
-        expect(digest(artifactBytes)).toBe(artifact.payloadSha256);
-        const payload = buildPayload(
-          JSON.parse(new TextDecoder().decode(artifactBytes)),
-          DEFAULT_QUOTA_POLICY.deployments,
-        );
-        expect(
-          payload.assets.some((entry) =>
-            Buffer.from(entry.bytes, "base64")
-              .toString()
-              .includes(`B visual customizer ${runId}`),
-          ),
-        ).toBe(true);
-        const url = (await production()).production_url;
-        if (!url) throw Error("PRODUCT: B Live URL missing");
-        const live = await world.browser.newPage();
-        await expect
-          .poll(
-            async () => {
-              await live.goto(url, {
-                waitUntil: "domcontentloaded",
-                timeout: 30_000,
-              });
-              return live
-                .getByRole("heading", {
-                  name: `B visual customizer ${runId}`,
-                  exact: true,
-                })
-                .count();
-            },
-            { timeout: 120_000, interval: 1000 },
-          )
-          .toBe(1);
-        report("clean physical loss, exact B recovery and saved failing C");
-        // Observe the real retirement condition; an attributed operator reset
-        // deliberately retains risk and cannot certify clean cold recovery.
-        await expect
-          .poll(
-            async () =>
-              (await world.cloudflare.sourceControl("inspect")).compute.status,
-            {
-              timeout:
-                DEFAULT_RUNTIME_CONFIG.maintenance.idleRetirementDelayMs +
-                DEFAULT_RUNTIME_CONFIG.operations.checkpointTimeoutMs,
-              interval: 1000,
-            },
-          )
-          .toBe("cold");
-        const retired = await world.cloudflare.sourceControl("inspect");
-        expect(retired.destruction).toMatchObject({
-          purpose: "idle_retirement",
-          continuity: "verified_retirement",
-          continuityRisk: false,
-        });
-        const retiredB = await verifySource(bSource, true);
-        expect(retiredB.source.gitCommitSha).toBe(b.source.gitCommitSha);
-        report("cold B source read");
-        expect(await read("src/client/App.tsx")).toBe(bSource);
-        report("C source write");
-        const cSource = bSource.replace(
-          `B visual customizer ${runId}`,
-          `C visual customizer ${runId}`,
-        );
-        await write("src/client/App.tsx", cSource);
-        report("C build-only Vite plugin setup");
-        const vite = await read("vite.config.ts");
-        await write(
-          "vite.config.ts",
-          "const acceptanceBarrier = { name: 'source-integrity-C', apply: 'build', buildStart() { throw Error('owned_C_compile_failure'); } };\n" +
-            vite.replace("plugins: [", "plugins: [acceptanceBarrier,"),
-        );
-        report("C manual checkpoint");
-        await call("workspace.checkpoint", { message: `C ${runId}` });
-        const c = await verifySource(cSource, true),
-          cDeployment = (await production()).desired;
-        if (!cDeployment) throw Error("PRODUCT: C release intent missing");
-        await waitRelease(cDeployment.id, "failed");
-        expect((await production()).current?.id).toBe(bDeployment.id);
-        expect(await read("src/client/App.tsx")).toBe(cSource);
-        expect(
-          (await inspection.checkpoint(project.internalId)).checkpoint.id,
-        ).toBe(c.checkpoint.id);
-        expect(
-          await world.cloudflare.sourceControl("stale", fault.owner),
-        ).toEqual({ released: false, write: { kind: "ownership_revoked" } });
-        await live.reload({ waitUntil: "domcontentloaded" });
-        await browserExpect(
-          live.getByRole("heading", {
-            name: `B visual customizer ${runId}`,
-            exact: true,
-          }),
-        ).toBeVisible();
-        expect((await release.route(project.internalId))?.deployment).toBe(
-          bDeployment.id,
-        );
-        console.info(
-          "SOURCE_INTEGRITY_RELEASE",
-          JSON.stringify({
-            runId,
-            bDeploymentId: bDeployment.id,
-            cDeploymentId: cDeployment.id,
-            artifactFingerprint: artifact.fingerprint,
-            savedC: c.checkpoint.id,
-            liveB: true,
-          }),
-        );
       }
+      report("save B, prove archive and publish exact B");
+      const bSource = await read("src/client/App.tsx");
+      expect(hash(bSource)).toBe(fault.appHash);
+      await call("workspace.checkpoint", { message: `B ${runId}` });
+      const b = await verifySource(bSource, true),
+        bDeployment = (await production()).desired;
+      if (!bDeployment) throw Error("PRODUCT: B release intent missing");
+      await waitRelease(bDeployment.id, "succeeded");
+      const inventory = await release.inventory(project.internalId);
+      const artifactRow = inventory.artifacts.find(
+        (r) => r.deploymentId === parseId("deployment", bDeployment.id),
+      );
+      if (!artifactRow) throw Error("PRODUCT: B artifact missing");
+      const artifact = BuildArtifactSchema.parse(artifactRow.descriptor);
+      expect(artifact).toMatchObject({
+        checkpointId: b.checkpoint.id,
+        sourceBackupId: b.source.id,
+        gitCommitSha: b.source.gitCommitSha,
+        backupSha256: b.source.sha256,
+        fingerprint: artifactRow.fingerprint,
+      });
+      const artifactBytes = await world.cloudflare.copyBuildArtifact(
+        artifact.objectKey,
+      );
+      expect(digest(artifactBytes)).toBe(artifact.payloadSha256);
+      const payload = buildPayload(
+        JSON.parse(new TextDecoder().decode(artifactBytes)),
+        DEFAULT_QUOTA_POLICY.deployments,
+      );
+      expect(
+        payload.assets.some((entry) =>
+          Buffer.from(entry.bytes, "base64")
+            .toString()
+            .includes(`B visual customizer ${runId}`),
+        ),
+      ).toBe(true);
+      const url = (await production()).production_url;
+      if (!url) throw Error("PRODUCT: B Live URL missing");
+      const live = await world.browser.newPage();
+      await expect
+        .poll(
+          async () => {
+            await live.goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: 30_000,
+            });
+            return live
+              .getByRole("heading", {
+                name: `B visual customizer ${runId}`,
+                exact: true,
+              })
+              .count();
+          },
+          { timeout: 120_000, interval: 1000 },
+        )
+        .toBe(1);
+      report("clean physical loss, exact B recovery and saved failing C");
+      // Observe the real retirement condition; an attributed operator reset
+      // deliberately retains risk and cannot certify clean cold recovery.
+      await expect
+        .poll(
+          async () =>
+            (await world.cloudflare.sourceControl("inspect")).compute.status,
+          {
+            timeout:
+              DEFAULT_RUNTIME_CONFIG.maintenance.idleRetirementDelayMs +
+              DEFAULT_RUNTIME_CONFIG.operations.checkpointTimeoutMs,
+            interval: 1000,
+          },
+        )
+        .toBe("cold");
+      const retired = await world.cloudflare.sourceControl("inspect");
+      expect(retired.destruction).toMatchObject({
+        purpose: "idle_retirement",
+        continuity: "verified_retirement",
+        continuityRisk: false,
+      });
+      const retiredB = await verifySource(bSource, true);
+      expect(retiredB.source.gitCommitSha).toBe(b.source.gitCommitSha);
+      report("cold B source read");
+      expect(await read("src/client/App.tsx")).toBe(bSource);
+      report("C source write");
+      const cSource = bSource.replace(
+        `B visual customizer ${runId}`,
+        `C visual customizer ${runId}`,
+      );
+      await write("src/client/App.tsx", cSource);
+      report("C build-only Vite plugin setup");
+      const vite = await read("vite.config.ts");
+      await write(
+        "vite.config.ts",
+        "const acceptanceBarrier = { name: 'source-integrity-C', apply: 'build', buildStart() { throw Error('owned_C_compile_failure'); } };\n" +
+          vite.replace("plugins: [", "plugins: [acceptanceBarrier,"),
+      );
+      report("C manual checkpoint");
+      await call("workspace.checkpoint", { message: `C ${runId}` });
+      const c = await verifySource(cSource, true),
+        cDeployment = (await production()).desired;
+      if (!cDeployment) throw Error("PRODUCT: C release intent missing");
+      await waitRelease(cDeployment.id, "failed");
+      expect((await production()).current?.id).toBe(bDeployment.id);
+      expect(await read("src/client/App.tsx")).toBe(cSource);
+      expect(
+        (await inspection.checkpoint(project.internalId)).checkpoint.id,
+      ).toBe(c.checkpoint.id);
+      expect(
+        await world.cloudflare.sourceControl("stale", fault.owner),
+      ).toEqual({ released: false, write: { kind: "ownership_revoked" } });
+      await live.reload({ waitUntil: "domcontentloaded" });
+      await browserExpect(
+        live.getByRole("heading", {
+          name: `B visual customizer ${runId}`,
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect((await release.route(project.internalId))?.deployment).toBe(
+        bDeployment.id,
+      );
+      console.info(
+        "SOURCE_INTEGRITY_RELEASE",
+        JSON.stringify({
+          runId,
+          bDeploymentId: bDeployment.id,
+          cDeploymentId: cDeployment.id,
+          artifactFingerprint: artifact.fingerprint,
+          savedC: c.checkpoint.id,
+          liveB: true,
+        }),
+      );
     } catch (error) {
       primary = error;
       console.error(

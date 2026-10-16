@@ -28,19 +28,29 @@ const record = () => ({
   },
 });
 
+// These offline diagnostic fixtures never invoke a real container. Admission
+// still needs the Sandbox receiver's physical-presence observation.
+async function bindColdOfflineContainer(
+  stub: ReturnType<typeof env.PROJECT_SANDBOX.getByName>,
+) {
+  await runInDurableObject(stub, (instance) => {
+    Object.defineProperty(instance, "container", {
+      configurable: true,
+      value: { running: false },
+    });
+  });
+}
+
 it.each(["absent", "inspection", "origin_sink_failed"] as const)(
   "470 retains retirement origin through real RPC and actual callers: %s",
   async (scenario) => {
     const id = newUuidV7();
     const intent = newUuidV7();
     const stub = env.PROJECT_SANDBOX.getByName(id);
-    const authority = env.PROJECT_COORDINATOR.getByName(id);
-    const holder = await authority.acquire(
-      crypto.randomUUID(),
-      0,
-      Date.now() + 10_000,
-    );
-    if (holder.status !== "acquired")
+    const authority = stub;
+    await bindColdOfflineContainer(stub);
+    const holder = await stub.claimWorkspaceMutation();
+    if (holder.status !== "admitted")
       throw Error("Missing retirement fixture owner");
     let restore = () => {};
     let nativeCalls = 0;
@@ -85,7 +95,7 @@ it.each(["absent", "inspection", "origin_sink_failed"] as const)(
         },
       } as never);
       const failure = await control
-        .retire(id, holder.token, intent)
+        .retire(id, holder.owner.token, intent)
         .catch((error) => error);
       const origin = records.find(
         (record) => record.event === "platform.error",
@@ -106,9 +116,8 @@ it.each(["absent", "inspection", "origin_sink_failed"] as const)(
         .run(
           {
             projectId: id,
-            token: holder.token,
+            token: holder.owner.token,
             signal: new AbortController().signal,
-            effect: async (_kind, action) => action(),
           },
           () =>
             retireProjectCompute(
@@ -120,7 +129,11 @@ it.each(["absent", "inspection", "origin_sink_failed"] as const)(
             ),
         )
         .catch((error) => error);
-      expect(retire).toHaveBeenCalledExactlyOnceWith(id, holder.token, intent);
+      expect(retire).toHaveBeenCalledExactlyOnceWith(
+        id,
+        holder.owner.token,
+        intent,
+      );
       expect(getDiagnosticContext(received)?.origin_error_id).toBe(
         origin?.error_id,
       );
@@ -361,17 +374,13 @@ describe("completed source record reconciliation in real DO storage", () => {
     },
   );
 
-  it("452-A retains receipt and receiver inspection causes through the native receiver and handled RPC transport and keeps the durable effect fenced", async () => {
+  it("452-A retains receipt and receiver inspection causes through the native receiver and handled RPC transport and keeps native activity fenced", async () => {
     const projectId = crypto.randomUUID();
     const operationId = crypto.randomUUID();
     const stub = env.PROJECT_SANDBOX.getByName(projectId);
-    const coordinator = env.PROJECT_COORDINATOR.getByName(projectId);
-    const holder = await coordinator.acquire(
-      crypto.randomUUID(),
-      0,
-      Date.now() + 10_000,
-    );
-    if (holder.status !== "acquired") throw Error("Missing fixture holder");
+    await bindColdOfflineContainer(stub);
+    const holder = await stub.claimWorkspaceMutation();
+    if (holder.status !== "admitted") throw Error("Missing fixture holder");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     let restore = () => {};
     let calls = 0;
@@ -404,7 +413,7 @@ describe("completed source record reconciliation in real DO storage", () => {
       });
       const remote = await runInDurableObject(stub, async (instance) =>
         instance
-          .perform(holder.token, "backupSource", [
+          .perform(holder.owner.token, "backupSource", [
             operationId,
             Date.now() + 10_000,
           ])
@@ -433,16 +442,25 @@ describe("completed source record reconciliation in real DO storage", () => {
         records[0]?.error_id,
       );
       expect(calls).toBe(1);
-      expect(await coordinator.release(holder.token, holder.epoch)).toBe(false);
+      expect(
+        await stub.releaseWorkspaceMutation(
+          holder.owner.token,
+          holder.owner.epoch,
+        ),
+      ).toBe(false);
       restore();
       await evictDurableObject(stub);
       expect(await stub.inspectSourceBackup(operationId)).toEqual({
         status: "pending",
       });
-      await runInDurableObject(coordinator, async (_instance, state) => {
+      await runInDurableObject(stub, async (_instance, state) => {
         expect(
-          Object.keys((await state.storage.get("admitted-effects")) ?? {}),
-        ).toHaveLength(1);
+          (
+            await state.storage.get<{ owner: { nativeActivity: string } }>(
+              "workspace-admission",
+            )
+          )?.owner.nativeActivity,
+        ).toBe("unknown");
       });
     } finally {
       restore();

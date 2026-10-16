@@ -36,15 +36,12 @@ export function createDevelopmentDbRecovery(
     typeof database === "function" ? database(action) : action(database);
   return new DevelopmentDbRestoreService(
     {
-      selectForRestore: (projectId, sha) =>
-        requireProjectOperation(projectId).effect("durable", () =>
-          withSql((db) =>
-            new DevelopmentCheckpointLedger(db).selectForRestore(
-              projectId,
-              sha,
-            ),
-          ),
-        ),
+      selectForRestore: (projectId, sha) => {
+        requireProjectOperation(projectId);
+        return withSql((db) =>
+          new DevelopmentCheckpointLedger(db).selectForRestore(projectId, sha),
+        );
+      },
     },
     createDevelopmentDbSnapshotService(database, env),
     new SandboxDevelopmentDbImporter(

@@ -86,12 +86,15 @@ import {
   continuityUnknown,
   SourceContinuity,
 } from "./source-continuity.js";
+import {
+  WorkspaceAdmission,
+  type WorkspaceCommandIntent,
+} from "./workspace-admission.js";
 
 export type ComputeDestruction = {
   purpose:
     | "owned_test_reset"
     | "cleanup"
-    | "lease_recovery"
     | "operator_retirement"
     | "idle_retirement";
   correlationId: string;
@@ -104,16 +107,7 @@ type ComputeDestructionReceipt = ComputeDestruction & {
 };
 
 type WorkHold = { token: string; deadlineMs: number };
-type NativeCommandIntent = {
-  executionId: string;
-  projectId: string;
-  ownerToken: string;
-  effectId: string;
-  generation: string;
-  createdAt: number;
-  deadlineMs: number;
-  maxOutputBytes: number;
-};
+type NativeCommandIntent = WorkspaceCommandIntent;
 const WORK_KEY = "active-work";
 const DESTRUCTION_KEY = "last-destruction";
 const IDLE_RETIREMENT_KEY = "idle-retirement";
@@ -130,7 +124,6 @@ export class ProjectSandbox extends DurableObject<Env> {
   private initialized = false;
   private generation = 0;
   private destroying = false;
-  private recovering = false;
   private nativeRequests = 0;
   private physicalActivity = 0;
   private nativeCalls = 0;
@@ -139,6 +132,7 @@ export class ProjectSandbox extends DurableObject<Env> {
   private sourceBackupsValue: DirectoryBackup | null = null;
   private readonly sourceBackupReceipts: SourceBackupReceipts;
   private readonly sourceContinuity: SourceContinuity;
+  private readonly workspaceAdmission: WorkspaceAdmission;
   private readonly settledSourceFailures = new WeakSet<object>();
   private readonly unknownSourceHelpers = new WeakSet<NativeAdmission>();
 
@@ -146,6 +140,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     super(ctx, env);
     this.sourceBackupReceipts = new SourceBackupReceipts(ctx.storage);
     this.sourceContinuity = new SourceContinuity(ctx.storage);
+    this.workspaceAdmission = new WorkspaceAdmission(ctx.storage);
     // A waiting monitor disables native inactivity shutdown. Reinitialization
     // changes runtime policy, never prepared Project files.
     if (ctx.container)
@@ -169,6 +164,77 @@ export class ProjectSandbox extends DurableObject<Env> {
     if (!admission || this.destroying)
       throw new Error("Project operation fence required");
     return admission;
+  }
+
+  /** One durable admission decision, before any foreground source mutation. */
+  async claimWorkspaceMutation(kind: "exec" | "other" = "other") {
+    const prior = (await this.workspaceAdmission.inspect()).owner;
+    const generation = this.container.running
+      ? await this.physicalGeneration(this.roleDeadline())
+      : null;
+    if (
+      prior?.physicalGeneration &&
+      generation &&
+      prior.physicalGeneration !== generation
+    ) {
+      await this.sourceContinuity.observe(generation);
+      await this.workspaceAdmission.replacePhysical(
+        prior.token,
+        prior.epoch,
+        prior.physicalGeneration,
+        generation,
+      );
+    } else if (prior?.kind === "exec" && prior.executionId) {
+      // An old request may have vanished. Reattach to the protected native
+      // execution identity; a terminal result alone is not local settlement.
+      try {
+        const inspected = await this.inspectCommand(
+          prior.executionId,
+          { stdoutCursor: 0, stderrCursor: 0 },
+          this.roleDeadline(),
+        );
+        if (inspected.activity === "settled")
+          await this.workspaceAdmission.release(prior.token, prior.epoch);
+      } catch {
+        // Failed observation leaves the exact owner visible to the contender.
+      }
+    }
+    return this.workspaceAdmission.claim(generation, kind);
+  }
+
+  async currentSourceGeneration(token: string) {
+    if (!(await this.validateOwnerGeneration(token))) return null;
+    return this.workspaceAdmission.current(token);
+  }
+
+  async advanceSourceGeneration(token: string) {
+    if (!(await this.validateOwnerGeneration(token))) return null;
+    return this.workspaceAdmission.advance(token);
+  }
+
+  private async validateOwnerGeneration(token: string): Promise<boolean> {
+    const owner = (await this.workspaceAdmission.inspect()).owner;
+    if (!owner || owner.token !== token) return false;
+    if (!owner.physicalGeneration) return true;
+    if (!this.container.running) return false;
+    const generation = await this.physicalGeneration(this.roleDeadline());
+    if (generation === owner.physicalGeneration) return true;
+    await this.sourceContinuity.observe(generation);
+    await this.workspaceAdmission.replacePhysical(
+      token,
+      owner.epoch,
+      owner.physicalGeneration,
+      generation,
+    );
+    return false;
+  }
+
+  async releaseWorkspaceMutation(token: string, epoch: number) {
+    return this.workspaceAdmission.release(token, epoch);
+  }
+
+  async inspectWorkspaceCompletion(token: string, epoch: number) {
+    return this.workspaceAdmission.completion(token, epoch);
   }
 
   async perform(
@@ -215,20 +281,11 @@ export class ProjectSandbox extends DurableObject<Env> {
       throw new TypeError("Invalid native operation");
     const projectId = this.ctx.id.name;
     if (!projectId) throw new Error("Project identity is missing");
-    const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);
     const effectId = crypto.randomUUID();
-    // Unknown commands and backup effects can outlive physical compute.
-    const durable = ["runCommand", "startCommand", "backupSource"].includes(
-      operation,
-    );
-    if (
-      !(await authority().admitEffect(
-        token,
-        effectId,
-        durable ? "durable" : "compute",
-        true,
-      ))
-    )
+    const generation = this.container.running
+      ? await this.physicalGeneration(this.roleDeadline())
+      : null;
+    if (!(await this.workspaceAdmission.beginNative(token, generation)))
       return { kind: "ownership_revoked" };
     const admission: NativeAdmission = { token, effectId, pending: new Set() };
     let settled = false;
@@ -275,7 +332,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       )
         preserveSource = true;
       // Retirement owns a persistent inspect-first fence. Storage/RPC failure
-      // cannot authorize lease-recovery to issue a second destructive action.
+      // cannot authorize admission recovery to issue a second destructive action.
       if (operation === "retireIdleCompute") preserveSource = true;
       if (operation === "backupSource" && typeof args[0] === "string") {
         // A provider rejection with no ready record is observable. Uncertain
@@ -320,27 +377,36 @@ export class ProjectSandbox extends DurableObject<Env> {
       await settleNativeWork(admission);
       if (this.unknownSourceHelpers.has(admission)) preserveSource = false;
       else if (inspectSourceFailure) preserveSource = true;
-      const acknowledged =
-        !durable || settled
-          ? await authority().settleEffect(
-              token,
-              effectId,
-              failed &&
-                !preserveSource &&
-                !(
-                  (operation === "runCommand" ||
-                    operation === "startCommand") &&
-                  !!result &&
-                  typeof result === "object" &&
-                  "local_activity" in result &&
-                  result.local_activity === "settled"
-                ),
-            )
-          : await authority().durableReceiverSettled(token, effectId, failed);
+      const localSettled =
+        settled ||
+        preserveSource ||
+        (hasPrimary && primary instanceof TypeError) ||
+        (operation === "runCommand" &&
+          !!result &&
+          typeof result === "object" &&
+          "local_activity" in result &&
+          result.local_activity === "settled") ||
+        (operation === "startCommand" &&
+          !!result &&
+          typeof result === "object" &&
+          "activity" in result &&
+          result.activity === "settled");
+      const commandStillActive =
+        operation === "startCommand" &&
+        !!result &&
+        typeof result === "object" &&
+        "activity" in result &&
+        result.activity !== "settled";
+      const acknowledged = commandStillActive
+        ? true
+        : await this.workspaceAdmission.settleNative(
+            token,
+            localSettled && !this.unknownSourceHelpers.has(admission),
+          );
       if (!acknowledged) throw new Error("native_receiver_settlement_refused");
     } catch (settlement) {
       // A failed required settlement cannot report success or replay-safe failure.
-      // The coordinator ledger remains authoritative and pending/fenced.
+      // The durable Sandbox control record remains pending or unknown.
       throw new VibeEasyError("workspace.outcome_unknown", {
         cause: hasPrimary
           ? new AggregateError(
@@ -411,7 +477,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     );
   }
 
-  /** Caller holds the Project lease and quiesces all controlled source writers. */
+  /** Caller holds ProjectSandbox admission and quiesces controlled source writers. */
   async backupSource(
     operationId: string,
     deadlineMs: number,
@@ -540,25 +606,10 @@ export class ProjectSandbox extends DurableObject<Env> {
   /** Before any hydration or checkpoint preparation; observation never wakes compute. */
   async sourceContinuityRequiresBaseline(deadlineMs: number): Promise<boolean> {
     this.requireOperation();
-    const projectId = this.ctx.id.name;
-    if (!projectId) throw new Error("Project identity is missing");
     const generation = this.container.running
       ? await this.inspectGeneration(deadlineMs)
       : null;
-    const recovery =
-      await this.env.PROJECT_COORDINATOR.getByName(
-        projectId,
-      ).inspectSourceRecovery();
-    const coldRecoveryId =
-      recovery?.status === "cold" &&
-      recovery.reason === "bookkeeping_only" &&
-      recovery.owner?.nativeEffects === false
-        ? recovery.id
-        : undefined;
-    if (
-      await this.sourceContinuity.requiresBaseline(generation, coldRecoveryId)
-    )
-      return true;
+    if (await this.sourceContinuity.requiresBaseline(generation)) return true;
     try {
       await withNativeDeadline(deadlineMs, (signal) =>
         nativeFiles(this.container).lstat(PROJECT_DIR, { signal }),
@@ -583,38 +634,16 @@ export class ProjectSandbox extends DurableObject<Env> {
     sourceAbsent = false,
   ): Promise<void> {
     this.requireOperation();
-    const projectId = this.ctx.id.name;
-    if (!projectId) throw new Error("Project identity is missing");
-    const recovery =
-      await this.env.PROJECT_COORDINATOR.getByName(
-        projectId,
-      ).inspectSourceRecovery();
     const destruction = await this.inspectDestruction();
-    const coveredColdRecovery =
-      recovery?.continuityRisk === true &&
-      recovery.status === "cold" &&
-      recovery.reason === "bookkeeping_only" &&
-      recovery.owner?.nativeEffects === false;
     const generation = this.container.running
       ? await this.inspectGeneration(deadlineMs)
       : null;
-    const preservedBookkeeping =
-      recovery?.continuityRisk === true &&
-      recovery.status === "preserved" &&
-      recovery.reason === "bookkeeping_only" &&
-      recovery.owner?.nativeEffects === false &&
-      generation !== null &&
-      recovery.runtimeGeneration === generation;
     await this.sourceContinuity.admit(
       generation,
       bootstrap,
       baseline,
-      (recovery !== null &&
-        recovery.continuityRisk !== false &&
-        !coveredColdRecovery &&
-        !preservedBookkeeping) ||
-        (destruction !== null && destruction.continuityRisk !== false),
-      coveredColdRecovery ? recovery.id : undefined,
+      destruction !== null && destruction.continuityRisk !== false,
+      undefined,
       sourceAbsent,
     );
   }
@@ -774,14 +803,6 @@ export class ProjectSandbox extends DurableObject<Env> {
       const generation = await this.physicalGeneration(deadlineMs);
       const safe = () =>
         withNativeDeadline(deadlineMs, async () => {
-          const projectId = this.ctx.id.name;
-          if (!projectId) return false;
-          const recovery =
-            await this.env.PROJECT_COORDINATOR.getByName(
-              projectId,
-            ).inspectSourceRecovery();
-          if (recovery?.status === "pending" || recovery?.status === "blocked")
-            return false;
           return this.sourceContinuity.prepared(generation);
         });
       if (!(await safe())) return null;
@@ -876,6 +897,21 @@ export class ProjectSandbox extends DurableObject<Env> {
       );
     }
     await this.setup;
+    const admission = nativeAdmissions.getStore();
+    if (
+      admission &&
+      this.container.running &&
+      (await this.workspaceAdmission.current(admission.token)) !== null
+    ) {
+      const generation = await this.physicalGeneration(deadlineMs);
+      if (
+        !(await this.workspaceAdmission.pinGeneration(
+          admission.token,
+          generation,
+        ))
+      )
+        throw new Error("workspace_physical_generation_changed");
+    }
     // Retain replacement evidence before any subsequent source I/O can hide it.
     const continuity = observeGeneration
       ? await this.ctx.storage.get("source-continuity")
@@ -951,11 +987,7 @@ export class ProjectSandbox extends DurableObject<Env> {
       deadlineMs: input.deadlineMs,
       maxOutputBytes: input.maxOutputBytes,
     };
-    const created = await this.ctx.storage.transaction(async (tx) => {
-      if (await tx.get(`native-command:${executionId}`)) return false;
-      await tx.put(`native-command:${executionId}`, intent);
-      return true;
-    });
+    const created = await this.workspaceAdmission.command(intent);
     if (!created)
       throw new Error("Native execution identity already exists; inspect it");
     const cleanupMs = Math.min(
@@ -1105,9 +1137,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     );
     const result = commandInspection(value, intent.maxOutputBytes);
     if (result.activity === "settled")
-      await this.env.PROJECT_COORDINATOR.getByName(
-        intent.projectId,
-      ).settleEffect(intent.ownerToken, intent.effectId, false);
+      await this.workspaceAdmission.settleNative(intent.ownerToken, true);
     return result;
   }
 
@@ -1184,7 +1214,6 @@ export class ProjectSandbox extends DurableObject<Env> {
     cursor: CommandCursor,
     deadlineMs: number,
   ): Promise<CommandInspection> {
-    this.requireOperation();
     return this.observeCommand(
       executionId,
       cursor,
@@ -1685,7 +1714,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     });
   }
 
-  /** One finite hold for the authoritative Project-coordinated mutation. */
+  /** One finite inactivity hold for an admitted foreground mutation. */
   async holdWork(token: string, deadlineMs: number): Promise<void> {
     if (this.requireOperation().token !== token)
       throw new Error("Stale work hold");
@@ -1750,12 +1779,13 @@ export class ProjectSandbox extends DurableObject<Env> {
       let failure: unknown;
       let clearHold = false;
       try {
-        const result = await this.perform(hold.token, "refreshWork", []);
         clearHold =
-          !!result &&
-          typeof result === "object" &&
-          "kind" in result &&
-          result.kind === "ownership_revoked";
+          (await this.workspaceAdmission.current(hold.token)) === null;
+        if (!clearHold)
+          await nativeAdmissions.run(
+            { token: hold.token, pending: new Set() },
+            () => this.refreshWork(),
+          );
         if (clearHold)
           failure = enrichError(
             new Error("project_keepalive_ownership_rejected"),
@@ -1797,8 +1827,7 @@ export class ProjectSandbox extends DurableObject<Env> {
         }
       }
     }
-    // Expiry merely stops keepalive. It doesn't prove compute stopped, start
-    // compute, destroy it, or grant a ProjectCoordinator mutation lease.
+    // Expiry merely stops keepalive. It does not grant foreground admission.
     await this.armWorkAlarm();
   }
 
@@ -1850,7 +1879,7 @@ export class ProjectSandbox extends DurableObject<Env> {
     return "retired";
   }
 
-  /** Lease-admitted private retirement. Maintenance truth and physical fences must agree. */
+  /** Admission-controlled private retirement. Maintenance truth and physical fences must agree. */
   async retireIdleCompute(
     intentId: string,
   ): Promise<{ retirement: IdleRetirementOutcome }> {
@@ -1922,12 +1951,6 @@ export class ProjectSandbox extends DurableObject<Env> {
   }
 
   async destroyCompute(reason: ComputeDestruction): Promise<void> {
-    if (this.recovering)
-      throw new Error("ProjectSandbox recovery barrier is in progress");
-    // No caller, including a delayed pre-upgrade recovery RPC, may use lease
-    // bookkeeping as authority to discard newer source or local D1.
-    if (reason?.purpose === "lease_recovery")
-      throw new Error("Source-preserving recovery requires inspection");
     if (reason?.purpose === "idle_retirement") this.requireOperation();
     if (
       !reason ||
@@ -1995,65 +2018,5 @@ export class ProjectSandbox extends DurableObject<Env> {
         DESTRUCTION_KEY,
       )) ?? null
     );
-  }
-
-  /** Exact bookkeeping barrier; never starts, restores, or destroys compute. */
-  async recycleCompute(identity: string): Promise<boolean> {
-    try {
-      return await this.preserveSourceForRecovery(identity);
-    } catch (error) {
-      throw captureNativeOrigin(
-        enrichError(error, { phase: "native.source_recovery" }),
-        this.env,
-        this.ctx.id.name ?? "unknown",
-        "lease_source_recovery",
-        undefined,
-        identity,
-      );
-    }
-  }
-
-  private async preserveSourceForRecovery(identity: string): Promise<boolean> {
-    const projectId = this.ctx.id.name;
-    if (!projectId) throw new Error("Project identity is missing");
-    const authority = () => this.env.PROJECT_COORDINATOR.getByName(projectId);
-    const recovery = await authority().inspectSourceRecovery();
-    // With no native admission under this owner, delayed receivers still have
-    // to pass revoked coordinator admission. Native participation is unknown:
-    // drained promises/process-group exit cannot exclude detached writers.
-    if (
-      recovery?.id !== identity ||
-      recovery.owner?.nativeEffects !== false ||
-      recovery.status !== "pending" ||
-      this.destroying ||
-      this.retirementUncertain
-    )
-      return false;
-    if (this.recovering) return false;
-    this.recovering = true;
-    try {
-      if (!(await authority().admitSourceRecovery(identity))) return false;
-      const generation = this.generation;
-      const running = this.container.running;
-      const deadline = this.roleDeadline();
-      const runtimeGeneration = running
-        ? await this.inspectGeneration(deadline)
-        : null;
-      if (
-        this.destroying ||
-        generation !== this.generation ||
-        running !== this.container.running ||
-        (running &&
-          (!runtimeGeneration ||
-            runtimeGeneration !== (await this.inspectGeneration(deadline))))
-      )
-        return false;
-      return await authority().completeSourceRecovery(
-        identity,
-        runtimeGeneration,
-      );
-    } finally {
-      this.recovering = false;
-    }
   }
 }

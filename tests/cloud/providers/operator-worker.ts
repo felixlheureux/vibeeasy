@@ -14,6 +14,7 @@ interface Env {
   SOURCE_CONTROL?: {
     writeB(mode: "reply_lost" | "request_lost"): Promise<unknown>;
     inspect(): Promise<unknown>;
+    reconcile(owner: { token: string; epoch: number }): Promise<unknown>;
     stale(owner: { token: string; epoch: number }): Promise<unknown>;
   };
   PLATFORM_OPERATIONS: PlatformOperations;
@@ -62,7 +63,7 @@ export default {
           ),
         );
       if (
-        input.action === "stale" &&
+        ["reconcile", "stale"].includes(String(input.action)) &&
         input.argument &&
         typeof input.argument === "object"
       ) {
@@ -75,10 +76,15 @@ export default {
           owner.epoch > 0
         )
           return Response.json(
-            await env.SOURCE_CONTROL.stale({
-              token: owner.token,
-              epoch: owner.epoch,
-            }),
+            input.action === "reconcile"
+              ? await env.SOURCE_CONTROL.reconcile({
+                  token: owner.token,
+                  epoch: owner.epoch,
+                })
+              : await env.SOURCE_CONTROL.stale({
+                  token: owner.token,
+                  epoch: owner.epoch,
+                }),
           );
       }
       return new Response(null, { status: 400 });

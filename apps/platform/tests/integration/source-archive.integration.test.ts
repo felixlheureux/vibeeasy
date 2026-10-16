@@ -135,7 +135,6 @@ describe("human checkpoint archive selection on PostgreSQL", () => {
         getByName: unexpected,
         idFromName: unexpected,
       },
-      PROJECT_COORDINATOR: { get: unexpected },
       DEPLOYMENT_WORKFLOW: { create: unexpected },
     } as unknown as Env;
   });

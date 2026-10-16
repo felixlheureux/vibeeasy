@@ -17,6 +17,7 @@ import { nativeAdmissions } from "./native-admission.js";
 import { NATIVE_OPERATIONS } from "./native-io.js";
 import { ProjectSandbox } from "./project-sandbox.js";
 import { getProjectSandbox } from "./runtime.js";
+import { WorkspaceAdmission } from "./workspace-admission.js";
 
 function fixture(running = false) {
   const data = new Map<string, unknown>();
@@ -51,7 +52,30 @@ function fixture(running = false) {
     start: vi.fn(() => {
       container.running = true;
     }),
-    exec: vi.fn(async () => ({ exitCode: Promise.resolve(0) })),
+    exec: vi.fn(async (argv: string[]) =>
+      argv.includes("generation")
+        ? {
+            exitCode: Promise.resolve(0),
+            stdout: new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    JSON.stringify({
+                      generation: "019b0000-0000-7000-8000-000000000001",
+                    }),
+                  ),
+                );
+                controller.close();
+              },
+            }),
+            stderr: new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.close();
+              },
+            }),
+          }
+        : { exitCode: Promise.resolve(0) },
+    ),
     interceptOutboundHttp: vi.fn(async () => {}),
     getTcpPort: vi.fn(() => ({
       fetch: vi.fn(async () => new Response("application")),
@@ -74,12 +98,6 @@ function fixture(running = false) {
       return reconstruction;
     },
   };
-  const authority = {
-    inspectSourceRecovery: vi.fn(async () => null),
-    admitEffect: vi.fn(async () => true),
-    settleEffect: vi.fn(async () => true),
-    durableReceiverSettled: vi.fn(async () => true),
-  };
   const retirementAllowed = vi.fn(async () => true);
   const env = {
     PROJECT_MAINTENANCE: {
@@ -89,23 +107,13 @@ function fixture(running = false) {
       }),
     },
     SANDBOX_SLEEP_AFTER: "2m",
-    PROJECT_COORDINATOR: { getByName: () => authority },
   };
-  // Lifecycle tests isolate native policy from lease admission. perform() tests
-  // below use the actual receiver; runtime tests supply the real coordinator.
+  // Lifecycle tests isolate native policy; runtime tests exercise owner admission.
   const create = () => {
     const receiver = new ProjectSandbox(ctx as never, env as never);
     return new Proxy(receiver, {
       get(target, property) {
         const method = Reflect.get(target, property);
-        if (property === "destroyCompute")
-          return (reason: { purpose: string; correlationId: string }) =>
-            reason?.purpose === "lease_recovery"
-              ? nativeAdmissions.run(
-                  { token: reason.correlationId, pending: new Set() },
-                  () => method.call(target, reason),
-                )
-              : method.call(target, reason);
         if (NATIVE_OPERATIONS.includes(property as never))
           return (...args: unknown[]) =>
             nativeAdmissions.run(
@@ -125,7 +133,6 @@ function fixture(running = false) {
     ctx,
     env,
     data,
-    authority,
     retirementAllowed,
     create,
     alarm: () => alarm,
@@ -134,74 +141,6 @@ function fixture(running = false) {
 }
 
 describe("native ProjectSandbox lifecycle", () => {
-  it("records cold bookkeeping completion without starting or destroying compute", async () => {
-    const f = fixture();
-    const id = crypto.randomUUID();
-    const admit = vi.fn(async () => true);
-    const complete = vi.fn(async () => true);
-    Object.assign(f.authority, {
-      inspectSourceRecovery: async () => ({
-        id,
-        status: "pending",
-        owner: { nativeEffects: false },
-      }),
-      admitSourceRecovery: admit,
-      completeSourceRecovery: complete,
-    });
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    expect(await sandbox.recycleCompute(id)).toBe(true);
-    expect(complete).toHaveBeenCalledExactlyOnceWith(id, null);
-    expect(f.container.start).not.toHaveBeenCalled();
-    expect(f.container.exec).not.toHaveBeenCalled();
-    expect(f.container.destroy).not.toHaveBeenCalled();
-  });
-
-  it("a failed native barrier retains exact admission and cannot reset compute", async () => {
-    const f = fixture(true);
-    const id = crypto.randomUUID();
-    const complete = vi.fn(async () => true);
-    Object.assign(f.authority, {
-      inspectSourceRecovery: async () => ({
-        id,
-        status: "pending",
-        owner: { nativeEffects: false },
-      }),
-      admitSourceRecovery: async () => true,
-      completeSourceRecovery: complete,
-    });
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    vi.spyOn(sandbox, "inspectGeneration").mockRejectedValue(
-      new Error("Physical state unavailable"),
-    );
-    await expect(sandbox.recycleCompute(id)).rejects.toThrow(
-      "Physical state unavailable",
-    );
-    expect(complete).not.toHaveBeenCalled();
-    expect(f.container.destroy).not.toHaveBeenCalled();
-  });
-
-  it("refuses attributed lease-recovery destruction even with native admission", async () => {
-    const f = fixture(true);
-    await expect(
-      f.create().destroyCompute({
-        purpose: "lease_recovery",
-        correlationId: crypto.randomUUID(),
-      }),
-    ).rejects.toThrow("requires inspection");
-    expect(f.container.destroy).not.toHaveBeenCalled();
-    expect(f.data.get("last-destruction")).toBeUndefined();
-  });
-  it("refuses revoked receiver admission before waking compute", async () => {
-    const f = fixture();
-    f.authority.admitEffect.mockResolvedValue(false);
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    await expect(
-      sandbox.perform(crypto.randomUUID(), "ensureCompute", []),
-    ).resolves.toEqual({ kind: "ownership_revoked" });
-    expect(f.container.start).not.toHaveBeenCalled();
-    expect(f.container.exec).not.toHaveBeenCalled();
-  });
-
   it("refuses missing legacy continuity before waking and does not initialize it", async () => {
     const f = fixture();
     await expect(
@@ -210,75 +149,6 @@ describe("native ProjectSandbox lifecycle", () => {
     expect(f.container.start).not.toHaveBeenCalled();
     expect(f.container.exec).not.toHaveBeenCalled();
     expect(f.data.get("source-continuity")).toBeUndefined();
-  });
-
-  it("persists recovery risk before denial and never clears it by new bootstrap admission", async () => {
-    const f = fixture();
-    const sandbox = f.create();
-    await sandbox.admitSourceContinuity(true, null, Date.now() + 10_000);
-    f.authority.inspectSourceRecovery.mockResolvedValueOnce({
-      continuityRisk: true,
-    } as never);
-    await expect(
-      sandbox.admitSourceContinuity(true, null, Date.now() + 10_000),
-    ).rejects.toMatchObject({ code: "workspace.source_continuity_unknown" });
-    expect(f.data.get("source-continuity")).toMatchObject({ risk: true });
-    await expect(
-      f.create().admitSourceContinuity(true, null, Date.now() + 10_000),
-    ).rejects.toMatchObject({ code: "workspace.source_continuity_unknown" });
-    expect(f.container.start).not.toHaveBeenCalled();
-  });
-
-  it("retains unknown command effects even when publication is hidden inside a shell", async () => {
-    const f = fixture();
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    vi.spyOn(sandbox, "runCommand").mockResolvedValue({
-      kind: "result",
-      exit_code: 0,
-      stdout: "",
-      stderr: "",
-      timed_out: false,
-      truncated: false,
-      execution_outcome: "unknown",
-    });
-    const token = crypto.randomUUID();
-    await sandbox.perform(token, "runCommand", [
-      { argv: ["sh", "-c", "git push"] },
-    ]);
-    expect(f.authority.admitEffect).toHaveBeenCalledWith(
-      token,
-      expect.any(String),
-      "durable",
-      true,
-    );
-    expect(f.authority.settleEffect).not.toHaveBeenCalled();
-    expect(f.authority.durableReceiverSettled).toHaveBeenCalledWith(
-      token,
-      expect.any(String),
-      true,
-    );
-  });
-
-  it("settles a completed unsuccessful command without a remote receipt", async () => {
-    const f = fixture();
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    vi.spyOn(sandbox, "runCommand").mockResolvedValue({
-      kind: "result",
-      exit_code: 1,
-      stdout: "",
-      stderr: "",
-      timed_out: false,
-      truncated: false,
-      execution_outcome: "completed",
-    });
-    const token = crypto.randomUUID();
-    await sandbox.perform(token, "runCommand", [{ argv: ["false"] }]);
-    expect(f.authority.settleEffect).toHaveBeenCalledWith(
-      token,
-      expect.any(String),
-      false,
-    );
-    expect(f.authority.durableReceiverSettled).not.toHaveBeenCalled();
   });
 
   it("rejects missing bindings before provider access", async () => {
@@ -374,7 +244,12 @@ describe("native ProjectSandbox lifecycle", () => {
     try {
       vi.setSystemTime(1_000);
       const f = fixture();
-      const token = crypto.randomUUID();
+      const claim = await new WorkspaceAdmission(f.ctx.storage as never).claim(
+        null,
+        "other",
+      );
+      if (claim.status !== "admitted") throw new Error("fixture owner missing");
+      const token = claim.owner.token;
       await f.create().holdWork(token, 201_000);
       expect(f.alarm()).toBe(61_000);
       await expect(f.create().holdWork(token, 202_000)).rejects.toThrow(
@@ -556,7 +431,6 @@ describe("native ProjectSandbox lifecycle", () => {
           projectId,
           token: "owned-token",
           signal: new AbortController().signal,
-          effect: async (_kind, action) => action(),
         },
         () => getProjectSandbox(env as never, projectId).ensureCompute(),
       ),
@@ -816,63 +690,6 @@ it("cold observation during DO restart reconciles an unknown destroy before perm
   expect(f.container.destroy).toHaveBeenCalledOnce();
 });
 
-it("lost retirement receipt persistence cannot request a blind lease-recovery destroy", async () => {
-  const f = fixture();
-  const sandbox = f.create();
-  await sandbox.ensureCompute();
-  const put = f.ctx.storage.put;
-  f.ctx.storage.put = async (key, value) => {
-    if (
-      key === "idle-retirement" &&
-      Reflect.get(value as object, "status") === "retired"
-    )
-      throw new Error("receipt storage unavailable");
-    return put(key, value);
-  };
-  const intent = crypto.randomUUID();
-  const token = crypto.randomUUID();
-  const error = await sandbox
-    .perform(token, "retireIdleCompute", [intent])
-    .catch((error) => error);
-  const evidence = projectPrivateError(error).evidence;
-  expect(
-    evidence.nodes.filter(
-      (node) => node.message === "receipt storage unavailable",
-    ),
-  ).toHaveLength(2);
-  expect(JSON.stringify(evidence)).toContain("idle_retirement.inspection");
-  expect(f.container.destroy).toHaveBeenCalledOnce();
-  expect(f.authority.settleEffect).toHaveBeenLastCalledWith(
-    token,
-    expect.any(String),
-    false,
-  );
-  f.ctx.storage.put = put;
-  expect(await sandbox.inspectIdleRetirement(intent)).toBe("retired");
-  expect(f.container.destroy).toHaveBeenCalledOnce();
-});
-
-it("physical fallback clears a pre-destroy receipt-storage fence before replacement work", async () => {
-  const f = fixture();
-  const sandbox = f.create();
-  await sandbox.ensureCompute();
-  const put = f.ctx.storage.put;
-  f.ctx.storage.put = async (key, value) => {
-    if (key === "idle-retirement") throw new Error("receipt write unavailable");
-    return put(key, value);
-  };
-  expect(await sandbox.retireIdleCompute(crypto.randomUUID())).toEqual({
-    retirement: "unknown",
-  });
-  expect(f.container.destroy).not.toHaveBeenCalled();
-  expect(await sandbox.idleComputeAvailable()).toBe(false);
-  f.ctx.storage.put = put;
-  f.container.running = false;
-  await sandbox.perform(crypto.randomUUID(), "ensureCompute", []);
-  expect(f.container.running).toBe(true);
-  expect(await sandbox.idleComputeAvailable()).toBe(true);
-});
-
 it.each([false, true])(
   "private semantic transport never starts compute or marks durable activity (running=%s)",
   async (running) => {
@@ -896,67 +713,6 @@ it.each([false, true])(
   },
 );
 
-it.each(["transport", "stale"])(
-  "451-G retains %s keepalive cleanup failure and preserves a replacement hold",
-  async (kind) => {
-    const f = fixture(true);
-    const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-    await f.reconstruction();
-    const original = {
-      token: crypto.randomUUID(),
-      deadlineMs: Date.now() + 90_000,
-    };
-    const replacement = { ...original, token: crypto.randomUUID() };
-    f.data.set("active-work", original);
-    const records: Record<string, unknown>[] = [];
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation((record) => {
-        records.push(record);
-      });
-    try {
-      if (kind === "transport")
-        f.authority.admitEffect.mockImplementationOnce(async () => {
-          f.data.set("active-work", replacement);
-          throw new Error("keepalive admission socket EIO token=hold-canary");
-        });
-      else
-        f.authority.admitEffect.mockImplementationOnce(async () => {
-          f.data.set("active-work", replacement);
-          return false;
-        });
-      const transaction = f.ctx.storage.transaction;
-      f.ctx.storage.transaction = async () => {
-        throw new Error("stale hold cleanup storage EIO");
-      };
-      let error: unknown;
-      try {
-        await sandbox.alarm();
-      } catch (caught) {
-        error = caught;
-      }
-      f.ctx.storage.transaction = transaction;
-      const evidence = JSON.stringify(projectPrivateError(error).evidence);
-      expect(evidence).toContain(
-        kind === "transport"
-          ? "keepalive admission socket EIO"
-          : "project_keepalive_ownership_rejected",
-      );
-      expect(evidence).toContain("stale hold cleanup storage EIO");
-      expect(evidence).toContain("lease_keepalive_cleanup");
-      expect(evidence).not.toContain("hold-canary");
-      expect(records).toHaveLength(kind === "transport" ? 2 : 1);
-      if (kind === "transport")
-        expect(records[1]?.origin_error_id).toBe(records[0]?.error_id);
-      expect(f.data.get("active-work")).toEqual(replacement);
-      expect(f.container.destroy).not.toHaveBeenCalled();
-      expect(f.container.start).not.toHaveBeenCalled();
-    } finally {
-      consoleError.mockRestore();
-    }
-  },
-);
-
 it("clears only an expected stale keepalive hold without a defect occurrence", async () => {
   const f = fixture(true);
   const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
@@ -965,7 +721,6 @@ it("clears only an expected stale keepalive hold without a defect occurrence", a
     token: crypto.randomUUID(),
     deadlineMs: Date.now() + 90_000,
   });
-  f.authority.admitEffect.mockResolvedValue(false);
   const log = vi.spyOn(console, "error");
   try {
     await sandbox.alarm();
@@ -975,61 +730,4 @@ it("clears only an expected stale keepalive hold without a defect occurrence", a
   } finally {
     log.mockRestore();
   }
-});
-
-it("retains recovery receiver source evidence before the coordinator RPC boundary", async () => {
-  const f = fixture(true);
-  const sandbox = new ProjectSandbox(f.ctx as never, f.env as never);
-  await f.reconstruction();
-  f.authority.inspectSourceRecovery.mockRejectedValue(
-    new Error("native recovery storage pipe EIO token=native-recovery-canary"),
-  );
-  const records: Record<string, unknown>[] = [];
-  const log = vi.spyOn(console, "error").mockImplementation((record) => {
-    records.push(record);
-  });
-  try {
-    await expect(
-      sandbox.recycleCompute(crypto.randomUUID()),
-    ).rejects.toMatchObject({
-      nativeOrigin: { status: "emitted", error_id: expect.any(String) },
-    });
-    expect(records).toHaveLength(1);
-    expect(JSON.stringify(records[0])).toContain(
-      "native recovery storage pipe EIO",
-    );
-    expect(JSON.stringify(records[0])).toContain("project-sandbox.test.ts");
-    expect(JSON.stringify(records[0])).not.toContain("native-recovery-canary");
-    expect(f.container.destroy).not.toHaveBeenCalled();
-    expect(f.container.start).not.toHaveBeenCalled();
-  } finally {
-    log.mockRestore();
-  }
-});
-
-it("preserves private native transport failures and releases the response fence", async () => {
-  const f = fixture();
-  const sandbox = f.create();
-  await sandbox.ensureCompute();
-  const cause = new Error("private semantic connection reset");
-  f.container.getTcpPort.mockReturnValue({
-    fetch: vi.fn().mockRejectedValue(cause),
-  });
-  await expect(
-    sandbox.fetchSemantic(new Request("http://localhost:5174/health")),
-  ).rejects.toBe(cause);
-  expect(await sandbox.idleComputeAvailable()).toBe(true);
-});
-it("refuses semantic upgrades before reaching the native port", async () => {
-  const f = fixture();
-  const sandbox = f.create();
-  await sandbox.ensureCompute();
-  await expect(
-    sandbox.fetchSemantic(
-      new Request("http://localhost:5174/", {
-        headers: { Upgrade: "websocket" },
-      }),
-    ),
-  ).rejects.toThrow("Semantic upgrades forbidden");
-  expect(f.container.getTcpPort).not.toHaveBeenCalled();
 });

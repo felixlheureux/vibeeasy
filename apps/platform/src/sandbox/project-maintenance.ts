@@ -252,7 +252,6 @@ export class ProjectMaintenance extends DurableObject<Env> {
           };
           state.pendingRetirement.retryAt =
             now +
-            policy.coordinator.admissionWaitMs +
             policy.operations.defaultOperationTimeoutMs +
             policy.maintenance.alarmRetryDelayMs;
           state.scheduling = this.admit(
@@ -279,7 +278,6 @@ export class ProjectMaintenance extends DurableObject<Env> {
         state.pendingCheckpoint.deferred = false;
         state.pendingCheckpoint.retryAt =
           now +
-          policy.coordinator.admissionWaitMs +
           policy.operations.checkpointTimeoutMs +
           policy.maintenance.alarmRetryDelayMs;
         state.scheduling = this.admit(

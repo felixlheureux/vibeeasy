@@ -159,6 +159,18 @@ describe("MCP Operating Contract Regression (Task 66)", async () => {
     };
     mockProjectSandbox.mockReturnValue({
       ...mockSandbox,
+      claimWorkspaceMutation: async () => ({
+        status: "admitted",
+        owner: {
+          token: crypto.randomUUID(),
+          epoch: 1,
+          operationId: crypto.randomUUID(),
+        },
+      }),
+      releaseWorkspaceMutation: async () => true,
+      inspectWorkspaceCompletion: async () => false,
+      currentSourceGeneration: async () => sourceGeneration,
+      advanceSourceGeneration: async () => ++sourceGeneration,
       perform: async (
         _token: string,
         operation: keyof typeof mockSandbox,
@@ -178,20 +190,6 @@ describe("MCP Operating Contract Regression (Task 66)", async () => {
       BETTER_AUTH_URL: authBase,
       AUTH_ISSUER_URL: issuer,
       MCP_RESOURCE_URL: resource,
-      PROJECT_COORDINATOR: {
-        idFromName: (name: string) => name,
-        get: () => ({
-          queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
-          acquire: async () => ({
-            status: "acquired",
-            token: crypto.randomUUID(),
-            expiresAt: Date.now() + 60_000,
-          }),
-          release: async () => true,
-          sourceGeneration: async () => sourceGeneration,
-          advanceSourceGeneration: async () => ++sourceGeneration,
-        }),
-      },
       AUTH: {
         // Narrow Auth capability fixture; real split-worker proof lives in mcp-auth.
         validateToken: async (audience: string, presented: string) =>

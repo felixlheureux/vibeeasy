@@ -62,7 +62,7 @@ function fixture(status: "ready" | "cold" | "stopped", actor = userId) {
     ensure: vi.fn(async () => ({ status: "ready", dev_process_id: null })),
   };
   const coordinator = {
-    withProjectLease: vi.fn(async (_id, action) =>
+    withWorkspaceMutation: vi.fn(async (_id, action) =>
       action({
         current: async () => 1,
         advance: async () => 2,
@@ -144,7 +144,7 @@ it.each(["ready", "cold", "stopped"] as const)(
       expect(WorkspaceStateSchema.parse(wire)).toEqual(expected);
       expect(f.runtime.inspect).toHaveBeenCalledExactlyOnceWith(projectId);
       expect(f.runtime.ensure).not.toHaveBeenCalled();
-      expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+      expect(f.coordinator.withWorkspaceMutation).not.toHaveBeenCalled();
       expect(f.mark).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();
       expect(await history()).toEqual(before);
@@ -168,7 +168,7 @@ it("keeps active source truthful when the local development process is stopped",
   });
   expect(await history()).toEqual(before);
   expect(f.runtime.ensure).not.toHaveBeenCalled();
-  expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+  expect(f.coordinator.withWorkspaceMutation).not.toHaveBeenCalled();
 });
 it("preserves original inspection failure and fails REST without a fabricated cold result", async () => {
   const f = fixture("ready");
@@ -179,7 +179,7 @@ it("preserves original inspection failure and fails REST without a fabricated co
   expect(response.status).toBe(500);
   expect(await response.json()).toEqual({ code: "internal.unexpected" });
   expect(f.runtime.ensure).not.toHaveBeenCalled();
-  expect(f.coordinator.withProjectLease).not.toHaveBeenCalled();
+  expect(f.coordinator.withWorkspaceMutation).not.toHaveBeenCalled();
 });
 it("fails closed on incomplete native generation evidence", async () => {
   const f = fixture("ready");
@@ -234,7 +234,7 @@ it("keeps explicit local startup at the existing lease-admitted ensure operation
     expect.anything(),
     true,
   );
-  expect(f.coordinator.withProjectLease).toHaveBeenCalledOnce();
+  expect(f.coordinator.withWorkspaceMutation).toHaveBeenCalledOnce();
 });
 it.each(["preview-url", "preview-start"])(
   "leaves removed %s routes absent in the actual registered API",
@@ -245,7 +245,6 @@ it.each(["preview-url", "preview-start"])(
     const env = {
       AUTH: { fetch: access },
       PROJECT_SANDBOX: { getByName: access },
-      PROJECT_COORDINATOR: { getByName: access },
     } as unknown as Env;
     const app = createApiApp();
     for (const method of ["GET", "POST"])

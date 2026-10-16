@@ -1,7 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { Env } from "../../src/env.js";
-import { withProjectLease } from "../../src/ide/coordinator-client.js";
 import { projectOperations } from "../../src/ide/project-operation.js";
+import { withWorkspaceMutation } from "../../src/ide/workspace-admission-client.js";
 import {
   executionEnvironment,
   LOCAL_D1_PERSIST_PATH,
@@ -10,7 +10,7 @@ import { getProjectSandbox } from "../../src/sandbox/runtime.js";
 
 // Disposable private fixture only: the immutable allowlist is populated from
 // this test run's creation receipt. No HTTP mutation or production export.
-type Bindings = Pick<Env, "PROJECT_SANDBOX" | "PROJECT_COORDINATOR"> & {
+type Bindings = Pick<Env, "PROJECT_SANDBOX"> & {
   OWNED_PROJECT: string;
   RUN_ID: string;
 };
@@ -25,20 +25,20 @@ export class SourceControl extends WorkerEntrypoint<Bindings> {
     let appHash: string | null = null;
     const bindings = this.env;
     const namespace = {
-      idFromName: (name: string) => {
+      getByName: (name: string) => {
         if (name !== id) throw Error("Unowned fixture Project");
-        return bindings.PROJECT_COORDINATOR.idFromName(name);
-      },
-      get: () =>
-        new Proxy(bindings.PROJECT_COORDINATOR.getByName(id), {
+        return new Proxy(bindings.PROJECT_SANDBOX.getByName(id), {
           get(target, property) {
-            if (property === "release")
+            if (property === "releaseWorkspaceMutation")
               return async (token: string, epoch: number) => {
                 owner = { token, epoch };
                 releases++;
                 if (mode === "request_lost")
                   throw Error("fixture completion request lost");
-                const accepted = await target.release(token, epoch);
+                const accepted = await target.releaseWorkspaceMutation(
+                  token,
+                  epoch,
+                );
                 if (!accepted)
                   throw Error("fixture release unexpectedly refused");
                 throw Error("fixture committed completion reply lost");
@@ -46,11 +46,12 @@ export class SourceControl extends WorkerEntrypoint<Bindings> {
             return (...args: unknown[]) =>
               Reflect.get(target, property)(...args);
           },
-        }),
+        });
+      },
     } as never;
     let outcome: string = "completed";
     try {
-      await withProjectLease(namespace, id, async (lease) => {
+      await withWorkspaceMutation(namespace, id, async (control) => {
         actions++;
         const operation = projectOperations.getStore();
         if (!operation) throw Error("Missing fixture admission");
@@ -58,7 +59,7 @@ export class SourceControl extends WorkerEntrypoint<Bindings> {
         const sandbox = getProjectSandbox(bindings as never, id);
         await sandbox.holdWork(operation.token, Date.now() + 120_000);
         try {
-          await lease.advance();
+          await control.advance();
           const source = `export function App() { return <main><h1>B visual customizer ${bindings.RUN_ID}</h1><svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" /></svg></main>; }\n`;
           await sandbox.writeSource(
             "/workspace/project/src/client/App.tsx",
@@ -120,8 +121,6 @@ export class SourceControl extends WorkerEntrypoint<Bindings> {
       outcome = code;
     }
     if (!owner) throw Error("Missing completion owner");
-    if (mode === "request_lost")
-      await bindings.PROJECT_COORDINATOR.getByName(id).revoke(owner.token);
     return { outcome, actions, releases, appHash, owner };
   }
   async inspect() {
@@ -130,18 +129,19 @@ export class SourceControl extends WorkerEntrypoint<Bindings> {
       compute: await compute.inspectCompute(),
       generation: await compute.inspectGeneration(Date.now() + 10_000),
       destruction: await compute.inspectDestruction(),
-      recovery: await this.env.PROJECT_COORDINATOR.getByName(
-        this.env.OWNED_PROJECT,
-      ).inspectSourceRecovery(),
     };
+  }
+  async reconcile(owner: { token: string; epoch: number }) {
+    return this.env.PROJECT_SANDBOX.getByName(
+      this.env.OWNED_PROJECT,
+    ).releaseWorkspaceMutation(owner.token, owner.epoch);
   }
   async stale(owner: { token: string; epoch: number }) {
     const id = this.env.OWNED_PROJECT;
     return {
-      released: await this.env.PROJECT_COORDINATOR.getByName(id).release(
-        owner.token,
-        owner.epoch,
-      ),
+      released: await this.env.PROJECT_SANDBOX.getByName(
+        id,
+      ).releaseWorkspaceMutation(owner.token, owner.epoch),
       write: await this.env.PROJECT_SANDBOX.getByName(id).perform(
         owner.token,
         "writeSource",

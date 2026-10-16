@@ -63,7 +63,7 @@ export function sandboxInactivityTimeoutMs(duration: string): number {
   return milliseconds;
 }
 
-/** Deployment projection must leave one complete admission/checkpoint/retry window before fallback. */
+/** Deployment projection must leave one complete checkpoint/retry window before fallback. */
 export function validateSandboxMaintenanceTiming(
   duration: string,
   runtime: RuntimeConfig,
@@ -71,12 +71,11 @@ export function validateSandboxMaintenanceTiming(
   const fallbackMs = sandboxInactivityTimeoutMs(duration);
   const requiredMs =
     runtime.maintenance.idleRetirementDelayMs +
-    runtime.coordinator.admissionWaitMs +
     runtime.operations.checkpointTimeoutMs +
     runtime.maintenance.alarmRetryDelayMs;
   if (fallbackMs <= requiredMs)
     throw new RangeError(
-      "Sandbox inactivity fallback must exceed idle retirement plus admission, checkpoint and retry budgets",
+      "Sandbox inactivity fallback must exceed idle retirement plus checkpoint and retry budgets",
     );
 }
 

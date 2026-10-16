@@ -19,7 +19,7 @@ const STAGING = TEMPLATE_STAGING_DIR;
 // Fixed source identity, not runtime tuning. Never inherit container/user Git dates.
 const INITIAL_DATE = "2000-01-01T00:00:00Z";
 
-/** Called only under the owning Project lease; only reserved staging is disposable. */
+/** Called only under ProjectSandbox admission; only reserved staging is disposable. */
 export async function bootstrapTemplate(
   sandbox: SandboxIo,
   spec: WorkspaceSource,
@@ -111,7 +111,7 @@ export async function bootstrapTemplate(
     );
   }
   // Binary assets are exact base64 bytes from the retained trusted manifest.
-  // They share the same staging, Git identity and promotion lease as text source.
+  // They share the same staging, Git identity and promotion admission as text source.
   for (const [path, base64] of Object.entries(binaryFiles)) {
     const parent = path.slice(0, path.lastIndexOf("/"));
     if (path.includes("/")) await sandbox.mkdir(`${STAGING}/${parent}`, end());

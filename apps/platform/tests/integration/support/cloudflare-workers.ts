@@ -1,5 +1,5 @@
 // Node PostgreSQL HTTP tests import the Worker entrypoint without invoking Durable Objects.
-// Coordinator behavior is tested against the real binding in coordinator.runtime.test.ts.
+// Sandbox admission behavior is tested against its real DO binding.
 export class DurableObject {
   protected ctx: DurableObjectState;
 

@@ -12,20 +12,13 @@ import { DevelopmentSourceBackupService } from "../../src/development-source-bac
 import type { Env } from "../../src/env.js";
 import { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
-import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
-import { projectOperations } from "../../src/ide/project-operation.js";
+import { createWorkspaceAdmission } from "../../src/ide/workspace-admission-client.js";
 import { requestTelemetry, type Telemetry } from "../../src/observability.js";
 import { ProjectsService } from "../../src/projects/service.js";
 import {
   APP_SOURCE_REF,
   APP_VERSION_ID,
 } from "../../src/projects/templates/registry.js";
-import {
-  acquireLease,
-  heartbeatLease,
-  type LeaseState,
-  releaseLease,
-} from "../../src/sandbox/coordinator-lease.js";
 import { CloudflareWorkspaceRuntime } from "../../src/sandbox/ide-runtime.js";
 import type { ProjectSandboxStub } from "../../src/sandbox/runtime.js";
 import type { WorkspaceManager } from "../../src/sandbox/workspace.js";
@@ -47,91 +40,47 @@ afterAll(async () => {
   await dbHandle.close();
 });
 
-function coordinatorBinding() {
-  const states = new Map<string, LeaseState>();
-  const sourceGenerations = new Map<string, number>();
-  const effects = new Map<string, string>();
-  let clockOffset = 0;
-  const acquire = vi.fn(async (projectId: string, ticket: string) => {
-    const current = states.get(projectId) ?? {
-      active: null,
-      waiters: [],
-      currentEpoch: 0,
-      needsRecycle: false,
+function admissionBinding() {
+  const owners = new Map<
+    string,
+    { token: string; epoch: number; operationId: string }
+  >();
+  const generations = new Map<string, number>();
+  const claim = vi.fn(async (projectId: string) => {
+    const owner = owners.get(projectId);
+    if (owner) return { status: "busy" as const, owner };
+    const next = {
+      token: crypto.randomUUID(),
+      epoch: 1,
+      operationId: crypto.randomUUID(),
     };
-    const next = acquireLease(current, ticket, Date.now() + clockOffset, () =>
-      crypto.randomUUID(),
-    );
-    states.set(projectId, next.state);
-    return next.result.status === "waiting"
-      ? { ...next.result, retryAfterMs: 1 }
-      : next.result;
+    owners.set(projectId, next);
+    return { status: "admitted" as const, owner: next };
   });
   const release = vi.fn(async (projectId: string, token: string) => {
-    if ([...effects.values()].includes(token)) return false;
-    const current = states.get(projectId) ?? {
-      active: null,
-      waiters: [],
-      currentEpoch: 0,
-      needsRecycle: false,
-    };
-    const next = releaseLease(current, token, Date.now() + clockOffset);
-    states.set(projectId, next.state);
-    return next.released;
+    if (owners.get(projectId)?.token !== token) return false;
+    owners.delete(projectId);
+    return true;
   });
   const binding = {
     idFromName: (name: string) => name,
-    get: (projectId: string) => ({
-      queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
-      acquire: (ticket: string) => acquire(projectId, ticket),
-      heartbeat: vi.fn(async () => true),
-      admitEffect: async (token: string, id: string) => {
-        if (states.get(projectId)?.active?.token !== token || effects.has(id))
-          return false;
-        effects.set(id, token);
-        return true;
-      },
-      settleEffect: async (token: string, id: string) => {
-        if (effects.get(id) !== token) return false;
-        effects.delete(id);
-        return true;
-      },
-      release: (token: string) => release(projectId, token),
-      sourceGeneration: async (token: string) =>
-        states.get(projectId)?.active?.token === token
-          ? (sourceGenerations.get(projectId) ?? 0)
+    getByName: (projectId: string) => ({
+      claimWorkspaceMutation: () => claim(projectId),
+      releaseWorkspaceMutation: (token: string) => release(projectId, token),
+      inspectWorkspaceCompletion: async () => false,
+      currentSourceGeneration: async (token: string) =>
+        owners.get(projectId)?.token === token
+          ? (generations.get(projectId) ?? 0)
           : null,
       advanceSourceGeneration: async (token: string) => {
-        if (states.get(projectId)?.active?.token !== token) return null;
-        const next = (sourceGenerations.get(projectId) ?? 0) + 1;
-        sourceGenerations.set(projectId, next);
+        if (owners.get(projectId)?.token !== token) return null;
+        const next = (generations.get(projectId) ?? 0) + 1;
+        generations.set(projectId, next);
         return next;
       },
     }),
-  } as unknown as Env["PROJECT_COORDINATOR"];
-  return {
-    binding,
-    acquire,
-    release,
-    state: (projectId: string) => states.get(projectId),
-    reconcileExpired: (projectId: string) => {
-      const previous = states.get(projectId);
-      if (!previous?.active) throw new Error("Expected retained ownership");
-      // Model the compute owner confirming its continuation has stopped.
-      for (const [id, token] of effects)
-        if (token === previous.active.token) effects.delete(id);
-      clockOffset += DEFAULT_RUNTIME_CONFIG.coordinator.leaseDurationMs + 1;
-      const expired = heartbeatLease(
-        previous,
-        previous.active.token,
-        Date.now() + clockOffset,
-      );
-      expect(expired.state.needsRecycle).toBe(true);
-      // This narrow coordination fixture models the owning recycler's proven
-      // shutdown. Native physical shutdown is tested in the explicit suite.
-      states.set(projectId, { ...expired.state, needsRecycle: false });
-    },
-  };
+  } as unknown as Env["PROJECT_SANDBOX"];
+  return { binding, claim, release };
 }
 
 function deferred<T = void>() {
@@ -147,7 +96,7 @@ function deferred<T = void>() {
 async function createTestServices(options?: {
   commandTimedOut?: boolean;
   telemetry?: Telemetry;
-  coordinator?: ReturnType<typeof coordinatorBinding>;
+  coordinator?: ReturnType<typeof admissionBinding>;
   quotaPolicy?: QuotaPolicy;
   runtimeConfig?: RuntimeConfig;
 }) {
@@ -276,16 +225,16 @@ async function createTestServices(options?: {
   >;
 
   const projectPublicId = formatProjectId(testProjectId);
-  const coordinator = options?.coordinator ?? coordinatorBinding();
+  const coordinator = options?.coordinator ?? admissionBinding();
 
   const env = {
-    PROJECT_COORDINATOR: coordinator.binding,
+    PROJECT_SANDBOX: coordinator.binding,
   } as Env;
   const service = new AdmittedIdeOperations(
     db,
     projects,
     new CloudflareWorkspaceRuntime(env, sandboxForProject, workspace),
-    createWorkspaceCoordinator(env.PROJECT_COORDINATOR),
+    createWorkspaceAdmission(env.PROJECT_SANDBOX),
     options?.telemetry,
     options?.quotaPolicy,
     options?.runtimeConfig,
@@ -354,7 +303,7 @@ describe("sandbox hydration semantics", () => {
     });
     expect(workspace.ensure).not.toHaveBeenCalled();
     expect(workspace.prepare).not.toHaveBeenCalled();
-    expect(coordinator.acquire).not.toHaveBeenCalled();
+    expect(coordinator.claim).not.toHaveBeenCalled();
   });
 
   it("observation operations do not acquire a lease", async () => {
@@ -363,7 +312,7 @@ describe("sandbox hydration semantics", () => {
     await service.state(actor, projectPublicId);
     await service.logs(actor, projectPublicId);
     await service.processes(actor, projectPublicId);
-    expect(coordinator.acquire).not.toHaveBeenCalled();
+    expect(coordinator.claim).not.toHaveBeenCalled();
   });
 
   it("leases ensure and listFiles through their workspace work", async () => {
@@ -371,25 +320,20 @@ describe("sandbox hydration semantics", () => {
       await createTestServices();
     await service.ensure(actor, projectPublicId);
     await service.listFiles(actor, projectPublicId);
-    expect(coordinator.acquire).toHaveBeenCalledTimes(2);
+    expect(coordinator.claim).toHaveBeenCalledTimes(2);
     expect(coordinator.release).toHaveBeenCalledTimes(2);
     expect(workspace.ensure).toHaveBeenCalledOnce();
     expect(workspace.prepare).toHaveBeenCalledOnce();
   });
 
-  it("serializes concurrent writes through the entire file operation", async () => {
+  it("returns one busy decision for a concurrent write and admits a later explicit submission", async () => {
     const { service, actor, projectPublicId, mockSandbox, coordinator } =
       await createTestServices();
-    const firstEntered = deferred();
-    const finishFirst = deferred();
-    let calls = 0;
-    vi.mocked(mockSandbox.writeSource).mockImplementation(async () => {
-      calls++;
-      if (calls === 1) {
-        firstEntered.resolve();
-        await finishFirst.promise;
-      }
-      return undefined as never;
+    const entered = deferred();
+    const finish = deferred();
+    vi.mocked(mockSandbox.writeSource).mockImplementationOnce(async () => {
+      entered.resolve();
+      await finish.promise;
     });
     const first = service.writeFile(
       actor,
@@ -397,21 +341,16 @@ describe("sandbox hydration semantics", () => {
       "first",
       new Uint8Array(),
     );
-    await firstEntered.promise;
-    const second = service.writeFile(
-      actor,
-      projectPublicId,
-      "second",
-      new Uint8Array(),
-    );
-    await vi.waitFor(() =>
-      expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
-    );
-    expect(calls).toBe(1);
-    finishFirst.resolve();
-    await Promise.all([first, second]);
-    expect(calls).toBe(2);
-    expect(coordinator.release).toHaveBeenCalledTimes(2);
+    await entered.promise;
+    await expect(
+      service.writeFile(actor, projectPublicId, "second", new Uint8Array()),
+    ).rejects.toMatchObject({ code: "workspace.mutation_busy" });
+    expect(coordinator.claim).toHaveBeenCalledTimes(2);
+    expect(mockSandbox.writeSource).toHaveBeenCalledTimes(1);
+    finish.resolve();
+    await first;
+    await service.writeFile(actor, projectPublicId, "second", new Uint8Array());
+    expect(mockSandbox.writeSource).toHaveBeenCalledTimes(2);
   });
 
   it("keeps checkpoint and exec from overlapping", async () => {
@@ -441,60 +380,35 @@ describe("sandbox hydration semantics", () => {
     });
     const checkpoint = service.checkpoint(actor, projectPublicId);
     await entered.promise;
-    const exec = service.exec(actor, projectPublicId, ["echo", "hello"]);
-    await vi.waitFor(() =>
-      expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
-    );
+    await expect(
+      service.exec(actor, projectPublicId, ["echo", "hello"]),
+    ).rejects.toMatchObject({ code: "workspace.mutation_busy" });
+    expect(coordinator.claim).toHaveBeenCalledTimes(2);
     expect(mockSandbox.runCommand).not.toHaveBeenCalled();
     finish.resolve();
-    await Promise.all([checkpoint, exec]);
+    await checkpoint;
+    await service.exec(actor, projectPublicId, ["echo", "hello"]);
     expect(mockSandbox.runCommand).toHaveBeenCalled();
   });
 
-  it("serializes cold hydration and retains an unclassified failure until reconciliation", async () => {
+  it("releases admission after a classified hydration failure", async () => {
     const { service, actor, projectPublicId, workspace, coordinator } =
       await createTestServices();
-    const entered = deferred();
-    const finish = deferred();
-    vi.mocked(workspace.prepare).mockImplementationOnce(async () => {
-      const operation = projectOperations.getStore();
-      if (!operation) throw new Error("Project operation missing");
-      return operation.effect("compute", async () => {
-        entered.resolve();
-        await finish.promise;
-        throw new VibeEasyError("workspace.unavailable", {
-          cause: new Error("hydration failed"),
-        });
-      });
-    });
-    const read = service.readFile(actor, projectPublicId, "first");
-    await entered.promise;
-    const write = service.writeFile(
-      actor,
-      projectPublicId,
-      "second",
-      new Uint8Array(),
+    vi.mocked(workspace.prepare).mockRejectedValueOnce(
+      new VibeEasyError("workspace.unavailable", {
+        cause: new Error("hydration failed"),
+      }),
     );
-    await vi.waitFor(() =>
-      expect(coordinator.acquire.mock.calls.length).toBeGreaterThan(1),
-    );
-    expect(workspace.prepare).toHaveBeenCalledTimes(1);
-    finish.resolve();
-    await expect(read).rejects.toMatchObject({ code: "workspace.unavailable" });
+    await expect(
+      service.readFile(actor, projectPublicId, "first"),
+    ).rejects.toMatchObject({ code: "workspace.unavailable" });
     expect(coordinator.release).toHaveBeenCalledTimes(1);
-    expect(await coordinator.release.mock.results[0]?.value).toBe(false);
-    expect(workspace.prepare).toHaveBeenCalledTimes(1);
-    const internalId = coordinator.acquire.mock.calls[0]?.[0];
-    if (!internalId) throw new Error("Expected Project acquisition");
-    expect(coordinator.state(internalId)?.active).not.toBeNull();
-    coordinator.reconcileExpired(internalId);
-    await write;
-    expect(workspace.prepare).toHaveBeenCalledTimes(2);
-    expect(coordinator.release).toHaveBeenCalledTimes(2);
+    await service.writeFile(actor, projectPublicId, "second", new Uint8Array());
+    expect(coordinator.claim).toHaveBeenCalledTimes(2);
   });
 
   it("allows different projects to operate independently", async () => {
-    const coordinator = coordinatorBinding();
+    const coordinator = admissionBinding();
     const first = await createTestServices({ coordinator });
     const second = await createTestServices({ coordinator });
     const entered = deferred();
@@ -697,29 +611,14 @@ describe("sandbox hydration semantics", () => {
       expect.anything(),
     );
     expect(mockSandbox.readSource).toHaveBeenCalled();
-    expect(coordinator.acquire).toHaveBeenCalled();
+    expect(coordinator.claim).toHaveBeenCalled();
   });
 
-  it("refreshes checkpoint truth after a waiting template caller acquires its lease", async () => {
-    const { service, actor, projectPublicId, coordinator, workspace } =
+  it("refreshes checkpoint truth after a fresh admission", async () => {
+    const { service, actor, projectPublicId, workspace } =
       await createTestServices();
-    const entered = deferred();
-    const resume = deferred();
-    const acquire = coordinator.acquire.getMockImplementation();
-    if (!acquire) throw new Error("Coordinator implementation missing");
-    coordinator.acquire.mockImplementationOnce(async (projectId, ticket) => {
-      entered.resolve();
-      await resume.promise;
-      return acquire(projectId, ticket);
-    });
-    const waiting = service.ensure(actor, projectPublicId);
-    try {
-      await entered.promise;
-      await service.checkpoint(actor, projectPublicId);
-    } finally {
-      resume.resolve();
-      await waiting;
-    }
+    await service.checkpoint(actor, projectPublicId);
+    await service.ensure(actor, projectPublicId);
     expect(workspace.ensure).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({

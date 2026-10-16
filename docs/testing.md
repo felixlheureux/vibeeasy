@@ -121,11 +121,11 @@ Canonical runtime/coordination names:
 
 ```text
 PROJECT_DIR
-ProjectCoordinator
-PROJECT_COORDINATOR
+ProjectSandbox
+PROJECT_SANDBOX
 ```
 
-Do not reintroduce `/workspace/project`, `PROJECT_DIR`, `ProjectCoordinator`, or `APP_COORDINATOR` for Project-owned development state.
+Use these Project-owned names only for Project workspace state; do not use App identity for Project admission.
 
 ## Control-panel deployment read proof
 
@@ -277,10 +277,15 @@ no snapshot rows, ready-intent replay, DB-pair downgrade rejection and missing
 historical snapshot failure. Local source inspection executes the actual bounded
 Node/TypeScript detector against valid DB-free and malformed configurations.
 Preparation tests prove all four capability/source decisions before D1 side effects.
-The native DB lane extends the same physical retirement/recovery journey to disabled
-and enabled-but-unused Projects using source without bindings or migrations, while
-retaining DB-backed retirement/fallback regression. It checks snapshot rows/objects,
-exact restored source, absent application D1 SQLite files and actual generated-application readiness. The shared Vite persistence root can exist for non-D1 Worker resources. The pinned local explorer creates a D1 namespace with workerd alarm-scheduler `metadata.sqlite` files even without bindings; only those exact metadata filenames are excluded from the database-file check. AX checks canonical
+The native foundation lane proves physical source continuity, command settlement,
+retirement and cold recovery through the local container without a PostgreSQL
+fixture. Platform integration owns the PostgreSQL checkpoint and publication
+guards. The native tests check exact restored source, absent application D1
+SQLite files and generated-application readiness; the shared Vite persistence
+root can exist for non-D1 Worker resources. The pinned local explorer creates a
+D1 namespace with workerd alarm-scheduler `metadata.sqlite` files even without
+bindings; only those exact metadata filenames are excluded from the
+database-file check. AX checks canonical
 capability guidance without automatic retries or source rewriting.
 
 ## Project creation catalog proof
@@ -440,8 +445,7 @@ Generated local Wrangler config is ignored. Deployment configuration must use re
 The platform Wrangler configuration contains:
 
 ```text
-Sandbox Durable Object
-PROJECT_COORDINATOR Durable Object → ProjectCoordinator
+PROJECT_SANDBOX Durable Object → ProjectSandbox
 AUTH Service Binding
 Hyperdrive binding through generated environment config
 ```
@@ -450,7 +454,7 @@ New Projects are admitted with PostgreSQL only and bootstrap their selected immu
 
 The Platform Worker projects local R2 bindings `DEVELOPMENT_DB_SNAPSHOTS` and `DEVELOPMENT_SOURCE_BACKUPS` to `snapshots-local`. Deployed environments require the private OpenTofu-owned `snapshots-dev`/`snapshots-prd` bucket before Worker deployment. The source binding supports internal DirectoryBackup capture/reconciliation only; normal checkpoint and hydration callers have not migrated. No R2 credential or bucket mount is supplied to Project Sandboxes. Pinned Wrangler lacks `--persist-to` for `d1 export`; the snapshot adapter places a runtime-only Wrangler config beside a `.wrangler/state` link to the explicit Project local-D1 root, then exports with `--local`. The pinned-Wrangler integration test checks that execute, export, import, and Project isolation all use that same state.
 
-`PROJECT_COORDINATOR` is the canonical binding. `APP_COORDINATOR` is legacy Project-as-App vocabulary and must not return.
+`PROJECT_SANDBOX` is the foreground workspace admission and native compute binding.
 
 ### Closed-beta safety policy & quota overrides
 
@@ -507,7 +511,7 @@ That deletion permanently removes its SQLite accounting and must follow the
 [development drain procedure](../tasks/433-browser-run-retirement.md#development-drain-and-rollout-prerequisite).
 Task434 executes the drain and matching rollout; local checks do not settle hosted
 resources or establish provider closure. Unknown acquisition/close state blocks
-namespace deletion. ProjectCoordinator leaves historical browser-session evidence
+namespace deletion. ProjectSandbox leaves historical browser-session evidence
 untouched; no source, lease, generation or recovery state is reset.
 
 The cloud native loop/readiness selectors retain local interaction/HMR, failure,
@@ -798,13 +802,13 @@ pinned local workerd runner requests SYS_ADMIN, FUSE and apparmor:unconfined;
 these are existing harness settings, not Chromium launch workarounds. This local
 proof cannot certify hosted microVM privileges/isolation.
 
-The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, private semantic/local health, local browser and source-preserving lease recovery proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
+The native fixture includes complete starter/D1 restore, semantic generation, native file/command bounds, private semantic/local health, local browser and source-preserving admission recovery proof. Prepared marker incompatibility preserves an existing working tree and fails closed; development cutover must explicitly classify disposable runtimes rather than erase arbitrary source. Task 193's runbook owns deployed resource inventory, retirement and recovery acceptance. Local validation does not retire any shared resources.
 
 The foundation lane's `command-lifecycle.runtime.test.ts` exercises the private start/inspect/wait/cancel path through the real image, workerd and DO. It evicts the DO while compute survives, checks the original execution and bounded on-disk spool, saturates both the default two-observer cap and an injected one-observer cap, aborts a wait without cancelling the command, and verifies exact cancellation and a successor command. A test-only changed-generation intent refuses inspection/cancellation until restored. A finite-output case keeps a known nonzero exit when the output quota fills and late cancellation races completion; a protected spool read fault retains that exit while flagging output failure. The fixture enables `enable_request_signal`, matching the Platform Worker, so its private fetch wait can observe disconnect; RPC alone cannot carry that signal. This local lane does not prove hosted provider behavior, which remains assigned to 504.
 
 Development deployment uses the canonical `deploy:development` launcher in Auth → Platform order. A failed or disconnected publication stops without automatic retry: inspect the live Worker version and configuration before resuming, since the provider may already have published it. Database reset remains an explicitly authorized cutover operation and is never performed by that launcher.
 
-Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Private native response requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires verified source and any configured D1 snapshot and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native DB lane above for actual retirement and cold-recovery proof; local checks do not deploy this policy.
+Project maintenance checkpoints automatically only before eligible idle retirement, after 90 seconds of explicit inactivity. Private native response requests, native work and finite holds veto checkpoint quiescence itself; a bounded retry preserves dirty state. Dirty idle compute requires verified source and any configured D1 snapshot and final activity/physical fences before destruction; clean compute needs no redundant checkpoint. During active development, explicit workspace.checkpoint saves and queues a production release; agents may decide when to call it without separate release confirmation. Unexpected physical loss can discard work since the latest completed manual/retirement checkpoint; beta does not promise zero loss. The ten-minute SANDBOX_SLEEP_AFTER policy is provider fallback only and is reapplied after DO restart. The latest completed checkpoint restores source and D1 after physical loss; newer uncheckpointed work can be lost. Run the native foundation and Platform PostgreSQL integration lanes for their respective local boundaries; local checks do not deploy this policy.
 
 Deployment orchestration adds a migration that requires checkpoint-backed deployments
 and removes the unused deployment SHA column. A retained source-only legacy row causes
@@ -1211,7 +1215,7 @@ current authoring source or new hosted behavior.
 
 Actual Platform Hono composition denies old Working/Live status, first-user and
 reset routes for stale human-session, bearer and anonymous callers with canonical
-not-found responses, zero provider/Auth/database/coordinator invocation and no
+not-found responses, zero provider/Auth/database/Sandbox invocation and no
 credential reflection. Feature-only service, signer, invocation, replay and target
 selection tests were removed with the unreachable feature. Project authorization,
 maintenance/dirty activity, checkpoint quiescence, native writer fencing, application privacy and deployment inspect-first proofs remain in their existing owners.
@@ -1563,7 +1567,7 @@ interaction only; they do not establish hosted development reliability.
 Task 368 adds `test:dashboard:local --first-project-experience` using the same
 ordinary human login and exact-owned cleanup. `tests/local/first-project-experience.ts`
 composes the existing real session/BFF/PostgreSQL creation/destination proof with
-`HeadlessIdeService` and independent real database scopes. Only coordinator/maintenance capabilities and
+`HeadlessIdeService` and independent real database scopes. Only Sandbox/maintenance capabilities and
 the source-runtime read are controlled through the admission suite's narrow seams;
 there is no test endpoint or direct history update. It verifies passive setup
 retains not_started, developer admission persists started before source access,
@@ -1732,13 +1736,7 @@ ledger; source safety, independent identities and cold repetitions are retained.
 Task 513 records fresh hosted proof; Task 434 retains named-host image consumption and
 its explicit human deferral. Local migration is not a hosted pass.
 
-Project admission unit regressions use coordinator clocks both ahead of and behind
-the caller, with delayed epoch lookup. They prove unchanged local expiry, one
-translated durable deadline across polls/cancellation, late-response fencing and
-no action after abandoned admission. Real workerd coordinator tests retain invalid
-deadline rejection and unchanged durable state; hosted native verification/HMR/authentication
-acceptance remains separate.
-
+ProjectSandbox admission regressions exercise one claim per mutation, current busy evidence, exact release/completion and DO eviction. Real local Container cases cover invalid pre-effect paths, settled nonzero commands, timeout with scoped local settlement, live writer exclusion and stale-token rejection. PostgreSQL integration checks fresh membership and checkpoint publication with short database scopes. Hosted recovery and release acceptance remain with their named task owners.
 
 ## Browser checkpoint codec proof
 
@@ -1952,81 +1950,9 @@ fixtures remain the owners; compiled Guide/creation/Project browser reviews and
 real-local session/BFF/PostgreSQL journeys prove their respective boundaries.
 Copy assertions do not measure actual model question counts or host adoption.
 
-## Project lease completion proof
+## ProjectSandbox admission and source continuity proof
 
-Imported coordinator-client and pure lease-state unit tests exercise release refusal,
-request loss, acknowledgement loss, unavailable observation, saved-checkpoint distinction,
-primary-error preservation and late callbacks. These RPC-boundary doubles simulate
-transport timing; they do not establish a hosted provider history. The local Worker
-coordinator suite executes actual storage transactions/RPC and eviction to prove exact
-token/epoch evidence, outstanding-effect refusal, legacy/missing state, successor
-protection and bounded receipt replacement. Real PostgreSQL checkpoint integration
-proves the trusted save notification follows confirmed finalization or ready-history
-inspection, including lost commit replies, and never follows uncommitted finalization.
-Task 416 owns native source/D1/R2 continuity and the development-cloud A/B/C journey;
-completion-handshake tests alone do not certify source-preserving recovery.
-
-
-Focused native recovery proof uses the existing `project-sandbox.runtime.test.ts` foundation file: synthetic committed A, newer tracked/added/deleted B and actual local SQLite sentinel, exact Git/status/hash equality across bookkeeping recovery, then blocked expired native write and DO recreation. Existing native DB lease/stale-caller fixtures retain delayed RPC, admitted process, real PostgreSQL finalization and cleanup assertions. Completed native execution now proves non-destructive blocked recovery rather than automatic physical recycle. This is offline local Container evidence; Task 416 owns integrated R2/development-cloud source-to-release proof.
-
-## Checkpoint continuity proof
-
-The existing coordinator runtime file exercises the bounded continuity ledger with
-real Durable Object transactions and eviction, including sticky uncertainty,
-missing/corrupt legacy records, exact archive selection and stale coverage. The
-source-backup native file uses actual Git/files and DirectoryBackup/R2 to compare
-tracked edits, additions and deletion across covered cold recovery, and to prove
-uncovered loss blocks save preparation without waking compute. Its owned provider
-loss helper releases the exact work hold before destroying the fixture instance;
-this is distinct from an attributed operator reset that retains sticky loss risk.
-
-The native PostgreSQL lane also discovers `checkpoint-continuity.runtime.test.ts`.
-It uses real checkpoint services/ledger, native Working D1 export/import and local
-R2 to commit tracked A, save B, recover exact B files plus the B sentinel, then block lost C without
-a new pair/release. Ordinary provider ports remain production implementations;
-fixtures own exact database rows, archive objects, holds, alarms and compute cleanup.
-REST and modern/legacy MCP regressions check the shared inspect-first errors and
-private-evidence exclusion. This is local evidence; Task 416 owns deployed source
-to release acceptance and historical read-only inspection.
-
-Task416 extends the same joined native checkpoint file with selectable completion
-request loss, committed reply loss and expiry refusal around the actual coordinator
-RPC. Source-only A/B/C and the paired Working-D1 refusal use real native source,
-DirectoryBackup/R2 and PostgreSQL. A blocked path leaves newer B intact and
-creates no old-source save/release; clean B recovery and old-intent replay retain
-saved C. Test-only operator observation reads the fenced owned instance directly
-without clearing admission or changing source. The fixture and private source
-fault Worker are included in Platform typechecking.
-
-Hosted source-integrity acceptance uses the existing private loopback R2/operator
-and release fixtures. Exact archive copies are byte-bounded and inspected outside
-Project compute. A disposable, receipt-owned Worker exposes only a private named
-Service Binding, bound to one test-owned Project and the existing coordinator/native
-namespaces; HTTP and workers.dev ingress stay disabled. It imports production lease
-and receiver adapters and drops completion requests/replies at that RPC boundary.
-It adds no deployed Platform hook, public debug endpoint or customer Project access.
-Hosted claims require actual matching rollout, selected execution and exact cleanup;
-local fixture passes and historical archive reads do not establish that gate.
-
-The retained native automatic-retirement/fallback fixtures explicitly initialize
-trusted new-Project continuity before their seeded preparation. Verified retirement
-still proves transparent exact source/optional-D1 recovery. Uncovered fallback loss
-proves non-waking refusal and an unchanged saved pair. The existing native
-`development-db` fixture separately owns selected provider restoration and exact
-file/SQL fidelity proof, without clearing ordinary admission.
-These tests keep their original cases and clocks and run in the existing native DB
-lane, with Worker typechecking and exact archive/compute/database teardown.
-
-Native human-auth presentation checks emulate system light/dark appearance without
-forcing a root class. The same compiled-browser owner verifies script-free
-transition loader image fidelity, square geometry and reduced-motion behavior.
-
-The focused hosted account-switch case in `auth-boundary.cloud.test.ts` uses one
-disposable admitted identity, native sign-in and real provider consent. It verifies
-the shown email, preserved request, revoked old session, fresh consent after
-re-login and stale-session binding rejection; it issues no grant and starts no
-Project compute. The existing CloudAcceptanceWorld owns exact identity cleanup.
-Local two-account integration separately verifies new-account token ownership.
+`workspace-admission.runtime.test.ts` exercises atomic owner and command transitions in real Durable Object storage, including eviction and stale generations. `source-continuity.runtime.test.ts` retains sticky source coverage and risk assertions. `lease-settlement.runtime.test.ts` and `stale-caller.runtime.test.ts` use the pinned local Container image to prove immediate release for known failures, an inspectable unknown command result with settled local writer, live writer exclusion and stale-token refusal after eviction. `checkpoint-continuity.runtime.test.ts` and PostgreSQL integration retain source/D1 and publication evidence. Local evidence never claims hosted execution or provider ingestion; [504](../tasks/504-workspace-reliability-hosted-acceptance.md) owns hosted acceptance.
 
 ## Verification image proof
 
@@ -2137,11 +2063,7 @@ The explicit `tests/cloud/native-command-ownership.cloud.test.ts` runs the same 
 Focused native-exec, native-error and processes-bounds tests prove retained
 supervisor reasons/status/phases, parser/launch/read causes, targeted canary
 masking, independent failed log observation, primary/secondary startup causes
-and truthful independent source/caller capture. The existing native
-`project-sandbox.runtime.test.ts` includes actual `perform` RPC custom-error
-reconstruction and injected coordinator settlement failure with pending-effect
-inspection, plus a real managed missing-module startup and restricted tail.
-The same fixture retains source/lease fences; Basic native cases retain ordinary
+and truthful independent source/caller capture. The native `project-sandbox.runtime.test.ts` retains actual `perform` RPC error reconstruction, managed missing-module startup and restricted tails. The admission and stale-caller fixtures retain owner fences; Basic native cases retain ordinary
 local role reuse, unsaved-source preservation and passive prepared-source observation. These are local workerd/Container proofs. Task448 owns
 hosted linked-origin retention and retrieval; console emission is not ingestion.
 

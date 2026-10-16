@@ -18,6 +18,7 @@ import {
   templateSource,
 } from "../../../src/projects/templates/registry.js";
 import { OperationDeadline } from "../../../src/sandbox/deadlines.js";
+import { nativeFiles } from "../../../src/sandbox/native-files.js";
 import {
   executionEnvironment,
   type SandboxIo,
@@ -34,6 +35,7 @@ import {
   leasedNativeSandbox,
   nativeLeaseToken,
   rawNativeSandbox,
+  renewNativeFixtureAdmission,
 } from "./lease-fixture.js";
 
 import { nativePhase, traceSourceExec } from "./phase-fixture.js";
@@ -182,6 +184,9 @@ async function loseFixtureCompute(stub: Stub) {
     // whose intentionally sticky loss-risk receipt must remain blocking.
     await state.container.destroy();
   });
+  const id = rawNativeSandbox(stub).id.name;
+  if (!id) throw new Error("Native fixture Project identity missing");
+  await renewNativeFixtureAdmission(id);
 }
 
 describe("DirectoryBackup with real native compute and R2 gateway", () => {
@@ -233,7 +238,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
   });
 
   it("fences an admitted keepalive interrupted by explicit physical destruction", async () =>
-    owned(async (stub, id) => {
+    owned(async (stub) => {
       await runInDurableObject(
         rawNativeSandbox(stub),
         async (instance, state) => {
@@ -267,16 +272,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           }
         },
       );
-      await runInDurableObject(
-        env.PROJECT_COORDINATOR.getByName(id),
-        async (_instance, state) => {
-          expect(
-            (await state.storage.get<{ needsRecycle: boolean }>("lease-queue"))
-              ?.needsRecycle,
-          ).toBe(true);
-          expect(await state.storage.get("admitted-effects")).toBeUndefined();
-        },
-      );
+
       expect(await stub.inspectCompute()).toEqual({ status: "cold" });
     }));
 
@@ -469,18 +465,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           expect(await stub.inspectSourceBackup(operationId)).toEqual({
             status: "failed",
           });
-          await runInDurableObject(
-            env.PROJECT_COORDINATOR.getByName(id),
-            async (_instance, state) => {
-              expect(
-                (
-                  await state.storage.get<{ needsRecycle: boolean }>(
-                    "lease-queue",
-                  )
-                )?.needsRecycle,
-              ).not.toBe(true);
-            },
-          );
+
           expect(objectKey).not.toBe("");
           expect(
             await env.DEVELOPMENT_SOURCE_BACKUPS.head(objectKey),
@@ -499,21 +484,6 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
 
   it("inspects a restore whose completed provider response was lost without requesting destructive recycle", async () =>
     owned(async (stub, id) => {
-      const observations: Array<{ phase: string; recycle: boolean }> = [];
-      const inspectRecycle = async (phase: string) => {
-        const recycle = await runInDurableObject(
-          env.PROJECT_COORDINATOR.getByName(id),
-          async (_instance, state) => {
-            const lease = await state.storage.get<{ needsRecycle: boolean }>(
-              "lease-queue",
-            );
-            return lease?.needsRecycle === true;
-          },
-        );
-        observations.push({ phase, recycle });
-        console.info(`[native source state] ${phase}: recycle=${recycle}`);
-      };
-      await inspectRecycle("before capture");
       await command(stub, [
         "sh",
         "-c",
@@ -524,7 +494,6 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
         Date.now() + 30_000,
       );
       try {
-        await inspectRecycle("after capture");
         // End the fixture keepalive before deliberately replacing compute.
         // Destruction under an active hold exercises interruption fencing.
         expect(
@@ -536,15 +505,9 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
         await nativePhase("replacement physical destroy", () =>
           loseFixtureCompute(stub),
         );
-        await inspectRecycle("after physical destroy");
-        expect(
-          observations.every((value) => !value.recycle),
-          JSON.stringify(observations),
-        ).toBe(true);
         const fresh = currentNativeSandbox(id);
         await fresh.ensureCompute();
         await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
-        await inspectRecycle("before restore");
         await runInDurableObject(
           rawNativeSandbox(fresh),
           async (instance, state) => {
@@ -579,7 +542,6 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
             }
           },
         );
-        await inspectRecycle("after restore rejection");
         const noRestore = vi.fn(() => {
           throw Error("Restore must not repeat");
         });
@@ -611,20 +573,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           { deadline: new OperationDeadline(30_000) },
         );
         expect(noRestore).not.toHaveBeenCalled();
-        await inspectRecycle("after source verification");
-        await runInDurableObject(
-          env.PROJECT_COORDINATOR.getByName(id),
-          async (_instance, state) => {
-            expect(
-              (
-                await state.storage.get<{ needsRecycle: boolean }>(
-                  "lease-queue",
-                )
-              )?.needsRecycle,
-              JSON.stringify(observations),
-            ).not.toBe(true);
-          },
-        );
+
         await command(fresh, [
           "sh",
           "-c",
@@ -707,6 +656,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           purpose: "owned_test_reset",
           correlationId: crypto.randomUUID(),
         });
+        await renewNativeFixtureAdmission(id);
         const fresh = currentNativeSandbox(id);
         await fresh.ensureCompute();
         await fresh.holdWork(nativeLeaseToken(id), Date.now() + 90_000);
@@ -718,18 +668,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
           ),
         ).rejects.toThrow();
         await fresh.verifySource(capture.commit_sha, Date.now() + 20_000);
-        await runInDurableObject(
-          env.PROJECT_COORDINATOR.getByName(id),
-          async (_instance, state) => {
-            expect(
-              (
-                await state.storage.get<{ needsRecycle: boolean }>(
-                  "lease-queue",
-                )
-              )?.needsRecycle,
-            ).not.toBe(true);
-          },
-        );
+
         await expect(
           fresh.restoreSource(
             capture.record,
@@ -751,7 +690,7 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
         await command(stub, [
           "sh",
           "-c",
-          "printf replacement > /workspace/project/source; mkdir /workspace/cancel-proof; printf original > /workspace/cancel-proof/source",
+          "printf replacement > /workspace/project/source; mkdir /tmp/cancel-proof; printf original > /tmp/cancel-proof/source",
         ]);
         const capture = await stub.backupSource(
           crypto.randomUUID(),
@@ -831,14 +770,14 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
               );
               await expect(
                 pre.restore(capture.record, {
-                  dir: "/workspace/cancel-proof",
+                  dir: "/tmp/cancel-proof",
                   signal: before.signal,
                 }),
               ).rejects.toThrow("owned before verification");
               await helperExit;
               const read = await container.exec([
                 "cat",
-                "/workspace/cancel-proof/source",
+                "/tmp/cancel-proof/source",
               ]);
               expect(
                 new TextDecoder().decode((await read.output()).stdout),
@@ -903,14 +842,14 @@ describe("DirectoryBackup with real native compute and R2 gateway", () => {
                 SOURCE_BACKUP_STORAGE,
               );
               await post.restore(capture.record, {
-                dir: "/workspace/cancel-proof",
+                dir: "/tmp/cancel-proof",
                 signal: after.signal,
               });
               expect(acknowledgements).toBe(2);
               expect(after.signal.aborted).toBe(true);
               const replaced = await container.exec([
                 "cat",
-                "/workspace/cancel-proof/source",
+                "/tmp/cancel-proof/source",
               ]);
               expect(
                 new TextDecoder().decode((await replaced.output()).stdout),
@@ -1411,10 +1350,15 @@ describe("immutable template bootstrap with real native Git", () => {
       expect(noGitHub).not.toHaveBeenCalled();
     }));
 
-  for (const [versionId, sourceRef, testTimeout] of [
-    [APP_VERSION_ID, APP_SOURCE_REF, 60_000],
-    [BASIC_VERSION_ID, BASIC_SOURCE_REF, 60_000],
-    [SOURCE_ONLY_ACCEPTANCE_VERSION_ID, SOURCE_ONLY_ACCEPTANCE_REF, 60_000],
+  for (const [versionId, sourceRef, testTimeout, operationTimeout] of [
+    [APP_VERSION_ID, APP_SOURCE_REF, 120_000, 60_000],
+    [BASIC_VERSION_ID, BASIC_SOURCE_REF, 60_000, 30_000],
+    [
+      SOURCE_ONLY_ACCEPTANCE_VERSION_ID,
+      SOURCE_ONLY_ACCEPTANCE_REF,
+      60_000,
+      30_000,
+    ],
   ] as const) {
     it(
       `produces deterministic exact template Git across rematerialization: ${versionId}`,
@@ -1438,7 +1382,7 @@ describe("immutable template bootstrap with real native Git", () => {
             offline,
             selectedSource,
             DEFAULT_RUNTIME_CONFIG.workspace,
-            new OperationDeadline(30_000),
+            new OperationDeadline(operationTimeout),
           );
           const first = await command(stub, [
             "git",
@@ -1461,7 +1405,7 @@ describe("immutable template bootstrap with real native Git", () => {
             offline,
             selectedSource,
             DEFAULT_RUNTIME_CONFIG.workspace,
-            new OperationDeadline(30_000),
+            new OperationDeadline(operationTimeout),
           );
           expect(
             await command(stub, [
@@ -1474,8 +1418,8 @@ describe("immutable template bootstrap with real native Git", () => {
           ).toMatchObject({ stdout: first.stdout });
           expect(noGitHub).not.toHaveBeenCalled();
         }),
-      // Two complete materializations retain independent 30s operation bounds.
-      // Each supported template retains its existing materialization bounds.
+      // The App fixture writes more files on this server; each materialization
+      // retains an independent bounded operation deadline.
       testTimeout,
     );
   }
@@ -1843,8 +1787,22 @@ it(
         await command(stub, [
           "sh",
           "-c",
-          "printf B > /workspace/project/tracked; rm -rf /workspace/project /workspace/.vibeeasy-prepared.json",
+          "printf B > /workspace/project/tracked",
         ]);
+        await runInDurableObject(
+          rawNativeSandbox(stub),
+          async (_instance, state) => {
+            if (!state.container) throw new Error("container missing");
+            await nativeFiles(state.container).remove("/workspace/project", {
+              recursive: true,
+              force: true,
+            });
+          },
+        );
+        await stub.removeFile(
+          "/workspace/.vibeeasy-prepared.json",
+          Date.now() + 10_000,
+        );
         expect(await stub.inspectGeneration(Date.now() + 10_000)).toBe(
           generation,
         );

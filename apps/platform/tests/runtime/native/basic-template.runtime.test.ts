@@ -220,20 +220,6 @@ it("observes prepared source without a dev role across DO restart and fails clos
       await sandbox.observePreparedSource(deadline.deadlineMs),
     ).not.toBeNull();
     expect(await capture()).toEqual(before);
-    const authority = env.PROJECT_COORDINATOR.getByName(id);
-    await runInDurableObject(authority, async (_instance, state) => {
-      await state.storage.put("source-recovery", {
-        id: crypto.randomUUID(),
-        sourceGeneration: 0,
-        status: "blocked",
-        reason: "native_barrier_required",
-        continuityRisk: true,
-      });
-    });
-    expect(await sandbox.observePreparedSource(deadline.deadlineMs)).toBeNull();
-    await runInDurableObject(authority, async (_instance, state) => {
-      await state.storage.delete("source-recovery");
-    });
     await runInDurableObject(
       rawNativeSandbox(sandbox),
       async (_instance, state) => {

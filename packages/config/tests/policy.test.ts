@@ -69,14 +69,6 @@ describe("typed policy ownership", () => {
       gitOperationTimeoutMs: 60_000,
       gitCloneTimeoutMs: 55_000,
     });
-    expect(DEFAULT_RUNTIME_CONFIG.coordinator).toEqual({
-      leaseDurationMs: 900_000,
-      heartbeatExtensionMs: 900_000,
-      waiterDurationMs: 30_000,
-      admissionWaitMs: 60_000,
-      retryAfterMs: 500,
-      clientHeartbeatIntervalMs: 30_000,
-    });
     expect(DEFAULT_RUNTIME_CONFIG.snapshots).toEqual({
       snapshotExportTimeoutMs: 90_000,
       snapshotImportTimeoutMs: 90_000,
@@ -135,17 +127,6 @@ describe("typed policy ownership", () => {
         .observation.maxWaitingCommandInspections,
     ).toBe(1);
     expect(() =>
-      resolveRuntimeConfig({
-        coordinator: { clientHeartbeatIntervalMs: 900_000 },
-      }),
-    ).toThrow(/at most half/);
-    expect(() =>
-      resolveRuntimeConfig({ coordinator: { heartbeatExtensionMs: 30_000 } }),
-    ).toThrow(/at most half/);
-    expect(() =>
-      resolveRuntimeConfig({ coordinator: { retryAfterMs: 1_800_000 } }),
-    ).toThrow(/strictly less/);
-    expect(() =>
       resolveRuntimeConfig({ snapshots: { snapshotExportTimeoutMs: 210_001 } }),
     ).toThrow(/cannot exceed/);
   });
@@ -177,16 +158,6 @@ describe("typed policy ownership", () => {
       }),
     ).toThrow(/Browser Run controls are retired/);
   });
-});
-
-it("requires an admission budget larger than one polling interval", () => {
-  expect(() =>
-    resolveRuntimeConfig({
-      coordinator: {
-        admissionWaitMs: DEFAULT_RUNTIME_CONFIG.coordinator.retryAfterMs,
-      },
-    }),
-  ).toThrow();
 });
 
 it("rejects retired deployment controls and invalid admission retry budgets", () => {

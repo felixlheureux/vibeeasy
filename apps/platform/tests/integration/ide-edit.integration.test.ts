@@ -1,4 +1,3 @@
-import { DEFAULT_RUNTIME_CONFIG } from "@vibeeasy/config";
 import { MAX_FILE_BYTES, newUuidV7 } from "@vibeeasy/contracts";
 import { createConnectedDatabase, schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
@@ -6,16 +5,9 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { VibeEasyError } from "../../src/errors.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
 import {
-  type SourceGenerationLease,
-  withProjectLease,
-} from "../../src/ide/coordinator-client.js";
-import { requireProjectOperation } from "../../src/ide/project-operation.js";
-import {
-  acquireLease,
-  emptyState,
-  heartbeatLease,
-  releaseLease,
-} from "../../src/sandbox/coordinator-lease.js";
+  type WorkspaceMutationControl,
+  withWorkspaceMutation,
+} from "../../src/ide/workspace-admission-client.js";
 
 const dbHandle = await createConnectedDatabase({
   HYPERDRIVE: { connectionString: inject("databaseUrl") },
@@ -96,53 +88,60 @@ describe("HeadlessIdeService editFile", () => {
 
     const leaseAcquisitions: string[] = [];
     let sourceGeneration = 0;
-    let leaseState = emptyState();
-    let leaseClock = 0;
-    const effects = new Map<string, string>();
+    let active: {
+      token: string;
+      epoch: number;
+      operationId: string;
+      kind: "other";
+      physicalGeneration: null;
+      executionId: null;
+      nativeActivity: "none";
+      pendingNativeCount: number;
+      claimedAt: number;
+    } | null = null;
+    let epoch = 0;
+    let completion: { token: string; epoch: number } | null = null;
     const stub = {
-      queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
-      acquire: async (ticket: string) => {
-        const transition = acquireLease(leaseState, ticket, leaseClock, () =>
-          crypto.randomUUID(),
-        );
-        leaseState = transition.state;
-        return transition.result;
-      },
-      admitEffect: async (token: string, id: string) => {
-        if (leaseState.active?.token !== token || effects.has(id)) return false;
-        effects.set(id, token);
-        return true;
-      },
-      settleEffect: async (token: string, id: string) => {
-        if (effects.get(id) !== token) return false;
-        effects.delete(id);
-        return true;
-      },
-      release: vi.fn(async (token: string) => {
-        if (effects.size) return false;
-        const transition = releaseLease(leaseState, token, leaseClock);
-        leaseState = transition.state;
-        return transition.released;
+      claimWorkspaceMutation: vi.fn(async () => {
+        if (active) return { status: "busy" as const, owner: active };
+        active = {
+          token: crypto.randomUUID(),
+          epoch: ++epoch,
+          operationId: crypto.randomUUID(),
+          kind: "other" as const,
+          physicalGeneration: null,
+          executionId: null,
+          nativeActivity: "none" as const,
+          pendingNativeCount: 0,
+          claimedAt: Date.now(),
+        };
+        return { status: "admitted" as const, owner: active };
       }),
-      completion: async (token: string, epoch: number) =>
-        leaseState.completion?.token === token &&
-        leaseState.completion.epoch === epoch,
-      heartbeat: async (token: string) => {
-        const transition = heartbeatLease(leaseState, token, leaseClock);
-        leaseState = transition.state;
-        return transition.heartbeated;
-      },
-      sourceGeneration: async () => sourceGeneration,
-      advanceSourceGeneration: async () => ++sourceGeneration,
+      releaseWorkspaceMutation: vi.fn(async (token: string, value: number) => {
+        if (active?.token !== token || active.epoch !== value) return false;
+        active = null;
+        completion = { token, epoch: value };
+        return true;
+      }),
+      inspectWorkspaceCompletion: async (token: string, value: number) =>
+        completion?.token === token && completion.epoch === value,
+      currentSourceGeneration: async (token: string) =>
+        active?.token === token ? sourceGeneration : null,
+      advanceSourceGeneration: async (token: string) =>
+        active?.token === token ? ++sourceGeneration : null,
     };
-    const namespace = { idFromName: () => "id", get: () => stub };
+    const namespace = { getByName: () => stub };
     const coordinator = {
-      withProjectLease: async <T>(
+      withWorkspaceMutation: async <T>(
         leaseProjectId: string,
-        action: (lease: SourceGenerationLease) => Promise<T>,
+        action: (lease: WorkspaceMutationControl) => Promise<T>,
       ) => {
         leaseAcquisitions.push(leaseProjectId);
-        return withProjectLease(namespace as never, leaseProjectId, action);
+        return withWorkspaceMutation(
+          namespace as never,
+          leaseProjectId,
+          action,
+        );
       },
     };
 
@@ -163,10 +162,7 @@ describe("HeadlessIdeService editFile", () => {
       telemetryInfo,
       service,
       stub,
-      getLeaseState: () => leaseState,
-      advanceLeaseClock: (ms: number) => {
-        leaseClock += ms;
-      },
+      getLeaseState: () => ({ active }),
       mockRuntime,
       writtenFiles,
       leaseAcquisitions,
@@ -185,28 +181,19 @@ describe("HeadlessIdeService editFile", () => {
     ["missing", "edit.context_not_found"],
     ["repeat", "edit.context_ambiguous"],
   ])(
-    "settles %s without expiring unsaved source into recycle",
+    "releases a settled %s edit error and retains unsaved source",
     async (old_text, code) => {
       const content = "unsaved marker repeat repeat";
-      const {
-        service,
-        stub,
-        mockRuntime,
-        getLeaseState,
-        getSourceGeneration,
-        advanceLeaseClock,
-      } = createService(content);
+      const { service, stub, mockRuntime, getLeaseState, getSourceGeneration } =
+        createService(content);
       await expect(
         service.editFile(actor, projectId, {
           path: "index.ts",
           old_text,
           new_text: "replacement",
         }),
-      ).rejects.toMatchObject({ code, definition: { retry: "inspect_first" } });
-      expect(getLeaseState()).toMatchObject({
-        active: null,
-        needsRecycle: false,
-      });
+      ).rejects.toMatchObject({ code });
+      expect(getLeaseState().active).toBeNull();
       expect(getSourceGeneration()).toBe(0);
       expect(mockRuntime.writeFile).not.toHaveBeenCalled();
       expect(
@@ -214,16 +201,6 @@ describe("HeadlessIdeService editFile", () => {
           await service.readFile(actor, projectId, "index.ts"),
         ),
       ).toBe(content);
-      advanceLeaseClock(DEFAULT_RUNTIME_CONFIG.coordinator.leaseDurationMs + 1);
-      expect(
-        new TextDecoder().decode(
-          await service.readFile(actor, projectId, "index.ts"),
-        ),
-      ).toBe(content);
-      expect(getLeaseState()).toMatchObject({
-        active: null,
-        needsRecycle: false,
-      });
       expect(
         await service.editFile(actor, projectId, {
           path: "index.ts",
@@ -232,70 +209,8 @@ describe("HeadlessIdeService editFile", () => {
         }),
       ).toMatchObject({ changed: false });
       expect(getSourceGeneration()).toBe(0);
-      expect(stub.release).toHaveBeenCalledTimes(4);
-    },
-  );
-
-  it.each(["read", "write"])(
-    "retains ownership for an unresolved %s even with a domain-shaped error",
-    async (stage) => {
-      const { service, mockRuntime, getLeaseState } =
-        createService("unsaved marker");
-      const error = new VibeEasyError("request.validation_failed");
-      const unresolved = () =>
-        requireProjectOperation(internalId).effect("compute", async () => {
-          throw error;
-        });
-      if (stage === "read") mockRuntime.readFile.mockImplementation(unresolved);
-      else mockRuntime.writeFile.mockImplementation(unresolved);
-      await expect(
-        service.editFile(actor, projectId, {
-          path: "index.ts",
-          old_text: "marker",
-          new_text: "changed",
-        }),
-      ).rejects.toBe(error);
-      expect(getLeaseState().active).not.toBeNull();
-    },
-  );
-
-  it.each(["completed", "unknown"] as const)(
-    "preserves %s command outcome and its ownership protection",
-    async (execution_outcome) => {
-      const { service, mockRuntime, getLeaseState, telemetryInfo, stub } =
-        createService("unsaved marker");
-      const result = {
-        exit_code: execution_outcome === "completed" ? 1 : 0,
-        stdout: "",
-        stderr: "",
-        truncated: false,
-        timed_out: false,
-        execution_outcome,
-      };
-      mockRuntime.exec.mockImplementation(async () => {
-        const operation = requireProjectOperation(internalId);
-        const id = crypto.randomUUID();
-        expect(await stub.admitEffect(operation.token, id)).toBe(true);
-        if (execution_outcome === "completed")
-          expect(await stub.settleEffect(operation.token, id)).toBe(true);
-        return result;
-      });
-      expect(await service.exec(actor, projectId, ["test-command"])).toEqual(
-        result,
-      );
-      expect(telemetryInfo).toHaveBeenCalledWith(
-        "workspace.exec",
-        expect.objectContaining({
-          outcome: execution_outcome === "unknown" ? "unknown" : "failed",
-        }),
-      );
-      if (execution_outcome === "unknown")
-        expect(getLeaseState().active).not.toBeNull();
-      else
-        expect(getLeaseState()).toMatchObject({
-          active: null,
-          needsRecycle: false,
-        });
+      expect(stub.claimWorkspaceMutation).toHaveBeenCalledTimes(3);
+      expect(stub.releaseWorkspaceMutation).toHaveBeenCalledTimes(3);
     },
   );
 
@@ -385,7 +300,7 @@ describe("HeadlessIdeService editFile", () => {
     expect(codeIntelligence.diagnostics.mock.calls[0]?.[3]).toBe(1);
   });
 
-  it("serializes semantic preparation and the query against source writes", async () => {
+  it("returns busy once during semantic preparation and accepts a later edit", async () => {
     let entered!: () => void;
     let release!: () => void;
     const started = new Promise<void>((resolve) => {
@@ -418,11 +333,21 @@ describe("HeadlessIdeService editFile", () => {
       old_text: "= 1",
       new_text: "= 2",
     });
+    const rejected = expect(edit).rejects.toMatchObject({
+      code: "workspace.mutation_busy",
+    });
     await Promise.resolve();
     expect(writtenFiles).toHaveLength(0);
+    await rejected;
     release();
     await expect(pending).resolves.toMatchObject({ source_generation: 0 });
-    await expect(edit).resolves.toMatchObject({ changed: true });
+    await expect(
+      service.editFile(actor, projectId, {
+        path: "index.ts",
+        old_text: "= 1",
+        new_text: "= 2",
+      }),
+    ).resolves.toMatchObject({ changed: true });
   });
 
   // 1. unique one-line replacement

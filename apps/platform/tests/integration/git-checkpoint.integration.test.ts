@@ -29,7 +29,7 @@ import {
 import { projectPrivateError, VibeEasyError } from "../../src/errors.js";
 import {
   AdmittedIdeOperations,
-  type WorkspaceCoordinator,
+  type WorkspaceMutationAdmission,
 } from "../../src/ide/admitted-operations.js";
 import { AutomaticDevelopmentCheckpointService } from "../../src/ide/automatic-checkpoint.js";
 import { DevelopmentCheckpointService } from "../../src/ide/development-checkpoint-service.js";
@@ -102,8 +102,8 @@ describe("DirectoryBackup checkpoint persistence boundary", async () => {
   let backups: DevelopmentSourceBackupService;
   let ledger: DevelopmentCheckpointLedger;
   const recordFinalizedCheckpoint = vi.fn();
-  const coordinator: WorkspaceCoordinator = {
-    withProjectLease: async (_id, action) =>
+  const coordinator: WorkspaceMutationAdmission = {
+    withWorkspaceMutation: async (_id, action) =>
       action({
         recordFinalizedCheckpoint,
         current: async () => 0,

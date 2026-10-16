@@ -51,7 +51,7 @@ it("leaves a full checkpoint retry window between normal retirement and every en
       ),
     ).not.toThrow();
   expect(() =>
-    validateSandboxMaintenanceTiming("8m", DEFAULT_RUNTIME_CONFIG),
+    validateSandboxMaintenanceTiming("450s", DEFAULT_RUNTIME_CONFIG),
   ).toThrow();
   expect(() =>
     validateSandboxMaintenanceTiming("2m", DEFAULT_RUNTIME_CONFIG),

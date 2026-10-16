@@ -17,7 +17,6 @@ import {
 } from "../../src/database-scope.js";
 import { DevelopmentSourceBackupService } from "../../src/development-source-backups/service.js";
 import { AdmittedIdeOperations } from "../../src/ide/admitted-operations.js";
-import { createWorkspaceCoordinator } from "../../src/ide/coordinator-client.js";
 import { DevelopmentCheckpointLedger } from "../../src/ide/development-checkpoints.js";
 import {
   createScopedCheckpointLedger,
@@ -27,6 +26,7 @@ import {
   HeadlessIdeService,
   type IdeDatabaseScope,
 } from "../../src/ide/service.js";
+import { createWorkspaceAdmission } from "../../src/ide/workspace-admission-client.js";
 import { createScopedProjects } from "../../src/projects/scoped-service.js";
 import { ProjectsService } from "../../src/projects/service.js";
 
@@ -142,9 +142,7 @@ function fixture(
     return !options.refuseRelease;
   });
   const stub = {
-    queueEpoch: async () => ({ epoch: 0, now: Date.now() }),
-    cancelWaiter: async () => ({ status: "cancelled" as const }),
-    acquire: async () => {
+    claimWorkspaceMutation: async () => {
       expect(live).toBe(0);
       expect(scopes).toHaveLength(1);
       // Scope cleanup has actually disconnected PostgreSQL before queue admission.
@@ -158,22 +156,24 @@ function fixture(
       expect(live).toBe(0);
       admitted = true;
       return {
-        status: "acquired",
-        token: crypto.randomUUID(),
-        expiresAt: Date.now() + 60_000,
+        status: "admitted" as const,
+        owner: {
+          token: crypto.randomUUID(),
+          epoch: 1,
+          operationId: crypto.randomUUID(),
+        },
       };
     },
-    release,
-    heartbeat: async () => true,
-    sourceGeneration: async () => 0,
+    releaseWorkspaceMutation: release,
+    inspectWorkspaceCompletion: async () => false,
+    currentSourceGeneration: async () => 0,
     advanceSourceGeneration: async () => 1,
   };
-  const coordinator = createWorkspaceCoordinator(
+  const coordinator = createWorkspaceAdmission(
     {
       idFromName: () => "id",
-      get: () => stub,
+      getByName: () => stub,
     } as never,
-    undefined,
     options.signal,
   );
   const unavailableUrl = new URL(databaseUrl);
@@ -556,7 +556,7 @@ it("a rejected lease admission does not mark history or enter runtime", async ()
   const f = fixture({ rejectAdmission: true });
   const pending = f.read();
   const rejected = expect(pending).rejects.toMatchObject({
-    code: "workspace.unavailable",
+    code: "workspace.outcome_unknown",
   });
   await f.queued.promise;
   f.admit.resolve();
@@ -577,19 +577,15 @@ it("successful source inspection and a later recovered admission retain started"
   }
 });
 
-it("admits image observation with fresh authorization, no source recovery or development marks", async () => {
-  const f = fixture();
-  const pending = track(
-    f.service.readImage(
+it("observes images with fresh authorization but no mutation admission or development mark", async () => {
+  const f = fixture({ observations: true });
+  expect(
+    await f.service.readImage(
       { userId },
       formatProjectId(projectId),
       "run/result.png",
     ),
-  );
-  await f.queued.promise;
-  expect(f.runtime.readImage).not.toHaveBeenCalled();
-  f.admit.resolve();
-  expect(await pending).toMatchObject({
+  ).toMatchObject({
     path: "run/result.png",
     mime_type: "image/png",
   });
@@ -599,6 +595,7 @@ it("admits image observation with fresh authorization, no source recovery or dev
   );
   expect(f.mark).not.toHaveBeenCalled();
   expect(f.runtime.ensure).not.toHaveBeenCalled();
+  expect(f.release).not.toHaveBeenCalled();
   expect(
     (
       await admin.query.projects.findFirst({
@@ -607,7 +604,7 @@ it("admits image observation with fresh authorization, no source recovery or dev
     )?.developmentState,
   ).toBe("not_started");
 });
-it("denies cross-Project and fenced image reads before runtime access", async () => {
+it("denies cross-Project image reads before runtime access", async () => {
   const f = fixture({ rejectAdmission: true });
   await expect(
     f.service.readImage(
@@ -618,15 +615,12 @@ it("denies cross-Project and fenced image reads before runtime access", async ()
   ).rejects.toMatchObject({ code: "workspace.not_found" });
   expect(f.runtime.readImage).not.toHaveBeenCalled();
 });
-it("denies fenced image reads before runtime access", async () => {
-  const f = fixture({ rejectAdmission: true });
-  const pending = track(
+it("keeps passive image reads available when mutation admission fails", async () => {
+  const f = fixture({ rejectAdmission: true, observations: true });
+  await expect(
     f.service.readImage({ userId }, formatProjectId(projectId), "result.png"),
-  );
-  const rejected = expect(pending).rejects.toThrow();
-  await f.queued.promise;
-  f.admit.resolve();
-  await rejected;
-  expect(f.runtime.readImage).not.toHaveBeenCalled();
+  ).resolves.toMatchObject({ path: "run/result.png" });
+  expect(f.runtime.readImage).toHaveBeenCalledOnce();
+  expect(f.release).not.toHaveBeenCalled();
   expect(f.mark).not.toHaveBeenCalled();
 });

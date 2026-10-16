@@ -2,7 +2,7 @@ import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import type { DatabaseScope } from "../database-scope.js";
 import { VibeEasyError } from "../errors.js";
-import type { WorkspaceCoordinator } from "./admitted-operations.js";
+import type { WorkspaceMutationAdmission } from "./admitted-operations.js";
 
 export type IdleRetirementOutcome = "retired" | "cold" | "busy" | "unknown";
 
@@ -10,7 +10,7 @@ export type IdleRetirementOutcome = "retired" | "cold" | "busy" | "unknown";
 export class IdleRetirementService {
   constructor(
     private readonly withDatabase: DatabaseScope,
-    private readonly coordinator: WorkspaceCoordinator,
+    private readonly admission: WorkspaceMutationAdmission,
     private readonly retireCompute: (
       projectId: string,
       intentId: string,
@@ -18,7 +18,7 @@ export class IdleRetirementService {
   ) {}
 
   retire(projectId: string, intentId: string): Promise<IdleRetirementOutcome> {
-    return this.coordinator.withProjectLease(projectId, async () => {
+    return this.admission.withWorkspaceMutation(projectId, async () => {
       await this.withDatabase(async (db) => {
         const [project] = await db
           .select({ id: schema.projects.id })

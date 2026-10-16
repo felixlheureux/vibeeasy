@@ -17,7 +17,6 @@ it("actual Platform composition denies all retired status/create/reset routes fo
       },
     },
     PROJECT_SANDBOX: { getByName: invoke },
-    PROJECT_COORDINATOR: { getByName: invoke },
     DISPATCHER: { get: invoke },
   };
   const app = createApiApp();

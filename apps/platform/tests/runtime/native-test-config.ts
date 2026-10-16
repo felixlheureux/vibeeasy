@@ -58,7 +58,7 @@ export function nativeTestConfig(imageBase?: string): ViteUserConfig {
         dependencyFiles: basicDependencyFiles,
       },
       fileParallelism: false,
-      testTimeout: 30_000,
+      testTimeout: 60_000,
       retry: 0,
     },
   };

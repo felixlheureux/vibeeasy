@@ -34,7 +34,6 @@ function environment() {
       VIBEEASY_ENVIRONMENT: "development",
       AUTH: { fetch: access },
       PROJECT_SANDBOX: { getByName: access },
-      PROJECT_COORDINATOR: { getByName: access },
     },
   };
 }

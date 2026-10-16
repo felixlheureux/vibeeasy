@@ -2,7 +2,7 @@
 
 **Task contract:** 2
 **Kind:** implementation
-**Status:** planned
+**Status:** complete
 **Priority:** P0
 **Depends on:** [495](495-native-command-inspection-and-cancellation.md), [530](530-short-workspace-database-phases.md)
 **Open questions:** none
@@ -102,15 +102,15 @@ Replace the retired coordinator runtime suite with owner-level transition proof,
 
 ## Behavior and acceptance
 
-- [ ] AC1: ProjectSandbox alone admits foreground mutations; pre-effect failure and known settled command failure release admission, while unknown external effects remain inspectable without permanent Project locking or replay. Every locked decision and named milestone remains required.
-- [ ] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
-- [ ] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
-- [ ] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
-- [ ] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
-- [ ] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
-- [ ] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
+- [x] AC1: ProjectSandbox alone admits foreground mutations; pre-effect failure and known settled command failure release admission, while unknown external effects remain inspectable without permanent Project locking or replay. Every locked decision and named milestone remains required.
+- [x] AC2: Every failure-table row has its required behavior and actual focused evidence; unknown outcomes are not treated as success or automatically replayed.
+- [x] AC3: Authorization, generation/race checks, bounds, targeted redaction and configuration ownership remain enforced at their owning boundary.
+- [x] AC4: Meaningful existing assertions are retained or have an explicit supersession/replacement map; no new success-by-skip or mock-as-provider claim.
+- [x] AC5: Obsolete code/aliases and task-owned contradictory instructions are removed; active docs describe only the behavior actually implemented.
+- [x] AC6: Focused/affected and required final deterministic checks pass; hosted/host evidence is accurately identified as passed, failed or assigned to 490/504.
+- [x] AC7: Exact candidate, deviations, follow-ups and cleanup are recorded without expanding completed/in-flight work.
 
-- [ ] AC8: A busy submission has one admission attempt, zero automatic retries, and useful execution evidence; normal workspace traffic has zero retired coordinator or client heartbeat calls.
+- [x] AC8: A busy submission has one admission attempt, zero automatic retries, and useful execution evidence; normal workspace traffic has zero retired coordinator or client heartbeat calls.
 
 | Request-budget scenario / AC8 | Required result | Proof boundary |
 | --- | --- | --- |
@@ -212,4 +212,123 @@ native and fresh root gates, and records its evidence in its own completion
 record. This removes the dependency blocker and returns 496 to planned status.
 No 496 implementation or acceptance is claimed here. Its admission cutover,
 removal requirements and focused/final gates remain for its own assignment.
+
+### Accepted local implementation — 2026-10-16
+
+- Branch/ownership: continued the unfinished 496 diff on `main` from
+  `1296953725a03f395bbc069d25ea9df154513fa2`, tracking
+  `origin/main` (`git@github.com:vibeeasy/platform.git`). The operator
+  identified the concurrent runner/dashboard work as theirs and instructed
+  this run to leave it alone. Their `88d35b1a` runner commit became the current
+  base during validation; no runner/dashboard file was staged or edited here.
+  Prerequisites 495 and 530 are complete. This is local implementation proof,
+  not a development rollout or hosted acceptance.
+- AC1, AC2, AC8: `ProjectSandbox` now owns one durable foreground admission
+  record with exact token, epoch, physical generation, source generation and
+  native execution/activity. Claim is one atomic decision; busy returns the
+  current operation and execution IDs. `perform` admits native work against
+  that owner. Invalid input, a completed nonzero exit and an unknown external
+  outcome with proven settled local activity release for later mutation. An
+  active native writer stays busy until its exact cancellation/settlement;
+  eviction reattaches to execution evidence and never replays a lost launch.
+  `lease-settlement.runtime.test.ts` passed its three cases and
+  `stale-caller.runtime.test.ts` passed its two cases with real local compute;
+  `workspace-admission.runtime.test.ts` passed five real-DO storage cases.
+- AC3: the service path still authorizes membership before admission, closes
+  SQL scopes before native/provider waits as in 530, and rechecks generation,
+  membership and intent before publication. The stale-token native case and
+  the real-PostgreSQL admission, edit, checkpoint and hydration tests passed
+  142/142. `source-continuity.runtime.test.ts` passed eight cases for sticky
+  risk, exact checkpoint coverage, physical replacement and cold recovery.
+  Native output and diagnostics retain their existing bounds and targeted
+  redaction; `workspace-admission-client.test.ts` passed eight cases including
+  primary-error/cleanup-cause preservation and secret exclusion.
+- AC4, AC5: removed the old ProjectCoordinator runtime, lease client,
+  waiter/heartbeat/effect wrapper, active binding/export/config and tests.
+  The retired FIFO/waiter/heartbeat assertions are superseded by the one-shot
+  busy/61-second owner test, concurrent same-Project and isolated-Project
+  claims, pre/post-claim cancellation and exact completion inspection.
+  Former lease-expiry/permanent-fence assertions are superseded by the native
+  invalid-path, settled-timeout, live-writer, stale-caller and DO-eviction
+  cases. The source-control acceptance Worker now uses Sandbox admission and
+  exact release inspection instead of the retired coordinator; its former
+  permanent fence assertion maps to a busy owner followed by guarded exact
+  completion. Its local bundle passed, while hosted acceptance stays with
+  490/504. Source continuity DO cases replace the deleted coordinator-only
+  assertions; checkpoint publication stays in its SQL owner.
+  Historical applied migration tags and the generated namespace union remain
+  until 503/492 retire provider state; neither is an active binding or a
+  compatibility facade. Active architecture, code, configuration, debugging,
+  interface and testing docs describe the new owner. The current AGENTS.md
+  contract already had no old native-fence rule to remove.
+- AC6: final local native image `sha256:7d1e6e1b3bf054b90010f60be34c36d3bb3e77d989495a07648739f9773b8e34`
+  keeps `/workspace` root-owned and the reserved runtime directory guest-owned.
+  Full `source-backups.runtime.test.ts` passed 27/27 with 60 owned fixture
+  creations and zero residue. The native admission/stale-caller/checkpoint
+  cases passed 6/6 with 13 owned creations and zero residue in their former
+  lane. None requires PostgreSQL, so the redundant native DB lane was removed
+  and all three files moved to native foundation. After the lane move, 5/6
+  passed; the remaining test assumed a terminal command receipt also proved
+  pinned-namespace cleanup. It now observes exact local settlement; the
+  affected stale-caller file passed 2/2 with five owned creations and zero
+  residue.
+  Focused Workerd owner/continuity tests passed 13/13; client unit tests passed
+  8/8; affected real-PostgreSQL integration passed 142/142. Platform
+  `tsc --noEmit`, Biome lint and `git diff --check` passed. The AX harness and
+  local first-Project Chromium fixture now use the new admission capability;
+  root AX/lane tests passed 33/33, tooling TypeScript passed, and the private
+  hosted fixture bundled locally. The final fresh `corepack pnpm check` passed
+  32/32 jobs, including Platform Worker 87/87, Platform PostgreSQL integration
+  524/524 and root repository tests 381/381. Hosted command,
+  recovery and source/release acceptance remain assigned to 504 and 490, not
+  claimed here.
+- AC7: the test-only native image cache was rebuilt from the existing Dockerfile
+  after discovering a stale pre-530 local image. An exploratory broad
+  `/workspace` ownership change contradicted 530's root-owned boundary and
+  was removed before accepted proof. The source-backup fixture now uses a
+  disposable `/tmp` target and the existing privileged Files owner to model
+  same-generation Project-root loss; no shipping image permission was widened.
+  Native App rematerialization made continued file-write progress at the old
+  30-second operation limit and reached the 90-second test cap during its
+  second materialization. Local test budgets became 60 seconds per App
+  materialization and 120 seconds for that two-pass case; the native default
+  Vitest cap became 60 seconds after a lost-commit case reached the old
+  30-second cap. The isolated App case then passed in 93 seconds, and the full
+  file passed. Product command and operation timeouts were not changed.
+
+| Failure / recovery case | Local proof and next allowed action |
+| --- | --- |
+| Invalid path before effect | Native lease-settlement rejects it; next valid mutation succeeds. |
+| Caller disappears during command | Post-claim disconnect retains the admitted action; native stale-caller and eviction cases reject competing/stale writers until exact settlement. |
+| DO eviction or lost heartbeat transport | Reattached native execution stays busy while live; no client heartbeat exists. |
+| External effect uncertain, writer settled | Native timeout retains unknown command outcome, releases foreground admission, and permits unrelated source mutation without command replay. |
+| Local writer genuinely unknown | Busy includes exact owner/execution evidence; only exact native settlement or physical replacement permits a successor. 501 owns the later recovery tool path. |
+
+| Client admission/generation RPCs | Before cutover (`lease-admission.ts` / `coordinator-client.ts`) | After cutover (`workspace-admission-client.test.ts`) |
+| --- | --- | --- |
+| Uncontended edit with one current-generation read and one advance | `queueEpoch` + `acquire` + current + advance + final generation check + `release` = at least 6, plus effect admit/settle calls and any heartbeat | claim + current + advance + release = 4; zero coordinator, waiter or heartbeat calls |
+| Busy submission after the former 60-second window | `queueEpoch` + one or more `acquire` polls + `cancelWaiter` = at least 3 | one claim returning operation/execution IDs; zero automatic retries, release or cleanup RPCs |
+| Known pre-effect failure / lost release reply | At least epoch + acquire + release; a lost release needed exact inspection | claim + release = 2; a lost release adds one exact completion read, never a second claim or release |
+
+These are client method counts for the stated scenario, excluding native
+operation RPCs and SQL calls. The before counts come from the deleted source
+at the starting revision; the after counts are asserted by the new client
+unit tests. They are the 496 input to 529's integrated request-budget proof.
+
+| Capability / pin | Official source and guarantee | Local observation / consequence |
+| --- | --- | --- |
+| `@cloudflare/sandbox` 1.0.0 Container API, Wrangler 4.147.0, workerd 1.20261001.1 | [Container DO API](https://developers.cloudflare.com/containers/api/durable-object-container/) exposes the container through its owning DO; [Container architecture](https://developers.cloudflare.com/containers/concepts/architecture/) separates DO and container lifetimes. Neither promises a request-local handle survives eviction. | Real local eviction reattached the pinned native command identity; claim observes durable record and execution, not a reused request handle. |
+| Durable Object migration history | [DO migrations](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) retain applied class history; deletion is a separate migration/state decision. | Removed the active coordinator binding/export while preserving applied tags and generated historical type until 503/492's exact retirement. |
+| R2 source evidence | [R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/) documents visibility of completed writes; it does not settle an in-flight upload. | Source receipts and SQL publication guards remain in their owners; unknown external effects are inspect-first, never blindly replayed. |
+
+Observed terminal result plus `local_activity: settled` proves the scoped
+native writer stopped, not that all filesystem writers or external effects
+succeeded. A lost response, pending launch or live protected process view stays
+ambiguous across request and DO lifetimes. Physical replacement is checked
+against exact generation and preserves sticky source-continuity risk.
+
+**Remaining external proof:** 504 owns hosted command/recovery journeys and
+490 owns source/release acceptance. No cloud test, deployment, migration or
+resource reset was attempted by 496. **Open questions: none within 496's
+local required outcome.**
 

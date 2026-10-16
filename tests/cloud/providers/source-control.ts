@@ -51,7 +51,7 @@ export class SourceControlFixture {
       bindings?: { name: string; namespace_id?: string }[];
     };
     const settings = envelope.settings ?? envelope;
-    const bindings = ["PROJECT_COORDINATOR", "PROJECT_SANDBOX"].map((name) => {
+    const bindings = ["PROJECT_SANDBOX"].map((name) => {
       const namespace_id = settings.bindings?.find(
         (b) => b.name === name,
       )?.namespace_id;

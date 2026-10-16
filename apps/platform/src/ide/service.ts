@@ -4,12 +4,12 @@ import type { Principal } from "../principal.js";
 import type { ProjectsService } from "../projects/service.js";
 import type {
   AdmittedIdeOperations,
-  WorkspaceCoordinator,
+  WorkspaceMutationAdmission,
 } from "./admitted-operations.js";
 
 export type {
   CheckpointSnapshotCapability,
-  WorkspaceCoordinator,
+  WorkspaceMutationAdmission,
 } from "./admitted-operations.js";
 
 /** The factory must create and close an independent DB scope for each call. */
@@ -17,14 +17,14 @@ export type IdeDatabaseScope = <T>(
   action: (scope: { projects: ProjectsService }) => Promise<T>,
 ) => Promise<T>;
 
-/** Authoritative admission boundary: no DB-backed object crosses the queue wait. */
+/** Authoritative admission boundary: no DB-backed object crosses the claim. */
 export class HeadlessIdeService {
   constructor(
     private readonly withDatabase: IdeDatabaseScope,
-    private readonly coordinator: WorkspaceCoordinator,
+    private readonly admission: WorkspaceMutationAdmission,
     private readonly markMutableActivity: (projectId: string) => Promise<void>,
     private readonly createOperations: (
-      coordinator: WorkspaceCoordinator,
+      admission: WorkspaceMutationAdmission,
     ) => AdmittedIdeOperations,
   ) {}
 
@@ -33,39 +33,50 @@ export class HeadlessIdeService {
     publicId: string,
     action: (operations: AdmittedIdeOperations) => Promise<T>,
     markDevelopment = true,
+    kind: "exec" | "other" = "other",
   ): Promise<T> {
     const identity = { userId: principal.userId };
     const expectedId = await this.withDatabase(
       async ({ projects }) =>
         (await projects.getAuthorizedProject(identity, publicId)).id,
     );
-    return this.coordinator.withProjectLease(expectedId, async (lease) => {
-      await this.withDatabase(async ({ projects }) => {
-        const current = await projects.getAuthorizedProject(identity, publicId);
-        if (current.id !== expectedId)
-          throw new VibeEasyError("project.not_found");
-        // Even source reads can hydrate/install/start runtime code. Persist before
-        // entering it, after the fresh authorization check and lease admission.
-        if (markDevelopment) {
-          await projects.markDevelopmentStarted(identity, current);
-        }
-      });
-      if (markDevelopment) await this.markMutableActivity(expectedId);
-      const admittedOperations = this.createOperations({
-        withProjectLease: async (projectId, run) => {
-          if (projectId !== expectedId)
+    return this.admission.withWorkspaceMutation(
+      expectedId,
+      async (control) => {
+        await this.withDatabase(async ({ projects }) => {
+          const current = await projects.getAuthorizedProject(
+            identity,
+            publicId,
+          );
+          if (current.id !== expectedId)
             throw new VibeEasyError("project.not_found");
-          return run(lease);
-        },
-      });
-      const result = await action(admittedOperations);
-      await this.withDatabase(async ({ projects }) => {
-        const current = await projects.getAuthorizedProject(identity, publicId);
-        if (current.id !== expectedId)
-          throw new VibeEasyError("project.not_found");
-      });
-      return result;
-    });
+          // Even source reads can hydrate/install/start runtime code. Persist before
+          // entering it, after the fresh authorization check and Sandbox admission.
+          if (markDevelopment) {
+            await projects.markDevelopmentStarted(identity, current);
+          }
+        });
+        if (markDevelopment) await this.markMutableActivity(expectedId);
+        const admittedOperations = this.createOperations({
+          withWorkspaceMutation: async (projectId, run) => {
+            if (projectId !== expectedId)
+              throw new VibeEasyError("project.not_found");
+            return run(control);
+          },
+        });
+        const result = await action(admittedOperations);
+        await this.withDatabase(async ({ projects }) => {
+          const current = await projects.getAuthorizedProject(
+            identity,
+            publicId,
+          );
+          if (current.id !== expectedId)
+            throw new VibeEasyError("project.not_found");
+        });
+        return result;
+      },
+      kind,
+    );
   }
 
   private async observed<T>(
@@ -73,7 +84,7 @@ export class HeadlessIdeService {
     publicId: string,
     action: (operations: AdmittedIdeOperations) => Promise<T>,
   ) {
-    const result = await action(this.createOperations(this.coordinator));
+    const result = await action(this.createOperations(this.admission));
     await this.withDatabase(async ({ projects }) => {
       await projects.getAuthorizedProject(
         { userId: principal.userId },
@@ -127,8 +138,12 @@ export class HeadlessIdeService {
 
   exec(...args: Parameters<AdmittedIdeOperations["exec"]>) {
     args[0] = { userId: args[0].userId };
-    return this.admitted(args[0], args[1], (operations) =>
-      operations.exec(...args),
+    return this.admitted(
+      args[0],
+      args[1],
+      (operations) => operations.exec(...args),
+      true,
+      "exec",
     );
   }
 
@@ -136,11 +151,8 @@ export class HeadlessIdeService {
     if (!VerificationImagePathSchema.safeParse(args[2]).success)
       throw new VibeEasyError("request.validation_failed");
     args[0] = { userId: args[0].userId };
-    return this.admitted(
-      args[0],
-      args[1],
-      (operations) => operations.readImage(...args),
-      false,
+    return this.observed(args[0], args[1], (operations) =>
+      operations.readImage(...args),
     );
   }
 

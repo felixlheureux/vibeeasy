@@ -25,7 +25,7 @@ projects PostgreSQL table
 project_id public/domain/persistence selector
 ProjectPublicId / ProjectInternalId
 ProjectsService
-ProjectCoordinator
+ProjectSandbox
 project-scoped runtime/provider state
 projects.* public project tools
 /projects REST project resources
@@ -105,7 +105,7 @@ Does this specifically describe executable/generated software or an upstream pro
 Examples:
 
 ```text
-ProjectCoordinator          # owns Project mutation serialization
+ProjectSandbox              # owns Project workspace mutation admission
 project_id                  # identifies VibeEasy resource
 Project production hostname # hostname belongs to Project
 Project production D1       # provider resource owned by Project

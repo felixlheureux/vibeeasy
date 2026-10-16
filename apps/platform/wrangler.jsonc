@@ -112,10 +112,6 @@
         "class_name": "ProjectSandbox"
       },
       {
-        "name": "PROJECT_COORDINATOR",
-        "class_name": "ProjectCoordinator"
-      },
-      {
         "name": "PROJECT_MAINTENANCE",
         "class_name": "ProjectMaintenance"
       },

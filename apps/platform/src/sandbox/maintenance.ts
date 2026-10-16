@@ -8,7 +8,6 @@ import {
   type AutomaticCheckpointResult,
   AutomaticDevelopmentCheckpointService,
 } from "../ide/automatic-checkpoint.js";
-import { createWorkspaceCoordinator } from "../ide/coordinator-client.js";
 import { DevelopmentCheckpointService } from "../ide/development-checkpoint-service.js";
 import { IdleRetirementService } from "../ide/idle-retirement.js";
 import { projectOperations } from "../ide/project-operation.js";
@@ -16,6 +15,7 @@ import {
   createScopedCheckpointLedger,
   createScopedWorkspaceSource,
 } from "../ide/scoped-persistence.js";
+import { createWorkspaceAdmission } from "../ide/workspace-admission-client.js";
 import { createDevelopmentDbSnapshotService } from "./development-db-snapshot-service.js";
 import { createScopedCheckpointSourceCapability } from "./development-source-backup-service.js";
 import { CloudflareWorkspaceRuntime } from "./ide-runtime.js";
@@ -71,13 +71,7 @@ export class WorkspaceMaintenance extends WorkerEntrypoint<Env> {
     try {
       return await new IdleRetirementService(
         createDatabaseScope(this.env),
-        createWorkspaceCoordinator(
-          this.env.PROJECT_COORDINATOR,
-          getRuntimeConfig(this.env).coordinator,
-          undefined,
-          undefined,
-          this.env,
-        ),
+        createWorkspaceAdmission(this.env.PROJECT_SANDBOX, undefined, this.env),
         (project, intent) => retireProjectCompute(this.env, project, intent),
       ).retire(projectId, intentId);
     } catch (cause) {
@@ -101,14 +95,8 @@ export function createAutomaticCheckpointService(
   const runtime = new CloudflareWorkspaceRuntime(env);
   return new AutomaticDevelopmentCheckpointService(
     withDatabase,
-    createWorkspaceCoordinator(
-      env.PROJECT_COORDINATOR,
-      getRuntimeConfig(env).coordinator,
-      undefined,
-      undefined,
-      env,
-    ),
-    (coordinator) =>
+    createWorkspaceAdmission(env.PROJECT_SANDBOX, undefined, env),
+    (admission) =>
       new DevelopmentCheckpointService(
         {
           prepareLocalCheckpoint: async (...args) => {
@@ -123,7 +111,7 @@ export function createAutomaticCheckpointService(
           resumeAfterCheckpoint: (...args) =>
             runtime.resumeAfterCheckpoint(...args),
         },
-        coordinator,
+        admission,
         createScopedCheckpointLedger(withDatabase),
         createScopedWorkspaceSource(withDatabase),
         createDevelopmentDbSnapshotService(withDatabase, env),

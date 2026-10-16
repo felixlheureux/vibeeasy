@@ -252,7 +252,7 @@ The pending dirty generation is deliberately retained. Do not clear it to stop
 alerts or use manual checkpoint/ensure/destroy as a retry mechanism.
 
 For a blocked source/recovery fence, inspect the exact PostgreSQL checkpoint and
-current source/D1 pair, retained immutable backup integrity, coordinator admission
+current source/D1 pair, retained immutable backup integrity, ProjectSandbox admission
 and native capture/retirement receipts without waking compute. A ready checkpoint
 alone cannot prove retirement, writer settlement or newer dirty coverage. For
 missing Projects preserve the unexplained pending source intent; lifecycle

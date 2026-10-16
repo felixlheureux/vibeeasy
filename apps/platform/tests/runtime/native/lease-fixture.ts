@@ -12,12 +12,9 @@ const originals = new WeakMap<Stub, Stub>();
 export function rawNativeSandbox(stub: Stub): Stub {
   return originals.get(stub) ?? stub;
 }
-const leases = new Map<
-  string,
-  { token: string; heartbeat: ReturnType<typeof setInterval> }
->();
+const leases = new Map<string, { token: string; epoch: number }>();
 
-/** Explicit native fixtures exercise receiver admission with real coordinator tokens. */
+/** Explicit native fixtures exercise the Sandbox owner's real admission. */
 export async function leasedNativeSandbox(
   id: string,
   signal?: AbortSignal,
@@ -25,20 +22,14 @@ export async function leasedNativeSandbox(
   let freshFixture = false;
   if (!leases.has(id)) {
     freshFixture = true;
-    const authority = env.PROJECT_COORDINATOR.getByName(id);
-    const lease = await authority.acquire(
-      crypto.randomUUID(),
-      0,
-      Date.now() + DEFAULT_RUNTIME_CONFIG.coordinator.admissionWaitMs,
-    );
-    if (lease.status !== "acquired")
-      throw new Error("Native fixture lease unavailable");
-    const heartbeat = setInterval(() => {
-      void env.PROJECT_COORDINATOR.getByName(id)
-        .heartbeat(lease.token)
-        .catch(() => {});
-    }, DEFAULT_RUNTIME_CONFIG.coordinator.clientHeartbeatIntervalMs);
-    leases.set(id, { token: lease.token, heartbeat });
+    const admission =
+      await env.PROJECT_SANDBOX.getByName(id).claimWorkspaceMutation();
+    if (admission.status !== "admitted")
+      throw new Error("Native fixture admission unavailable");
+    leases.set(id, {
+      token: admission.owner.token,
+      epoch: admission.owner.epoch,
+    });
   }
   const sandbox = currentNativeSandbox(id, signal);
   if (freshFixture) {
@@ -56,6 +47,18 @@ export function nativeLeaseToken(id: string): string {
   const lease = leases.get(id);
   if (!lease) throw new Error("Native fixture lease missing");
   return lease.token;
+}
+/** Model a new submission after this fixture has proved its old compute gone. */
+export async function renewNativeFixtureAdmission(id: string): Promise<void> {
+  const previous = leases.get(id);
+  if (!previous) throw new Error("Native fixture admission missing");
+  const sandbox = env.PROJECT_SANDBOX.getByName(id);
+  if (!(await sandbox.releaseWorkspaceMutation(previous.token, previous.epoch)))
+    throw new Error("Native fixture writer has not settled");
+  const next = await sandbox.claimWorkspaceMutation();
+  if (next.status !== "admitted")
+    throw new Error("Native fixture successor admission unavailable");
+  leases.set(id, { token: next.owner.token, epoch: next.owner.epoch });
 }
 export function currentNativeSandbox(id: string, signal?: AbortSignal): Stub {
   const token = nativeLeaseToken(id);
@@ -90,8 +93,10 @@ export function currentNativeSandbox(id: string, signal?: AbortSignal): Stub {
 }
 afterEach(async () => {
   for (const [id, lease] of leases) {
-    clearInterval(lease.heartbeat);
-    await env.PROJECT_COORDINATOR.getByName(id).release(lease.token);
+    await env.PROJECT_SANDBOX.getByName(id).releaseWorkspaceMutation(
+      lease.token,
+      lease.epoch,
+    );
     await runInDurableObject(
       env.PROJECT_MAINTENANCE.getByName(id),
       async (_instance, state) => {

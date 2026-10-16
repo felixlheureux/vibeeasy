@@ -2,7 +2,7 @@ import { schema } from "@vibeeasy/db";
 import { eq } from "drizzle-orm";
 import type { DatabaseScope } from "../database-scope.js";
 import { VibeEasyError } from "../errors.js";
-import type { WorkspaceCoordinator } from "./admitted-operations.js";
+import type { WorkspaceMutationAdmission } from "./admitted-operations.js";
 import type { DevelopmentCheckpointService } from "./development-checkpoint-service.js";
 
 export type AutomaticCheckpointResult =
@@ -19,9 +19,9 @@ export interface IdleCheckpointLifecycle {
 export class AutomaticDevelopmentCheckpointService {
   constructor(
     private readonly withDatabase: DatabaseScope,
-    private readonly coordinator: WorkspaceCoordinator,
+    private readonly admission: WorkspaceMutationAdmission,
     private readonly createCheckpoint: (
-      coordinator: WorkspaceCoordinator,
+      admission: WorkspaceMutationAdmission,
     ) => DevelopmentCheckpointService,
     private readonly backgroundActive: (projectId: string) => Promise<boolean>,
     private readonly retirement?: IdleCheckpointLifecycle,
@@ -34,7 +34,7 @@ export class AutomaticDevelopmentCheckpointService {
   ): Promise<AutomaticCheckpointResult> {
     let checkpointStarted = false;
     try {
-      return await this.coordinator.withProjectLease(
+      return await this.admission.withWorkspaceMutation(
         projectId,
         async (lease) => {
           await this.withDatabase(async (db) => {
@@ -53,7 +53,7 @@ export class AutomaticDevelopmentCheckpointService {
             return { outcome: "deferred" as const };
           checkpointStarted = true;
           await this.createCheckpoint({
-            withProjectLease: async (id, run) => {
+            withWorkspaceMutation: async (id, run) => {
               if (id !== projectId)
                 throw new VibeEasyError("project.not_found");
               return run(lease);

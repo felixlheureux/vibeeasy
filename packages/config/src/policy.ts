@@ -63,14 +63,6 @@ export const RuntimeConfigSchema = z
       gitOperationTimeoutMs: positive,
       gitCloneTimeoutMs: positive,
     }),
-    coordinator: z.object({
-      leaseDurationMs: positive,
-      heartbeatExtensionMs: positive,
-      waiterDurationMs: positive,
-      admissionWaitMs: positive,
-      retryAfterMs: positive,
-      clientHeartbeatIntervalMs: positive,
-    }),
     snapshots: z.object({
       snapshotExportTimeoutMs: positive,
       snapshotImportTimeoutMs: positive,
@@ -133,35 +125,6 @@ export const RuntimeConfigSchema = z
         code: "custom",
         path: ["operations", "checkpointTimeoutMs"],
         message: "checkpointTimeoutMs must exceed minOperationHeadroomMs",
-      });
-    }
-    if (
-      config.coordinator.clientHeartbeatIntervalMs * 2 >
-        config.coordinator.leaseDurationMs ||
-      config.coordinator.clientHeartbeatIntervalMs * 2 >
-        config.coordinator.heartbeatExtensionMs
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["coordinator", "clientHeartbeatIntervalMs"],
-        message:
-          "clientHeartbeatIntervalMs must be at most half of leaseDurationMs and heartbeatExtensionMs",
-      });
-    }
-    if (config.coordinator.admissionWaitMs <= config.coordinator.retryAfterMs) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["coordinator", "admissionWaitMs"],
-        message: "admissionWaitMs must exceed retryAfterMs",
-      });
-    }
-    if (
-      config.coordinator.retryAfterMs >= config.coordinator.waiterDurationMs
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["coordinator", "retryAfterMs"],
-        message: "retryAfterMs must be strictly less than waiterDurationMs",
       });
     }
     for (const [name, value] of Object.entries(config.workspace)) {
@@ -244,14 +207,6 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfig = Object.freeze({
     pnpmInstallTimeoutMs: 120_000,
     gitOperationTimeoutMs: 60_000,
     gitCloneTimeoutMs: 55_000,
-  }),
-  coordinator: Object.freeze({
-    leaseDurationMs: 900_000,
-    heartbeatExtensionMs: 900_000,
-    waiterDurationMs: 30_000,
-    admissionWaitMs: 60_000,
-    retryAfterMs: 500,
-    clientHeartbeatIntervalMs: 30_000,
   }),
   snapshots: Object.freeze({
     snapshotExportTimeoutMs: 90_000,

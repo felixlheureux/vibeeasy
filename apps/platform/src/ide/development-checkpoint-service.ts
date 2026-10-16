@@ -8,7 +8,7 @@ import {
 import { enrichError, VibeEasyError } from "../errors.js";
 import type {
   CheckpointSnapshotCapability,
-  WorkspaceCoordinator,
+  WorkspaceMutationAdmission,
 } from "./admitted-operations.js";
 import type { DevelopmentCheckpointLedger } from "./development-checkpoints.js";
 import { OperationDeadline } from "./operation-deadline.js";
@@ -36,6 +36,31 @@ type CheckpointCompletion = {
   deployment?: CheckpointDeployment;
 };
 
+/** Receipt inspection is business reconciliation, not mutation admission. */
+async function inspectCommittedResponse<T>(
+  run: () => Promise<T>,
+  inspect?: () => Promise<{ value: T } | null>,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (cause) {
+    if (inspect) {
+      let committed: { value: T } | null;
+      try {
+        committed = await inspect();
+      } catch (inspection) {
+        throw new AggregateError(
+          [cause, inspection],
+          "checkpoint_receipt_inspection_failed",
+          { cause },
+        );
+      }
+      if (committed) return committed.value;
+    }
+    throw cause;
+  }
+}
+
 /** Internal application service. Trusted callers authorize/admit before creating DB-scoped capabilities. */
 export class DevelopmentCheckpointService {
   constructor(
@@ -43,7 +68,7 @@ export class DevelopmentCheckpointService {
       WorkspaceRuntime,
       "prepareLocalCheckpoint" | "resumeAfterCheckpoint"
     >,
-    private readonly coordinator: WorkspaceCoordinator,
+    private readonly admission: WorkspaceMutationAdmission,
     private readonly ledger: CheckpointLedgerCapability,
     private readonly sources: Pick<
       WorkspaceSourceService,
@@ -86,7 +111,7 @@ export class DevelopmentCheckpointService {
     reason: DevelopmentCheckpointReason;
     userId?: string;
     message?: string;
-    /** Trusted lifecycle continuation under this same lease; true skips restart. */
+    /** Trusted lifecycle continuation under this same control; true skips restart. */
     retireAfterVerified?: () => Promise<boolean>;
   }): Promise<CheckpointCompletion> {
     const { projectId, message } = input;
@@ -97,8 +122,8 @@ export class DevelopmentCheckpointService {
       this.runtimeConfig.operations,
     );
     // Capture keeps warm local source. Absent preparation resolves exact cold
-    // recovery under this lease before quiesced capture begins.
-    return this.coordinator.withProjectLease(projectId, async (lease) => {
+    // recovery under this control before quiesced capture begins.
+    return this.admission.withWorkspaceMutation(projectId, async (control) => {
       deadline.ensureHeadroom();
       if (!this.sourceCapture)
         throw new VibeEasyError("workspace.unavailable", {
@@ -119,7 +144,7 @@ export class DevelopmentCheckpointService {
           throw new VibeEasyError("workspace.outcome_unknown", {
             cause: new Error("checkpoint_reason_mismatch"),
           });
-        lease.recordFinalizedCheckpoint?.();
+        control.recordFinalizedCheckpoint?.();
         try {
           await input.retireAfterVerified?.();
         } catch (cause) {
@@ -165,14 +190,14 @@ export class DevelopmentCheckpointService {
             cause: new Error("checkpoint_capture_not_ready"),
           },
         );
-      await lease.advance();
+      await control.advance();
       const prepared = await this.runtime.prepareLocalCheckpoint(
         projectId,
         source,
         message,
         deadline,
         async () => {
-          // Cold recovery reads current pair truth under this same lease. Warm
+          // Cold recovery reads current pair truth under this same control. Warm
           // capture and staged-intent reconciliation keep their local source.
           const checkpoint = await this.sources.currentCheckpoint(projectId);
           return {
@@ -207,8 +232,7 @@ export class DevelopmentCheckpointService {
           | { status: "failed" };
         const captured: Capture =
           receipt ??
-          (await lease.effect<Capture>(
-            "durable",
+          (await inspectCommittedResponse<Capture>(
             async () => {
               try {
                 return {
@@ -250,8 +274,7 @@ export class DevelopmentCheckpointService {
         deadline.ensureHeadroom();
         const backup =
           registered ??
-          (await lease.effect(
-            "durable",
+          (await inspectCommittedResponse(
             async () => {
               try {
                 return await checkpointSource.backups.register(
@@ -306,7 +329,7 @@ export class DevelopmentCheckpointService {
           ? existing.checkpoint.snapshotId
           : prepared.databaseUsed
             ? (
-                await lease.effect("durable", () =>
+                await inspectCommittedResponse(() =>
                   requireSnapshots().create(projectId, deadline),
                 )
               ).id
@@ -317,8 +340,7 @@ export class DevelopmentCheckpointService {
         deadline.ensureHeadroom();
         const staged =
           existing?.checkpoint ??
-          (await lease.effect(
-            "durable",
+          (await inspectCommittedResponse(
             () =>
               this.ledger.stage(
                 projectId,
@@ -350,13 +372,12 @@ export class DevelopmentCheckpointService {
           );
         try {
           deadline.ensureHeadroom();
-          await lease.effect(
-            "durable",
+          await inspectCommittedResponse(
             () => this.ledger.finalize(projectId, staged.id, input.userId),
             () => this.ledger.inspectFinalized(projectId, staged.id),
           );
           finalized = true;
-          lease.recordFinalizedCheckpoint?.();
+          control.recordFinalizedCheckpoint?.();
           // This exact ready pair is saved even if coverage/cleanup is uncertain.
           // No ready-history replay can acknowledge newer runtime activity.
           try {
@@ -415,7 +436,7 @@ export class DevelopmentCheckpointService {
       )
         throw failure;
       // Retirement runs only after verified finalization, while controlled writers
-      // remain quiesced and the original Project lease still excludes IDE work.
+      // remain quiesced and the original Project control still excludes IDE work.
       let retired = false;
       if (!failure && finalized) {
         try {

@@ -35,11 +35,7 @@ export function getProjectSandbox(env: Env, projectId: string) {
   const operation = projectOperations.getStore();
   return new Proxy(stub, {
     get(target, property) {
-      if (
-        property === "destroyCompute" ||
-        property === "perform" ||
-        property === "recycleCompute"
-      )
+      if (property === "destroyCompute" || property === "perform")
         return () => Promise.reject(ownershipLost());
       if (
         NATIVE_OPERATIONS.includes(
