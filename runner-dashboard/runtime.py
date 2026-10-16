@@ -355,7 +355,7 @@ class Controller:
         return {'id': ident, 'folder': str(folder), 'task': record['task'] or 'Instruction run', 'kind': record['kind'],
                 'model': record['model'], 'reasoning': record['reasoning'],
                 'permissions': 'not recorded' if record['legacy'] else 'Approve for me (workspace-write)',
-                'started_at': record['started_at'], 'result': result, 'status': outcome,
+                'started_at': record['started_at'], 'result': result, 'status': outcome, 'live': run['live'],
                 'message': record['message'] or result_error,
                 'instructions': record['instructions'], 'commit_sha': record['commit_sha'],
                 'batch': '' if record['legacy'] else record['run_id'],

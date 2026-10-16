@@ -110,7 +110,7 @@ def create_app(config=None, systemd=None):
             return page(request, 'home.html', status_code=400, nav='overview', defaults=saved['form'],
                         notes=saved['form'].get('notes', ''), error=saved['error'], resume=saved['form'].get('resume', ''),
                         sessions=session_choices(saved['form'].get('resume_attempt_id', '')), current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
-        defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": "", "mode": "continue"}
+        defaults = {"model": "gpt-6-sol", "reasoning": "high", "limit": 1, "task": "", "mode": "continue", "resume_attempt_id": ""}
         notes = ""
         if resume:
             folder = controller.batch(resume)
@@ -131,10 +131,8 @@ def create_app(config=None, systemd=None):
                 defaults['mode'] = 'instruction' if previous['kind'] == 'instruction' and not previous['recovery_reason'] else 'continue'
         elif task:
             defaults["task"] = "tasks/" + tasks.task_path(config.repo, task.removeprefix("tasks/")).name
-        if not task and defaults.get('id'):
-            defaults['resume_attempt_id'] = controller.resumable_attempt(defaults['id']).get('id', '')
-            if defaults['resume_attempt_id']:
-                defaults['mode'] = 'continue'
+        # A new-run form always starts fresh; only rejected submissions retain an explicit selection.
+        defaults['resume_attempt_id'] = ''
         return page(request, "home.html", nav="overview", defaults=defaults, notes=notes,
                     sessions=session_choices(defaults.get('resume_attempt_id', '')), current=controller.current(), attempts=controller.attempts()[:5], selection=controller.next_task())
 
@@ -257,15 +255,22 @@ def create_app(config=None, systemd=None):
         rows = controller.journal.attempts(1, ident)
         return controller.attempt_path(rows[0]['id']) if rows else None
 
-    async def stream(request, locate):
+    async def stream(request, locate, run_id=''):
         previous = request.headers.get("last-event-id") or request.query_params.get("cursor", "")
         ticks = 0
         while not await request.is_disconnected():
             values = await run_in_threadpool(lambda: activity_values(locate()))
+            if values['attempt']:
+                live = values['attempt']['live']
+            elif run_id:
+                live = await run_in_threadpool(lambda: controller.run_state(controller.journal.run(run_id))['live'])
+            else:
+                live = False
+            values['token'] += ':live=' + str(live)
             if values["token"] != previous:
                 previous = values["token"]
                 html = templates.get_template("activity.html").render(**values)
-                yield "id: " + previous + "\ndata: " + json.dumps({"html": html}) + "\n\n"
+                yield "id: " + previous + "\ndata: " + json.dumps({"html": html, "run_live": live}) + "\n\n"
             elif ticks % 15 == 0:
                 yield ": keepalive\n\n"
             ticks += 1
@@ -274,7 +279,7 @@ def create_app(config=None, systemd=None):
     @app.get("/runs/{ident}/events")
     async def batch_events(request: Request, ident: str):
         controller.batch(ident)
-        return StreamingResponse(stream(request, lambda: latest_batch(ident)), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+        return StreamingResponse(stream(request, lambda: latest_batch(ident), ident), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
     @app.post('/attempts/{ident}/resume')
     async def resume_session(request: Request, ident: str):

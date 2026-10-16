@@ -7,7 +7,7 @@
     <p>{{ attempt.model }} · {{ attempt.reasoning }} reasoning · {{ attempt.permissions }}</p>
     {% if attempt.batch %}
       <a class="button secondary"
-         href="/runs/{{ attempt.batch }}">Open parent run {{ icon("arrow-up-right") }}</a>
+         href="/runs/{{ attempt.batch }}">View run {{ icon("arrow-up-right") }}</a>
     {% endif %}
   </div>
   <div class="run-grid">
@@ -35,7 +35,7 @@
           </form>
           {% if checkout_busy %}<p class="hint">A run is already active. Stop it before resuming another session.</p>{% endif %}
         {% else %}
-          <p class="hint">No saved Codex conversation was recorded for this attempt. Start a fresh conversation from its parent run.</p>
+          <p class="hint">No saved Codex conversation was recorded for this attempt. Start a new run to continue with fresh context.</p>
         {% endif %}
       </section>
       <section class="card">

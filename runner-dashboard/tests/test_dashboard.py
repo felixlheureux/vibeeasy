@@ -647,6 +647,7 @@ def test_browser_stopped_recovery_preserves_prompt_and_task_list_layout(environm
 
         @env.app.post('/fixture/finish')
         def finish():
+            (env.controller.batch(ident) / 'runner.log').write_text('Disposable runner diagnostics')
             env.controller.journal.finish_attempt(active_aid, 'blocked')
             env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
             env.controller.journal.update_run(ident, status='blocked')
@@ -1206,3 +1207,42 @@ def test_shipping_dashboard_shutdown_with_open_event_stream_is_bounded(environme
             process.kill()
             process.wait(timeout=3)
         shutil.rmtree(state)
+
+
+def test_new_run_defaults_fresh_and_preserves_an_explicit_rejected_session(environment):
+    import re
+    env = environment
+    ident, aid, folder = active_session(env)
+    env.controller.journal.finish_attempt(aid, 'interrupted')
+    env.controller.journal.update_run(ident, status='interrupted')
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    for path in ['/', '/?resume=' + ident]:
+        html = env.client.get(path).text
+        select = re.search(r'<select name="resume_attempt_id">(.*?)</select>', html, re.S).group(1)
+        assert f'value="{aid}" selected' not in select
+        assert 'Start a new conversation' in select
+    rejected = post(env, model='invalid model!', mode='continue', resume_attempt_id=aid, notes='Keep this new direction')
+    assert rejected.status_code == 400
+    assert f'value="{aid}" selected' in rejected.text
+    assert 'Keep this new direction' in rejected.text
+    started = post(env, mode='continue', notes='Start fresh')
+    assert started.status_code == 303
+    assert env.controller.journal.latest()['resume_attempt_id'] == ''
+
+
+@pytest.mark.asyncio
+async def test_live_stream_reports_stopped_run_before_an_attempt_exists(environment):
+    env = environment
+    ident = launch(env)
+    route = next(r for r in env.app.routes if getattr(r, 'path', '') == '/runs/{ident}/events')
+    async def receive():
+        return {'type': 'http.request', 'body': b'', 'more_body': False}
+    request = Request({'type': 'http', 'method': 'GET', 'path': '/', 'headers': [], 'query_string': b''}, receive)
+    response = await route.endpoint(request, ident)
+    event = await anext(response.body_iterator)
+    assert '"run_live": true' in event
+    env.systemd.units[env.controller.journal.run(ident)['unit']] = 'inactive'
+    env.controller.journal.update_run(ident, status='interrupted')
+    event = await anext(response.body_iterator)
+    assert '"run_live": false' in event
+    await response.body_iterator.aclose()

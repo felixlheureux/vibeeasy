@@ -161,8 +161,10 @@ and unpassed required gates remain honest blockers after that work.
 For active runs, use the dashboard’s **Send to active agent** control. It targets
 the recorded thread and exact active turn with `turn/steer`; it never launches
 another run. Delivery receipts distinguish accepted, rejected and unknown outcomes;
-unknown delivery is never automatically replayed. **Save instructions** remains a
-note for a future invocation. See the dashboard’s [delivery and session contract](../runner-dashboard/README.md#your-instructions-take-precedence).
+unknown delivery is never automatically replayed. The stopped-run **Continue**
+panel takes an optional new message and enables automatically from live state;
+run IDs/history links stay under Details. The Start a run form defaults to a new
+conversation, while Continue defaults to the run’s saved session. See the dashboard’s [delivery and session contract](../runner-dashboard/README.md#your-instructions-take-precedence).
 The dashboard retains rejected prompts and provides all three launch modes; see its
 [recovery flow](../runner-dashboard/README.md#recover-and-redirect-from-the-dashboard).
 
@@ -335,7 +337,7 @@ After interruption or failure, rerun the same command:
 A fresh agent receives the saved exact assignment and instructions, and inspects
 the actual Git state before continuing. Git diff and task criteria establish remaining work; previous
 logs only explain intent. To preserve conversation context instead, use dashboard
-**Continue with these instructions**, selecting the recorded session (the latest
+**Continue**, selecting the recorded session (the latest
 session for that run is selected by default), or History → **Resume this session**.
 The worker verifies the saved session belongs to this checkout and is inactive.
 There is no silent fallback to a fresh conversation when a saved session cannot load. The agent is instructed to inspect surviving owned processes/results

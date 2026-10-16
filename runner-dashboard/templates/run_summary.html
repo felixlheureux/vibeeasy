@@ -1,18 +1,15 @@
 {% from 'base.html' import icon, badge %}
 <section data-active-attempt="{{ live_attempt.id or '' }}" data-active-turn="{{ live_attempt.turn_id or '' }}" class="card run-summary" data-run-live="{{ 'true' if run.live else 'false' }}" data-checkout-busy="{{ 'true' if checkout_busy else 'false' }}">
   <h2>{{ 'Instruction run' if run.kind == 'instruction' else run.task }}</h2>
-  {% if run.resume_attempt_id %}
-    <p class="hint">Resuming conversation from <a href="/attempts/{{ run.resume_attempt_id }}">this recorded session</a>. Current instructions take priority over its history.</p>
-  {% elif run.recovery_reason %}
+  {% if run.recovery_reason and not run.resume_attempt_id %}
     <p class="hint" role="status">Started recovery automatically because the saved task could not be admitted. Your instructions and previous work are preserved.</p>
     <p class="hint">{{ run.recovery_reason }}</p>
   {% endif %}
-  {% if run.parent_run_id %}<p class="hint">Continued from <a href="/runs/{{ run.parent_run_id }}">run {{ run.parent_run_id[:8] }}</a>. Earlier evidence is preserved.</p>{% endif %}
   <div class="summary-top">
     <div class="inline-actions">
       {{ badge('running' if run.live and run.status not in ['complete','failed','interrupted'] else run.status) }}
-      {% if run.stop_requested %}
-        <span class="hint">Stopping after the current task</span>
+      {% if run.live and run.stop_requested %}
+        <span class="hint">Stopping…</span>
       {% endif %}
       <span class="hint">{{ run.completed or 0 }} / {{ run.limit }} verified {{ 'instruction runs' if run.kind == 'instruction' else 'tasks' }}</span>
     </div>
@@ -29,8 +26,6 @@
           <input name="csrf" type="hidden" value="{{ csrf }}">
           <button class="button danger">{{ icon("square") }} Stop now</button>
         </form>
-      {% else %}
-        <a class="button primary" href="#operator-note">{{ icon("play") }} Continue / run again</a>
       {% endif %}
     </div>
   </div>
@@ -49,14 +44,17 @@
       </strong>
     </div>
   </div>
-  {% if not run.live and resumable_attempt %}
-    <a class="button secondary" href="/attempts/{{ resumable_attempt.id }}#resume-session">Resume this conversation {{ icon("arrow-right") }}</a>
-  {% endif %}
+  <details data-key="run-details:{{ ident }}">
+    <summary>Run details</summary>
+    <p class="hint">Started {{ run.created_at|date }} · Run {{ ident[:8] }}</p>
+    {% if run.resume_attempt_id %}<p class="hint"><a href="/attempts/{{ run.resume_attempt_id }}">Earlier conversation</a></p>{% endif %}
+    {% if run.parent_run_id %}<p class="hint"><a href="/runs/{{ run.parent_run_id }}">Previous run in history</a></p>{% endif %}
+  </details>
   {% if run.message %}
     <p class="error-note">{{ run.message }}</p>
   {% endif %}
   {% if not run.live and runner_log %}
-    <details>
+    <details data-key="runner-diagnostics:{{ ident }}">
       <summary>Runner diagnostics</summary>
       <pre>{{ runner_log }}</pre>
     </details>

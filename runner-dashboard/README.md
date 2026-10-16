@@ -61,18 +61,21 @@ a time; after it stops, choose the next action from the run's instruction form:
 
 | Control | Outcome |
 | --- | --- |
-| Continue with these instructions | Reuses the selected saved session, defaulting to this run’s latest session. Runs once with its conversation context and your new direction. Choosing a fresh conversation uses normal task admission with automatic recovery. |
-| Run my instructions | One operator-directed invocation, independent of queue eligibility. Investigate, repair task/queue metadata, split a prerequisite, reconcile a diff or implement explicitly directed work. Requires a prompt. |
-| Start from current queue | Re-evaluate the first eligible queue task, preserving previous work and history. If admission fails, launches recovery. |
-| Configure a new run | Choose the mode/session and change model, reasoning, task and limit. |
+| Continue | Reuses the selected saved session, defaulting to this run’s latest session. Runs once with its conversation context and your new direction. Choosing a fresh conversation uses normal task admission with automatic recovery. |
+| Start a new run | Opens the start form with a new conversation selected and an empty prompt. Choose Run mode → Run my instructions for directed work independent of queue eligibility. |
+| More options → Start next queued task | Re-evaluate the first eligible queue task, preserving previous work and history. If admission fails, launches recovery. |
+| More options → Change model or run settings | Choose the mode/session and change model, reasoning, task and limit. |
 | Send to active agent | Delivers a message to this exact active conversation/turn without starting a run. |
 
 Assignment applies only to continuation mode. Switching to current queue mode
 discards the previous explicit assignment and selects from the current manifest.
 Instruction mode disables task/limit fields, requires a prompt and runs once.
 New conversation forms retain execution settings but start with an empty prompt.
-Previous prompts remain in run history and immutable snapshots. Explicitly saved
-notes and rejected submissions retain their text on the relevant form.
+The Start a run form always defaults to a new conversation, including when opened
+from a previous run’s settings. A saved session must be chosen explicitly there;
+a rejected submission retains that choice. The run page’s Continue panel still
+defaults to its latest saved session. Previous prompts remain in history; only
+rejected submissions retain their text in the form.
 
 For example, if saved task 496 waits for planned prerequisite 530, ordinary Start
 or Continue launches one recovery conversation instead of rejecting the request.
@@ -88,7 +91,7 @@ its scope. Both task and instruction changes use the same Git publication checks
 inspection-only `no_work` results are informational, not verified code delivery.
 
 While a task is active, use **Message the active agent** to add direction. To restart
-with saved context, use **Stop now**, then **Continue with these instructions** once it settles. The form survives polling, and a rejected launch
+with saved context, use **Stop now**, then **Continue** once it settles. The form survives polling, and a rejected launch
 keeps your typed prompt with an inline reason. Successful and rejected forms
 redirect to GET pages, so refresh never resubmits Start/Continue. Rejected forms
 use opaque draft IDs; prompts and tokens never go in URLs. No task-file status edit, journal
@@ -150,8 +153,8 @@ payload return the same receipt. Review unknown outcomes before resubmitting.
 Messages are at most 16 KiB UTF-8, with at most 20 pending per attempt; the view shows
 the latest 40. They use the same private identity, Origin and CSRF controls as starts.
 
-**Save instructions** updates only the note for the next invocation. To resume after
-stopping, choose **Session to continue** and **Continue with these instructions**.
+To resume after stopping, choose **Session to continue**, optionally add new
+instructions, and press **Continue**. There is no separate save step.
 The default is that run’s latest recorded session. History → an attempt also offers
 **Resume this session**. A continuation creates a new one-invocation instruction-run
 receipt, preserves earlier outcomes, and does not complete or advance the task queue.
@@ -159,9 +162,15 @@ Current direction and actual Git state take priority over historical conversatio
 Only non-legacy journal-owned sessions can be selected; old `codex exec` thread
 receipts are adopted from bounded private logs. The worker reads the saved thread’s
 checkout and status before `thread/resume`, refusing a different checkout or an active
-conversation. A missing/deleted session fails visibly; it never silently starts fresh. Instructions can
-also be saved after a run stops. **Continue / run again** opens this same editable
-form; **Change run settings** opens the full configuration form. The form retains the last run's model, reasoning,
+conversation. A missing/deleted session fails visibly; it never silently starts fresh.
+The Continue panel has one primary action, with **Start a new run** separate. Queue
+selection and settings are under **More options**; run IDs and history links are
+under **Run details**. The summary has no second resume/continue control. Live
+events refresh its stopped state and enable Continue without reloading the page.
+Run details, diagnostics and timeline accordions retain their open/closed state
+during live updates.
+The live-message form hides after stopping unless it contains unsent text or an error.
+**Change model or run settings** opens the full configuration form. The form retains the last run's model, reasoning,
 assignment and limit, with a fresh prompt box. Each attempt preserves its exact
 `operator-instructions.txt` and full `prompt.txt`, even if you later change the note.
 Notes are limited to 16 KiB of UTF-8 text and stay outside Git. Avoid secrets.
@@ -195,8 +204,8 @@ The CLI supports fresh runs and pending notes; session selection/live messages u
   unit. The runner requests `turn/interrupt` before bounded process-group cleanup.
   Source changes and private logs are preserved. Forced termination cannot prove
   every external fixture or command was cleaned up.
-- **Continue / run again:** opens the instruction form. **Continue with these
-  instructions** reuses the selected session, with new direction and a new receipt.
+- **Continue:** reuses the selected session with an optional new message and a
+  new receipt. It enables automatically after the process stops.
   Select a fresh conversation explicitly to use normal task admission/recovery. The agent inspects staged/unstaged diffs, untracked files,
   local commits, task evidence and surviving owned processes before continuing.
   No Git reset, stash or automatic replay is used. Instruction runs provide a
@@ -333,7 +342,8 @@ exercise accepted/rejected/unknown messages, duplicate delivery prevention, term
 races, historical exec receipt adoption and resume checkout/liveness guards.
 The Chromium regression checks stopped-run continuation with a newly typed prompt,
 live-message submission/acknowledgement and safe refresh, saved-session defaults,
-live-to-stopped polling without losing edits, task filtering, full-width list headers
+live-to-stopped event updates with periodic polling disabled, fresh defaults on
+the start form, retained explicit choices on errors, task filtering, full-width list headers
 and layouts at phone, tablet and desktop widths. It uses a temporary loopback server
 and fake process adapter, never the installed service or an actual Codex run.
 

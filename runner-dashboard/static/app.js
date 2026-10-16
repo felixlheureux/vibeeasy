@@ -17,6 +17,9 @@ function syncContinue() {
   if (summary) document.querySelectorAll('[data-continue],[data-start]').forEach(button => {
     button.disabled = button.form.dataset.submitting === 'true' || summary.dataset.checkoutBusy === 'true';
   });
+  const current = document.querySelector('[data-run-live]');
+  const liveForm = document.querySelector('#live-message');
+  if (current && liveForm) liveForm.hidden = current.dataset.runLive !== 'true' && !liveForm.querySelector('textarea').value.trim() && !liveForm.querySelector('[role="alert"]');
   const active = document.querySelector('[data-active-turn]');
   if (active) {
     document.querySelectorAll('[data-steer]').forEach(button => {
@@ -35,7 +38,24 @@ function syncContinue() {
     if (hint) hint.textContent = changed ? 'The targeted turn ended. Your text is preserved; refresh to choose the current turn before sending.' : active.dataset.activeTurn ? 'Messages target this active turn only.' : 'No active turn. Resume a conversation from this run or history.';
   }
 }
-document.addEventListener('htmx:afterSwap', syncContinue);
+function expandedDetails(root) {
+  return new Set([...root.querySelectorAll('details[open][data-key]')].map(el => el.dataset.key));
+}
+function restoreDetails(root, expanded) {
+  root.querySelectorAll('details[data-key]').forEach(el => { el.open = expanded.has(el.dataset.key); });
+}
+const detailsBeforeSwap = new WeakMap();
+document.addEventListener('htmx:beforeSwap', event => {
+  detailsBeforeSwap.set(event.detail.target, expandedDetails(event.detail.target));
+});
+document.addEventListener('htmx:afterSwap', event => {
+  const target = event.detail.target;
+  if (detailsBeforeSwap.has(target)) {
+    restoreDetails(target, detailsBeforeSwap.get(target));
+    detailsBeforeSwap.delete(target);
+  }
+  syncContinue();
+});
 function syncRunMode() {
   const mode = document.querySelector('select[name="mode"]');
   if (!mode) return;
@@ -67,9 +87,14 @@ document.addEventListener('DOMContentLoaded', () => {
   source.onopen = () => { status.textContent = '● Connected'; };
   source.onerror = () => { status.textContent = 'Reconnecting…'; };
   source.onmessage = (event) => {
-    const opened = new Set([...timeline.querySelectorAll('details[open][data-key]')].map(el => el.dataset.key));
-    timeline.innerHTML = JSON.parse(event.data).html;
-    timeline.querySelectorAll('details[data-key]').forEach(el => { el.open = opened.has(el.dataset.key); });
+    const opened = expandedDetails(timeline);
+    const update = JSON.parse(event.data);
+    timeline.innerHTML = update.html;
+    const summary = document.querySelector('[data-run-live]');
+    if (summary && typeof update.run_live === 'boolean' && summary.dataset.runLive !== String(update.run_live)) {
+      htmx.trigger('#run-summary', 'run-state-changed');
+    }
+    restoreDetails(timeline, opened);
     status.textContent = '● Connected';
   };
   window.addEventListener('pagehide', () => source.close());
